@@ -50,6 +50,14 @@ header.
 | `tdd` and its `mocking.md` | `skills/engineering/tdd/SKILL.md`, `skills/engineering/tdd/resources/mocking.md` |
 | `wait-what` | `skills/productivity/bro/SKILL.md` |
 
+The following portion is updated from upstream `main` at commit
+`bbadaa631c37af594e5a05c9cefacd9956136b18`. The adapted file records the attribution in its own
+header.
+
+| Upstream portion | Adapted in |
+|---|---|
+| `to-tickets` | `skills/productivity/to-ticket/SKILL.md` |
+
 The following skill comes from none of the commits above: it is on no upstream release or `main`,
 only on the open pull request [#1422](https://github.com/mattpocock/skills/pull/1422), adopted at its
 head, commit `71009050da79506823464512ee76d71bbc014ce1`. Its `scripts/` and `kit/` files are

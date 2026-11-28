@@ -3,7 +3,7 @@ name: to-ticket
 description: Break a plan, spec, or this conversation into pickable Linear tickets, tracer-bullet slices wired with native blocking relations. Load only when the user asks.
 ---
 
-<!-- Adapted from mattpocock/skills to-tickets at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
+<!-- Adapted from mattpocock/skills to-tickets at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT), updated from bbadaa631c37af594e5a05c9cefacd9956136b18. -->
 
 # To Ticket
 
@@ -23,6 +23,9 @@ Every ticket carries exactly one Type:
 - `Research`: a factual answer whose investigation needs its own owner, status or evidence.
 - `Grilling`: a tree of intent or specification choices resolved with the user.
 - `Walkthrough`: the user walks the product as it stands, at a Milestone or the landing.
+- `Wayfinding`: fog in a map or a ticket, charted until the next route is in sight.
+
+The hop Types, `Implement`, `Review`, `Fix` and `Blocker`, are opened by a captain under its own step, never by this skill.
 
 Every Type a captain holds also carries one Mode: `AFK`, the captain reaches reviewed completion without a live conversation; `HITL`, the user and the captain work the ticket together in its own top-level thread.
 
@@ -88,7 +91,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. Create each ticket in `Todo` unless its Type's status rule says otherwise (an unconfirmed Inquisition starts in `Backlog`), unassigned, with its Type label, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket. Create each ticket in `Todo` unless its Type's status rule says otherwise (an unconfirmed Inquisition starts in `Backlog`), unassigned, with its Type label, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on a `Question` or HITL ticket it creates; leave AFK tickets without one.
 
@@ -102,7 +105,7 @@ The `ticket-captain` that claims a ticket sharpens its contract, and asks a Ques
 
 ## Parent
 
-A reference to the parent ticket (if the source was an existing ticket, otherwise omit this section).
+The parent ticket's title followed by its key, such as `Checkout redesign (ABC-12)`, so the ticket says what it belongs to without a click (if the source was an existing ticket, otherwise omit this section).
 
 ## Outcome
 
@@ -113,16 +116,13 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 
 ## Spec
 
-The governing spec or one of its linked feature specs, and the sections this ticket implements, when
-applicable; otherwise omit. Keep the ticket's bounded outcome and exact gates alongside the link.
+The sections of the governing spec, or of one of its linked feature specs, that this ticket
+implements, quoted and linked, when applicable; otherwise omit. The frozen quote replaces pinning a
+commit.
 
 ## Owned paths
 
 The paths this ticket may change, once settled.
-
-## Blockers
-
-- A reference to each blocking ticket, or "None (can start immediately)".
 
 ## Exact gates
 
@@ -136,6 +136,6 @@ The branch it starts from: the Project's feature branch, or `main` for an atomic
 
 </ticket-template>
 
-These are the standard's `Feature` sections; a Type with its own template there takes that one.
+The blocking edges live only as native relations, so the description repeats none of them.
 
 Name paths only as settled owned paths, and avoid code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
