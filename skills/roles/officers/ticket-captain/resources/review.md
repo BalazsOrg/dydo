@@ -34,7 +34,7 @@ Legend: **due** every time; **if** when warranted; **–** not at this scope.
 
 **A scoped round**
 
-Your brief may scope the round to part of the head: the hunks of a merge resolution, or the repair after a merge was reverted. A round after an ordinary Fix is scoped too: it judges the Fix's own diff with every lens your row gives, and for each blocker the Fix closes, it checks every other place in the head where the same problem can occur. It keeps the scope and level of the round it follows. At `Feature / Milestone` and `Inquisition`, a round after a Fix still judges the whole head.
+Your brief may scope the round to part of the head: the hunks of a merge resolution, or the repair after a merge was reverted. A round after an ordinary Fix is scoped too: it judges the Fix's own diff with every lens your row gives, and for each blocker of the round it follows, it checks every other place in the head where the same problem can occur. It keeps the scope and level of the round it follows. At `Feature / Milestone` and `Inquisition`, a round after a Fix still judges the whole head.
 
 - Judge that part with every lens your row gives. For a Fix or a repair, check that each blocker it claims to close is closed.
 - Accept the earlier rounds' verdicts on the rest of the head, except the places a blocker's check sends you to. Judge what the scoped change reaches into as part of it.
