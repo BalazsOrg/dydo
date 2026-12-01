@@ -24,7 +24,7 @@ Every agent dispatched onto a ticket is its captain, whatever the ticket (core, 
   - whether the ticket was pulled as filler, which the captain then checks (H11).
 - Every other skill the work needs, named in the brief with a slash.
 
-Every captain also gets the text for passing a need up: a call it may not decide goes to its officer, and work that does not wait on the answer goes on (H16, S10). A captain that dispatches another agent also gets the text for writing a brief, whatever its position: a splitter its parts, a merger its reviewer and its Fix, a research captain its council or his-call child. The model roster is part of that text.
+Every captain also gets the text for a call it may not decide: it looks first where the answer may be written; failing that, at level 1 or more it opens the Question itself, and at level 0 it passes the need up to its officer; work that does not wait on the answer goes on (H16, S10, DYD-1554). A captain that dispatches another agent also gets the text for writing a brief, whatever its position: a splitter its parts, a merger its reviewer and its Fix, a research captain its council or his-call child. The model roster is part of that text.
 
 ## Positions
 
@@ -86,6 +86,6 @@ The model is the frame for now (DYD-1504; see the README): its states are the ch
 - `FR26_EachDecidesItsJob`: the verdict on a change is the reviewer's, never its captain's or the Fix's holder's; a reviewer writes its own verdict, and a Question's captain settles its own call.
 - `FR28_AVerdictIsNotReviewedAgain`: a reviewer is dispatched only onto a change, never onto a verdict, a seat's findings, an answer or a cut.
 
-The rest of this page's states column and waits are register rows owed by the parts: a seat never delegates (SP2), only a merger reaches review, fix and merge (RM1), a cut gets no review (IQ24), a captain that has cut never works itself (SP1), a council is never one agent (IQ22), a child Question only after research (IQ16), the receiving officer opens a Question (IQ9, SP13), a part waits on its answer (SP14), and a review's verdict comes once its seats are back (SP20).
+The rest of this page's states column and waits are register rows owed by the parts: a seat never delegates (SP2), only a merger reaches review, fix and merge (RM1), a cut gets no review (IQ24), a captain that has cut never works itself (SP1), a council is never one agent (IQ22), a child Question only after research (IQ16), a captain at level 1 or more opens its own Question, and the receiving officer opens a level-0 captain's (IQ9, SP13), a part waits on its answer (SP14), and a review's verdict comes once its seats are back (SP20).
 
 The model cannot see which skill an agent loaded or what its brief said. Those are checked by reading, with the three checks above.

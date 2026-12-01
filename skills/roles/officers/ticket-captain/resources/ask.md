@@ -15,4 +15,6 @@ Its captain handed it back as a call for the user:
 2. Send its key to your officer's thread with `t3_thread_send`.
 3. Keep waiting. The wait ends when the answer is on the Question.
 
+It came back with `needs level <m>`: go by its row in [Wait](wait.md).
+
 It came back for any other reason, such as an agent that could not take the ticket: dispatch a fresh agent onto it, and keep waiting.
