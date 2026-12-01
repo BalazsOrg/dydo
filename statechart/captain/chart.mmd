@@ -37,8 +37,9 @@ stateDiagram-v2
 
   %% The escape hatch: a holder may still divide a slice that is too big. K30, H2
   Leaf --> Cutting: the work proves too big, so it splits what is left
-  %% core "Who decides what": outside its job a captain decides only obvious, reversible calls. It passes the need up,
-  %% and the officer that receives it opens the Question (H16); what does not wait on it goes on (S10). A research
+  %% core "Who decides what": outside its job a captain decides only obvious, reversible calls. It first looks where the
+  %% answer may be written; failing that, the Question is a sub-ticket of its ticket, which it opens at level 1 or more,
+  %% and which its officer opens for a level-0 captain (H16, DYD-1554); what does not wait on it goes on (S10). A research
   %% Question's own call goes to a council or his-call child when its research does not resolve it (H23, L18).
   Leaf --> Asking: a call it may not decide becomes a Question for a fresh agent
   %% The one way out of the wait: the answer on the Question. H16
