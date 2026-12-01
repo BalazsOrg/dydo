@@ -71,7 +71,8 @@ contract, or the Project map is escalated to the Project's map holder instead.
 The map contains both Tasks and Wayfinding Tickets. Tasks are the route someone builds; a Ticket
 Captain owns each one end to end. Wayfinding Tickets clear the fog around that route.
 
-Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session.
+Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session, and its level, as "Your level" in the
+`ticket-captain` skill defines it.
 Assignment is the claim: assign it first, before any work, so concurrent sessions skip it.
 
 Blocking uses Linear's native dependency relationship: essential because it renders the frontier

@@ -1,9 +1,11 @@
 # Ask
 
-1. Open the Question as a sub-ticket of your ticket. Write on it the question in one sentence, the options you see, and what waits on the answer.
-2. Dispatch a fresh agent onto it by [Brief](brief.md).
-3. Wait for the answer. Work that does not depend on it goes on.
-4. When the answer is on the Question, go on with the work that waited. If the answer carries a FAIL, first fix its blockers that are in your ticket, and send the rest to your officer's thread with `t3_thread_send`.
+1. Look for the answer first, where it may already be written: the spec, the truth documents your brief names and the decision records. Search the way that fits the question. When you find the answer, take it and go on.
+2. Otherwise the call is a Question. Write it in one sentence, with the options you see and what waits on the answer.
+3. At level 1 or more: open the Question as a sub-ticket of your ticket, and dispatch a fresh captain onto it by [Brief](brief.md).
+   At level 0: send the Question to your officer's thread with `t3_thread_send`. Your officer opens it under your ticket and dispatches its captain, or writes the answer on it, and sends you the Question's key with `t3_thread_send`.
+4. Wait for the answer. Work that does not depend on it goes on.
+5. When the answer is on the Question, go on with the work that waited. If the answer carries a FAIL, first fix its blockers that are in your ticket, and send the rest to your officer's thread with `t3_thread_send`.
 
 **The Question comes back without its answer**
 
@@ -13,4 +15,6 @@ Its captain handed it back as a call for the user:
 2. Send its key to your officer's thread with `t3_thread_send`.
 3. Keep waiting. The wait ends when the answer is on the Question.
 
-It came back for any other reason, such as an agent that could not take the ticket: dispatch a fresh agent onto it, and keep waiting.
+It came back with `needs level <m>`: go by its row in [Wait](wait.md).
+
+It came back for any other reason, such as an agent that could not take the ticket: the captain that dispatched it, you or at level 0 your officer, dispatches a fresh agent onto it. Keep waiting.
