@@ -26,7 +26,7 @@ header in the canonical `skills/<category>/<name>/` folders (`engineering/`,
 
 The following portions are imported or updated from v1.3.1, commit
 `24fe0ef7737efae15c87225755e9f6f5965e4888`. Other portions and unchanged adaptations above retain
-the original baseline; correcting the local glossary path in `design-it-twice.md` does not repin it.
+the original baseline.
 
 | Upstream portion | Adapted in |
 |---|---|
@@ -43,6 +43,7 @@ header.
 
 | Upstream portion | Adapted in |
 |---|---|
+| `codebase-design` | `skills/engineering/codebase-design/SKILL.md`, `skills/engineering/codebase-design/resources/deepening.md`, `skills/engineering/codebase-design/resources/design-it-twice.md` |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs/SKILL.md` |
 | `domain-modeling` and its `GLOSSARY-FORMAT.md` | `skills/engineering/domain-modeling/SKILL.md`, `skills/engineering/domain-modeling/resources/glossary-format.md` |
 | `prototype` | `skills/engineering/prototype/SKILL.md`, `skills/engineering/prototype/resources/logic.md`, `skills/engineering/prototype/resources/ui.md` |

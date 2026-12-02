@@ -1,4 +1,4 @@
-<!-- Adapted from mattpocock/skills codebase-design at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
+<!-- Adapted from mattpocock/skills codebase-design at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
 
 # Design It Twice
 
@@ -29,8 +29,8 @@ sub-agents work in parallel.
 
 ### 2. Spawn sub-agents
 
-Spawn 3+ sub-agents in parallel. Each must produce a **radically different** interface for the deepened
-module.
+Spawn 3+ sub-agents in parallel, each with a fresh context window. Each must produce a **radically
+different** interface for the deepened module.
 
 Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency
 category from [deepening](deepening.md), what sits behind the seam). The brief is independent of the
@@ -41,8 +41,10 @@ user-facing problem-space explanation in Step 1. Give each agent a different des
 - Agent 3: "Optimise for the most common caller: make the default case trivial."
 - Agent 4 (if applicable): "Design around ports & adapters for cross-seam dependencies."
 
-Include both the `codebase-design` vocabulary and the repository-root `dydo/glossary.md` vocabulary in the brief so each
-sub-agent names things consistently with the architecture language and the project's domain language.
+Include both the `codebase-design` vocabulary and the domain vocabulary in the brief, the latter from
+the root glossary `dydo/glossary.md`, read from the repository root, plus the area glossaries it lists
+that the candidate touches, so each sub-agent names things consistently with the architecture language
+and the project's domain language.
 
 Each sub-agent outputs:
 
