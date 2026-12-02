@@ -11,7 +11,8 @@ every user.
 ## ACME ADR 14
 
 Decision Record, feature flags. A new user-visible feature ships behind a flag that is off by
-default for its first release. The flag is removed in the release after.
+default for its first release. The flag is removed in the release after, and the feature is then
+on for every user.
 
 ## ACME-865
 

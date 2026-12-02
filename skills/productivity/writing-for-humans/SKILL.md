@@ -67,14 +67,16 @@ After:
 > - The export ticket, [ACME-812](resources/example-sources.md#acme-812), asks for it on by
 >   default.
 > - Our rule for user-visible features, [ACME ADR 14](resources/example-sources.md#acme-adr-14), requires
->   a new feature to ship behind a flag that is off by default for its first release.
+>   a new feature to ship behind a flag that is off by default for its first release, and removes
+>   the flag in the release after.
 > - The release ticket, [ACME-865](resources/example-sources.md#acme-865), lists the export as
 >   finished and on for every user in 2.3, and holds the release until you decide.
 >
 > On by default matches the release ticket and breaks the flag rule. A flag, off, keeps the rule;
-> the release ticket then lists the export as behind a flag, and the release notes say how to
-> turn it on. Holding it to 2.4 takes the export out of 2.3, and it still ships behind a flag,
-> off, in 2.4. Release 2.3 waits on your answer.
+> the release ticket then lists the export as behind a flag, the release notes say how to turn
+> it on, and the flag comes out in 2.4, leaving the export on for everyone. Holding it to 2.4
+> takes the export out of 2.3; it still ships behind a flag, off, in 2.4, and the flag comes out
+> in 2.5. Release 2.3 waits on your answer.
 
 The top of a PR, for a human merger, before:
 
