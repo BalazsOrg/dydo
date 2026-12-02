@@ -50,13 +50,13 @@ The captain's registered control in `verification/statechart/controls.json` star
 
 ## Receipts
 
-Each command ran on the model as committed at `c433abc8677a73b4e31bb12b4131ba01a94263fa` (DYD-1657, review r1's fix), under the gate lock and the agent memory cap, with dydo's managed Java 21.0.8 and TLC (`tla2tools.jar`). The view check, the register check and the mutants ran on that same tree just before the commit; the rest ran on the clean commit.
+Each command ran on the model as committed at `09f1ed60377e8758fc4e07f9a7005a43a11152f2` (DYD-1657, review r2's fix), under the gate lock and the agent memory cap, with dydo's managed Java 21.0.8 and TLC (`tla2tools.jar`). The register check and the mutants ran on that same tree just before the commit; the rest ran on the clean commit.
 
-- The statechart tool on the model (`dydo statechart ... --view view.mjs`): exit 0; `TypeOK` and `NoDeadlock` hold; 707 states, more than its drawing budget of 500, so it draws no chart.
-- The view check (`node statechart/captain/check-chart.mjs`): exit 0. TLC on `Captain.cfg`: 1,113 states generated, 707 distinct, depth 14; 908 steps checked; the words are the approved words; 12 model states shown as 11 chart states, 40 actions under 23 arrows or inside a state, each arrow's condition holding on every step under it. It prints the seven mismatches for Balazs.
-- The register check (`node statechart/captain/check-register.mjs`): exit 0. 121 rows that order the work (part 1: 24 actions and 9 properties; part 2: 22 and 10; part 3: 17 and 6; part 4: 20 and 13) and 45 lines of sources that order no step; all 200 spec rules and 83 other source keys cited; 40 actions and 9 properties each rest on a row.
-- The mutants (`node statechart/captain/mutants.mjs`): exit 0. On the model as it stands every property holds (4,161 states generated, 2,751 distinct, depth 21). Each of the 42 mutants is caught by the check it names: 20 by the view check and 22 by the properties.
-- The properties (`run.py --machine captain`): exit 0, result pass. `TypeOK`, `NoDeadlock` and the nine registered properties hold, none missing.
+- The statechart tool on the model (`dydo statechart ... --view view.mjs`): exit 0; `TypeOK` and `NoDeadlock` hold; 1,203 states, more than its drawing budget of 500, so it draws no chart.
+- The view check (`node statechart/captain/check-chart.mjs`): exit 0. TLC on `Captain.cfg`: 2,014 states generated, 1,203 distinct, depth 14; 1,667 steps checked; the words are the approved words; 12 model states shown as 11 chart states, 42 actions under 23 arrows or inside a state, each arrow's condition holding on every step under it. It prints the nine mismatches for Balazs.
+- The register check (`node statechart/captain/check-register.mjs`): exit 0. 123 rows that order the work (part 1: 24 actions and 11 properties; part 2: 22 and 10; part 3: 17 and 6; part 4: 20 and 13) and 46 lines of sources that order no step; all 200 spec rules and 85 other source keys cited; 42 actions and 11 properties each rest on a row.
+- The mutants (`node statechart/captain/mutants.mjs`): exit 0. On the model as it stands every property holds (5,928 states generated, 3,798 distinct, depth 22). Each of the 48 mutants is caught by the check it names: 20 by the view check and 28 by the properties.
+- The properties (`run.py --machine captain`): exit 0, result pass. `TypeOK`, `NoDeadlock` and the eleven registered properties hold, none missing.
 - The registered controls (`run.py --controls`, every machine): harness exit 0, all 32 `control_caught` true. For the captain, FR28_AVerdictIsNotReviewedAgain alone rejects the review of a verdict.
 - `dydo check`: 0 errors, 0 warnings.
 
