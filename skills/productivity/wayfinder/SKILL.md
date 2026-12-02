@@ -218,7 +218,7 @@ Charting starts from a Linear Project and a loose destination.
    A spec you write or refine may get one scout pass, when its risk is worth it, and never a
    second (R4). A native helper runs it, with this in its prompt: "Read this spec as the agent who
    must build it. Return each choice it leaves open as a Question, in one sentence with the options
-   you see. Return only Questions, never PASS or FAIL." Answer or escalate each Question like any
+   you see and the spec passage it comes from. Return only Questions, never PASS or FAIL." Answer or escalate each Question like any
    other fog.
 4. **Create the tickets you can specify now**, both Tasks and Wayfinding Tickets, then wire blocking
    edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
