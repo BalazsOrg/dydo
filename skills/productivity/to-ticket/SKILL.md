@@ -24,7 +24,7 @@ Every ticket carries exactly one Type:
 - `Walkthrough`: the user walks the product as it stands, at a Milestone or the landing.
 - `Wayfinding`: fog in a map or a ticket, charted until the next route is in sight.
 
-A Review carries exactly one Scope label beside its Type. A part carries its parent's Type, and no Type names a step of the work: a merge is part of its change, and a review blocker is a `Bug` under the ticket it was found in.
+A Review carries exactly one Scope label beside its Type. A part carries its parent's Type, and no Type names a step of the work: a merge is part of its change, and a review blocker is a `Bug` under the ticket the Review judged, never under the Review.
 
 Every Type a captain holds also carries one Mode: `AFK`, the captain reaches reviewed completion without a live conversation; `HITL`, the user and the captain work the ticket together in its own top-level thread.
 
@@ -90,7 +90,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review. Create each ticket in `Todo` unless a status rule says otherwise (an unconfirmed Review at Inquisition scope starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise (an unconfirmed Review at Inquisition scope starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on a `Question` or HITL ticket it creates; leave AFK tickets without one.
 
