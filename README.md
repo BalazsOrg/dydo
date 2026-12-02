@@ -76,7 +76,7 @@ These are the types of tickets:
 - Research
 	- When some question needs to be answered there is a research work where an agent sends out native helpers then verifies the evidence and presents the findings
 - Walkthrough
-	- Happens each time the feature is merged back to master (or when requested), this is the final, hands-on review where things get spot checked by me and I get in touch with the codebase so I understand what's going on and if I don't like something I'll send it back to be fixed
+	- Happens each time before the feature is merged back to master (or when requested), this is the final, hands-on review where things get spot checked by me and I get in touch with the codebase so I understand what's going on and if I don't like something I'll send it back to be fixed
 
 Here are some nice charts about the workflow:
 
