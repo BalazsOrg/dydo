@@ -47,8 +47,8 @@ the question.
 Check before sending: could the reader answer without opening a single link? Could they verify
 each claim by following the link beside it? Both must be yes.
 
-On a PR's top, the `pr` skill's template sets the order: the door, then one sentence on what
-changed. After them, say what each identifier stands for and bring any conflict into the text.
+On a PR's top, follow the `pr` skill's template. Start with the door line and follow it with one
+sentence on what changed. After them, say what each identifier stands for and bring any conflict into the text.
 When the merger has a choice beyond merging or refusing, give the options, what waits, and your
 recommendation last.
 
@@ -57,41 +57,42 @@ can check each claim the way their reader would. In your text, each link goes to
 
 A decision prompt, before:
 
-> Should DYD-812 go ahead given DR 52? DYD-865 says something else.
+> Should ACME-812 go ahead given ACME ADR 14? ACME-865 says something else.
 
 After:
 
 > How and when should the CSV export ship? I recommend release 2.3 behind a flag, off by
 > default, because it keeps our flag rule and still ships the export.
 >
-> - The export ticket, [DYD-812](resources/example-sources.md#dyd-812), asks for it on by
+> - The export ticket, [ACME-812](resources/example-sources.md#acme-812), asks for it on by
 >   default.
-> - Our rule for user-visible features, [DR 52](resources/example-sources.md#dr-52), requires a
->   new feature to ship behind a flag that is off by default for its first release.
-> - The release ticket, [DYD-865](resources/example-sources.md#dyd-865), lists the export as
->   finished and on for every user in 2.3.
+> - Our rule for user-visible features, [ACME ADR 14](resources/example-sources.md#acme-adr-14), requires
+>   a new feature to ship behind a flag that is off by default for its first release.
+> - The release ticket, [ACME-865](resources/example-sources.md#acme-865), lists the export as
+>   finished and on for every user in 2.3, and holds the release until you decide.
 >
 > On by default matches the release ticket and breaks the flag rule. A flag, off, keeps the rule;
 > the release ticket then lists the export as behind a flag, and the release notes say how to
-> turn it on. Holding it to 2.4 keeps the rule and takes the export out of 2.3. Release 2.3
-> waits on your answer.
+> turn it on. Holding it to 2.4 takes the export out of 2.3, and it still ships behind a flag,
+> off, in 2.4. Release 2.3 waits on your answer.
 
 The top of a PR, for a human merger, before:
 
-> Implements DYD-812 per DR 52. See DYD-865.
+> Implements ACME-812 per ACME ADR 14. See ACME-865.
 
 After:
 
-> **Door:** two-way. Reverting removes the export and its flag; no data changes.
+> **Door:** two-way. The [diff](resources/example-sources.md#acme-export-diff) adds the export and its
+> flag and writes no data, so a revert removes both.
 >
 > CSV export ships in 2.3 behind a flag, off by default.
 >
 > The flag follows our rule for user-visible features,
-> [DR 52](resources/example-sources.md#dr-52), which requires a new feature to ship behind a flag
-> that is off by default for its first release. The export ticket,
-> [DYD-812](resources/example-sources.md#dyd-812), asked for it on. You chose the flag, and the
-> release ticket, [DYD-865](resources/example-sources.md#dyd-865), now lists it as behind a flag.
-> I recommend merging as it is. Turning the export on later is a one-line change.
+> [ACME ADR 14](resources/example-sources.md#acme-adr-14), which requires a new feature to ship behind a
+> flag that is off by default for its first release. The export ticket,
+> [ACME-812](resources/example-sources.md#acme-812), asked for it on. You chose the flag, as the
+> release ticket, [ACME-865](resources/example-sources.md#acme-865), now records. I recommend
+> merging as it is. Turning the export on later is one line, the flag's default.
 
 ## Adding soul
 
