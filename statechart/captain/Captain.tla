@@ -456,7 +456,8 @@ RunTheGates ==
     /\ event' = {Ev("run the gates", "tools")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, landed, ci>>
 
-\* RM14, RM20: the gates are green, so the captain's officer runs `dydo merge` (W42).
+\* RM14, RM20: the gates are green, so the captain's officer lands the change (W42): by `dydo merge`
+\* into a `feature/*` branch, or into master by his click.
 Land ==
     /\ state = "Merging"
     /\ landed = "no"

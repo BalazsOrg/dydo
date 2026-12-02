@@ -21,8 +21,8 @@ EXTENDS Naturals
 \*           carries its parent's Type (SP3).
 \* merges    its brief says this ticket's change goes to its own review and merge, the captain staying
 \*           with it until it is merged: the writer makes it mergeable and hands it back In Review,
-\*           and its officer opens the Review beside it and, on a PASS, runs `dydo merge` (RM1,
-\*           RM15, DYD-1621 W42). Otherwise its change is returned to the officer for its merge.
+\*           and its officer opens the Review beside it and, on a PASS, lands it: by `dydo merge`
+\*           into a `feature/*` branch, or into master by his click (RM1, RM14, RM15, DYD-1621 W42). Otherwise its change is returned to the officer for its merge.
 \* proved    the author's receipts are in for the head as it stands (IQ8, RM2).
 \* written   a ticket whose result is findings or a cut has written it (FR24).
 \* call      an answer's call: open until its captain settles it (IQ14); "none" for other kinds.
@@ -33,7 +33,8 @@ EXTENDS Naturals
 \* contract  what the captain found when it checked its contract against the spec once a part was back:
 \*           unchecked, not met yet, met, or cannot be met inside this ticket (SP7, SP8, SP10).
 \* verdict   the round's verdict: due while a fresh reviewer holds the round's own Review ticket, then
-\*           pass or fail as it was written, until the captain acts on it; for a ticket whose result
+\*           pass or fail as it was written, until it is acted on: a PASS by the officer, a FAIL by
+\*           the captain (W42); for a ticket whose result
 \*           is a verdict, the verdict its captain wrote (FR26, RM3, FR32).
 \* blockers  the kinds of blocker the verdict holds, each filed as a Bug under this ticket, kept while
 \*           those Bugs are fixed (FR27, FR31, RM6). Empty in a repair of the merge (RM15).

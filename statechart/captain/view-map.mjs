@@ -255,12 +255,12 @@ export const mismatches = [
     model: "SendLeafToReview SendTheWholeToReview",
     under: "Leaf --> InReview and Waiting --> InReview",
     why:
-      'the words say "it merges it" and "it merges them", but the writer does not merge: it makes its change mergeable and hands it back In Review, and its officer opens the Review beside it and, on a PASS, runs dydo merge',
+      'the words say "it merges it" and "it merges them", but the writer does not merge: it makes its change mergeable and hands it back In Review, and its officer opens the Review beside it and, on a PASS, lands it, by dydo merge into a feature branch or into master by his click',
   },
   {
     model: "Merging Pass Land",
     under: "Merging",
-    why: 'the state says "Merging its change", but the writer, this captain, does not merge: its officer runs dydo merge while the writer waits, and a merge that no longer goes clean comes back to the writer',
+    why: 'the state says "Merging its change", but the writer, this captain, does not merge: its officer lands it while the writer waits, by dydo merge into a feature branch or into master by his click, and a merge that no longer goes clean comes back to the writer',
   },
   {
     model: "ReturnTheWork ReturnTheWhole",

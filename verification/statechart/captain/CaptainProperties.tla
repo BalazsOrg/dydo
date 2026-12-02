@@ -74,11 +74,14 @@ FR27_FailHasABlocker ==
 FR28_AVerdictIsNotReviewedAgain ==
     [][Happens("dispatch a reviewer") => kind = "change"]_<<vars, seen>>
 
-\* The position each event belongs to, from the register's rows: the officer dispatches and opens a
-\* Question (IQ9), the Question's captain answers (IQ11), a part's holder returns it (SP3), the holder
+\* The position each event belongs to, from the register's rows: the officer dispatches the captain and
+\* opens a Question (IQ9), and, for a change on its own review and merge, opens each Review ticket,
+\* dispatches its reviewer, judges a repaired merge's size, acts on a PASS, merges, watches CI and sends
+\* an unclean merge back to the writer (W42, RM1, RM15, FR32); the Question's captain answers (IQ11), a part's holder returns it (SP3), the holder
 \* of the blocker Bugs fixes them or hands one back undone (RM9, RM26), the tools run the gates (RM15,
 \* RM17), the reviewer writes the verdict on a change and files its Bugs, and any other ticket's captain
-\* its own (FR26, FR31), and the captain takes every other step of its ticket, its own repair included.
+\* its own (FR26, FR31), and the captain, the writer, takes every other step of its ticket: its hand-back In Review, its
+\* action on a FAIL and its own repair included.
 Owner(n) ==
     CASE n \in {"dispatched", "open a Question", "open a new Review ticket", "dispatch a reviewer", "act on PASS",
                 "merge", "send the merge back to the writer", "judge the merge small", "judge the merge big",
