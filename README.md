@@ -19,7 +19,7 @@ It has:
 		- Reference
 		- Understand
 		- Project
-		- Glossary
+		- Root glossary, listing the area glossaries
 	- Auto generated placeholder files like
 		- About
 		- Architecture

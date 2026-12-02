@@ -11,7 +11,8 @@ Think alongside the user until the choices in front of him are visible and the t
 
 1. From the repository root, read `dydo/understand/about.md`.
 2. From the repository root, read `dydo/understand/architecture.md`.
-3. From the repository root, read `dydo/glossary.md`.
+3. From the repository root, read the root glossary `dydo/glossary.md` first, then only the area
+   glossaries the topic touches, by the `domain-modeling` skill's "Which glossaries to read".
 4. From the repository root, read `dydo/reference/linear-workspace-standard.md`.
 
 ## Boundary
@@ -23,7 +24,7 @@ what he alone has the authority to settle.
 
 ## Method
 
-1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossary that
+1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossaries that
    already cover this ground; send `research` after anything outside the repository, naming the
    ticket as its destination once one exists, and take the one-line answer it reports back. Done when
    every question still standing is one only the user can answer.
@@ -34,8 +35,8 @@ what he alone has the authority to settle.
    your recommendation; a question prose cannot settle goes to `prototype`. Done when no branch of
    the idea is left unvisited and nothing rests on a silent assumption.
 4. **Fix the words.** When the exchange keeps sliding on a term, run `domain-modeling`: one name per
-   concept, written into `dydo/glossary.md` where the next session finds it. Done when both sides use
-   one word for one thing.
+   concept, written into the glossary it belongs in by `domain-modeling`, where the next session
+   finds it. Done when both sides use one word for one thing.
 5. **Test the edges.** Try the idea against a concrete example and a counterexample, and ask what can
    be removed. Done when it survives both, or has changed shape to survive them.
 6. **Recommend, then close.** Give a reasoned preference instead of handing the choice back as a list,

@@ -6,7 +6,7 @@ type: reference
 # dydo Glossary
 
 The locked vocabulary for dydo's Linear-native work model, durable knowledge, and agent execution.
-Project-domain terms belong in the separate [glossary.md](../glossary.md).
+Project-domain terms belong in the root [glossary.md](../glossary.md) and the area glossaries it lists.
 
 ## Linear work graph
 
@@ -33,7 +33,8 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
 
 - **Fog** - the unknown unknowns: relevant uncertainty not yet sharp enough to state as a question.
   The rule is *fog → discovery → Question Ticket*. Search the Decision Records, the feature specs, the
-  ticket's own links, the glossary, and the code first; file only what that leaves open.
+  ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
+  code first; file only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
   **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
   captain, a Project ticket under the coordinator. A fresh captain holds it and researches first,
@@ -209,4 +210,4 @@ resource. None of these words creates a file, command, lifecycle, or Linear type
 ## Related
 
 - [Working-Tree Standard](../guides/working-tree-standard.md) - Branches, claims, worktrees, cleanup
-- [Project Glossary](../glossary.md) - This project's domain vocabulary
+- [Project Glossary](../glossary.md) - This project's root domain glossary, listing its area glossaries
