@@ -16,7 +16,7 @@ The bar for every proof an agent claims, an upkeep run's or any other.
 
 - **Proof** is evidence you observed yourself in this session: command output, a reproduction, a screenshot. Green mocked tests do not prove that the user experience works.
 - **The ladder.** Use the most direct proof the change allows: reproduce the failure, fix it, then watch the same reproduction pass; run the project-declared checks for this stage (read Feature proof and gate placement in `dydo/guides/testing-strategy.md` from the repository root); add one focused test that fails without the fix when the behaviour has none; for UI or runtime behaviour, drive the app and look.
-- **Proof recipe.** The crew member who did the work hands it up in its return's `proof:`: the exact commands or steps it ran and the evidence each showed, exact enough to rerun unchanged.
+- **Proof recipe.** The captain who did the work hands it up in its return's `proof:`: the exact commands or steps it ran and the evidence each showed, exact enough to rerun unchanged.
 - **Cannot prove it** means not confident: say so on the record instead of claiming proof.
 
 ## Outcomes
@@ -46,7 +46,7 @@ live before it ships, like any harness fix.
 
 1. **Index hygiene.** Read the feature map README and glob its sibling files and nested area folders. Fix missing, extra, duplicate, or dead entries. Lightweight; no generated inventory.
 
-2. **Source wave.** The captain, or the map holder on a landing audit, commissions one read-only subagent per feature file, launched concurrently. Crew loading this keeps its role: return any step that shows the user or dispatches agents to your captain. Each explains "how does this user-facing feature work?" from source, flags likely doc drift with citations, and returns one concise live-verification recipe. Children never drive the app and never edit files. Return shape: feature summary / source entry points / likely drift or none / one recipe.
+2. **Source wave.** The captain, or the map holder on a landing audit, commissions one read-only subagent per feature file, launched concurrently. A native helper loading this returns any step that shows the user or dispatches agents to the captain that started it. Each explains "how does this user-facing feature work?" from source, flags likely doc drift with citations, and returns one concise live-verification recipe. Children never drive the app and never edit files. Return shape: feature summary / source entry points / likely drift or none / one recipe.
 
 3. **Reconcile.** Every feature file has a returned summary. Merge overlapping recipes into as few app states as practical. Spot-check cited drift; don't re-prove clean claims. Sweep recent churn for user-facing surfaces missing from the map; require a concrete source path before calling one missing.
 

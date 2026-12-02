@@ -19,12 +19,12 @@ contains a change nobody reviewed independently.
 second writer in a tree someone else owns.
 
 **Rule:** the coordinator sequences captains and paces their merges (H5). Every edit inside a ticket's
-owned paths belongs to its crew; its captain directs, and a fresh reviewer judges. The map holder
+owned paths belongs to its captain, which commits its native helpers' work, and a fresh reviewer judges. The map holder
 updates the map in Linear and reconciles affected ticket contracts and feature specs.
 
 ## 2. A branch cut from the wrong base
 
-**Symptom:** a crew member reports that required code or doctrine is missing, or a PR carries a diff nobody
+**Symptom:** a captain reports that required code or doctrine is missing, or a PR carries a diff nobody
 asked for.
 
 **Mechanism:** a worktree starts from a revision, not from another checkout's uncommitted state. A
@@ -95,11 +95,11 @@ from skipping the middle: discovery first, then a question that is on the record
 
 **Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossaries
 (the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
-blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its crew
+blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its sub-captains
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
 captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence: the user's live instruction, then the Decision Record, the pinned feature spec, the ticket contract, coding standards, existing code. The ladder is crew → its Ticket Captain → commissioning officers → user, and the user is
+precedence: the user's live instruction, then the Decision Record, the pinned feature spec, the ticket contract, coding standards, existing code. The ladder is sub-captain → its officer → commissioning officers → user, and the user is
 reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
 the contract cannot supply.
 
@@ -151,7 +151,7 @@ embedded catalog to go stale.
 ## Related
 
 - [Working-Tree Standard](./working-tree-standard.md) - the procedure most of these rules point at
-- [Writing Good Briefs](./writing-good-briefs.md) - the contract a ticket or a crew member starts from
+- [Writing Good Briefs](./writing-good-briefs.md) - the contract a ticket or a native helper starts from
 - [Testing Strategy](./testing-strategy.md) - what the gates are worth
 - [DR 045 - Flow Map, Hats and Workers, Review Tiers, and the Working-Tree Contract](../project/decisions/045-flow-map-hats-review-tiers-and-working-tree-contract.md)
 - [DR 044 - Linear-Canonical PM and the dydo Knowledge Boundary](../project/decisions/044-linear-canonical-pm-and-dydo-knowledge-boundary.md)

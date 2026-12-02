@@ -5,9 +5,9 @@
 `Commands/GuardCommand.WorkerLane.cs` classifies every dydo command: worker-allowed, or on the
 top-level-only list. A hook call carrying `agent_id` is a sub-agent's, and `Commands/GuardCommand.cs`
 refuses it any dydo word off the first list and prints both lists. The skills hand sub-agents these
-commands: a surveyor runs `dydo survey`, crew run `dydo statechart` (with its
+commands: a surveyor runs `dydo survey`, a native helper runs `dydo statechart` (with its
 `install-skill` and `resume` verbs, which the guard reads as the same first word), the gates, and the
-Merge implementer's `dydo merge <pr> --match-head-commit <sha> --match-base-commit <sha>`. The journey does not claim every shell dialect or nudge; `GuardWorkerLaneTests` covers
+merging captain's `dydo merge <pr> --match-head-commit <sha> --match-base-commit <sha>`. The journey does not claim every shell dialect or nudge; `GuardWorkerLaneTests` covers
 the guard's parsing.
 
 ## Which callers this is
@@ -59,7 +59,7 @@ inside it stays green. `test_control_dydo.py` proves that; it decodes each `guar
 `stdin` event and the `stdout` decision) and compares them with the expected invocations: `dydo init claude`,
 every `SKILL_COMMANDS` entry and every refused top-level-only word as a sub-agent call (each with
 `agent_id` and `agent_type`), allowed or denied as expected, and one top-level `dydo init claude`.
-A swapped, truncated or non-sub-agent call fails it. The prose is the crew and
+A swapped, truncated or non-sub-agent call fails it. The prose is the
 engineering skills and the sub-agent parts of the officer files (a file whose intro says "assume no
 officer role" counts whole, otherwise the section that says it), not these feature maps. This
 protocol drive does not prove a real host sends `agent_id` for every sub-agent, and it runs only where

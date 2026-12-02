@@ -14,9 +14,9 @@ the root glossary `dydo/glossary.md`, then only the area glossaries the work tou
 `domain-modeling` skill's "Which glossaries to read"), to get a clear mental model of the relevant
 modules, and check the Decision Records in the area you're touching.
 
-**Run as crew**, you ask and post only through your Ticket Captain: each "ask the user" and each post
-"on the ticket" below becomes a hand-raise to the captain carrying what you tried, never a post of your
-own. A Bug fix needs its red reproduction, so a missing correct seam also returns to the captain instead of excusing the regression test. Run directly by the user, the steps stand
+**Run by a ticket captain** on its ticket, each "ask the user" below becomes a call, decided or passed
+on by "While you work" in the `ticket-captain` skill, and carries what you tried; each post "on the
+ticket" goes on your own ticket. A Bug fix needs its red reproduction, so a missing correct seam goes up to your officer instead of excusing the regression test. Run directly by the user, the steps stand
 as written.
 
 ## Redact
@@ -175,8 +175,8 @@ unit test that can't replicate the chain that triggered the bug), a regression t
 confidence.
 
 **If no correct seam exists, that itself is the finding.** Note it. The codebase architecture is
-preventing the bug from being locked down. Flag this for the next phase; as crew, return it to the
-captain before any fix.
+preventing the bug from being locked down. Flag this for the next phase; as a ticket captain, pass it up to
+your officer before any fix.
 
 If a correct seam exists:
 

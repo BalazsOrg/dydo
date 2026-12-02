@@ -1,6 +1,6 @@
 {
   "id": "Dispatch",
-  "title": "Crew dispatch and return",
+  "title": "Captain dispatch and return",
   "initial": "Staffing",
   "finals": [
     "Returned",
@@ -105,7 +105,7 @@
       "claim": "claim:Dispatch.Return",
       "from": "Working",
       "to": "Returned",
-      "arrow": "the crew returns to its dispatcher",
+      "arrow": "the captain returns to its dispatcher",
       "spec": [
         "K14",
         "R5",
@@ -116,11 +116,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "linear-workspace-standard",
-        "research",
-        "reviewer",
-        "scout",
         "ticket-captain"
       ]
     },
@@ -143,7 +139,7 @@
       "claim": "claim:Dispatch.Send",
       "from": "Staffing",
       "to": "Briefed",
-      "arrow": "one seat, cross-family where possible, sent from its kind's template",
+      "arrow": "one seat, cross-family where possible, sent from the ticket-captain brief",
       "spec": [
         "H3",
         "K14",
@@ -154,10 +150,6 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
-        "research",
-        "reviewer",
-        "scout",
         "ticket-captain"
       ]
     },
@@ -174,9 +166,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "linear-workspace-standard",
-        "reviewer",
         "ticket-captain"
       ]
     },
@@ -194,8 +184,6 @@
       "fair": false,
       "skills": [
         "coordinator",
-        "implementer",
-        "reviewer",
         "ticket-captain",
         "working-tree-standard"
       ]

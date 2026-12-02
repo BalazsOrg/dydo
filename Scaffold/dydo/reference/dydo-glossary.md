@@ -73,7 +73,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Skill** - an authored native skill folder: methodology and resources any session loads when the
   work needs it. A skill that carries an identity is a role; every other skill sorts by subject into
   `engineering` (the craft) or `productivity` (thinking, writing and moving work along with the user).
-- **Role** - a skill that carries an identity: an officer or crew.
+- **Role** - a skill that carries an identity: an officer.
 - **Officer** - a role that holds something and never switches: the ticket-captain, the default
   officer, holds a ticket; the coordinator holds a Project, and every open Project has one (H4, H5);
   the chief-of-staff holds the board. A session or agent has at most one officer role; a captain never
@@ -86,10 +86,10 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Map holder** - who holds a map and charts it: for a Project, its coordinator together with a
   captain on a Wayfinding ticket, the coordinator keeping things on track and the Wayfinding
   captain doing the deciding (S14, S15; DYD-1195 b46e8343); for a ticket, its captain.
-- **Crew** - a role spawned for one bounded job that holds nothing and returns its result to whoever
-  sent it: implementer, reviewer, research, scout (DYD-1082 1bc04dce change 3).
-- **Agent** - a native-platform instance of a spawned role: a crew member, or a Ticket Captain that
-  the coordinator or the user's session keeps in flight.
+- **Native helper** - a native sub-agent a captain starts for a lookup or side work. It shares its
+  captain's checkout, holds no ticket and loads no role; its captain commits and answers for its work.
+- **Agent** - a native-platform instance of a spawned role: a Ticket Captain that the coordinator, a
+  captain or the user's session keeps in flight. Every agent dispatched onto a ticket is its captain.
 - **Method** - a plain skill used inside other work, carrying no identity of its own: co-thinker,
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
@@ -112,7 +112,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   ticket's feature files, where the ticket's contract calls for Gherkin. It is contract: the captain
   decides the set, and it is wired without weakening it; a change to it is a contract amendment.
 - **Gate** - any explicit pass/fail checkpoint.
-- **Hop** - one crew member's committed pass over a ticket branch: `implement`, `fix` or `merge`, and
+- **Hop** - one writer's committed pass over a ticket branch: `implement`, `fix` or `merge`, and
   `proof` for a proof test on a proof branch, a Break reviewer's included. Its SHA is evidence on the ticket,
   and the reviewer reads the hops in order.
 - **Ticket review** - an independent reviewer's verdict on one candidate against one named rubric,
@@ -135,7 +135,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   inquisition-captain resource: the landed work cut by feature and staffed with reviewers (N5;
   DYD-1082 1bc04dce change 5). Its captain conducts and never hunts: it draws the feature map, has
   each lens run on every slice by its own reviewer, and triages each finding by severity. Its record
-  is written by an implementer (N12). Rounds repeat from zero until one finds no blocker and no
+  is written by a captain it dispatches (N12). Rounds repeat from zero until one finds no blocker and no
   should (N5, DR 059).
 - **Round** - one Inquisition, started from zero with a fresh feature map, never a recheck of an
   earlier round's findings; each round has its own Bugs and nit ticket.
@@ -205,7 +205,10 @@ phases then gave way to the feature map, slices and lenses (N5). The 2026-11-19
 walkthrough renamed or retired four roles (DYD-1082 1bc04dce changes 4, 5, 7, 9): the admiral is the
 coordinator; `code-writer` and `docs-writer` are one `implementer`; the inquisitor kind is gone, its
 phases now reviewer lenses; `what-would-balazs-do` retired into the ticket captain's council-chair
-resource. None of these words creates a file, command, lifecycle, or Linear type.
+resource. The crew kinds then retired too (DYD-1558): `implementer`, `reviewer`, `research` and
+`scout` became the ticket captain's Implement, Review, Findings and Research resources, every
+agent dispatched onto a ticket is its captain, and a lookup goes to a native helper. None of these
+words creates a file, command, lifecycle, or Linear type.
 
 ## Related
 

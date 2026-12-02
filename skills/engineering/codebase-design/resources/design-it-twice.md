@@ -11,7 +11,7 @@ Uses the vocabulary in the `codebase-design` skill: **module**, **interface**, *
 
 ## Process
 
-Crew loading this keeps its role: return any step that shows the user or dispatches agents to your captain.
+A native helper loading this returns any step that shows the user or dispatches agents to the captain that started it.
 
 ### 1. Frame the problem space
 

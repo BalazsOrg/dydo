@@ -28,6 +28,9 @@ Required frontmatter:
 - `status: proposed | accepted | deprecated | superseded`
 - `date: YYYY-MM-DD`
 - `area: <category>` (optional, for filtering)
+- Where the project keeps principles: `applies: [<slug>, ...]`, the principles or axioms the record
+  applies, or `new-ground`; and `weighed:`, one `<slug> over <slug>, because <reason>` for each
+  tension the record resolved
 - `ratification: pending` (only on a `proposed` record a tribunal decided while the user was away;
   removed when he ratifies or overturns it)
 

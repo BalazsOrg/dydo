@@ -28,7 +28,7 @@ type: reference
 
 ## Tickets
 
-- A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a scout, a lookup, one seat among several, a command or a file stays off the record.
+- A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a lookup, a native seat among several, a command or a file stays off the record.
 - One agent holds one ticket, and several steps given to one agent are wrapped in one ticket; sub-tickets may nest.
 - A leaf lane or a batched should is one ticket, with no hops.
 - Hops appear only under a step with its own review loop: Implement, Review (one per round), Fix and Merge, blocked in step order; each goes Todo → In Progress → Done and may be opened ahead in Todo.

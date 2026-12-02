@@ -45,7 +45,7 @@ A skill is a plain `SKILL.md` folder authored directly in the cross-vendor
 ([Decision 049](../project/decisions/049-skills-are-the-source-retire-the-compiler.md)). The
 canonical folder is `skills/<category>/<name>/`, sorted by kind
 ([Decision 050](../project/decisions/050-officers-crew-and-skills-hats-retired.md)): the roles under
-`roles/officers/` and `roles/crew/`, every other skill under `engineering/` or `productivity/`. It
+`roles/officers/`, every other skill under `engineering/` or `productivity/`. It
 keeps Claude's frontmatter, resources, and Codex's `agents/openai.yaml` together. The
 dependency-free `setup-skills.mjs` walks the tree by rule - a folder holding `SKILL.md` is a skill,
 any other folder a category - and creates one directory symlink or Windows junction per skill in

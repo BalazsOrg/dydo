@@ -25,8 +25,12 @@ what he alone has the authority to settle.
 ## Method
 
 1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossaries that
-   already cover this ground; send `research` after anything outside the repository, naming the
-   ticket as its destination once one exists, and take the one-line answer it reports back. Done when
+   already cover this ground; for anything outside the repository, research it by the ticket
+   captain's Research resource (`skills/roles/officers/ticket-captain/resources/research.md`), the
+   whole of it. Before a ticket exists, write what that resource owes in your reply to the user
+   instead of on a ticket, and skip its ending: take the answer, then go on to step 2.
+   Once a ticket exists, open a Research ticket for a fresh captain instead (a captain at level 0
+   sends it to its officer by Ask), and take the answer it reports back. Done when
    every question still standing is one only the user can answer.
 2. **Name the real choice.** Separate what is known from what is assumed, then frame the live options
    with what each one buys and what it costs, drawn by `show-me` when a shape says it faster than

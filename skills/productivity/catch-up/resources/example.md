@@ -96,7 +96,7 @@ Eight review rounds failed. The rounds found both misses by feeding inert string
 
 ## Captain scope
 
-The catch-up skill's captain tells its own deliverable's story. The crew's dispatches and review rounds stay out; the failed review appears once, as an outcome.
+The catch-up skill's captain tells its own deliverable's story. The dispatches and review rounds under it stay out; the failed review appears once, as an outcome.
 
 - **Covers:** the catch-up skill, one deliverable of the dydo 3.6.0 Project, which improves the tools agents use to work safely and keep delivery moving.
 - **State:** The rewrite is with its writer. Your wording verdict comes after review.
