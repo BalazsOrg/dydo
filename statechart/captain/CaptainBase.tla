@@ -19,7 +19,10 @@ EXTENDS Naturals
 \*           of a review), findings (a sub-review), an answer (a Question), or a cut (a Wayfinding
 \*           ticket); "unread" until it is taken (IQ2). A ticket's Type is not its result: a part
 \*           carries its parent's Type (SP3).
-\* merges    its brief says this captain merges its change itself (IQ2, RM1).
+\* merges    its brief says this ticket's change goes to its own review and merge, the captain staying
+\*           with it until it is merged: the writer makes it mergeable and hands it back In Review,
+\*           and its officer opens the Review beside it and, on a PASS, runs `dydo merge` (RM1,
+\*           RM15, DYD-1621 W42). Otherwise its change is returned to the officer for its merge.
 \* proved    the author's receipts are in for the head as it stands (IQ8, RM2).
 \* written   a ticket whose result is findings or a cut has written it (FR24).
 \* call      an answer's call: open until its captain settles it (IQ14); "none" for other kinds.
@@ -95,10 +98,15 @@ EventNames == {
     "open a new Review ticket", "dispatch a reviewer",   \* RM1, FR32, RM33
     "file the blocker Bugs",                             \* FR31, RM8
     "cut the conflict as a sub-ticket",                  \* RM16
+    "the conflict sub-ticket comes back undone",         \* RM26
+    "give the parts this ticket's Type",                 \* FR34, SP3
+    "judge the merge small", "judge the merge big",      \* RM16, FR32
     "act on PASS", "act on FAIL",                        \* RM6, RM8
     "fix the blocker Bugs",                              \* RM9
     "a blocker Bug comes back undone",                   \* RM26
-    "start the repair", "prove the repair",              \* RM15, RM16
+    "hand the mergeable change back In Review",          \* RM1, RM15
+    "send the merge back to the writer",                 \* RM15
+    "prove the repair",                                  \* RM16
     "the repair cannot be done inside the ticket",       \* RM26
     "run the gates", "merge", "green on the merge SHA"   \* RM14, RM15, RM17
 }

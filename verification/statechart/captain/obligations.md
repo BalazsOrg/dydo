@@ -8,7 +8,7 @@ explains: ["verification/statechart/captain/**"]
 
 Hand-written from the rows of the captain's rule register ([statechart/captain/register.md](../../../statechart/captain/register.md)), never from the model (K3). The register is the closed list of rules drawn from his recorded words, the spec and the core page; each property here is named after its row and says what that row requires. When the model breaks one, the model is wrong.
 
-The model they judge is the frame of the captain model (DYD-1504), brought up to his DYD-1621 rulings at DYD-1657: `CaptainBase.tla` and `Captain.tla` in [statechart/captain/](../../../statechart/captain/README.md), at the chart's level, 12 states and 40 actions. The parts that build the phases (intake and Questions, the split, review and merge) add the properties their rows name, here, and register them in `CaptainProperties.cfg`.
+The model they judge is the frame of the captain model (DYD-1504), brought up to his DYD-1621 rulings at DYD-1657: `CaptainBase.tla` and `Captain.tla` in [statechart/captain/](../../../statechart/captain/README.md), at the chart's level, 12 states and 42 actions. The parts that build the phases (intake and Questions, the split, review and merge) add the properties their rows name, here, and register them in `CaptainProperties.cfg`.
 
 ## How a property reads the model
 
@@ -18,11 +18,13 @@ Every step of the model sets `event`, the event record: the set of events the st
 
 ## Properties
 
-`CaptainProperties.cfg` registers nine properties; the property run also checks `TypeOK`, from `Captain.cfg`, and the deadlock check.
+`CaptainProperties.cfg` registers eleven properties; the property run also checks `TypeOK`, from `Captain.cfg`, and the deadlock check.
 
 | Property | Row | What it checks |
 |---|---|---|
-| FR24_DoneWhenTheContractIsMet | FR24 | A close is the captain's alone, with nothing waiting on an answer and the contract met: a merger's merge in, with gates and CI green on the merge SHA; a change it does not merge never closes under it (a change is Done only when it is merged); any other ticket's result in (a verdict written; an answer settled; findings or a cut written). |
+| FR24_DoneWhenTheContractIsMet | FR24 | A close is the captain's alone, with nothing waiting on an answer and the contract met: for a change that goes to its own review and merge, the merge in (run by its officer), with gates and CI green on the merge SHA; any other change never closes under its captain (a change is Done only when it is merged), and is returned for its merge only proved, unclosed, with nothing waiting, and from its parts only once they are wired and its contract met; any other ticket's result in (a verdict written; an answer settled; findings or a cut written). |
+| FR34_APartCarriesItsParentsType | FR34 | Every step that dispatches parts or cuts a conflict as a sub-ticket gives them this ticket's Type, and no other step does. |
+| FR35_OnlyAConflictIsCut | FR35 | A conflict is cut as a sub-ticket only when the gates on record show a CONFLICT, never for a real red. |
 | FR25_EndsAreFinal | FR25 | After a step that closes the ticket, returns a change for its merge, or hands it back, nothing changes. |
 | FR26_EachDecidesItsJob | FR26 | The verdict on a change is written by the reviewer alone, never the captain or a blocker Bug's holder; a verdict ticket's captain writes its own; only an answer's captain settles its call. |
 | FR27_FailHasABlocker | FR27 | A verdict written FAIL has at least one blocker, and one written PASS has none. |
@@ -44,7 +46,7 @@ The register's other property rows are owed by parts 2 to 4. The properties writ
 
 The captain's registered control in `verification/statechart/controls.json` starts in `Leaf` on a ticket whose result is a verdict, with a reviewer's dispatch on record, and steps to `InReview`. `FR28_AVerdictIsNotReviewedAgain` must catch it, and no other frame property reads that step as broken. `run.py --controls` keeps every variable but `state` unchanged on its wrong step, so the step's events are the ones its start state records; `run.py` initializes every variable of `CaptainBase.tla` but `state` explicitly.
 
-`statechart/captain/mutants.mjs` adds twenty-two property mutants: a close before the result is in, a change closed before it is merged, an unproved change returned for its merge and a second actor on a close (FR24), a step after a close (FR25), a FAIL with no blocker Bugs filed (FR31), a Review ticket reused and a round after the Bugs that changes its Scope (FR32), a re-plan that leaves the work ticket closed (FR33), a change returned for its merge that lands in Done (FR29), the captain writing the verdict on its own change and a captain's verdict beside the reviewer's (FR26), a FAIL with no blocker (FR27), a verdict sent to review (FR28), a verdict written under another event's name, an officer's proof beside the captain's, a fix of the Bugs that clears the blockers under its proof, the captain's own repair proved by a Bug's holder, and a dispatch that brings in blockers no verdict wrote (FR29), a sub-review that files Bugs and a reviewer that files Bugs with a PASS (FR31), and a PASS round left open that the next reviewer reopens (FR32). Each must be reported broken by TLC.
+`statechart/captain/mutants.mjs` adds twenty-eight property mutants: a close before the result is in, a change closed before it is merged, an unproved change returned for its merge, an unwired and unproved change returned from its parts and a second actor on a close (FR24), parts sent out without this ticket's Type (FR34), a real red cut as a conflict sub-ticket (FR35), the writer merging its own change (FR29), a repaired merge's round that ignores its size and a Review ticket taken with no Scope (FR32), a step after a close (FR25), a FAIL with no blocker Bugs filed (FR31), a Review ticket reused and a round after the Bugs that changes its Scope (FR32), a re-plan that leaves the work ticket closed (FR33), a change returned for its merge that lands in Done (FR29), the captain writing the verdict on its own change and a captain's verdict beside the reviewer's (FR26), a FAIL with no blocker (FR27), a verdict sent to review (FR28), a verdict written under another event's name, an officer's proof beside the captain's, a fix of the Bugs that clears the blockers under its proof, the captain's own repair proved by a Bug's holder, and a dispatch that brings in blockers no verdict wrote (FR29), a sub-review that files Bugs and a reviewer that files Bugs with a PASS (FR31), and a PASS round left open that the next reviewer reopens (FR32). Each must be reported broken by TLC.
 
 ## Receipts
 

@@ -13,7 +13,7 @@
     "from": "Leaf",
     "to": "InReview",
     "variables": {
-      "event": "{[name |-> \"open a new Review ticket\", by |-> \"captain\"], [name |-> \"dispatch a reviewer\", by |-> \"captain\"]}",
+      "event": "{[name |-> \"hand the mergeable change back In Review\", by |-> \"captain\"], [name |-> \"open a new Review ticket\", by |-> \"officer\"], [name |-> \"dispatch a reviewer\", by |-> \"officer\"]}",
       "ticket": "\"free\"",
       "scope": "\"leaf\"",
       "kind": "\"verdict\"",

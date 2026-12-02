@@ -39,7 +39,9 @@ Take ==
     /\ kind' \in Kinds
     /\ merges' \in IF kind' = "change" THEN BOOLEAN ELSE {FALSE}
     /\ call' = IF kind' = "answer" THEN "open" ELSE "none"
-    /\ UNCHANGED <<ticket, scope, proved, written, asked, part, contract, verdict, blockers, gates, landed, ci>>
+    \* FR32, RM33: a Review ticket, whose result is a verdict or findings, carries one Scope label.
+    /\ scope' \in IF kind' \in {"verdict", "findings"} THEN Scopes ELSE {"none"}
+    /\ UNCHANGED <<ticket, proved, written, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR3, IQ6: the ticket fits one agent, about 100k tokens of context, so it does the work itself.
 WorkItself ==
@@ -176,12 +178,12 @@ HandBackTheWork ==
 
 \* ==== Part 3: the split ====
 
-\* FR11, SP3: each part is dispatched as a sub-ticket.
+\* FR11, SP3, FR34: each part is dispatched as a sub-ticket, carrying this ticket's Type.
 Dispatch ==
     /\ state = "Cutting"
     /\ state' = "Waiting"
     /\ part' = "out"
-    /\ event' = {Ev("dispatch the parts", "captain")}
+    /\ event' = {Ev("dispatch the parts", "captain"), Ev("give the parts this ticket's Type", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR12, SP10: the work cannot be cut inside this ticket, so it goes to its officer.
@@ -229,12 +231,13 @@ HandBackTheWhole ==
     /\ event' = {Ev("a part shows the contract cannot be met", "captain"), Ev("hand back", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* SP16: the parts merge into the parent, proved by their gates on the merge SHA: the whole's receipts.
+\* SP16: the parts of a change merge into the parent, proved by their gates on the merge SHA: the
+\* whole's receipts. The parent's own merge onward is a step of its own.
 WireTheParts ==
     /\ state = "Waiting"
     /\ part = "back"
     /\ contract = "met"
-    /\ merges
+    /\ kind = "change"
     /\ asked = "none"
     /\ part' = "wired"
     /\ proved' = TRUE
@@ -252,22 +255,38 @@ SendTheWholeToReview ==
     /\ part' = "none"
     /\ verdict' = "due"
     /\ scope' \in Scopes
-    /\ event' = {Ev("open a new Review ticket", "captain"), Ev("dispatch a reviewer", "captain")}
+    /\ event' = {Ev("hand the mergeable change back In Review", "captain"), Ev("open a new Review ticket", "officer"), Ev("dispatch a reviewer", "officer")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, contract, blockers, gates, landed, ci>>
 
 \* FR16, FR24, SP18: the parts are back, the contract is met and it merges nothing, so it closes the
-\* ticket. Any result but a change is in. A change that only groups its parts is met once they are
-\* back, since each part whose result is a change is Done only once it is merged.
+\* ticket. Its result is in, and is not a change: a change is Done only when it is merged.
 CloseTheWhole ==
     /\ state = "Waiting"
     /\ part = "back"
     /\ contract = "met"
     /\ ~merges
+    /\ kind # "change"
     /\ asked = "none"
-    /\ kind = "change" \/ ResultIn
+    /\ ResultIn
     /\ state' = "Done"
     /\ part' = "none"
     /\ event' = {Ev("close", "captain")}
+    /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
+
+\* FR16, FR24, SP16: a change whose parts are wired into it, proved, with its contract met, which this
+\* captain does not merge onward: it is not merged yet, so it is returned to its officer for its merge,
+\* the ticket left open, as a leaf's change is.
+ReturnTheWhole ==
+    /\ state = "Waiting"
+    /\ part = "wired"
+    /\ contract = "met"
+    /\ ~merges
+    /\ kind = "change"
+    /\ proved
+    /\ asked = "none"
+    /\ state' = "Returned"
+    /\ part' = "none"
+    /\ event' = {Ev("return the change for its merge", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
 \* ==== Part 4: review and merge ====
@@ -282,7 +301,7 @@ SendLeafToReview ==
     /\ state' = "InReview"
     /\ verdict' = "due"
     /\ scope' \in Scopes
-    /\ event' = {Ev("open a new Review ticket", "captain"), Ev("dispatch a reviewer", "captain")}
+    /\ event' = {Ev("hand the mergeable change back In Review", "captain"), Ev("open a new Review ticket", "officer"), Ev("dispatch a reviewer", "officer")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
 \* FR26, FR27, FR31, RM3: the fresh reviewer, the root captain of the round's own Review ticket, writes
@@ -302,7 +321,7 @@ Pass ==
     /\ verdict = "pass"
     /\ state' = "Merging"
     /\ verdict' = "none"
-    /\ event' = {Ev("act on PASS", "captain")}
+    /\ event' = {Ev("act on PASS", "officer")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
 \* FR17, RM6, RM8: the verdict is FAIL and no blocker is fundamental. Its blockers are Bugs under
@@ -351,16 +370,26 @@ ProveTheRepair ==
     /\ event' = {Ev("prove the repair", "captain")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* RM16: a conflict too big for the change's own captain is cut as a sub-ticket of the change,
-\* carrying its parent's Type.
+\* RM16, FR34: a CONFLICT too big for the change's own captain is cut as a sub-ticket of the change,
+\* carrying its parent's Type. A real red is not a conflict, and is never cut this way.
 CutTheConflict ==
     /\ state = "Fixing"
     /\ blockers = {}
+    /\ gates = "conflict"
     /\ part = "none"
     /\ ~proved
     /\ part' = "out"
-    /\ event' = {Ev("cut the conflict as a sub-ticket", "captain")}
+    /\ event' = {Ev("cut the conflict as a sub-ticket", "captain"), Ev("give the parts this ticket's Type", "captain")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
+
+\* FR21, RM26: the conflict's sub-ticket comes back unresolved, so the repair cannot be done inside this
+\* ticket, and it goes to its officer.
+TheConflictComesBackUndone ==
+    /\ state = "Fixing"
+    /\ part = "out"
+    /\ state' = "HandedBack"
+    /\ event' = {Ev("the conflict sub-ticket comes back undone", "part"), Ev("hand back", "captain")}
+    /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* RM16: the conflict's sub-ticket returns with the resolution, merged into the change's branch and
 \* proved there.
@@ -374,8 +403,9 @@ TheConflictIsBack ==
 
 \* FR20, RM4, RM9, RM16, FR32: the blocker Bugs are Done, or the repair is, so the captain opens a new
 \* Review ticket and a fresh reviewer looks again. After the blocker Bugs, the round keeps the Scope of
-\* the round it follows; after a repair of the merge it is a Leaf evidence check, or a Ticket review
-\* when the merge is big.
+\* the round it follows; after a repair of the merge the captain judges the merge's size on record: a
+\* small one gets a Leaf evidence check, a big one a Ticket review. The repaired merge's red or
+\* CONFLICT is cleared with the new round.
 ReviewAgain ==
     /\ state = "Fixing"
     /\ proved
@@ -383,9 +413,11 @@ ReviewAgain ==
     /\ state' = "InReview"
     /\ verdict' = "due"
     /\ blockers' = {}
+    /\ gates' = "none"
     /\ scope' \in IF blockers # {} THEN {scope} ELSE {"leaf", "ticket"}
-    /\ event' = {Ev("open a new Review ticket", "captain"), Ev("dispatch a reviewer", "captain")}
-    /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, gates, landed, ci>>
+    /\ event' = {Ev("hand the mergeable change back In Review", "captain"), Ev("open a new Review ticket", "officer"), Ev("dispatch a reviewer", "officer")}
+                \cup (IF blockers # {} THEN {} ELSE IF scope' = "leaf" THEN {Ev("judge the merge small", "officer")} ELSE {Ev("judge the merge big", "officer")})
+    /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, landed, ci>>
 
 \* FR21, RM26: a blocker Bug comes back undone, the head not proved, and this captain passes it on.
 HandBackTheBugs ==
@@ -422,7 +454,7 @@ Land ==
     /\ gates = "green"
     /\ landed' = "in"
     /\ gates' = "none"
-    /\ event' = {Ev("merge", "captain")}
+    /\ event' = {Ev("merge", "officer")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, ci>>
 
 \* FR22, FR24, RM17: the merge is in and its gates and CI are green on the merge SHA, so it closes the
@@ -438,16 +470,16 @@ GreenOnTheMergeSha ==
 
 \* FR23, RM15: the merge is not clean and green: a CONFLICT or a real red gate is on record before the
 \* merge. The change's own captain takes it back to repair it on its branch; no Fix ticket exists. The
-\* repair moves the head, so its proof is owed.
+\* repair moves the head, so its proof is owed. The red or the CONFLICT stays on record through the
+\* repair, until the round on the repaired head.
 Repair ==
     /\ state = "Merging"
     /\ landed = "no"
     /\ gates \in {"red", "conflict"}
     /\ state' = "Fixing"
-    /\ gates' = "none"
     /\ proved' = FALSE
-    /\ event' = {Ev("start the repair", "captain")}
-    /\ UNCHANGED <<ticket, scope, kind, merges, written, call, asked, part, contract, verdict, blockers, landed, ci>>
+    /\ event' = {Ev("send the merge back to the writer", "officer")}
+    /\ UNCHANGED <<ticket, scope, kind, merges, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* An end has no step out (FR25); this keeps the deadlock check for every other state.
 Ended == state \in Ends /\ UNCHANGED vars
@@ -477,6 +509,7 @@ Next ==
     \/ WireTheParts
     \/ SendTheWholeToReview
     \/ CloseTheWhole
+    \/ ReturnTheWhole
     \/ SendLeafToReview
     \/ TheReviewerWritesTheVerdict
     \/ Pass
@@ -486,6 +519,7 @@ Next ==
     \/ ProveTheRepair
     \/ CutTheConflict
     \/ TheConflictIsBack
+    \/ TheConflictComesBackUndone
     \/ ReviewAgain
     \/ HandBackTheBugs
     \/ HandBackTheRepair

@@ -26,22 +26,23 @@ EndedBefore == \E x \in event : x.name \in {"close", "return the change for its 
 \* FR24 (core "A ticket", K34; DYD-1621 W38): "it is done when its contract is met", and a change is
 \* Done only when it is merged. A close comes only from the captain, with nothing waiting on an
 \* answer, and with the contract met: a captain that merges has its merge in, with its gates and CI
-\* green on the merge SHA (R20); a change it does not merge closes only when it only groups its
-\* parts and they are back, each Done only once merged, and a proved change it does not merge is
-\* returned for its merge, never closed; any other ticket has its result in (a verdict written; an
-\* answer's call settled; findings or a cut written).
+\* green on the merge SHA (R20); a change it does not merge never closes under it: once proved (a
+\* leaf's change, or its parts wired into it with its contract met) it is returned for its merge and
+\* the ticket stays open; any other ticket has its result in (a verdict written; an answer's call
+\* settled; findings or a cut written).
 FR24_DoneWhenTheContractIsMet ==
     [][ /\ Happens("close") =>
             /\ OnlyBy("close", "captain")
             /\ asked = "none"
             /\ IF merges
                THEN landed' = "in" /\ gates' = "green" /\ ci' = "green"
-               ELSE CASE kind = "change" -> part = "back"
+               ELSE CASE kind = "change" -> FALSE
                       [] kind = "verdict" -> verdict \in {"pass", "fail"}
                       [] kind = "answer" -> call = "settled"
                       [] OTHER -> written
         /\ Happens("return the change for its merge") =>
-            kind = "change" /\ ~merges /\ proved /\ asked = "none" /\ ~Happens("close")
+            /\ kind = "change" /\ ~merges /\ proved /\ asked = "none" /\ ~Happens("close")
+            /\ state = "Waiting" => contract = "met" /\ part = "wired"
     ]_<<vars, seen>>
 
 \* FR25 (AGENTS.md "Sort yourself", H1): an officer holds its ticket to the end and returns; what goes up goes to the
@@ -78,9 +79,10 @@ FR28_AVerdictIsNotReviewedAgain ==
 \* RM17), the reviewer writes the verdict on a change and files its Bugs, and any other ticket's captain
 \* its own (FR26, FR31), and the captain takes every other step of its ticket, its own repair included.
 Owner(n) ==
-    CASE n \in {"dispatched", "open a Question"} -> "officer"
+    CASE n \in {"dispatched", "open a Question", "open a new Review ticket", "dispatch a reviewer", "act on PASS",
+                "merge", "send the merge back to the writer", "judge the merge small", "judge the merge big"} -> "officer"
       [] n = "answer" -> "question"
-      [] n = "a part returns" -> "part"
+      [] n \in {"a part returns", "the conflict sub-ticket comes back undone"} -> "part"
       [] n \in {"fix the blocker Bugs", "a blocker Bug comes back undone"} -> "bug"
       [] n \in {"run the gates", "green on the merge SHA"} -> "tools"
       [] n \in {"write the verdict", "file the blocker Bugs"} -> IF kind = "change" THEN "reviewer" ELSE "captain"
@@ -96,10 +98,10 @@ FR29_TheRecordIsFaithful ==
     [][ /\ \A x \in event' : x.by = Owner(x.name)
         /\ ticket' = ticket
         /\ (state' = "Done" /\ state # "Done") => By({"close"})
-        /\ scope' # scope => By({"open a new Review ticket"})
+        /\ scope' # scope => By({"open a new Review ticket", "set In Progress"})
         /\ (kind' # kind \/ merges' # merges) => By({"set In Progress"})
         /\ (proved' /\ ~proved) => By({"prove the work", "fix the blocker Bugs", "prove the repair", "a part returns", "wire the parts"})
-        /\ (proved /\ ~proved') => By({"act on FAIL", "start the repair", "proves too big"})
+        /\ (proved /\ ~proved') => By({"act on FAIL", "send the merge back to the writer", "proves too big"})
         /\ written' # written => By({"write the result"})
         /\ (call' # call) => By(IF call' = "open" THEN {"set In Progress"} ELSE {"answer the call"})
         /\ (asked' # asked) =>
@@ -110,7 +112,7 @@ FR29_TheRecordIsFaithful ==
              By(CASE part' = "out" -> {"dispatch the parts", "cut the conflict as a sub-ticket"}
                   [] part' = "back" -> {"a part returns"}
                   [] part' = "wired" -> {"wire the parts"}
-                  [] OTHER -> {"cut the next parts", "dispatch a reviewer", "close", "a part returns"})
+                  [] OTHER -> {"cut the next parts", "dispatch a reviewer", "close", "a part returns", "return the change for its merge"})
         /\ (contract' # contract) =>
              By(IF contract' = "unchecked" THEN {"cut the next parts"} ELSE {"check the contract against the spec"})
         /\ (verdict' # verdict) =>
@@ -120,7 +122,7 @@ FR29_TheRecordIsFaithful ==
         /\ blockers' # blockers =>
              By(IF blockers' = {} THEN {"write the verdict", "dispatch a reviewer"} ELSE {"write the verdict"})
         /\ (gates' # gates) =>
-             By(IF gates' = "none" THEN {"merge", "start the repair"} ELSE {"run the gates", "green on the merge SHA"})
+             By(IF gates' = "none" THEN {"merge", "dispatch a reviewer"} ELSE {"run the gates", "green on the merge SHA"})
         /\ landed' # landed => By({"merge"})
         /\ ci' # ci => By({"green on the merge SHA"})
     ]_<<vars, seen>>
@@ -148,9 +150,26 @@ FR32_EachRoundIsANewReviewTicket ==
             /\ verdict = "none"
             /\ scope' \in Scopes
             /\ (state = "Fixing" /\ blockers # {}) => scope' = scope
-            /\ (state = "Fixing" /\ blockers = {}) => scope' \in {"leaf", "ticket"}
+            /\ (state = "Fixing" /\ blockers = {}) =>
+                 /\ scope' \in {"leaf", "ticket"}
+                 /\ scope' = "leaf" <=> Happens("judge the merge small")
+                 /\ scope' = "ticket" <=> Happens("judge the merge big")
         /\ Happens("open a new Review ticket") => Happens("dispatch a reviewer")
+        /\ Happens("dispatch a reviewer") => OnlyBy("hand the mergeable change back In Review", "captain")
+        /\ (kind' \in {"verdict", "findings"}) => scope' \in Scopes
     ]_<<vars, seen>>
+
+\* FR34 (DYD-1621 W37, W38): a part carries its parent's Type. Every sub-ticket this captain cuts, its
+\* parts and a conflict too big for it, is given this ticket's Type in the step that cuts it.
+FR34_APartCarriesItsParentsType ==
+    [][ (Happens("dispatch the parts") \/ Happens("cut the conflict as a sub-ticket"))
+            <=> Happens("give the parts this ticket's Type")
+    ]_<<vars, seen>>
+
+\* FR35 (DYD-1621 W38): only a CONFLICT too big for the change's own captain is cut as a sub-ticket; a
+\* real red gate is the writer's to repair.
+FR35_OnlyAConflictIsCut ==
+    [][Happens("cut the conflict as a sub-ticket") => gates = "conflict"]_<<vars, seen>>
 
 \* FR33 (DYD-1621 W36): on every FAIL, the ticket it judged goes back to In Progress, whether its
 \* blocker Bugs are fixed inside it or it goes back to its officer to re-plan.
