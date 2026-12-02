@@ -2,6 +2,9 @@
 EXTENDS MasterRoute
 
 \* Hand-written from the spec; never generated from the claim model (K3).
+\* Not current workflow: R31's separate master Merge ticket, opened after CI and closed after the merge,
+\* is retired by the DYD-1621 rulings (no ticket stands for a merge); the one-way path still waits for
+\* green CI before the user's click. It changes with the spec in Balazs's words; see obligations.md.
 \* seen records this offered attempt; each re-offer after a revert resets its scope.
 VARIABLE seen
 PropertyInit == Init /\ seen = {state}

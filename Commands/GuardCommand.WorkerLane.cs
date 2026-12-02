@@ -19,8 +19,8 @@ public static partial class GuardCommand
     /// dydo subcommands a sub-agent may run: the documentation and coverage gates (check, fix,
     /// gap-check), read-only inspection (graph, validate, survey), help/version and the machine mode every
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
-    /// pr-ready before they open a PR, merge what a Merge Sub-ticket's code-writer runs to integrate a
-    /// reviewed PR into its feature branch; survey is what the admiral check-in's surveyor runs;
+    /// pr-ready before they open a PR, merge what a change's officer runs to merge its reviewed PR
+    /// into its feature branch; survey is what the admiral check-in's surveyor runs;
     /// statechart is what a sub-agent runs to draw a checked model. The guard reads only the word after dydo, so
     /// statechart's install-skill and resume verbs pass with it: install-skill writes the project's
     /// statechart skill and its projections, and resume installs locked prerequisites after the host's own

@@ -19,6 +19,9 @@ This folder answers "How do I DO this?" - step-by-step instructions for common t
 - **customizing-roles.md** - Creating custom roles and permission sets
 - **writing-good-briefs.md** - How to write effective dispatch briefs
 - **troubleshooting.md** - Common errors and recovery patterns
+- [Testing Strategy](./testing-strategy.md) - where each kind of proof runs, and the gates it owes
+- [Testing Facade](./testing-facade.md) - this repository's test runner, its grammar and manifest
+- [Testing Measurements](./testing-measurements.md) - what this repository's gates measure, per stack and platform
 
 ## When to Add Docs Here
 

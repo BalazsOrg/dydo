@@ -112,22 +112,20 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   ticket's feature files, where the ticket's contract calls for Gherkin. It is contract: the captain
   decides the set, and it is wired without weakening it; a change to it is a contract amendment.
 - **Gate** - any explicit pass/fail checkpoint.
-- **Hop** - one writer's committed pass over a ticket branch: `implement`, `fix` or `merge`, and
-  `proof` for a proof test on a proof branch, a Break reviewer's included. Its SHA is evidence on the ticket,
-  and the reviewer reads the hops in order.
 - **Ticket review** - an independent reviewer's verdict on one candidate against one named rubric,
   before it merges. FAIL means at least one blocker; PASS means none, and may list should and nit
   findings. There is no unlabelled note: every finding carries a severity and is answered.
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
-  now; only a blocker FAILs a review and sends a fix hop. A `should`: a problem that needs a fix, but
+  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
   the fix can wait; the captain files it as its own ticket, and a Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
   all; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
   lists each that needs no fix with its ruling, bringing the user only rulings already made (one
   ruled to need a fix becomes a `should`, listed as one); an inquisition's nits go on
-  its round's nit ticket instead (DR 059). The fix-hop author checks each label against
-  the source and may change it with evidence; the captain records the change and its reason.
+  its round's nit ticket instead (DR 059). The captain fixing a finding checks its label against
+  the source; a label it disputes it leaves unfixed and writes on the finding's ticket with its
+  evidence, and its officer records any change and its reason.
 - **Merge review** - kept only at the landing, as a Merge-confidence council on the landing
   candidate before the user's walkthrough (R20, L16, N6). A merge into the feature branch has none;
   the combined gates on the merge SHA and hosted CI prove it (R18).
@@ -162,16 +160,15 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
   sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
   slices of its own (N5).
-- **Merge** - the Type of a Merge hop, one merge operation (Todo → In Progress → Done) with no
-  Review under it. It is Done when DYTEST holds a green receipt on the merge tree and hosted CI is
-  green on the merge SHA (R20). Its captain runs `dydo merge` itself (R21). A two-way PR into master
-  merges AFK, by its captain, once its evidence is complete (R26).
+- **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
+  by `dydo merge` into a `feature/*` branch, or AFK into master for a two-way change. A merge holds
+  when DYTEST has a green receipt on the merge tree and hosted CI is green on the merge SHA.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
   returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
 - **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's
   review slot, in the one-line `PASS` or `FAIL` form of the
   [Linear Workspace Standard](./linear-workspace-standard.md#communication-and-evidence). A PASS binds one candidate under one contract; a change to
-  either calls for a fresh review. It lives on its Review sub-ticket; a PR body carries only a
+  either calls for a fresh review. It lives on its Review ticket, beside the work it judged; a PR body carries only a
   one-line PASS naming that Review ticket (R17).
 - **Evidence** - a commit, PR, test result, review verdict, or audit artifact linked to a ticket; it
   is not another work item.
@@ -198,8 +195,10 @@ phases and the Issue-resolution plan it posted retired on 2026-09-23 (DR 046, am
 the captain's contract is the ticket's only contract text. The `Specifying` and `Hardening` statuses
 and the tightening or hardening pass retired the same day (DR 047, amended 2026-09-23): a spec review
 shows `In Review`. Wayfinding map, Waypoint, and the Frontier they defined are gone: a Project's map is its
-Linear description, and frontier now means the map tickets above. Workflow retired with the old inquisition harness. Inquisition is now a ticket Type with the
-filing outcome above; its parts and lenses, its proof-only code-writer and its separate record
+Linear description, and frontier now means the map tickets above. Workflow retired with the old inquisition harness. Hop retired on 2026-12-02 with the Implement,
+Fix, Blocker and Merge tickets (DYD-1621): a part carries its parent's Type, a review blocker is a
+`Bug`, and a change is Done only when merged. Inquisition became a ticket Type with the
+filing outcome above, and is now a Review at Inquisition scope (DYD-1621); its parts and lenses, its proof-only code-writer and its separate record
 Feature gave way to the area map, its phases and its own record (DR 059); the area map, areas and
 phases then gave way to the feature map, slices and lenses (N5). The 2026-11-19
 walkthrough renamed or retired four roles (DYD-1082 1bc04dce changes 4, 5, 7, 9): the admiral is the

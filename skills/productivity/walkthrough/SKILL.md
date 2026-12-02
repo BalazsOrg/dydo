@@ -15,7 +15,7 @@ The argument names what to walk - a Milestone, a Project's landing, a feature br
 diff range. Ask which one when it is missing.
 
 Walk it yourself first: the whole state at that SHA, the diff since the last walkthrough and its
-hops, the tickets it closed with their review blocks, the DRs and applicable spec sections those
+commits, the tickets it closed with their review blocks, the DRs and applicable spec sections those
 tickets cite, the returns their captains posted. Then brief the user in four parts, the newest changes
 first, and mark the ones that need his careful look: where a drift from his intent would cost most,
 or a review left doubt.
@@ -45,8 +45,8 @@ fix would change, never only its number or a quote from the review record.
 The tour ends when the user has inspected the files and tried the behavior, or skipped it. Record
 his verdict on the Walkthrough Ticket in his own words, or the skip. Other tours route findings
 through ordinary tickets. A Milestone's or a landing's findings become tickets in the same Project as
-they arrive; at the landing, the map holder commissions the first fix Captain to re-cut its feature
-branch from main for fixes and another landing/walkthrough. An empty landing walkthrough lets the
+they arrive; at the landing, the map holder commissions a captain to re-cut its feature branch
+from main for the fixes, and another landing/walkthrough follows. An empty landing walkthrough lets the
 Project close; the map holder commissions spec retirement by
 `dydo/reference/feature-spec-convention.md`, read from the repository root.
 

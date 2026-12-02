@@ -105,6 +105,17 @@ public class SurveyRulesTests
     }
 
     [Fact]
+    public void OfferedTypes_IncludeReview_AndNoLongerMerge()
+    {
+        var findings = Survey(
+            [Issue(1, label: "Review"), Issue(2, label: "Merge"), Issue(3, "backlog", label: "Review"),
+                Issue(4, "backlog", label: "Merge")]);
+
+        Assert.Equal(["DYD-1"], Keys(findings, "pickable"));
+        Assert.Equal(["DYD-3"], Keys(findings, "uncontracted"));
+    }
+
+    [Fact]
     public void QuestionNoPriority_AnOpenQuestionWithNoPriority()
     {
         var findings = Survey(

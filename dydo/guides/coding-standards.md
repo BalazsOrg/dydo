@@ -199,7 +199,7 @@ dependency cycles are forbidden.
 
 Only code not maintained here (generated, vendored, or minified) is excluded, plus the two
 external-host drivers exempt from the coverage thresholds alone under DR 048's Amendment 2026-09-17
-(see the recorded triages in [Testing Strategy](testing-strategy.md)). There are no tiers, tier annotations, tier
+(see the recorded triages in [Testing Measurements](testing-measurements.md)). There are no tiers, tier annotations, tier
 registries, classic CRAP thresholds, per-file suppressions, or nesting-depth gate. Mutation is a
 separate assurance gate. A stack that lacks a reviewed mechanism reports the capability unavailable;
 absence cannot become a pass. No changed-code mutant may survive or remain uncovered. A survivor
@@ -213,7 +213,7 @@ The project's testing guide names its facade, acceptance runner, adopted gates, 
 ## 7. Smells
 
 Twelve shapes that make code worse than it needs to be (Fowler, _Refactoring_, ch. 3). Each reads what
-it is → how to fix; the reviewer judges by them, and a fix hop works them.
+it is → how to fix; the reviewer judges by them, and the fix after a review works them.
 
 - **Mysterious Name** - hides what it does or holds. → rename; no honest name means a murky design.
 - **Duplicated Code** - one logic shape in two hunks or files. → extract it, call it from both.

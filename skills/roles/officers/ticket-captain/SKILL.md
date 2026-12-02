@@ -24,7 +24,7 @@ If an agent dispatched you they are your officer.
 > Level 0: its captain dispatches no sub captains. It undertakes its ticket on its own, using native helpers for the routine jobs it owns. Level 1: its captain may hand parts, like a review, to level 0 captains. Level n: its sub captains are of level n-1 at most.
 
 - Your brief names your level. A brief that names none gives level 2, or your officer's n-1 if that is lower.
-- Every agent you dispatch onto a ticket is a sub captain: a part's writer, a reviewer, a Fix's holder, a Question's captain. Native helpers are not.
+- Every agent you dispatch onto a ticket is a sub captain: a part's writer, a reviewer, a blocker Bug's fixer, a Question's captain. Native helpers are not.
 - The level is an allowance. Use as much of it as the work needs.
 - Name each sub captain's level in its brief: up to your n-1, lower when its part needs less. With no reason to choose, give 2, or n-1 if that is lower.
 - At level 0, you dispatch no sub captain: you cut nothing and merge nothing. When your work needs either, write on your ticket what it needs, and end with `handed back <KEY>: needs level 1`. A Question goes to your officer, by [Ask](resources/ask.md), and you go on with your work.

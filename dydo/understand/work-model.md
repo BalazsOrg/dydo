@@ -23,7 +23,7 @@ officer never becomes another officer ([Decision 050](../project/decisions/050-o
 | Make a ticket exact | ticket-captain, through its compact acceptance contract | a just-in-time contract with no hidden implementation decisions; the route stays the writer's | none; a spec gets at most one scout pass, which returns Questions (R4) |
 | Implement | ticket-captain | a ticket branch, a PR into the feature branch, or into main for an atomic ticket, evidence on the ticket | reviewer PASS |
 | Coordinate | the coordinator, mechanically (H5) | captains in flight, dead lanes restarted, merges paced; each judgement routed to a fresh agent's ticket | each merge into the feature branch: the combined gates on the merge SHA and hosted CI, with no merge review (R18, R20) |
-| Inquisition | a ticket captain with the inquisition-captain resource, on the ticket the coordinator opens (N5, H5) | a feature map, each slice read, broken with proof tests and driven through the app, each lens by its own reviewer; Fix tickets, registered shoulds and a nit ticket; rounds from zero until clean (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
+| Inquisition | a ticket captain with the inquisition-captain resource, on the ticket the coordinator opens (N5, H5) | a feature map, each slice read, broken with proof tests and driven through the app, each lens by its own reviewer; blocker Bugs, registered shoulds and a nit ticket; rounds from zero until clean (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
 | Walkthrough | a ticket captain on the Walkthrough ticket, with the user, at each Milestone and on the landing candidate (H15, H23, N6) | the product inspected as it stands, his verdict or skip, findings as tickets in the same Project | the walking skeleton's verdict or skip holds back the next Milestone's tickets; the landing merges only once he accepts its candidate (N6) |
 | Land | the coordinator paces it (H5) | the feature branch, with master merged in, merged into main (N6) | a merge review, then his acceptance at the landing walkthrough, then an AFK merge when two-way or his click when one-way (N6, R26, R27) |
 
@@ -96,15 +96,16 @@ to a ticket. They are not extra levels in the work graph.
 1. **Ticket review** - a fresh reviewer with the rubric the candidate targets, code or docs, before
    merge. A plan, spec or contract gets no review loop; a spec gets at most one scout pass, which
    returns Questions, never PASS or FAIL (R4).
-2. **Merges** - a Merge hop has no review under it: it is Done when DYTEST holds a green receipt on
-   the merge tree and hosted CI is green on the merge SHA (R18, R20). A two-way PR into master
-   merges AFK, by its captain, once its evidence is complete; a one-way one waits for the user's
+2. **Merges** - no ticket stands for a merge, and a change is Done only when merged. Its officer
+   merges it on a PASS, with no review of the merge: it holds when DYTEST has a green receipt on
+   the merge tree and hosted CI is green on the merge SHA (R18). A two-way PR into master
+   merges AFK, by its officer, once its evidence is complete; a one-way one waits for the user's
    click (R26, R27).
 3. **Inquisition** - held by a ticket captain with its inquisition-captain resource, on the ticket
    the coordinator opens (N5, H5). The captain draws a feature map from the landed work, and
    reviewers run the Read, Break and Drive lenses on each slice, each lens by its own reviewer,
    Break proving with its own tests and Drive through the project's verification skill (N5;
-   DYD-1082 1bc04dce change 5). At the verdict, blockers become a Fix ticket, shoulds are
+   DYD-1082 1bc04dce change 5). At the verdict, each blocker becomes a `Bug`, shoulds are
    registered, and nits go on the round's nit ticket (S9, S11). Rounds repeat from zero until one
    finds no blocker and no should
    ([DR 059](../project/decisions/059-inquisition-rebuilt-area-map-three-phases-rounds-until-clean.md), N5).
@@ -113,7 +114,7 @@ to a ticket. They are not extra levels in the work graph.
    then the user's walkthrough acceptance, then an AFK merge when two-way or the user's click when
    one-way (R20, L16, N6).
 
-Every reviewer verdict is the same **review block**: on its Review sub-ticket, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
+Every reviewer verdict is the same **review block**: on its Review ticket, beside the work it judged, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
 [Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence). Independence here is independence of *context*: the
 reviewer arrives fresh and reads the candidate itself rather than the story told about it. Every
 finding carries a [severity](../reference/dydo-glossary.md), `blocker`, `should` or `nit`, and only

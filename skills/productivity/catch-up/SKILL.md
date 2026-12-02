@@ -18,7 +18,7 @@ A **deliverable** is something that works differently for Balazs once it is done
 The scope follows the speaker:
 
 - **Coordinator**: every deliverable in its Project.
-- **Ticket captain**: its own deliverable, placed in its Project in one sentence. Split it into parts only for real parallel lanes. Tell the deliverable's story; the hops, retries and review rounds of the captains under it are evidence for that story.
+- **Ticket captain**: its own deliverable, placed in its Project in one sentence. Split it into parts only for real parallel lanes. Tell the deliverable's story; the commits, retries and review rounds of the captains under it are evidence for that story.
 - **Any other agent**: the thing it worked on.
 
 The project is the one you hold; work that only passed through the chat is not in it. Leave out work another officer owns unless it blocks or changes yours; then give it one line naming its owner, not a section.

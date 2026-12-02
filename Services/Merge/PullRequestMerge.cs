@@ -22,6 +22,8 @@ internal sealed partial class PullRequestMerge
     private static readonly HashSet<string> MergeRubrics = ["code", "docs", "merge"];
 
     private static readonly HashSet<string> DefaultBranchNames = new(["master", "main"], StringComparer.OrdinalIgnoreCase);
+    private const string MainRoute = "dydo merge does not merge into it: a one-way change lands there by the user's click, "
+        + "and a two-way change's AFK route is not built yet";
 
     // The pauses before each reread of a PR not yet marked merged: three rereads after the first, four seconds in all.
     private static readonly TimeSpan[] RereadPauses = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
@@ -134,13 +136,14 @@ internal sealed partial class PullRequestMerge
         if (pull.HeadRepo == null || !string.Equals(pull.HeadRepo, pull.BaseRepo, StringComparison.OrdinalIgnoreCase))
             throw MergeStop.Refused($"PR #{_number} comes from {pull.HeadRepo ?? pull.HeadLabel}; dydo merge merges same-repository PRs only");
         if (DefaultNamed(pull.Base, defaultBranch) is { } named)
-            throw MergeStop.Refused($"{pull.Base} is this repository's default branch ({named}); that merge is the user's click");
+            throw MergeStop.Refused($"{pull.Base} is this repository's default branch ({named}); {MainRoute}");
         if (DefaultBranchNames.Contains(pull.Base))
             throw MergeStop.Refused($"{pull.Base} is a default branch name (this repository's default is {defaultBranch}); "
-                + "that merge is the user's click");
+                + MainRoute);
         if (!FeatureBranch.IsValid(pull.Base, _checkout.Root))
             throw MergeStop.Refused($"PR #{_number} targets {pull.Base}; dydo merge merges only into feature/* branches - "
-                + "master, main and the default branch are the user's click");
+                + "into master, main or the default branch a one-way change lands by the user's click, "
+                + "and a two-way change's AFK route is not built yet");
         if (pull.HeadSha != _sha)
             throw MergeStop.Refused($"PR #{_number} head is {Short(pull.HeadSha)}, not the reviewed {Short(_sha)}; "
                 + $"review {Short(pull.HeadSha)} or merge what was reviewed");
@@ -225,7 +228,7 @@ internal sealed partial class PullRequestMerge
         {
             201 => OnThePin(target, Text(reply.Json, "sha") ?? throw MergeStop.ToolError($"GitHub merged PR #{_number} but named no merge commit")),
             204 => null,
-            409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; a Merge code-writer resolves it (code-writer merge resource)"),
+            409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; the change's own captain resolves it on its branch, and the resolution gets a new Review"),
             404 => throw Moved(target),
             _ => throw Failed($"GitHub refused the merge of PR #{_number}", reply)
         };
