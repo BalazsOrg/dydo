@@ -46,7 +46,7 @@ Use this template for writing the PR body:
 
 ## Independent review
 
-PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link, when one exists>
+PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
 
 </details>
 ```

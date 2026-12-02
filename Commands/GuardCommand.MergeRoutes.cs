@@ -26,7 +26,8 @@ public static partial class GuardCommand
                 "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <feature-tip sha40>,",
                 "  which merges a reviewed PR into its feature/* branch. Read the feature tip from the branch ref",
                 "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid;",
-                "  a merge into the default branch is the user's click.");
+                "  dydo merge does not merge into the default branch: a one-way change lands there by the",
+                "  user's click, and a two-way change's AFK route is not built yet.");
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.DefaultBranchChange) is { } change)
             return RefusePr("BLOCKED: Agents do not change the repository's default branch; the default branch is the user's (DR 061).",
                 $"  Detected: {change.Form}",

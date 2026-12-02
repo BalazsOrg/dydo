@@ -10,6 +10,14 @@ re-read against the amendment approved at updatedAt 2026-11-20T01:58:55.576Z and
 (DYD-1082 555a8300, DYD-1195 envoy 5) before the generated actions were read (DYD-1289). Rule IDs below
 refer to that document. These are test inputs, never builder output (K3, DR 064 §1).
 
+Not current workflow: the `hops`, `review`, `feature-merge`, `liveness` and `ticket-status` rows, and
+the properties under them, verify the approved spec's hop rules (S3, S4, S9, S24, R8, R20, R22):
+Implement, Review, Fix rN and Merge hops. The DYD-1621 rulings of 2026-12-02 retire them: a part
+carries its parent's Type, each review round is a Review ticket beside the work, a blocker is a Bug
+under the ticket judged, and a change is Done only when merged. These rows and properties change with
+the spec, in Balazs's words; the
+[Linear Workspace Standard](../../dydo/reference/linear-workspace-standard.md) holds the current rules.
+
 | Machine | Required behaviour from the spec | Coverage in this PR |
 |---|---|---|
 | overview | Skills precede the final candidate (K20); inquisition, merge review and acceptance precede landing (N5, N6); cleanup follows landing (S14, D11). | Phase order checked; skills/final-candidate and cleanup unobservable. |
