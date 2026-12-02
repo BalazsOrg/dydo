@@ -93,12 +93,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Method** - a plain skill used inside other work, carrying no identity of its own: co-thinker,
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
-  maintain-formal-verification-skill. These load only when the user asks: to-project, to-ticket,
+  maintain-formal-verification-skill, statechart. These load only when the user asks: to-project, to-ticket,
   in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
   when an officer briefs an agent it dispatches).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
   grill-me, bro, improve-codebase-architecture, create-verification-skill,
-  create-formal-verification-skill, statechart, update-dydo, retro.
+  create-formal-verification-skill, update-dydo, retro.
 - **Rubric** - the one named standard a reviewer judges a candidate against: code or docs (D6). A
   spec gets no review, only an optional scout pass that returns Questions (R4).
 

@@ -28,14 +28,14 @@
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 10746,
-      "sha256": "e1ddd4529cf459dfe3760a6e831800e9f1fbff18f5fa944f298cc6f9ed9791f2"
+      "bytes": 11520,
+      "sha256": "cdaf691f42e25b88ccd0bbba16e59fdc7c07016f1731f86be0867cfb5d533f76"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",
       "resource": "Statechart/payload/skills/engineering/statechart/agents/openai.yaml",
-      "bytes": 43,
-      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      "bytes": 42,
+      "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935"
     },
     {
       "path": "skills/engineering/statechart/references/render.md",

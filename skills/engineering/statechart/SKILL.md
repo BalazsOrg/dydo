@@ -1,7 +1,6 @@
 ---
 name: statechart
-description: "Draw a checked TLA+ model and its shortest bug paths as a statechart."
-disable-model-invocation: true
+description: "A bounded TLA+ model of a stateful design or its code, checked by TLC and drawn as a statechart. Use to catch gaps in a substantial review or optimization of stateful work, or to show the user a checked model's states and shortest bug paths."
 ---
 
 <!-- Adapted from cursor/plugins pstack/skills/statechart at 1ba91fc25c0977741dd0e267849e6234b037ed0a (MIT). -->
@@ -9,6 +8,15 @@ disable-model-invocation: true
 # Statechart
 
 The chart shows how a system moves between states, in the words of the person who reads it. That person, the reader, decides whether the behavior is right.
+
+## Two uses
+
+One checked model serves two readers:
+
+- **Agent check**: you are the reader, catching gaps on your own in a substantial review or optimization. Write the rules as INVARIANTs, run, read `report.md`, replay every bug path against the real code, and return the findings with the inputs that **Hand off** names. No chart needs showing, and the view is optional.
+- **Walkthrough**: the user is the reader. Put their words in a view module, and show the chart with the hand-off.
+
+Both use the same spec, config, bounds and sync commit. A walkthrough changes only the view; a changed rule or bound is a new check, run again.
 
 ## Run
 

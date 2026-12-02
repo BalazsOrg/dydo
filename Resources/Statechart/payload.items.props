@@ -17,12 +17,12 @@
     </StatechartPayload>
     <EmbeddedResource Include="skills/engineering/statechart/PROVENANCE.md" LogicalName="Statechart/payload/skills/engineering/statechart/PROVENANCE.md" />
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
-      <ExpectedHash>e1ddd4529cf459dfe3760a6e831800e9f1fbff18f5fa944f298cc6f9ed9791f2</ExpectedHash>
+      <ExpectedHash>cdaf691f42e25b88ccd0bbba16e59fdc7c07016f1731f86be0867cfb5d533f76</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/SKILL.md</ResourceName>
     </StatechartPayload>
     <EmbeddedResource Include="skills/engineering/statechart/SKILL.md" LogicalName="Statechart/payload/skills/engineering/statechart/SKILL.md" />
     <StatechartPayload Include="skills/engineering/statechart/agents/openai.yaml">
-      <ExpectedHash>a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94</ExpectedHash>
+      <ExpectedHash>8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/agents/openai.yaml</ResourceName>
     </StatechartPayload>
     <EmbeddedResource Include="skills/engineering/statechart/agents/openai.yaml" LogicalName="Statechart/payload/skills/engineering/statechart/agents/openai.yaml" />
