@@ -86,8 +86,9 @@ const untouched = (a, b) => Object.keys(a).every((k) => k === "state" || k === "
 
 // Each chart arrow's condition: what its words claim of every step under it, in plain words (claim),
 // and as a test over the step's two states (holds). Written from the words, never from the model's
-// actions. A part that changes the model keeps every condition true, or brings the arrow to him as a
-// view change.
+// actions. A part that changes the model keeps every condition true. Where a ruling he has recorded
+// makes an arrow's words untrue, the agent relabels only those words, re-pins them in check-chart.mjs
+// and lists each old → new wording in the PR body (W45); a chart change no ruling covers goes to him.
 export const conditions = {
   "Dispatched --> HandedBack": {
     claim: "the ticket is held by another agent or closed, so the captain cannot take it and hands it back untouched, with the reason on record",
@@ -217,10 +218,16 @@ export const conditions = {
   },
 };
 
-// The model cases no chart state or arrow has words true of. The chart is his approved view, so its
-// words are not bent to fit: each case is placed where it least misleads and brought to him for a view
-// change. check-chart.mjs prints them on every run. Each arrow's condition above tests what is still
-// true of its steps; the words listed here are the part that is not. DYD-1657 found nine, from his
+// The model cases whose chart change needs his approval: no chart state or arrow has words true of
+// them.
+// The chart is his approved view, so its words are not bent to fit. Where a recorded ruling makes
+// words untrue and a relabel of those words alone makes them true, the agent changing the model
+// relabels them, re-pins them in check-chart.mjs and lists each old → new wording in the PR body,
+// and the case is not listed here (W45). A case that needs a new state, a new arrow, or a word whose
+// meaning changes beyond the ruling is placed where it least misleads and brought to him for a view
+// change, even when a ruling settles the process. check-chart.mjs prints them on every run. Each
+// arrow's condition above tests what is still true of its steps; the words listed here are the part
+// that is not. DYD-1657 found nine, from his
 // rulings of 2026-12-02 on DYD-1621; he gave new words for all nine on DYD-1657 ("Chart wording:
 // Balazs's ruling", 2026-12-02), applied at DYD-1721, so none is left.
 export const mismatches = [];
