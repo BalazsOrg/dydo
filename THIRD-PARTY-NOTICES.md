@@ -32,23 +32,26 @@ the original baseline, unless a later section of this notice repins them.
 |---|---|
 | `pr` | `skills/engineering/pr/SKILL.md`, `skills/engineering/pr/agents/openai.yaml`, `skills/engineering/pr/CREDITS.md` |
 
-The `pr` files above retain the pinned upstream baseline, credits and metadata, with local
-independent-review and glossary-path adaptations in `SKILL.md`; their attribution is recorded here
-rather than inserted into the skill. Upstream `CREDITS.md` preserves the attribution to Dex Horthy’s
-`show-me` material.
+The `pr` files were first imported from v1.3.1 and are now adapted at the later commit below;
+upstream's `pr` files are identical at both commits. `SKILL.md` records the attribution in its
+header and `CREDITS.md` in its text, which lists dydo's changes and keeps the attribution to Dex
+Horthy’s `show-me` material.
 
 The following portions are imported, updated or adapted from commit
-`6f7f7831a625f040a8e06a0e7954826b87ce775a`. Each adapted file records the attribution in its own
-header.
+`6f7f7831a625f040a8e06a0e7954826b87ce775a`. Each adapted `SKILL.md` and resource file records the
+attribution in its own header; `agents/openai.yaml` files carry no header, and `pr/CREDITS.md`
+records it in its text.
 
 | Upstream portion | Adapted in |
 |---|---|
 | `codebase-design` | `skills/engineering/codebase-design/SKILL.md`, `skills/engineering/codebase-design/resources/deepening.md`, `skills/engineering/codebase-design/resources/design-it-twice.md` |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs/SKILL.md` |
 | `domain-modeling` and its `GLOSSARY-FORMAT.md` | `skills/engineering/domain-modeling/SKILL.md`, `skills/engineering/domain-modeling/resources/glossary-format.md` |
+| `pr` | `skills/engineering/pr/SKILL.md`, `skills/engineering/pr/agents/openai.yaml`, `skills/engineering/pr/CREDITS.md` |
 | `prototype` | `skills/engineering/prototype/SKILL.md`, `skills/engineering/prototype/resources/logic.md`, `skills/engineering/prototype/resources/ui.md` |
 | `retro` | `skills/productivity/retro/SKILL.md`, `skills/productivity/retro/agents/openai.yaml` |
 | `tdd` and its `mocking.md` | `skills/engineering/tdd/SKILL.md`, `skills/engineering/tdd/resources/mocking.md` |
+| `teach` | `skills/productivity/teach/SKILL.md` |
 | `wait-what` | `skills/productivity/bro/SKILL.md` |
 
 The following portion is updated from upstream `main` at commit
