@@ -62,6 +62,8 @@ Each command ran under the gate lock and the agent memory cap, with dydo's manag
 
 Output was written under `/tmp/dyd1657-*` and is not kept.
 
+DYD-1721 applied Balazs's nine new chart labels (register W44) and re-pinned the chart's words; the model, its config and the properties are unchanged. On that change, under the gate lock and the agent memory cap: the view check exit 0, with the same 2,014 generated, 1,203 distinct states, depth 14, and 1,667 steps, and no mismatches printed; the register check exit 0, 123 rows and 86 other source keys cited (W44 added); the statechart tool exit 0, `TypeOK` and `NoDeadlock` holding on 1,203 states; the mutants exit 0, all 50 caught. Output was written under `/tmp/dyd1721-*` and is not kept.
+
 ## Related
 
 - [The register](../../../statechart/captain/register.md)

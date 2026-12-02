@@ -16,7 +16,7 @@ export const states = {
   Fixing: "Fixing",
   Merging: "Merging",
   Done: "Done",
-  // A proved change that goes back to its officer for its merge, the ticket left open (a mismatch).
+  // A proved change that goes back to its officer for its merge, the ticket left open: "Finished", not Done.
   Returned: "Done",
   HandedBack: "HandedBack",
 };
@@ -220,61 +220,10 @@ export const conditions = {
 // The model cases no chart state or arrow has words true of. The chart is his approved view, so its
 // words are not bent to fit: each case is placed where it least misleads and brought to him for a view
 // change. check-chart.mjs prints them on every run. Each arrow's condition above tests what is still
-// true of its steps; the words listed here are the part that is not. Found at DYD-1657, from his
-// rulings of 2026-12-02 on DYD-1621.
-export const mismatches = [
-  {
-    model: "Fail",
-    under: "InReview --> Fixing",
-    why:
-      'the words say "one Fix ticket takes every blocker", but there is no Fix ticket: the reviewer files each blocker as a Bug under the ticket it judged, and the ticket goes back to In Progress while those Bugs are fixed',
-  },
-  {
-    model: "Fixing FixTheBugs ProveTheRepair CutTheConflict TheConflictIsBack",
-    under: "Fixing",
-    why:
-      'the state says "Waiting on the Fix", but there is no Fix: the ticket is back In Progress while its blocker Bugs are fixed, often by this captain itself, or while this captain repairs its own merge, or waits on a conflict too big for it, cut as a sub-ticket with its Type',
-  },
-  {
-    model: "ReviewAgain",
-    under: "Fixing --> InReview",
-    why: 'the words say "the Fix is done", but what is done is the ticket\'s blocker Bugs, or the repair of its merge; the reviewer looks again on a new Review ticket',
-  },
-  {
-    model: "HandBackTheBugs HandBackTheRepair TheConflictComesBackUndone",
-    under: "Fixing --> HandedBack",
-    why: 'the words say "the Fix comes back undone", but what comes back undone is a blocker Bug, or the repair of the merge that this captain cannot do inside its ticket, or the sub-ticket a conflict too big for it was cut into',
-  },
-  {
-    model: "Repair",
-    under: "Merging --> Fixing",
-    why:
-      'the words say "a Fix ticket repairs it", but the officer sends the merge back to the writer, this captain, which resolves the conflict or the red itself; only a conflict too big for it becomes a sub-ticket, which carries its parent\'s Type',
-  },
-  {
-    model: "SendLeafToReview SendTheWholeToReview",
-    under: "Leaf --> InReview and Waiting --> InReview",
-    why:
-      'the words say "it merges it" and "it merges them", but the writer does not merge: it makes its change mergeable and hands it back In Review, and its officer opens the Review beside it and, on a PASS, lands it by the route register RM14 and RM15 give',
-  },
-  {
-    model: "Merging Pass Land",
-    under: "Merging",
-    why: 'the state says "Merging its change", but the writer, this captain, does not merge: its officer lands it while the writer waits, by the route register RM14 and RM15 give, and a merge that no longer goes clean comes back to the writer',
-  },
-  {
-    model: "ReturnTheWork ReturnTheWhole",
-    under: "Leaf --> Done and Waiting --> Done",
-    why:
-      'the words say "so it closes the ticket", but a change is Done only when it is merged: a proved change wired with the whole, not on its own review and merge, is returned to its officer for its merge and the ticket left open',
-  },
-  {
-    model: "Returned",
-    under: "Done",
-    why:
-      'the state says "Done, one line back to its officer", but a change returned for its merge is not Done: the captain\'s run has ended and its one line has gone back, while the ticket stays open until the change is merged',
-  },
-];
+// true of its steps; the words listed here are the part that is not. DYD-1657 found nine, from his
+// rulings of 2026-12-02 on DYD-1621; he gave new words for all nine on DYD-1657 ("Chart wording:
+// Balazs's ruling", 2026-12-02), applied at DYD-1721, so none is left.
+export const mismatches = [];
 
 // The chart place of one model step: the chart state it stays inside, or the arrow it stands under.
 export function place(from, to) {
