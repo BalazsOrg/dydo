@@ -112,7 +112,7 @@ management, including FutureFeatures.
    small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
    delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
    should, then the Project lands.
-5. **Land and inspect** - the landing Merge obtains acceptance review, the user lands the feature,
+5. **Land and inspect** - the landing candidate obtains acceptance review, the user lands the feature,
    then its last Milestone's Walkthrough inspects it; each earlier Milestone had its own. An empty
    landing Walkthrough closes the Project; findings reopen the lap in the same Project.
 

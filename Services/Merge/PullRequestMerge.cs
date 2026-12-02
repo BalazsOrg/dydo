@@ -228,7 +228,7 @@ internal sealed partial class PullRequestMerge
         {
             201 => OnThePin(target, Text(reply.Json, "sha") ?? throw MergeStop.ToolError($"GitHub merged PR #{_number} but named no merge commit")),
             204 => null,
-            409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; a Merge code-writer resolves it (code-writer merge resource)"),
+            409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; the change's own captain resolves it on its branch, and the resolution gets a new Review"),
             404 => throw Moved(target),
             _ => throw Failed($"GitHub refused the merge of PR #{_number}", reply)
         };
