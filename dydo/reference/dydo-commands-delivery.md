@@ -111,7 +111,7 @@ pin, refuses with nothing merged. A base still at the pin is a tool error with G
 is no squash or rebase. The commit message is `Merge pull request #<n> from <owner>/<head-ref>`, the
 PR title, and the trailers `Dydo-Merge: dydo <version>`, `Reviewed-Candidate: <sha>`,
 `Target-Tip: <pin>` and `Review: <the PASS line, first 200 characters>`. A conflict (`409`) is
-refused, to be resolved on the ticket branch by a Fix and its review (the ticket captain's Merge resource).
+refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md#tickets)).
 
 Output on stdout, the captain's merge receipt:
 `merged PR #<n> (<sha12>) into <base> at <pin12> as <merge12>; PR marked merged: yes|pending|unverified`,
@@ -131,7 +131,7 @@ parents need merge review. A merge that succeeded exits `0` even when the PR cou
 about four seconds, and never prints `no` after a successful merge).
 
 `dydo init` and `--join` write narrow allow rules for both hosts (see [dydo init](./dydo-commands-core.md#dydo-init)),
-and the guard lets a sub-agent run it: a Merge Sub-ticket's captain runs it. The guard hard blocks
+and the guard lets a sub-agent run it: a change's officer runs it. The guard hard blocks
 the other merge routes for every caller: raw `gh pr merge`, `gh api` and GraphQL merge calls, a
 `git push` to the default branch and default-branch changes
 ([merge-route blocks](./../understand/guard-system-enforcement.md#also-enforced)); each refusal names `dydo merge`.

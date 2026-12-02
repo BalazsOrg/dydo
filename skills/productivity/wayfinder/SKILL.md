@@ -85,7 +85,7 @@ protocol. Assets created while resolving a ticket are linked from it, not pasted
 
 For the Project's map holder, contracts are tickets under the Project; for a captain they are
 Sub-tickets under its ticket. The same Types, statuses and chain hold. The captain specifies its parent before naming
-disjoint parallel lanes, and each merging lane or ticket gets its own Merge Sub-ticket in order, except an atomic ticket's own merge into main.
+disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
 
@@ -98,7 +98,7 @@ broken this).
 
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
   it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
-  review, and its Merge Sub-ticket.
+  review, and its merge.
 - **Research**: Reading documentation, third-party APIs, or local resources like knowledge
   bases to surface a fact a decision waits on. Resolved by a fresh ticket captain, dispatched with
   `/ticket-captain`, which answers it by its Research resource. Use when authoritative evidence,

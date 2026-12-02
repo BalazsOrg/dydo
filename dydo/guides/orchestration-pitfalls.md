@@ -32,7 +32,7 @@ branch cut from a stale base, or from the wrong branch entirely, cannot see a pr
 merged.
 
 **Rule:** cut from the ticket's base branch and post branch, base SHA and worktree path on the ticket
-before the first edit. Keep the ticket blocked in Linear until its blockers land, and integrate the later prerequisite through a Merge Ticket, preserving existing hop SHAs.
+before the first edit. Keep the ticket blocked in Linear until its blockers land, and bring the later prerequisite in by a merge commit on the ticket branch, preserving existing commit SHAs.
 
 ## 3. A whole-tree `git add`
 
@@ -75,11 +75,11 @@ claimed green. The review block names the model, so who judged what stays observ
 eighth review pass.
 
 **Mechanism:** an unlabelled note is a finding nobody owns; it slips into the integrated state, where
-it costs more to find. Making every note a FAIL is the opposite failure: each nit becomes a fix hop,
+it costs more to find. Making every note a FAIL is the opposite failure: each nit becomes a fix round,
 the PR grows, and the same candidate keeps failing.
 
 **Rule:** every finding carries a severity and an answer
-([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs and goes to a fix hop; a
+([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs, and it becomes a `Bug` under the ticket judged; a
 `should` becomes its own ticket the Project's landing waits on; a `nit` is one line on the record,
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
 and FAIL, and the relief valve for a looping blocker is the cap - a fifth consecutive FAIL on one
@@ -112,9 +112,10 @@ worktree supplied it, or whether an edit landed afterwards.
 
 **Rule:** let the review block pin it - candidate and base SHA, and each gate result recorded against
 that candidate with its command, environment, exit and where the output can be seen - posted on the
-ticket and in the PR body. Every merge that has a Merge Ticket is followed by its own review of the
-integrated state, and the last one proves the plan's acceptance criteria. An atomic ticket's merge
-into main has none; its ticket review PASS, green CI and the user's click stand in its place.
+ticket and in the PR body. A merge into the feature branch has no review of its own: the combined
+gates on the merge SHA and hosted CI prove it, and a conflict's resolution gets a new Review. The
+landing's review proves the plan's acceptance criteria. An atomic ticket's merge into main rests on
+its ticket review PASS, green CI and the user's click.
 
 ## 9. A spawned agent without its methodology
 

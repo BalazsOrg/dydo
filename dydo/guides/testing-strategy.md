@@ -28,9 +28,9 @@ the commands that implement selection; a cheap test is not automatically suffici
 | Stage | Required proof |
 |---|---|
 | While building | Surgical tests that decide the change's behavior. |
-| Each committed code hop | Affected-feature Light, including reached features and shared tests, plus applicable static assurance. |
+| Each code commit handed to review | Affected-feature Light, including reached features and shared tests, plus applicable static assurance. |
 | Final candidate | Own-feature Heavy when the declared plan contains Heavy, including any reached Heavy behavior and every Heavy-only source owed to it; ticket-scoped coverage producer and consumer once, as below. Retain required static and mutation gates. |
-| Documentation-only hop | Bounded documentation, setup and reference checks its contract names; runtime tests only where the change actually reaches behavior. |
+| Documentation-only change | Bounded documentation, setup and reference checks its contract names; runtime tests only where the change actually reaches behavior. |
 | CI or explicit human request | Whole suites for broad observations; hosted CI also requires whole-stack coverage. A coverage producer may itself execute a stack suite; reuse its suite verdict where supported instead of launching the same suite twice. |
 
 Coverage is scoped to the ticket. Its coverage producer runs the ticket's own Light feature

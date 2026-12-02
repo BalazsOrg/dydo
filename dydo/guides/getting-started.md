@@ -151,8 +151,8 @@ touching a status, which only a captain sets.
 
 The operating model is in the [Work Model](../understand/work-model.md): an idea goes to a
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
-captains on its ready tickets (H4, H5), captains own tickets, every merge inside a
-Project is a Merge Ticket, and the user acts at the gates,
+captains on its ready tickets (H4, H5), captains own tickets, a change is Done only when its
+officer has merged it on a PASS, and the user acts at the gates,
 clicking an atomic ticket's reviewed PR into main. The
 [Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them works
 in.

@@ -13,7 +13,7 @@ internal static class SurveyRules
 {
     private static readonly HashSet<string> ClosedTypes = ["completed", "canceled", "duplicate"];
     private static readonly HashSet<string> AutoOfferTypes = new(StringComparer.OrdinalIgnoreCase)
-        { "Feature", "Bug", "Merge", "Enablement", "Prototype" };
+        { "Feature", "Bug", "Review", "Enablement", "Prototype" };
 
     public static List<SurveyFinding> Find(LinearProjectRead read)
     {

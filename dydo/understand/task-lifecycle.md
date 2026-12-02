@@ -60,11 +60,11 @@ worktree, session, commits, PR and test runs are evidence for that ticket, never
 records.
 
 Every delivery kind starts with the captain making its contract exact. Linear has seven statuses
-(S5); a step with its own review loop shows its progress in hop sub-tickets: Implement, Review (one
-per round), Fix and Merge. The writer
+(S5). A part carries its parent's Type, and no ticket names a step of the work: each review round is
+a Review ticket beside the work, and a review blocker is a `Bug` under the ticket it judged. The writer
 posts nothing before code unless the work splits into disjoint lanes or the contract is inexact;
-its IMPLEMENTED return carries the hop SHA, the red proof, the gates run and any blocker. A
-scenario changes only through a fresh author's fix hop. Every hop's SHA is posted, preserved and passed to the next hop's captain.
+its return carries the commit SHA, the red proof, the gates run and any blocker. A
+scenario changes only through a fresh author's fix. Every commit SHA handed on is posted, preserved and passed to the next captain.
 
 ## Reviewed, then merged
 
@@ -73,15 +73,15 @@ the landing; the review block's one-line form is locked in the
 [Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence).
 In short:
 
-- A fresh reviewer judges the wired parent once, before its Merge hop, and the verdict goes on its
-  Review hop (R2, R17).
-- A FAIL's blockers become Fix rN, a writer captain's fix hop (usually the one that wrote the change) with those
-  blockers as its contract;
-  a fresh round follows that judges the fix at full lenses and, for each blocker, every other place
+- A fresh reviewer judges the wired parent once, before it merges, and the verdict goes on its
+  Review ticket, beside the parent (R2, R17).
+- At a FAIL, each blocker becomes a `Bug` under the ticket judged, which goes back to In Progress;
+  a writer captain (usually the one that wrote the change) fixes them, each Bug closing Done when
+  fixed, and a fresh round, a new Review ticket, follows that judges the fix at full lenses and, for each blocker, every other place
   in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
 - After round 3 comes a checkpoint, not a stop: by default one more round (R10).
-- A merge into the feature branch has no review: its Merge hop is Done on a green DYTEST receipt on
-  the merge tree and green hosted CI on the merge SHA (R18, R20).
+- A merge into the feature branch has no review and no ticket: the change's officer merges it on a
+  PASS, and it holds on a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA (R18).
 - Only the landing keeps a merge review (R20, N6).
 - The captain files each should as its own ticket and records each nit as one line
   ([severity](../reference/dydo-glossary.md)).
@@ -103,7 +103,7 @@ A blocked captain releases: post the resume SHA, push the branch, clean the work
 made (lanes, merge checkouts, temp checkouts) with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, return the parent to Todo and unassign. The
 worktree its thread runs in belongs to T3: leave it. A user takeover does the same; a dead session leaves its
-last recorded hop without a final push. The coordinator's next wake picks up blocker-cleared work (H5).
+last recorded commit SHA without a final push. The coordinator's next wake picks up blocker-cleared work (H5).
 
 ## Where the user is asked
 
