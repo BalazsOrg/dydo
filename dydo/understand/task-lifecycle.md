@@ -75,7 +75,8 @@ In short:
 - A fresh reviewer judges the wired parent once, before its Merge hop, and the verdict goes on its
   Review hop (R2, R17).
 - A FAIL's blockers become Fix rN, an `implementer`'s fix hop with those blockers as its contract;
-  a fresh full-lens round follows (R8, S9).
+  a fresh round follows that judges the fix at full lenses and, for each blocker, every other place
+  in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
 - After round 3 comes a checkpoint, not a stop: by default one more round (R10).
 - A merge into the feature branch has no review: its Merge hop is Done on a green DYTEST receipt on
   the merge tree and green hosted CI on the merge SHA (R18, R20).
