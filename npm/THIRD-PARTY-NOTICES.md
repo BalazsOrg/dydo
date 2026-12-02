@@ -4,9 +4,9 @@
 
 Several dydo skills contain adaptations of material from
 [mattpocock/skills](https://github.com/mattpocock/skills), originally pinned at commit
-`6654f6b60cd9d5be8b54c6fafe44346dabeb3b76`. Each adapted file records its source attribution in its own
-header in the canonical `skills/<category>/<name>/` folders (`engineering/`,
-`productivity/`).
+`6654f6b60cd9d5be8b54c6fafe44346dabeb3b76`, except for portions that a later section of this notice
+repins. Each adapted file records its source attribution in its own header in the canonical
+`skills/<category>/<name>/` folders (`engineering/`, `productivity/`).
 
 | Upstream skill | Adapted in |
 |---|---|
@@ -26,7 +26,7 @@ header in the canonical `skills/<category>/<name>/` folders (`engineering/`,
 
 The following portions are imported or updated from v1.3.1, commit
 `24fe0ef7737efae15c87225755e9f6f5965e4888`. Other portions and unchanged adaptations above retain
-the original baseline.
+the original baseline, unless a later section of this notice repins them.
 
 | Upstream portion | Adapted in |
 |---|---|
