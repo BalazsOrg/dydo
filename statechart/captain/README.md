@@ -27,11 +27,11 @@ The frame and the register follow his DECIDED rulings on DYD-1621 (register W35 
 - There are no hop types: a captain works from its ticket's result, and a part carries its parent's Type (FR30).
 - There is no Fix ticket. A FAIL's reviewer files each blocker as a Bug under the ticket it judged; that ticket goes back to In Progress while the Bugs are fixed (`Fail`, `FixTheBugs`, `HandBackTheBugs`). Each round is a new Review ticket (FR32).
 - Review is a Type with one Scope label, and an inquisition is a Review at its biggest scope (RM33).
-- Merge is not a type. A change is Done only when it is merged (FR24): a captain that does not merge its change returns it to its officer (`ReturnTheWork`, `ReturnTheWhole`, model state `Returned`, shown as `Done`). The change's own captain repairs a CONFLICT or a real red (`Repair`, `ProveTheRepair`, `HandBackTheRepair`).
+- Merge is not a type. A change is Done only when it is merged (FR24): a captain that does not merge its proved change returns it to its officer for its merge and leaves the ticket open (`ReturnTheWork`, model state `Returned`, shown as `Done`); a change that only groups its parts closes once they are back, each merged. The change's own captain repairs a CONFLICT or a real red (`Repair`, `ProveTheRepair`, `HandBackTheRepair`), and cuts a conflict too big for it as a sub-ticket with its Type (`CutTheConflict`, `TheConflictIsBack`). Each Review ticket carries one Scope, the model's `scope` fact (FR32, RM33), and every FAIL sets the work ticket back to In Progress (FR33).
 - A sub-review hands back findings only: only the review's root captain gives the verdict, rules on nits and files the Bugs (FR31). How a review splits is its captain's call, and a sub-review may split again (SP2).
 - Process lives in `ticket-captain` and its resources, craft in skills; wayfinding is a dedicated captain's job (`positions.md`, IQ23).
 
-The approved words that these make untrue are the six `mismatches`; `check-chart.mjs` prints them on every run. The council (DYD-1649) is unsettled and left as it was.
+The approved words that these make untrue are the seven `mismatches`; `check-chart.mjs` prints them on every run. The council (DYD-1649) is unsettled and left as it was.
 
 ## The event record
 
@@ -71,7 +71,7 @@ The properties the model must keep are hand-written too, in [verification/statec
 - **a step under an arrow where the arrow's condition is false of it**: each arrow's words are tested on every step under it, over the values of the step's two states and its events, not on its endpoints alone;
 - a place the map gives an action that no step of it takes, a chart arrow no step stands under, a chart state no reachable model state is shown as, and a model state or action never reached.
 
-`mutants.mjs` shows the checks bite. Each mutant changes one line of a copy of the model, and the check it names must fail on it: the view check for the PASS arrow taken on a FAIL, the FAIL arrow on a PASS, a close before the result is in, a held ticket taken, the next parts cut on a met contract, a hand-back that overwrites its reason, a change returned unproved, and thirteen more; the frame's eight properties for sixteen more, among them a captain's verdict beside the reviewer's, an officer's proof beside the captain's, a verdict written under another event's name, a change closed before it is merged, a sub-review that files Bugs, and a Review round reopened.
+`mutants.mjs` shows the checks bite. Each mutant changes one line of a copy of the model, and the check it names must fail on it: the view check for the PASS arrow taken on a FAIL, the FAIL arrow on a PASS, a close before the result is in, a held ticket taken, the next parts cut on a met contract, a hand-back that overwrites its reason, a change returned unproved, and thirteen more; the frame's nine properties for twenty-two more, among them a captain's verdict beside the reviewer's, an officer's proof beside the captain's, a verdict written under another event's name, a change closed before it is merged, a sub-review that files Bugs, a FAIL with no Bugs filed, a Review ticket reused or reopened, and a re-plan that leaves the work ticket closed.
 
 `check-register.mjs` checks that the register stays closed: every spec rule and every source key it defines is cited by a row; every action in `Next` is named by a row of part 1 and its comment cites a row; every registered property is named after its property row; and every row a file cites exists.
 

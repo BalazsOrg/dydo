@@ -49,7 +49,6 @@ export const actions = {
   WireTheParts: ["Waiting"],
   SendTheWholeToReview: ["Waiting --> InReview"],
   CloseTheWhole: ["Waiting --> Done"],
-  ReturnTheWhole: ["Waiting --> Done"],
   SendLeafToReview: ["Leaf --> InReview"],
   TheReviewerWritesTheVerdict: ["InReview"],
   Pass: ["InReview --> Merging"],
@@ -57,6 +56,8 @@ export const actions = {
   Replan: ["InReview --> HandedBack"],
   FixTheBugs: ["Fixing"],
   ProveTheRepair: ["Fixing"],
+  CutTheConflict: ["Fixing"],
+  TheConflictIsBack: ["Fixing"],
   ReviewAgain: ["Fixing --> InReview"],
   HandBackTheBugs: ["Fixing --> HandedBack"],
   HandBackTheRepair: ["Fixing --> HandedBack"],
@@ -118,13 +119,15 @@ export const conditions = {
     holds: (a, b) => a.asked === "open" && b.asked === "none" && has(b, "answer", "question"),
   },
   "Leaf --> InReview": {
-    claim: "a change this captain merges is proved, nothing in it waits on an answer, and a reviewer is dispatched onto a new round",
+    claim:
+      "a change this captain merges is proved, nothing in it waits on an answer, and a reviewer is dispatched onto a new round, a new Review ticket with one Scope",
     holds: (a, b) =>
-      a.kind === "change" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" && has(b, "dispatch a reviewer", "captain"),
+      a.kind === "change" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" && b.scope !== "none" &&
+      has(b, "open a new Review ticket", "captain") && has(b, "dispatch a reviewer", "captain"),
   },
   "Leaf --> Done": {
     claim:
-      "the captain merges nothing, its result is in and nothing waits on an answer; it closes the ticket, or, when the result is a change, returns it to its officer, who merges it and sets it Done",
+      "the captain merges nothing, its result is in and nothing waits on an answer; it closes the ticket, or, when the result is a proved change, returns it to its officer for its merge and leaves the ticket open",
     holds: (a, b) =>
       !a.merges && a.asked === "none" && resultIn(a) &&
       (a.kind === "change" ? has(b, "return the change for its merge", "captain") : has(b, "close", "captain")),
@@ -154,14 +157,14 @@ export const conditions = {
     claim: "the parts are back with the contract met and wired into a change this captain merges, proved, nothing waits on an answer, and a reviewer is dispatched",
     holds: (a, b) =>
       a.part === "wired" && a.contract === "met" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" &&
-      has(b, "dispatch a reviewer", "captain"),
+      b.scope !== "none" && has(b, "open a new Review ticket", "captain") && has(b, "dispatch a reviewer", "captain"),
   },
   "Waiting --> Done": {
     claim:
-      "the parts are back, the captain has found its contract met and merges nothing, nothing waits on an answer; with its result in it closes the ticket, or, when the result is a change, returns it to its officer, who merges it and sets it Done",
+      "the parts are back, the captain has found its contract met and merges nothing, its result is in (for a change that only groups its parts, the parts back, each Done only once merged), nothing waits on an answer, and it closes the ticket",
     holds: (a, b) =>
-      a.part === "back" && a.contract === "met" && !a.merges && a.asked === "none" &&
-      (a.kind === "change" ? has(b, "return the change for its merge", "captain") : resultIn(a) && has(b, "close", "captain")),
+      a.part === "back" && a.contract === "met" && !a.merges && a.asked === "none" && (a.kind === "change" || resultIn(a)) &&
+      has(b, "close", "captain"),
   },
   "InReview --> Fixing": {
     claim:
@@ -176,12 +179,16 @@ export const conditions = {
   },
   "InReview --> HandedBack": {
     claim: "the verdict written is FAIL with a fundamental blocker, which cannot be fixed inside this ticket; the captain hands it back",
-    holds: (a, b) => a.verdict === "fail" && a.blockers.includes("fundamental") && has(b, "act on FAIL", "captain") && handsBack(b),
+    holds: (a, b) =>
+      a.verdict === "fail" && a.blockers.includes("fundamental") && has(b, "act on FAIL", "captain") && has(b, "set In Progress", "captain") &&
+      handsBack(b),
   },
   "Fixing --> InReview": {
     claim:
       "the blocker Bugs are fixed, or the repair of the merge is done, the head proved and nothing waiting on an answer, and a reviewer is dispatched onto a new Review ticket",
-    holds: (a, b) => a.proved && a.asked === "none" && b.verdict === "due" && has(b, "dispatch a reviewer", "captain"),
+    holds: (a, b) =>
+      a.proved && a.asked === "none" && b.verdict === "due" && b.scope !== "none" && has(b, "open a new Review ticket", "captain") &&
+      has(b, "dispatch a reviewer", "captain"),
   },
   "Fixing --> HandedBack": {
     claim:
@@ -215,10 +222,10 @@ export const mismatches = [
       'the words say "one Fix ticket takes every blocker", but there is no Fix ticket: the reviewer files each blocker as a Bug under the ticket it judged, and the ticket goes back to In Progress while those Bugs are fixed',
   },
   {
-    model: "Fixing FixTheBugs ProveTheRepair",
+    model: "Fixing FixTheBugs ProveTheRepair CutTheConflict TheConflictIsBack",
     under: "Fixing",
     why:
-      'the state says "Waiting on the Fix", but there is no Fix: the ticket is back In Progress while its blocker Bugs are fixed, often by this captain itself, or while this captain repairs its own merge',
+      'the state says "Waiting on the Fix", but there is no Fix: the ticket is back In Progress while its blocker Bugs are fixed, often by this captain itself, or while this captain repairs its own merge, or waits on a conflict too big for it, cut as a sub-ticket with its Type',
   },
   {
     model: "ReviewAgain",
@@ -237,10 +244,16 @@ export const mismatches = [
       'the words say "a Fix ticket repairs it", but the change\'s own captain resolves the conflict or the red itself; only a conflict too big for it becomes a sub-ticket, which carries its parent\'s Type',
   },
   {
-    model: "ReturnTheWork ReturnTheWhole Returned",
-    under: "Leaf --> Done and Waiting --> Done",
+    model: "ReturnTheWork",
+    under: "Leaf --> Done",
     why:
-      'the words say "so it closes the ticket", but a change is Done only when it is merged: a captain that does not merge its change returns it to its officer, who merges it and only then sets the ticket Done',
+      'the words say "so it closes the ticket", but a change is Done only when it is merged: a captain that does not merge its proved change returns it to its officer for its merge and leaves the ticket open',
+  },
+  {
+    model: "Returned",
+    under: "Done",
+    why:
+      'the state says "Done, one line back to its officer", but a change returned for its merge is not Done: the captain\'s run has ended and its one line has gone back, while the ticket stays open until the change is merged',
   },
 ];
 

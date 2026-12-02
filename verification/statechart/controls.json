@@ -13,8 +13,9 @@
     "from": "Leaf",
     "to": "InReview",
     "variables": {
-      "event": "{[name |-> \"dispatch a reviewer\", by |-> \"captain\"]}",
+      "event": "{[name |-> \"open a new Review ticket\", by |-> \"captain\"], [name |-> \"dispatch a reviewer\", by |-> \"captain\"]}",
       "ticket": "\"free\"",
+      "scope": "\"leaf\"",
       "kind": "\"verdict\"",
       "merges": "FALSE",
       "proved": "FALSE",

@@ -34,12 +34,20 @@ EXTENDS Naturals
 \*           is a verdict, the verdict its captain wrote (FR26, RM3, FR32).
 \* blockers  the kinds of blocker the verdict holds, each filed as a Bug under this ticket, kept while
 \*           those Bugs are fixed (FR27, FR31, RM6). Empty in a repair of the merge (RM15).
+\* scope     the Scope label of the round's Review ticket, set when the ticket is opened: none before
+\*           the first round, then Leaf evidence check, Ticket review, Feature / Milestone or
+\*           Inquisition. A round after a fix of blocker Bugs keeps the scope of the round it follows; a
+\*           round on a repaired merge is a Leaf evidence check, or a Ticket review when the merge is
+\*           big (FR32, RM4, RM16, RM33).
 \* gates     the gates on the combined tree: not run, green, a real red, or a CONFLICT (RM14, RM15).
 \* landed    the merge is not in yet, or in (RM17).
 \* ci        hosted CI on the merge SHA (RM17).
-VARIABLES state, event, ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci
+VARIABLES state, event, ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci
 
-vars == <<state, event, ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
+vars == <<state, event, ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
+
+\* The four Scope labels a Review ticket carries one of (RM33).
+Scopes == {"leaf", "ticket", "feature", "inquisition"}
 
 \* The model's states: the chart's, and Returned, which the chart shows as Done (view-map.mjs). A part
 \* that adds a model state adds it here and gives it a chart state in view-map.mjs.
@@ -49,8 +57,8 @@ States == {"Dispatched", "Taken", "Leaf", "Asking", "Cutting", "Waiting",
            "InReview", "Fixing", "Merging", "Done", "Returned", "HandedBack"}
 
 \* The ends: the contract is met and the ticket closed; a change this captain does not merge returned
-\* to its officer, who merges it and only then sets it Done (FR24); or the ticket went back to the
-\* officer unfinished.
+\* proved to its officer for its merge, the ticket left open until it is merged (FR24); or the ticket
+\* went back to the officer unfinished.
 Ends == {"Done", "Returned", "HandedBack"}
 
 Kinds == {"change", "verdict", "findings", "answer", "cut"}
@@ -84,8 +92,9 @@ EventNames == {
     "dispatch the parts", "a part returns",              \* SP3, SP7
     "check the contract against the spec",               \* SP7
     "cut the next parts", "wire the parts",              \* SP6, SP16
-    "dispatch a reviewer",                               \* RM1, FR32
-    "file the Bugs",                                     \* FR31, RM29
+    "open a new Review ticket", "dispatch a reviewer",   \* RM1, FR32, RM33
+    "file the blocker Bugs",                             \* FR31, RM8
+    "cut the conflict as a sub-ticket",                  \* RM16
     "act on PASS", "act on FAIL",                        \* RM6, RM8
     "fix the blocker Bugs",                              \* RM9
     "a blocker Bug comes back undone",                   \* RM26
@@ -111,6 +120,7 @@ TypeOK ==
     /\ state \in States
     /\ event \subseteq Events /\ event # {}
     /\ ticket \in {"free", "held", "closed"}
+    /\ scope \in Scopes \cup {"none"}
     /\ kind \in Kinds \cup {"unread"}
     /\ merges \in BOOLEAN
     /\ proved \in BOOLEAN
@@ -133,6 +143,7 @@ Init ==
     /\ state = "Dispatched"
     /\ event = {Ev("dispatched", "officer")}
     /\ ticket \in {"free", "held", "closed"}
+    /\ scope = "none"
     /\ kind = "unread"
     /\ merges = FALSE
     /\ proved = FALSE

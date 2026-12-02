@@ -52,7 +52,8 @@ stateDiagram-v2
   Leaf --> InReview: the change is whole and it merges it, so a reviewer is dispatched
   %% Nothing to merge: a verdict, findings, an answer or a cut. core, R2, R6, R34. A verdict closes once written with its
   %% PR line (R17); a his-call Question once he has answered it (core, H23). A change it does not merge, a part its officer
-  %% reviews with the whole, goes back to its officer, who merges it and only then sets it Done (DYD-1621; a mismatch).
+  %% reviews with the whole, goes back proved to its officer for its merge, the ticket open until it is merged
+  %% (DYD-1621; a mismatch, for this arrow and for the Done state).
   Leaf --> Done: the contract is met and it merges nothing, so it closes the ticket
   %% H2: what cannot be settled under its own ticket goes back to the officer above. core: it surfaces.
   Leaf --> HandedBack: the work cannot be done inside this ticket, so it goes to its officer
