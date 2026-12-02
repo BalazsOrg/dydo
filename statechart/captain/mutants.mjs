@@ -57,6 +57,8 @@ const mutants = [
   ["an unwired, unproved change is returned from its parts", "ReturnTheWhole", '/\\ part = "wired"\n    /\\ contract = "met"\n    /\\ ~merges\n    /\\ kind = "change"\n    /\\ proved\n', '/\\ part \\in {"back", "wired"}\n    /\\ contract = "met"\n    /\\ ~merges\n    /\\ kind = "change"\n', "FR24_DoneWhenTheContractIsMet"],
   ["a real red is cut as a conflict sub-ticket", "CutTheConflict", '/\\ gates = "conflict"', '/\\ gates \\in {"red", "conflict"}', "FR35_OnlyAConflictIsCut"],
   ["the parts go out without this ticket's Type", "Dispatch", ', Ev("give the parts this ticket\'s Type", "captain")', "", "FR34_APartCarriesItsParentsType"],
+  ["a sub-review goes out without its review's Scope", "Dispatch", 'THEN {Ev("give the parts this ticket\'s Scope", "captain")}', "THEN {}", "FR34_APartCarriesItsParentsType"],
+  ["the merge closes with no officer watching CI", "GreenOnTheMergeSha", ', Ev("watch CI on the merge", "officer")', "", "FR24_DoneWhenTheContractIsMet"],
   ["the writer merges its own change", "Land", 'Ev("merge", "officer")', 'Ev("merge", "captain")', "FR29_TheRecordIsFaithful"],
   ["a repaired merge's round ignores its size", "ReviewAgain", 'THEN {Ev("judge the merge small", "officer")}', 'THEN {Ev("judge the merge big", "officer")}', "FR32_EachRoundIsANewReviewTicket"],
   ["a Review ticket is taken with no Scope", "Take", 'THEN Scopes ELSE {"none"}', 'THEN {"none"} ELSE {"none"}', "FR32_EachRoundIsANewReviewTicket"],

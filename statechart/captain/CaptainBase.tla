@@ -100,6 +100,8 @@ EventNames == {
     "cut the conflict as a sub-ticket",                  \* RM16
     "the conflict sub-ticket comes back undone",         \* RM26
     "give the parts this ticket's Type",                 \* FR34, SP3
+    "give the parts this ticket's Scope",                \* FR34, SP2
+    "watch CI on the merge",                             \* RM17, W42
     "judge the merge small", "judge the merge big",      \* RM16, FR32
     "act on PASS", "act on FAIL",                        \* RM6, RM8
     "fix the blocker Bugs",                              \* RM9

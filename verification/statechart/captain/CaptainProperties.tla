@@ -35,7 +35,7 @@ FR24_DoneWhenTheContractIsMet ==
             /\ OnlyBy("close", "captain")
             /\ asked = "none"
             /\ IF merges
-               THEN landed' = "in" /\ gates' = "green" /\ ci' = "green"
+               THEN landed' = "in" /\ gates' = "green" /\ ci' = "green" /\ OnlyBy("watch CI on the merge", "officer")
                ELSE CASE kind = "change" -> FALSE
                       [] kind = "verdict" -> verdict \in {"pass", "fail"}
                       [] kind = "answer" -> call = "settled"
@@ -80,7 +80,8 @@ FR28_AVerdictIsNotReviewedAgain ==
 \* its own (FR26, FR31), and the captain takes every other step of its ticket, its own repair included.
 Owner(n) ==
     CASE n \in {"dispatched", "open a Question", "open a new Review ticket", "dispatch a reviewer", "act on PASS",
-                "merge", "send the merge back to the writer", "judge the merge small", "judge the merge big"} -> "officer"
+                "merge", "send the merge back to the writer", "judge the merge small", "judge the merge big",
+                "watch CI on the merge"} -> "officer"
       [] n = "answer" -> "question"
       [] n \in {"a part returns", "the conflict sub-ticket comes back undone"} -> "part"
       [] n \in {"fix the blocker Bugs", "a blocker Bug comes back undone"} -> "bug"
@@ -98,7 +99,7 @@ FR29_TheRecordIsFaithful ==
     [][ /\ \A x \in event' : x.by = Owner(x.name)
         /\ ticket' = ticket
         /\ (state' = "Done" /\ state # "Done") => By({"close"})
-        /\ scope' # scope => By({"open a new Review ticket", "set In Progress"})
+        /\ scope' # scope => (By({"open a new Review ticket"}) \/ (state = "Dispatched" /\ By({"set In Progress"})))
         /\ (kind' # kind \/ merges' # merges) => By({"set In Progress"})
         /\ (proved' /\ ~proved) => By({"prove the work", "fix the blocker Bugs", "prove the repair", "a part returns", "wire the parts"})
         /\ (proved /\ ~proved') => By({"act on FAIL", "send the merge back to the writer", "proves too big"})
@@ -161,9 +162,14 @@ FR32_EachRoundIsANewReviewTicket ==
 
 \* FR34 (DYD-1621 W37, W38): a part carries its parent's Type. Every sub-ticket this captain cuts, its
 \* parts and a conflict too big for it, is given this ticket's Type in the step that cuts it.
+\* A review's sub-reviews carry its Scope too (SP2, W39): a Review ticket that dispatches parts gives
+\* them its one Scope in that step.
 FR34_APartCarriesItsParentsType ==
-    [][ (Happens("dispatch the parts") \/ Happens("cut the conflict as a sub-ticket"))
+    [][ /\ (Happens("dispatch the parts") \/ Happens("cut the conflict as a sub-ticket"))
             <=> Happens("give the parts this ticket's Type")
+        /\ Happens("give the parts this ticket's Scope")
+            <=> (Happens("dispatch the parts") /\ kind \in {"verdict", "findings"})
+        /\ Happens("give the parts this ticket's Scope") => scope \in Scopes
     ]_<<vars, seen>>
 
 \* FR35 (DYD-1621 W38): only a CONFLICT too big for the change's own captain is cut as a sub-ticket; a

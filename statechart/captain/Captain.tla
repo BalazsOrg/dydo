@@ -178,12 +178,14 @@ HandBackTheWork ==
 
 \* ==== Part 3: the split ====
 
-\* FR11, SP3, FR34: each part is dispatched as a sub-ticket, carrying this ticket's Type.
+\* FR11, SP2, SP3, FR34: each part is dispatched as a sub-ticket, carrying this ticket's Type; a
+\* review's sub-reviews carry its Scope as well.
 Dispatch ==
     /\ state = "Cutting"
     /\ state' = "Waiting"
     /\ part' = "out"
     /\ event' = {Ev("dispatch the parts", "captain"), Ev("give the parts this ticket's Type", "captain")}
+                \cup (IF kind \in {"verdict", "findings"} THEN {Ev("give the parts this ticket's Scope", "captain")} ELSE {})
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR12, SP10: the work cannot be cut inside this ticket, so it goes to its officer.
@@ -465,7 +467,7 @@ GreenOnTheMergeSha ==
     /\ state' = "Done"
     /\ gates' = "green"
     /\ ci' = "green"
-    /\ event' = {Ev("green on the merge SHA", "tools"), Ev("close", "captain")}
+    /\ event' = {Ev("green on the merge SHA", "tools"), Ev("watch CI on the merge", "officer"), Ev("close", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, landed>>
 
 \* FR23, RM15: the merge is not clean and green: a CONFLICT or a real red gate is on record before the
