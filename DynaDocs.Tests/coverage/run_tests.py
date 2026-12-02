@@ -288,7 +288,7 @@ def _project_canonical_skill_links(worktree, relative):
     example, this very worktree, which has no .claude/skills installed).
 
     `<snapshot>/skills` is a category tree (`skills/<category>/<skill>/`, where a category may
-    itself be nested, as in `roles/officers`): projecting a link per direct child of `skills/` would
+    itself be nested, as in `roles/crew`): projecting a link per direct child of `skills/` would
     link the category directories themselves, not the skills inside them, which the
     CanonicalSkillTree_HasNoAuthoredHostCopies guard cannot tell apart from a real per-skill
     projection -- it only checks each entry is a link resolving inside `skills/`. Walking by the

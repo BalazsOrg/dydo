@@ -34,7 +34,7 @@ Where the project limits the size of each file a change adds or changes (5k toke
 
 **A surviving mutant**
 
-Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute is a call: go by [Ask](ask.md), with the claim, the ruling and your evidence.
+Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute goes to a council, which rules on it: go by [Ask](ask.md), with the claim, the ruling and your evidence, and name a council as the body that rules. Neither you nor your officer rules on it.
 
 **A fix after review**
 
@@ -42,7 +42,7 @@ Fix every blocker your Fix ticket lists, and nothing else. Check each blocker's 
 
 **A merge conflict**
 
-Resolve it as a merge commit on the ticket's branch. On your ticket, state each hunk's intended behaviour, and give both parents and the merge commit's SHA: the review of the hunks starts from them. A resolution that refactors leaves the code no worse than either side. A hunk that needs a decision neither side made is a call: decide it when your ticket makes it yours, or when it is obvious and you can undo it; otherwise pass it up to your officer.
+Resolve it as a merge commit on the ticket's branch. Before you resolve a hunk, read both sides, and what changed since the source was reviewed. On your ticket, state each hunk's intended behaviour, and give both parents and the merge commit's SHA: the review of the hunks starts from them. A resolution that refactors leaves the code no worse than either side. A hunk that needs a decision neither side made is a call: decide it when your ticket makes it yours, or when it is obvious and you can undo it; otherwise pass it up to your officer.
 
 **Often, not always**
 

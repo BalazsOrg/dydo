@@ -27,7 +27,8 @@ what he alone has the authority to settle.
 1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossaries that
    already cover this ground; for anything outside the repository, start a native helper with
    the helper prompt in the ticket captain's Research resource (`ticket-captain/resources/research.md`),
-   or, once a ticket exists, open a Research ticket for a fresh captain, and take the answer it reports back. Done when
+   or, once a ticket exists, open a Research ticket for a fresh captain (a captain at level 0 sends
+   it to its officer by Ask instead), and take the answer it reports back. Done when
    every question still standing is one only the user can answer.
 2. **Name the real choice.** Separate what is known from what is assumed, then frame the live options
    with what each one buys and what it costs, drawn by `show-me` when a shape says it faster than

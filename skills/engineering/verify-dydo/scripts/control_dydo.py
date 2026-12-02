@@ -366,7 +366,7 @@ def guard_journey(run):
     write_json(run / "evidence/guard-side-effects.json", {"keep.txt": before, "payload_executed": False})
 
 
-# The dydo commands the skills hand a sub-agent, as they write them (the check-in's surveyor, the
+# The dydo commands the skills hand a sub-agent, as they write them (the check-in's surveyor, crew
 # gates, a statechart chart, the Merge Sub-ticket's merge): the worker lane must let each one through.
 # Hand-written, so WorkerLaneSkillLintTests fails when sub-agent prose names a worker-allowed command
 # word none of these runs. The merge line is only a string the guard reads; nothing here executes it.

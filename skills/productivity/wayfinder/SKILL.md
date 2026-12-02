@@ -226,7 +226,9 @@ Charting starts from a Linear Project and a loose destination.
    walking skeleton first, the landing last.
 5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
    `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
-   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
+   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket. A
+   captain at level 0 dispatches nobody: it sends each Research ticket to its officer by Ask, in
+   the `ticket-captain` skill, and its officer dispatches the captain.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map

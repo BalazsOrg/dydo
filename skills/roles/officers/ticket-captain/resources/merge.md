@@ -39,5 +39,5 @@ A finding that has no ruling, such as a nit left on the pull request, is a revie
 
 **The merge is not clean and green**
 
-- A conflict, or a red gate before the merge: open a Fix sub-ticket for it, have it repaired on your branch as in "The verdict is FAIL", and get the repair reviewed.
+- A conflict, or a red gate before the merge: open a Fix sub-ticket for it, have it repaired on your branch as in "The verdict is FAIL", and get the repair reviewed. For a conflict, brief a fresh review scoped to the resolution's hunks, by "A scoped round" in [Review](review.md).
 - Red CI on a merge that is already in: rerun it once. If it is red again, revert the merge on the target branch, then repair it the same way.

@@ -105,7 +105,7 @@
       "claim": "claim:Dispatch.Return",
       "from": "Working",
       "to": "Returned",
-      "arrow": "the crew returns to its dispatcher",
+      "arrow": "the captain returns to its dispatcher",
       "spec": [
         "K14",
         "R5",
