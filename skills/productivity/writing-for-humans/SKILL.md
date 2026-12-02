@@ -1,24 +1,24 @@
 ---
 name: writing-for-humans
-description: Text a person reads, such as your reply, a question or decision put to the user, or the human part of a PR, ticket or comment. Give the reader all they need to decide, cut AI tells, add voice; documents and records are writing-for-agents's.
+description: A passage meant for a person, such as your reply, a question or decision put to the user, or the human part of a PR, ticket or comment. Give the reader all they need to decide, cut AI tells, add voice; a passage meant for agents is writing-for-agents's.
 ---
 
 <!-- Adapted from cursor/plugins pstack/unslop at 7314f723a487ec406b6369fe5865ba034cfed166 (MIT). -->
 
 # Writing for Humans
 
-Edit text a person reads so it reads as a person wrote it, and so a person can act on it. Write
-each passage for the reader it is meant for. This skill covers the passages meant for a person:
+Edit text a person reads so it reads as a person wrote it, and so a person can act on it. The
+passage's intended reader decides which writing skill applies, wherever the passage sits. This
+skill covers each passage meant for a person, such as:
 
 - your reply in this conversation;
 - a question or decision you put to the user, in the chat, in a question dialog, or on a ticket;
-- the part of a PR body, ticket or comment written for a person, such as a PR's top or a "For the
-  walkthrough" list.
+- the part of a PR body, ticket, comment, plan or Decision Record written for a person, such as a
+  PR's top, a "For the walkthrough" list or a request for approval.
 
-A document, Decision Record, plan or commit message is written for the agent first, by
-`writing-for-agents`, even when a person also reads it. So is the part of a record only agents
-read, such as a PR's "For agents" block or a ticket's Agent notes. When one record holds both, the
-part for the person comes first.
+A passage meant for agents follows `writing-for-agents`, such as a skill, a PR's "For agents"
+block, a ticket's Agent notes or a commit message. When one record holds both, the part for the
+person comes first.
 
 ## Process
 
@@ -48,10 +48,12 @@ Check before sending: could the reader answer without opening a single link? Cou
 each claim by following the link beside it? Both must be yes.
 
 On a PR's top, the `pr` skill's template sets the order: the door, then one sentence on what
-changed. Rules 2 and 3 shape the lines after them. Rules 4 and 5 apply when the merger has a real
-choice beyond merging or refusing.
+changed. After them, say what each identifier stands for and bring any conflict into the text.
+When the merger has a choice beyond merging or refusing, give the options, what waits, and your
+recommendation last.
 
-The examples below use placeholder links. In your text, each link goes to its real source.
+The examples link to made-up records in [example sources](resources/example-sources.md), so you
+can check each claim the way their reader would. In your text, each link goes to its real source.
 
 A decision prompt, before:
 
@@ -59,14 +61,14 @@ A decision prompt, before:
 
 After:
 
-> Should the CSV export ship turned on in release 2.3? I recommend a flag, off by default,
-> because it keeps our flag rule and still ships the export.
+> How and when should the CSV export ship? I recommend release 2.3 behind a flag, off by
+> default, because it keeps our flag rule and still ships the export.
 >
-> - The export ticket, [DYD-812](https://linear.app/example/issue/DYD-812), asks for it on by
+> - The export ticket, [DYD-812](resources/example-sources.md#dyd-812), asks for it on by
 >   default.
-> - Our rule for user-visible features, [DR 52](https://example.com/decisions/052-feature-flags),
->   says a new one ships behind a flag, off by default, for its first release.
-> - The release ticket, [DYD-865](https://linear.app/example/issue/DYD-865), lists the export as
+> - Our rule for user-visible features, [DR 52](resources/example-sources.md#dr-52), requires a
+>   new feature to ship behind a flag that is off by default for its first release.
+> - The release ticket, [DYD-865](resources/example-sources.md#dyd-865), lists the export as
 >   finished and on for every user in 2.3.
 >
 > On by default matches the release ticket and breaks the flag rule. A flag, off, keeps the rule;
@@ -85,11 +87,11 @@ After:
 > CSV export ships in 2.3 behind a flag, off by default.
 >
 > The flag follows our rule for user-visible features,
-> [DR 52](https://example.com/decisions/052-feature-flags), which ships a new one off for its
-> first release. The export ticket, [DYD-812](https://linear.app/example/issue/DYD-812), asked
-> for it on; you chose the flag on the release ticket,
-> [DYD-865](https://linear.app/example/issue/DYD-865), which now lists it as behind a flag. I
-> recommend merging as it is. Turning the export on later is a one-line change.
+> [DR 52](resources/example-sources.md#dr-52), which requires a new feature to ship behind a flag
+> that is off by default for its first release. The export ticket,
+> [DYD-812](resources/example-sources.md#dyd-812), asked for it on. You chose the flag, and the
+> release ticket, [DYD-865](resources/example-sources.md#dyd-865), now lists it as behind a flag.
+> I recommend merging as it is. Turning the export on later is a one-line change.
 
 ## Adding soul
 
