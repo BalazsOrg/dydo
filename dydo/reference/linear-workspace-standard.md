@@ -35,8 +35,8 @@ type: reference
 - A leaf lane or a batched should is one ticket.
 - A change's review is a Review ticket beside it, never under it, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
-- At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket it was found in; that ticket goes back to In Progress, and each blocker Bug closes Done when fixed. The next round is a new Review, opened only once every blocker Bug of the round is Done and proof ran on the fixed head.
-- A change is Done only when merged, and no ticket stands for a merge. Into a `feature/*` branch or, for a two-way change, into master, its officer merges it AFK; a one-way change into master lands only by his click.
+- At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and each blocker Bug closes Done when fixed. The next round is a new Review, opened only once every blocker Bug of the round is Done and proof ran on the fixed head.
+- A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: into a `feature/*` branch by `dydo merge`, the one entry point there, or into master for a two-way change; a one-way change into master lands only by his click.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 
