@@ -18,7 +18,7 @@ If you're new here:
 1. **[About](./understand/about.md)** - What this project is
 2. **[Architecture](./understand/architecture.md)** - How the system is structured
 3. **[Coding Standards](./guides/coding-standards.md)** - Read before writing code
-4. **[Glossary](./glossary.md)** - Project-specific terms
+4. **[Glossary](./glossary.md)** - The root domain glossary: the universal terms, and the list of area glossaries
 
 ---
 

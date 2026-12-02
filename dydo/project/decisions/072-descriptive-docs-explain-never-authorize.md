@@ -16,8 +16,9 @@ carries weight. A descriptive doc is written only when Balazs invites it, must p
 admission test, declares the code paths it explains, and is kept true by the change that touches
 that code. **Prescriptive docs** (standards, guides, processes) are outside these rules. The
 "architecture plan" kind is scrapped, which withdraws [DR 051](./051-captains-by-default-admiral-on-invocation.md)
-§6. Inside one context a term has one meaning, and the glossaries are a root `dydo/glossary.md` for
-the universal terms plus flat area glossaries (amended 2026-12-02). Decided by Balazs in the DYD-1100 grilling on 2026-11-17/18,
+§6. Inside one context a term has one meaning. The glossaries are a root `dydo/glossary.md` that
+holds the universal terms and lists the flat area glossaries, with the work-model glossary read-only
+for adopters (rule 11, by Balazs's DYD-1522 ruling of 2026-11-25). The rest was decided by Balazs in the DYD-1100 grilling on 2026-11-17/18,
 held live with the dydo 4.0.0 admiral's envoy and recorded as sections §1 to §5 of the
 [DYD-1100 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1100#comment-bdb6b643-f33d-4bd0-b801-c33566d63bca).
 He made it DR-grade "because of naming the enemy (which is prescriptive vs descriptive
@@ -102,14 +103,16 @@ the admiral's Project closeout. The DECIDED records it as a finding, not a desig
     contexts. Inside one context it has one meaning, and it must always be obvious which context is
     meant, either by qualifying the term (`dydo guard` versus a UI "guard") or because the
     surrounding text makes it plain. His answer: "yes." This is Evans' bounded context.
-11. **The glossary takes upstream's shape (§5).** "b -> adopt Pocock's upstream back, it's good. We
-    just have to make it work for us with as little modifications as possible (ideally none) - or
-    just path changes." The concern it answers: "I fear that a flat glossary is not necessarily a
-    good enough thing." As amended 2026-12-02, the layout is a root `dydo/glossary.md` that holds
-    the universal terms and lists every other glossary under `## Area glossaries`, plus flat peer
-    area glossaries `dydo/glossary-<area>.md`, so only the areas the work touches are read. The
-    work-model glossary `dydo/reference/dydo-glossary.md` is listed in the root and ships read-only
-    to adopters, like `law/dydo/`.
+11. **A root glossary plus flat area glossaries (§5, amended by DYD-1522).** In the DYD-1100
+    grilling Balazs chose upstream's `domain-modeling`: "b -> adopt Pocock's upstream back, it's
+    good. We just have to make it work for us with as little modifications as possible (ideally
+    none) - or just path changes." The concern it answered: "I fear that a flat glossary is not
+    necessarily a good enough thing." His DYD-1522 ruling of 2026-11-25 amends the layout (see the
+    amendment below). The layout is a root `dydo/glossary.md` that holds the universal terms and
+    lists every other glossary under `## Area glossaries`, plus flat peer area glossaries
+    `dydo/glossary-<area>.md`, so only the areas the work touches are read. The work-model glossary
+    `dydo/reference/dydo-glossary.md` is listed in the root and ships read-only to adopters, like
+    `law/dydo/`.
 
 ## The shared-language principle
 
@@ -133,9 +136,10 @@ and 11 serve it. The DECIDED holds his full description.
   - The glossary: remove "Project plan" and the Project entry's "cross-cutting architecture contract"
     clause, and undo F12's rename where it landed (DYD-1077's five swaps). The DECIDED says DYD-1086,
     DYD-1087 and DYD-1099 waited on this ruling and are unblocked by it.
-  - Re-adopt upstream `domain-modeling` with path changes, in the root-plus-area layout of rule 11:
-    a root `dydo/glossary.md` listing flat `dydo/glossary-<area>.md` peers. The adaptation's "one
-    glossary per project" goes.
+  - Re-adopt upstream `domain-modeling` with path changes. Fulfilled by
+    [DYD-1551](https://linear.app/bodnar-balazs/issue/DYD-1551)
+    ([PR 400](https://github.com/BalazsOrg/dydo/pull/400), merged), in the root-plus-area layout of
+    rule 11 that the DYD-1522 ruling set.
   - Tickets: the `explains:` frontmatter with the `dydo check` / `pr-ready` flag; the two rubric
     lines; the grandfathering ticket; and invite-only stated where agents would otherwise create
     docs (`docs-writer`, [Writing Docs](../../reference/writing-docs.md)).

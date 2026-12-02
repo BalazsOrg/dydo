@@ -9,9 +9,9 @@ description: Diagnosis loop for hard bugs and performance regressions. Use when 
 
 A discipline for hard bugs. Skip phases only when explicitly justified.
 
-When exploring the codebase, from the repository root read the root glossary `dydo/glossary.md`
-first, then only the area glossaries the work touches, by the `domain-modeling` skill's "Which
-glossaries to read", and `dydo/understand/architecture.md` to get a clear mental model of the relevant
+When exploring the codebase, from the repository root read `dydo/understand/architecture.md` and
+the root glossary `dydo/glossary.md`, then only the area glossaries the work touches (by the
+`domain-modeling` skill's "Which glossaries to read"), to get a clear mental model of the relevant
 modules, and check the Decision Records in the area you're touching.
 
 **Run as crew**, you ask and post only through your Ticket Captain: each "ask the user" and each post

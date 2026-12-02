@@ -43,7 +43,7 @@ user-facing problem-space explanation in Step 1. Give each agent a different des
 
 Include both the `codebase-design` vocabulary and the domain vocabulary in the brief, the latter from
 the root glossary `dydo/glossary.md`, read from the repository root, plus the area glossaries it lists
-that the candidate touches, so each sub-agent names things consistently with the architecture language
+that the candidate touches (by the `domain-modeling` skill's "Which glossaries to read"), so each sub-agent names things consistently with the architecture language
 and the project's domain language.
 
 Each sub-agent outputs:
