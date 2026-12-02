@@ -116,7 +116,7 @@ flowchart TD
 
   AD[map holder]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
   IC <-->|"1 the change"| CW
-  IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under it"| RC
+  IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under the ticket judged"| RC
   IC -->|"3 on a PASS the captain runs dydo merge; no ticket and no review for the merge"| MG[Done on a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA]:::officer
   subgraph SUB [the sub-captains]
     CW[1 writer captain<br>builds and proves the contract<br>returns its commit SHA, red proof, gates]:::subcaptain

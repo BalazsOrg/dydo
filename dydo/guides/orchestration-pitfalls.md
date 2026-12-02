@@ -82,8 +82,9 @@ the PR grows, and the same candidate keeps failing.
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs, and it becomes a `Bug` under the ticket judged; a
 `should` becomes its own ticket the Project's landing waits on; a `nit` is one line on the record,
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
-and FAIL, and the relief valve for a looping blocker is the cap - a fifth consecutive FAIL on one
-review loop is itself an escalation.
+and FAIL, and the relief valve for a looping blocker is the checkpoint: after a third FAIL the
+captain writes one line on the Review, one more round by default, or an escalation when the
+blocker calls for one.
 
 ## 7. Silent waiting, and its opposite
 
@@ -112,10 +113,12 @@ worktree supplied it, or whether an edit landed afterwards.
 
 **Rule:** let the review block pin it - candidate and base SHA, and each gate result recorded against
 that candidate with its command, environment, exit and where the output can be seen - posted on the
-ticket and in the PR body. A merge into the feature branch has no review of its own: the combined
-gates on the merge SHA and hosted CI prove it, and a conflict's resolution gets a new Review. The
-landing's review proves the plan's acceptance criteria. An atomic ticket's merge into main rests on
-its ticket review PASS, green CI and the user's click.
+Review ticket; the PR body's `## Independent review` carries only the one-line PASS naming that
+ticket ([Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence)).
+A merge into the feature branch has no review of its own: the combined gates on the merge SHA and
+hosted CI prove it, and a conflict's resolution gets a new Review. The landing's review proves the
+plan's acceptance criteria. An atomic ticket's merge into main rests on its ticket review PASS and
+green CI: its officer merges a two-way one AFK, and a one-way one waits for the user's click.
 
 ## 9. A spawned agent without its methodology
 

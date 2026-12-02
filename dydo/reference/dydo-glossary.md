@@ -124,7 +124,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   lists each that needs no fix with its ruling, bringing the user only rulings already made (one
   ruled to need a fix becomes a `should`, listed as one); an inquisition's nits go on
   its round's nit ticket instead (DR 059). The captain fixing a finding checks its label against
-  the source and may change it with evidence; the captain records the change and its reason.
+  the source; a label it disputes it leaves unfixed and writes on the finding's ticket with its
+  evidence, and its officer records any change and its reason.
 - **Merge review** - kept only at the landing, as a Merge-confidence council on the landing
   candidate before the user's walkthrough (R20, L16, N6). A merge into the feature branch has none;
   the combined gates on the merge SHA and hosted CI prove it (R18).

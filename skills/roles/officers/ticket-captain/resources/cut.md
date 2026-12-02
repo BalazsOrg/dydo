@@ -9,7 +9,7 @@ Your ticket needs more than one agent. You cut it into sub-tickets, one for each
 - Join a piece too small to be worth a brief to the part it belongs with.
 - A call you may not decide is a part of its own, a Question. Go by steps 1 to 3 of [Ask](ask.md): when the answer is already written, it is no part. You wait on it as on any other part.
 - When you can see ahead a call that only the user can make, cut its Question first. Such a call is no agent's job, and the truth, as in "While you work" in the `ticket-captain` skill, leaves it open. The answer is then there before work is built on it.
-- To keep wrong work from being built on, you may cut a review of a part as one more part.
+- To keep wrong work from being built on, you may have a part reviewed before others build on it: open its Review beside the part, with its Scope, never as one more part.
 - When no part is in sight, cut one part that brings the next parts into sight: a Question, a prototype, or a Wayfinding ticket.
 
 **Write each sub-ticket**
