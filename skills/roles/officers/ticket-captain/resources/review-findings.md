@@ -44,6 +44,5 @@ Your brief may ask you to rule on a mutant its author claims is equivalent. Rule
 
 **Modelling** (the Formal column)
 
-- Run the subject's own formal verification wherever the project has built one for it.
-- Model with `/statechart` only a finished subsystem that has a state machine. For a subject with neither, write that modelling is not due.
+- Run the subject's own formal verification where the project has built one for it, or else model it with `/statechart` when it is a finished subsystem that has a state machine. For a subject with neither, write that modelling is not due.
 - With the skill your brief names, model the subsystem's states and each rule the spec promises. Write each rule that breaks as a finding.
