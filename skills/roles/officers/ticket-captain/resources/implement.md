@@ -2,6 +2,8 @@
 
 Your ticket is a change. How you build it is yours. It is done when you have seen it work, not when the code is written.
 
+Before your first edit, check that HEAD is on the branch your brief names, that the base it names is an ancestor of HEAD, and that the tree is clean. On a mismatch, change nothing: write it on your ticket and end with `handed back <KEY>: <the mismatch>`.
+
 **What you owe when the ticket closes**
 
 - The change, on your ticket's branch, inside the paths it owns. Change only what your ticket needs.
@@ -12,10 +14,10 @@ Your ticket is a change. How you build it is yours. It is done when you have see
 
 **The rules the change meets**
 
-- Code and comments: from the repository root, read `dydo/guides/coding-standards.md` before you write.
+- Code and comments: from the repository root, read `dydo/guides/coding-standards.md` before you write. Leave what you touch no worse than you found it.
 - Tests: `/tdd` decides which tests you write and keep, over any line of the coding standards that disagrees. The project's gates and their thresholds stay as the project sets them.
 - A skill, a skill's resource, an `AGENTS.md` or a `CLAUDE.md`: write it by `/writing-for-agents`.
-- Any other doc: state only what you checked against its source: the code, or the record that governs it.
+- Any other doc: state only what you checked against its source: the code, or the record that governs it. Write each meaning in one place, and link to it from everywhere else.
 - A descriptive doc, one that says what the code does: write a new one only when the user invites it. When your change touches the paths a doc's `explains:` declares, update the doc or say on your ticket that it still holds (DR 072).
 
 **A bug**
