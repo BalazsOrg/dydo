@@ -8,14 +8,16 @@ applies: [dydo-aligned-intent, dydo-verify-own-work, dydo-efficiency, dydo-easy-
 
 # 072 - Descriptive Docs Explain, Never Authorize
 
+> **Amended 2026-12-02:** [the root-and-area glossaries amendment below](#amendment-2026-12-02---root-and-area-glossaries) records how rule 11 landed: a root glossary plus flat area glossaries, by Balazs's DYD-1522 ruling. The superseded per-context wording remains in that amendment as history.
+
 A **descriptive doc** says what the code does or how it works. It explains and never authorizes: on
 what the code does, the code wins; on why it must be so, only a Decision Record or a principle
 carries weight. A descriptive doc is written only when Balazs invites it, must pass a three-part
 admission test, declares the code paths it explains, and is kept true by the change that touches
 that code. **Prescriptive docs** (standards, guides, processes) are outside these rules. The
 "architecture plan" kind is scrapped, which withdraws [DR 051](./051-captains-by-default-admiral-on-invocation.md)
-§6. Inside one context a term has one meaning, and the glossary takes upstream `domain-modeling`'s
-shape of one glossary per context. Decided by Balazs in the DYD-1100 grilling on 2026-11-17/18,
+§6. Inside one context a term has one meaning, and the glossaries are a root `dydo/glossary.md` for
+the universal terms plus flat area glossaries (amended 2026-12-02). Decided by Balazs in the DYD-1100 grilling on 2026-11-17/18,
 held live with the dydo 4.0.0 admiral's envoy and recorded as sections §1 to §5 of the
 [DYD-1100 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1100#comment-bdb6b643-f33d-4bd0-b801-c33566d63bca).
 He made it DR-grade "because of naming the enemy (which is prescriptive vs descriptive
@@ -102,11 +104,12 @@ the admiral's Project closeout. The DECIDED records it as a finding, not a desig
     surrounding text makes it plain. His answer: "yes." This is Evans' bounded context.
 11. **The glossary takes upstream's shape (§5).** "b -> adopt Pocock's upstream back, it's good. We
     just have to make it work for us with as little modifications as possible (ideally none) - or
-    just path changes." That means one glossary per context, plus a context map when there is more
-    than one context, following upstream `mattpocock/skills` `domain-modeling` (`CONTEXT-MAP.md`
-    and a `CONTEXT.md` per context). dydo's own glossary is one context, shipped read-only to
-    adopters like `law/dydo/`. The concern it answers: "I fear that a flat glossary is not
-    necessarily a good enough thing."
+    just path changes." The concern it answers: "I fear that a flat glossary is not necessarily a
+    good enough thing." As amended 2026-12-02, the layout is a root `dydo/glossary.md` that holds
+    the universal terms and lists every other glossary under `## Area glossaries`, plus flat peer
+    area glossaries `dydo/glossary-<area>.md`, so only the areas the work touches are read. The
+    work-model glossary `dydo/reference/dydo-glossary.md` is listed in the root and ships read-only
+    to adopters, like `law/dydo/`.
 
 ## The shared-language principle
 
@@ -130,13 +133,40 @@ and 11 serve it. The DECIDED holds his full description.
   - The glossary: remove "Project plan" and the Project entry's "cross-cutting architecture contract"
     clause, and undo F12's rename where it landed (DYD-1077's five swaps). The DECIDED says DYD-1086,
     DYD-1087 and DYD-1099 waited on this ruling and are unblocked by it.
-  - Re-adopt upstream `domain-modeling`'s multi-context shape with path changes only. The
-    adaptation's "one glossary per project" goes.
+  - Re-adopt upstream `domain-modeling` with path changes, in the root-plus-area layout of rule 11:
+    a root `dydo/glossary.md` listing flat `dydo/glossary-<area>.md` peers. The adaptation's "one
+    glossary per project" goes.
   - Tickets: the `explains:` frontmatter with the `dydo check` / `pr-ready` flag; the two rubric
     lines; the grandfathering ticket; and invite-only stated where agents would otherwise create
     docs (`docs-writer`, [Writing Docs](../../reference/writing-docs.md)).
   - A finding: Project closeout has no step that removes specs and plans at landing. Delete the
     eleven leftover plan files.
+
+## Amendment 2026-12-02 - root and area glossaries
+
+**Status: accepted**, by Balazs's ruling in the
+[DYD-1522](https://linear.app/bodnar-balazs/issue/DYD-1522) co-think on 2026-11-25, verbatim: "one
+root file for the really universal terms and then probably then a flat structure for the glossaries
+of the separate large parts of the application. So not all of them are needing to be read."
+[DYD-1551](https://linear.app/bodnar-balazs/issue/DYD-1551)
+([PR 400](https://github.com/BalazsOrg/dydo/pull/400), merged) carried the ruling into
+`domain-modeling`. This is a layout amendment recorded by the captain under
+[DYD-1638](https://linear.app/bodnar-balazs/issue/DYD-1638) to bring this record in line with it.
+
+Rule 11 and its follow-up first read: one glossary per context, plus a context map when there is
+more than one context, following upstream `mattpocock/skills` `domain-modeling` (`CONTEXT-MAP.md`
+and a `CONTEXT.md` per context), with dydo's own glossary as one context shipped read-only to
+adopters; and "Re-adopt upstream `domain-modeling`'s multi-context shape with path changes only."
+That wording is history. The layout now is:
+
+- `dydo/glossary.md` is the root glossary. It holds the universal terms and lists every other
+  glossary under `## Area glossaries`.
+- `dydo/glossary-<area>.md` files are flat peers, one per large area of the project. A reader reads
+  the root, then only the area glossaries the work touches.
+- `dydo/reference/dydo-glossary.md`, the work-model glossary, is listed in the root and is
+  read-only for adopters.
+
+Rule 10 is unchanged.
 
 ## Supersedes and amends
 
@@ -166,3 +196,6 @@ DR 070 records DR 053's successor. This record leaves their text as it is.
 - [DR 070 - Statuses as Sub-tickets, Shoulds and the Map](./070-statuses-as-sub-tickets-shoulds-and-the-map.md) - Specs (C8)
 - [DR 066 - The Law, Councils and the Tribunal](./066-the-law-councils-and-the-tribunal.md) - Principles are his (F10)
 - [DYD-1100 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1100#comment-bdb6b643-f33d-4bd0-b801-c33566d63bca)
+- [DYD-1522](https://linear.app/bodnar-balazs/issue/DYD-1522) - the root-plus-area glossary ruling (amendment 2026-12-02)
+- [DYD-1551](https://linear.app/bodnar-balazs/issue/DYD-1551) - carried the ruling into `domain-modeling`
+- [DYD-1638](https://linear.app/bodnar-balazs/issue/DYD-1638) - recorded the amendment

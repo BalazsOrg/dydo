@@ -57,7 +57,7 @@ Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, 
 
 ## Sections
 
-Skip all preambles and keep prose brief. Use the user's domain language from `dydo/glossary.md`.
+Skip all preambles and keep prose brief. Use the user's domain language: from the repository root read the root glossary `dydo/glossary.md` first, then only the area glossaries the change touches, by the `domain-modeling` skill's "Which glossaries to read".
 
 ### The top
 

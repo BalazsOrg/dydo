@@ -6,7 +6,7 @@ type: reference
 # dydo Glossary
 
 The locked vocabulary for dydo's Linear-native work model, durable knowledge, and agent execution.
-Project-domain terms belong in the separate [glossary.md](../glossary.md).
+Project-domain terms belong in the root [glossary.md](../glossary.md) and the area glossaries it lists.
 
 ## Linear work graph
 
@@ -209,4 +209,4 @@ resource. None of these words creates a file, command, lifecycle, or Linear type
 ## Related
 
 - [Working-Tree Standard](../guides/working-tree-standard.md) - Branches, claims, worktrees, cleanup
-- [Project Glossary](../glossary.md) - This project's domain vocabulary
+- [Project Glossary](../glossary.md) - This project's root domain glossary, listing its area glossaries
