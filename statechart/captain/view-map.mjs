@@ -217,9 +217,12 @@ export const conditions = {
   },
 };
 
-// The model cases no chart state or arrow has words true of. The chart is his approved view, so its
-// words are not bent to fit: each case is placed where it least misleads and brought to him for a view
-// change. check-chart.mjs prints them on every run. Each arrow's condition above tests what is still
+// The model cases no chart state or arrow has words true of, and no ruling he has recorded covers.
+// The chart is his approved view, so its words are not bent to fit. Where a recorded ruling makes
+// words untrue, the agent changing the model changes only those words, re-pins them in check-chart.mjs
+// and lists each old → new wording in the PR body, and the case is not listed here (W45). Any other
+// case is placed where it least misleads and brought to him for a view change: a new state, a new
+// arrow, or a word whose meaning changes beyond the ruling. check-chart.mjs prints them on every run. Each arrow's condition above tests what is still
 // true of its steps; the words listed here are the part that is not. DYD-1657 found nine, from his
 // rulings of 2026-12-02 on DYD-1621; he gave new words for all nine on DYD-1657 ("Chart wording:
 // Balazs's ruling", 2026-12-02), applied at DYD-1721, so none is left.
