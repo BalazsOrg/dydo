@@ -31,16 +31,18 @@ Some work has no stage of its own: chief-of-staff triages the user's attention a
 and any session may reach for papercut, writing-for-agents and diagnosing-bugs; retro is the user's
 harness improvement, read from the papercuts, and bro his corrective for agent-speak, at any stage.
 
-## Officers, crew, and skills
+## Officers, native helpers, and skills
 
 - **Officers** hold something and never switch: the coordinator holds a Project, the ticket-captain a
   ticket, the chief-of-staff the board (H1, H4). A session or agent has at most one officer role; the user
   holds a row on the map but no role.
 - **Envoys** are ticket captains on HITL Question, Grilling, Walkthrough, Wayfinding and Enablement
   tickets, each loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
-- **Crew** are spawned for one bounded job, hold nothing, and return their result to whoever sent
-  them. The kinds are implementer, reviewer, research and scout (DYD-1082 1bc04dce change 3).
-  Research pools and verifies, delegating single lookups to non-authoring scouts; other crew do their own bounded work.
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
+  Review, Findings or Research resource; a captain's level says how many layers of sub-captains may
+  work below it.
+- **Native helpers** are native sub-agents a captain starts for lookups and side work: they hold no
+  ticket, load no role, share the captain's checkout, and the captain commits their work.
 - **Methods** are plain skills - reference and procedure a session applies inside its own thread, never a separate
   session.
 - Some methods load only when the user asks for them; `handoff` also when an officer briefs an
@@ -86,7 +88,7 @@ No implementation begins without a contract another agent can review independent
 - The two planning resolutions, the fields a ticket must carry, and the Question Ticket that clears
   fog are in the [Linear Ticket Lifecycle](./task-lifecycle.md).
 
-Branches, worktrees, sessions, crew, commits, PRs, and review passes are execution evidence linked
+Branches, worktrees, sessions, native helpers, commits, PRs, and review passes are execution evidence linked
 to a ticket. They are not extra levels in the work graph.
 
 ## Review and inquisition
@@ -119,7 +121,7 @@ a blocker FAILs; a should becomes its own ticket the Project's landing waits on,
 on the record. Fixes are deferred, never dropped
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)).
 
-Reviewer and scout are non-authoring roles: their commissions and methods produce
+A reviewer is non-authoring: its commission and method produce
 verdicts, findings or source passages, never candidate edits. A reviewer on the Break lens commits
 only proof tests, to a proof branch that never merges. This is a methodological boundary, not
 a claim that every host enforces a read-only filesystem. The portable floor is a fresh commission,

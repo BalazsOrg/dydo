@@ -9,26 +9,29 @@ Open with these three sentences: `You are the captain of <KEY>. Its contract is 
 Then name:
 
 - `/ticket-captain`, and every other skill the work needs, each with a slash. An agent that merges needs `/pr`.
+- Its level, by "Your level" in the `ticket-captain` skill.
 - What the ticket's result is: a change, a verdict, findings as one seat of a review, an answer, a cut, or a session with the user.
 - How the ticket fits your ticket and the spec.
 - The truth documents the project keeps beside the spec, or that there are none.
 - For a change: the branch and the base it works on, the paths it owns, the gates it must pass, and how the work is proved.
-- For a change: the skill that holds the project's rules for code, comments and tests, with a slash, or that the project has none.
-- For a change: whether the agent merges it, and into which `feature/*` branch. A part that you will wire merges nothing.
+- For a change: whether the agent merges it, and into which `feature/*` branch. A part that you will wire merges nothing, and neither does a level-0 agent.
 
 | The ticket | Its brief adds |
 | --- | --- |
-| a review | the candidate, its head commit and its base commit; the model that wrote it; the ticket judged; the governing spec, or that there is none; the level and its lenses; what the author already proved |
+| a review | the candidate, its head commit and its base commit; the model that wrote it; the ticket judged; the governing spec, or that there is none; the scope and its lenses; what the author already proved |
 | one seat of a review | the same, and the one kind of review it does; for Driving or Modelling, the skill for it, with a slash |
 | a Question | the question, and the ticket that waits on it |
 | a Fix | the Review it comes from, and every blocker to fix |
 | a Wayfinding ticket | `/wayfinder`, the ticket whose route is not in sight, and its spec |
 
-A review's level is the row of the reviewer's table that fits the candidate:
+A review's scope is the row of the reviewer's table that fits the candidate. Its level is the scope's minimum or more, and a level-0 review goes to a model family other than the author's.
 
-- `Leaf evidence check`, for one agent's change. Its lens: it works, with a security baseline.
-- `Ticket review`, for a whole wired from parts. Add the lens: it integrates.
-- `Feature / Milestone`, when a subsystem is done. Add the lenses: it is optimal, secure, performant and in harmony.
+| Scope | For | Its lenses | Minimum level |
+| --- | --- | --- | --- |
+| `Leaf evidence check` | one agent's change | it works, with a security baseline | 0 |
+| `Ticket review` | a whole wired from parts | add: it integrates | 0 |
+| `Feature / Milestone` | a subsystem is done | add: it is optimal, secure, performant and in harmony | 1 |
+| `Inquisition` | before landing | every lens, area by area | 2, and 3 when the work is big |
 
 **Dispatch**
 

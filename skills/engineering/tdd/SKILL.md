@@ -10,7 +10,7 @@ description: Which tests to write, which earn a place in the suite, and how to p
 
 This is the one home for testing in dydo: what a good test is, which tests you write, which you keep, and how you show that a kept test can fail. Every section applies whenever you touch a test, while you write it and while you review it.
 
-When exploring the codebase, from the repository root read `dydo/glossary.md` so test names match the project's domain language, and respect the decision records in the area you touch. From the repository root, read `dydo/guides/testing-strategy.md` for the project's runner, its commands and which tests run at which stage.
+When exploring the codebase, from the repository root read the root glossary `dydo/glossary.md` first, then only the area glossaries the work touches, by the `domain-modeling` skill's "Which glossaries to read", so test names match the project's domain language, and respect the decision records in the area you touch. From the repository root, read `dydo/guides/testing-strategy.md` for the project's runner, its commands and which tests run at which stage.
 
 ## Two kinds of test
 

@@ -42,8 +42,8 @@ review, coordinate, and audit from independently reviewable contracts.
 - The coordinator decides mechanically only; every judgement goes to a fresh agent's ticket (H5).
 - A Project's map holder is its coordinator with a captain on a Wayfinding ticket, which charts it
   with `wayfinder` (S14; DYD-1195 b46e8343).
-- Crew are spawned for one bounded job, hold nothing, and return their result: implementer,
-  reviewer, research, scout (DYD-1082 1bc04dce change 3).
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
+  Review, Findings or Research resource; lookups go to native helpers, which hold no ticket.
 - Every other skill, `co-thinker` among them, is a plain skill any session loads when the work needs
   it.
 - A fresh agent independently reviews each implementation ticket before the user harmonizes it.
@@ -63,7 +63,7 @@ validation, auto-fixing, indexes, and graph tooling. This is the context that co
 ### 2. One skill, native on each host
 
 A skill is one plain `skills/<category>/<name>/` folder in the cross-vendor format, sorted by kind:
-the roles under `roles/officers/` and `roles/crew/`, every other skill under `engineering/` or
+the roles under `roles/officers/`, every other skill under `engineering/` or
 `productivity/`. `node setup-skills.mjs` walks the tree by rule (a folder holding `SKILL.md` is a
 skill, any other folder a category) and
 exposes it flat (no category level) through Claude Code and Codex discovery roots. OpenCode may read
@@ -160,7 +160,7 @@ project/
 |-- dydo.json                    # Integrations, scan exclusions, nudges, testing
 |-- AGENTS.md                    # Entry point for Claude Code and Codex
 |-- setup-skills.mjs             # Copied from the dydo repository; creates the host projections
-|-- skills/                      # Copied from the dydo repository; roles/officers/, roles/crew/, engineering/, productivity/
+|-- skills/                      # Copied from the dydo repository; roles/officers/, engineering/, productivity/
 |-- THIRD-PARTY-NOTICES.md       # Copied from the dydo repository; MIT notices of the adapted skills
 |-- .claude/skills/              # Per-skill Claude projections; ignored by init in every mode
 |-- .agents/skills/              # Per-skill Codex projections; ignored by init in every mode

@@ -22,7 +22,7 @@ public class IndexGenerator : IIndexGenerator
         sb.AppendLine();
         sb.AppendLine("1. Start with [About This Project](./understand/about.md) if you're new");
         sb.AppendLine("2. Browse by purpose below");
-        sb.AppendLine("3. Use the [Glossary](./glossary.md) for term definitions");
+        sb.AppendLine("3. For term definitions, start at the root [Glossary](./glossary.md), then read only the area glossaries it lists that your work touches, by the `domain-modeling` skill's \"Which glossaries to read\"");
         sb.AppendLine();
         sb.AppendLine("## Documentation Sections");
         sb.AppendLine();

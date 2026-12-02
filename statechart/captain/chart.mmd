@@ -37,8 +37,9 @@ stateDiagram-v2
 
   %% The escape hatch: a holder may still divide a slice that is too big. K30, H2
   Leaf --> Cutting: the work proves too big, so it splits what is left
-  %% core "Who decides what": outside its job a captain decides only obvious, reversible calls. It passes the need up,
-  %% and the officer that receives it opens the Question (H16); what does not wait on it goes on (S10). A research
+  %% core "Who decides what": outside its job a captain decides only obvious, reversible calls. It first looks where the
+  %% answer may be written; failing that, the Question is a sub-ticket of its ticket, which it opens at level 1 or more,
+  %% and which its officer opens for a level-0 captain (H16, DYD-1554); what does not wait on it goes on (S10). A research
   %% Question's own call goes to a council or his-call child when its research does not resolve it (H23, L18).
   Leaf --> Asking: a call it may not decide becomes a Question for a fresh agent
   %% The one way out of the wait: the answer on the Question. H16
@@ -81,7 +82,7 @@ stateDiagram-v2
   %% A need for Balazs in the same verdict still becomes a Question, which the re-plan waits on. S10, H16
   InReview --> HandedBack: a blocker cannot be fixed inside this ticket, so it goes to its officer
 
-  %% A fix between every two rounds, and the next round is a fresh look. R8, S9
+  %% A fix between every two rounds; the next round judges the fix and, for each blocker, its other places in the head. R8, S9, W34
   %% The Fix is done when its blockers are and proof ran on the head (S9); so is a repair, then its scoped round (R19, R22).
   Fixing --> InReview: the Fix is done, so a reviewer looks again
   %% The Fix's holder hands it back, and the captain passes it on. H2

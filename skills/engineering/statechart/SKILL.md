@@ -1,7 +1,6 @@
 ---
 name: statechart
-description: "Draw a checked TLA+ model and its shortest bug paths as a statechart."
-disable-model-invocation: true
+description: "A bounded TLA+ model of a stateful design or its code, checked by TLC and drawn as a statechart. Use to catch gaps in a substantial review or optimization of stateful work, or to show the user a checked model's states and shortest bug paths."
 ---
 
 <!-- Adapted from cursor/plugins pstack/skills/statechart at 1ba91fc25c0977741dd0e267849e6234b037ed0a (MIT). -->
@@ -9,6 +8,15 @@ disable-model-invocation: true
 # Statechart
 
 The chart shows how a system moves between states, in the words of the person who reads it. That person, the reader, decides whether the behavior is right.
+
+## Two uses
+
+One checked model serves two readers:
+
+- **Agent check**: you are the reader, catching gaps on your own in a substantial review or optimization. Write the rules as INVARIANTs, run, and read `report.md`. When the model describes code, replay each bug path against the real code. Return the findings with the `report.md` path and the inputs that **Hand off** names. The view is optional; show a chart only when asked.
+- **Walkthrough**: the user is the reader. Put their words in a view module, and show the chart with the hand-off.
+
+Both use the same spec, config, bounds and sync commit. A walkthrough changes only the view; a changed rule or bound is a new check, run again.
 
 ## Run
 
@@ -75,7 +83,7 @@ Aim for about 20 arrows or fewer, because a busier chart is hard to read. First 
 
 ## Show the chart
 
-Show `chart.mmd` to the user as a `mermaid` code block. The chart has a budget of 500 states, counted by TLC on the config as written. Above that, the chart draws only the paths to the rules that break, and when no rule breaks, the command writes no `chart.mmd`. It still checks each rule, and the report gives the state count and each bug path. To see the whole graph, make the model smaller.
+In a walkthrough, or when a chart is asked for, show `chart.mmd` to the user as a `mermaid` code block. The chart has a budget of 500 states, counted by TLC on the config as written. Above that, the chart draws only the paths to the rules that break, and when no rule breaks, the command writes no `chart.mmd`. It still checks each rule, and the report gives the state count and each bug path. To see the whole graph, make the model smaller.
 
 Render charts with Pele. When the user asks for an image, or a chart is too large to read as text, follow `references/render.md`. Do not use a different renderer unless the user asks for it.
 
@@ -83,6 +91,6 @@ Render charts with Pele. When the user asks for an image, or a chart is too larg
 
 For a model of code, identify the checked source commit and the verification sync commit with the model, config, view and raw TLC output. A chart is evidence for those inputs only.
 
-Give each chart and its Mermaid text to the person who must decide. Add one line for each bug: the rule, the reader's sentence for that rule, and the path as the report numbers it. Say what the model leaves out. Give the command that makes the files again, with a new `--out` folder.
+When you show charts, give each chart and its Mermaid text to the person who must decide. Add one line for each bug: the rule, the reader's sentence for that rule, and the path as the report numbers it. Say what the model leaves out. Give the command that makes the files again, with a new `--out` folder.
 
 When the model describes code, replay each bug path against the real code, as a test or a live repro, one step for each action. If a bug does not occur, think that the model is wrong until you show that it is not.

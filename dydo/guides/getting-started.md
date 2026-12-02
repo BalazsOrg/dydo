@@ -57,7 +57,7 @@ come with the npm or .NET package, and `dydo init` does not write them.
 
 1. Copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` from the
    [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root. A skill is one
-   plain `skills/<category>/<name>/` folder: the roles under `roles/officers/` and `roles/crew/`,
+   plain `skills/<category>/<name>/` folder: the roles under `roles/officers/`,
    every other skill under `engineering/` or `productivity/`. The notices carry the MIT licences of
    the adapted skills and travel with them.
 2. Commit all three. From then on they are the project's own, edited in place; there is no compile
@@ -125,7 +125,7 @@ Done when `dydo check` no longer warns about uncustomized foundation documents.
 ## 7. Host configuration
 
 The spawn tree needs three layers below the top-level session - the user's own, or a
-coordinator's: ticket-captain, crew, and a scout under research.
+coordinator's: ticket-captain, a sub-captain, and a native helper under it.
 
 - Claude Code: `.claude/settings.json` contains `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"`.
 - Codex: the project's `.codex/config.toml` contains `[agents]` with `max_depth = 3` and

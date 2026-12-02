@@ -116,7 +116,6 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "ticket-captain",
         "working-tree-standard"
       ]
@@ -198,7 +197,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "reviewer"
+        "ticket-captain"
       ]
     },
     {
@@ -365,7 +364,6 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "reviewer",
         "ticket-captain"
       ]
     },
