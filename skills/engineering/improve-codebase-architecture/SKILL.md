@@ -18,9 +18,9 @@ This command is _informed_ by the project's domain model and built on a shared d
   deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real").
   Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or
   "boundary."
-- The domain language in the root glossary `dydo/glossary.md`, read from the repository root, plus the
-  area glossaries it lists, gives names to good seams; the Decision Records in
-  `dydo/project/decisions/` record decisions this command should not re-litigate.
+- The domain language in the root glossary `dydo/glossary.md`, read from the repository root, then
+  only the area glossaries it lists that the review touches, gives names to good seams; the Decision
+  Records in `dydo/project/decisions/` record decisions this command should not re-litigate.
 
 ## Process
 
@@ -36,8 +36,8 @@ before you look:
   codebase's hot spots, the files and areas that keep coming up, and let those paths pull your
   attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the root glossary first, then only the area glossaries the area you're touching falls under, and
-any Decision Records there.
+Read the root glossary first, then only the area glossaries it lists that the review touches, and any
+Decision Records there.
 
 Then spawn a sub-agent with a fresh context window to walk the codebase. Don't follow rigid
 heuristics; explore organically and note where you experience friction:
