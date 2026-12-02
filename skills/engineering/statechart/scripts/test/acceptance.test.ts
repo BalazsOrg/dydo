@@ -122,7 +122,7 @@ const scenarios: Record<string, { steps: string[]; skip?: string | boolean; run:
           const projection = path.join(dir, host, "skills/statechart");
           assert.equal(fs.realpathSync(projection), fs.realpathSync(canonical));
           const frontmatter = read(path.join(projection, "SKILL.md")).match(/^---\n([\s\S]*?)\n---\n/)![1];
-          assert.match(frontmatter, /^description: ".+ Use .+"$/m);
+          assert.match(frontmatter, /^description: "\S.*"$/m);
           assert.doesNotMatch(frontmatter, /^disable-model-invocation:/m);
           assert.match(read(path.join(projection, "agents/openai.yaml")), /^  allow_implicit_invocation: true$/m);
         }

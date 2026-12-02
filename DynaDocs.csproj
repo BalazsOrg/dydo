@@ -39,6 +39,7 @@
 
     <Import Project="Resources/Statechart/payload.items.props" />
     <ItemGroup>
+        <EmbeddedResource Include="@(StatechartPayload)" LogicalName="%(ResourceName)" />
         <EmbeddedResource Include="Resources/Statechart/payload.json" LogicalName="Statechart/manifest.json" />
         <EmbeddedResource Include="Resources/Statechart/dependency-lock.json" LogicalName="Statechart/lock.json" />
     </ItemGroup>

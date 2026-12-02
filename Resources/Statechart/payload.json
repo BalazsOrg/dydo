@@ -22,14 +22,14 @@
     {
       "path": "skills/engineering/statechart/PROVENANCE.md",
       "resource": "Statechart/payload/skills/engineering/statechart/PROVENANCE.md",
-      "bytes": 8794,
-      "sha256": "94bd4882414f1b3f116b5c04089f823147d45995d9895915a29662bb90d525f8"
+      "bytes": 8900,
+      "sha256": "a1739b924fa4c15c37f477e9d9b8bcaf01c7da7a5ac685503dbfcb08bb804603"
     },
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 11520,
-      "sha256": "cdaf691f42e25b88ccd0bbba16e59fdc7c07016f1731f86be0867cfb5d533f76"
+      "bytes": 11577,
+      "sha256": "91263cdfae263fb612daf897b3cbf8acd22a3147790a6eb5c02618a130bb9f01"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",

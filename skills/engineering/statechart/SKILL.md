@@ -13,7 +13,7 @@ The chart shows how a system moves between states, in the words of the person wh
 
 One checked model serves two readers:
 
-- **Agent check**: you are the reader, catching gaps on your own in a substantial review or optimization. Write the rules as INVARIANTs, run, read `report.md`, replay every bug path against the real code, and return the findings with the inputs that **Hand off** names. No chart needs showing, and the view is optional.
+- **Agent check**: you are the reader, catching gaps on your own in a substantial review or optimization. Write the rules as INVARIANTs, run, and read `report.md`. When the model describes code, replay each bug path against the real code. Return the findings with the `report.md` path and the inputs that **Hand off** names. The view is optional; show a chart only when asked.
 - **Walkthrough**: the user is the reader. Put their words in a view module, and show the chart with the hand-off.
 
 Both use the same spec, config, bounds and sync commit. A walkthrough changes only the view; a changed rule or bound is a new check, run again.
