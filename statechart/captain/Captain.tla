@@ -29,7 +29,8 @@ CannotTake ==
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR2, IQ2: the ticket is free, and whoever starts a step sets it In Progress; the ticket and its
-\* brief say what its result is and whether this captain merges it. Only a change is merged; an
+\* brief say what its result is and, for a change, whether it goes to its own review and merge (its
+\* officer reviews and merges it; W42) or is returned to be wired with the whole. Only a change is merged; an
 \* answer's call is open.
 Take ==
     /\ state = "Dispatched"
@@ -246,7 +247,9 @@ WireTheParts ==
     /\ event' = {Ev("wire the parts", "captain")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR15, SP17, RM1: the parts are back and wired and it merges them, so a reviewer is dispatched.
+\* FR15, SP17, RM1: the parts are back and wired into a change that goes to its own review and merge:
+\* the captain hands it back mergeable and In Review, and its officer opens the Review and dispatches a
+\* reviewer (W42).
 SendTheWholeToReview ==
     /\ state = "Waiting"
     /\ part = "wired"
@@ -293,8 +296,9 @@ ReturnTheWhole ==
 
 \* ==== Part 4: review and merge ====
 
-\* FR8, RM1, FR32, RM33: the change is whole and it merges it, so after the author's proof it opens the
-\* round's own Review ticket, beside its ticket, with one Scope label, and dispatches a reviewer onto it.
+\* FR8, RM1, FR32, RM33: the change is whole and goes to its own review and merge, so after the author's
+\* proof the captain hands it back mergeable and In Review (W42), and its officer opens the round's own Review ticket beside it, with one Scope label, and dispatches a
+\* reviewer onto it.
 SendLeafToReview ==
     /\ state = "Leaf"
     /\ merges
@@ -403,7 +407,8 @@ TheConflictIsBack ==
     /\ event' = {Ev("a part returns", "part")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR20, RM4, RM9, RM16, FR32: the blocker Bugs are Done, or the repair is, so the captain opens a new
+\* FR20, RM4, RM9, RM16, FR32: the blocker Bugs are Done, or the repair is, so the captain hands the change back
+\* mergeable and In Review, and its officer opens a new
 \* Review ticket and a fresh reviewer looks again. After the blocker Bugs, the round keeps the Scope of
 \* the round it follows; after a repair of the merge the captain judges the merge's size on record: a
 \* small one gets a Leaf evidence check, a big one a Ticket review. The repaired merge's red or
@@ -449,7 +454,7 @@ RunTheGates ==
     /\ event' = {Ev("run the gates", "tools")}
     /\ UNCHANGED <<ticket, scope, state, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, landed, ci>>
 
-\* RM14, RM20: the gates are green, so the captain merges.
+\* RM14, RM20: the gates are green, so the captain's officer runs `dydo merge` (W42).
 Land ==
     /\ state = "Merging"
     /\ landed = "no"

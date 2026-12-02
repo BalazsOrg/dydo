@@ -17,7 +17,7 @@ Every agent dispatched onto a ticket is its captain, whatever the ticket (core, 
   - what the ticket's result is: a change, a verdict (the root of a review), findings (a sub-review), an answer, or a cut. The result says how the captain works; the ticket's Type says what it is for, and a part carries its parent's Type (DYD-1621);
   - for a Review, its one Scope label: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition (DYD-1621);
   - for a Question, its stage: research, council or his-call (H23);
-  - whether this captain merges its change, and into which branch;
+  - for a change, whether it goes to its own review and merge, and into which branch: its writer hands it back mergeable and In Review, and its officer opens the Review beside it and, on a PASS, merges it (DYD-1621, W42); or whether it is returned for its officer to wire with the whole;
   - the branch, worktree and base, and the paths it owns;
   - the gates, and how the work is proved;
   - the model and effort;
@@ -27,7 +27,7 @@ Every agent dispatched onto a ticket is its captain, whatever the ticket (core, 
 
 Process and craft are apart (DYD-1621, 2026-12-02). Process, anything that matters only because a ticket exists, is `/ticket-captain` and its resources: Brief, Cut, Wait, Ask, Merge, Change, Verdict, Answer, and Findings for a sub-review's captain. Craft, the work itself, is a skill: `/implement` (Feature, Bug, Conflict), `/review` (its lenses), `/research`; `/prototype` stays its own skill and Type. Every captain wears both hats; a native helper gets only the craft skill its holder's prompt names.
 
-Every captain also gets the text for a call it may not decide: it looks first where the answer may be written; failing that, at level 1 or more it opens the Question itself, and at level 0 it passes the need up to its officer; work that does not wait on the answer goes on (H16, S10, DYD-1554). A captain that dispatches another agent also gets the text for writing a brief, Brief, whatever its position: a splitter its parts, a merger its reviewer and the holder of its blocker Bugs, a review's captain its sub-reviews, a research captain its council or his-call child. The model roster is part of that text.
+Every captain also gets the text for a call it may not decide: it looks first where the answer may be written; failing that, at level 1 or more it opens the Question itself, and at level 0 it passes the need up to its officer; work that does not wait on the answer goes on (H16, S10, DYD-1554). A captain that dispatches another agent also gets the text for writing a brief, Brief, whatever its position: a splitter its parts, a writer the holder of its blocker Bugs, an officer the reviewer of its part's change (W42), a review's captain its sub-reviews, a research captain its council or his-call child. The model roster is part of that text.
 
 ## Positions
 
