@@ -31,7 +31,7 @@ CannotTake ==
 \* FR2, IQ2: the ticket is free, and whoever starts a step sets it In Progress; the ticket and its
 \* brief say what its result is and, for a change, whether it goes to its own review and merge (the
 \* writer hands it back mergeable and In Review; its officer opens its Review, a fresh reviewer judges
-\* it, and on a PASS the officer merges it; W42) or is returned to be wired with the whole. Only a change is merged; an
+\* it, and on a PASS it lands by register RM14's route; W42) or is returned to be wired with the whole. Only a change is merged; an
 \* answer's call is open.
 Take ==
     /\ state = "Dispatched"
