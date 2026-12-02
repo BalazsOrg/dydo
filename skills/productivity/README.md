@@ -5,8 +5,8 @@
 - **animatic** (model-invoked): Make an animatic, a narrated video of still frames. Use when the user asks for an animatic or a narrated explainer, a video for a pull request or a tour of several, or gives feedback on one they have watched.
 - **bro** (user-invoked): Stop. That last message did not land: re-pitch it.
 - **co-thinker** (model-invoked): An idea not ripe yet. Use when a thought, a doubt or a preference is still open, when a question surfaces that is not yet a ticket, or when a trade-off needs testing before intent hardens into a plan or a Decision Record.
-- **grill-me** (user-invoked): A relentless interview to sharpen a plan or design, which also creates docs (Decision Records and glossary) as we go.
-- **grilling** (model-invoked): Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test his thinking, or uses any 'grill' trigger phrases.
+- **grill-me** (user-invoked): A relentless interview to sharpen a plan or design.
+- **grilling** (model-invoked): Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 - **handoff** (model-invoked): Compact the current conversation into a handoff document for another agent to pick up. Load only when the user asks, or when an officer briefs an agent it dispatches.
 - **in-your-own-words** (model-invoked): Restate in your own words what you think the user's goals are and what problem they're trying to solve. Load when the user asks, including the user's muster request relayed by the chief of staff.
 - **overnight-mode** (model-invoked): Overnight mode, the user away while the chief of staff keeps the night watch. Load only on the chief of staff's muster or morning-brief announcement, or when the user calls overnight mode.

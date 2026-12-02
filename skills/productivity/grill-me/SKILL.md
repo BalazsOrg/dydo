@@ -1,11 +1,11 @@
 ---
 name: grill-me
-description: A relentless interview to sharpen a plan or design, which also creates docs (Decision Records and glossary) as we go.
+description: A relentless interview to sharpen a plan or design.
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills grill-me and grill-with-docs at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
+<!-- Adopted unchanged from mattpocock/skills grill-me at bbadaa631c37af594e5a05c9cefacd9956136b18 (MIT). -->
 
 # Grill Me
 
-Call the Skill tool twice, for "grilling" and "domain-modeling".
+Call the Skill tool with "grilling".

@@ -12,8 +12,6 @@ repins. Each adapted file records its source attribution in its own header in th
 |---|---|
 | `codebase-design` | `skills/engineering/codebase-design/SKILL.md`, `skills/engineering/codebase-design/resources/deepening.md`, `skills/engineering/codebase-design/resources/design-it-twice.md` |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs/SKILL.md` |
-| `grill-me` | `skills/productivity/grill-me/SKILL.md` |
-| `grilling` | `skills/productivity/grilling/SKILL.md` |
 | `handoff` | `skills/productivity/handoff/SKILL.md` |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture/SKILL.md`, `skills/engineering/improve-codebase-architecture/resources/html-report.md` |
 | `teach` | `skills/productivity/teach/SKILL.md`, `skills/productivity/teach/resources/mission-format.md`, `skills/productivity/teach/resources/glossary-format.md`, `skills/productivity/teach/resources/learning-record-format.md`, `skills/productivity/teach/resources/resources-format.md` |
@@ -56,12 +54,16 @@ records it in its text.
 | `to-spec` | `skills/productivity/to-spec/SKILL.md`, `skills/productivity/to-spec/agents/openai.yaml` |
 | `wait-what` | `skills/productivity/bro/SKILL.md` |
 
-The following portion is updated from upstream `main` at commit
-`bbadaa631c37af594e5a05c9cefacd9956136b18`. The adapted file records the attribution in its own
-header.
+The following portions are updated or adopted from upstream `main` at commit
+`bbadaa631c37af594e5a05c9cefacd9956136b18`. Each adapted file records the attribution in its own
+header. `grill-me`, `grill-with-docs` and `grilling` are adopted unchanged, with their
+`agents/openai.yaml`; their files are identical at `6f7f7831a625f040a8e06a0e7954826b87ce775a`.
 
 | Upstream portion | Adapted in |
 |---|---|
+| `grill-me` | `skills/productivity/grill-me/SKILL.md`, `skills/productivity/grill-me/agents/openai.yaml` |
+| `grill-with-docs` | `skills/engineering/grill-with-docs/SKILL.md`, `skills/engineering/grill-with-docs/agents/openai.yaml` |
+| `grilling` | `skills/productivity/grilling/SKILL.md`, `skills/productivity/grilling/agents/openai.yaml` |
 | `to-tickets` | `skills/productivity/to-ticket/SKILL.md` |
 
 The following skill comes from none of the commits above: it is on no upstream release or `main`,

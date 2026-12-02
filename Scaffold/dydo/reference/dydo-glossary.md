@@ -97,7 +97,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
   when an officer briefs an agent it dispatches).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
-  grill-me, bro, improve-codebase-architecture, create-verification-skill,
+  grill-me, grill-with-docs, bro, improve-codebase-architecture, create-verification-skill,
   create-formal-verification-skill, update-dydo, retro, to-spec.
 - **Rubric** - the one named standard a reviewer judges a candidate against: code or docs (D6). A
   spec gets no review, only an optional scout pass that returns Questions (R4).
