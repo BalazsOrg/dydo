@@ -51,9 +51,9 @@ Resources:
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
-1. A liveness finding on a hop that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
-1. A liveness finding on a hop whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, Fix rN, …).
-1. A liveness finding on a stopped hop: comment `liveness <UTC time>: stopped` and set the hop back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same hop stops again; the old thread link stays as history.
+1. A liveness finding on a ticket that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
+1. A liveness finding on a ticket whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, a blocker Bug, …).
+1. A liveness finding on a stopped ticket: comment `liveness <UTC time>: stopped` and set the ticket back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same ticket stops again; the old thread link stays as history.
 
 ## 4. Route out every judgement
 
@@ -84,13 +84,13 @@ Resources:
 1. Collect shoulds into a `Shoulds batch N` root ticket (Type `Feature` by default) cut for one captain when a lane is free, before an inquisition round, or at the landing.
 1. At the landing, check each should's state: Done, Canceled with a reason, or moved out on his call; put any still open in a Shoulds batch.
 1. At the landing, move a should out of the Project only on his call.
-1. Give main-bound merges their turn one at a time, by blocking relations, then the oldest ready PR first; its captain re-checks against current master just before landing and merges.
+1. Give main-bound merges their turn one at a time, by blocking relations, then the oldest ready PR first; on its turn, the writer's officer re-checks it against current master just before landing, and lands a two-way change itself or asks for his click on a one-way one.
 1. Once every delivery ticket is merged, open the Inquisition ticket for a fresh root inquisition captain.
 1. The Project lands only after an inquisition round that finds no blocker and no should.
 1. Post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Open the landing merge review only once every should is closed and the mutation check on the Project's diff is clean.
 1. On the landing merge review's PASS, send the walkthrough of the landing candidate, the feature branch with master merged in, to a fresh envoy.
-1. Route a landing merge-review blocker by kind: broken or against the spec to Fix, then the next round; a security hole to Fix, then the next round with the security lens first; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
+1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with the security lens first after a security hole; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
 1. When he accepts the landing candidate, it merges: AFK when two-way, on his click when one-way.
 1. Once he accepts the landing candidate, open a Wayfinding ticket to move the spec's lasting parts and delete the spec and the plan files.
 1. The release tag is his to push.
