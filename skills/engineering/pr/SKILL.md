@@ -48,8 +48,6 @@ Use this template for writing the PR body:
 
 PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link, when one exists>
 
-**Deferred:** <should-tickets filed and nits recorded, or none>
-
 </details>
 ```
 
@@ -79,7 +77,7 @@ Link them on the line under the sentence.
 
 ### For agents
 
-The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds one PASS line in the template's form, written with the verdict, then `**Deferred:**`. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
+The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds only the one PASS line in the template's form, written with the verdict and naming its Review ticket; the shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
 
 #### Summary
 

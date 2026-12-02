@@ -44,8 +44,11 @@ runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh
 
 ### dydo merge
 
-Merge a reviewed PR into its `feature/*` branch with a merge commit. A merge into `master`, `main` or
-the default branch is the user's click: the command refuses it, and no option overrides a refusal.
+Merge a reviewed PR into its `feature/*` branch with a merge commit. The command refuses a merge into
+`master`, `main` or the default branch, and no option overrides a refusal. By policy a two-way PR into
+master merges AFK by its officer and a one-way one only by the user's click
+([Working-Tree Standard](../guides/working-tree-standard.md#merging)); the command's AFK route into
+master is not built yet (DYD-1207).
 
 ```bash
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # every read and check; merges nothing
