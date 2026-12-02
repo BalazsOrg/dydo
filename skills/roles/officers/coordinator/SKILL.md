@@ -51,9 +51,9 @@ Resources:
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
-1. A liveness finding on a hop that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
-1. A liveness finding on a hop whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, Fix rN, …).
-1. A liveness finding on a stopped hop: comment `liveness <UTC time>: stopped` and set the hop back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same hop stops again; the old thread link stays as history.
+1. A liveness finding on a ticket that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
+1. A liveness finding on a ticket whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, a blocker Bug, …).
+1. A liveness finding on a stopped ticket: comment `liveness <UTC time>: stopped` and set the ticket back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same ticket stops again; the old thread link stays as history.
 
 ## 4. Route out every judgement
 

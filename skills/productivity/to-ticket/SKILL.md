@@ -15,9 +15,8 @@ Every ticket carries exactly one Type:
 
 - `Feature`: add, improve, refactor or document; an outcome to build.
 - `Bug`: restore intended behaviour.
-- `Merge`: one merge operation.
+- `Review`: a verdict or findings on another agent's work, at one Scope: `Leaf evidence check`, `Ticket review`, `Feature / Milestone` or `Inquisition`. An Inquisition is one round of audit of the integrated feature, area by area through Read, Break and Drive; its parts are Reviews.
 - `Enablement`: access, environment, credentials or material other work needs.
-- `Inquisition`: one round of audit of the integrated feature, area by area through Read, Break and Drive; Bugs filed.
 - `Prototype`: a design question raised to fidelity the user can react to.
 - `Question`: one prepared, discrete question whose answer blocks named work.
 - `Research`: a factual answer whose investigation needs its own owner, status or evidence.
@@ -25,7 +24,7 @@ Every ticket carries exactly one Type:
 - `Walkthrough`: the user walks the product as it stands, at a Milestone or the landing.
 - `Wayfinding`: fog in a map or a ticket, charted until the next route is in sight.
 
-The hop Types, `Implement`, `Review`, `Fix` and `Blocker`, are opened by a captain under its own step, never by this skill.
+A Review carries exactly one Scope label beside its Type. A part carries its parent's Type, and no Type names a step of the work: a merge is part of its change, and a review blocker is a `Bug` under the ticket it was found in.
 
 Every Type a captain holds also carries one Mode: `AFK`, the captain reaches reviewed completion without a live conversation; `HITL`, the user and the captain work the ticket together in its own top-level thread.
 
@@ -91,7 +90,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket. Create each ticket in `Todo` unless its Type's status rule says otherwise (an unconfirmed Inquisition starts in `Backlog`), unassigned, with its Type label, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket. Create each ticket in `Todo` unless its Type's status rule says otherwise (an unconfirmed Inquisition starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on a `Question` or HITL ticket it creates; leave AFK tickets without one.
 
