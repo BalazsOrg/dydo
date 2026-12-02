@@ -90,7 +90,7 @@ Resources:
 1. Post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Open the landing merge review only once every should is closed and the mutation check on the Project's diff is clean.
 1. On the landing merge review's PASS, send the walkthrough of the landing candidate, the feature branch with master merged in, to a fresh envoy.
-1. Route a landing merge-review blocker by kind: broken or against the spec to Fix, then the next round; a security hole to Fix, then the next round with the security lens first; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
+1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken or against the spec, the Bug is fixed, then the next round; a security hole, the Bug is fixed, then the next round with the security lens first; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
 1. When he accepts the landing candidate, it merges: AFK when two-way, on his click when one-way.
 1. Once he accepts the landing candidate, open a Wayfinding ticket to move the spec's lasting parts and delete the spec and the plan files.
 1. The release tag is his to push.

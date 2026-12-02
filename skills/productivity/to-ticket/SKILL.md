@@ -90,7 +90,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket. Create each ticket in `Todo` unless its Type's status rule says otherwise (an unconfirmed Inquisition starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, except a Review: it goes beside the ticket it judges, never under it. Create each ticket in `Todo` unless a status rule says otherwise (an unconfirmed Review at Inquisition scope starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on a `Question` or HITL ticket it creates; leave AFK tickets without one.
 
@@ -126,7 +126,7 @@ The paths this ticket may change, once settled.
 ## Exact gates
 
 Project-owned commands, reached features and levels, prerequisites, and evidence reuse under the
-testing strategy. Separate hop proof from final Heavy/coverage and required integration/release
+testing strategy. Separate each commit's own proof from final Heavy/coverage and required integration/release
 gates; name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch
