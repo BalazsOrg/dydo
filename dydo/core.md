@@ -26,10 +26,21 @@ A stale record is a weed. When you find one that a later record contradicts, fix
 - Every agent dispatched onto a ticket is its captain. It either does the work itself, with native helpers, or splits the ticket and only orchestrates.
 - A captain that cannot see the route to the spec finds it one manageable part at a time. It does not cut the whole at once.
 
+## A ticket's level
+
+> **A ticket's level is how many layers of captains may work below it.**
+> Level 0: its captain dispatches no sub captains. It undertakes its ticket on its own, using native helpers for the routine jobs it owns. Level 1: its captain may hand parts, like a review, to level 0 captains. Level n: its sub captains are of level n-1 at most.
+
+- Every captain counts toward the level, a reviewer and a fix holder included. Native helpers never do.
+- A level is an allowance, not a requirement to use it up. A captain chooses each child's level when it dispatches it, up to n-1. A child dispatched without a named level gets 2, or n-1 if that is lower.
+- A child that needs more depth asks its owner for an extension. The owner may raise it, never past its own n-1; beyond that, the request goes up the chain.
+- A review is a ticket like any other. Its scope (Leaf evidence check, Ticket review, Feature / Milestone, Inquisition) is what it judges; each scope has a minimum level: 0, 0, 1 and 2, and an Inquisition gets 3 when the work is big.
+- A level-0 review goes to a model family other than the author's.
+
 ## Who decides what
 
 - An agent decides what its ticket makes its job to decide: a reviewer its verdict, a Wayfinding captain the cut, a Question captain its answer.
-- Outside its job, a captain decides only obvious, reversible calls. Any other call becomes a Question ticket for a fresh agent.
+- Outside its job, a captain decides only obvious, reversible calls. For any other call it first looks for the answer where it may already be written. Failing that, the call becomes a Question: a sub-ticket of the raiser's ticket. A raiser at level 1 or more opens it and dispatches a fresh captain onto it. A level-0 raiser sends it to its officer and goes on with its work; the officer opens it, writes the answer there when it knows it, and otherwise dispatches a fresh captain onto it. Only a call nothing written answers reaches Balazs, passed up one officer at a time.
 - The coordinator decides mechanically only: it sequences, restarts dead lanes, paces merges and opens the tickets the plan names. It makes no judgement calls.
 - An agent verifies its own work wherever it can: it runs it, drives it, shows the receipts. It never judges its own work: the verdict is another agent's.
 - Balazs decides: anything one-way (a merge that a revert cannot undo), release tags, the model roster, and every call that is his to make. An agent brings him a question with every option, each option's trade-off, and its recommendation.

@@ -4,7 +4,7 @@ description: Scan a codebase for deepening opportunities, present them as a visu
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills improve-codebase-architecture at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
+<!-- Adapted from mattpocock/skills improve-codebase-architecture at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
 
 # Improve Codebase Architecture
 
@@ -18,8 +18,10 @@ This command is _informed_ by the project's domain model and built on a shared d
   deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real").
   Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or
   "boundary."
-- The domain language in `dydo/glossary.md`, read from the repository root, gives names to good seams; the
-  Decision Records in `dydo/project/decisions/` record decisions this command should not re-litigate.
+- The domain language in the root glossary `dydo/glossary.md`, read from the repository root, then
+  only the area glossaries it lists that the review touches (by the `domain-modeling` skill's "Which
+  glossaries to read"), gives names to good seams; the Decision
+  Records in `dydo/project/decisions/` record decisions this command should not re-litigate.
 
 ## Process
 
@@ -35,10 +37,11 @@ before you look:
   codebase's hot spots, the files and areas that keep coming up, and let those paths pull your
   attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the glossary and any Decision Records in the area you're touching first.
+Read the root glossary first, then only the area glossaries it lists that the review touches, by the
+`domain-modeling` skill's "Which glossaries to read", and any Decision Records there.
 
-Then spawn a sub-agent to walk the codebase. Don't follow rigid heuristics; explore organically and
-note where you experience friction:
+Then spawn a sub-agent with a fresh context window to walk the codebase. Don't follow rigid
+heuristics; explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow**, with an interface nearly as complex as the implementation?
@@ -100,7 +103,8 @@ tests survive.
 Side effects happen inline as decisions crystallize; call the Skill tool with "domain-modeling" to
 keep the domain model current as you go:
 
-- **Naming a deepened module after a concept not in the glossary?** Add the term there.
+- **Naming a deepened module after a concept not in the glossary?** Add it to the glossary it
+  belongs in.
 - **Sharpening a fuzzy term during the conversation?** Update the glossary right there.
 - **Human rejects the candidate with a load-bearing reason?** Offer a Decision Record, framed as:
   _"Want me to record this as a Decision Record so future architecture reviews don't re-suggest

@@ -13,7 +13,7 @@ Read this glossary, then only the area glossaries below that your topic touches.
 
 ---
 
-<!-- Add your project-specific terms here, each a `##` heading, alphabetized, above the sections below. Example format:
+<!-- Add your project's universal terms here, each a `##` heading, alphabetized, above the sections below. A term used by only one area goes in that area's glossary instead, per the `domain-modeling` skill. Example format:
 
 ## Term Name
 
@@ -34,7 +34,7 @@ _Avoid_: Synonym, other synonym
 
 ## How to Use
 
-- Link to specific terms using the format: `[Term](./glossary.md#term-name)`
+- Link to a term in the glossary that defines it: `[Term](./glossary.md#term-name)` for a root term, `[Term](./glossary-<area>.md#term-name)` for an area term
 - Terms are alphabetized
 - Each term has an anchor matching its kebab-case name
 - When several words exist for one concept, pick one and list the others on an `_Avoid_:` line under the term

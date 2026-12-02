@@ -20,9 +20,10 @@ independently.
 A **Question Ticket** (Linear Type `Question`, body under `## Question`) is an open question that
 blocks planning or implementation and is too big or too uncertain to settle inline. The rule is *fog →
 discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Decision index, the
-feature specs, the ticket's own links, the glossary, the code - and only when that comes up empty does
+feature specs, the ticket's own links, the glossaries (the root, then the area glossaries the work
+touches), the code - and only when that comes up empty does
 the question become a ticket that records what was searched and blocks every named plan or
-implementation ticket awaiting its answer. A crew member raises a hand to its captain. Whoever
+implementation ticket awaiting its answer. A sub-captain raises a hand to its officer. Whoever
 receives a passed-up need opens a Question for it and waits on it: a Question Sub-ticket under a
 captain, a Project-level Question under the coordinator. A fresh captain holds the Question and
 researches it first, then answers it, sends it to a council (a Question with Mode AFK), or puts it
@@ -43,7 +44,7 @@ Decision Records carry decisions, and the two are linked rather than copied.
   [feature spec](../reference/feature-spec-convention.md); reconcile affected contracts when intent shifts.
 - **Ticket** - high resolution, just in time: the Ticket Captain's compact acceptance contract on the
   parent ticket or a direct lane Sub-ticket, with its scenarios where the ticket carries Gherkin, owned
-  paths and gates, exact enough to build. The spawned `implementer` builds from it. A contract gets
+  paths and gates, exact enough to build. A writer captain builds from it. A contract gets
   no review loop of its own; a spec gets at most one scout pass, which returns Questions (R4).
 
 ## Claimed, isolated, executed
@@ -63,7 +64,7 @@ Every delivery kind starts with the captain making its contract exact. Linear ha
 per round), Fix and Merge. The writer
 posts nothing before code unless the work splits into disjoint lanes or the contract is inexact;
 its IMPLEMENTED return carries the hop SHA, the red proof, the gates run and any blocker. A
-scenario changes only through a fresh author's fix hop. Every hop's SHA is posted, preserved and passed to the next crew member.
+scenario changes only through a fresh author's fix hop. Every hop's SHA is posted, preserved and passed to the next hop's captain.
 
 ## Reviewed, then merged
 
@@ -74,8 +75,10 @@ In short:
 
 - A fresh reviewer judges the wired parent once, before its Merge hop, and the verdict goes on its
   Review hop (R2, R17).
-- A FAIL's blockers become Fix rN, an `implementer`'s fix hop with those blockers as its contract;
-  a fresh full-lens round follows (R8, S9).
+- A FAIL's blockers become Fix rN, a writer captain's fix hop (usually the one that wrote the change) with those
+  blockers as its contract;
+  a fresh round follows that judges the fix at full lenses and, for each blocker, every other place
+  in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
 - After round 3 comes a checkpoint, not a stop: by default one more round (R10).
 - A merge into the feature branch has no review: its Merge hop is Done on a green DYTEST receipt on
   the merge tree and green hosted CI on the merge SHA (R18, R20).
@@ -85,18 +88,18 @@ In short:
 
 ## Raising a hand
 
-The ladder runs crew → its Ticket Captain → commissioning officers → user. A sub-captain
-raises a hand to the captain above it; a top-level captain reaches the coordinator (H12). Agents
+The ladder runs sub-captain → its officer → commissioning officers → user. A sub-captain
+raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
 settle operational conflicts themselves by precedence, highest first: the user's live instruction, a
 Decision Record, the feature spec (pinned), the ticket contract,
 coding standards, existing code. The user
 is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
 external state agents cannot coordinate, or for authority the contract cannot supply.
 
-A crew member raises its hand by returning to its Ticket Captain; a comment on the ticket and, when
-the work is blocked, a Question Ticket wired as a blocker are the captain's rungs. The implementer's
+A sub-captain raises its hand by returning to its officer; a comment on the ticket and, when
+the work is blocked, a Question Ticket wired as a blocker are the captain's rungs. The writer captain's
 one pre-code comment naming lanes or an inexact contract is its scoped exception, not a hand-raise.
-A blocked captain releases: post the resume SHA, push the branch, clean the worktrees it or its crew
+A blocked captain releases: post the resume SHA, push the branch, clean the worktrees it or its sub-captains
 made (lanes, merge checkouts, temp checkouts) with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, return the parent to Todo and unassign. The
 worktree its thread runs in belongs to T3: leave it. A user takeover does the same; a dead session leaves its

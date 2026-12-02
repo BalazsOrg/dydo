@@ -17,7 +17,7 @@ If you're new here:
 2. **[Architecture](./understand/architecture.md)** - How the system is structured
 3. **[About DynaDocs](./reference/about-dynadocs.md)** - Full feature overview, installation, and quick start
 4. **[Coding Standards](./guides/coding-standards.md)** - Read before writing code
-5. **[Glossary](./glossary.md)** - Project-specific terms
+5. **[Glossary](./glossary.md)** - The root domain glossary: the universal terms, and the list of area glossaries
 
 ---
 

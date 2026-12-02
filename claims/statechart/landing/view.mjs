@@ -25,7 +25,7 @@ const steps = {
   "Landing_Hardened": "the Guard hardening Project lands · N2",
   "Landing_MapDrawn": "a slice's Read lens starts · N5, R34",
   "Landing_Merged": "the landing PR is in master · N6, R26",
-  "Landing_NextMergeRound": "the fixes are merged; a full-lens merge-review round, the security lens first after a security hole · R8, R9",
+  "Landing_NextMergeRound": "the fixes are merged; a merge-review round on the fixes and each blocker's other places, the security lens first after a security hole · R8, R9",
   "Landing_NextRound": "the fixes are merged; the next round from zero, a fresh feature map · N5",
   "Landing_NextSlice": "Drive done; the next slice's Read lens · N5",
   "Landing_NotAccepted": "he does not accept: his findings become tickets in the same Project · N6",

@@ -21,7 +21,7 @@ public static partial class GuardCommand
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
     /// pr-ready before they open a PR, merge what a Merge Sub-ticket's code-writer runs to integrate a
     /// reviewed PR into its feature branch; survey is what the admiral check-in's surveyor runs;
-    /// statechart is what crew run to draw a checked model. The guard reads only the word after dydo, so
+    /// statechart is what a sub-agent runs to draw a checked model. The guard reads only the word after dydo, so
     /// statechart's install-skill and resume verbs pass with it: install-skill writes the project's
     /// statechart skill and its projections, and resume installs locked prerequisites after the host's own
     /// authorization. Archive preserves a branch or worktree before deletion, lists saved entries
