@@ -17,11 +17,15 @@ Every draft here is **blessed for now, not for 4.0.0 as it is**. Balazs, verbati
 | `ticket-captain/resources/answer.md` | `research.md` (process half) | the captain of a Question or a Research ticket | |
 | `ticket-captain/resources/brief.md` | `brief.md` | every captain that dispatches | |
 | `ticket-captain/resources/roster.md` | the roster inside `brief.md` | every captain that picks a model | `{roster_placeholder}` until Balazs writes it; `dydo usage` is DYD-1146, not built yet |
+| `ticket-captain/resources/cut.md` | `cut.md` | a captain that splits | |
+| `ticket-captain/resources/wait.md` | `wait.md` | a captain whose parts are out | takes filler up to two, from the open shoulds under its own ticket only |
+| `ticket-captain/resources/ask.md` | `ask.md` | a captain with a call it may not decide | |
+| `ticket-captain/SKILL.md` | `SKILL.md` | every captain | Finish's last line goes to the officer's thread |
 | `engineering/implement/` (core, Feature, Bug, Conflict) | `implement.md` (craft half) | any agent building a change, native helpers included | the Code section is a placeholder for the coding-standards follow-up |
 | `engineering/review/SKILL.md` | `review-findings.md` (craft half) | any agent reviewing | its lens resources (Read, Break, Drive, Model) are not drafted: today's Findings text, refined later |
 | `engineering/research/SKILL.md` | `research.md` (craft half) | any agent researching | |
 
-Not yet drafted: Cut, Wait, Ask, and the root `ticket-captain/SKILL.md` (it gains "tell your officer you are done" under Finish, and its "Size it" table maps results to the resources above).
+Not drafted here: the `/review` lens resources and the `/council` skill. Each is its own follow-up.
 
 ## The rules the drafts follow
 
