@@ -48,7 +48,7 @@ function snapshot(root) {
 // Job: contract: README "Adopting the skills" step 3, every skill linked flat into both host roots (DYD-219)
 test('both host roots link every skill flat, whatever category depth holds it', () => {
   inRoot((root) => {
-    const skills = { alpha: 'engineering', beta: 'productivity', gamma: 'roles/crew' };
+    const skills = { alpha: 'engineering', beta: 'productivity', gamma: 'roles/officers' };
     for (const [name, category] of Object.entries(skills)) writeSkill(root, category, name);
 
     const result = runSetup(root);
@@ -67,7 +67,7 @@ test('both host roots link every skill flat, whatever category depth holds it', 
 test('a rerun exits zero and leaves every link exactly as it was', () => {
   inRoot((root) => {
     writeSkill(root, 'engineering', 'alpha');
-    writeSkill(root, 'roles/crew', 'beta');
+    writeSkill(root, 'roles/officers', 'beta');
     assert.equal(runSetup(root).status, 0);
     const before = snapshot(root);
 

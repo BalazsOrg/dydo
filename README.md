@@ -50,7 +50,7 @@ Everything in Dydo follows from seven axioms, and every change is judged against
 ## Overview
 So how does dydo work in practice?
 
-I break the work with a software product into many Linear projects. Each project is a map, where the tickets are the nodes, they are marked with statuses and labels. Every open project has a coordinator: a mechanical agent that keeps the Ticket Captains moving, watches that they're alive and paces the merges. Anything needing judgement goes to a fresh agent on its own ticket: re-charting the map goes to a captain on a Wayfinding ticket, hard calls to a council, and only what's worth my time comes to me. The Ticket Captains oversee the completion of the tickets with their crew of implementers, reviewers, researchers and scouts.
+I break the work with a software product into many Linear projects. Each project is a map, where the tickets are the nodes, they are marked with statuses and labels. Every open project has a coordinator: a mechanical agent that keeps the Ticket Captains moving, watches that they're alive and paces the merges. Anything needing judgement goes to a fresh agent on its own ticket: re-charting the map goes to a captain on a Wayfinding ticket, hard calls to a council, and only what's worth my time comes to me. Every agent dispatched onto a ticket is its Ticket Captain, whether the ticket is a change, a review, a fix or a question; it does the work itself or splits it among sub-captains, and hands lookups to native helpers.
 
 Each ticket is either AFK or HITL
 - AFK is completed without me if everything goes according to plan
@@ -74,7 +74,7 @@ These are the types of tickets:
 - Question
 	- When some decision is needed which is not answerable from any previous artifact (implementation plan, DR, docs, etc.) work stops until it's resolved so things don't go in incorrect ways
 - Research
-	- When some question needs to be answered there is a research work where an agent sends out scouts then verifies the evidence and presents the findings
+	- When some question needs to be answered there is a research work where an agent sends out native helpers then verifies the evidence and presents the findings
 - Walkthrough
 	- Happens each time the feature is merged back to master (or when requested), this is the final, hands-on review where things get spot checked by me and I get in touch with the codebase so I understand what's going on and if I don't like something I'll send it back to be fixed
 
@@ -87,7 +87,7 @@ flowchart TD
   classDef human fill:#f6d365,stroke:#8a6d00,color:#000
   classDef session fill:#e9ecef,stroke:#6c757d,color:#000
   classDef officer fill:#cfe2ff,stroke:#2c5aa0,color:#000
-  classDef crew fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef subcaptain fill:#d4edda,stroke:#2e7d32,color:#000
   classDef reviewer fill:#f8d7da,stroke:#a71d2a,color:#000
 
   H0([user: an idea]):::human --> CT[co-thinker]:::session
@@ -111,15 +111,15 @@ One ticket, inside its captain's loop:
 ```mermaid
 flowchart TD
   classDef officer fill:#cfe2ff,stroke:#2c5aa0,color:#000
-  classDef crew fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef subcaptain fill:#d4edda,stroke:#2e7d32,color:#000
   classDef reviewer fill:#f8d7da,stroke:#a71d2a,color:#000
 
   AD[map holder]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts the hops as sub-tickets, posts every SHA]:::officer
   IC <-->|"1 Implement hop"| CW
   IC <-->|"2 Review hop, one per round; a FAIL opens Fix rN"| RC
   IC -->|"3 Merge hop: the captain runs dydo merge, with no review under it"| MG[Done on a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA]:::officer
-  subgraph CREW [the crew]
-    CW[1 implementer<br>builds and proves the contract<br>returns implement SHA, red proof, gates]:::crew
+  subgraph SUB [the sub-captains]
+    CW[1 writer captain<br>builds and proves the contract<br>returns implement SHA, red proof, gates]:::subcaptain
     RC{{2 reviewer: code or docs<br>returns review block}}:::reviewer
   end
 ```

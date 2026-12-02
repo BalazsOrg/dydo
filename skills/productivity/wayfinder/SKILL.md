@@ -97,11 +97,12 @@ agent never stands in for the user's side of it (a grilling agent that answers i
 broken this).
 
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
-  it. Its Ticket Captain and crew carry it through its contract, production, review, and its Merge
-  Sub-ticket.
+  it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
+  review, and its Merge Sub-ticket.
 - **Research**: Reading documentation, third-party APIs, or local resources like knowledge
-  bases to surface a fact a decision waits on. Resolved by a subagent that calls the Skill tool with
-  "research". Use when authoritative evidence, inside or outside the repository, can settle the fact.
+  bases to surface a fact a decision waits on. Resolved by a native helper that works by the
+  ticket captain's Research resource, `ticket-captain/resources/research.md`. Use when
+  authoritative evidence, inside or outside the repository, can settle the fact.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
@@ -111,7 +112,7 @@ broken this).
 - **Question** (Mode set by its stage): one open call. Whoever opens it sets its stage label:
   `research` or `council` (AFK), or `his-call` (HITL) (H23).
   - A need passed up opens at stage `research`, held by a fresh ticket captain who researches it
-    first with `research` crew (H16, H23).
+    first by its Research resource (H16, H23).
   - After the research, its captain answers it, or opens a child Question (L18):
     - a `council` child, an AFK council chaired with the ticket captain's council-chair resource
       (L23);
@@ -167,7 +168,7 @@ Fog can surface through several hands:
 | Found by | Recording path |
 |---|---|
 | Project's map holder | create and wire it while charting, or as delivery clears Project fog |
-| An implementer or other crew | return it to the Ticket Captain |
+| A native helper | return it to the captain that started it |
 | Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16) |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
@@ -212,14 +213,21 @@ Charting starts from a Linear Project and a loose destination.
    `dydo/reference/feature-spec-convention.md`. Commit a new spec under the map holder's custody and
    make that commit reachable to recipients before relying on its Project-map link; otherwise record
    the anchor as unresolved. Atomic intent stays in its ticket.
+   A spec you write or refine may get one scout pass, when its risk is worth it, and never a
+   second (R4). A native helper runs it, with this in its prompt: "Read this spec as the agent who
+   must build it. Return each choice it leaves open as a Question, in one sentence with the options
+   you see. Return only Questions, never PASS or FAIL." Answer or escalate each Question like any
+   other fog.
 4. **Create the tickets you can specify now**, both Tasks and Wayfinding Tickets, then wire blocking
    edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
    Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
    them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
    walking skeleton first, the landing last.
-5. **Fire the Research subagents.** For each Research Ticket just created that is unassigned, in
-   `Todo` and unblocked, claim it, then spin up a subagent that uses `research` to resolve it in parallel, recording its cited findings as a comment on that ticket.
+5. **Fire the Research helpers.** For each Research Ticket just created that is unassigned, in
+   `Todo` and unblocked, claim it, then start a native helper, all of them side by side, that
+   reads `ticket-captain/resources/research.md` and answers it by that resource, recording its cited
+   answer as a comment on that ticket. What a helper cannot settle comes back to you as fog.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map

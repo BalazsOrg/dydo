@@ -12,8 +12,7 @@ identity, delegation, scheduling, and worktree isolation.
 
 - A structured knowledge tree for architecture, decisions, guides, plans, audits, and changelog;
   FutureFeatures live in Linear.
-- One canonical `skills/<category>/<name>/` tree (`roles/officers/`, `roles/crew/`, `engineering/`,
-  `productivity/`), walked by rule rather than depth and exposed flat through host-native discovery
+- One canonical `skills/<category>/<name>/` tree (`roles/officers/`, `engineering/`, `productivity/`), walked by rule rather than depth and exposed flat through host-native discovery
   paths (no category level) by the dependency-free `setup-skills.mjs`, with no compile step. Both
   live in the dydo repository, not in this package.
 - `dydo guard` to apply off-limits paths, dangerous-command checks, and configurable nudges.

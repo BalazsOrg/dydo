@@ -116,11 +116,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "linear-workspace-standard",
-        "research",
-        "reviewer",
-        "scout",
         "ticket-captain"
       ]
     },
@@ -154,10 +150,6 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
-        "research",
-        "reviewer",
-        "scout",
         "ticket-captain"
       ]
     },
@@ -174,9 +166,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "linear-workspace-standard",
-        "reviewer",
         "ticket-captain"
       ]
     },
@@ -194,8 +184,6 @@
       "fair": false,
       "skills": [
         "coordinator",
-        "implementer",
-        "reviewer",
         "ticket-captain",
         "working-tree-standard"
       ]

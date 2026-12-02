@@ -59,7 +59,7 @@ Missing prerequisites return a named setup gap before expensive execution.
 Declare the owner of processes, worktrees, temporary data and result paths before launch. Preserve
 source identity across isolation or copying, use per-run artifacts where needed, and retain raw
 evidence through cleanup. Cleanup must verify owned resources are gone; it must not touch another
-crew's processes or shared services. Native proof uses authorized isolated scratch and reports
+agent's processes or shared services. Native proof uses authorized isolated scratch and reports
 skips as missing proof, not passes. The adapter owns isolation and cancellation cleanup.
 
 The session's shared FIFO, concurrency limits and host restrictions take priority over project

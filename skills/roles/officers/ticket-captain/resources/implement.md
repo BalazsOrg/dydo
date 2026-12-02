@@ -16,6 +16,7 @@ Your ticket is a change. How you build it is yours. It is done when you have see
 - Tests: `/tdd` decides which tests you write and keep, over any line of the coding standards that disagrees. The project's gates and their thresholds stay as the project sets them.
 - A skill, a skill's resource, an `AGENTS.md` or a `CLAUDE.md`: write it by `/writing-for-agents`.
 - Any other doc: state only what you checked against its source: the code, or the record that governs it.
+- A descriptive doc, one that says what the code does: write a new one only when the user invites it. When your change touches the paths a doc's `explains:` declares, update the doc or say on your ticket that it still holds (DR 072).
 
 **A bug**
 
@@ -24,6 +25,14 @@ Start from a failing reproduction, by "A bug starts red" in `/tdd`.
 **Dead code**
 
 Show that nothing calls the dead code you remove: a reference search of the repository, and for a public API or an entry point, its outside callers too. Its tests go by the check line above.
+
+**A file over the size limit**
+
+Where the project limits the size of each file a change adds or changes (5k tokens by default, counted as bytes ÷ 4), split a file over it. A file nobody writes by hand may go into the limit's ignore file instead, in your pull request, by its exact path or a generated-directory glob, with a reason. A hand-written file that must stay whole past the limit is a call: pass it up to your officer. Your pull request never adds an entry for it.
+
+**A surviving mutant**
+
+Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. If you dispute a rejected claim, pass it up to your officer.
 
 **A fix after review**
 
