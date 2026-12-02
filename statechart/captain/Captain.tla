@@ -2,9 +2,12 @@
 \* A captain and its ticket: the model, the hand-written twin of the process the role skills
 \* describe. Written by hand; no build step writes this file.
 \*
-\* This is the frame (DYD-1504). It holds one action for each arrow of the chart he approved
-\* (chart.mmd, DYD-1440), and the few steps inside a chart state that the arrows' conditions need.
-\* Each action names the register rows it rests on (register.md). The phase parts replace the
+\* This is the frame (DYD-1504), brought up to his rulings of 2026-12-02 on DYD-1621 (DYD-1657): no
+\* hop types and no Fix or Merge ticket; a review's blockers are Bugs under the ticket it judged; each
+\* round is a new Review ticket; a change is Done only when it is merged, and its own captain repairs
+\* its merge; a sub-review hands back findings only. It holds the steps for each arrow of the chart he
+\* approved (chart.mmd, DYD-1440), and the few steps inside a chart state that the arrows' conditions
+\* need. Each action names the register rows it rests on (register.md). The phase parts replace the
 \* actions of their section with the full process their register rows name: part 2 intake and
 \* Questions, part 3 the split, part 4 review and merge. Until then the frame is the chart's level,
 \* and no more.
@@ -77,7 +80,8 @@ ProveTheWork ==
 \* contract met.
 ResultReady == state = "Leaf" \/ (state = "Waiting" /\ part = "back" /\ contract = "met")
 
-\* FR26, FR27: a reviewer decides its verdict, and FAIL has at least one blocker.
+\* FR26, FR27, FR31: the root captain of a review decides its verdict, and FAIL has at least one
+\* blocker. With a FAIL it files each blocker as a Bug under the ticket it judged.
 WriteTheVerdict ==
     /\ kind = "verdict"
     /\ verdict = "none"
@@ -85,7 +89,7 @@ WriteTheVerdict ==
     /\ ResultReady
     /\ \/ verdict' = "pass" /\ blockers' = {}
        \/ verdict' = "fail" /\ blockers' \in (SUBSET Blockers) \ {{}}
-    /\ event' = {Ev("write the verdict", "captain")}
+    /\ event' = {Ev("write the verdict", "captain")} \cup (IF verdict' = "fail" THEN {Ev("file the Bugs", "captain")} ELSE {})
     /\ UNCHANGED <<ticket, state, kind, merges, proved, written, call, asked, part, contract, gates, landed, ci>>
 
 \* FR26, IQ14: a Question's captain settles its call.
@@ -98,7 +102,8 @@ AnswerTheCall ==
     /\ event' = {Ev("answer the call", "captain")}
     /\ UNCHANGED <<ticket, state, kind, merges, proved, written, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR24: a seat writes its findings, and a Wayfinding captain its cut.
+\* FR24, FR31: a sub-review writes its findings, and hands back findings only; a Wayfinding captain
+\* writes its cut.
 WriteTheResult ==
     /\ kind \in {"findings", "cut"}
     /\ ~written
@@ -135,14 +140,28 @@ Answered ==
     /\ event' = {Ev("answer", "question")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR9, FR24, IQ25: the contract is met and it merges nothing, so it closes the ticket.
+\* FR9, FR24, IQ25: the contract is met and it merges nothing, so it closes the ticket. Its result is
+\* not a change: a change is Done only when it is merged.
 CloseLeaf ==
     /\ state = "Leaf"
     /\ ~merges
+    /\ kind # "change"
     /\ asked = "none"
     /\ ResultIn
     /\ state' = "Done"
     /\ event' = {Ev("close", "captain")}
+    /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
+
+\* FR9, FR24, IQ25: a change this captain does not merge is proved, so it returns the change to its
+\* officer, who merges it and only then sets the ticket Done.
+ReturnTheWork ==
+    /\ state = "Leaf"
+    /\ kind = "change"
+    /\ ~merges
+    /\ asked = "none"
+    /\ ResultIn
+    /\ state' = "Returned"
+    /\ event' = {Ev("return the change for its merge", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR10, IQ26: the work cannot be done inside this ticket, so it goes to its officer. Its result is
@@ -235,23 +254,38 @@ SendTheWholeToReview ==
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, contract, blockers, gates, landed, ci>>
 
 \* FR16, FR24, SP18: the parts are back, the contract is met and it merges nothing, so it closes the
-\* ticket. A change that only groups its parts is met once they are back; any other has its result in.
+\* ticket. Its result is in, and is not a change: a change is Done only when it is merged.
 CloseTheWhole ==
     /\ state = "Waiting"
     /\ part = "back"
     /\ contract = "met"
     /\ ~merges
+    /\ kind # "change"
     /\ asked = "none"
-    /\ kind = "change" \/ ResultIn
+    /\ ResultIn
     /\ state' = "Done"
     /\ part' = "none"
     /\ event' = {Ev("close", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
+\* FR16, FR24, SP18: a change that only groups its parts, which this captain does not merge, is met
+\* once they are back; it returns to its officer, who merges it and only then sets the ticket Done.
+ReturnTheWhole ==
+    /\ state = "Waiting"
+    /\ part = "back"
+    /\ contract = "met"
+    /\ ~merges
+    /\ kind = "change"
+    /\ asked = "none"
+    /\ state' = "Returned"
+    /\ part' = "none"
+    /\ event' = {Ev("return the change for its merge", "captain")}
+    /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
+
 \* ==== Part 4: review and merge ====
 
-\* FR8, RM1: the change is whole and it merges it, so a reviewer is dispatched onto the round's
-\* Review hop, after the author's proof.
+\* FR8, RM1, FR32: the change is whole and it merges it, so a reviewer is dispatched onto the round's
+\* own Review ticket, after the author's proof.
 SendLeafToReview ==
     /\ state = "Leaf"
     /\ merges
@@ -262,14 +296,15 @@ SendLeafToReview ==
     /\ event' = {Ev("dispatch a reviewer", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
-\* FR26, FR27, RM3: the fresh reviewer on the round's Review hop writes the verdict. FAIL has at least
-\* one blocker, and PASS none.
+\* FR26, FR27, FR31, RM3: the fresh reviewer, the root captain of the round's own Review ticket, writes
+\* the verdict. FAIL has at least one blocker, and PASS none. With a FAIL it files each blocker as a
+\* Bug under this ticket, labelled blocker.
 TheReviewerWritesTheVerdict ==
     /\ state = "InReview"
     /\ verdict = "due"
     /\ \/ verdict' = "pass" /\ blockers' = {}
        \/ verdict' = "fail" /\ blockers' \in (SUBSET Blockers) \ {{}}
-    /\ event' = {Ev("write the verdict", "reviewer")}
+    /\ event' = {Ev("write the verdict", "reviewer")} \cup (IF verdict' = "fail" THEN {Ev("file the Bugs", "reviewer")} ELSE {})
     /\ UNCHANGED <<ticket, state, kind, merges, proved, written, call, asked, part, contract, gates, landed, ci>>
 
 \* FR18: the verdict is PASS, so the merge comes next.
@@ -281,8 +316,9 @@ Pass ==
     /\ event' = {Ev("act on PASS", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
-\* FR17, RM6, RM8: the verdict is FAIL, so one Fix ticket takes every blocker. The Fix moves the
-\* head, so its proof is owed.
+\* FR17, RM6, RM8: the verdict is FAIL and no blocker is fundamental. Its blockers are Bugs under
+\* this ticket, and the ticket goes back to In Progress while they are fixed; no Fix ticket exists.
+\* Fixing them moves the head, so its proof is owed.
 Fail ==
     /\ state = "InReview"
     /\ verdict = "fail"
@@ -290,7 +326,7 @@ Fail ==
     /\ state' = "Fixing"
     /\ verdict' = "none"
     /\ proved' = FALSE
-    /\ event' = {Ev("act on FAIL", "captain"), Ev("open a Fix", "captain")}
+    /\ event' = {Ev("act on FAIL", "captain"), Ev("set In Progress", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
 \* FR19, RM6, RM12: a blocker is fundamental or a new requirement, so it cannot be fixed inside this ticket
@@ -304,15 +340,28 @@ Replan ==
     /\ event' = {Ev("act on FAIL", "captain"), Ev("hand back", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, blockers, gates, landed, ci>>
 
-\* RM9: the Fix's holder fixes every blocker and proves the fixed head.
-TheFixIsProved ==
+\* RM9: the holder of the blocker Bugs sets each In Progress, fixes it and closes it Done, and the
+\* fixed head is proved.
+FixTheBugs ==
     /\ state = "Fixing"
+    /\ blockers # {}
     /\ ~proved
     /\ proved' = TRUE
-    /\ event' = {Ev("prove the Fix", "fixer")}
+    /\ event' = {Ev("fix the blocker Bugs", "bug")}
     /\ UNCHANGED <<ticket, state, kind, merges, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR20, RM4, RM9: the Fix is done, so a fresh reviewer looks again.
+\* RM15, RM16: the change's own captain resolves the CONFLICT, or fixes the real red, on its branch,
+\* and proves the repaired head. A conflict too big for it is a sub-ticket carrying its parent's Type.
+ProveTheRepair ==
+    /\ state = "Fixing"
+    /\ blockers = {}
+    /\ ~proved
+    /\ proved' = TRUE
+    /\ event' = {Ev("prove the repair", "captain")}
+    /\ UNCHANGED <<ticket, state, kind, merges, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
+
+\* FR20, RM4, RM9, RM16, FR32: the blocker Bugs are Done, or the repair is, so a fresh reviewer looks
+\* again on a new Review ticket: a round scoped to the fix, or to the resolution's hunks.
 ReviewAgain ==
     /\ state = "Fixing"
     /\ proved
@@ -323,12 +372,22 @@ ReviewAgain ==
     /\ event' = {Ev("dispatch a reviewer", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, gates, landed, ci>>
 
-\* FR21, RM26: the Fix's holder hands it back undone, its head not proved, and this captain passes it on.
-HandBackTheFix ==
+\* FR21, RM26: a blocker Bug comes back undone, the head not proved, and this captain passes it on.
+HandBackTheBugs ==
     /\ state = "Fixing"
+    /\ blockers # {}
     /\ ~proved
     /\ state' = "HandedBack"
-    /\ event' = {Ev("the Fix comes back undone", "fixer"), Ev("hand back", "captain")}
+    /\ event' = {Ev("a blocker Bug comes back undone", "bug"), Ev("hand back", "captain")}
+    /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
+
+\* FR21, RM26: the repair of the merge cannot be done inside this ticket, so it goes to its officer.
+HandBackTheRepair ==
+    /\ state = "Fixing"
+    /\ blockers = {}
+    /\ ~proved
+    /\ state' = "HandedBack"
+    /\ event' = {Ev("the repair cannot be done inside the ticket", "captain"), Ev("hand back", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* RM14, RM15: the gates run on the combined tree: a green receipt, a real red, or a CONFLICT.
@@ -361,8 +420,9 @@ GreenOnTheMergeSha ==
     /\ event' = {Ev("green on the merge SHA", "tools"), Ev("close", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, landed>>
 
-\* FR23, RM15: the merge is not clean and green, so a Fix ticket repairs it. The repair moves the head,
-\* so its proof is owed.
+\* FR23, RM15: the merge is not clean and green: a CONFLICT or a real red gate is on record before the
+\* merge. The change's own captain takes it back to repair it on its branch; no Fix ticket exists. The
+\* repair moves the head, so its proof is owed.
 Repair ==
     /\ state = "Merging"
     /\ landed = "no"
@@ -370,7 +430,7 @@ Repair ==
     /\ state' = "Fixing"
     /\ gates' = "none"
     /\ proved' = FALSE
-    /\ event' = {Ev("open a Fix", "captain")}
+    /\ event' = {Ev("start the repair", "captain")}
     /\ UNCHANGED <<ticket, kind, merges, written, call, asked, part, contract, verdict, blockers, landed, ci>>
 
 \* An end has no step out (FR25); this keeps the deadlock check for every other state.
@@ -390,6 +450,7 @@ Next ==
     \/ AskAQuestion
     \/ Answered
     \/ CloseLeaf
+    \/ ReturnTheWork
     \/ HandBackTheWork
     \/ Dispatch
     \/ HandBackTheCut
@@ -400,14 +461,17 @@ Next ==
     \/ WireTheParts
     \/ SendTheWholeToReview
     \/ CloseTheWhole
+    \/ ReturnTheWhole
     \/ SendLeafToReview
     \/ TheReviewerWritesTheVerdict
     \/ Pass
     \/ Fail
     \/ Replan
-    \/ TheFixIsProved
+    \/ FixTheBugs
+    \/ ProveTheRepair
     \/ ReviewAgain
-    \/ HandBackTheFix
+    \/ HandBackTheBugs
+    \/ HandBackTheRepair
     \/ RunTheGates
     \/ Land
     \/ GreenOnTheMergeSha

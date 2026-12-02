@@ -20,24 +20,24 @@ PropertyNext == Next /\ seen' = seen \cup {state'}
 Happens(n) == \E x \in event' : x.name = n
 \* The step has an event named n, and every event of that name in it is taken by actor a.
 OnlyBy(n, a) == Happens(n) /\ \A x \in event' : x.name = n => x.by = a
-\* The step before it ended the ticket: a close or a hand-back.
-EndedBefore == \E x \in event : x.name \in {"close", "hand back"}
+\* The step before it ended the captain's run: a close, a change returned for its merge, or a hand-back.
+EndedBefore == \E x \in event : x.name \in {"close", "return the change for its merge", "hand back"}
 
-\* FR24 (core "A ticket", K34): "it is done when its contract is met". A close comes only from the
-\* captain, with nothing waiting on an answer, and with the contract met: a captain that merges has
-\* its merge in, with its gates and CI green on the merge SHA (R20); any other has its result in (a
-\* change proved, or the parts back for a ticket that only groups them, R6; a verdict written; an
-\* answer's call settled; findings or a cut written).
+\* FR24 (core "A ticket", K34; DYD-1621 W38): "it is done when its contract is met", and a change is
+\* Done only when it is merged. A close comes only from the captain, with nothing waiting on an
+\* answer, and with the contract met: a captain that merges has its merge in, with its gates and CI
+\* green on the merge SHA (R20); a change it does not merge never closes under it; any other ticket
+\* has its result in (a verdict written; an answer's call settled; findings or a cut written).
 FR24_DoneWhenTheContractIsMet ==
     [][Happens("close") =>
         /\ OnlyBy("close", "captain")
         /\ asked = "none"
         /\ IF merges
            THEN landed' = "in" /\ gates' = "green" /\ ci' = "green"
-           ELSE CASE kind = "change" -> proved \/ part = "back"
-                  [] kind = "verdict" -> verdict \in {"pass", "fail"}
-                  [] kind = "answer" -> call = "settled"
-                  [] OTHER -> written
+           ELSE /\ kind # "change"
+                /\ CASE kind = "verdict" -> verdict \in {"pass", "fail"}
+                     [] kind = "answer" -> call = "settled"
+                     [] OTHER -> written
     ]_<<vars, seen>>
 
 \* FR25 (AGENTS.md "Sort yourself", H1): an officer holds its ticket to the end and returns; what goes up goes to the
@@ -47,7 +47,7 @@ FR25_EndsAreFinal ==
 
 \* FR26 (core "Who decides what", R33, K29): an agent decides what its ticket makes its job to
 \* decide, and never judges its own work. A verdict on a change is written by the fresh reviewer on
-\* the round's Review hop alone, never by the captain or the Fix's holder; a ticket whose result is a
+\* the round's own Review ticket alone, never by the captain or a blocker Bug's holder; a ticket whose result is a
 \* verdict writes its own; a Question's captain alone settles its own call, and only for an answer.
 FR26_EachDecidesItsJob ==
     [][ /\ Happens("write the verdict") =>
@@ -69,17 +69,17 @@ FR28_AVerdictIsNotReviewedAgain ==
     [][Happens("dispatch a reviewer") => kind = "change"]_<<vars, seen>>
 
 \* The position each event belongs to, from the register's rows: the officer dispatches and opens a
-\* Question (IQ9), the Question's captain answers (IQ11), a part's holder returns it (SP3), the Fix's
-\* holder proves or hands back the Fix (RM9, RM26), the tools run the gates (RM15, RM17), the reviewer
-\* writes the verdict on a change and a verdict ticket's captain its own (FR26), and the captain takes
-\* every other step of its ticket.
+\* Question (IQ9), the Question's captain answers (IQ11), a part's holder returns it (SP3), the holder
+\* of the blocker Bugs fixes them or hands one back undone (RM9, RM26), the tools run the gates (RM15,
+\* RM17), the reviewer writes the verdict on a change and files its Bugs, and any other ticket's captain
+\* its own (FR26, FR31), and the captain takes every other step of its ticket, its own repair included.
 Owner(n) ==
     CASE n \in {"dispatched", "open a Question"} -> "officer"
       [] n = "answer" -> "question"
       [] n = "a part returns" -> "part"
-      [] n \in {"prove the Fix", "the Fix comes back undone"} -> "fixer"
+      [] n \in {"fix the blocker Bugs", "a blocker Bug comes back undone"} -> "bug"
       [] n \in {"run the gates", "green on the merge SHA"} -> "tools"
-      [] n = "write the verdict" -> IF kind = "verdict" THEN "captain" ELSE "reviewer"
+      [] n \in {"write the verdict", "file the Bugs"} -> IF kind = "change" THEN "reviewer" ELSE "captain"
       [] OTHER -> "captain"
 
 \* A fact changed in the step, and one of the events named in s is in it.
@@ -92,8 +92,8 @@ FR29_TheRecordIsFaithful ==
     [][ /\ \A x \in event' : x.by = Owner(x.name)
         /\ ticket' = ticket
         /\ (kind' # kind \/ merges' # merges) => By({"set In Progress"})
-        /\ (proved' /\ ~proved) => By({"prove the work", "prove the Fix", "wire the parts"})
-        /\ (proved /\ ~proved') => By({"open a Fix", "proves too big"})
+        /\ (proved' /\ ~proved) => By({"prove the work", "fix the blocker Bugs", "prove the repair", "wire the parts"})
+        /\ (proved /\ ~proved') => By({"act on FAIL", "start the repair", "proves too big"})
         /\ written' # written => By({"write the result"})
         /\ (call' # call) => By(IF call' = "open" THEN {"set In Progress"} ELSE {"answer the call"})
         /\ (asked' # asked) =>
@@ -104,7 +104,7 @@ FR29_TheRecordIsFaithful ==
              By(CASE part' = "out" -> {"dispatch the parts"}
                   [] part' = "back" -> {"a part returns"}
                   [] part' = "wired" -> {"wire the parts"}
-                  [] OTHER -> {"cut the next parts", "dispatch a reviewer", "close"})
+                  [] OTHER -> {"cut the next parts", "dispatch a reviewer", "close", "return the change for its merge"})
         /\ (contract' # contract) =>
              By(IF contract' = "unchecked" THEN {"cut the next parts"} ELSE {"check the contract against the spec"})
         /\ (verdict' # verdict) =>
@@ -114,8 +114,23 @@ FR29_TheRecordIsFaithful ==
         /\ blockers' # blockers =>
              By(IF blockers' = {} THEN {"write the verdict", "dispatch a reviewer"} ELSE {"write the verdict"})
         /\ (gates' # gates) =>
-             By(IF gates' = "none" THEN {"merge", "open a Fix"} ELSE {"run the gates", "green on the merge SHA"})
+             By(IF gates' = "none" THEN {"merge", "start the repair"} ELSE {"run the gates", "green on the merge SHA"})
         /\ landed' # landed => By({"merge"})
         /\ ci' # ci => By({"green on the merge SHA"})
     ]_<<vars, seen>>
+
+\* FR31 (DYD-1621 W35, W36): a sub-review hands back findings only. Only a review's root captain, the
+\* writer of its verdict, files the Bugs: each blocker of a FAIL is a Bug under the ticket judged, filed
+\* in the step that writes that FAIL, and never by a ticket whose result is findings.
+FR31_OnlyTheRootFilesTheBugs ==
+    [][Happens("file the Bugs") =>
+        /\ kind \in {"change", "verdict"}
+        /\ Happens("write the verdict")
+        /\ verdict' = "fail"
+    ]_<<vars, seen>>
+
+\* FR32 (DYD-1621 W36): a Review ticket is never reopened; each round is a new Review ticket. A
+\* reviewer is dispatched only when no round is open: the last verdict, if any, has been acted on.
+FR32_EachRoundIsANewReviewTicket ==
+    [][Happens("dispatch a reviewer") => verdict = "none"]_<<vars, seen>>
 ====
