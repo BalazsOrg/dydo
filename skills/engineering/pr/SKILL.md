@@ -65,7 +65,7 @@ The door line comes first, then the sentence; nothing precedes them. A human mer
 
 - **Door.** A two-way door is one a revert walks back through; a one-way door is one a revert cannot undo. These kinds are one-way however easy their revert, and this list overrides the revert test: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard). The list's home is the Merging section of `dydo/guides/working-tree-standard.md`, from the repository root; where the two differ, that file wins. For one-way, say in plain words what a revert would not undo, and how to recover.
 - **Sentence.** One sentence on what changed, in the merger's terms.
-- **Decision context.** Add lines only for what this merger must inspect that the door and sentence do not show. Give the reader everything needed to decide, in plain words. A ticket key or Decision Record number appears only as a link beside the meaning it stands for: "the merge guard still reads the review line ([ABC-123](<ticket URL>))", never "per ABC-123 and DR 52". Write the top's words by `writing-for-humans`.
+- **Decision context.** Add lines only for what this merger must inspect that the door and sentence do not show. Give the reader everything needed to decide, in plain words. A ticket key or Decision Record number appears only as a link beside the meaning it stands for: "the merge guard still reads the review line, as [ABC-123](<ticket URL>) requires", never "per ABC-123 and DR 52". Write the top's words by `writing-for-humans`.
 
 ### Videos
 

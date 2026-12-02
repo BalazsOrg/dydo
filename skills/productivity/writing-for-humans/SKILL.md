@@ -1,21 +1,24 @@
 ---
 name: writing-for-humans
-description: Text a person reads: your reply, a question or decision you put to the user, the human part of a PR or ticket. Give the reader what they need to decide, cut AI tells, add voice; text only agents read is writing-for-agents's.
+description: Text a person reads, such as your reply, a question or decision put to the user, or the human part of a PR, ticket or comment. Give the reader all they need to decide, cut AI tells, add voice; documents and records are writing-for-agents's.
 ---
 
 <!-- Adapted from cursor/plugins pstack/unslop at 7314f723a487ec406b6369fe5865ba034cfed166 (MIT). -->
 
 # Writing for Humans
 
-Edit text a person reads so it reads as a person wrote it, and so a person can act on it. It covers:
+Edit text a person reads so it reads as a person wrote it, and so a person can act on it. Write
+each passage for the reader it is meant for. This skill covers the passages meant for a person:
 
 - your reply in this conversation;
 - a question or decision you put to the user, in the chat, in a question dialog, or on a ticket;
-- the part of a PR body, ticket or comment written for a human decision-maker, such as a PR's top
-  or a "For the walkthrough" list.
+- the part of a PR body, ticket or comment written for a person, such as a PR's top or a "For the
+  walkthrough" list.
 
-The rest of a record, the part only agents read, such as a PR's "For agents" block, a ticket's
-Agent notes, a document, a Decision Record or a commit message, follows `writing-for-agents`.
+A document, Decision Record, plan or commit message is written for the agent first, by
+`writing-for-agents`, even when a person also reads it. So is the part of a record only agents
+read, such as a PR's "For agents" block or a ticket's Agent notes. When one record holds both, the
+part for the person comes first.
 
 ## Process
 
@@ -28,8 +31,7 @@ Agent notes, a document, a Decision Record or a commit message, follows `writing
 ## When the reader decides
 
 The reader decides from your text alone. Links are for checking a claim, never for understanding
-the question. A question that reads "Approve DYD-812 in light of DR 52, given DYD-865 says
-otherwise?" makes the reader open three pages and rebuild what you already knew.
+the question.
 
 1. **Lead with the call.** One sentence that names what is being decided, then your recommendation.
 2. **Say what each handle stands for.** Every ticket, Decision Record, rule, state, finding or
@@ -45,6 +47,12 @@ otherwise?" makes the reader open three pages and rebuild what you already knew.
 Check before sending: could the reader answer without opening a single link? Could they verify
 each claim by following the link beside it? Both must be yes.
 
+On a PR's top, the `pr` skill's template sets the order: the door, then one sentence on what
+changed. Rules 2 and 3 shape the lines after them. Rules 4 and 5 apply when the merger has a real
+choice beyond merging or refusing.
+
+The examples below use placeholder links. In your text, each link goes to its real source.
+
 A decision prompt, before:
 
 > Should DYD-812 go ahead given DR 52? DYD-865 says something else.
@@ -57,13 +65,14 @@ After:
 > - The export ticket, [DYD-812](https://linear.app/example/issue/DYD-812), asks for it on by
 >   default.
 > - Our rule for user-visible features, [DR 52](https://example.com/decisions/052-feature-flags),
->   says a new one ships behind a flag for its first release.
+>   says a new one ships behind a flag, off by default, for its first release.
 > - The release ticket, [DYD-865](https://linear.app/example/issue/DYD-865), lists the export as
->   finished and visible.
+>   finished and on for every user in 2.3.
 >
-> On by default breaks the flag rule. Behind a flag keeps the rule, and the release notes must
-> say how to turn it on. Holding it to 2.4 keeps both and delays the export a release. The
-> release waits on your answer.
+> On by default matches the release ticket and breaks the flag rule. A flag, off, keeps the rule;
+> the release ticket then lists the export as behind a flag, and the release notes say how to
+> turn it on. Holding it to 2.4 keeps the rule and takes the export out of 2.3. Release 2.3
+> waits on your answer.
 
 The top of a PR, for a human merger, before:
 
@@ -73,12 +82,14 @@ After:
 
 > **Door:** two-way. Reverting removes the export and its flag; no data changes.
 >
-> CSV export ships behind a flag, off by default, as the feature-flag rule,
-> [DR 52](https://example.com/decisions/052-feature-flags), asks. The export ticket,
-> [DYD-812](https://linear.app/example/issue/DYD-812), wanted it on; turning it on is a
-> one-line change once you say so.
-
-The `pr` skill owns the body's template; this skill owns the words above its fold.
+> CSV export ships in 2.3 behind a flag, off by default.
+>
+> The flag follows our rule for user-visible features,
+> [DR 52](https://example.com/decisions/052-feature-flags), which ships a new one off for its
+> first release. The export ticket, [DYD-812](https://linear.app/example/issue/DYD-812), asked
+> for it on; you chose the flag on the release ticket,
+> [DYD-865](https://linear.app/example/issue/DYD-865), which now lists it as behind a flag. I
+> recommend merging as it is. Turning the export on later is a one-line change.
 
 ## Adding soul
 
@@ -144,4 +155,4 @@ Removing patterns is half the job. Sterile, voiceless writing is just as obvious
 3. **Active voice.** Prefer it. Catch "is/are/was/were + past participle" and name the actor: "queries are validated" becomes "the compiler validates queries", "the file is parsed by the loader" becomes "the loader parses the file". Passive is fine only when the actor is unknown or genuinely doesn't matter.
 4. **Cut adverbs, or use a stronger verb.** "runs quickly" becomes "is fast" or the number. "significantly improves" becomes the measured delta. An adverb propping up a weak verb means the verb is wrong.
 5. **Prefer the plain word.** "utilize" becomes "use", "leverage" becomes "use", "facilitate" becomes "help", "numerous" becomes "many", "in the event that" becomes "if". The fancier synonym is rarely clearer.
-6. **Say what a handle stands for.** Anywhere in the text, not only in a decision: see rule 2 of "When the reader decides".
+6. **Say what a handle stands for.** It applies anywhere in the text, not only in a decision. See rule 2 of "When the reader decides".

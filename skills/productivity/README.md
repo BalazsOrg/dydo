@@ -21,4 +21,4 @@
 - **walkthrough** (model-invoked): Show me the product as it stands - what changed since the last walkthrough, where to look first, and how to try it. Load only when the user asks, or at the map holder's Milestone or landing step.
 - **wayfinder** (model-invoked): Fog in a Project map or inside one ticket. Chart the visible route as Wayfinding Tickets and resolve them one at a time until the destination is reached.
 - **writing-for-agents** (model-invoked): Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md.
-- **writing-for-humans** (model-invoked): Text a person reads: your reply, a question or decision you put to the user, the human part of a PR or ticket. Give the reader what they need to decide, cut AI tells, add voice; text only agents read is writing-for-agents's.
+- **writing-for-humans** (model-invoked): Text a person reads, such as your reply, a question or decision put to the user, or the human part of a PR, ticket or comment. Give the reader all they need to decide, cut AI tells, add voice; documents and records are writing-for-agents's.
