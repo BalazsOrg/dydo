@@ -14,7 +14,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/PROVENANCE.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
-      <ExpectedHash>91263cdfae263fb612daf897b3cbf8acd22a3147790a6eb5c02618a130bb9f01</ExpectedHash>
+      <ExpectedHash>d3ee31e8f94820e8566d2122b93bf82c67ebd8e6ceaa4246a5e72bbd18078dce</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/SKILL.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/agents/openai.yaml">
