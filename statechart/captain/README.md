@@ -5,7 +5,7 @@ The statechart is the digital twin of the process the role skills describe. It i
 The twin has two levels, as Balazs set them at the DYD-1440 walkthrough: "One thing is the observability of the state chart and that should be simple. [...] But there is also the comprehensive version, which should indeed include all the states and all the logic. So it actually serves as a model, a digital twin, so that we can check if a behavior or the process is faulty by design."
 
 - **The model**, `CaptainBase.tla` and `Captain.tla`, is the comprehensive level. A skill line is checked against it.
-- **The simple view**, `chart.mmd`, is the chart he approved for reading: 11 states and 23 arrows. Each model state is shown as one of its states, and each model step under one of its arrows or inside one of its states. Where his later rulings make the approved words untrue, the case is listed in `mismatches` in `view-map.mjs`, for him.
+- **The simple view**, `chart.mmd`, is the chart he approved for reading: 11 states and 23 arrows. Each model state is shown as one of its states, and each model step under one of its arrows or inside one of its states. Where his later rulings make the approved words untrue, the case is listed in `mismatches` in `view-map.mjs`, for him; none is listed now.
 - **The register**, `register.md`, is the closed list of rules the model is held to. Every rule of his recorded words, the spec and the core page is in it, as an action, a property, or not an order with its reason.
 
 ## Where it stands: the frame
@@ -31,7 +31,7 @@ The frame and the register follow his DECIDED rulings on DYD-1621 (register W35 
 - A sub-review hands back findings only: only the review's root captain gives the verdict, rules on nits and files the Bugs (FR31). How a review splits is its captain's call, and a sub-review may split again (SP2).
 - Process lives in `ticket-captain` and its resources, craft in skills; wayfinding is a dedicated captain's job (`positions.md`, IQ23).
 
-The approved words that these make untrue are the nine `mismatches`; `check-chart.mjs` prints them on every run. The council was settled (W43, DYD-1649: a `/council` skill, not a Question stage) after this model was cut; rebuilding its rows is a ticket of its own, so the council part is left as it was.
+These made nine of the approved words untrue. DYD-1657 listed them as `mismatches`, and he gave new words for all nine there (register W44, "Chart wording: Balazs's ruling"); DYD-1721 applied them and re-pinned the chart, so none is listed. The council was settled (W43, DYD-1649: a `/council` skill, not a Question stage) after this model was cut; rebuilding its rows is a ticket of its own, so the council part is left as it was.
 
 ## The event record
 
@@ -46,7 +46,7 @@ The facts a rule decides on (the ticket as found on dispatch, its result, the pr
 | [register.md](register.md) | The closed rule register. |
 | [CaptainBase.tla](CaptainBase.tla) | The shared frame: the variables, the event record, `TypeOK` and `Init`. |
 | [Captain.tla](Captain.tla), `Captain.cfg` | The model's actions and `Next`, for the TLC model checker. Each action names the register rows it rests on. |
-| [chart.mmd](chart.mmd) | The simple view. One arrow is one case in plain words; the comment above it names what it rests on. |
+| [chart.mmd](chart.mmd) | The simple view. One arrow is one case in plain words, but for the two Done arrows whose "or" he accepted (W44); the comment above it names what it rests on. |
 | [view-map.mjs](view-map.mjs) | How the two relate: the chart state that shows each model state, the chart arrows and states each action's steps belong to, each arrow's condition, and the model cases no chart words are true of. |
 | [positions.md](positions.md) | Who sees what: the skills and context each position gets, and how to check a skill file against the model. |
 | `check-chart.mjs`, `chart-words.mjs`, `tlc.mjs` | The view check, its strict reader of `chart.mmd`, and its TLC runner and graph reader. |
@@ -60,8 +60,8 @@ The properties the model must keep are hand-written too, in [verification/statec
 
 `check-chart.mjs` takes no arguments. It runs TLC on `Captain.tla` and `Captain.cfg` as they stand beside it, with every `.tla` file beside it, in a new scratch folder. It reads the state graph TLC dumps (`-dump dot,actionlabels`): every reachable state with the value of each variable, and every step, named by its action. It fails on:
 
-- any change to the chart's visible words: the SHA-256 of every line Mermaid renders must be the one pinned in the checker, the chart he approved at DYD-1440 as committed at `8077c474`; a comment may change;
-- a line of `chart.mmd` its strict reader cannot place, an arrow without words, two arrows between the same two states, or an arrow that joins two cases with "or";
+- any change to the chart's visible words: the SHA-256 of every line Mermaid renders must be the one pinned in the checker, the chart he approved at DYD-1440 as committed at `8077c474`, with the nine labels he accepted on DYD-1657 (W44); a comment may change;
+- a line of `chart.mmd` its strict reader cannot place, an arrow without words, two arrows between the same two states, or an arrow that joins two cases with "or", but for the two Done arrows whose "or" he accepted (W44);
 - a `Captain.cfg` that says anything but `INIT Init`, `NEXT Next` and `INVARIANT TypeOK`, so nothing is pruned and the deadlock check runs;
 - a model state the map does not show, an action it gives no place, a chart arrow with no condition, or a place the chart lacks;
 - TLC stopping with an error, so `TypeOK` and `NoDeadlock` hold on every reachable state when it passes;

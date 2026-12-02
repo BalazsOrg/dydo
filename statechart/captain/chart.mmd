@@ -7,15 +7,16 @@ stateDiagram-v2
   %% view-map.mjs shows each model state as one state here, puts each model action under one arrow here or inside
   %% one state, and gives each arrow the condition its words claim; check-chart.mjs proves this view faithful on
   %% every step TLC finds the model can take, testing each arrow's condition on every step under it, and fails on
-  %% any change to the words below: they are the words he approved (DYD-1440), pinned by digest.
-  %% Each arrow is one case. The comment above an arrow names what it rests on:
-  %% "core" is dydo/core.md, a letter and number is a rule of Spec: dydo 4.0.0.
-  %% His rulings on DYD-1621 (2026-12-02) make part of eight arrows' words and three states' untrue: there is no
+  %% any change to the words below: they are the words he approved (DYD-1440), pinned by digest, with the nine
+  %% labels he accepted on DYD-1657 ("Chart wording: Balazs's ruling", 2026-12-02).
+  %% Each arrow is one case, but for the two Done arrows, whose "or" he accepted. The comment above an arrow
+  %% names what it rests on: "core" is dydo/core.md, a letter and number is a rule of Spec: dydo 4.0.0.
+  %% His rulings on DYD-1621 (2026-12-02) made part of eight arrows' words and three states' untrue: there is no
   %% Fix ticket (a blocker is a Bug under the ticket judged), the change's own captain repairs its merge, and a
   %% change is Done only when it is merged. The writer does not merge: it hands its change back mergeable and In
   %% Review, and its officer opens the Review beside it and, on a PASS, lands it by the route register RM14
-  %% and RM15 give (DYD-1621, 2026-12-02).
-  %% view-map.mjs lists each case in mismatches, for him (DYD-1657).
+  %% and RM15 give (DYD-1621, 2026-12-02). DYD-1657 listed each case as a mismatch, and his new words for all
+  %% nine are applied here (DYD-1721); view-map.mjs lists none.
   Dispatched: Dispatched onto a ticket
   Taken: Ticket taken, sizing it
   Leaf: Doing the work itself
@@ -23,9 +24,9 @@ stateDiagram-v2
   Cutting: Cutting the parts in sight into sub-tickets
   Waiting: Waiting on its sub-tickets
   InReview: Waiting on a reviewer's verdict
-  Fixing: Waiting on the Fix
-  Merging: Merging its change
-  Done: Done, one line back to its officer
+  Fixing: Fixing its blockers or its merge
+  Merging: Waiting while its officer merges the change
+  Done: Finished, one line back to its officer
   HandedBack: Handed back to its officer, not done
 
   [*] --> Dispatched
@@ -52,12 +53,12 @@ stateDiagram-v2
   %% The one way out of the wait: the answer on the Question. H16
   Asking --> Leaf: the answer is back, so the work goes on
   %% core: it never judges its own work, the verdict is another agent's. Its proof comes first (R5). A merge needs a PASS on its head. R23, R33
-  Leaf --> InReview: the change is whole and it merges it, so a reviewer is dispatched
+  Leaf --> InReview: the change is whole and ready to merge, so a reviewer is dispatched
   %% Nothing to merge: a verdict, findings, an answer or a cut. core, R2, R6, R34. A verdict closes once written with its
   %% PR line (R17); a his-call Question once he has answered it (core, H23). A change wired with the whole, a part its officer
   %% wires into the whole whose own Review then covers it, goes back proved to its officer for its merge, the ticket open until it is merged
-  %% (DYD-1621; a mismatch, for this arrow and for the Done state).
-  Leaf --> Done: the contract is met and it merges nothing, so it closes the ticket
+  %% (DYD-1621; his words for this arrow and for the Done state, DYD-1657).
+  Leaf --> Done: the contract is met and it merges nothing, so it closes the ticket, or hands its change back proved
   %% H2: what cannot be settled under its own ticket goes back to the officer above. core: it surfaces.
   Leaf --> HandedBack: the work cannot be done inside this ticket, so it goes to its officer
 
@@ -74,9 +75,9 @@ stateDiagram-v2
   %% H2: a change to its contract, or to a sibling's, goes through the officer above. R9
   Waiting --> HandedBack: a part shows the contract cannot be met inside this ticket, so it goes to its officer
   %% The whole is reviewed once, after wiring and before its merge. R2
-  Waiting --> InReview: the parts are back and wired and it merges them, so a reviewer is dispatched
+  Waiting --> InReview: the parts are back, wired and ready to merge, so a reviewer is dispatched
   %% A ticket that only groups its parts, a review whose seats are back, a council decided or prepared. R6, S8, L18
-  Waiting --> Done: the parts are back, the contract is met and it merges nothing, so it closes the ticket
+  Waiting --> Done: the parts are back, the contract is met and it merges nothing, so it closes the ticket, or hands its change back proved
 
   %% Inside the review: the fresh reviewer, root captain of the round's own Review ticket, writes the verdict, and with a
   %% PASS the PR's PASS line; with a FAIL it files each blocker as a Bug under this ticket. Its officer acts on a PASS; the captain
@@ -84,9 +85,9 @@ stateDiagram-v2
   %% R17, R33, S8, DYD-1621
   %% core "Review severities": FAIL means at least one blocker, and a blocker is fixed now. R8, R9, R11
   %% There is no Fix ticket (DYD-1621): the ticket goes back to In Progress, and each blocker Bug is set In Progress,
-  %% fixed and closed Done, by default by the thread that wrote the change (S9). A mismatch for him.
+  %% fixed and closed Done, by default by the thread that wrote the change (S9).
   %% A blocker that needs Balazs becomes a Question its Bug waits on (S10, H16). At round 3 the checkpoint decides (R10).
-  InReview --> Fixing: the verdict is FAIL, so one Fix ticket takes every blocker
+  InReview --> Fixing: the verdict is FAIL, so each blocker becomes a Bug under the ticket
   %% PASS means no blocker. A should becomes a ticket that waits; a nit gets a ruling. One more round may be
   %% ordered once (R8), and a cheap should is mended first (S17). core, R11
   InReview --> Merging: the verdict is PASS
@@ -96,10 +97,10 @@ stateDiagram-v2
 
   %% A fix between every two rounds; the next round, a new Review ticket, judges the fix and, for each blocker, its other
   %% places in the head. R8, S9, W34. The blocker Bugs are done when each is and proof ran on the head (S9); so is the
-  %% captain's own repair of its merge, then its scoped round (R19, R22, DYD-1621). A mismatch for him.
-  Fixing --> InReview: the Fix is done, so a reviewer looks again
+  %% captain's own repair of its merge, then its scoped round (R19, R22, DYD-1621).
+  Fixing --> InReview: the fixes are in, so a new Review looks again
   %% A blocker Bug comes back undone, or the repair cannot be done inside the ticket; the captain passes it on. H2
-  Fixing --> HandedBack: the Fix comes back undone, so it goes to its officer
+  Fixing --> HandedBack: a fix comes back undone, so it goes to its officer
 
   %% Inside the merge: the gates, CI, the route RM14 gives, the coordinator's turn into master (RM24), the re-check against master just before landing
   %% and the re-sync, the landing, the rerun of a red gate. R20 to R31
@@ -108,5 +109,5 @@ stateDiagram-v2
   %% A CONFLICT or a real red gate on record before the merge goes back to the writer for repair. A red after landing,
   %% confirmed real by one rerun, is first reverted by the officer when the change is two-way, or met by its recovery
   %% plan when it is one-way, then goes back the same way (R19, RM18, RM19, RM27). R21, R22
-  %% The officer sends it back to the writer, the change's own captain, which repairs it; a conflict too big for it is a sub-ticket with its Type (DYD-1621). A mismatch.
-  Merging --> Fixing: the merge is not clean and green, so a Fix ticket repairs it
+  %% The officer sends it back to the writer, the change's own captain, which repairs it; a conflict too big for it is a sub-ticket with its Type (DYD-1621).
+  Merging --> Fixing: the merge is not clean and green, so it goes back to the writer
