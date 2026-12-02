@@ -126,7 +126,8 @@ broken this).
 A captain drives Enablement alone where it can (AFK); for human-only steps it uses `wizard` in
 a top-level HITL session. Prototype also has a captain. A Grilling goes to a fresh ticket captain,
 and a Question to a fresh ticket captain at its stage (H15, H16, H22). A Research ticket goes to a fresh
-ticket captain that the map holder dispatches. Enablement is resolved when the work is done; the answer records what was done and any resulting
+ticket captain that the map holder dispatches; a map holder at level 0 passes the need to its
+officer by Ask instead. Enablement is resolved when the work is done; the answer records what was done and any resulting
 facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
@@ -223,12 +224,12 @@ Charting starts from a Linear Project and a loose destination.
    Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
    them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
-   walking skeleton first, the landing last.
+   walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
+   it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
+   map to the Question its officer opens and staffs.
 5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
    `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
-   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket. A
-   captain at level 0 dispatches nobody: it sends each Research ticket to its officer by Ask, in
-   the `ticket-captain` skill, and its officer dispatches the captain.
+   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map

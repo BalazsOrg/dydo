@@ -1,6 +1,6 @@
 {
   "id": "Dispatch",
-  "title": "Crew dispatch and return",
+  "title": "Captain dispatch and return",
   "initial": "Staffing",
   "finals": [
     "Returned",

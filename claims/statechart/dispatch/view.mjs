@@ -16,6 +16,6 @@ const steps = {
   "Dispatch_Start": "the holder starts its hop · S6, S13",
   "Dispatch_TooBig": "too big for one agent · H2, H5"
 };
-export const title = "Crew dispatch and return";
+export const title = "Captain dispatch and return";
 export const state = (v) => states[v.state];
 export const step = (action) => (action === "Done" ? null : steps[action]);

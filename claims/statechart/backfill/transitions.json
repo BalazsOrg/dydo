@@ -82,7 +82,7 @@
       "claim": "claim:Backfill.Draft",
       "from": "Untagged",
       "to": "Drafted",
-      "arrow": "cheap-tier crew drafts the tags",
+      "arrow": "a cheap-tier captain drafts the tags",
       "spec": [
         "L12"
       ],

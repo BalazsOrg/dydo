@@ -7,7 +7,7 @@ VARIABLE seen
 PropertyInit == Init /\ seen = {state}
 PropertyNext == Next /\ seen' = seen \cup {state'}
 
-\* K14, H3: Crew begin after the dispatch brief.
+\* K14, H3: A dispatched captain begins after its brief.
 K14_BriefBeforeWork == state = "Working" => "Briefed" \in seen
 
 \* H1, K14: A normal return follows the dispatched captain's job.
