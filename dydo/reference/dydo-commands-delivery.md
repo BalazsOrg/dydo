@@ -111,7 +111,7 @@ pin, refuses with nothing merged. A base still at the pin is a tool error with G
 is no squash or rebase. The commit message is `Merge pull request #<n> from <owner>/<head-ref>`, the
 PR title, and the trailers `Dydo-Merge: dydo <version>`, `Reviewed-Candidate: <sha>`,
 `Target-Tip: <pin>` and `Review: <the PASS line, first 200 characters>`. A conflict (`409`) is
-refused for the captain that merges to resolve locally.
+refused, to be resolved on the ticket branch by a Fix and its review (the ticket captain's Merge resource).
 
 Output on stdout, the captain's merge receipt:
 `merged PR #<n> (<sha12>) into <base> at <pin12> as <merge12>; PR marked merged: yes|pending|unverified`,

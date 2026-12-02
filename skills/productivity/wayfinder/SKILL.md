@@ -100,9 +100,9 @@ broken this).
   it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
   review, and its Merge Sub-ticket.
 - **Research**: Reading documentation, third-party APIs, or local resources like knowledge
-  bases to surface a fact a decision waits on. Resolved by a native helper that works by the
-  ticket captain's Research resource, `ticket-captain/resources/research.md`. Use when
-  authoritative evidence, inside or outside the repository, can settle the fact.
+  bases to surface a fact a decision waits on. Resolved by a fresh ticket captain, dispatched with
+  `/ticket-captain`, which answers it by its Research resource. Use when authoritative evidence,
+  inside or outside the repository, can settle the fact.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
@@ -125,8 +125,8 @@ broken this).
 
 A captain drives Enablement alone where it can (AFK); for human-only steps it uses `wizard` in
 a top-level HITL session. Prototype also has a captain. A Grilling goes to a fresh ticket captain,
-and a Question to a fresh ticket captain at its stage (H15, H16, H22). Research stays with the map
-holder. Enablement is resolved when the work is done; the answer records what was done and any resulting
+and a Question to a fresh ticket captain at its stage (H15, H16, H22). A Research ticket goes to a fresh
+ticket captain that the map holder dispatches. Enablement is resolved when the work is done; the answer records what was done and any resulting
 facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
@@ -224,10 +224,9 @@ Charting starts from a Linear Project and a loose destination.
    them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
    walking skeleton first, the landing last.
-5. **Fire the Research helpers.** For each Research Ticket just created that is unassigned, in
-   `Todo` and unblocked, claim it, then start a native helper, all of them side by side, that
-   reads `ticket-captain/resources/research.md` and answers it by that resource, recording its cited
-   answer as a comment on that ticket. What a helper cannot settle comes back to you as fog.
+5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
+   `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
+   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map
@@ -238,7 +237,7 @@ one, take the next ticket rather than asking the user to choose.
 1. Load the **map**: the low-resolution view, not every ticket body.
 2. Choose the ticket. If one was named, use it. Otherwise take the first pickable frontier ticket in `Todo`.
    A captain-held Type goes to its Ticket Captain, which claims it; a Question goes to a fresh
-   ticket captain at its stage (H16, H23). For a map-holder-held Type, claim it before work.
+   ticket captain at its stage (H16, H23).
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
 4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution

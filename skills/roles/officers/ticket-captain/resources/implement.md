@@ -2,12 +2,12 @@
 
 Your ticket is a change. How you build it is yours. It is done when you have seen it work, not when the code is written.
 
-Before your first edit, check that HEAD is on the branch your brief names, that the base it names is an ancestor of HEAD, and that the tree is clean. On a mismatch, change nothing: write it on your ticket and end with `handed back <KEY>: <the mismatch>`.
+Before your first edit, check that you are in the worktree your brief names, if it names one, that HEAD is on the branch it names, that the base it names is an ancestor of HEAD, and that the tree is clean. On a mismatch, change nothing: write it on your ticket and end with `handed back <KEY>: <the mismatch>`.
 
 **What you owe when the ticket closes**
 
 - The change, on your ticket's branch, inside the paths it owns. Change only what your ticket needs.
-- Proof on your last commit that it works the way it will be used: run the command, drive the app, open the page.
+- Proof on your last commit that it works the way it will be used: run the command, drive the app, open the page. Code that depends on the platform, such as processes, paths and signals, is proved on each platform CI runs, not only on yours: name the CI run in your result.
 - Every check green. Fix a failing check in the code; never weaken or skip it. A test goes when `/tdd` or a decision record says it goes; say why in the commit.
 - Each test you add to the suite, move or rewrite, meeting `/tdd`, with its red check on the ticket.
 - Your result: your last commit, named `<KEY> <hop>: <what>`, where `<hop>` is `implement`, `fix` or `merge`; its SHA, and the commands that prove it with what each printed. A receipt for the same tree counts while no later change puts it in doubt.
@@ -30,19 +30,19 @@ Show that nothing calls the dead code you remove: a reference search of the repo
 
 **A file over the size limit**
 
-Where the project limits the size of each file a change adds or changes (5k tokens by default, counted as bytes ÷ 4), split a file over it. A file nobody writes by hand may go into the limit's ignore file instead, in your pull request, by its exact path or a generated-directory glob, with a reason. A hand-written file that must stay whole past the limit is a call: pass it up to your officer. Your pull request never adds an entry for it.
+Where the project limits the size of each file a change adds or changes (5k tokens by default, counted as bytes ÷ 4), split a file over it. A file nobody writes by hand may go into the limit's ignore file instead, in your pull request, by its exact path or a generated-directory glob, with a reason. A hand-written file that must stay whole past the limit is a call: pass it up to your officer. Its only exception goes through its own ticket, a council check and the user's blessing (DR 069); your pull request never adds an entry for it.
 
 **A surviving mutant**
 
-Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. If you dispute a rejected claim, pass it up to your officer.
+Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute is a call: go by [Ask](ask.md), with the claim, the ruling and your evidence.
 
 **A fix after review**
 
-Fix every blocker your Fix ticket lists, and nothing else.
+Fix every blocker your Fix ticket lists, and nothing else. Check each blocker's severity against its source first. A label you dispute is not fixed: put it in your result with its evidence (`file:line`, a test and its output), and your officer records the change and its reason (DR 058).
 
 **A merge conflict**
 
-Resolve it as a merge commit on the ticket's branch. A resolution that refactors leaves the code no worse than either side. A hunk that needs a decision neither side made is a call: decide it when your ticket makes it yours, or when it is obvious and you can undo it; otherwise pass it up to your officer.
+Resolve it as a merge commit on the ticket's branch. On your ticket, state each hunk's intended behaviour, and give both parents and the merge commit's SHA: the review of the hunks starts from them. A resolution that refactors leaves the code no worse than either side. A hunk that needs a decision neither side made is a call: decide it when your ticket makes it yours, or when it is obvious and you can undo it; otherwise pass it up to your officer.
 
 **Often, not always**
 

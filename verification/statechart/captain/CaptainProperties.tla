@@ -40,7 +40,7 @@ FR24_DoneWhenTheContractIsMet ==
                   [] OTHER -> written
     ]_<<vars, seen>>
 
-\* FR25 (AGENTS.md "Sort yourself", H1): crew does its one job and returns; what goes up goes to the
+\* FR25 (AGENTS.md "Sort yourself", H1): an officer holds its ticket to the end and returns; what goes up goes to the
 \* officer above. After a close or a hand-back nothing more happens.
 FR25_EndsAreFinal ==
     [][EndedBefore => UNCHANGED vars]_<<vars, seen>>

@@ -23,15 +23,17 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 - The whole: read the folders and the structure together, for what no single file shows.
 - Read the tests as part of the change, by "In review" in `/tdd`.
 - In a descriptive doc, one that says what the code does, a reason that links no decision record or principle is a finding. A change to the paths a doc's `explains:` declares means checking that doc (DR 072).
-- A new entry in a size limit's ignore file must name an exact path or a generated-directory glob, for a file nobody writes by hand, with a reason. An entry for a hand-written file is a blocker.
+- A new entry in a size limit's ignore file must name an exact path or a generated-directory glob, for a file nobody writes by hand, with a reason. An entry for a hand-written file is a blocker, unless its own ticket carries the council check and the user's blessing (DR 069).
 
 **Ruling on an equivalent mutant**
 
-Your brief may ask you to rule on a mutant its author claims is equivalent. Rule only when you wrote neither the code nor its tests. Rule on each claim on its own, approve or reject, with a reason. An approval covers that mutant and the code around it until either changes.
+Your brief may ask you to rule on a mutant its author claims is equivalent. Rule only when you wrote neither the code nor its tests. Rule on each claim on its own, approve or reject, with a reason. Write each ruling and its reason on the ticket that holds the claim, where the mutation work resumes. An approval covers that mutant and the code around it until either changes.
 
 **Trying to break it** (the Run tests and Hypothesis columns)
 
 - Run the tests your row names that no receipt you accepted already covers.
+- "Mutation on changed" at a `Ticket review` means reading the mutation results that already exist for the changed code. Queue no mutation run and wait on none; note a missing result on your verdict, never as a blocker.
+- At an `Inquisition`, each lens is its own seat. Read takes the three Read columns; Break takes the suite, `--heavy`, mutation, the hypotheses and the formal checks; Drive drives the app.
 - Name what you suspect is wrong, then write a test of your own on the candidate's commit. If it fails for the reason you named, put the test and its failing output in the finding.
 - Such a test is a proof test, by "Two kinds of test" in `/tdd`.
 
