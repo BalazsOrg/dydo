@@ -12,7 +12,7 @@
 - **maintain-verification-skill** (model-invoked): What counts as proof, and keeping a project's verification skill and feature map true to the running app. Use when work must be proved, a drive contradicts the feature map, a touched area has no map file, or a landing wants the whole map audited.
 - **pr** (model-invoked): Use when writing a PR body.
 - **prototype** (model-invoked): Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
-- **statechart** (user-invoked): Draw a checked TLA+ model and its shortest bug paths as a statechart.
+- **statechart** (model-invoked): A bounded TLA+ model of a stateful design or its code, checked by TLC and drawn as a statechart. Use to catch gaps in a substantial review or optimization of stateful work, or to show the user a checked model's states and shortest bug paths.
 - **tdd** (model-invoked): Which tests to write, which earn a place in the suite, and how to prove them. Use when a change needs tests, a bug needs a failing reproduction, a test is up for the suite, or a review reads tests.
 - **verify-dydo** (model-invoked): Verify DynaDocs CLI and guard journeys in owned disposable projects, with retained evidence. Use for runtime proof, release inquisition or a mapped regression.
 - **wizard** (model-invoked): User-only setup, credentials or cutover steps need a repeatable interactive bash procedure; the Enablement captain uses this method.

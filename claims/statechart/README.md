@@ -131,7 +131,7 @@ His walkthrough closed all ten in round 5 (DYD-1082 555a8300), and envoy 5 settl
 | 17. Principle descriptions; the backfill page | `landing` (L6, L12), `backfill` |
 | 18. The Upgrade note and the re-measure | `adopter`, `landing` (N8) |
 | 19. The roster, `dydo usage`, the envoy skill table, the council resource | `dispatch` (R13, R14), `envoy` (H23; the builder's table check), `council` (L23) |
-| 20. The upstream glossary shape, the plan files gone, the ledger retired | `adopter` (D9), `landing` (D11), `findings` (S25) |
+| 20. The glossaries take the root-plus-area layout (D9), the plan files gone, the ledger retired | `adopter` (D9), `landing` (D11), `findings` (S25) |
 | 21. The rebuilt skills carry the walkthrough changes: the coordinator, the crew kinds and the implementer, skill-naming dispatch, the spine shape, the inquisition-captain and council-chair resources, the reviewer toolset | `role-evaluation` (K22's folds), `dispatch` (K14), `claim-build` (K9), `project` (H5), `landing` (N5, R34), `council` and `tribunal` (L23), `envoy` (H5, H15, H16) |
 | 22. His acceptance at the landing walkthrough; the spec deleted | `landing`, `findings` |
 

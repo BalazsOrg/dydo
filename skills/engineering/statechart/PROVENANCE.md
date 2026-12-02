@@ -8,8 +8,10 @@ license, Copyright (c) 2026 Lauren Tan.
 The compiler, frontends, passes, backends, corpus and renderer guide are vendored.
 Local changes:
 
-- Explicit-only Codex metadata accompanies upstream Claude metadata. The description
-  is human-facing. Formal-check use retains the model, config, bounds and sync commit.
+- Both hosts allow implicit invocation: the Codex metadata sets it, and upstream's
+  Claude `disable-model-invocation` gate is removed. The description names both uses,
+  the agent check and the walkthrough. Formal-check use retains the model, config,
+  bounds and sync commit.
 - Folder-local Git attributes retain LF for executable shell scripts and the
   byte-compared corpus even when the host enables `core.autocrlf`.
 - A native PowerShell launcher selects supported Node. Windows workers wait until
