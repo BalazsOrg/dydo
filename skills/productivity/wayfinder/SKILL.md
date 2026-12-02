@@ -115,7 +115,7 @@ broken this).
     first by its Research resource (H16, H23).
   - After the research, its captain answers it, or opens a child Question (L18):
     - a `council` child, an AFK council chaired with the ticket captain's council-chair resource
-      (L23);
+      (L23); until that resource is written, a call for a council is handed back for the user;
     - a `his-call` child, which joins the coordinator's HITL queue, only when the call is worth the
       user's time (H16, H18).
 - **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
@@ -162,7 +162,8 @@ the fog.
 
 - Decide an obvious, reversible call where it arises; it never becomes a ticket (H16).
 - Decide a call a Decision Record clearly settles, citing the record (L18).
-- Open a Question at stage `research` for any other call (L18, H23).
+- Open a Question at stage `research` for any other call (L18, H23). A captain at level 0 opens
+  none: it sends the call to its officer by Ask, in the `ticket-captain` skill.
 
 Fog can surface through several hands:
 
@@ -170,7 +171,7 @@ Fog can surface through several hands:
 |---|---|
 | Project's map holder | create and wire it while charting, or as delivery clears Project fog |
 | A native helper | return it to the captain that started it |
-| Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16) |
+| Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16); at level 0, send it to its officer by Ask instead |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -226,7 +227,7 @@ Charting starts from a Linear Project and a loose destination.
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
    walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
    it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
-   map to the Question its officer opens and staffs.
+   map to the Question key its officer sends back, staffed or already answered.
 5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
    `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
    `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.

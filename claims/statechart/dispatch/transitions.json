@@ -139,7 +139,7 @@
       "claim": "claim:Dispatch.Send",
       "from": "Staffing",
       "to": "Briefed",
-      "arrow": "one seat, cross-family where possible, sent from its kind's template",
+      "arrow": "one seat, cross-family where possible, sent from the ticket-captain brief",
       "spec": [
         "H3",
         "K14",
