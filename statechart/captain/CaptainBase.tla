@@ -59,8 +59,8 @@ Scopes == {"leaf", "ticket", "feature", "inquisition"}
 States == {"Dispatched", "Taken", "Leaf", "Asking", "Cutting", "Waiting",
            "InReview", "Fixing", "Merging", "Done", "Returned", "HandedBack"}
 
-\* The ends: the contract is met and the ticket closed; a change this captain does not merge returned
-\* proved to its officer for its merge, the ticket left open until it is merged (FR24); or the ticket
+\* The ends: the contract is met and the ticket closed; a change wired with the whole, not on its own
+\* review and merge, returned proved to its officer for its merge, the ticket left open until it is merged (FR24); or the ticket
 \* went back to the officer unfinished.
 Ends == {"Done", "Returned", "HandedBack"}
 
@@ -118,7 +118,7 @@ Events == [name: EventNames, by: Actors]
 \* One event of a step, by name and actor.
 Ev(n, a) == [name |-> n, by |-> a]
 
-\* The result of a ticket that does not merge is in: a change proved, a verdict written, an answer's
+\* The result of a ticket not on its own review and merge is in: a change proved, a verdict written, an answer's
 \* call settled, findings or a cut written (FR24).
 ResultIn ==
     CASE kind = "change" -> proved

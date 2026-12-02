@@ -34,7 +34,7 @@ const mutants = [
   ["the whole is handed back on a met contract", "HandBackTheWhole", '/\\ contract = "cannot be met"', '/\\ contract \\in {"met", "cannot be met"}', "view"],
   ["a blocker Bug comes back undone after the fixed head is proved", "HandBackTheBugs", "    /\\ ~proved\n", "", "view"],
   ["a repair is handed back after the repaired head is proved", "HandBackTheRepair", "    /\\ ~proved\n", "", "view"],
-  ["a change it does not merge is returned unproved", "ReturnTheWork", "    /\\ ResultIn\n", "", "view"],
+  ["a change wired with the whole is returned unproved", "ReturnTheWork", "    /\\ ResultIn\n", "", "view"],
   ["the captain's own repair is proved by a Bug's holder", "ProveTheRepair", 'Ev("prove the repair", "captain")', 'Ev("prove the repair", "bug")', "FR29_TheRecordIsFaithful"],
   ["a hand-back overwrites the ticket's reason", "CannotTake", "/\\ UNCHANGED <<ticket, ", "/\\ ticket' = \"free\"\n    /\\ UNCHANGED <<", "view"],
   ["a verdict ticket splits after its verdict is written", "SplitTheRest", "    /\\ ~ResultIn\n", "", "view"],

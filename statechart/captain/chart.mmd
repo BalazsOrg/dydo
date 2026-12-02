@@ -53,7 +53,7 @@ stateDiagram-v2
   %% core: it never judges its own work, the verdict is another agent's. Its proof comes first (R5). A merge needs a PASS on its head. R23, R33
   Leaf --> InReview: the change is whole and it merges it, so a reviewer is dispatched
   %% Nothing to merge: a verdict, findings, an answer or a cut. core, R2, R6, R34. A verdict closes once written with its
-  %% PR line (R17); a his-call Question once he has answered it (core, H23). A change it does not merge, a part its officer
+  %% PR line (R17); a his-call Question once he has answered it (core, H23). A change wired with the whole, a part its officer
   %% reviews with the whole, goes back proved to its officer for its merge, the ticket open until it is merged
   %% (DYD-1621; a mismatch, for this arrow and for the Done state).
   Leaf --> Done: the contract is met and it merges nothing, so it closes the ticket

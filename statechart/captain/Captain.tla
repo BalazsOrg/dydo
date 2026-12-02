@@ -29,8 +29,9 @@ CannotTake ==
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
 \* FR2, IQ2: the ticket is free, and whoever starts a step sets it In Progress; the ticket and its
-\* brief say what its result is and, for a change, whether it goes to its own review and merge (its
-\* officer reviews and merges it; W42) or is returned to be wired with the whole. Only a change is merged; an
+\* brief say what its result is and, for a change, whether it goes to its own review and merge (the
+\* writer hands it back mergeable and In Review; its officer opens its Review, a fresh reviewer judges
+\* it, and on a PASS the officer merges it; W42) or is returned to be wired with the whole. Only a change is merged; an
 \* answer's call is open.
 Take ==
     /\ state = "Dispatched"
@@ -143,8 +144,8 @@ Answered ==
     /\ event' = {Ev("answer", "question")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR9, FR24, IQ25: the contract is met and it merges nothing, so it closes the ticket. Its result is
-\* not a change: a change is Done only when it is merged.
+\* FR9, FR24, IQ25: the contract is met and nothing of it goes to a merge, so it closes the ticket. Its
+\* result is not a change: a change is Done only when it is merged.
 CloseLeaf ==
     /\ state = "Leaf"
     /\ ~merges
@@ -155,7 +156,8 @@ CloseLeaf ==
     /\ event' = {Ev("close", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, part, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR9, FR24, IQ25: a change this captain does not merge is proved, so it returns the change to its
+\* FR9, FR24, IQ25: a change wired with the whole, not on its own review and merge, is proved, so the
+\* captain returns the change to its
 \* officer for its merge and leaves the ticket open: a change is Done only once it is merged. Who sets
 \* it Done then is not in his words (DYD-1660); this captain's run ends here.
 ReturnTheWork ==
@@ -263,8 +265,8 @@ SendTheWholeToReview ==
     /\ event' = {Ev("hand the mergeable change back In Review", "captain"), Ev("open a new Review ticket", "officer"), Ev("dispatch a reviewer", "officer")}
     /\ UNCHANGED <<ticket, kind, merges, proved, written, call, asked, contract, blockers, gates, landed, ci>>
 
-\* FR16, FR24, SP18: the parts are back, the contract is met and it merges nothing, so it closes the
-\* ticket. Its result is in, and is not a change: a change is Done only when it is merged.
+\* FR16, FR24, SP18: the parts are back, the contract is met and nothing of it goes to a merge, so it
+\* closes the ticket. Its result is in, and is not a change: a change is Done only when it is merged.
 CloseTheWhole ==
     /\ state = "Waiting"
     /\ part = "back"
@@ -278,8 +280,8 @@ CloseTheWhole ==
     /\ event' = {Ev("close", "captain")}
     /\ UNCHANGED <<ticket, scope, kind, merges, proved, written, call, asked, contract, verdict, blockers, gates, landed, ci>>
 
-\* FR16, FR24, SP16: a change whose parts are wired into it, proved, with its contract met, which this
-\* captain does not merge onward: it is not merged yet, so it is returned to its officer for its merge,
+\* FR16, FR24, SP16: a change whose parts are wired into it, proved, with its contract met, which is
+\* itself wired with the whole above, not on its own review and merge: it is not merged yet, so it is returned to its officer for its merge,
 \* the ticket left open, as a leaf's change is.
 ReturnTheWhole ==
     /\ state = "Waiting"
@@ -410,7 +412,7 @@ TheConflictIsBack ==
 \* FR20, RM4, RM9, RM16, FR32: the blocker Bugs are Done, or the repair is, so the captain hands the change back
 \* mergeable and In Review, and its officer opens a new
 \* Review ticket and a fresh reviewer looks again. After the blocker Bugs, the round keeps the Scope of
-\* the round it follows; after a repair of the merge the captain judges the merge's size on record: a
+\* the round it follows; after a repair of the merge the officer judges the merge's size on record: a
 \* small one gets a Leaf evidence check, a big one a Ticket review. The repaired merge's red or
 \* CONFLICT is cleared with the new round.
 ReviewAgain ==

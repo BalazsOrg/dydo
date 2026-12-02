@@ -25,8 +25,9 @@ EndedBefore == \E x \in event : x.name \in {"close", "return the change for its 
 
 \* FR24 (core "A ticket", K34; DYD-1621 W38): "it is done when its contract is met", and a change is
 \* Done only when it is merged. A close comes only from the captain, with nothing waiting on an
-\* answer, and with the contract met: a captain that merges has its merge in, with its gates and CI
-\* green on the merge SHA (R20); a change it does not merge never closes under it: once proved (a
+\* answer, and with the contract met: a change on its own review and merge has its merge in, run by its
+\* officer, with its gates and CI green on the merge SHA and the officer's CI watch (R20, W42); a change
+\* wired with the whole never closes under its captain: once proved (a
 \* leaf's change, or its parts wired into it with its contract met) it is returned for its merge and
 \* the ticket stays open; any other ticket has its result in (a verdict written; an answer's call
 \* settled; findings or a cut written).

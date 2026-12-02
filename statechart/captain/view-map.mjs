@@ -77,7 +77,7 @@ export const standStill = "Ended";
 // state the step reaches; its `event` is the set of events of the step.
 const has = (to, n, a) => to.event.some((e) => e.name === n) && to.event.every((e) => e.name !== n || e.by === a);
 const handsBack = (to) => has(to, "hand back", "captain");
-// The result of a ticket that does not merge is in (register FR24).
+// The result of a ticket not on its own review and merge is in (register FR24).
 const resultIn = (s) =>
   s.kind === "change" ? s.proved : s.kind === "verdict" ? ["pass", "fail"].includes(s.verdict) : s.kind === "answer" ? s.call === "settled" : s.written;
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
@@ -129,7 +129,7 @@ export const conditions = {
   },
   "Leaf --> Done": {
     claim:
-      "the captain merges nothing, its result is in and nothing waits on an answer; it closes the ticket, or, when the result is a proved change, returns it to its officer for its merge and leaves the ticket open",
+      "nothing of the ticket goes to its own review and merge, its result is in and nothing waits on an answer; it closes the ticket, or, when the result is a proved change wired with the whole, returns it to its officer for its merge and leaves the ticket open",
     holds: (a, b) =>
       !a.merges && a.asked === "none" && resultIn(a) &&
       (a.kind === "change" ? has(b, "return the change for its merge", "captain") : has(b, "close", "captain")),
@@ -164,7 +164,7 @@ export const conditions = {
   },
   "Waiting --> Done": {
     claim:
-      "the parts are back, the captain has found its contract met and merges nothing, and nothing waits on an answer; with its result in it closes the ticket, or, when its result is a change, the parts wired into it and proved, it returns the change to its officer for its merge and leaves the ticket open",
+      "the parts are back, the captain has found its contract met, nothing of the ticket goes to its own review and merge, and nothing waits on an answer; with its result in it closes the ticket, or, when its result is a change, the parts wired into it and proved, it returns the change to its officer for its merge and leaves the ticket open",
     holds: (a, b) =>
       a.contract === "met" && !a.merges && a.asked === "none" &&
       (a.kind === "change"
@@ -260,13 +260,13 @@ export const mismatches = [
   {
     model: "Merging Pass Land",
     under: "Merging",
-    why: 'the state says "Merging its change", but the captain does not merge: its officer runs dydo merge while the writer waits, and a merge that no longer goes clean comes back to the writer',
+    why: 'the state says "Merging its change", but the writer, this captain, does not merge: its officer runs dydo merge while the writer waits, and a merge that no longer goes clean comes back to the writer',
   },
   {
     model: "ReturnTheWork ReturnTheWhole",
     under: "Leaf --> Done and Waiting --> Done",
     why:
-      'the words say "so it closes the ticket", but a change is Done only when it is merged: a captain that does not merge its proved change returns it to its officer for its merge and leaves the ticket open',
+      'the words say "so it closes the ticket", but a change is Done only when it is merged: a proved change wired with the whole, not on its own review and merge, is returned to its officer for its merge and the ticket left open',
   },
   {
     model: "Returned",
