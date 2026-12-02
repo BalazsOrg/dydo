@@ -217,7 +217,7 @@ Charting starts from a Linear Project and a loose destination.
    the anchor as unresolved. Atomic intent stays in its ticket.
    A spec you write or refine may get one scout pass, when its risk is worth it, and never a
    second (R4). A native helper runs it with the helper prompt in the ticket captain's Research
-   resource (`ticket-captain/resources/research.md`), the whole of it, the spec as its source and
+   resource (`skills/roles/officers/ticket-captain/resources/research.md`), the whole of it, the spec as its source and
    "which choices does this spec leave open to the agent who must build it?" as its question. One
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
