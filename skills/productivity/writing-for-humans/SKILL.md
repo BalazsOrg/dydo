@@ -1,23 +1,84 @@
 ---
 name: writing-for-humans
-description: The reply only the user reads. Cut AI tells and add voice in the conversation; a document, record or comment another agent will read is writing-for-agents's.
+description: Text a person reads: your reply, a question or decision you put to the user, the human part of a PR or ticket. Give the reader what they need to decide, cut AI tells, add voice; text only agents read is writing-for-agents's.
 ---
 
 <!-- Adapted from cursor/plugins pstack/unslop at 7314f723a487ec406b6369fe5865ba034cfed166 (MIT). -->
 
 # Writing for Humans
 
-Edit text to remove AI patterns and add human voice. One use: what only the user reads, the reply
-in this conversation, ephemeral and read by nobody else. Anything another agent will read, a
-document, a Decision Record, a plan, a Linear comment, a commit message, is written for that agent
-first, by `writing-for-agents`.
+Edit text a person reads so it reads as a person wrote it, and so a person can act on it. It covers:
+
+- your reply in this conversation;
+- a question or decision you put to the user, in the chat, in a question dialog, or on a ticket;
+- the part of a PR body, ticket or comment written for a human decision-maker, such as a PR's top
+  or a "For the walkthrough" list.
+
+The rest of a record, the part only agents read, such as a PR's "For agents" block, a ticket's
+Agent notes, a document, a Decision Record or a commit message, follows `writing-for-agents`.
 
 ## Process
 
-1. Scan for the patterns below.
-2. Rewrite. Preserve meaning, match intended tone.
-3. Add soul (see next section).
-4. Self-audit: "What makes this obviously AI generated?" Fix remaining tells.
+1. When the reader must decide, write the decision first, by the next section.
+2. Scan for the patterns below.
+3. Rewrite. Preserve meaning, match intended tone.
+4. Add soul (see below).
+5. Self-audit: "What makes this obviously AI generated?" Fix remaining tells.
+
+## When the reader decides
+
+The reader decides from your text alone. Links are for checking a claim, never for understanding
+the question. A question that reads "Approve DYD-812 in light of DR 52, given DYD-865 says
+otherwise?" makes the reader open three pages and rebuild what you already knew.
+
+1. **Lead with the call.** One sentence that names what is being decided, then your recommendation.
+2. **Say what each handle stands for.** Every ticket, Decision Record, rule, state, finding or
+   file you mention gets its meaning in plain words: what it does, what it says, or what it would
+   change. The identifier follows as a link to its source, so the reader can check it. It never
+   stands in the meaning's place.
+3. **Bring the conflict into the text.** When two sources disagree, quote or state what each one
+   says, side by side, before you ask.
+4. **Give the options and what each changes.** Each with its effect on the work and what it
+   costs. Say in one sentence why you recommend yours.
+5. **Say what happens without an answer.** Name what waits on it, or the default you will take.
+
+Check before sending: could the reader answer without opening a single link? Could they verify
+each claim by following the link beside it? Both must be yes.
+
+A decision prompt, before:
+
+> Should DYD-812 go ahead given DR 52? DYD-865 says something else.
+
+After:
+
+> Should the CSV export ship turned on in release 2.3? I recommend a flag, off by default,
+> because it keeps our flag rule and still ships the export.
+>
+> - The export ticket, [DYD-812](https://linear.app/example/issue/DYD-812), asks for it on by
+>   default.
+> - Our rule for user-visible features, [DR 52](https://example.com/decisions/052-feature-flags),
+>   says a new one ships behind a flag for its first release.
+> - The release ticket, [DYD-865](https://linear.app/example/issue/DYD-865), lists the export as
+>   finished and visible.
+>
+> On by default breaks the flag rule. Behind a flag keeps the rule, and the release notes must
+> say how to turn it on. Holding it to 2.4 keeps both and delays the export a release. The
+> release waits on your answer.
+
+The top of a PR, for a human merger, before:
+
+> Implements DYD-812 per DR 52. See DYD-865.
+
+After:
+
+> **Door:** two-way. Reverting removes the export and its flag; no data changes.
+>
+> CSV export ships behind a flag, off by default, as the feature-flag rule,
+> [DR 52](https://example.com/decisions/052-feature-flags), asks. The export ticket,
+> [DYD-812](https://linear.app/example/issue/DYD-812), wanted it on; turning it on is a
+> one-line change once you say so.
+
+The `pr` skill owns the body's template; this skill owns the words above its fold.
 
 ## Adding soul
 
@@ -83,4 +144,4 @@ Removing patterns is half the job. Sterile, voiceless writing is just as obvious
 3. **Active voice.** Prefer it. Catch "is/are/was/were + past participle" and name the actor: "queries are validated" becomes "the compiler validates queries", "the file is parsed by the loader" becomes "the loader parses the file". Passive is fine only when the actor is unknown or genuinely doesn't matter.
 4. **Cut adverbs, or use a stronger verb.** "runs quickly" becomes "is fast" or the number. "significantly improves" becomes the measured delta. An adverb propping up a weak verb means the verb is wrong.
 5. **Prefer the plain word.** "utilize" becomes "use", "leverage" becomes "use", "facilitate" becomes "help", "numerous" becomes "many", "in the event that" becomes "if". The fancier synonym is rarely clearer.
-6. **Say what a handle stands for.** In a question or a call you put to the user, state each item in plain words: what it does, or what it changes. A decision record's number, a rule ID, a state name, a finding number or a ticket key may follow that, never stand in its place. "Approve ABC-812?" becomes "Tag release 2.3 now, with CSV export still behind a flag? (ticket ABC-812)".
+6. **Say what a handle stands for.** Anywhere in the text, not only in a decision: see rule 2 of "When the reader decides".
