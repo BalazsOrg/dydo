@@ -13,8 +13,8 @@ stateDiagram-v2
   %% His rulings on DYD-1621 (2026-12-02) make part of eight arrows' words and three states' untrue: there is no
   %% Fix ticket (a blocker is a Bug under the ticket judged), the change's own captain repairs its merge, and a
   %% change is Done only when it is merged. The writer does not merge: it hands its change back mergeable and In
-  %% Review, and its officer opens the Review beside it and, on a PASS, lands it, by dydo merge into a feature
-  %% branch or into master by his click (DYD-1621, 2026-12-02).
+  %% Review, and its officer opens the Review beside it and, on a PASS, lands it by the route register RM14
+  %% and RM15 give (DYD-1621, 2026-12-02).
   %% view-map.mjs lists each case in mismatches, for him (DYD-1657).
   Dispatched: Dispatched onto a ticket
   Taken: Ticket taken, sizing it
@@ -105,7 +105,8 @@ stateDiagram-v2
   %% and the re-sync, the landing, the rerun of a red gate. R20 to R31
   %% core: the ticket is done when its contract is met. R20, R22, S6
   Merging --> Done: the merge is in and its gates are green, so it closes the ticket
-  %% A CONFLICT or a real red gate on record before the merge, or a real red after it: on a two-way change the officer
-  %% reverts it first, and a one-way change follows its recovery plan instead (R19, RM19, RM27). R21, R22
+  %% A CONFLICT or a real red gate on record before the merge goes back to the writer for repair. A red after landing,
+  %% confirmed real by one rerun, is first reverted by the officer when the change is two-way, or met by its recovery
+  %% plan when it is one-way, then goes back the same way (R19, RM18, RM19, RM27). R21, R22
   %% The officer sends it back to the writer, the change's own captain, which repairs it; a conflict too big for it is a sub-ticket with its Type (DYD-1621). A mismatch.
   Merging --> Fixing: the merge is not clean and green, so a Fix ticket repairs it

@@ -21,8 +21,9 @@ EXTENDS Naturals
 \*           carries its parent's Type (SP3).
 \* merges    its brief says this ticket's change goes to its own review and merge, the captain staying
 \*           with it until it is merged: the writer makes it mergeable and hands it back In Review,
-\*           and its officer opens the Review beside it and, on a PASS, lands it: by `dydo merge`
-\*           into a `feature/*` branch, or into master by his click (RM1, RM14, RM15, DYD-1621 W42). Otherwise its change is returned to the officer for its merge.
+\*           and its officer opens the Review beside it and, on a PASS, lands it by the route
+\*           RM14 and RM15 give (RM1, DYD-1621 W42). Otherwise its change is returned to the
+\*           officer for its merge.
 \* proved    the author's receipts are in for the head as it stands (IQ8, RM2).
 \* written   a ticket whose result is findings or a cut has written it (FR24).
 \* call      an answer's call: open until its captain settles it (IQ14); "none" for other kinds.
