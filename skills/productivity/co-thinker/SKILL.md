@@ -24,7 +24,7 @@ what he alone has the authority to settle.
 
 ## Method
 
-1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossary that
+1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossaries that
    already cover this ground; send `research` after anything outside the repository, naming the
    ticket as its destination once one exists, and take the one-line answer it reports back. Done when
    every question still standing is one only the user can answer.

@@ -93,8 +93,8 @@ answers arrives at the user.
 **Mechanism:** an agent that meets fog can neither wait for an answer nor invent one. Both failures come
 from skipping the middle: discovery first, then a question that is on the record.
 
-**Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossary, the
-code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
+**Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossaries
+(the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
 blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its crew
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the

@@ -8,7 +8,7 @@ applies: [dydo-aligned-intent, dydo-verify-own-work, dydo-efficiency, dydo-easy-
 
 # 072 - Descriptive Docs Explain, Never Authorize
 
-> **Amended 2026-12-02:** [the root-and-area glossaries amendment below](#amendment-2026-12-02---root-and-area-glossaries) records how rule 11 landed: a root glossary plus flat area glossaries, by Balazs's DYD-1522 ruling. The superseded per-context wording remains in that amendment as history.
+> **Amended 2026-12-02:** [the root-and-area glossaries amendment below](#amendment-2026-12-02---root-and-area-glossaries) records how rule 11 landed: a root glossary plus flat area glossaries, by Balazs's DYD-1522 ruling, which DYD-1551 carried into `domain-modeling`. The superseded per-context wording remains in that amendment as history.
 
 A **descriptive doc** says what the code does or how it works. It explains and never authorizes: on
 what the code does, the code wins; on why it must be so, only a Decision Record or a principle
@@ -157,10 +157,17 @@ of the separate large parts of the application. So not all of them are needing t
 `domain-modeling`. This is a layout amendment recorded by the captain under
 [DYD-1638](https://linear.app/bodnar-balazs/issue/DYD-1638) to bring this record in line with it.
 
-Rule 11 and its follow-up first read: one glossary per context, plus a context map when there is
-more than one context, following upstream `mattpocock/skills` `domain-modeling` (`CONTEXT-MAP.md`
-and a `CONTEXT.md` per context), with dydo's own glossary as one context shipped read-only to
-adopters; and "Re-adopt upstream `domain-modeling`'s multi-context shape with path changes only."
+Rule 11 first read:
+
+> That means one glossary per context, plus a context map when there is more than one context,
+> following upstream `mattpocock/skills` `domain-modeling` (`CONTEXT-MAP.md` and a `CONTEXT.md` per
+> context). dydo's own glossary is one context, shipped read-only to adopters like `law/dydo/`.
+
+Its follow-up first read:
+
+> Re-adopt upstream `domain-modeling`'s multi-context shape with path changes only. The
+> adaptation's "one glossary per project" goes.
+
 That wording is history. The layout now is:
 
 - `dydo/glossary.md` is the root glossary. It holds the universal terms and lists every other
