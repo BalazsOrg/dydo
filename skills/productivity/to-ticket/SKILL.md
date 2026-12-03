@@ -126,7 +126,7 @@ The paths this ticket may change, once settled.
 ## Exact gates
 
 Project-owned commands, reached features and levels, prerequisites, and evidence reuse under the
-testing strategy. Separate each commit's own proof from final Heavy/coverage and required integration/release
+testing strategy. Separate each commit's own proof from final Heavy and required integration/release
 gates; name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch

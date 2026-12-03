@@ -21,7 +21,7 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 - Local: read each changed file, and each function in it, on its own, for what is plainly wrong: a bug, waste, and at every level a security hole.
 - Against the spec: read the change beside the spec and the code around it, for anything built on an assumption the spec does not make.
 - The whole: read the folders and the structure together, for what no single file shows.
-- Read the tests as part of the change, by "In review" in `/tdd`. A coverage report is information, never a finding: the project's coverage gate decides.
+- Read the tests as part of the change, by "In review" in `/tdd`. A coverage report, when one was asked for, is information, never a finding, and no gate reads it.
 - In a descriptive doc, one that says what the code does, a reason that links no decision record or principle is a finding. A change to the paths a doc's `explains:` declares means checking that doc (DR 072).
 - A new entry in a size limit's ignore file must name an exact path or a generated-directory glob, for a file nobody writes by hand, with a reason. An entry for a hand-written file is a blocker, unless its own ticket carries the council check and the user's blessing (DR 069).
 

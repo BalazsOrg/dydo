@@ -50,7 +50,7 @@ someone else's commit may already hold your change.
 
 **Symptom:** a ticket's build or documentation gate fails on a sibling's incomplete change.
 
-**Mechanism:** builds, documentation validation, generated output and coverage are whole-tree gates. Two
+**Mechanism:** builds, documentation validation and generated output are whole-tree gates. Two
 Tickets can own strictly different files and still meet inside one compiled artifact, one hub, or one
 test file.
 

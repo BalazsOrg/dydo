@@ -31,7 +31,7 @@ Services/        Documentation, configuration, scaffold, and guard behavior
 Models/          Configuration and parsing data types
 Rules/           Documentation validation rules
 Scaffold/        The project tree `dydo init` copies out, embedded in the binary
-DynaDocs.Tests/  Unit, integration, E2E, and coverage gates
+DynaDocs.Tests/  Unit, integration and E2E tests, and the testing facade
 npm/             Native-binary npm wrapper
 ```
 
