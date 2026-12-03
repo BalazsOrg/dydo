@@ -1,0 +1,164 @@
+namespace DynaDocs.Tests.Integration.GuardHook;
+
+/// <summary>
+/// The files a call is about to write: every target of a Codex apply_patch, judged by its kind, and
+/// the new-file nudges that read the targets a write tool creates (dydo/reference/configuration.md
+/// Nudges, dydo/understand/guard-system-paths.md, DYD-396).
+/// </summary>
+[Collection("Integration")]
+public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
+{
+    // ---- Codex apply_patch ----
+
+    // Both lanes, main and worker (agent_id), judge every target.
+    [Theory]
+    [Trait("Job", "contract: guard-system-paths.md the protected tier binds on Codex's apply_patch; DYD-396 every Add, Update, Delete and Move target is judged, in the main and the worker lane")]
+    [InlineData("*** Add File: dydo.json|+{}", null, ProtectedRefusal)]
+    [InlineData("*** Update File: .env|@@|-A=1|+A=2", null, OffLimitsRefusal)]
+    [InlineData("*** Delete File: dydo/index.md", "wkr-1", ProtectedRefusal)]
+    [InlineData("*** Update File: notes.md|*** Move to: dydo/index.md|@@|-a|+b", null, ProtectedRefusal)]
+    [InlineData("*** Update File: src/Foo.cs|@@|-a|+b|*** Add File: dydo/files-off-limits.md|+x", "wkr-1", ProtectedRefusal)]
+    public async Task PatchTarget_IsJudgedByItsKind(string patch, string? agentId, string refusal)
+    {
+        await InitProjectAsync("none");
+
+        var reason = (await GuardWithStdinAsync(ApplyPatch(TestDir, agentId, patch.Split('|')))).AssertPreToolUseDenied();
+
+        Assert.StartsWith(refusal, reason);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-paths.md the tiers stop guarded paths only; a patch of ordinary files of every kind passes in both lanes")]
+    [InlineData(null)]
+    [InlineData("wkr-1")]
+    public async Task PatchOfOrdinaryFiles_Passes(string? agentId)
+    {
+        await InitProjectAsync("none");
+        WriteFile("src/Foo.cs", "old\n");
+
+        var result = await GuardWithStdinAsync(ApplyPatch(TestDir, agentId,
+            "*** Update File: src/Foo.cs", "*** Move to: src/Bar.cs", "@@", "-old", "+new",
+            "*** Add File: src/New.cs", "+x", "*** Delete File: src/Gone.cs"));
+
+        result.AssertPreToolUseAllowed();
+    }
+
+    // Codex applies a relative path from its cwd: from dydo/, index.md is dydo/index.md.
+    [Fact]
+    [Trait("Job", "contract: configuration.md each target is resolved against the hook's cwd")]
+    public async Task RelativePatchTarget_ResolvesAgainstTheHookCwd()
+    {
+        await InitProjectAsync("none");
+
+        var reason = (await GuardWithStdinAsync(ApplyPatch(DydoDir, null, "*** Update File: index.md", "@@", "-a", "+b")))
+            .AssertPreToolUseDenied();
+
+        Assert.StartsWith(ProtectedRefusal, reason);
+    }
+
+    // A doc that quotes patch syntax: inside an Update hunk a line led by ' ', '+' or '-' is body.
+    [Theory]
+    [Trait("Job", "trap: DYD-396 a patch body line quoting a header was read as a target")]
+    [InlineData(" *** Delete File: dydo/index.md", "\n")]
+    [InlineData("+*** Update File: dydo/index.md", "\r\n")]
+    [InlineData("-*** Add File: dydo.json", "\n")]
+    public async Task PatchBodyLineQuotingAHeader_IsNoTarget(string quoted, string newline)
+    {
+        await InitProjectAsync("none");
+        WriteFile("notes.md", "old\n");
+        var patch = string.Join(newline, "*** Begin Patch", "*** Update File: notes.md", "@@", quoted, "-old", "+new", "*** End Patch");
+
+        (await GuardWithStdinAsync(Hook("apply_patch", new { command = patch }, cwd: TestDir, codex: true))).AssertPreToolUseAllowed();
+    }
+
+    // With no payload cwd a relative target lands where Codex runs, the process directory, '..'
+    // collapsed: from src/, ../dydo/index.md is the protected index.
+    [Theory]
+    [Trait("Job", "trap: DYD-396 a relative patch target with no hook cwd escaped the protected tier")]
+    [InlineData(null)]
+    [InlineData("wkr-1")]
+    public async Task RelativePatchTargetWithoutCwd_ResolvesAgainstTheProcessDirectory(string? agentId)
+    {
+        await InitProjectAsync("none");
+        Directory.CreateDirectory(Path.Combine(TestDir, "src"));
+        Environment.CurrentDirectory = Path.Combine(TestDir, "src");
+
+        var reason = (await GuardWithStdinAsync(ApplyPatch(null, agentId, "*** Delete File: ../dydo/index.md")))
+            .AssertPreToolUseDenied();
+
+        Assert.StartsWith(ProtectedRefusal, reason);
+    }
+
+    // ---- New-file nudges ----
+
+    private const string ToolsPattern = "^tools/(?!one-off/)";
+    private const string ToolsMessage = "New tools go under tools/one-off/.";
+
+    // Fires on a target a write tool creates: a Write or Edit path, a Codex Add File or Move to that
+    // exists neither as a file nor a directory, main lane or worker. An edit of an existing file, an
+    // Update or Delete, and a file a shell command creates never fire it.
+    [Theory]
+    [Trait("Job", "contract: configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes")]
+    [InlineData("Write", "tools/new.py", null, true)]
+    [InlineData("Write", "tools/new.py", "wkr-1", true)]
+    [InlineData("apply_patch", "*** Add File: tools/x.py|+x", null, true)]
+    [InlineData("apply_patch", "*** Update File: scripts/a.py|*** Move to: tools/a.py|@@|-a|+b", "wkr-1", true)]
+    [InlineData("Edit", "tools/existing.py", null, false)]
+    [InlineData("Write", "tools/one-off/new.py", null, false)]
+    [InlineData("apply_patch", "*** Update File: tools/missing.py|@@|-a|+b", null, false)]
+    [InlineData("apply_patch", "*** Delete File: tools/missing.py", null, false)]
+    [InlineData("Bash", "touch tools/x.py", null, false)]
+    public async Task NewFileNudge_FiresOnlyOnAFileAWriteToolCreates(string tool, string target, string? agentId, bool fires)
+    {
+        await InitProjectAsync("none");
+        AddNudges((ToolsPattern, ToolsMessage, "block", "new-file"));
+        WriteFile("tools/existing.py", "print(0)");
+        WriteFile("scripts/a.py", "a\n");
+
+        var payload = tool switch
+        {
+            "apply_patch" => ApplyPatch(TestDir, agentId, target.Split('|')),
+            "Bash" => Bash(target),
+            _ => Hook(tool, new { file_path = Path.Combine(TestDir, target), content = "x" }, agentId, TestDir),
+        };
+        var result = await GuardWithStdinAsync(payload);
+
+        if (fires) Assert.Equal($"BLOCKED: {ToolsMessage}", result.AssertPreToolUseDenied());
+        else result.AssertPreToolUseAllowed();
+    }
+
+    [Fact]
+    [Trait("Job", "contract: configuration.md a new-file warn blocks the first write and lets the retried write through")]
+    public async Task NewFileWarn_BlocksTheFirstWrite_AndPassesTheRetry()
+    {
+        await InitProjectAsync("none");
+        AddNudges((ToolsPattern, ToolsMessage, "warn", "new-file"));
+        var write = FileTool("Write", Path.Combine(TestDir, "tools", "new.py"));
+
+        var first = (await GuardWithStdinAsync(write)).AssertPreToolUseDenied();
+        var retry = await GuardWithStdinAsync(write);
+
+        Assert.StartsWith($"BLOCKED: {ToolsMessage}", first);
+        retry.AssertPreToolUseAllowed();
+    }
+
+    // The shipped notice: a new .md outside dydo/ passes with a notice; pointer files, the skill
+    // and host roots, and an edit of an existing doc pass silently.
+    [Theory]
+    [Trait("Job", "contract: LC-759 the shipped notice on a new .md outside dydo/ never blocks")]
+    [InlineData("Write", "src/notes.md", true)]
+    [InlineData("Write", "README.md", false)]
+    [InlineData("Write", "skills/a/SKILL.md", false)]
+    [InlineData("Write", "dydo/guides/new.md", false)]
+    [InlineData("Edit", "docs/existing.md", false)]
+    public async Task NewMarkdownOutsideDydo_PassesWithANotice(string tool, string path, bool noticed)
+    {
+        await InitProjectAsync("none");
+        WriteFile("docs/existing.md", "# old");
+
+        var result = await GuardWithStdinAsync(FileTool(tool, path));
+
+        result.AssertPreToolUseAllowed();
+        Assert.Equal(noticed, result.Stderr.Contains("NOTICE: Docs usually live under `dydo/`."));
+    }
+}

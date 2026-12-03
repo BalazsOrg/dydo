@@ -1,0 +1,97 @@
+namespace DynaDocs.Tests.EndToEnd;
+
+using System.Diagnostics;
+using System.Text.Json;
+
+/// <summary>
+/// The guard hook through the built CLI, the way a host spawns it: <c>dotnet dydo.dll guard</c> with
+/// the payload on stdin. Program.cs is the one entry the in-process guard cases bypass.
+/// </summary>
+[Collection("EndToEnd")]
+public sealed class GuardHookProcessTests : IDisposable
+{
+    private readonly string _projectDir;
+    private readonly string _dllPath;
+
+    public GuardHookProcessTests(EndToEndFixture fixture)
+    {
+        _dllPath = fixture.DllPath;
+        _projectDir = Path.Combine(Path.GetTempPath(), "dydo-e2e-guard-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(_projectDir);
+        Assert.Equal(0, Run("", "init", "none").ExitCode);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_projectDir, true); }
+        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        GC.SuppressFinalize(this);
+    }
+
+    private (int ExitCode, string Stdout, string Stderr) Run(string stdin, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = _projectDir,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add(_dllPath);
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        process.StandardInput.Write(stdin);
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        return (process.ExitCode, stdout.Result, stderr.Result);
+    }
+
+    private static string Hook(string tool, string path) =>
+        JsonSerializer.Serialize(new
+        {
+            session_id = "e2e-guard",
+            hook_event_name = "PreToolUse",
+            tool_name = tool,
+            tool_input = new { file_path = path },
+        });
+
+    [Fact]
+    [Trait("Job", "contract: guard-system-hook.md exit 0 with empty stdout allows")]
+    public void AllowedCall_ExitsZeroWithEmptyStdout()
+    {
+        var result = Run(Hook("Read", "src/app.cs"), "guard", "--host", "claude");
+
+        Assert.True(result.ExitCode == 0 && result.Stdout == "", $"exit {result.ExitCode}\n{result.Stdout}\n{result.Stderr}");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: guard-system-hook.md a block is exit 0 with one deny decision on stdout")]
+    public void RefusedCall_ExitsZeroWithOneDenyDecision()
+    {
+        var result = Run(Hook("Edit", "dydo/index.md"), "guard");
+
+        Assert.Equal(0, result.ExitCode);
+        using var json = JsonDocument.Parse(result.Stdout);
+        var output = json.RootElement.GetProperty("hookSpecificOutput");
+        Assert.Equal("deny", output.GetProperty("permissionDecision").GetString());
+        Assert.StartsWith("BLOCKED: Path is protected", output.GetProperty("permissionDecisionReason").GetString());
+    }
+
+    // Read as a response file, the here-string exits 1 with "Response file not found", which a hook
+    // host may treat as a non-blocking error: the force push would run.
+    [Fact]
+    [Trait("Job", "trap: DYD-675 a PowerShell here-string @'...'@ argument was read as a response file")]
+    public void HereStringArgument_IsTextAndGetsAVerdict()
+    {
+        var result = Run("", "guard", "--command", "@'\ngit push --force origin main\n'@");
+
+        Assert.DoesNotContain("Response file", result.Stderr);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("Force push", result.Stderr);
+    }
+}
