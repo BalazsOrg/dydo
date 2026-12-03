@@ -175,7 +175,7 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
     - **Restore every process-wide value on every failure path.** The constructor body restores
       `TMPDIR`. Failing that, the first exception thrown on the thread while it is in force restores
       it. The homes are set only after their scratch folder exists, and the setup check runs before
-      either.
+      either. Step 14 replaced the `TMPDIR` redirect: the root is now passed, not set.
     - **Normalise a separator only where it is one.** `HostIsolation` keeps the allocated path off
       Windows.
     - **Prove a fixture where the area cannot.** Every area row runs under the one temp folder, so
@@ -186,7 +186,41 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
       - a backslash in a POSIX path.
 
       These 12 rows are the only area rows that test a fixture rather than the guard. Each is
-      tagged as the trap of the fixture bug it carries.
+      tagged as the trap of the fixture bug it carries. Step 14 re-derived them.
+14. **Pass the root explicitly, and refuse the filesystem root.** r6's lesson (DYD-1782). Two
+    holes were left:
+    - **The filesystem root.** The r5 fix refused a temp folder below a `dydo.json`, but not the
+      root itself. With `/var/tmp` a link to `/`, `FixtureRoot` resolved to `/`. On a runner that
+      runs as root, setup would have created `/dydo-integration-test-*`, `/dydo-host-*` and
+      `/dydo-e2e-guard-*` (DYD-1783).
+    - **A process-wide redirect.** The r5 fix pointed `TMPDIR` at the root while the base
+      constructor allocated. The constructor body restored it, or else the first exception on the
+      thread. A caught exception on that thread restored it early, and the next allocation landed
+      under the ambient temp folder. An exception on another thread left the redirect in force.
+
+    So:
+    - **Refuse a root after resolving.** `FixtureRoot.Resolve` fails when the real path has no
+      parent: `/` off Windows, a drive or a UNC share on Windows. The message is "the temp folder
+      resolves to the filesystem root `<path>`; run the tests with a TMPDIR that is a real
+      folder". The check runs before anything is set or allocated. Every in-process, spawned and
+      proof fixture gets its root through it.
+    - **Pass the root, never redirect the process.** `IntegrationTestBase` and
+      `GuardHookTestBase` each gained a constructor that takes the parent folder of `TestDir`.
+      Their parameterless constructors are unchanged for every other caller. `GuardHookCaseBase`
+      passes `FixtureRoot.Path`, and `HostIsolation` takes its parent the same way. A refused temp
+      folder throws in the constructor argument, before any base constructor runs, so no variable
+      has been set. Nothing sets `TMPDIR` or `TMP` any more, so nothing needs restoring and no
+      `FirstChanceException` handler exists.
+    - **Give every fixture row a job that a plant shows.** `GuardHookFixtureTests` now holds 13
+      rows:
+      - four with a `dydo.json` above the temp folder;
+      - three at the root: the root itself, a link to it, and a relative link that climbs past it;
+      - four linked temp folders that must resolve to their real path;
+      - one case built while the process temp folder points at a decoy;
+      - the backslash row.
+
+      r5's "no link" row could not tell the path as given from the real one, so it is gone. r5's
+      two setup rows guarded the redirect, which is gone too; the decoy row replaces them.
 
 ## Out of area, and where each cut goes
 
@@ -222,6 +256,7 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | New area after the r2 fix | 50 methods, 194 rows | 5 s | 17 s |
 | New area after the r3 fix | 50 methods, 193 rows | 7 s | 21 s |
 | New area after the r5 fix | 55 methods, 205 rows (193 guard rows, 12 fixture rows) | 5 s | 20 s |
+| New area after the r6 fix | 55 methods, 206 rows (193 guard rows, 13 fixture rows) | 6 s | 20 s |
 
 The r1 fix added 30 rows for DYD-1751's twelve blockers and two of its shoulds, all but two of them
 on methods that existed; the two new methods are the cd-chain refusal and the `dotnet run` twin.
@@ -251,6 +286,16 @@ row. It added `GuardHookFixtureTests`, 5 methods and 12 rows that prove the fixt
 layouts no single runner shows (method step 13). The area is 55 methods and 205 rows. The full
 suite on the fix's tree: 4511 passed, 37 skipped (none in this area), 0 failed, 4 m 2 s test
 duration, exit 0.
+
+The r6 fix closed DYD-1783 and r6's shoulds 1 and 3 in fixtures, and corrected r6's should 2 in
+this record. It changed no guard row. `GuardHookFixtureTests` keeps 5 methods and goes from 12 to
+13 rows (method step 14):
+- three rows refuse the filesystem root;
+- the "no link" row is gone;
+- the two setup rows became one decoy row.
+
+The area is 55 methods and 206 rows. The base-class overload sits under every Integration test,
+so the full suite ran too; its result is below the r6 plants.
 
 ## Red-check record
 
@@ -382,6 +427,14 @@ empty stdout.
 | P115-DYD1779-link-followed-in-last-folder-only | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 11 s | a linked middle folder |
 | P116-DYD1780-backslash-rewritten | the area | `GuardHook/HostIsolation.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 12 s | Assert.StartsWith() Failure: String start does not match |
 | P116b-DYD1780-backslash-rewritten-under-H3 | the area, under H3 | `GuardHook/HostIsolation.cs` | Failed!  - Failed:    22, Passed:   183, Skipped:     0, Total:   205, Duration: 11 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P117-DYD1783-root-check-removed | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     3, Passed:   203, Skipped:     0, Total:   206, Duration: 9 s | Assert.Throws() Failure: No exception was thrown |
+| P117b-DYD1783-root-check-removed-under-H4 | the area, under H4 | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:   206, Passed:     0, Skipped:     0, Total:   206, Duration: 148 ms | System.UnauthorizedAccessException : Access to the path '/dydo-host-ef6b14f8' is denied. |
+| P118-DYD1782-case-root-bypassed | the area | `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:     1, Passed:   205, Skipped:     0, Total:   206, Duration: 8 s | Assert.Equal() Failure: Strings differ |
+| P119-DYD1782-host-root-bypassed | the area | `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:     1, Passed:   205, Skipped:     0, Total:   206, Duration: 9 s | Assert.Equal() Failure: Strings differ |
+| P120-DYD1782-temp-folder-redirected | the area | `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:     1, Passed:   205, Skipped:     0, Total:   206, Duration: 9 s | Assert.Equal() Failure: Strings differ |
+| P114r-DYD1779-allocation-on-lexical-path | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     7, Passed:   199, Skipped:     0, Total:   206, Duration: 9 s | a linked last folder |
+| P115r-DYD1779-link-followed-in-last-folder-only | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     1, Passed:   205, Skipped:     0, Total:   206, Duration: 10 s | a linked middle folder |
+| P116r-DYD1780-backslash-rewritten | the area | `GuardHook/HostIsolation.cs` | Failed!  - Failed:     1, Passed:   205, Skipped:     0, Total:   206, Duration: 10 s | Assert.StartsWith() Failure: String start does not match |
 
 P47-P64 are the r1 fix's plants, one per blocker or should of DYD-1751 (B1 has two, B2 and B4
 three and two), run by a second driver on the fix's working tree over `dcc9e4b39` in one capped,
@@ -559,8 +612,66 @@ The sweep covered each of r5's three problems everywhere else in the area:
   working directory and `CODEX_HOME`, are restored by `IntegrationTestBase.Dispose` and
   `DisposeAsync`. One residual sits outside the owned paths: `IntegrationTestBase`'s constructor
   clears `DYDO_WINDOW` before it sets the working directory, so a throw from that last statement
-  would leave the variable cleared. That statement throws only if the folder the constructor has
-  just created is gone.
+  would leave the variable cleared. The r5 record said that statement throws only if the folder
+  the constructor has just created is gone. That was wrong, as r6 showed: under `umask 0111` the
+  new folder has no execute bit, so entering it throws, and `DYDO_WINDOW` stays cleared. The code
+  fix is DYD-1784, in Backlog. The r6 overload keeps the constructor's statements in their old
+  order, so it neither fixes nor worsens this.
+
+P117-P120 and P114r-P116r are the r6 fix's plants, for Bug DYD-1783 and r6's shoulds 1 and 3. A
+sixth driver ran each one against the whole area of 206 rows, on the fix's working tree over
+`cbca18765`, in one capped, gate-locked run. A plant marked `b` ran under H4, below; the others ran
+under a clean `TMPDIR`. Each run ended on failed tests, and none failed to build. Every plant was
+restored by its bytes, and `git status` afterwards showed only the owned paths. `r` marks an r5
+plant rerun on a row whose layout or setup r6 changed.
+
+- **DYD-1783, the filesystem root.** P117 removes the root check. It reddened exactly the 3 rows of
+  `TempFolderAtTheFilesystemRoot_FailsSetupNamingIt`. Under H4 (P117b), every one of the 206 rows
+  tried to allocate at `/`: 190 `/dydo-integration-test-*`, 3 `/dydo-host-*` and 13
+  `/dydo-fixture-proof-*`. Each failed with `UnauthorizedAccessException` only because the run
+  was not root. That is the reviewer's reproduction. With the check, H4 refuses all 206 rows
+  before any allocation.
+- **Should 1, the explicit root.** The decoy row points the process temp folder at a scratch
+  folder, builds a case, and asserts three things: the project and the scratch homes sit directly
+  in `FixtureRoot.Path`, and the temp variable is unchanged. P118 passes `Path.GetTempPath()` to
+  the base constructor instead of the root. P119 does the same for `HostIsolation`. P120 puts a
+  `TMPDIR` redirect back in the constructor. Each reddened only the decoy row, each on its own
+  assertion.
+- **Should 3 and the reruns.** P114r allocates on the path as given. It reddened the 4 linked rows
+  of `CleanTempFolder_ResolvesToItsRealPath` and the 2 link rows of the root method, since the
+  check judges the real path. It also reddened the decoy row: the root then keeps the temp
+  folder's trailing separator. P115r reddened only the "linked middle folder" row. P116r reddened
+  only `HostScratch_IsTheFolderItAllocated_AndLeavesNothing`, which now gets its parent through
+  the constructor instead of a redirect. No plant can redden the removed "no link" row, since it
+  has no link to resolve; P114 and P115 left it green in r5.
+
+The sweep looked for any other way a fixture could be allocated outside a folder of its own under
+a real temp folder:
+- **Every allocation.** There are five: the in-process project, the scratch homes, the spawned
+  project, the spawned homes and the proof scratch. Each one takes `FixtureRoot.Path`, or a folder
+  created under it, as an explicit parent. The proof rows' own layouts sit under the proof scratch.
+  No fixture reads `Path.GetTempPath()` except `FixtureRoot`, and no fixture sets the temp
+  variable. The decoy row is the only exception, and it restores the variable in a `finally`.
+- **The spawned cases.** `GuardHookProcessTests` builds `HostIsolation(FixtureRoot.Path)` in a
+  field initializer, so a refused root fails there, before its project exists. Under H4 its 3
+  rows failed with the root message.
+- **The root check's input.** It judges the real path, after every link and `..`. P114r shows
+  that a check on the path as given would miss both link rows.
+- **Cleanup through a link.** The root rows leave a link to `/` in the proof scratch.
+  `Directory.Delete(recursive: true)` removes a link and never its target. A probe on this host,
+  a tree holding an absolute and a relative link to a folder with a sentinel file, kept the
+  sentinel after the delete. The driver's `shutil.rmtree` and `os.walk` do not follow links
+  either.
+- **Left as it is.** A temp folder that does not exist yet is created, with its missing parents,
+  by the first allocation. Those are the folders the runner named as its temp folder, both checks
+  still apply to them, and r6 found the behaviour correct. A collision of the 8-hex-digit folder
+  names would reuse a folder; the odds are negligible.
+
+Gates on the r6 fix's tree, after the last plant was restored:
+- Area: 206 passed, 0 failed, 0 skipped, 8 s, exit 0 (`run-1796275932864-711800b7`).
+- Full suite: 4512 passed, 37 skipped (none in this area), 0 failed, 4549 total, 3 m 32 s, exit 0
+  (`run-1796276019592-36a46c63`). That is r5's 4511 plus the one row r6 added; every other
+  Integration test kept its parameterless base constructor.
 
 ### The hermeticity checklist
 
@@ -572,7 +683,8 @@ each input its code reads, or the record says why not.
 |---|---|---|---|
 | A `dydo.json` at or above the project | init (refuses), the guard's config, the daily validation (its root) | `FixtureRoot` refuses a temp folder with one at or above it, on its own path or its real path, and names the file; nothing is allocated elsewhere. Setup asserts none is above the project and that init succeeded | H1, H2, Ra, Rf, P110, P110b, P111, P111b |
 | A `.git` at or above the project | git, in the PR-ready check and the body-file read | Every PR-body row runs in its own pushed checkout; the spawned DYD-675 push is refused by the dangerous-pattern check before any git lookup | Rb, Rf, P108 |
-| `TMPDIR` (`TMP` on Windows) | the fixtures' own allocation; not the guard | `FixtureRoot` allocates under its real path. A case sets it only while its base constructor allocates and restores it on success or throw. Every fixture file is serialized; a backslash is kept off Windows | H1, H3, Rc, P109, P112-P116b |
+| `TMPDIR` (`TMP` on Windows) | the fixtures' own allocation; not the guard | Read once, by `FixtureRoot`, which allocates under its real path. Every case gets that root through its constructor (`IntegrationTestBase(parent)`, `HostIsolation(parent)`); no fixture sets the variable. Every fixture file is serialized; a backslash is kept off Windows | H1, H3, Rc, P109, P114-P116b, P114r-P116r, P118-P120 |
+| A temp folder that resolves to the filesystem root | where every fixture would be allocated | `FixtureRoot` refuses a real path with no parent (`/`, a drive, a UNC share) and names it, before anything is set or allocated | H4, P117, P117b |
 | `HOME` (the user's home off Windows) | the guard's `~/.claude*` and `~/.codex` folders; git's `~/.gitconfig` | Scratch `HOME` (`HostIsolation`) | Rd, Rf, r3's H2 |
 | `CLAUDE_CONFIG_DIR` | the guard: user settings and their `autoMemoryDirectory`, memory roots | Scratch folder | Rd, Rf |
 | `CODEX_HOME` | the guard: Codex memories | Scratch folder; one row unsets it | Rd, Rf |
@@ -583,7 +695,7 @@ each input its code reads, or the record says why not.
 | The user (root) | file permissions | `MakeUnopenable` is a self-link off Windows, which root cannot open either | r3's P102, P103 |
 | The working directory | every walk-up | `IntegrationTestBase` sets it to the project; a row that moves it stays inside the project | every row |
 | stdin and arguments | the hook payload | The case builds them, serialized | every row |
-| `DYDO_*` (`DYDO_WINDOW`) | not read by the guard, init or validate | `IntegrationTestBase` clears `DYDO_WINDOW`; the runner strips `DYDO_*` | none needed |
+| `DYDO_*` (`DYDO_WINDOW`) | not read by the guard, init or validate | `IntegrationTestBase` clears `DYDO_WINDOW` and restores it on dispose; the runner strips `DYDO_*`. A constructor that throws after clearing it, as under `umask 0111`, leaves it cleared (DYD-1784) | none needed |
 | `SHELL` | the dialect of a Codex shell call off Windows | Not controlled: no area row sends a Codex shell call. The runner sets `SHELL=dydo-test-no-shell` | none needed |
 | The Windows profile | `UserProfile` on Windows is the known folder, not `HOME` | Not controlled on Windows. The rows build `{H}` from the same call the guard makes, and `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are scratch, so no real profile file is read | the `guard-windows` job |
 | The system git config | git | Not controlled: it is machine-wide and root-owned, so no driver can plant it. `PushedRepository` sets the identity and signing it needs in the checkout | none |
@@ -657,3 +769,23 @@ with a TMPDIR outside any dydo project`, before anything is set or allocated.
   `{U}/MEMORY.md`. The old rewrite had moved the homes into the sibling tree that the guard's
   rewritten path names, which hid it. No fixture can avoid this while every fixture stays inside
   the temp folder. Passing H3 needs a product change, which is outside this ticket.
+
+The r6 fix added H4 and reran H1, H2 and Rb to Re, with the same method under
+`/var/tmp/dyd1734-r6-hostile/<env>` and `/var/tmp/dyd1734-r6/<run>.runsettings`, on the fix's
+working tree over `cbca18765`. The area is now 206 rows. Each run also listed the top-level entries
+of `/` that match `dydo-*`, before and after the run.
+
+| Run | The test host's environment | Area | Exit | Hostile folders after the run | `/dydo-*` before / after | Result |
+|---|---|---|---|---|---|---|
+| H4 | `TMPDIR` is a link to `/` | 206 fail at setup with `the temp folder resolves to the filesystem root /; run the tests with a TMPDIR that is a real folder` | 1 | unchanged | none / none | `run-1796275493555-22ef4e6c` |
+| H1 | as in r5 | 206 fail loudly, naming `…/h1/foreign-project/dydo.json` | 1 | unchanged; no `foreign-dydo` | none / none | `run-1796275509047-06f47627` |
+| H2 | as in r5 | 206 fail loudly, naming `…/h2/grandparent/parent/dydo.json`; no `UnauthorizedAccessException` | 1 | unchanged | none / none | `run-1796275522951-c0dcafe8` |
+| Rb | as in r4 | 206 passed, 0 skipped | 0 | unchanged | none / none | `run-1796275536414-abd76800` |
+| Rc | as in r4 | 206 passed, 0 skipped | 0 | unchanged | none / none | `run-1796275560598-92d52c45` |
+| Rd | as in r4 | 206 passed, 0 skipped | 0 | one file added, `xdg/Reqnroll/userid`; no hook marker | none / none | `run-1796275579090-9f661a95` |
+| Re | as in r4 | 206 passed, 0 skipped | 0 | unchanged | none / none | `run-1796275599780-c1e552f6` |
+
+- **No variable is ever set in H1, H2 or H4.** A refused temp folder throws in the case's
+  constructor argument, before any base constructor runs.
+- **H4 is a non-root run.** `/` was not writable, so an unchanged root listing alone proves
+  nothing. P117b shows what the check prevents.

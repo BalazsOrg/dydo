@@ -14,15 +14,14 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     protected const string ProtectedRefusal = "BLOCKED: Path is protected";
     protected const string OffLimitsRefusal = "BLOCKED: Path is off-limits";
 
-    // A field initializer runs before IntegrationTestBase's constructor, which allocates TestDir
-    // under the temp folder; this constructor's body runs after it and restores the temp folder,
-    // which a throw in that constructor restores too. A temp folder below a dydo.json throws here,
-    // before anything is set or allocated.
-    private readonly IDisposable _tempFolder = FixtureRoot.AsTempFolder();
     private readonly Dictionary<string, string?> _saved = [];
     private HostIsolation? _host;
 
-    protected GuardHookCaseBase() => _tempFolder.Dispose();
+    // IntegrationTestBase allocates TestDir in the root it is passed. A temp folder FixtureRoot
+    // refuses throws in this argument, before any base constructor runs: nothing is set or allocated.
+    protected GuardHookCaseBase() : base(FixtureRoot.Path)
+    {
+    }
 
     /// <summary>The case's scratch folder, outside the project; the homes below sit in it.</summary>
     protected string HostScratch => Host.Scratch;
@@ -43,7 +42,7 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         var foreign = FixtureRoot.ConfigsDeciding(TestDir).Union(FixtureRoot.ConfigsDeciding(Environment.CurrentDirectory)).ToList();
         Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
 
-        _host = new HostIsolation();
+        _host = new HostIsolation(FixtureRoot.Path);
         foreach (var (name, value) in _host.Variables)
         {
             _saved[name] = Environment.GetEnvironmentVariable(name);

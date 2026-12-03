@@ -2,9 +2,11 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// The fixtures every guard case stands on, proved where a runner cannot show them: the area's rows
-/// run under one temp folder, so a temp folder that would let a foreign dydo.json decide a row, a
-/// setup that throws, or a legal path character each needs its own layout. Each layout is built
-/// here, under a scratch folder of the clean root.
+/// run under one temp folder, so a temp folder that would let a foreign dydo.json decide a row, one
+/// that resolves to the filesystem root, a process temp folder that disagrees with the fixture root,
+/// or a legal path character each needs its own layout. Each layout is built here, under a scratch
+/// folder of the clean root. Recursive deletion removes a link, never its target, so the links to
+/// the root below cost nothing to clean up.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookFixtureTests : IDisposable
@@ -40,9 +42,27 @@ public sealed class GuardHookFixtureTests : IDisposable
         Assert.Contains(Refusal, refused.Message);
     }
 
+    // "" is the root itself; root-link points at it, and climb is a relative link with more ".."
+    // than the scratch folder has parents.
+    [Theory]
+    [Trait("Job", "trap: DYD-1783 a temp folder that resolved to the filesystem root got every fixture allocated at the root")]
+    [InlineData("the root itself", "")]
+    [InlineData("a link to the root", "root-link")]
+    [InlineData("a relative link climbing past the root", "climb")]
+    public void TempFolderAtTheFilesystemRoot_FailsSetupNamingIt(string layout, string temp)
+    {
+        var root = Path.GetPathRoot(_scratch)!;
+        Link("root-link", root);
+        Link("climb", Path.Combine(Enumerable.Repeat("..", _scratch.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Length + 1).ToArray()));
+
+        var refused = Assert.Throws<InvalidOperationException>(() => FixtureRoot.Resolve(temp == "" ? root : Scratch(temp)));
+
+        Assert.True(refused.Message.Contains($"the temp folder resolves to the filesystem root {root}; run the tests with a")
+            && refused.Message.EndsWith("that is a real folder"), $"{layout}: {refused.Message}");
+    }
+
     [Theory]
     [Trait("Job", "trap: DYD-1779 fixtures were allocated on the temp folder's own path while dydo walked its real one")]
-    [InlineData("no link", "clean/tmp")]
     [InlineData("a linked last folder", "link")]
     [InlineData("a linked middle folder", "middle/tmp")]
     [InlineData("a relative link to a relative link", "hop")]
@@ -60,32 +80,33 @@ public sealed class GuardHookFixtureTests : IDisposable
         Assert.True(FixtureRoot.Resolve(Scratch(temp)) == Scratch("clean/tmp"), layout);
     }
 
+    // The process temp folder is pointed at a decoy: a case that took its folders from it, not
+    // from the root its constructor passes, lands in the decoy.
     [Fact]
-    [Trait("Job", "trap: DYD-1779 a setup that threw left TMPDIR pointing at the fixture root")]
-    public void FailedSetup_LeavesTheProcessAsItWas()
+    [Trait("Job", "trap: DYD-1782 a case took its folders from the process temp folder, which an early restore had left pointing away from the fixture root")]
+    public async Task Case_AllocatesUnderTheFixtureRoot_AndLeavesTheTempFolderAlone()
     {
-        File.WriteAllText(Scratch("a-file"), "");
-        var before = ProcessState();
-
-        using (FixtureRoot.RedirectedTo(Scratch("a-file/temp")))
-            Assert.ThrowsAny<IOException>(() => new ProofCase());
-
-        Assert.Equal(before, ProcessState());
-        Assert.Equal("a-file", Path.GetFileName(Assert.Single(Directory.GetFileSystemEntries(_scratch))));
-    }
-
-    [Fact]
-    [Trait("Job", "trap: DYD-1779 a setup that threw left TMPDIR pointing at the fixture root")]
-    public void SucceededSetup_RestoresTheTempFolderBeforeTheCaseRuns()
-    {
-        var root = Folder("root");
-        var before = ProcessState()[0];
-
-        using (FixtureRoot.RedirectedTo(root))
+        var decoy = Folder("decoy");
+        var saved = Environment.GetEnvironmentVariable(TempVariable);
+        Environment.SetEnvironmentVariable(TempVariable, decoy);
+        try
         {
             using var proof = new ProofCase();
-            Assert.Equal(before, ProcessState()[0]);
-            Assert.Equal(root, Path.GetDirectoryName(proof.Project));
+            await proof.InitializeAsync();
+            try
+            {
+                Assert.Equal(FixtureRoot.Path, Path.GetDirectoryName(proof.Project));
+                Assert.Equal(FixtureRoot.Path, Path.GetDirectoryName(Path.GetFullPath(proof.Scratch)));
+                Assert.Equal(decoy, Environment.GetEnvironmentVariable(TempVariable));
+            }
+            finally
+            {
+                await proof.DisposeAsync();
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(TempVariable, saved);
         }
     }
 
@@ -95,24 +116,15 @@ public sealed class GuardHookFixtureTests : IDisposable
     {
         var root = Folder("back\\slash");
 
-        using (FixtureRoot.RedirectedTo(root))
-        {
-            var host = new HostIsolation();
-            Assert.StartsWith(root, Path.GetFullPath(host.Home));
-            Assert.True(Directory.Exists(host.Home), host.Home);
-            host.Dispose();
-        }
+        var host = new HostIsolation(root);
+        Assert.StartsWith(root, Path.GetFullPath(host.Home));
+        Assert.True(Directory.Exists(host.Home), host.Home);
+        host.Dispose();
 
         Assert.Empty(Directory.GetFileSystemEntries(root));
     }
 
-    /// <summary>The temp variable, the variables a case sets, and the working directory.</summary>
-    private static string?[] ProcessState() =>
-    [
-        Environment.GetEnvironmentVariable(OperatingSystem.IsWindows() ? "TMP" : "TMPDIR"),
-        .. new[] { "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "GH_REPO", "DYDO_WINDOW" }.Select(Environment.GetEnvironmentVariable),
-        Environment.CurrentDirectory,
-    ];
+    private static string TempVariable => OperatingSystem.IsWindows() ? "TMP" : "TMPDIR";
 
     private string Scratch(string relative) => Path.GetFullPath(Path.Combine(_scratch, relative));
 
@@ -123,5 +135,7 @@ public sealed class GuardHookFixtureTests : IDisposable
     private sealed class ProofCase : GuardHookCaseBase
     {
         public string Project => TestDir;
+
+        public string Scratch => HostScratch;
     }
 }

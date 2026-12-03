@@ -27,6 +27,15 @@ public abstract class GuardHookTestBase : IntegrationTestBase
     /// </summary>
     protected const string ClaudeBashLane = "Claude Bash";
 
+    protected GuardHookTestBase()
+    {
+    }
+
+    /// <summary>Allocates <c>TestDir</c> in <paramref name="parent"/> instead of the process temp folder.</summary>
+    protected GuardHookTestBase(string parent) : base(parent)
+    {
+    }
+
     protected static string ShellJson(string toolName, string command) =>
         JsonSerializer.Serialize(new Dictionary<string, object>
         {

@@ -15,8 +15,9 @@ public sealed class GuardHookProcessTests : IDisposable
 {
     private readonly string _projectDir;
     private readonly string _dllPath;
-    // A temp folder below a dydo.json fails here, loudly and before anything is allocated.
-    private readonly HostIsolation _host = new();
+    // A temp folder FixtureRoot refuses, below a dydo.json or at the filesystem root, fails here,
+    // loudly and before anything is allocated.
+    private readonly HostIsolation _host = new(FixtureRoot.Path);
 
     // xUnit disposes no instance whose constructor threw, so a failed setup cleans up after itself.
     public GuardHookProcessTests(EndToEndFixture fixture)

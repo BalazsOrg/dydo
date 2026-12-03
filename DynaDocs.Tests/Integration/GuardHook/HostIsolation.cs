@@ -5,15 +5,16 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 /// settings in CLAUDE_CONFIG_DIR (~/.claude when unset), matches paths against the user's home and
 /// CODEX_HOME, reads GH_REPO for the repository a PR call names, and runs git, which reads the
 /// user's git config (under HOME, or XDG_CONFIG_HOME) and every inherited GIT_* variable. A case
-/// gets a fresh scratch folder under <see cref="FixtureRoot"/> for each home, and the rest cleared,
-/// so no developer profile, runner environment or root's home decides a row.
+/// gets a fresh scratch folder for its homes, in the parent it is given (<see cref="FixtureRoot.Path"/>
+/// for every case), and the rest cleared, so no developer profile, runner environment or root's home
+/// decides a row.
 /// </summary>
 internal sealed class HostIsolation : IDisposable
 {
-    public HostIsolation()
+    public HostIsolation(string parent)
     {
         // A backslash is a separator only on Windows; off it, it is a legal character of the path.
-        var scratch = FixtureRoot.CreateFolder("dydo-host-");
+        var scratch = FixtureRoot.CreateFolder(parent, "dydo-host-");
         Scratch = OperatingSystem.IsWindows() ? scratch.Replace('\\', '/') : scratch;
         try
         {
