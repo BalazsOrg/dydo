@@ -21,10 +21,10 @@ internal static class CheckDocValidator
 
         var docsToValidate = reportScope == null
             ? allDocs
-            : allDocs.Where(d => PathContainment.Within(d.FilePath, reportScope)).ToList();
+            : allDocs.Where(d => PathContainment.ScopeWithin(d.FilePath, reportScope)).ToList();
         var foldersToValidate = reportScope == null
             ? allFolders
-            : allFolders.Where(f => PathContainment.Within(f, reportScope)).ToList();
+            : allFolders.Where(f => PathContainment.ScopeWithin(f, reportScope)).ToList();
 
         var rules = CreateRules(linkResolver, typesService);
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };

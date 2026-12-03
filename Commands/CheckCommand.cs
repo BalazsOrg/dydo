@@ -84,7 +84,7 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef)
     {
-        var basePath = DocsFolder.Find(projectRoot) is { } docsRoot ? PathContainment.OnDisk(docsRoot) : null;
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -94,9 +94,9 @@ public static class CheckCommand
         }
         if (basePath != null && reportScope != null)
         {
-            if (PathContainment.Within(basePath, reportScope))
+            if (PathContainment.ScopeWithin(basePath, reportScope))
                 reportScope = null;
-            else if (!PathContainment.Within(reportScope, basePath))
+            else if (!PathContainment.ScopeWithin(reportScope, basePath))
             {
                 ConsoleOutput.WriteError($"Path is outside the docs tree: {path}");
                 return new DocsOutcome(true, false, false);
@@ -132,7 +132,7 @@ public static class CheckCommand
         if (string.IsNullOrEmpty(path))
             return null;
         if (File.Exists(path) || Directory.Exists(path))
-            return PathContainment.OnDisk(path);
+            return Path.GetFullPath(path);
         return null;
     }
 }

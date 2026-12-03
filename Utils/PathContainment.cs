@@ -1,10 +1,18 @@
 namespace DynaDocs.Utils;
 
 /// <summary>
-/// Whether one filesystem path is, or lies inside, another. Paths compare case-insensitively
-/// on Windows and case-sensitively elsewhere, so on Linux <c>docs/guides</c> and
-/// <c>docs/Guides</c> are two places. A path a user typed goes through <see cref="OnDisk"/>
-/// first, so on a case-folding volume (macOS by default) its spelling matches the stored one.
+/// Whether one filesystem path is, or lies inside, another.
+/// <para>
+/// <see cref="Same"/> and <see cref="Within"/> compare by the platform default,
+/// <see cref="Comparison"/>: ignore case on Windows, exact elsewhere. Safe-delete uses them.
+/// </para>
+/// <para>
+/// <see cref="ScopeSame"/> and <see cref="ScopeWithin"/> are how check and fix select docs for a
+/// path the user named: paths match ignoring case (<see cref="string.ToLowerInvariant()"/>), so
+/// an alternate spelling on a case-folding volume still names its folder, except that two names
+/// one directory lists side by side are two places (<c>docs/guides</c> and <c>docs/Guides</c> on
+/// Linux). Where the directory cannot be listed, the names match.
+/// </para>
 /// </summary>
 internal static class PathContainment
 {
@@ -22,33 +30,56 @@ internal static class PathContainment
         return Same(path, root) || Path.GetFullPath(path).StartsWith(parent, Comparison);
     }
 
-    /// <summary>
-    /// The full path, each segment spelled as its directory lists it. A segment that exists
-    /// exactly is kept; otherwise the listed name that differs only in case replaces it, which
-    /// happens only where the volume folds case. Segments that cannot be listed stay as given.
-    /// </summary>
-    internal static string OnDisk(string path)
+    internal static bool ScopeSame(string a, string b)
     {
-        var full = Path.GetFullPath(path);
-        var resolved = Path.GetPathRoot(full)!;
-        foreach (var segment in full[resolved.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-            resolved = Path.Combine(resolved, StoredName(resolved, segment));
-        return resolved;
+        var x = Segments(a);
+        var y = Segments(b);
+        return x.Count == y.Count && MatchingPrefix(x, y);
     }
 
-    private static string StoredName(string directory, string segment)
+    internal static bool ScopeWithin(string path, string scope)
     {
+        var x = Segments(path);
+        var y = Segments(scope);
+        return y.Count <= x.Count && MatchingPrefix(x, y);
+    }
+
+    // Each of scope's segments matches path's: equal ignoring case, and not two names their
+    // shared parent lists side by side.
+    private static bool MatchingPrefix(List<string> path, List<string> scope)
+    {
+        var parent = "";
+        for (var i = 0; i < scope.Count; i++)
+        {
+            var (a, b) = (path[i], scope[i]);
+            if (a != b && (a.ToLowerInvariant() != b.ToLowerInvariant() || ListsBoth(parent, a, b)))
+                return false;
+            parent = i == 0 ? a : Path.Combine(parent, a);
+        }
+        return true;
+    }
+
+    private static bool ListsBoth(string directory, string a, string b)
+    {
+        if (directory.Length == 0) return false;
         try
         {
-            var names = Directory.EnumerateFileSystemEntries(directory).Select(entry => Path.GetFileName(entry)).ToList();
-            return names.Find(name => name == segment)
-                ?? names.Find(name => string.Equals(name, segment, StringComparison.OrdinalIgnoreCase))
-                ?? segment;
+            var names = Directory.EnumerateFileSystemEntries(directory).Select(entry => Path.GetFileName(entry)).ToHashSet(StringComparer.Ordinal);
+            return names.Contains(a) && names.Contains(b);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return segment;
+            return false;
         }
+    }
+
+    private static List<string> Segments(string path)
+    {
+        var full = Full(path);
+        var root = Path.GetPathRoot(full)!;
+        var segments = new List<string> { root };
+        segments.AddRange(full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries));
+        return segments;
     }
 
     private static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
