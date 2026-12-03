@@ -21,10 +21,10 @@ internal static class CheckDocValidator
 
         var docsToValidate = reportScope == null
             ? allDocs
-            : allDocs.Where(d => IsUnderScope(d.FilePath, reportScope)).ToList();
+            : allDocs.Where(d => PathContainment.Within(d.FilePath, reportScope)).ToList();
         var foldersToValidate = reportScope == null
             ? allFolders
-            : allFolders.Where(f => IsUnderScope(f, reportScope)).ToList();
+            : allFolders.Where(f => PathContainment.Within(f, reportScope)).ToList();
 
         var rules = CreateRules(linkResolver, typesService);
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };
@@ -50,15 +50,6 @@ internal static class CheckDocValidator
         }
 
         return result;
-    }
-
-    internal static bool IsUnderScope(string fullPath, string scopePath)
-    {
-        var normPath = PathUtils.NormalizeForKey(fullPath);
-        var normScope = PathUtils.NormalizeForKey(scopePath).TrimEnd('/');
-        if (normScope.Length == 0)
-            return true;
-        return normPath == normScope || normPath.StartsWith(normScope + "/", StringComparison.Ordinal);
     }
 
     private static List<IRule> CreateRules(

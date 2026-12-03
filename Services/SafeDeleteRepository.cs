@@ -1,6 +1,7 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
+using DynaDocs.Utils;
 
 internal sealed class SafeDeleteRepository
 {
@@ -66,14 +67,14 @@ internal sealed class SafeDeleteRepository
         EligibleBranch(branch, tree);
         if (tree == null) return;
         if (tree.IsMain) throw new InvalidDataException("Main worktree is protected");
-        if (SafeDeletePaths.Within(Directory, tree.Path)) throw new InvalidDataException("Current worktree is protected");
+        if (PathContainment.Within(Directory, tree.Path)) throw new InvalidDataException("Current worktree is protected");
         if (tree.Locked) throw new InvalidDataException("Locked worktree is protected");
         if (!System.IO.Directory.Exists(tree.Path)) throw new InvalidDataException("Missing/prunable worktree is not a complete snapshot");
         SafeDeletePaths.NoLinks(tree.Path);
         var actualCommon = SafeDeleteGit.Require(tree.Path, "rev-parse", "--path-format=absolute", "--git-common-dir");
         var actualTop = SafeDeleteGit.Require(tree.Path, "rev-parse", "--show-toplevel");
         SafeDeletePaths.NoLinks(Path.Combine(tree.Path, ".git"));
-        if (!SafeDeletePaths.Same(actualCommon, Common) || !SafeDeletePaths.Same(actualTop, tree.Path))
+        if (!PathContainment.Same(actualCommon, Common) || !PathContainment.Same(actualTop, tree.Path))
             throw new InvalidDataException("Registered worktree administrative identity differs");
         var t3 = dependencies.T3.Refusal(tree.Path);
         if (t3 != null) throw new InvalidDataException(t3);
@@ -104,9 +105,9 @@ internal sealed class SafeDeleteRepository
         if (SafeDeleteGit.Read(Directory, "symbolic-ref", "-q", "refs/heads/" + branch).Ok)
             throw new InvalidDataException("Symbolic local branch refs are unsupported");
         if (mainBranch == null && configuredBranch == null) throw new InvalidDataException("Authoritative local default is unavailable");
-        if (string.Equals(branch, mainBranch, SafeDeletePaths.Comparison) || string.Equals(branch, configuredBranch, SafeDeletePaths.Comparison))
+        if (string.Equals(branch, mainBranch, PathContainment.Comparison) || string.Equals(branch, configuredBranch, PathContainment.Comparison))
             throw new InvalidDataException("Local default branch is protected");
-        if (Trees.Any(t => string.Equals(t.Branch, branch, SafeDeletePaths.Comparison) && (tree == null || !SafeDeletePaths.Same(t.Path, tree.Path))))
+        if (Trees.Any(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))))
             throw new InvalidDataException("Branch is checked out elsewhere");
     }
 
@@ -114,7 +115,7 @@ internal sealed class SafeDeleteRepository
     {
         var name = "refs/heads/" + branch;
         var matches = SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname)", "refs/heads")
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(value => value.Equals(name, SafeDeletePaths.Comparison)).ToArray();
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(value => value.Equals(name, PathContainment.Comparison)).ToArray();
         if (matches.Length > 1 || (matches.Length == 1 && matches[0] != name)
             || (matches.Length == 0 && SafeDeleteGit.Ref(Directory, name) != null))
             throw new InvalidDataException("Ambiguous local branch spelling; use the exact canonical ref name");

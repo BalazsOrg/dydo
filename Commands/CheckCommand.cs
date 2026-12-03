@@ -94,9 +94,9 @@ public static class CheckCommand
         }
         if (basePath != null && reportScope != null)
         {
-            if (CheckDocValidator.IsUnderScope(basePath, reportScope))
+            if (PathContainment.Within(basePath, reportScope))
                 reportScope = null;
-            else if (!CheckDocValidator.IsUnderScope(reportScope, basePath))
+            else if (!PathContainment.Within(reportScope, basePath))
             {
                 ConsoleOutput.WriteError($"Path is outside the docs tree: {path}");
                 return new DocsOutcome(true, false, false);

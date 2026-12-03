@@ -1,6 +1,7 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
+using DynaDocs.Utils;
 using System.Runtime.InteropServices;
 
 internal static class SafeDeleteFiles
@@ -126,8 +127,8 @@ internal static class SafeDeleteFiles
 
     private static bool SkipGit(FileSystemInfo entry, string directory, string root)
     {
-        if (!entry.Name.Equals(".git", SafeDeletePaths.Comparison)) return false;
-        if (SafeDeletePaths.Same(directory, root)) return true;
+        if (!entry.Name.Equals(".git", PathContainment.Comparison)) return false;
+        if (PathContainment.Same(directory, root)) return true;
         throw new InvalidDataException($"Initialized nested repository is unsupported: {entry.FullName}");
     }
 
@@ -168,7 +169,7 @@ internal static class SafeDeleteFiles
         foreach (var file in files)
         {
             SafeDeletePaths.Child(root, file.Path);
-            if (!paths.Add(file.Path) || file.Path.Split('/').Any(part => part.Equals(".git", SafeDeletePaths.Comparison))
+            if (!paths.Add(file.Path) || file.Path.Split('/').Any(part => part.Equals(".git", PathContainment.Comparison))
                 || file.Kind is not ("file" or "directory" or "link") || file.Length < 0)
                 throw new InvalidDataException("Invalid archive file metadata");
             if (file.Kind == "link" && (file.LinkTarget == null || OperatingSystem.IsWindows()))
