@@ -112,6 +112,36 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
     - **Prefer one fixture for every platform.** A platform skip in a class a CI job selects is a
       failure: `guard-windows` fails on any outcome other than `Passed`. Where no portable fixture
       exists, choose the fixture per platform, so the row still runs and passes everywhere.
+12. **Allocate every fixture where nothing above it decides a row.** r4's lesson (DYD-1774). The
+    r3 fix swapped the homes, but a folder above the temp folder still changed outcomes:
+    - **An ancestor `dydo.json`.** dydo finds its config by walking up from the working directory,
+      with no ceiling. With `{"structure":{"root":"foreign-dydo"}}` in `TMPDIR`, 93 of 193 rows
+      failed: `dydo init` refused the project (exit 2), the three spawned cases included. The daily
+      validation also wrote `foreign-dydo/_system/.local/last-validation` above the fixture.
+    - **An ancestor git checkout.** With `TMPDIR` inside a checkout, both inline PR-body rows met
+      the PR-ready check of that checkout.
+    - **A legal path character.** A `TMPDIR` holding `"` made the interpolated settings fixtures
+      invalid JSON.
+
+    So:
+    - **Allocate under a clean root.** `FixtureRoot` is the temp folder, or, when a `dydo.json` sits
+      in it or above it, the folder just above the highest one. Every in-process project, scratch
+      home and spawned project is created there. This needs no product change: the walk-up stops at
+      the nearest `dydo.json`, so a project with none above it finds only its own, and a case run
+      outside any project finds none.
+    - **Fail at setup, never in a row.** `GuardHookCaseBase.InitializeAsync` asserts that no
+      `dydo.json` sits at or above the case's project. The shared `InitProjectAsync` asserts that
+      init succeeded. The spawned constructor asserts its init too, and cleans up when it fails.
+    - **Give every row whose answer git decides its own checkout.** All four PR-body rows run in a pushed
+      checkout inside the project, which git finds first. That also bounds the PR-ready check's
+      isolated git call, which strips every `GIT_*` variable and so would ignore a
+      `GIT_CEILING_DIRECTORIES`. The only other row whose command can reach git is the spawned
+      DYD-675 row. Its `git push --force origin main` names `main`, which the merge-route check
+      matches as a default branch whatever git answers, so no checkout above it can change the row.
+    - **Serialize every fixture file.** A settings file is built with `JsonObject`, never by
+      interpolating a path into JSON text.
+    - **Prove it with a hostile-environment driver.** It runs the area under each hostile
+      environment and diffs a listing of the hostile folders; see the checklist below.
 
 ## Out of area, and where each cut goes
 
@@ -164,6 +194,11 @@ unreadable-settings methods into one "cannot be opened" row each. The area went 
 193, none skipped on any platform. It also added `HostIsolation`, the scratch homes every case
 gets. The full suite on the fix's tree: 4499 passed, 37 skipped (none in this area), 0 failed,
 4 m 8 s test duration, exit 0.
+
+The r4 fix closed DYD-1774's two blockers, its should and its nit in fixtures. It added no row
+and removed none: the area stays 50 methods and 193 rows. It added `FixtureRoot`, the clean root
+every fixture is allocated under (method step 12). The full suite on the fix's tree: 4499 passed,
+37 skipped (none in this area), 0 failed, 3 m 51 s test duration, exit 0.
 
 ## Red-check record
 
@@ -281,6 +316,10 @@ empty stdout.
 | P103-DYD1770-memory-settings-read-io-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 | P104-DYD1770-validation-io-uncaught-no-file-locking | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 6 s | Assert.StartsWith() Failure: String start does not match |
 | P105-DYD1770-memory-settings-read-io-uncaught-no-file-locking | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P106-DYD1775-fixture-root-ignores-ancestor-config | the area, under Ra | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:   193, Passed:     0, Skipped:     0, Total:   193, Duration: 150 ms | A dydo.json above the case's project would decide it: /var/tmp/dyd1734-r4-hostile/a/tmp/dydo.json |
+| P107-DYD1775-setup-skips-ancestor-check | the area, under Ra | `GuardHook/FixtureRoot.cs`, `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:   191, Passed:     2, Skipped:     0, Total:   193, Duration: 558 ms | Expected success but got exit code 2. |
+| P108-DYD1776-inline-body-rows-without-checkout | the area, under Rb | `GuardHook/GuardHookNudgeTests.cs` | Failed!  - Failed:     2, Passed:   191, Skipped:     0, Total:   193, Duration: 7 s | Assert.StartsWith() Failure: String start does not match |
+| P109-DYD1777-settings-interpolated | the area, under Rc | `GuardHook/GuardHookPathTierTests.cs` | Failed!  - Failed:     3, Passed:   190, Skipped:     0, Total:   193, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 
 P47-P64 are the r1 fix's plants, one per blocker or should of DYD-1751 (B1 has two, B2 and B4
 three and two), run by a second driver on the fix's working tree over `dcc9e4b39` in one capped,
@@ -380,12 +419,100 @@ paths.
   P65-P73, P90-P92, P93, P94, P97 and P98. P97 and P98 now redden their parse row and the "cannot
   be opened" row.
 
-What the sweep left open, since closing it needs product code:
-- `ConfigService` finds `dydo.json` by walking up with no ceiling. The DYD-39 row "no dydo.json"
-  therefore looks above its scratch root, at the temp folder and `/`. Neither holds a `dydo.json`
-  on this host. The row's assertions read only its own folders, so a stray file there would change
-  where the guard writes, not the row's result.
-- The PR-ready check runs one git call with every `GIT_*` variable stripped, so
-  `GIT_CEILING_DIRECTORIES` cannot bound it. The scratch `HOME` still keeps the user's git config
-  out of that call.
-- `SHELL` decides the dialect of a Codex shell call off Windows. No area row sends one.
+The r3 record listed three residuals here and said closing them needed product code. That was
+wrong for the first two. The walk-up for `dydo.json` has no ceiling, but it stops at the nearest
+file, so allocating every fixture where no `dydo.json` sits above it closes the gap from the test
+side (method step 12). The PR-ready check's git call strips `GIT_*`, so `GIT_CEILING_DIRECTORIES`
+cannot bound it, but a checkout inside the project can, since git finds it first. The r4 fix does
+both. The third, `SHELL`, is in the checklist below.
+
+P106-P109 are the r4 fix's plants, for DYD-1775 to DYD-1777, the Bugs and should DYD-1774 filed.
+Each ran against the whole area under the hostile environment that exposes its bug, through the
+driver described under the checklist. Each run ended on failed tests, and none failed to build.
+Every plant was restored by its bytes, and `git status` afterwards showed only the owned paths.
+
+These plants break the fixture, not the product, because each bug is the fixture's. Each plant
+puts back the fixture's old behaviour, and its environment is the one that exposed the bug.
+- **DYD-1775, the ancestor `dydo.json`.** P106 makes `FixtureRoot` ignore a `dydo.json` above the
+  temp folder, so every fixture lands under Ra's foreign config. All 193 rows went red at setup and
+  none in a row's answer. The 190 in-process rows failed the setup check, which names the foreign
+  file. The 3 spawned cases failed their init assertion with `dydo init exited 2`. The hostile
+  folder was unchanged after the run, and P106 had put the fixtures inside it, so every failed
+  setup cleaned up after itself: the spawned constructors, `HostIsolation`, and the in-process
+  projects. P107 also drops the setup check. 191 rows went red at the init assertion ("DynaDocs
+  already initialized. Config found at: …/a/tmp/dydo.json"). The 2 rows that pass are the DYD-39
+  rows that never run init, "no dydo.json" and "malformed dydo.json". The first walked up to the
+  foreign config and wrote `foreign-dydo/_system/.local/last-validation` into the hostile folder,
+  still green: r4's reproduction, which the setup check exists to stop.
+- **DYD-1776, the ancestor checkout.** P108 puts back the old fixture, in which only the
+  body-file rows got a checkout. Under Rb it reddened exactly the two inline-body rows: the deny row
+  met "BLOCKED: This PR would not match the branch in your tree", and the allow row was refused.
+- **DYD-1777, the interpolated settings.** P109 puts back the interpolated JSON. Under Rc it
+  reddened exactly the `{A}`, `{P}` and `{U}` rows of `HostMemoryWrite_IsRefusedOnlyInAMemoryFolder`.
+  Their settings no longer parsed, so the write was allowed.
+- **The cleanup nit.** It changes no assertion. P106's unchanged listing proves the spawned
+  constructor's and `HostIsolation`'s cleanup. `MakeUnopenable` now releases its Windows handle when
+  a self-check throws. That branch runs only on Windows, and no plant can make its checks throw
+  while the fixture works.
+
+### The hermeticity checklist
+
+Every environment input that the guard, `dydo init` or the daily validation reads, and how the
+fixture controls it. The factory copies this list for the next areas: an area's fixtures control
+each input its code reads, or the record says why not.
+
+| Input | Read by | Fixture control | Proved by |
+|---|---|---|---|
+| A `dydo.json` at or above the project | init (refuses), the guard's config, the daily validation (its root) | `FixtureRoot`; setup asserts none is above the project and that init succeeded | Ra, Rf, P106, P107 |
+| A `.git` at or above the project | git, in the PR-ready check and the body-file read | Every PR-body row runs in its own pushed checkout; the spawned DYD-675 push names `main`, a default branch whatever git answers | Rb, Rf, P108 |
+| `TMPDIR` (`TMP` on Windows) | the fixtures' own allocation; not the guard | `FixtureRoot`; every fixture file is serialized | Rc, P109 |
+| `HOME` (the user's home off Windows) | the guard's `~/.claude*` and `~/.codex` folders; git's `~/.gitconfig` | Scratch `HOME` (`HostIsolation`) | Rd, Rf, r3's H2 |
+| `CLAUDE_CONFIG_DIR` | the guard: user settings and their `autoMemoryDirectory`, memory roots | Scratch folder | Rd, Rf |
+| `CODEX_HOME` | the guard: Codex memories | Scratch folder; one row unsets it | Rd, Rf |
+| `XDG_CONFIG_HOME` | git's config | Cleared | Rd, Rf |
+| `GH_REPO` | the guard: the repository a PR call names | Cleared | Rd, Rf |
+| Every `GIT_*` (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_CONFIG_*`) | git | Cleared; the PR-ready check's isolated call also strips them | Rd, Rf |
+| `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` | .NET file locks | `MakeUnopenable` holds no POSIX lock | Re, P104, P105 |
+| The user (root) | file permissions | `MakeUnopenable` is a self-link off Windows, which root cannot open either | r3's P102, P103 |
+| The working directory | every walk-up | `IntegrationTestBase` sets it to the project; a row that moves it stays inside the project | every row |
+| stdin and arguments | the hook payload | The case builds them, serialized | every row |
+| `DYDO_*` (`DYDO_WINDOW`) | not read by the guard, init or validate | `IntegrationTestBase` clears `DYDO_WINDOW`; the runner strips `DYDO_*` | none needed |
+| `SHELL` | the dialect of a Codex shell call off Windows | Not controlled: no area row sends a Codex shell call. The runner sets `SHELL=dydo-test-no-shell` | none needed |
+| The Windows profile | `UserProfile` on Windows is the known folder, not `HOME` | Not controlled on Windows. The rows build `{H}` from the same call the guard makes, and `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are scratch, so no real profile file is read | the `guard-windows` job |
+| The system git config | git | Not controlled: it is machine-wide and root-owned, so no driver can plant it. `PushedRepository` sets the identity and signing it needs in the checkout | none |
+| `PATH` | which `git` and `dotnet` run | The runner's | none |
+| The clock | the daily validation's 24-hour throttle | A fresh project has no stamp; a case's two calls are seconds apart | every daily-validation row |
+
+The driver (kept out of the repo) builds each hostile folder fresh under
+`/var/tmp/dyd1734-r4-hostile/<env>`, lists it, runs the whole area under the gate lock and the 8G
+cap, lists it again and diffs the two listings. The hostile values reach the test host, and the
+processes it spawns, through a `.runsettings` file's `EnvironmentVariables`. The runner and its
+build get a clean `TMPDIR` of their own, so the build is not under test and writes nothing into
+the hostile folders. Two runner limits made that necessary, and neither is a fixture's:
+- A whole-runner `TMPDIR` holding a `"` stops the build before any test runs: csc fails with
+  `CS2011: Error opening response file '…/c/weird'`.
+- SDK 11's `dotnet test -e NAME=VALUE` reaches the build too, with the same error.
+
+Each run's command is the area gate with `--settings <the run's .runsettings>` appended:
+`/var/tmp/dydo-gate-lock.sh systemd-run --user --scope --slice=app-t3code-agents.slice -p
+MemoryMax=8G -p MemorySwapMax=0 -p OOMPolicy=continue timeout 3600 python3.14
+DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter
+"FullyQualifiedName~DynaDocs.Tests.Integration.GuardHook|FullyQualifiedName~GuardHookProcessTests"
+--settings /tmp/dyd1734-r4/<run>.runsettings`. They ran on the fix's working tree over `e6f88b625`.
+The result paths are under `DynaDocs.Tests/coverage/results/` in the writer's checkout.
+
+| Run | The test host's environment | Area | Exit | Hostile folders after the run | Result |
+|---|---|---|---|---|---|
+| Ra | `TMPDIR` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 193 passed, 0 skipped | 0 | unchanged; no `foreign-dydo` | `run-1796271263177-c4be70f8` |
+| Rb | `TMPDIR` is a git checkout, after `git init` and one commit | 193 passed, 0 skipped | 0 | unchanged | `run-1796271286826-6f33b68b` |
+| Rc | `TMPDIR` is `…/c/we"ird dir é` | 193 passed, 0 skipped | 0 | unchanged | `run-1796271309768-a48d95a1` |
+| Rd | `HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` hostile, their settings naming the temp root as `autoMemoryDirectory`; `XDG_CONFIG_HOME` hostile; `GH_REPO=hostile-owner/elsewhere`; `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout; a hostile `~/.gitconfig` (`init.defaultBranch=hostile-trunk`, `commit.gpgsign=true`, a `core.hooksPath` whose hooks fail and leave a marker) | 193 passed, 0 skipped | 0 | one file added, `xdg/Reqnroll/userid`; no hook marker | `run-1796271328870-002dba99` |
+| Re | `DOTNET_SYSTEM_IO_DISABLEFILELOCKING=1` | 193 passed, 0 skipped | 0 | unchanged | `run-1796271352568-62312358` |
+| Rf | Ra, Rb and Rd together: `TMPDIR` holds the foreign `dydo.json` and is a git checkout; the settings name the fixture root | 193 passed, 0 skipped | 0 | one file added, `xdg/Reqnroll/userid`; no hook marker | `run-1796271382317-ba3d8e36` |
+
+The `userid` file is Reqnroll's telemetry id (`UserUniqueIdStore` in `Reqnroll.dll`). Reqnroll
+writes it to the ApplicationData folder, which is `XDG_CONFIG_HOME` on Linux, when the test
+assembly loads, before any case runs. It is the test framework's write, not a fixture's or the
+guard's. An earlier pass set the hostile `TMPDIR` on the whole runner instead, as r4's reviewer
+did. Ra and Rb passed that way too, 193 of 193, and the only writes in the hostile folders were the
+build's `NuGetScratch` and temp files.

@@ -7,7 +7,8 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// <summary>
 /// The guard hook through the built CLI, the way a host spawns it: <c>dotnet dydo.dll guard</c> with
 /// the payload on stdin. Program.cs is the one entry the in-process guard cases bypass. The process
-/// gets scratch homes, as the in-process cases do (<see cref="HostIsolation"/>).
+/// gets scratch homes, as the in-process cases do (<see cref="HostIsolation"/>), and its project
+/// sits under the same <see cref="FixtureRoot"/>.
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class GuardHookProcessTests : IDisposable
@@ -16,17 +17,26 @@ public sealed class GuardHookProcessTests : IDisposable
     private readonly string _dllPath;
     private readonly HostIsolation _host = new();
 
+    // xUnit disposes no instance whose constructor threw, so a failed setup cleans up after itself.
     public GuardHookProcessTests(EndToEndFixture fixture)
     {
         _dllPath = fixture.DllPath;
-        _projectDir = Path.Combine(Path.GetTempPath(), "dydo-e2e-guard-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(_projectDir);
-        Assert.Equal(0, Run("", "init", "none").ExitCode);
+        try
+        {
+            _projectDir = FixtureRoot.CreateFolder("dydo-e2e-guard-");
+            var init = Run("", "init", "none");
+            Assert.True(init.ExitCode == 0, $"dydo init exited {init.ExitCode}\n{init.Stdout}\n{init.Stderr}");
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
     {
-        try { Directory.Delete(_projectDir, true); }
+        try { if (_projectDir != null) Directory.Delete(_projectDir, true); }
         catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
         _host.Dispose();
         GC.SuppressFinalize(this);

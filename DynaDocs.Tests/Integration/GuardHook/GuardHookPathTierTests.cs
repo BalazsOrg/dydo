@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using System.Text.Json.Nodes;
+
 /// <summary>
 /// The two path tiers of dydo/files-off-limits.md, the code whose file operations the guard cannot
 /// see, and the host memory folders (dydo/understand/guard-system-paths.md, DR 045 §10, DR 055).
@@ -237,10 +239,10 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         string tool, string target, string? cwd, bool refused, string? agentId = null)
     {
         await InitProjectAsync("none");
-        WriteFile(".claude/settings.json", $$"""{ "autoMemoryDirectory": "{{Expand("{P}")}}" }""");
-        WriteFile(".claude/settings.local.json", $$"""{ "autoMemoryDirectory": "{{Expand("{A}")}}" }""");
+        WriteFile(".claude/settings.json", MemorySettings("{P}"));
+        WriteFile(".claude/settings.local.json", MemorySettings("{A}"));
         Directory.CreateDirectory(ClaudeConfigDir);
-        File.WriteAllText(Expand("{C}/settings.json"), $$"""{ "autoMemoryDirectory": "{{Expand("{U}")}}" }""");
+        File.WriteAllText(Expand("{C}/settings.json"), MemorySettings("{U}"));
         var path = Expand(target);
         var patchCwd = cwd == null ? TestDir : Expand(cwd);
         var payload = tool switch
@@ -320,4 +322,8 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         .Replace("{P}", $"{HostScratch}/project-memory")
         .Replace("{C}", ClaudeConfigDir)
         .Replace("{X}", CodexHome);
+
+    // Serialized, not interpolated: a temp folder may hold any character a path can, a quote too.
+    private string MemorySettings(string folder) =>
+        new JsonObject { ["autoMemoryDirectory"] = Expand(folder) }.ToJsonString();
 }

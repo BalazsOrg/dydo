@@ -155,8 +155,9 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     private const string ReviewedBody = "DYD-1\n\n## Independent review\n\nPASS - rubric/type: code\n";
     private const string PlainBody = "DYD-1\n\n## Summary\n";
 
-    // A body file is read only inside the call directory's git tree, so those rows run in a clean,
-    // pushed checkout the PR-ready check passes.
+    // Every row runs in its own clean, pushed checkout, which the PR-ready check passes and which a
+    // body file must sit in to be read. Git finds that checkout first, so no tree above the project
+    // decides a row.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md the review-block nudge warns a gh pr create whose body, inline or read from --body-file, has no Independent review (DR 045 §3)")]
     [InlineData("gh pr create --title t --body 'Summary only'", null, "deny")]
@@ -166,12 +167,9 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     public async Task ReviewBlock_WarnsAPullRequestWithoutAnIndependentReview(string command, string? bodyFile, string decision)
     {
         await InitProjectAsync("none");
-        if (bodyFile != null)
-        {
-            File.AppendAllText(Path.Combine(TestDir, ".gitignore"), "\n/origin.git/\n");
-            PushedRepository.Create(TestDir, Path.Combine(TestDir, "origin.git"));
-            WriteFile("dydo/agents/body.md", bodyFile);
-        }
+        File.AppendAllText(Path.Combine(TestDir, ".gitignore"), "\n/origin.git/\n");
+        PushedRepository.Create(TestDir, Path.Combine(TestDir, "origin.git"));
+        if (bodyFile != null) WriteFile("dydo/agents/body.md", bodyFile);
 
         var result = await GuardWithStdinAsync(Bash(command));
 

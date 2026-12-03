@@ -6,26 +6,41 @@ using System.Text.Json.Nodes;
 /// <summary>
 /// The guard hook as a host meets it: a PreToolUse payload on stdin, the answer read from the exit
 /// code, stdout and stderr (dydo/understand/guard-system-hook.md). Each case starts from a fresh
-/// <c>dydo init</c> project in its own temp directory, with the machine's homes swapped for scratch
-/// ones (<see cref="HostIsolation"/>).
+/// <c>dydo init</c> project in its own directory under <see cref="FixtureRoot"/>, with the machine's
+/// homes swapped for scratch ones (<see cref="HostIsolation"/>).
 /// </summary>
 public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 {
     protected const string ProtectedRefusal = "BLOCKED: Path is protected";
     protected const string OffLimitsRefusal = "BLOCKED: Path is off-limits";
 
-    private readonly HostIsolation _host = new();
+    // A field initializer runs before IntegrationTestBase's constructor, which allocates TestDir
+    // under the temp folder; this constructor's body runs after it and restores the temp folder.
+    private readonly IDisposable _tempFolder = FixtureRoot.AsTempFolder();
     private readonly Dictionary<string, string?> _saved = [];
+    private HostIsolation? _host;
+
+    protected GuardHookCaseBase() => _tempFolder.Dispose();
 
     /// <summary>The case's scratch folder, outside the project; the homes below sit in it.</summary>
-    protected string HostScratch => _host.Scratch;
+    protected string HostScratch => Host.Scratch;
 
-    protected string ClaudeConfigDir => _host.ClaudeConfigDir;
+    protected string ClaudeConfigDir => Host.ClaudeConfigDir;
 
-    protected string CodexHome => _host.CodexHome;
+    protected string CodexHome => Host.CodexHome;
 
+    private HostIsolation Host => _host ?? throw new InvalidOperationException("The case has not started.");
+
+    /// <summary>
+    /// Checks that no dydo.json sits at or above the project, where init and every walk-up would
+    /// find it, then swaps the homes. A polluted machine fails here, before any row's answer.
+    /// </summary>
     public Task InitializeAsync()
     {
+        var foreign = FixtureRoot.ConfigsAtOrAbove(TestDir).ToList();
+        Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
+
+        _host = new HostIsolation();
         foreach (var (name, value) in _host.Variables)
         {
             _saved[name] = Environment.GetEnvironmentVariable(name);
@@ -38,8 +53,16 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     {
         foreach (var (name, value) in _saved)
             Environment.SetEnvironmentVariable(name, value);
-        _host.Dispose();
+        _host?.Dispose();
         return Task.CompletedTask;
+    }
+
+    /// <summary><c>dydo init</c> in the case's project. An init that fails stops the case at setup.</summary>
+    protected new async Task<CommandResult> InitProjectAsync(string integration = "none")
+    {
+        var result = await base.InitProjectAsync(integration);
+        result.AssertSuccess();
+        return result;
     }
 
     /// <summary>
@@ -48,6 +71,7 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     /// handle with no sharing holds it, until the result is disposed. Neither a POSIX mode, which root
     /// reads through, nor a POSIX lock, which DOTNET_SYSTEM_IO_DISABLEFILELOCKING turns off, decides
     /// it. The fixture checks itself: the file exists, as a reader checks first, and reading it throws.
+    /// A failed check releases the handle before it fails the case.
     /// </summary>
     protected static FileStream? MakeUnopenable(string path)
     {
@@ -63,9 +87,17 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
             File.CreateSymbolicLink(path, Path.GetFileName(path));
         }
 
-        Assert.True(File.Exists(path), $"{path} should exist");
-        Assert.ThrowsAny<IOException>(() => File.ReadAllBytes(path));
-        return holder;
+        try
+        {
+            Assert.True(File.Exists(path), $"{path} should exist");
+            Assert.ThrowsAny<IOException>(() => File.ReadAllBytes(path));
+            return holder;
+        }
+        catch
+        {
+            holder?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>A hook payload as Claude Code or Codex sends it. A Codex call carries a turn_id.</summary>

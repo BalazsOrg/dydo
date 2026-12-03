@@ -77,7 +77,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     [InlineData("settings that cannot be opened")]
     public async Task DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall(string drift)
     {
-        (await InitProjectAsync("claude")).AssertSuccess();
+        await InitProjectAsync("claude");
         var settings = Path.Combine(TestDir, ".claude", "settings.json");
         if (drift == "settings deleted") File.Delete(settings);
         else if (drift == "malformed settings") File.WriteAllText(settings, "{\"hooks\":");
@@ -104,7 +104,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     [Trait("Job", "contract: guard-system-hook.md the validation is a throttled daily job: a second call the same day does not repeat it")]
     public async Task DailyValidation_RunsOncePerDay()
     {
-        (await InitProjectAsync("claude")).AssertSuccess();
+        await InitProjectAsync("claude");
         File.Delete(Path.Combine(TestDir, ".claude", "settings.json"));
 
         var first = await GuardWithStdinAsync(ClaudeRead, "--host", "claude");
