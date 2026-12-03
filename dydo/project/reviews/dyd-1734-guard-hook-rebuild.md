@@ -82,11 +82,36 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
 10. **Plant every code path a behaviour has, not only one.** r2's lesson. A behaviour runs on
     several paths, and a plant on one proves nothing about the others. Plant each path:
     - the worker lane (a call carrying `agent_id`) as well as the top-level one, for every check;
-    - each exception type a read can throw, since each has its own `catch`;
+    - each exception type a read can throw. Each reader catches its types in one shared handler,
+      so each plant narrows that handler to drop one type, and a row with a fixture that throws
+      that type must go red;
     - each root or folder the spec names, and the file beside each one that must pass;
-    - each kind a list mixes (Add, Update, Delete, Move to), in each order.
+    - each kind a list mixes, in the way the spec reads it. The first created target fills a
+      nudge's capture, so the ordering proof covers the two kinds that create, Add and Move to, in
+      both orders. Update and Delete never create, so each has its own row that must not fire.
+      Host memory refuses every kind, so Add, Delete and Move to each have a row.
     The r2 fix did this for the four open blockers (P65-P100): one plant per path, and a row
     wherever the area stayed green.
+11. **Make every fixture deterministic and hermetic.** r3's lesson (DYD-1768). A row must give
+    the same answer on every runner, for every user, on every platform. Three r2 fixtures did not:
+    - **Root.** A mode-`000` file is readable by root (`CAP_DAC_OVERRIDE`), so the row's read
+      error never happened.
+    - **Locking.** An exclusive lock on POSIX is advisory, and
+      `DOTNET_SYSTEM_IO_DISABLEFILELOCKING=1` turns it off.
+    - **The developer's home.** Rows outside the host-memory tests read the real
+      `CLAUDE_CONFIG_DIR` (or `~/.claude/settings.json`), `GH_REPO` and git's config.
+
+    So:
+    - **Swap every home in the shared base.** `GuardHookCaseBase` gives every case a scratch
+      `HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, and clears `XDG_CONFIG_HOME`, `GH_REPO` and
+      every `GIT_*` variable (`HostIsolation`). The three spawned cases get the same set.
+    - **Prove the isolation with a hostile run.** Run the area under a profile that would flip
+      rows, and show it stays green.
+    - **Let a fixture that must fail a read check itself.** The file exists, and reading it
+      throws. The row also asserts the text that only the error path prints, where there is one.
+    - **Prefer one fixture for every platform.** A platform skip in a class a CI job selects is a
+      failure: `guard-windows` fails on any outcome other than `Passed`. Where no portable fixture
+      exists, choose the fixture per platform, so the row still runs and passes everywhere.
 
 ## Out of area, and where each cut goes
 
@@ -120,6 +145,7 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | New area | 46 methods, 138 rows | 6 s | 20 s |
 | New area after the r1 fix | 48 methods, 168 rows | 5 s | 20 s |
 | New area after the r2 fix | 50 methods, 194 rows | 5 s | 17 s |
+| New area after the r3 fix | 50 methods, 193 rows | 7 s | 21 s |
 
 The r1 fix added 30 rows for DYD-1751's twelve blockers and two of its shoulds, all but two of them
 on methods that existed; the two new methods are the cd-chain refusal and the `dotnet run` twin.
@@ -131,6 +157,13 @@ methods: Codex memory with `CODEX_HOME` unset, and a host-memory write while the
 cannot be read. The rest sit on existing methods, several of which gained an optional agent-id
 column for the worker lane. The full suite on the fix's tree: 4500 passed, 37 skipped, 0 failed,
 3 m 14 s test duration, exit 0.
+
+The r3 fix closed DYD-1768's four Bugs in fixtures, not rows. It added one row, the committed
+project settings' `autoMemoryDirectory`. It merged the held-open and mode-`000` rows of the two
+unreadable-settings methods into one "cannot be opened" row each. The area went from 194 rows to
+193, none skipped on any platform. It also added `HostIsolation`, the scratch homes every case
+gets. The full suite on the fix's tree: 4499 passed, 37 skipped (none in this area), 0 failed,
+4 m 8 s test duration, exit 0.
 
 ## Red-check record
 
@@ -243,6 +276,11 @@ empty stdout.
 | P98-B12-memory-settings-read-catches-invalid-operation-only | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 7 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 | P99-B12-memory-settings-read-io-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 | P100-B12-memory-settings-read-unauthorized-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P101-DYD1772-project-settings-auto-memory-unread | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P102-DYD1770-validation-io-uncaught | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 5 s | Assert.StartsWith() Failure: String start does not match |
+| P103-DYD1770-memory-settings-read-io-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P104-DYD1770-validation-io-uncaught-no-file-locking | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 6 s | Assert.StartsWith() Failure: String start does not match |
+| P105-DYD1770-memory-settings-read-io-uncaught-no-file-locking | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   192, Skipped:     0, Total:   193, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 
 P47-P64 are the r1 fix's plants, one per blocker or should of DYD-1751 (B1 has two, B2 and B4
 three and two), run by a second driver on the fix's working tree over `dcc9e4b39` in one capped,
@@ -281,14 +319,73 @@ red, where "new" is a row the r2 fix added and "kept" one that was there before:
   new worker `Write` and `Grep` of off-limits paths and the worker `..` row. P80 the worker `Grep`.
   P81 the kept worker row of `NewFileNudge_RunsAfterTheTiers`. P82 the new worker `Bash rm`. P83
   the five kept worker patch rows. P84 the two kept worker new-file rows.
-- **B6, every patch target kind, in each order.** P85 (the brief's plant) the new Move-before-Add
-  row. P86 the new Add-before-Move row. P87 the kept two-Add row and both new ones. P88 and P89 the
-  kept `Update` and `Delete` rows that must not fire. P90-P92 the new host-memory `Add File`,
-  `Delete File` and `Move to` rows.
-- **B12, every exception the settings reads can throw.** In the daily validation: P93 (the brief's
-  plant) the new lone surrogate row, P94 the kept malformed row, P95 the new row with the file held
-  open exclusively (an `IOException`), P96 the new row without read permission (an
-  `UnauthorizedAccessException`, POSIX only, skipped on Windows). In the host-memory folders' own
-  read of `autoMemoryDirectory`, whose fault would fail the guard open: P97 the new lone-surrogate,
+- **B6, the patch target kinds.** The ordering proof covers the two kinds that create, Add and
+  Move to, in both orders: P85 (the brief's plant) reddened the new Move-before-Add row, P86 the new
+  Add-before-Move row, and P87 the kept two-Add row and both new ones. Update and Delete are not
+  ordered; each has its own check that it never fires a new-file nudge, which P88 and P89 red. P90-P92
+  reddened the new host-memory `Add File`, `Delete File` and `Move to` rows.
+- **B12, the exception types the settings reads can throw.** Each reader catches its types in one
+  shared handler. Each plant narrowed that handler to drop one type, and the row whose fixture
+  throws that type went red. In the daily validation: P93 (the brief's plant) the new lone surrogate
+  row, P94 the kept malformed row, P95 the new row with the file held open exclusively (an
+  `IOException`), P96 the new row without read permission (an `UnauthorizedAccessException`, POSIX
+  only, skipped on Windows). In the host-memory folders' own read of `autoMemoryDirectory`, whose
+  fault would fail the guard open, the handler catches every type: P97 the new lone-surrogate,
   held-open and no-permission rows, P98 the new malformed, held-open and no-permission rows, P99
-  the held-open row, P100 the no-permission row.
+  the held-open row, P100 the no-permission row. The r3 fix replaced the held-open and
+  no-permission fixtures and retired P96 and P100; see P101 onward.
+
+P101-P105 are the r3 fix's plants, for the four Bugs DYD-1768 filed (DYD-1769 to DYD-1772). A
+fourth driver ran each one against the whole area of 193 rows. It ran on the fix's working tree
+over `a9b931560`, in one capped, gate-locked run. Each run ended on failed tests, and none failed
+to build. Every plant was restored by its bytes, and `git status` afterwards showed only the owned
+paths.
+
+- **DYD-1772, the committed project settings.** P101 drops only `.claude/settings.json` from the
+  settings the guard reads `autoMemoryDirectory` from. It reddened only the new `{P}/MEMORY.md`
+  row.
+- **DYD-1770, a read error on every runner.** The held-open and mode-`000` fixtures became one row
+  in each reader, "settings that cannot be opened" (`MakeUnopenable`). Off Windows it is a symbolic
+  link to itself. `File.Exists` is true, and every open fails with an `IOException` ("Too many
+  levels of symbolic links"), for root too and whatever the locking mode. On Windows a handle with
+  no sharing holds the file. Windows share modes are mandatory, and
+  `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` applies only to POSIX. The fixture asserts that the file
+  exists and that a read throws. The daily-validation row also asserts the warning's "the file
+  cannot be read", which only the read-error path prints.
+  - P102 (P95's plant) reddened only the daily-validation row. P103 (P99's plant) reddened only the
+    host-memory row.
+  - P104 and P105 are the same plants run with `DOTNET_SYSTEM_IO_DISABLEFILELOCKING=1`. They are red
+    on the same rows with the same first failure. With that variable set and no plant, the area is
+    193/193 green.
+  - The brief's directory fixture was not used, because it never reaches the error. Both readers
+    check `File.Exists` first, which is false for a directory. The daily validation then reports a
+    missing file, and the memory read returns nothing.
+  - No portable fixture throws `UnauthorizedAccessException`: root reads a mode-`000` file, and a
+    Windows ACL fixture would not exist on POSIX. So the two no-permission rows are dropped, P96
+    and P100 retire, and `UnauthorizedAccessException` is no longer planted in either handler.
+- **DYD-1769, a skip on Windows.** No row in the area skips on any platform. `SkippableTheory` and
+  `Skip.If` are gone, and every "cannot be opened" row runs on Windows through its handle.
+- **DYD-1771, the real Claude and Codex config.** `GuardHookCaseBase` now swaps the homes for every
+  case (method step 11), and `GuardHookProcessTests` passes the same set to the process it spawns.
+  Before the fix, this host's own `CLAUDE_CONFIG_DIR` (a `~/.claude-cliproxy` profile) reached
+  every row outside the host-memory tests. Two hostile runs prove the isolation. Both profiles'
+  settings name the temp root as `autoMemoryDirectory`:
+  - Through `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, with `GH_REPO=hostile-owner/elsewhere`: the old
+    head failed 34 of 194 rows, and the fix's tree passed 193/193. The red rows were the patch,
+    new-file and protected rows, whose paths sit under the temp root, and both PR body-file rows.
+  - Through `HOME`'s `.claude/settings.json`, with `CLAUDE_CONFIG_DIR` and `CODEX_HOME` unset: the
+    old head failed 32 of 194, and the fix's tree passed 193/193.
+- **Reruns.** The isolation moved every host-memory row onto the case's scratch homes, so the
+  driver reran r2's plants for those rows on the new tree. Each was red on the same rows as before:
+  P65-P73, P90-P92, P93, P94, P97 and P98. P97 and P98 now redden their parse row and the "cannot
+  be opened" row.
+
+What the sweep left open, since closing it needs product code:
+- `ConfigService` finds `dydo.json` by walking up with no ceiling. The DYD-39 row "no dydo.json"
+  therefore looks above its scratch root, at the temp folder and `/`. Neither holds a `dydo.json`
+  on this host. The row's assertions read only its own folders, so a stray file there would change
+  where the guard writes, not the row's result.
+- The PR-ready check runs one git call with every `GIT_*` variable stripped, so
+  `GIT_CEILING_DIRECTORIES` cannot bound it. The scratch `HOME` still keeps the user's git config
+  out of that call.
+- `SHELL` decides the dialect of a Codex shell call off Windows. No area row sends one.

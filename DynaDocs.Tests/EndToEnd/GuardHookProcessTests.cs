@@ -2,16 +2,19 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
 using System.Text.Json;
+using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// The guard hook through the built CLI, the way a host spawns it: <c>dotnet dydo.dll guard</c> with
-/// the payload on stdin. Program.cs is the one entry the in-process guard cases bypass.
+/// the payload on stdin. Program.cs is the one entry the in-process guard cases bypass. The process
+/// gets scratch homes, as the in-process cases do (<see cref="HostIsolation"/>).
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class GuardHookProcessTests : IDisposable
 {
     private readonly string _projectDir;
     private readonly string _dllPath;
+    private readonly HostIsolation _host = new();
 
     public GuardHookProcessTests(EndToEndFixture fixture)
     {
@@ -25,6 +28,7 @@ public sealed class GuardHookProcessTests : IDisposable
     {
         try { Directory.Delete(_projectDir, true); }
         catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        _host.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -39,6 +43,9 @@ public sealed class GuardHookProcessTests : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        foreach (var (name, value) in _host.Variables)
+            if (value == null) start.Environment.Remove(name);
+            else start.Environment[name] = value;
         start.ArgumentList.Add(_dllPath);
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
 

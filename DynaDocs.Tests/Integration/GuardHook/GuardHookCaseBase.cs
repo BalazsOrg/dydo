@@ -6,12 +6,67 @@ using System.Text.Json.Nodes;
 /// <summary>
 /// The guard hook as a host meets it: a PreToolUse payload on stdin, the answer read from the exit
 /// code, stdout and stderr (dydo/understand/guard-system-hook.md). Each case starts from a fresh
-/// <c>dydo init</c> project in its own temp directory.
+/// <c>dydo init</c> project in its own temp directory, with the machine's homes swapped for scratch
+/// ones (<see cref="HostIsolation"/>).
 /// </summary>
-public abstract class GuardHookCaseBase : GuardHookTestBase
+public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 {
     protected const string ProtectedRefusal = "BLOCKED: Path is protected";
     protected const string OffLimitsRefusal = "BLOCKED: Path is off-limits";
+
+    private readonly HostIsolation _host = new();
+    private readonly Dictionary<string, string?> _saved = [];
+
+    /// <summary>The case's scratch folder, outside the project; the homes below sit in it.</summary>
+    protected string HostScratch => _host.Scratch;
+
+    protected string ClaudeConfigDir => _host.ClaudeConfigDir;
+
+    protected string CodexHome => _host.CodexHome;
+
+    public Task InitializeAsync()
+    {
+        foreach (var (name, value) in _host.Variables)
+        {
+            _saved[name] = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task DisposeAsync()
+    {
+        foreach (var (name, value) in _saved)
+            Environment.SetEnvironmentVariable(name, value);
+        _host.Dispose();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="path"/> a file that exists but cannot be opened, for every user, root
+    /// included. Off Windows it is a symbolic link to itself, which no open can follow; on Windows a
+    /// handle with no sharing holds it, until the result is disposed. Neither a POSIX mode, which root
+    /// reads through, nor a POSIX lock, which DOTNET_SYSTEM_IO_DISABLEFILELOCKING turns off, decides
+    /// it. The fixture checks itself: the file exists, as a reader checks first, and reading it throws.
+    /// </summary>
+    protected static FileStream? MakeUnopenable(string path)
+    {
+        FileStream? holder = null;
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(path, "{}");
+            holder = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        else
+        {
+            File.Delete(path);
+            File.CreateSymbolicLink(path, Path.GetFileName(path));
+        }
+
+        Assert.True(File.Exists(path), $"{path} should exist");
+        Assert.ThrowsAny<IOException>(() => File.ReadAllBytes(path));
+        return holder;
+    }
 
     /// <summary>A hook payload as Claude Code or Codex sends it. A Codex call carries a turn_id.</summary>
     protected static string Hook(string toolName, object toolInput, string? agentId = null, string? cwd = null,

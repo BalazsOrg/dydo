@@ -64,31 +64,26 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     private string ClaudeRead => Hook("Read", new { file_path = "src/app.cs" });
 
     // Each way the settings read can fail is one row: a parse error, a lone surrogate escape (it
-    // parses, then throws once its string is read), a file another process holds open exclusively,
-    // and, where POSIX modes decide it, a file without read permission.
-    [SkippableTheory]
+    // parses, then throws once its string is read), and a file that exists but cannot be opened,
+    // whose warning says so. No row rests on a POSIX mode or lock: root reads a mode-000 file, and
+    // DOTNET_SYSTEM_IO_DISABLEFILELOCKING lifts a lock.
+    [Theory]
     [Trait("Job", "contract: guard-system-hook.md the daily validation is report-only and never blocks; dydo-commands-utilities.md it prints validate's warning when the settings are missing, cannot be read, do not run the guard or are not valid settings JSON; trap: DYD-501 a Claude project ran without its guard hook")]
     [InlineData("hooks removed")]
     [InlineData("settings deleted")]
     [InlineData("malformed settings")]
     [InlineData("valid JSON, not an object")]
     [InlineData("lone surrogate escape")]
-    [InlineData("settings held open exclusively")]
-    [InlineData("settings without read permission")]
+    [InlineData("settings that cannot be opened")]
     public async Task DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall(string drift)
     {
-        Skip.If(drift == "settings without read permission" && OperatingSystem.IsWindows(),
-            "POSIX modes decide whether the file can be read.");
         (await InitProjectAsync("claude")).AssertSuccess();
         var settings = Path.Combine(TestDir, ".claude", "settings.json");
-        FileStream? holder = null;
         if (drift == "settings deleted") File.Delete(settings);
         else if (drift == "malformed settings") File.WriteAllText(settings, "{\"hooks\":");
         else if (drift == "valid JSON, not an object") File.WriteAllText(settings, "[]");
         else if (drift == "lone surrogate escape") File.WriteAllText(settings, """{"\uD800":0}""");
-        else if (drift == "settings held open exclusively") holder = new FileStream(settings, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        else if (drift == "settings without read permission" && !OperatingSystem.IsWindows()) File.SetUnixFileMode(settings, UnixFileMode.None);
-        else
+        else if (drift == "hooks removed")
         {
             var json = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
             Assert.True(json.Remove("hooks"));
@@ -96,12 +91,13 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         }
 
         CommandResult result;
-        using (holder)
+        using (drift == "settings that cannot be opened" ? MakeUnopenable(settings) : null)
             result = await GuardWithStdinAsync(ClaudeRead, "--host", "claude");
 
         result.AssertPreToolUseAllowed();
         Assert.StartsWith("Daily validation found issues:", result.Stderr);
         Assert.Contains("[warning] .claude/settings.json: Claude agents run without the dydo guard", result.Stderr);
+        if (drift == "settings that cannot be opened") Assert.Contains("the file cannot be read", result.Stderr);
     }
 
     [Fact]
