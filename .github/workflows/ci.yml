@@ -731,7 +731,9 @@ jobs:
       GUARD_CLASSES: >-
         DynaDocs.Tests.Services.DangerousPatternCultureTests
         DynaDocs.Tests.Integration.GuardShellCorpusTests
-        DynaDocs.Tests.Commands.GuardCommandTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardSecurityTests
         DynaDocs.Tests.Integration.GuardMergeRouteTests
         DynaDocs.Tests.Integration.GuardPrReadyTests

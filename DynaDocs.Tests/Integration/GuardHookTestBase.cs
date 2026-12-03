@@ -78,7 +78,8 @@ public abstract class GuardHookTestBase : IntegrationTestBase
 
     /// <summary>
     /// Crosses each command with each lane it is read in. A command starting with @ skips the CLI
-    /// lane, whose argv parser reads it as a response file (DYD-675, proved in GuardAtCommandTests).
+    /// lane; that the CLI reads it as text, not a response file, is DYD-675's spawned case in
+    /// EndToEnd/GuardHookProcessTests.
     /// </summary>
     protected static TheoryData<string, string> InLanes(IEnumerable<string> lanes, params string[] commands)
     {
