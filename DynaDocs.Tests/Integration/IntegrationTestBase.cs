@@ -20,9 +20,14 @@ public abstract class IntegrationTestBase : IDisposable
     private readonly TextWriter _originalErr;
     private readonly TextReader _originalIn;
 
-    protected IntegrationTestBase()
+    protected IntegrationTestBase() : this(Path.GetTempPath())
     {
-        TestDir = Path.Combine(Path.GetTempPath(), "dydo-integration-test-" + Guid.NewGuid().ToString("N")[..8]);
+    }
+
+    /// <summary>Allocates <see cref="TestDir"/> in <paramref name="parent"/> instead of the process temp folder.</summary>
+    protected IntegrationTestBase(string parent)
+    {
+        TestDir = Path.Combine(parent, "dydo-integration-test-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(TestDir);
 
         _originalDir = Environment.CurrentDirectory;
