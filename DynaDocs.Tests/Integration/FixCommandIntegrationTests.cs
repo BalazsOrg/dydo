@@ -418,6 +418,25 @@ public class FixCommandIntegrationTests : IntegrationTestBase
         Assert.Contains("in 1 files", result.Stdout);
     }
 
+    // DYD-1813: a folder named a\b and the nested folder a/b are two places on Linux; fix on
+    // one must rename only its own file.
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_WithABackslashInItsName_LeavesTheNestedLookalikeAlone()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");
+        (await InitProjectAsync()).AssertSuccess();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Leaf\n";
+        WriteFile("dydo/guides/a\\b/Leaf File.md", content);
+        WriteFile("dydo/guides/a/b/Leaf File.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "a\\b"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/guides/a\\b/leaf-file.md");
+        AssertFileExists("dydo/guides/a/b/Leaf File.md");
+        AssertFileNotExists("dydo/guides/a/b/leaf-file.md");
+    }
+
     private void RequireCaseTwinFolder()
     {
         Directory.CreateDirectory(Path.Combine(DydoDir, "Guides"));
