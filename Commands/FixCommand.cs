@@ -167,9 +167,9 @@ public static class FixCommand
         if (scope.FilePath == null)
             return scope.DirectoryPath == null
                 ? resolutionCorpus
-                : resolutionCorpus.Where(doc => CheckDocValidator.IsInScope(doc, scope.DirectoryPath)).ToList();
+                : resolutionCorpus.Where(doc => PathContainment.Within(doc.FilePath, scope.DirectoryPath)).ToList();
 
-        var selected = resolutionCorpus.Where(doc => PathContainment.Same(doc.FilePath, PathUtils.NormalizePath(scope.FilePath))).ToList();
+        var selected = resolutionCorpus.Where(doc => PathContainment.Same(doc.FilePath, scope.FilePath)).ToList();
 
         if (selected.Count == 1)
             return selected;

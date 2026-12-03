@@ -22,7 +22,9 @@ public partial class MarkdownParser : IMarkdownParser
 
         var docFile = new DocFile
         {
-            FilePath = Utils.PathUtils.NormalizePath(filePath),
+            // Only Windows uses '\' as a separator; elsewhere it is a name character, and this
+            // path is the one fix writes through.
+            FilePath = OperatingSystem.IsWindows() ? Utils.PathUtils.NormalizePath(filePath) : filePath,
             RelativePath = Utils.PathUtils.NormalizePath(relativePath),
             FileName = Path.GetFileName(filePath),
             Content = content
