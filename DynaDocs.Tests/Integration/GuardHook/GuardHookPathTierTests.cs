@@ -98,15 +98,18 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     // default root holds no off-limits file. A dydo.json the guard cannot parse must not send it to
     // that default root, where .env is open: it refuses the call and names dydo.json. An explicit
     // null is malformed too: a null root picked the default root, and a null nudge list or nudge
-    // threw inside the call's decision, which lets a call through.
+    // threw inside the call's decision, which lets a call through. So is a root that cannot name a
+    // folder, a NUL in it or a name over the filesystem's limit: the lookup of its off-limits file
+    // failed and read as no file.
     [Theory]
-    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows")]
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder failed the off-limits lookup, which read as no file")]
     [InlineData("a valid config", "Read")]
     [InlineData("a missing closing brace", "Read")]
     [InlineData("a root of the wrong type", "Read")]
     [InlineData("a null document", "Read")]
     [InlineData("a null root", "Read")]
     [InlineData("a root that is no path", "Read")]
+    [InlineData("a root name too long for a folder", "Read")]
     [InlineData("a null structure", "Read")]
     [InlineData("a null nudge list", "Bash")]
     [InlineData("a null nudge", "Bash")]
@@ -122,6 +125,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
             case "a root of the wrong type": config["structure"]!["root"] = 7; break;
             case "a null root": config["structure"]!["root"] = null; break;
             case "a root that is no path": config["structure"]!["root"] = "docs\0"; break;
+            case "a root name too long for a folder": config["structure"]!["root"] = new string('d', 256); break;
             case "a null structure": config["structure"] = null; break;
             case "a null nudge list": config["nudges"] = null; break;
             case "a null nudge": config["nudges"]!.AsArray().Add(null); break;
