@@ -207,6 +207,23 @@ public sealed class PrReadyCommandTests : IDisposable
         Assert.Contains("not ready: the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block", stderr);
     }
 
+    // Committed and pushed, so only the config stands between the tree and ready.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent let pr-ready call the tree ready")]
+    public async Task MalformedConfig_IsNotReady()
+    {
+        Directory.CreateDirectory(Path.Combine(_tree, "dydo"));
+        File.WriteAllText(Path.Combine(_tree, "dydo", "index.md"), "# Index\n");
+        File.WriteAllText(Path.Combine(_tree, "dydo.json"), """{"structure": {"root": "dydo"},""");
+        Commit(_tree, "malformed config");
+        Git(_tree, "push");
+
+        var (exit, _, stderr) = await PrReady(_tree);
+
+        Assert.True(exit == 1, $"exit {exit}: {stderr}");
+        Assert.Contains("not ready: dydo.json has Invalid JSON", stderr);
+    }
+
     [Fact]
     public async Task EveryProblemIsListed()
     {

@@ -25,34 +25,30 @@ public class ConfigService : IConfigService
         return result;
     }
 
-    public DydoConfig? LoadConfig(string? startPath = null)
+    /// <summary>
+    /// The nearest dydo.json, or null when there is none. A dydo.json that exists but cannot be
+    /// read or parsed throws: callers such as the guard would otherwise run on defaults, the
+    /// default root's off-limits file among them.
+    /// </summary>
+    public DydoConfig? LoadConfig(string? startPath = null) => Load(startPath, validateTesting: false);
+
+    /// <summary><see cref="LoadConfig"/>, and the testing section validated as well.</summary>
+    public DydoConfig? LoadConfigStrict(string? startPath = null) => Load(startPath, validateTesting: true);
+
+    private DydoConfig? Load(string? startPath, bool validateTesting)
     {
         var configPath = FindConfigFile(startPath);
         if (configPath == null)
             return null;
 
+        var json = File.ReadAllText(configPath);
         try
         {
-            var json = File.ReadAllText(configPath);
-            return JsonSerializer.Deserialize(json, DydoConfigJsonContext.Default.DydoConfig);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    public DydoConfig? LoadConfigStrict(string? startPath = null)
-    {
-        var configPath = FindConfigFile(startPath);
-        if (configPath == null)
-            return null;
-
-        try
-        {
-            var json = File.ReadAllText(configPath);
-            using var document = JsonDocument.Parse(json);
-            ValidateTesting(document.RootElement);
+            if (validateTesting)
+            {
+                using var document = JsonDocument.Parse(json);
+                ValidateTesting(document.RootElement);
+            }
             return JsonSerializer.Deserialize(json, DydoConfigJsonContext.Default.DydoConfig)
                 ?? throw new InvalidDataException("dydo.json could not be deserialized.");
         }

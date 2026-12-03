@@ -14,6 +14,11 @@ through Linear's official surfaces.
 
 `dydo.json` lives at the project root and is created by `dydo init`.
 
+A `dydo.json` that exists but does not parse, or whose fields have the wrong types, is an error,
+not an absent file. The guard refuses every call until it is fixed, with
+`BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix` and
+`index` stop with an error naming `dydo.json`, and `dydo pr-ready` reports the tree not ready.
+
 ### Active schema
 
 ```json

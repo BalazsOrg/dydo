@@ -45,8 +45,16 @@ public static partial class PrReadyCommand
         if (bodyFile != null)
             problems = [.. problems, .. BodyFileProblems(bodyFile)];
 
-        foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
-            Console.Error.WriteLine($"warning: {warning}");
+        // The explained-code scan reads dydo.json; one it cannot parse makes the tree not ready.
+        try
+        {
+            foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
+                Console.Error.WriteLine($"warning: {warning}");
+        }
+        catch (InvalidDataException ex)
+        {
+            problems = [.. problems, ex.Message];
+        }
 
         foreach (var problem in problems)
             Console.Error.WriteLine($"not ready: {problem}");

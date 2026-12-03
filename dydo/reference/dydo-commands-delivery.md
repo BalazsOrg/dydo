@@ -38,7 +38,7 @@ invalidate the PASS. A parsed base uses the same SHA form. This uses the merge p
 resolve review SHAs, match the candidate to HEAD or check base ancestry. Merge still applies
 its own review, pin, ancestry and check policy.
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
-work tree is a problem too. When all hold, it prints one `ready:` line and exits `0`. The guard
+work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms
 ([Guard System](../understand/guard-system.md)).
 
