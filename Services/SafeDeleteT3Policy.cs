@@ -1,5 +1,6 @@
 namespace DynaDocs.Services;
 
+using DynaDocs.Utils;
 using System.Text.Json;
 
 internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDeleteT3Policy
@@ -34,7 +35,7 @@ internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDel
             }
             var normalized = Path.GetFullPath(path).Replace('\\', '/');
             foreach (var root in roots) SafeDeletePaths.NoLinks(root);
-            if (normalized.Contains("/.t3/worktrees/", SafeDeletePaths.Comparison) || roots.Any(root => SafeDeletePaths.Within(path, root)))
+            if (normalized.Contains("/.t3/worktrees/", PathContainment.Comparison) || roots.Any(root => PathContainment.Within(path, root)))
                 return "T3 ownership/activity unavailable: no supported release route with all sharing threads, provider sessions, terminals and workspace lease has passed native disposable-host proof; target retained";
             return null;
         }

@@ -324,6 +324,128 @@ public class FixCommandIntegrationTests : IntegrationTestBase
 
     #endregion
 
+    #region Case-Distinct Folders
+
+    // DYD-1744: on a case-sensitive filesystem, dydo/guides and dydo/Guides are two folders,
+    // and a scope naming one must leave the other alone.
+
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_SkipsItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/twin.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        Assert.DoesNotContain("Guides", result.Stdout);
+        Assert.DoesNotContain("missing.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_LeavesItsCaseTwinUntouched()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/Twin File.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n");
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/Guides/Twin File.md");
+        AssertFileNotExists("dydo/Guides/twin-file.md");
+        Assert.DoesNotContain("Twin File.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitFile_SelectsItOverItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Same Name\n";
+        WriteFile("dydo/guides/same-name.md", content);
+        WriteFile("dydo/Guides/same-name.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "same-name.md"));
+
+        result.AssertSuccess();
+        Assert.Contains("Fixed 0 issues automatically.", result.Stdout);
+    }
+
+    // DYD-1810: on a case-folding volume (macOS by default, Windows), a scope spelled
+    // differently from the stored folder still names that folder.
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_SpelledInAnotherCase_ChecksTheStoredFolder()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Skip.IfNot(Directory.Exists(Path.Combine(DydoDir, "GUIDES")),
+            "The filesystem keeps case, so another spelling names no folder.");
+        WriteFile("dydo/guides/linked.md", "---\narea: guides\ntype: guide\n---\n\n# Linked\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "GUIDES"));
+
+        result.AssertExitCode(ExitCodes.ValidationErrors);
+        Assert.Contains("missing.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitFile_SpelledInAnotherCase_SelectsTheStoredFile()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        WriteFile("dydo/guides/stored.md", "---\narea: guides\ntype: guide\n---\n\n# Stored\n");
+        var otherSpelling = Path.Combine(DydoDir, "GUIDES", "STORED.md");
+        Skip.IfNot(File.Exists(otherSpelling), "The filesystem keeps case, so another spelling names no file.");
+
+        var result = await RunAsync(FixCommand.Create(), otherSpelling);
+
+        result.AssertSuccess();
+        Assert.Contains("Fixed 0 issues automatically.", result.Stdout);
+    }
+
+    // DYD-1810: a literal backslash is an ordinary name character on Linux, and a scope
+    // under such a folder still selects the docs inside it.
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_WithABackslashInItsName_ChecksItsDocs()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");
+        (await InitProjectAsync()).AssertSuccess();
+        WriteFile("dydo/guides/back\\slash/inside.md", "---\narea: guides\ntype: guide\n---\n\n# Inside\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "guides", "back\\slash"));
+
+        result.AssertExitCode(ExitCodes.ValidationErrors);
+        Assert.Contains("in 1 files", result.Stdout);
+    }
+
+    // DYD-1813: a folder named a\b and the nested folder a/b are two places on Linux; fix on
+    // one must rename only its own file.
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_WithABackslashInItsName_LeavesTheNestedLookalikeAlone()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");
+        (await InitProjectAsync()).AssertSuccess();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Leaf\n";
+        WriteFile("dydo/guides/a\\b/Leaf File.md", content);
+        WriteFile("dydo/guides/a/b/Leaf File.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "a\\b"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/guides/a\\b/leaf-file.md");
+        AssertFileExists("dydo/guides/a/b/Leaf File.md");
+        AssertFileNotExists("dydo/guides/a/b/leaf-file.md");
+    }
+
+    private void RequireCaseTwinFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(DydoDir, "Guides"));
+        Skip.If(Directory.GetDirectories(DydoDir, "?uides").Length < 2,
+            "The filesystem folds case, so case-twin folders cannot exist.");
+    }
+
+    #endregion
+
     #region Obsidian Compatibility
 
     [Fact]
