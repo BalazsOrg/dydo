@@ -68,12 +68,14 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     [InlineData("hooks removed")]
     [InlineData("settings deleted")]
     [InlineData("malformed settings")]
+    [InlineData("valid JSON, not an object")]
     public async Task DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall(string drift)
     {
         (await InitProjectAsync("claude")).AssertSuccess();
         var settings = Path.Combine(TestDir, ".claude", "settings.json");
         if (drift == "settings deleted") File.Delete(settings);
         else if (drift == "malformed settings") File.WriteAllText(settings, "{\"hooks\":");
+        else if (drift == "valid JSON, not an object") File.WriteAllText(settings, "[]");
         else
         {
             var json = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();

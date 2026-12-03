@@ -85,26 +85,50 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
 
     // A hard block on the call refuses every try with its own text, and the warn on the same call
     // keeps the state it had: once the block is gone, an armed warn passes and an unarmed one warns.
+    // The hard block is a block nudge, the off-limits tier on a path the command reads, or a
+    // new-file block on the file a Write creates.
     [Theory]
     [Trait("Job", "trap: DYD-386 a hard-blocked call armed or spent the warn on the same call")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HardBlock_NeitherArmsNorSpendsTheWarnOnTheSameCall(bool armedBefore)
+    [InlineData("block nudge", false)]
+    [InlineData("block nudge", true)]
+    [InlineData("off-limits path", false)]
+    [InlineData("off-limits path", true)]
+    [InlineData("new-file block", false)]
+    [InlineData("new-file block", true)]
+    public async Task HardBlock_NeitherArmsNorSpendsTheWarnOnTheSameCall(string block, bool armedBefore)
     {
         await InitProjectAsync("none");
-        AddNudges(("risky-alpha", "Warning A", "warn", null));
-        const string command = "risky-alpha risky-gamma";
-        if (armedBefore) (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied();
-        AddNudges(("risky-gamma", "Block G", "block", null));
+        var (call, refusal, setBlock) = WarnBesideAHardBlock(block);
+        setBlock(false);
+        if (armedBefore) (await GuardWithStdinAsync(call)).AssertPreToolUseDenied();
+        setBlock(true);
 
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            var reason = (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied();
-            Assert.True(reason.StartsWith("BLOCKED: Block G") && !reason.Contains("Warning A"), $"try {attempt}: {reason}");
+            var reason = (await GuardWithStdinAsync(call)).AssertPreToolUseDenied();
+            Assert.True(reason.StartsWith(refusal) && !reason.Contains("Warning A"), $"try {attempt}: {reason}");
         }
-        RemoveNudge("risky-gamma");
+        setBlock(false);
 
-        Assert.Equal(armedBefore ? "allow" : "deny", Decision(await GuardWithStdinAsync(Bash(command))));
+        Assert.Equal(armedBefore ? "allow" : "deny", Decision(await GuardWithStdinAsync(call)));
+    }
+
+    // Configures the warn and returns the call it meets, the hard block's refusal, and a switch for that block.
+    private (string Call, string Refusal, Action<bool> SetBlock) WarnBesideAHardBlock(string block)
+    {
+        if (block == "new-file block")
+        {
+            AddNudges(("^tools/", "Warning A", "warn", "new-file"));
+            return (Hook("Write", new { file_path = Path.Combine(TestDir, "tools", "x.py"), content = "x" }, cwd: TestDir),
+                "BLOCKED: Block G", on => { if (on) AddNudges(("x[.]py", "Block G", "block", "new-file")); else RemoveNudge("x[.]py"); });
+        }
+
+        AddNudges(("risky-alpha", "Warning A", "warn", null));
+        if (block == "off-limits path")
+            return (Bash("risky-alpha; cat .env"), "BLOCKED: Command references off-limits path.",
+                on => WriteFile("dydo/files-off-limits.md", on ? "# Files Off-Limits\n\n- .env*\n" : "# Files Off-Limits\n\nNothing listed.\n"));
+        return (Bash("risky-alpha risky-gamma"), "BLOCKED: Block G",
+            on => { if (on) AddNudges(("risky-gamma", "Block G", "block", null)); else RemoveNudge("risky-gamma"); });
     }
 
     // LC's own dydo.json nudges, which the GS-03 retro's refusals came from (LC master fe021e2e).
@@ -173,36 +197,71 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         if (decision == "deny") Assert.StartsWith("BLOCKED: Installing or adding a library or tool needs the user's permission", result.Stderr);
     }
 
-    // Severity-pinned: a dydo.json that deleted or downgraded the shipped block still meets it.
+    // Severity-pinned: a dydo.json that deleted or downgraded the shipped block still meets it, and
+    // so does one whose only entry is a new-file nudge with the shipped block's pattern.
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges are severity-pinned blocks a dydo.json cannot delete or downgrade")]
+    [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges are severity-pinned blocks a dydo.json cannot delete or downgrade; configuration.md they stay in force whatever new-file nudges a project adds")]
     [InlineData("npx dydo check", "shipped")]
     [InlineData("dotnet dydo check", "deleted")]
     [InlineData("python dydo check", "downgraded")]
+    [InlineData("npx dydo check", "shadowed by a new-file entry")]
     public async Task IndirectDydo_IsBlockedOnEveryTry(string command, string config)
     {
         await InitProjectAsync("none");
         var json = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        var nudges = json["nudges"]!.AsArray();
         if (config == "deleted") json["nudges"] = new JsonArray();
         if (config == "downgraded")
-            foreach (var nudge in json["nudges"]!.AsArray()) nudge!["severity"] = "notice";
+            foreach (var nudge in nudges) nudge!["severity"] = "notice";
+        if (config == "shadowed by a new-file entry")
+        {
+            var npx = nudges.Single(n => ((string)n!["message"]!).StartsWith("Don't use npx"))!["pattern"]!.GetValue<string>();
+            json["nudges"] = new JsonArray(new JsonObject { ["pattern"] = npx, ["message"] = "file lane", ["severity"] = "notice", ["match"] = "new-file" });
+        }
         WriteFile("dydo.json", json.ToJsonString());
 
         for (var attempt = 1; attempt <= 2; attempt++)
             Assert.Contains("it's already on your PATH", (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied());
     }
 
-    // The opposite transition is a different command, so it meets its own warning.
-    [Fact]
-    [Trait("Job", "contract: guard-system-nudges.md an executing dydo mode set is warned once per command, on every host")]
-    public async Task ModeSet_IsWarnedOncePerCommand()
+    // The must-pass twin: dotnet run starts the project's own program; only a dydo command after
+    // its -- is dydo wrapped in dotnet run.
+    [Theory]
+    [Trait("Job", "contract: troubleshooting.md dydo is called from PATH, never wrapped in dotnet run; guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else")]
+    [InlineData("dotnet run", "allow")]
+    [InlineData("dotnet run -- --help", "allow")]
+    [InlineData("dotnet run -- serve --port 8080", "allow")]
+    [InlineData("dotnet run --project SomeApp", "allow")]
+    [InlineData("dotnet run -- validate", "deny")]
+    public async Task DotnetRun_IsBlockedOnlyWhenItRunsDydo(string command, string decision)
     {
         await InitProjectAsync("none");
+
+        var result = await GuardWithStdinAsync(Bash(command));
+
+        Assert.Equal(decision, Decision(result));
+        if (decision == "deny") Assert.Contains("it's already on your PATH", result.Stderr);
+    }
+
+    // The opposite transition is a different command, so it meets its own warning. A configured
+    // warn on the same call is named beside the reminder.
+    [Theory]
+    [Trait("Job", "contract: guard-system-nudges.md an executing dydo mode set is warned once per command, on every host, together with every other warn on the call")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ModeSet_IsWarnedOncePerCommand(bool configuredWarn)
+    {
+        await InitProjectAsync("none");
+        string[] warnings = configuredWarn
+            ? ["BLOCKED: dydo mode set changes the mode of every agent on this machine.", "BLOCKED: Mind the mode."]
+            : ["BLOCKED: dydo mode set changes the mode of every agent on this machine."];
+        if (configuredWarn) AddNudges(("mode set", "Mind the mode.", "warn", null));
 
         var first = (await GuardWithStdinAsync(Bash("dydo mode set overnight on"))).AssertPreToolUseDenied();
         var rest = await Decisions("dydo mode set overnight on", "dydo mode set overnight off");
 
-        Assert.StartsWith("BLOCKED: dydo mode set changes the mode of every agent on this machine.", first);
+        var blocked = first.Split('\n').Where(line => line.StartsWith("BLOCKED: ")).ToList();
+        Assert.True(blocked.Count == warnings.Length && warnings.All(w => blocked.Any(line => line.StartsWith(w))), first);
         Assert.Equal(["allow", "deny"], rest);
     }
 }

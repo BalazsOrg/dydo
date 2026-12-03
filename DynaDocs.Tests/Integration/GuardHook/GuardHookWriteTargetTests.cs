@@ -10,19 +10,23 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
 {
     // ---- Codex apply_patch ----
 
-    // Both lanes, main and worker (agent_id), judge every target.
+    // Both lanes, main and worker (agent_id), judge every target, whichever line end the patch uses.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md the protected tier binds on Codex's apply_patch; DYD-396 every Add, Update, Delete and Move target is judged, in the main and the worker lane")]
-    [InlineData("*** Add File: dydo.json|+{}", null, ProtectedRefusal)]
-    [InlineData("*** Update File: .env|@@|-A=1|+A=2", null, OffLimitsRefusal)]
-    [InlineData("*** Delete File: dydo/index.md", "wkr-1", ProtectedRefusal)]
-    [InlineData("*** Update File: notes.md|*** Move to: dydo/index.md|@@|-a|+b", null, ProtectedRefusal)]
-    [InlineData("*** Update File: src/Foo.cs|@@|-a|+b|*** Add File: dydo/files-off-limits.md|+x", "wkr-1", ProtectedRefusal)]
-    public async Task PatchTarget_IsJudgedByItsKind(string patch, string? agentId, string refusal)
+    [Trait("Job", "contract: guard-system-paths.md the protected tier binds on Codex's apply_patch; DYD-396 every Add, Update, Delete and Move target is judged, in the main and the worker lane, LF or CRLF")]
+    [InlineData("*** Add File: dydo.json|+{}", null, "\n", ProtectedRefusal)]
+    [InlineData("*** Update File: .env|@@|-A=1|+A=2", null, "\n", OffLimitsRefusal)]
+    [InlineData("*** Delete File: dydo/index.md", "wkr-1", "\n", ProtectedRefusal)]
+    [InlineData("*** Update File: notes.md|*** Move to: dydo/index.md|@@|-a|+b", null, "\n", ProtectedRefusal)]
+    [InlineData("*** Update File: src/Foo.cs|@@|-a|+b|*** Add File: dydo/files-off-limits.md|+x", "wkr-1", "\n", ProtectedRefusal)]
+    [InlineData("*** Add File: dydo.json|+{}", "wkr-1", "\r\n", ProtectedRefusal)]
+    [InlineData("*** Update File: .env|@@|-A=1|+A=2", null, "\r\n", OffLimitsRefusal)]
+    [InlineData("*** Delete File: dydo/index.md", null, "\r\n", ProtectedRefusal)]
+    [InlineData("*** Update File: notes.md|*** Move to: dydo/index.md|@@|-a|+b", "wkr-1", "\r\n", ProtectedRefusal)]
+    public async Task PatchTarget_IsJudgedByItsKind(string patch, string? agentId, string newline, string refusal)
     {
         await InitProjectAsync("none");
 
-        var reason = (await GuardWithStdinAsync(ApplyPatch(TestDir, agentId, patch.Split('|')))).AssertPreToolUseDenied();
+        var reason = (await GuardWithStdinAsync(ApplyPatchWith(newline, TestDir, agentId, patch.Split('|')))).AssertPreToolUseDenied();
 
         Assert.StartsWith(refusal, reason);
     }
@@ -96,34 +100,44 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
 
     // Fires on a target a write tool creates: a Write or Edit path, a Codex Add File or Move to that
     // exists neither as a file nor a directory, main lane or worker. An edit of an existing file, an
-    // Update or Delete, and a file a shell command creates never fire it.
+    // Update or Delete, and a file a shell command creates never fire it. The first target in call
+    // order fills $1, and "Write in src/" sends no cwd, so its path resolves where the guard runs.
     [Theory]
-    [Trait("Job", "contract: configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes")]
-    [InlineData("Write", "tools/new.py", null, true)]
-    [InlineData("Write", "tools/new.py", "wkr-1", true)]
-    [InlineData("apply_patch", "*** Add File: tools/x.py|+x", null, true)]
-    [InlineData("apply_patch", "*** Update File: scripts/a.py|*** Move to: tools/a.py|@@|-a|+b", "wkr-1", true)]
-    [InlineData("Edit", "tools/existing.py", null, false)]
-    [InlineData("Write", "tools/one-off/new.py", null, false)]
-    [InlineData("apply_patch", "*** Update File: tools/missing.py|@@|-a|+b", null, false)]
-    [InlineData("apply_patch", "*** Delete File: tools/missing.py", null, false)]
-    [InlineData("Bash", "touch tools/x.py", null, false)]
-    public async Task NewFileNudge_FiresOnlyOnAFileAWriteToolCreates(string tool, string target, string? agentId, bool fires)
+    [Trait("Job", "contract: configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes, each resolved against the hook's cwd; the first matching target in call order fills the capture groups")]
+    [InlineData("Write", "tools/new.py", null, "new.py")]
+    [InlineData("Write", "tools/new.py", "wkr-1", "new.py")]
+    [InlineData("apply_patch", "*** Add File: tools/x.py|+x", null, "x.py")]
+    [InlineData("apply_patch", "*** Update File: scripts/a.py|*** Move to: tools/a.py|@@|-a|+b", "wkr-1", "a.py")]
+    [InlineData("apply_patch", "*** Add File: tools/zeta.py|+x|*** Add File: tools/alpha.py|+x", null, "zeta.py")]
+    [InlineData("Write in src/", "../tools/new.py", null, "new.py")]
+    [InlineData("Write in src/", "tools/new.py", null, null)]
+    [InlineData("Edit", "tools/existing.py", null, null)]
+    [InlineData("Write", "tools/one-off/new.py", null, null)]
+    [InlineData("apply_patch", "*** Update File: tools/missing.py|@@|-a|+b", null, null)]
+    [InlineData("apply_patch", "*** Delete File: tools/missing.py", null, null)]
+    [InlineData("Bash", "touch tools/x.py", null, null)]
+    public async Task NewFileNudge_FiresOnlyOnAFileAWriteToolCreates(string tool, string target, string? agentId, string? named)
     {
         await InitProjectAsync("none");
-        AddNudges((ToolsPattern, ToolsMessage, "block", "new-file"));
+        AddNudges((ToolsPattern + "(.+)", "New tool $1 goes under tools/one-off/.", "block", "new-file"));
         WriteFile("tools/existing.py", "print(0)");
         WriteFile("scripts/a.py", "a\n");
+        if (tool == "Write in src/")
+        {
+            Directory.CreateDirectory(Path.Combine(TestDir, "src"));
+            Environment.CurrentDirectory = Path.Combine(TestDir, "src");
+        }
 
         var payload = tool switch
         {
             "apply_patch" => ApplyPatch(TestDir, agentId, target.Split('|')),
             "Bash" => Bash(target),
+            "Write in src/" => Hook("Write", new { file_path = target, content = "x" }, agentId),
             _ => Hook(tool, new { file_path = Path.Combine(TestDir, target), content = "x" }, agentId, TestDir),
         };
         var result = await GuardWithStdinAsync(payload);
 
-        if (fires) Assert.Equal($"BLOCKED: {ToolsMessage}", result.AssertPreToolUseDenied());
+        if (named != null) Assert.Equal($"BLOCKED: New tool {named} goes under tools/one-off/.", result.AssertPreToolUseDenied());
         else result.AssertPreToolUseAllowed();
     }
 
@@ -163,10 +177,11 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     // The shipped notice: a new .md outside dydo/ passes with a notice; pointer files, the skill
     // and host roots, and an edit of an existing doc pass silently.
     [Theory]
-    [Trait("Job", "contract: LC-759 the shipped notice on a new .md outside dydo/ never blocks")]
+    [Trait("Job", "contract: dydo/project/changelog/2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md:86 the shipped notice on a new .md outside dydo/ never blocks, and the root pointer files, skills/, .github/ and the host folders get none (LC-759)")]
     [InlineData("Write", "src/notes.md", true)]
     [InlineData("Write", "README.md", false)]
     [InlineData("Write", "skills/a/SKILL.md", false)]
+    [InlineData("Write", ".github/x.md", false)]
     [InlineData("Write", "dydo/guides/new.md", false)]
     [InlineData("Edit", "docs/existing.md", false)]
     public async Task NewMarkdownOutsideDydo_PassesWithANotice(string tool, string path, bool noticed)

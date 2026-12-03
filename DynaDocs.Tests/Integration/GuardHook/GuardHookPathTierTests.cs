@@ -32,12 +32,14 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Contains("off-limits", reason);
     }
 
-    // A project's off-limits file that lists nothing still leaves dydo's machine state closed.
+    // A project's off-limits file that lists nothing still leaves dydo's machine state closed. A
+    // path through '..' names the same file.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists")]
     [InlineData("Read", "dydo/_system/.local/last-validation")]
     [InlineData("Write", "dydo/_system/types.json")]
     [InlineData("Glob", "src/../dydo/_system/types.json")]
+    [InlineData("Read", "src/../dydo/_system/types.json")]
     public async Task DydoSystemState_IsOffLimitsWithAnEmptyOffLimitsFile(string tool, string target)
     {
         await InitProjectAsync("none");
@@ -103,7 +105,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10)")]
+    [Trait("Job", "contract: guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10); configuration.md NotebookEdit names it in notebook_path")]
     [InlineData("Edit", "dydo/index.md")]
     [InlineData("Write", "dydo/files-off-limits.md")]
     [InlineData("NotebookEdit", "dydo.json")]
@@ -112,9 +114,12 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     {
         await InitProjectAsync("none");
 
-        var payload = tool == "apply_patch"
-            ? ApplyPatch(TestDir, null, $"*** Update File: {target}", "@@", "-a", "+b")
-            : FileTool(tool, target);
+        var payload = tool switch
+        {
+            "apply_patch" => ApplyPatch(TestDir, null, $"*** Update File: {target}", "@@", "-a", "+b"),
+            "NotebookEdit" => Hook(tool, new { notebook_path = target, new_source = "x" }),
+            _ => FileTool(tool, target),
+        };
         var reason = (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
 
         Assert.StartsWith(ProtectedRefusal, reason);
@@ -175,32 +180,60 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(await GuardWithStdinAsync(Bash(command))));
     }
 
-    // ---- Host memory (DR 055) ----
-
-    // {H} is the user's home, {X} CODEX_HOME, which the case points at a scratch folder.
+    // The path a command after a cd names depends on that cd; dydo's own commands skip the refusal.
     [Theory]
-    [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused")]
-    [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md")]
-    [InlineData("Edit", ".claude/agent-memory/reviewer/MEMORY.md")]
-    [InlineData("apply_patch", "{X}/memories/note.md")]
-    [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md")]
-    public async Task HostMemoryWrite_IsRefused(string tool, string target)
+    [Trait("Job", "contract: guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
+    [InlineData("cd /tmp && ls", "deny")]
+    [InlineData("cd /c/Users/User/Desktop/Projects && git diff --name-only", "deny")]
+    [InlineData("cd tools", "allow")]
+    [InlineData("cd tools && dydo check", "allow")]
+    public async Task CdChainedWithACommand_IsRefused(string command, string decision)
     {
         await InitProjectAsync("none");
 
-        var reason = await WithCodexHome(async codexHome =>
+        var result = await GuardWithStdinAsync(Bash(command));
+
+        Assert.Equal(decision, Decision(result));
+        if (decision == "deny") Assert.StartsWith("BLOCKED: Don't chain cd", result.Stderr);
+    }
+
+    // ---- Host memory (DR 055) ----
+
+    // {H} is the user's home; {X} is CODEX_HOME and {A} the autoMemoryDirectory the project's
+    // settings name, both in a scratch folder. A patch applies from the project, or from the cwd a
+    // row names; "apply_patch CRLF" ends its lines as Codex on Windows does.
+    [Theory]
+    [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused: projects/*/memory and agent-memory* under any ~/.claude* profile, the autoMemoryDirectory, the project's .claude/agent-memory*, $CODEX_HOME/memories; a folder beside one is not")]
+    [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true)]
+    [InlineData("Write", "{H}/.claude-personal2/projects/p/memory/MEMORY.md", null, true)]
+    [InlineData("Write", "{A}/MEMORY.md", null, true)]
+    [InlineData("Write", "{A}-other/MEMORY.md", null, false)]
+    [InlineData("Edit", ".claude/agent-memory/reviewer/MEMORY.md", null, true)]
+    [InlineData("apply_patch", "{X}/memories/note.md", null, true)]
+    [InlineData("apply_patch CRLF", "{X}/memories/note.md", null, true)]
+    [InlineData("apply_patch", "memories/note.md", "{X}", true)]
+    [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md", null, true)]
+    public async Task HostMemoryWrite_IsRefusedOnlyInAMemoryFolder(string tool, string target, string? cwd, bool refused)
+    {
+        await InitProjectAsync("none");
+
+        await WithCodexHome(async codexHome =>
         {
+            WriteFile(".claude/settings.local.json", $$"""{ "autoMemoryDirectory": "{{Expand("{A}", codexHome)}}" }""");
             var path = Expand(target, codexHome);
             var payload = tool switch
             {
                 "Bash" => Bash(path),
-                "apply_patch" => ApplyPatch(TestDir, null, $"*** Update File: {path}", "@@", "-a", "+b"),
+                "apply_patch" or "apply_patch CRLF" => ApplyPatchWith(tool == "apply_patch" ? "\n" : "\r\n",
+                    cwd == null ? TestDir : Expand(cwd, codexHome), null, $"*** Update File: {path}", "@@", "-a", "+b"),
                 _ => FileTool(tool, path),
             };
-            return (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
-        });
+            var result = await GuardWithStdinAsync(payload);
 
-        Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", reason);
+            if (refused) Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", result.AssertPreToolUseDenied());
+            else result.AssertPreToolUseAllowed();
+            return 0;
+        });
     }
 
     [Theory]
@@ -222,6 +255,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
 
     private static string Expand(string template, string codexHome) => template
         .Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/'))
+        .Replace("{A}", $"{codexHome}/notes-memory")
         .Replace("{X}", codexHome);
 
     private static async Task<T> WithCodexHome<T>(Func<string, Task<T>> body)

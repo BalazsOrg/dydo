@@ -33,7 +33,11 @@ public abstract class GuardHookCaseBase : GuardHookTestBase
 
     /// <summary>Codex's real apply_patch payload: the whole patch in tool_input.command, no file_path.</summary>
     protected static string ApplyPatch(string? cwd, string? agentId, params string[] body) =>
-        Hook("apply_patch", new { command = string.Join("\n", ["*** Begin Patch", .. body, "*** End Patch"]) + "\n" },
+        ApplyPatchWith("\n", cwd, agentId, body);
+
+    /// <summary>The same payload with every patch line ended by <paramref name="newline"/>: "\r\n" on Windows.</summary>
+    protected static string ApplyPatchWith(string newline, string? cwd, string? agentId, params string[] body) =>
+        Hook("apply_patch", new { command = string.Join(newline, ["*** Begin Patch", .. body, "*** End Patch"]) + newline },
             agentId, cwd, codex: true);
 
     /// <summary>Appends nudges to the dydo.json init wrote, so the shipped ones stay in force.</summary>
