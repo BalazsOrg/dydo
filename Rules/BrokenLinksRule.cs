@@ -25,34 +25,30 @@ public class BrokenLinksRule : RuleBase
                 continue;
             }
 
-            // A NUL is the one character Path.GetFullPath rejects in a target; such a link points nowhere.
-            if (link.Target.Contains('\0'))
-            {
-                yield return CreateError(doc, $"Broken link: {link.Target}", link.LineNumber);
-                continue;
-            }
-
             // For non-markdown links (images, etc.), check if file exists on disk.
-            // Empty target ([label](#anchor)) flows to the resolver branch below.
-            if (link.Target.Length > 0 && !link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
-            {
-                var resolvedPath = PathUtils.ResolvePath(
-                    Path.Combine(basePath, doc.RelativePath),
-                    link.Target
-                );
+            // Empty target ([label](#anchor)) flows to the resolver branch.
+            var isAsset = link.Target.Length > 0 && !link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
-                if (!File.Exists(resolvedPath))
-                {
-                    yield return CreateError(doc, $"Broken link: {link.Target}", link.LineNumber);
-                }
-                continue;
-            }
-
-            if (!_linkResolver.ResolveLink(doc, link, allDocs, basePath))
+            if (!Resolves(doc, link, isAsset, allDocs, basePath))
             {
-                var anchorInfo = link.Anchor != null ? $"#{link.Anchor}" : "";
+                var anchorInfo = !isAsset && link.Anchor != null ? $"#{link.Anchor}" : "";
                 yield return CreateError(doc, $"Broken link: {link.Target}{anchorInfo}", link.LineNumber);
             }
+        }
+    }
+
+    private bool Resolves(DocFile doc, LinkInfo link, bool isAsset, List<DocFile> allDocs, string basePath)
+    {
+        try
+        {
+            return isAsset
+                ? File.Exists(PathUtils.ResolvePath(Path.Combine(basePath, doc.RelativePath), link.Target))
+                : _linkResolver.ResolveLink(doc, link, allDocs, basePath);
+        }
+        // A target the path APIs reject as malformed (a NUL, or past Windows' length limit) points nowhere.
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        {
+            return false;
         }
     }
 }
