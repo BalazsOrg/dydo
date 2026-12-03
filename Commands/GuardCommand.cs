@@ -1212,7 +1212,7 @@ public static partial class GuardCommand
             var config = configService.LoadConfig(basePath);
             var dydoRoot = config == null
                 ? null
-                : Path.Combine(projectRoot, config.Structure.Root);
+                : Path.Combine(projectRoot, ConfigFileLocator.RootFolder(config.Structure.Root));
             var timestampPath = dydoRoot == null
                 ? null
                 : Path.Combine(dydoRoot, "_system", ".local", "last-validation");

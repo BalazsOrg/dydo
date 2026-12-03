@@ -476,6 +476,7 @@ public class GuardPrReadyTests(PushedProjectTemplates templates) : IntegrationTe
     [InlineData("second worktree dirty")]
     [InlineData("case-differing worktree dirty")]
     [InlineData("unpushed worktree")]
+    [InlineData("malformed config worktree")]
     public async Task BranchHolder_ThatIsNotReady_RefusesTheCall(string holder)
     {
         await InitPushedProject(withWorktree: true);
@@ -483,6 +484,16 @@ public class GuardPrReadyTests(PushedProjectTemplates templates) : IntegrationTe
         {
             case "prunable":
                 Directory.Delete(Worktree, recursive: true);
+                break;
+            // DYD-1743: clean and pushed, but its dydo.json does not parse; the guard runs from the
+            // healthy main checkout, so only the tree check can see it.
+            case "malformed config worktree":
+                Directory.CreateDirectory(Path.Combine(Worktree, "manual"));
+                File.WriteAllText(Path.Combine(Worktree, "manual", "index.md"), "# Index\n");
+                File.WriteAllText(Path.Combine(Worktree, "dydo.json"), """{"structure": {"root": "manual"},""");
+                Commit(Worktree, "malformed config");
+                // origin now names LC's URL, so the push is the local tracking ref the check reads.
+                Git(Worktree, "update-ref", "refs/remotes/origin/topic", "HEAD");
                 break;
             case "unpushed worktree":
                 File.WriteAllText(Path.Combine(Worktree, "more.txt"), "m\n");

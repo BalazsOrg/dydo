@@ -14,6 +14,21 @@ through Linear's official surfaces.
 
 `dydo.json` lives at the project root and is created by `dydo init`.
 
+A `dydo.json` is UTF-8, with or without a byte-order mark, or UTF-16 or UTF-32 marked by one. It is
+malformed when it exists but its bytes are not valid in that encoding or do not parse, when its fields have
+the wrong types, when it holds an explicit `null` where a field has a value (`structure`,
+`structure.root`, `nudges`, a nudge, a `scanExclude` entry), or when its `structure.root` cannot
+name a folder (a character no path or file name can hold, a part longer than a file name can be:
+255 bytes, or 255 UTF-16 units on Windows, or a path that runs through a file). A malformed `dydo.json` is an error, never an absent file or a default: the
+guard refuses every call until it is fixed, with
+`BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
+stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
+reports the tree not ready.
+
+An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
+a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
+gives no project off-limits patterns.
+
 ### Active schema
 
 ```json

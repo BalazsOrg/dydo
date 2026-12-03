@@ -194,7 +194,7 @@ public static class InitCommand
                 Console.WriteLine("  - Codex hooks configured");
             }
 
-            UpdateGitignore(projectRoot, config?.Structure.Root ?? "dydo", integrations);
+            UpdateGitignore(projectRoot, ConfigFileLocator.RootFolder(config?.Structure.Root ?? ""), integrations);
 
             // Joining wires this machine, but the integration set is project state: record it
             // so dydo.json reflects every integration the project actually uses (issue 0300).

@@ -101,6 +101,68 @@ public class FixCommandIntegrationTests : IntegrationTestBase
         Assert.DoesNotContain("_system/audit/", fixedEntries);
     }
 
+    // drafts/ is excluded from scanning, and its badly named file is the user's to keep. A
+    // dydo.json fix cannot parse must stop fix, naming dydo.json, under either root: read as
+    // absent, it dropped the exclusion and renamed the file, or found no docs folder at all.
+    [Theory]
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent made dydo fix drop the project's scanExclude, or miss a custom root")]
+    [InlineData("dydo")]
+    [InlineData("docs")]
+    public async Task Fix_MalformedConfig_StopsNamingItAndChangesNothing(string root)
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = root;
+        config["scanExclude"]!.AsArray().Add("drafts/");
+        if (root != "dydo") Directory.Move(DydoDir, Path.Combine(TestDir, root));
+        WriteFile($"{root}/drafts/Bad Name.md", "# Draft\n");
+        WriteFile("dydo.json", config.ToJsonString().TrimEnd()[..^1]);
+
+        var (exitCode, _, stderr) = ConsoleCapture.All(() => FixCommand.Execute(null));
+
+        Assert.True(File.Exists(Path.Combine(TestDir, root, "drafts", "Bad Name.md")), "fix renamed an excluded file");
+        Assert.Equal(ExitCodes.ToolError, exitCode);
+        Assert.Contains("dydo.json has Invalid JSON", stderr);
+    }
+
+    // A root naming dydo/index.md instead of its folder: discovery found no folder there and fell
+    // back to a legacy docs/ folder, so fix worked on a corpus dydo.json does not name.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 a structure.root running through a file sent docs discovery to the legacy fallback instead of naming dydo.json")]
+    public async Task Fix_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+
+        var (exitCode, _, stderr) = ConsoleCapture.All(() => FixCommand.Execute(null));
+
+        Assert.Equal(ExitCodes.ToolError, exitCode);
+        Assert.Contains("dydo.json structure.root runs through a file", stderr);
+    }
+
+    // The same root through index's own folder argument, which skips docs discovery: the config
+    // load itself must reject the root, or index rewrites the file the root names.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 dydo index <path> loaded a structure.root running through a file and rewrote that file")]
+    public async Task Index_WithAFolder_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+        var index = ReadFile("docs/index.md");
+
+        var result = await RunAsync(IndexCommand.Create(), "docs");
+
+        Assert.Equal(index, ReadFile("docs/index.md"));
+        Assert.True(result.ExitCode == ExitCodes.ToolError, $"exit {result.ExitCode}: {result.Stdout}");
+        Assert.Contains("dydo.json structure.root runs through a file", result.Stderr);
+    }
+
     private void RemoveScanExcludeInvariant(string configPath)
     {
         var config = new ConfigService().LoadConfigStrict(TestDir)!;

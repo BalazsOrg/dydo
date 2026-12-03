@@ -51,10 +51,21 @@ public class OffLimitsService : IOffLimitsService
         _protectedCompiled.Clear();
 
         var offLimitsPath = GetOffLimitsPath(_basePath);
-        if (offLimitsPath == null || !File.Exists(offLimitsPath))
+        if (offLimitsPath == null)
             return;
 
-        var content = File.ReadAllText(offLimitsPath);
+        // Only a missing file means no project patterns. Any other failure to read it propagates,
+        // where File.Exists would have read it as missing; the guard refuses on it. A root that
+        // runs through a file was already refused when dydo.json was read.
+        string content;
+        try
+        {
+            content = File.ReadAllText(offLimitsPath);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return;
+        }
         var (patterns, whitelist, protectedPaths) = ParseSections(content);
 
         _patterns = patterns;

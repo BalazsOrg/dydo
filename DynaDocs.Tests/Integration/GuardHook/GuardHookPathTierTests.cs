@@ -94,6 +94,95 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(await GuardWithStdinAsync(FileTool("Read", target))));
     }
 
+    // The project keeps its docs, and its off-limits file, under structure.root "docs", so the
+    // default root holds no off-limits file. A dydo.json the guard cannot parse must not send it to
+    // that default root, where .env is open: it refuses the call and names dydo.json. An explicit
+    // null is malformed too: a null root picked the default root, and a null nudge list or nudge
+    // threw inside the call's decision, which lets a call through. So is a root that cannot name a
+    // folder, a NUL in it or a name over the filesystem's limit, or that runs through a file: the
+    // lookup of its off-limits file failed and read as no file. A dydo.json whose bytes are not
+    // valid in its encoding (UTF-8, or the UTF-16 or UTF-32 its byte-order mark names) is
+    // malformed too: decoded with replacement characters, its root named another folder.
+    [Theory]
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
+    [InlineData("a valid config", "Read")]
+    [InlineData("a missing closing brace", "Read")]
+    [InlineData("a root of the wrong type", "Read")]
+    [InlineData("a null document", "Read")]
+    [InlineData("a null root", "Read")]
+    [InlineData("a root that is no path", "Read")]
+    [InlineData("a root name too long for a folder", "Read")]
+    [InlineData("a root name too long under a missing folder", "Read")]
+    [InlineData("a root through a file", "Read")]
+    [InlineData("a config in a legacy encoding", "Read")]
+    [InlineData("a config with a UTF-8 BOM and a legacy byte", "Read")]
+    [InlineData("a null structure", "Read")]
+    [InlineData("a null nudge list", "Bash")]
+    [InlineData("a null nudge", "Bash")]
+    public async Task MalformedConfig_WithACustomRoot_StillRefusesAnOffLimitsPath(string state, string tool)
+    {
+        await InitProjectAsync("none");
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs";
+        var valid = config.ToJsonString();
+        switch (state)
+        {
+            case "a root of the wrong type": config["structure"]!["root"] = 7; break;
+            case "a null root": config["structure"]!["root"] = null; break;
+            case "a root that is no path": config["structure"]!["root"] = "docs\0"; break;
+            case "a root name too long for a folder": config["structure"]!["root"] = new string('d', 256); break;
+            case "a root name too long under a missing folder": config["structure"]!["root"] = "missing/" + new string('d', 256); break;
+            case "a root through a file": config["structure"]!["root"] = "docs/index.md"; break;
+            case "a null structure": config["structure"] = null; break;
+            case "a null nudge list": config["nudges"] = null; break;
+            case "a null nudge": config["nudges"]!.AsArray().Add(null); break;
+        }
+        var text = state switch
+        {
+            "a valid config" => valid,
+            "a missing closing brace" => valid.TrimEnd()[..^1],
+            "a null document" => "null",
+            _ => config.ToJsonString(),
+        };
+        if (state.StartsWith("a config with") || state == "a config in a legacy encoding")
+        {
+            // Saved in Windows-1252, the root's é is the lone byte E9, behind a UTF-8 BOM or none.
+            Directory.Move(Path.Combine(TestDir, "docs"), Path.Combine(TestDir, "café"));
+            byte[] bom = state.Contains("BOM") ? [0xEF, 0xBB, 0xBF] : [];
+            File.WriteAllBytes(Path.Combine(TestDir, "dydo.json"),
+                [.. bom, .. System.Text.Encoding.Latin1.GetBytes(text.Replace("\"docs\"", "\"café\""))]);
+        }
+        else WriteFile("dydo.json", text);
+
+        var result = await GuardWithStdinAsync(tool == "Bash" ? Bash("cat .env") : FileTool("Read", ".env"));
+
+        Assert.False(result.IsPreToolUseAllowed, $"{state}: the guard allowed the read. Stderr: {result.Stderr}");
+        var reason = result.AssertPreToolUseDenied();
+        if (state == "a valid config") Assert.StartsWith(OffLimitsRefusal, reason);
+        else Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
+    }
+
+    // The must-allow twin of the rows above: an empty root is a valid config, and the root check
+    // must not mistake it for a malformed one. It means the default root, as it does for docs
+    // discovery and the PR check (configuration.md), so dydo/'s off-limits file binds.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo/")]
+    public async Task EmptyRoot_IsAValidConfigMeaningTheDefaultRoot()
+    {
+        await InitProjectAsync("none");
+        var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "";
+        WriteFile("dydo.json", config.ToJsonString());
+
+        var ordinary = await GuardWithStdinAsync(FileTool("Read", "notes.md"));
+        var offLimits = await GuardWithStdinAsync(FileTool("Read", ".env"));
+
+        Assert.True(ordinary.IsPreToolUseAllowed, $"the guard refused a read in a valid project. Stderr: {ordinary.Stderr}");
+        Assert.False(offLimits.IsPreToolUseAllowed, $"dydo/'s off-limits file did not bind. Stderr: {offLimits.Stderr}");
+        Assert.StartsWith(OffLimitsRefusal, offLimits.AssertPreToolUseDenied());
+    }
+
     // ---- Protected ----
 
     [Theory]
