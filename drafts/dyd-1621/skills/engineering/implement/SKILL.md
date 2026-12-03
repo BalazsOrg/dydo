@@ -20,6 +20,8 @@ It works the way it will be used, and you have proved it empirically: the comman
 
 **Code**
 
+- When code needs prose, change the code. Write comments only for a constraint, external quirk or invariant the code can't show.
+- Validate, narrow types, and handle errors where data crosses a system boundary (CLI args, config files, external APIs, network). Inside, trust the types: no re-validation and no redundant null checks.
 - Name things the way the project's glossary does: read `dydo/glossary.md`, then only the area glossaries your change touches.
 - *(Placeholder: the taste of the coding standards, distilled on its own ticket. Their checkable rules move into lint, hooks and tests.)*
 
