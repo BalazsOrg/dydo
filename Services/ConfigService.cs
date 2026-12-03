@@ -38,10 +38,15 @@ public class ConfigService : IConfigService
     private DydoConfig? Load(string? startPath, bool validateTesting)
     {
         var configPath = FindConfigFile(startPath);
-        if (configPath == null)
-            return null;
+        return configPath == null ? null : Parse(File.ReadAllText(configPath), validateTesting);
+    }
 
-        var json = File.ReadAllText(configPath);
+    /// <summary>
+    /// dydo.json's text as a config. Text that does not parse, a member of the wrong type, or an
+    /// explicit null where the model has a value throws <see cref="InvalidDataException"/>.
+    /// </summary>
+    internal static DydoConfig Parse(string json, bool validateTesting = false)
+    {
         try
         {
             if (validateTesting)
@@ -49,8 +54,12 @@ public class ConfigService : IConfigService
                 using var document = JsonDocument.Parse(json);
                 ValidateTesting(document.RootElement);
             }
-            return JsonSerializer.Deserialize(json, DydoConfigJsonContext.Default.DydoConfig)
+            var config = JsonSerializer.Deserialize(json, DydoConfigJsonContext.Default.DydoConfig)
                 ?? throw new InvalidDataException("dydo.json could not be deserialized.");
+            // Nullable annotations bind members, not list entries.
+            if (config.Nudges.Contains(null!) || config.ScanExclude.Contains(null!))
+                throw new InvalidDataException("dydo.json has a null entry in nudges or scanExclude.");
+            return config;
         }
         catch (JsonException ex)
         {

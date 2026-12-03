@@ -83,7 +83,14 @@ internal static class PrReadyCheck
         var root = GitRunner.Run(directory, "rev-parse", "--show-toplevel");
         if (!root.Ok) return [];
         var gitRoot = root.Text.Trim();
-        var prefix = ChangelogPrefix(directory, gitRoot);
+        string? prefix;
+        // The guard runs this check inside its fail-open decision, so a dydo.json it cannot read
+        // must come back as a problem, never as a throw.
+        try { prefix = ChangelogPrefix(directory, gitRoot); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return [ex.Message];
+        }
         if (prefix == null) return ["cannot inspect changelog gate evidence: docs root is missing or outside this repository"];
         var tracked = GitRunner.Run(gitRoot, "ls-files", "--stage", "-z", "--", ":(top,literal)" + prefix);
         if (!tracked.Ok) return [$"cannot inspect changelog gate evidence: {tracked.Error}"];

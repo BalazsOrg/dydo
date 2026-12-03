@@ -53,7 +53,8 @@ public static partial class PrReadyCommand
         }
         catch (InvalidDataException ex)
         {
-            problems = [.. problems, ex.Message];
+            // The tree check may already have reported the same dydo.json.
+            problems = [.. problems.Union([ex.Message])];
         }
 
         foreach (var problem in problems)

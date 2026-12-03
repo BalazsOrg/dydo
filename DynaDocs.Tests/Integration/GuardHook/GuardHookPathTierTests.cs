@@ -96,30 +96,43 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
 
     // The project keeps its docs, and its off-limits file, under structure.root "docs", so the
     // default root holds no off-limits file. A dydo.json the guard cannot parse must not send it to
-    // that default root, where .env is open: it refuses the call and names dydo.json.
+    // that default root, where .env is open: it refuses the call and names dydo.json. An explicit
+    // null is malformed too: a null root picked the default root, and a null nudge list or nudge
+    // threw inside the call's decision, which lets a call through.
     [Theory]
-    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits")]
-    [InlineData("a valid config")]
-    [InlineData("a missing closing brace")]
-    [InlineData("a root of the wrong type")]
-    [InlineData("a null document")]
-    public async Task MalformedConfig_WithACustomRoot_StillRefusesAnOffLimitsPath(string state)
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows")]
+    [InlineData("a valid config", "Read")]
+    [InlineData("a missing closing brace", "Read")]
+    [InlineData("a root of the wrong type", "Read")]
+    [InlineData("a null document", "Read")]
+    [InlineData("a null root", "Read")]
+    [InlineData("a null structure", "Read")]
+    [InlineData("a null nudge list", "Bash")]
+    [InlineData("a null nudge", "Bash")]
+    public async Task MalformedConfig_WithACustomRoot_StillRefusesAnOffLimitsPath(string state, string tool)
     {
         await InitProjectAsync("none");
         Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
         var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
         config["structure"]!["root"] = "docs";
         var valid = config.ToJsonString();
-        config["structure"]!["root"] = 7;
+        switch (state)
+        {
+            case "a root of the wrong type": config["structure"]!["root"] = 7; break;
+            case "a null root": config["structure"]!["root"] = null; break;
+            case "a null structure": config["structure"] = null; break;
+            case "a null nudge list": config["nudges"] = null; break;
+            case "a null nudge": config["nudges"]!.AsArray().Add(null); break;
+        }
         WriteFile("dydo.json", state switch
         {
             "a valid config" => valid,
             "a missing closing brace" => valid.TrimEnd()[..^1],
-            "a root of the wrong type" => config.ToJsonString(),
-            _ => "null",
+            "a null document" => "null",
+            _ => config.ToJsonString(),
         });
 
-        var result = await GuardWithStdinAsync(FileTool("Read", ".env"));
+        var result = await GuardWithStdinAsync(tool == "Bash" ? Bash("cat .env") : FileTool("Read", ".env"));
 
         Assert.False(result.IsPreToolUseAllowed, $"{state}: the guard allowed the read. Stderr: {result.Stderr}");
         var reason = result.AssertPreToolUseDenied();

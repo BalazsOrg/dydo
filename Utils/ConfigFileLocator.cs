@@ -1,7 +1,5 @@
 namespace DynaDocs.Utils;
 
-using System.Text.Json;
-
 internal static class ConfigFileLocator
 {
     internal const string FileName = "dydo.json";
@@ -31,21 +29,14 @@ internal static class ConfigFileLocator
         return config == null ? null : Path.GetDirectoryName(config);
     }
 
+    /// <summary>
+    /// The documentation root the dydo.json in <paramref name="projectRoot"/> names; an empty root
+    /// means the default. A dydo.json that cannot be read or parsed throws, as in
+    /// <see cref="Services.ConfigService.Parse"/>, rather than falling back to the default root.
+    /// </summary>
     internal static string GetDydoRoot(string projectRoot)
     {
-        var root = DefaultRoot;
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(projectRoot, FileName)));
-            if (document.RootElement.TryGetProperty("structure", out var structure)
-                && structure.TryGetProperty("root", out var configured)
-                && configured.GetString() is { Length: > 0 } value)
-                root = value;
-        }
-        catch (JsonException) { }
-        catch (IOException) { }
-        catch (InvalidOperationException) { }
-        catch (UnauthorizedAccessException) { }
-        return Path.Combine(projectRoot, root);
+        var root = Services.ConfigService.Parse(File.ReadAllText(Path.Combine(projectRoot, FileName))).Structure.Root;
+        return Path.Combine(projectRoot, root is { Length: > 0 } ? root : DefaultRoot);
     }
 }

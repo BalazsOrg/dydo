@@ -207,14 +207,20 @@ public sealed class PrReadyCommandTests : IDisposable
         Assert.Contains("not ready: the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block", stderr);
     }
 
-    // Committed and pushed, so only the config stands between the tree and ready.
-    [Fact]
+    // Committed and pushed, so only the config stands between the tree and ready. With the docs
+    // under manual/ and a leftover dydo/ without an index, reading the config as absent finds the
+    // fallback dydo/ for the changelog check and no docs folder for the warning scan.
+    [Theory]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent let pr-ready call the tree ready")]
-    public async Task MalformedConfig_IsNotReady()
+    [InlineData("dydo")]
+    [InlineData("manual")]
+    public async Task MalformedConfig_IsNotReady(string root)
     {
+        Directory.CreateDirectory(Path.Combine(_tree, root));
+        File.WriteAllText(Path.Combine(_tree, root, "index.md"), "# Index\n");
         Directory.CreateDirectory(Path.Combine(_tree, "dydo"));
-        File.WriteAllText(Path.Combine(_tree, "dydo", "index.md"), "# Index\n");
-        File.WriteAllText(Path.Combine(_tree, "dydo.json"), """{"structure": {"root": "dydo"},""");
+        File.WriteAllText(Path.Combine(_tree, "dydo", "notes.md"), "# Notes\n");
+        File.WriteAllText(Path.Combine(_tree, "dydo.json"), $$"""{"structure": {"root": "{{root}}"},""");
         Commit(_tree, "malformed config");
         Git(_tree, "push");
 

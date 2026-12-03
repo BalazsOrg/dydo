@@ -14,10 +14,12 @@ through Linear's official surfaces.
 
 `dydo.json` lives at the project root and is created by `dydo init`.
 
-A `dydo.json` that exists but does not parse, or whose fields have the wrong types, is an error,
-not an absent file. The guard refuses every call until it is fixed, with
-`BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix` and
-`index` stop with an error naming `dydo.json`, and `dydo pr-ready` reports the tree not ready.
+A `dydo.json` that exists but does not parse, whose fields have the wrong types, or that holds an
+explicit `null` where a field has a value (`structure`, `structure.root`, `nudges`, a nudge, a
+`scanExclude` entry) is an error, not an absent file or a default. The guard refuses every call
+until it is fixed, with `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`,
+`fix`, `index` and `graph` stop with an error naming `dydo.json`; and `dydo pr-ready`, like the
+guard's check on a PR call, reports the tree not ready.
 
 ### Active schema
 
