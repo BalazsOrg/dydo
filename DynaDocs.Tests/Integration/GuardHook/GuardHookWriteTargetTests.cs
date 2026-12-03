@@ -127,6 +127,24 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         else result.AssertPreToolUseAllowed();
     }
 
+    // A nudge matching every new file meets a write the tiers refuse: the tier's refusal is the answer.
+    [Theory]
+    [Trait("Job", "contract: configuration.md a new-file nudge runs after the off-limits and protected checks, in both lanes")]
+    [InlineData(".env.production", null, OffLimitsRefusal)]
+    [InlineData("dydo/index.md", null, ProtectedRefusal)]
+    [InlineData("dydo/index.md", "wkr-1", ProtectedRefusal)]
+    public async Task NewFileNudge_RunsAfterTheTiers(string path, string? agentId, string refusal)
+    {
+        await InitProjectAsync("none");
+        AddNudges((".", "Any new file.", "block", "new-file"));
+        File.Delete(Path.Combine(TestDir, path));
+
+        var reason = (await GuardWithStdinAsync(Hook("Write", new { file_path = path, content = "x" }, agentId, TestDir)))
+            .AssertPreToolUseDenied();
+
+        Assert.True(reason.StartsWith(refusal) && !reason.Contains("Any new file."), reason);
+    }
+
     [Fact]
     [Trait("Job", "contract: configuration.md a new-file warn blocks the first write and lets the retried write through")]
     public async Task NewFileWarn_BlocksTheFirstWrite_AndPassesTheRetry()
