@@ -34,8 +34,27 @@ internal static class ConfigFileLocator
     /// means the default. A dydo.json that cannot be read or parsed throws, as in
     /// <see cref="Services.ConfigService.Parse"/>, rather than falling back to the default root.
     /// </summary>
-    internal static string GetDydoRoot(string projectRoot) =>
-        Path.Combine(projectRoot, RootFolder(Services.ConfigService.ReadFile(Path.Combine(projectRoot, FileName)).Structure.Root));
+    internal static string GetDydoRoot(string projectRoot)
+    {
+        var root = Path.Combine(projectRoot, RootFolder(Services.ConfigService.ReadFile(Path.Combine(projectRoot, FileName)).Structure.Root));
+        return FileInTheWay(root) is { } file
+            ? throw new InvalidDataException($"dydo.json structure.root runs through a file, not a folder: {file}")
+            : root;
+    }
+
+    /// <summary>
+    /// The file standing where <paramref name="folder"/> or a folder above it should be: the
+    /// nearest existing one of them, when it is a file. Lookups through it fail as missing.
+    /// </summary>
+    internal static string? FileInTheWay(string folder)
+    {
+        for (var path = folder; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
+        {
+            if (Directory.Exists(path)) return null;
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
 
     /// <summary>The folder a <c>structure.root</c> names: an empty root means the default.</summary>
     internal static string RootFolder(string root) => root is { Length: > 0 } ? root : DefaultRoot;

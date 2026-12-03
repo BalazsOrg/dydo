@@ -14,7 +14,8 @@ through Linear's official surfaces.
 
 `dydo.json` lives at the project root and is created by `dydo init`.
 
-A `dydo.json` is malformed when it exists but is not UTF-8 or does not parse, when its fields have
+A `dydo.json` is UTF-8, with or without a byte-order mark, or UTF-16 or UTF-32 marked by one. It is
+malformed when it exists but its bytes are not valid in that encoding or do not parse, when its fields have
 the wrong types, when it holds an explicit `null` where a field has a value (`structure`,
 `structure.root`, `nudges`, a nudge, a `scanExclude` entry), or when its `structure.root` cannot
 name a folder (a character no path or file name can hold, a part longer than a file name can be:

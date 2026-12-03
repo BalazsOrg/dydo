@@ -64,7 +64,7 @@ public class OffLimitsService : IOffLimitsService
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             // A file where the root's folder should be fails as a missing folder too.
-            if (FileInTheWay(offLimitsPath) is { } file)
+            if (ConfigFileLocator.FileInTheWay(Path.GetDirectoryName(offLimitsPath)!) is { } file)
                 throw new InvalidDataException($"dydo.json structure.root runs through a file, not a folder: {file}", ex);
             return;
         }
@@ -188,17 +188,6 @@ public class OffLimitsService : IOffLimitsService
             }
         }
         return missing;
-    }
-
-    // The nearest existing ancestor of path, when it is a file rather than a folder.
-    private static string? FileInTheWay(string path)
-    {
-        for (var dir = Path.GetDirectoryName(path); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
-        {
-            if (Directory.Exists(dir)) return null;
-            if (File.Exists(dir)) return dir;
-        }
-        return null;
     }
 
     private string? GetOffLimitsPath(string basePath)

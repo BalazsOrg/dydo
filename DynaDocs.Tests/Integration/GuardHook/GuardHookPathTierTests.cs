@@ -114,6 +114,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     [InlineData("a root name too long under a missing folder", "Read")]
     [InlineData("a root through a file", "Read")]
     [InlineData("a config in a legacy encoding", "Read")]
+    [InlineData("a config with a UTF-8 BOM and a legacy byte", "Read")]
     [InlineData("a null structure", "Read")]
     [InlineData("a null nudge list", "Bash")]
     [InlineData("a null nudge", "Bash")]
@@ -143,11 +144,13 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
             "a null document" => "null",
             _ => config.ToJsonString(),
         };
-        if (state == "a config in a legacy encoding")
+        if (state.StartsWith("a config with") || state == "a config in a legacy encoding")
         {
-            // Saved in Windows-1252 without a BOM, the root's é is the lone byte E9.
+            // Saved in Windows-1252, the root's é is the lone byte E9, behind a UTF-8 BOM or none.
             Directory.Move(Path.Combine(TestDir, "docs"), Path.Combine(TestDir, "café"));
-            File.WriteAllBytes(Path.Combine(TestDir, "dydo.json"), System.Text.Encoding.Latin1.GetBytes(text.Replace("\"docs\"", "\"café\"")));
+            byte[] bom = state.Contains("BOM") ? [0xEF, 0xBB, 0xBF] : [];
+            File.WriteAllBytes(Path.Combine(TestDir, "dydo.json"),
+                [.. bom, .. System.Text.Encoding.Latin1.GetBytes(text.Replace("\"docs\"", "\"café\""))]);
         }
         else WriteFile("dydo.json", text);
 

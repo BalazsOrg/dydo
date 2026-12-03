@@ -125,6 +125,24 @@ public class FixCommandIntegrationTests : IntegrationTestBase
         Assert.Contains("dydo.json has Invalid JSON", stderr);
     }
 
+    // A root naming dydo/index.md instead of its folder: discovery found no folder there and fell
+    // back to a legacy docs/ folder, so fix worked on a corpus dydo.json does not name.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 a structure.root running through a file sent docs discovery to the legacy fallback instead of naming dydo.json")]
+    public async Task Fix_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+
+        var (exitCode, _, stderr) = ConsoleCapture.All(() => FixCommand.Execute(null));
+
+        Assert.Equal(ExitCodes.ToolError, exitCode);
+        Assert.Contains("dydo.json structure.root runs through a file", stderr);
+    }
+
     private void RemoveScanExcludeInvariant(string configPath)
     {
         var config = new ConfigService().LoadConfigStrict(TestDir)!;
