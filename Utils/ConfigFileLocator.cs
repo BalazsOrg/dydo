@@ -30,14 +30,6 @@ internal static class ConfigFileLocator
     }
 
     /// <summary>
-    /// The documentation root the dydo.json in <paramref name="projectRoot"/> names; an empty root
-    /// means the default. A dydo.json that cannot be read or parsed throws, as in
-    /// <see cref="Services.ConfigService.Parse"/>, rather than falling back to the default root.
-    /// </summary>
-    internal static string GetDydoRoot(string projectRoot) =>
-        Path.Combine(projectRoot, RootFolder(Services.ConfigService.ReadFile(Path.Combine(projectRoot, FileName)).Structure.Root));
-
-    /// <summary>
     /// The file standing where <paramref name="folder"/> or a folder above it should be: the
     /// nearest existing one of them, when it is a file. Lookups through it fail as missing.
     /// </summary>

@@ -25,7 +25,7 @@ internal static class ExplainsCheck
 
     public static List<string> Warnings(string directory, string? baseRef)
     {
-        var docsRoot = PathUtils.FindDocsFolder(directory);
+        var docsRoot = DocsFolder.Find(directory);
         if (docsRoot == null) return [];
         return Warnings(new DocScanner(new MarkdownParser()).ScanDirectory(docsRoot), docsRoot, baseRef);
     }

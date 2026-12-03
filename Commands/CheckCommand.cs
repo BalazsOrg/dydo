@@ -84,7 +84,7 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef)
     {
-        var basePath = PathUtils.FindDocsFolder(projectRoot);
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)

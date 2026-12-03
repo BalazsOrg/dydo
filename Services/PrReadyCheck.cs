@@ -120,7 +120,7 @@ internal static class PrReadyCheck
         // A containing dydo project can belong to an enclosing repository instead.
         var owner = GitRunner.Run(project, "rev-parse", "--show-toplevel");
         if (!owner.Ok || owner.Text.Trim() != gitRoot) return "dydo/project/changelog/";
-        var docs = ConfigFileLocator.GetDydoRoot(project);
+        var docs = DocsFolder.RootOf(project);
         // Git resolves symlinked ancestors before reporting a repository-relative prefix.
         var location = GitRunner.Run(docs, "rev-parse", "--show-toplevel", "--show-prefix");
         var lines = location.Text.Replace("\r\n", "\n").Split('\n');

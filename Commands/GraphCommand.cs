@@ -178,7 +178,7 @@ public static class GraphCommand
         if (projectRoot == null)
             return null;
 
-        var basePath = PathUtils.FindDocsFolder(projectRoot);
+        var basePath = DocsFolder.Find(projectRoot);
         if (basePath == null)
         {
             ConsoleOutput.WriteError("Could not find docs folder. Ensure a 'docs' folder with index.md exists.");
