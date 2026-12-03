@@ -124,24 +124,69 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
       invalid JSON.
 
     So:
-    - **Allocate under a clean root.** `FixtureRoot` is the temp folder, or, when a `dydo.json` sits
-      in it or above it, the folder just above the highest one. Every in-process project, scratch
-      home and spawned project is created there. This needs no product change: the walk-up stops at
-      the nearest `dydo.json`, so a project with none above it finds only its own, and a case run
-      outside any project finds none.
-    - **Fail at setup, never in a row.** `GuardHookCaseBase.InitializeAsync` asserts that no
-      `dydo.json` sits at or above the case's project. The shared `InitProjectAsync` asserts that
-      init succeeded. The spawned constructor asserts its init too, and cleans up when it fails.
+    - **Allocate under a clean root, and refuse any other.** `FixtureRoot` is the temp folder's
+      real path, with every symbolic link in every component followed. When a `dydo.json` sits at
+      or above that real path, or at or above the path as given, setup fails loudly: "a dydo.json
+      at `<path>` sits above the temp folder; run the tests with a TMPDIR outside any dydo
+      project". No fixture is ever allocated outside the temp folder. Every in-process project,
+      scratch home and spawned project is created under the real path. This needs no product
+      change: the walk-up stops at the nearest `dydo.json`, so a project with none above it finds
+      only its own, and a case run outside any project finds none. Step 13 says why the r4 fix's
+      fallback was replaced.
+    - **Fail at setup, never in a row.** `FixtureRoot` refuses a polluted temp folder before
+      anything is set or allocated. `GuardHookCaseBase.InitializeAsync` then asserts that no
+      `dydo.json` sits at or above the case's project, or the working directory dydo walks from, on
+      either's real path. The shared `InitProjectAsync` asserts that init succeeded. The spawned
+      constructor makes the same project check and asserts its init too, and cleans up when it
+      fails.
     - **Give every row whose answer git decides its own checkout.** All four PR-body rows run in a pushed
       checkout inside the project, which git finds first. That also bounds the PR-ready check's
       isolated git call, which strips every `GIT_*` variable and so would ignore a
-      `GIT_CEILING_DIRECTORIES`. The only other row whose command can reach git is the spawned
-      DYD-675 row. Its `git push --force origin main` names `main`, which the merge-route check
-      matches as a default branch whatever git answers, so no checkout above it can change the row.
+      `GIT_CEILING_DIRECTORIES`. The only other row whose command could reach git is the spawned
+      DYD-675 row, and it never does. Its `git push --force origin main` is refused as `Force push`
+      by the dangerous-pattern check, which runs before the merge-route check and its git lookup
+      (`Commands/GuardCommand.cs:639`). No checkout above it can change the row.
     - **Serialize every fixture file.** A settings file is built with `JsonObject`, never by
       interpolating a path into JSON text.
     - **Prove it with a hostile-environment driver.** It runs the area under each hostile
       environment and diffs a listing of the hostile folders; see the checklist below.
+13. **Check the path the product resolves, and refuse rather than fall back.** r5's lesson
+    (DYD-1778). The r4 fix checked the temp folder's path as given. When a `dydo.json` sat above
+    it, the fix moved the fixtures to the folder above the highest one. Both halves failed:
+    - **A symbolic link.** With `TMPDIR` a link into `foreign-project/tmp`, the fixture walked the
+      link's own ancestry. dydo, whose working directory is the real path, walked the foreign
+      project's. The "no dydo.json" row wrote `foreign-project/foreign-dydo/_system/.local/last-validation`.
+    - **The fallback.** The folder above the highest `dydo.json` lies outside the temp area. It is
+      `/` when `/tmp/dydo.json` exists. With a read-only grandparent, every row threw
+      `UnauthorizedAccessException`.
+    - **A failed setup.** `TMPDIR` was set in a field initializer and restored in the constructor
+      body. A base constructor that throws never reaches that body, and xUnit disposes no instance
+      whose constructor threw, so `TMPDIR` stayed changed.
+    - **A legal path character, again.** `HostIsolation` rewrote `\` to `/` after allocation. Off
+      Windows a backslash is a filename character, so the homes landed in a sibling tree and six
+      scratch folders leaked (DYD-1780).
+
+    So:
+    - **Resolve what the product resolves.** Follow every link in every component, and check both
+      walks: the path as given, which dydo walks on Windows, and the real path, which it walks
+      elsewhere.
+    - **Never move a fixture somewhere the runner did not offer.** A polluted temp folder is the
+      runner's to fix. Setup names the file and stops, before anything is set or allocated.
+    - **Restore every process-wide value on every failure path.** The constructor body restores
+      `TMPDIR`. Failing that, the first exception thrown on the thread while it is in force restores
+      it. The homes are set only after their scratch folder exists, and the setup check runs before
+      either.
+    - **Normalise a separator only where it is one.** `HostIsolation` keeps the allocated path off
+      Windows.
+    - **Prove a fixture where the area cannot.** Every area row runs under the one temp folder, so
+      `GuardHookFixtureTests` builds each layout itself, under a scratch folder of the clean root:
+      - a `dydo.json` in the temp folder, above it, above a link's target and above the link;
+      - links in the last folder and in a middle one, relative, chained and up a level;
+      - a setup that throws and one that succeeds;
+      - a backslash in a POSIX path.
+
+      These 12 rows are the only area rows that test a fixture rather than the guard. Each is
+      tagged as the trap of the fixture bug it carries.
 
 ## Out of area, and where each cut goes
 
@@ -176,6 +221,7 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | New area after the r1 fix | 48 methods, 168 rows | 5 s | 20 s |
 | New area after the r2 fix | 50 methods, 194 rows | 5 s | 17 s |
 | New area after the r3 fix | 50 methods, 193 rows | 7 s | 21 s |
+| New area after the r5 fix | 55 methods, 205 rows (193 guard rows, 12 fixture rows) | 5 s | 20 s |
 
 The r1 fix added 30 rows for DYD-1751's twelve blockers and two of its shoulds, all but two of them
 on methods that existed; the two new methods are the cd-chain refusal and the `dotnet run` twin.
@@ -199,6 +245,12 @@ The r4 fix closed DYD-1774's two blockers, its should and its nit in fixtures. I
 and removed none: the area stays 50 methods and 193 rows. It added `FixtureRoot`, the clean root
 every fixture is allocated under (method step 12). The full suite on the fix's tree: 4499 passed,
 37 skipped (none in this area), 0 failed, 3 m 51 s test duration, exit 0.
+
+The r5 fix closed DYD-1779, should DYD-1780 and r5's record nit in fixtures. It changed no guard
+row. It added `GuardHookFixtureTests`, 5 methods and 12 rows that prove the fixtures under the
+layouts no single runner shows (method step 13). The area is 55 methods and 205 rows. The full
+suite on the fix's tree: 4511 passed, 37 skipped (none in this area), 0 failed, 4 m 2 s test
+duration, exit 0.
 
 ## Red-check record
 
@@ -320,6 +372,16 @@ empty stdout.
 | P107-DYD1775-setup-skips-ancestor-check | the area, under Ra | `GuardHook/FixtureRoot.cs`, `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:   191, Passed:     2, Skipped:     0, Total:   193, Duration: 558 ms | Expected success but got exit code 2. |
 | P108-DYD1776-inline-body-rows-without-checkout | the area, under Rb | `GuardHook/GuardHookNudgeTests.cs` | Failed!  - Failed:     2, Passed:   191, Skipped:     0, Total:   193, Duration: 7 s | Assert.StartsWith() Failure: String start does not match |
 | P109-DYD1777-settings-interpolated | the area, under Rc | `GuardHook/GuardHookPathTierTests.cs` | Failed!  - Failed:     3, Passed:   190, Skipped:     0, Total:   193, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P110-DYD1779-lexical-ancestry-only | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 11 s | Assert.Throws() Failure: No exception was thrown |
+| P110b-DYD1779-lexical-ancestry-only-under-H1 | the area, under H1 | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:   199, Passed:     6, Skipped:     0, Total:   205, Duration: 106 ms | A dydo.json above the case's project would decide it: /var/tmp/dyd1734-r5-hostile/h1/foreign-project/dydo.json |
+| P111-DYD1779-fallback-restored | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     4, Passed:   201, Skipped:     0, Total:   205, Duration: 10 s | Assert.Throws() Failure: No exception was thrown |
+| P111b-DYD1779-fallback-restored-under-H2 | the area, under H2 | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:   205, Passed:     0, Skipped:     0, Total:   205, Duration: 110 ms | System.UnauthorizedAccessException : Access to the path '/var/tmp/dyd1734-r5-hostile/h2/grandparent/dydo-integration-test-935edb87' is denied. |
+| P112-DYD1779-no-restore-on-throw | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 10 s | Assert.Equal() Failure: Collections differ |
+| P113-DYD1779-no-restore-in-constructor-body | the area | `GuardHook/GuardHookCaseBase.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 10 s | Assert.Equal() Failure: Strings differ |
+| P114-DYD1779-allocation-on-lexical-path | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     4, Passed:   201, Skipped:     0, Total:   205, Duration: 12 s | a linked last folder |
+| P115-DYD1779-link-followed-in-last-folder-only | the area | `GuardHook/FixtureRoot.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 11 s | a linked middle folder |
+| P116-DYD1780-backslash-rewritten | the area | `GuardHook/HostIsolation.cs` | Failed!  - Failed:     1, Passed:   204, Skipped:     0, Total:   205, Duration: 12 s | Assert.StartsWith() Failure: String start does not match |
+| P116b-DYD1780-backslash-rewritten-under-H3 | the area, under H3 | `GuardHook/HostIsolation.cs` | Failed!  - Failed:    22, Passed:   183, Skipped:     0, Total:   205, Duration: 11 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 
 P47-P64 are the r1 fix's plants, one per blocker or should of DYD-1751 (B1 has two, B2 and B4
 three and two), run by a second driver on the fix's working tree over `dcc9e4b39` in one capped,
@@ -455,6 +517,51 @@ puts back the fixture's old behaviour, and its environment is the one that expos
   a self-check throws. That branch runs only on Windows, and no plant can make its checks throw
   while the fixture works.
 
+P110-P116b are the r5 fix's plants, for DYD-1779 and should DYD-1780, the Bug and should DYD-1778
+filed. A fifth driver ran each one against the whole area of 205 rows, on the fix's working tree
+over `e54bd2af9`, in one capped, gate-locked run. A plant marked `b` ran under the hostile
+environment that shows the bug end to end; the others ran under a clean `TMPDIR`. Each run ended
+on failed tests, and none failed to build. Every plant was restored by its bytes, and `git status`
+afterwards showed only the owned paths. As in r4, each plant puts back the fixture's old behaviour.
+
+- **DYD-1779, the symlinked `TMPDIR`.** P110 checks only the path as given, the r4 rule. It
+  reddened only the "above the link's target" row of `TempFolderBelowADydoJson_FailsSetupNamingIt`.
+  Under H1 (P110b), the second line held: 193 guard rows failed at the setup check, which named
+  the foreign `dydo.json`. The 3 spawned cases are among them. The foreign project was unchanged.
+- **DYD-1779, the fallback.** P111 puts back the r4 fallback: the folder above the highest
+  `dydo.json`. It reddened all 4 rows of `TempFolderBelowADydoJson_FailsSetupNamingIt`. Under H2
+  (P111b) it reproduced r5's run: all 205 rows tried to allocate in the read-only grandparent and
+  threw `UnauthorizedAccessException`.
+- **DYD-1779, the allocation on the real path.** P114 allocates on the path as given. It reddened
+  the 4 linked rows of `CleanTempFolder_ResolvesToItsRealPath`. P115 follows a link only in the
+  last folder, and it reddened only the "linked middle folder" row.
+- **DYD-1779, `TMPDIR` left changed.** P112 drops the restore on a throw. It reddened only
+  `FailedSetup_LeavesTheProcessAsItWas`: after the failed constructor, `TMPDIR` still named the
+  fixture root. P113 drops the restore in the constructor body, and it reddened only
+  `SucceededSetup_RestoresTheTempFolderBeforeTheCaseRuns`.
+- **DYD-1780, the rewritten backslash.** P116 puts back the unconditional rewrite. It reddened only
+  `HostScratch_IsTheFolderItAllocated_AndLeavesNothing`. Under H3 (P116b), 194 `dydo-host-*`
+  folders leaked into the hostile temp folder, the reviewer's reproduction at full scale. The fix
+  leaks none.
+
+The sweep covered each of r5's three problems everywhere else in the area:
+- **A path checked against what dydo resolves.** There are three checks: the root, the in-process
+  setup check and the spawned setup check. All three now go through `FixtureRoot.ConfigsDeciding`,
+  which walks both the path as given and its real path. The in-process check also walks the
+  working directory dydo starts from. No other fixture compares a path with dydo's.
+- **An allocation that could leave the temp area.** Each allocation goes through
+  `FixtureRoot.CreateFolder` or the temp variable, under the root, and nowhere else. That covers
+  the in-process project, the scratch homes, the spawned project and the proof scratch.
+- **A process-wide value left changed by a failed setup.** The temp variable is restored on success
+  and on a throw. The homes `HostIsolation` names are set only after their scratch folder exists,
+  and only after the setup check has passed. Nothing after them can throw, which matters because
+  xUnit 2 does not call `DisposeAsync` when `InitializeAsync` throws. The rows' own changes, the
+  working directory and `CODEX_HOME`, are restored by `IntegrationTestBase.Dispose` and
+  `DisposeAsync`. One residual sits outside the owned paths: `IntegrationTestBase`'s constructor
+  clears `DYDO_WINDOW` before it sets the working directory, so a throw from that last statement
+  would leave the variable cleared. That statement throws only if the folder the constructor has
+  just created is gone.
+
 ### The hermeticity checklist
 
 Every environment input that the guard, `dydo init` or the daily validation reads, and how the
@@ -463,9 +570,9 @@ each input its code reads, or the record says why not.
 
 | Input | Read by | Fixture control | Proved by |
 |---|---|---|---|
-| A `dydo.json` at or above the project | init (refuses), the guard's config, the daily validation (its root) | `FixtureRoot`; setup asserts none is above the project and that init succeeded | Ra, Rf, P106, P107 |
-| A `.git` at or above the project | git, in the PR-ready check and the body-file read | Every PR-body row runs in its own pushed checkout; the spawned DYD-675 push names `main`, a default branch whatever git answers | Rb, Rf, P108 |
-| `TMPDIR` (`TMP` on Windows) | the fixtures' own allocation; not the guard | `FixtureRoot`; every fixture file is serialized | Rc, P109 |
+| A `dydo.json` at or above the project | init (refuses), the guard's config, the daily validation (its root) | `FixtureRoot` refuses a temp folder with one at or above it, on its own path or its real path, and names the file; nothing is allocated elsewhere. Setup asserts none is above the project and that init succeeded | H1, H2, Ra, Rf, P110, P110b, P111, P111b |
+| A `.git` at or above the project | git, in the PR-ready check and the body-file read | Every PR-body row runs in its own pushed checkout; the spawned DYD-675 push is refused by the dangerous-pattern check before any git lookup | Rb, Rf, P108 |
+| `TMPDIR` (`TMP` on Windows) | the fixtures' own allocation; not the guard | `FixtureRoot` allocates under its real path. A case sets it only while its base constructor allocates and restores it on success or throw. Every fixture file is serialized; a backslash is kept off Windows | H1, H3, Rc, P109, P112-P116b |
 | `HOME` (the user's home off Windows) | the guard's `~/.claude*` and `~/.codex` folders; git's `~/.gitconfig` | Scratch `HOME` (`HostIsolation`) | Rd, Rf, r3's H2 |
 | `CLAUDE_CONFIG_DIR` | the guard: user settings and their `autoMemoryDirectory`, memory roots | Scratch folder | Rd, Rf |
 | `CODEX_HOME` | the guard: Codex memories | Scratch folder; one row unsets it | Rd, Rf |
@@ -516,3 +623,37 @@ assembly loads, before any case runs. It is the test framework's write, not a fi
 guard's. An earlier pass set the hostile `TMPDIR` on the whole runner instead, as r4's reviewer
 did. Ra and Rb passed that way too, 193 of 193, and the only writes in the hostile folders were the
 build's `NuGetScratch` and temp files.
+
+The r5 fix reran Ra to Rf and added H1 to H3, with the same driver method under
+`/var/tmp/dyd1734-r5-hostile/<env>` and `/tmp/dyd1734-r5/<run>.runsettings`, on the fix's working
+tree over `e54bd2af9`. The area is now 205 rows. "Fails loudly" means every row fails at setup with
+`System.InvalidOperationException : a dydo.json at <path> sits above the temp folder; run the tests
+with a TMPDIR outside any dydo project`, before anything is set or allocated.
+
+| Run | The test host's environment | Area | Exit | Hostile folders after the run | Result |
+|---|---|---|---|---|---|
+| H1 | `TMPDIR` is a link to `foreign-project/tmp`, and `foreign-project` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 205 fail loudly, naming `…/h1/foreign-project/dydo.json` | 1 | unchanged; no `foreign-dydo` | `run-1796273253373-099c7da8` |
+| H2 | `TMPDIR` is `grandparent/parent/tmp`; `parent` holds the foreign `dydo.json`; `grandparent` is mode 0555 | 205 fail loudly, naming `…/h2/grandparent/parent/dydo.json`; no `UnauthorizedAccessException` | 1 | unchanged | `run-1796273263514-fc769f7a` |
+| H3 | `TMPDIR` is `…/h3/we"ird dir é back\slash`, a literal backslash | 183 passed, 22 failed, 0 skipped | 1 | unchanged; no `dydo-host-*` left | `run-1796273272830-fdb75ed3` |
+| Ra | as in r4 | 205 fail loudly, naming `…/a/tmp/dydo.json` | 1 | unchanged | `run-1796273290206-fde3a7d5` |
+| Rb | as in r4 | 205 passed, 0 skipped | 0 | unchanged | `run-1796273304750-457c9a80` |
+| Rc | as in r4 | 205 passed, 0 skipped | 0 | unchanged | `run-1796273329868-607326be` |
+| Rd | as in r4 | 205 passed, 0 skipped | 0 | one file added, `xdg/Reqnroll/userid`; no hook marker | `run-1796273356100-64e4319d` |
+| Re | as in r4 | 205 passed, 0 skipped | 0 | unchanged | `run-1796273385818-ccd791e7` |
+| Rf | as in r4 | 205 fail loudly, naming `…/f/tmp/dydo.json` | 1 | one file added, `xdg/Reqnroll/userid`; no hook marker | `run-1796273414619-16a81ad0` |
+
+- **Ra and Rf now fail loudly, by design.** In r4 the fallback moved the fixtures above the foreign
+  `dydo.json`, so both passed. Under the r5 rule a temp folder below a `dydo.json` is the runner's
+  to fix, and setup refuses it.
+- **`TMPDIR` in H1 and H2.** The temp folder resolves before the variable is set, so a refused
+  temp folder never changes it. `FailedSetup_LeavesTheProcessAsItWas` proves the restore for a
+  setup that throws after the variable is set (P112).
+- **H3 is the product's, not a fixture's.** The 22 red rows are guard rows that should refuse and
+  pass instead: the protected-file, new-file-nudge and host-memory rows. dydo reads `\` as a path
+  separator on every platform (`Utils/PathUtils.cs`, `Commands/GuardCommand.cs:431`), so a project
+  whose real path holds a literal backslash is judged against a path that does not exist. The same
+  run on `e54bd2af9` failed 21 of 193 rows, the same 21, and leaked 193 `dydo-host-*` folders
+  (`run-1796273823892-3a4ecc7b`, in a scratch checkout of that commit). The one new red row is
+  `{U}/MEMORY.md`. The old rewrite had moved the homes into the sibling tree that the guard's
+  rewritten path names, which hid it. No fixture can avoid this while every fixture stays inside
+  the temp folder. Passing H3 needs a product change, which is outside this ticket.

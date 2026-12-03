@@ -15,6 +15,7 @@ public sealed class GuardHookProcessTests : IDisposable
 {
     private readonly string _projectDir;
     private readonly string _dllPath;
+    // A temp folder below a dydo.json fails here, loudly and before anything is allocated.
     private readonly HostIsolation _host = new();
 
     // xUnit disposes no instance whose constructor threw, so a failed setup cleans up after itself.
@@ -24,6 +25,8 @@ public sealed class GuardHookProcessTests : IDisposable
         try
         {
             _projectDir = FixtureRoot.CreateFolder("dydo-e2e-guard-");
+            var foreign = FixtureRoot.ConfigsDeciding(_projectDir).ToList();
+            Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
             var init = Run("", "init", "none");
             Assert.True(init.ExitCode == 0, $"dydo init exited {init.ExitCode}\n{init.Stdout}\n{init.Stderr}");
         }

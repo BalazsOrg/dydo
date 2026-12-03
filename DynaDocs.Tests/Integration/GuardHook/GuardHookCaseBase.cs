@@ -15,7 +15,9 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     protected const string OffLimitsRefusal = "BLOCKED: Path is off-limits";
 
     // A field initializer runs before IntegrationTestBase's constructor, which allocates TestDir
-    // under the temp folder; this constructor's body runs after it and restores the temp folder.
+    // under the temp folder; this constructor's body runs after it and restores the temp folder,
+    // which a throw in that constructor restores too. A temp folder below a dydo.json throws here,
+    // before anything is set or allocated.
     private readonly IDisposable _tempFolder = FixtureRoot.AsTempFolder();
     private readonly Dictionary<string, string?> _saved = [];
     private HostIsolation? _host;
@@ -32,12 +34,13 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     private HostIsolation Host => _host ?? throw new InvalidOperationException("The case has not started.");
 
     /// <summary>
-    /// Checks that no dydo.json sits at or above the project, where init and every walk-up would
-    /// find it, then swaps the homes. A polluted machine fails here, before any row's answer.
+    /// Checks that no dydo.json sits at or above the project or the working directory dydo walks up
+    /// from, on either's real path, then swaps the homes. A polluted machine fails here, before any
+    /// row's answer, and before any variable is set.
     /// </summary>
     public Task InitializeAsync()
     {
-        var foreign = FixtureRoot.ConfigsAtOrAbove(TestDir).ToList();
+        var foreign = FixtureRoot.ConfigsDeciding(TestDir).Union(FixtureRoot.ConfigsDeciding(Environment.CurrentDirectory)).ToList();
         Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
 
         _host = new HostIsolation();

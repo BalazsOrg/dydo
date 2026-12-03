@@ -12,7 +12,9 @@ internal sealed class HostIsolation : IDisposable
 {
     public HostIsolation()
     {
-        Scratch = FixtureRoot.CreateFolder("dydo-host-").Replace('\\', '/');
+        // A backslash is a separator only on Windows; off it, it is a legal character of the path.
+        var scratch = FixtureRoot.CreateFolder("dydo-host-");
+        Scratch = OperatingSystem.IsWindows() ? scratch.Replace('\\', '/') : scratch;
         try
         {
             Directory.CreateDirectory(Home);
