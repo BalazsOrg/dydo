@@ -16,7 +16,8 @@ through Linear's official surfaces.
 
 A `dydo.json` that exists but does not parse, whose fields have the wrong types, or that holds an
 explicit `null` where a field has a value (`structure`, `structure.root`, `nudges`, a nudge, a
-`scanExclude` entry) is an error, not an absent file or a default. The guard refuses every call
+`scanExclude` entry), or whose `structure.root` holds a character no path can, is an error, not
+an absent file or a default. The guard refuses every call
 until it is fixed, with `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`,
 `fix`, `index` and `graph` stop with an error naming `dydo.json`; and `dydo pr-ready`, like the
 guard's check on a PR call, reports the tree not ready.

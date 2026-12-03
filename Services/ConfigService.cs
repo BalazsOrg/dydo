@@ -59,6 +59,10 @@ public class ConfigService : IConfigService
             // Nullable annotations bind members, not list entries.
             if (config.Nudges.Contains(null!) || config.ScanExclude.Contains(null!))
                 throw new InvalidDataException("dydo.json has a null entry in nudges or scanExclude.");
+            // A root no path can hold names a folder that never exists, so its off-limits file
+            // would read as missing.
+            if (config.Structure.Root.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                throw new InvalidDataException("dydo.json structure.root holds a character no path can.");
             return config;
         }
         catch (JsonException ex)

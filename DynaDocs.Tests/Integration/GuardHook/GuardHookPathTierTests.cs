@@ -106,6 +106,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     [InlineData("a root of the wrong type", "Read")]
     [InlineData("a null document", "Read")]
     [InlineData("a null root", "Read")]
+    [InlineData("a root that is no path", "Read")]
     [InlineData("a null structure", "Read")]
     [InlineData("a null nudge list", "Bash")]
     [InlineData("a null nudge", "Bash")]
@@ -120,6 +121,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         {
             case "a root of the wrong type": config["structure"]!["root"] = 7; break;
             case "a null root": config["structure"]!["root"] = null; break;
+            case "a root that is no path": config["structure"]!["root"] = "docs\0"; break;
             case "a null structure": config["structure"] = null; break;
             case "a null nudge list": config["nudges"] = null; break;
             case "a null nudge": config["nudges"]!.AsArray().Add(null); break;
