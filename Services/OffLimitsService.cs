@@ -55,7 +55,8 @@ public class OffLimitsService : IOffLimitsService
             return;
 
         // Only a missing file means no project patterns. Any other failure to read it propagates,
-        // where File.Exists would have read it as missing; the guard refuses on it.
+        // where File.Exists would have read it as missing; the guard refuses on it. A root that
+        // runs through a file was already refused when dydo.json was read.
         string content;
         try
         {
@@ -63,9 +64,6 @@ public class OffLimitsService : IOffLimitsService
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            // A file where the root's folder should be fails as a missing folder too.
-            if (ConfigFileLocator.FileInTheWay(Path.GetDirectoryName(offLimitsPath)!) is { } file)
-                throw new InvalidDataException($"dydo.json structure.root runs through a file, not a folder: {file}", ex);
             return;
         }
         var (patterns, whitelist, protectedPaths) = ParseSections(content);

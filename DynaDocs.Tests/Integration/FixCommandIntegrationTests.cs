@@ -143,6 +143,26 @@ public class FixCommandIntegrationTests : IntegrationTestBase
         Assert.Contains("dydo.json structure.root runs through a file", stderr);
     }
 
+    // The same root through index's own folder argument, which skips docs discovery: the config
+    // load itself must reject the root, or index rewrites the file the root names.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 dydo index <path> loaded a structure.root running through a file and rewrote that file")]
+    public async Task Index_WithAFolder_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+        var index = ReadFile("docs/index.md");
+
+        var result = await RunAsync(IndexCommand.Create(), "docs");
+
+        Assert.Equal(index, ReadFile("docs/index.md"));
+        Assert.True(result.ExitCode == ExitCodes.ToolError, $"exit {result.ExitCode}: {result.Stdout}");
+        Assert.Contains("dydo.json structure.root runs through a file", result.Stderr);
+    }
+
     private void RemoveScanExcludeInvariant(string configPath)
     {
         var config = new ConfigService().LoadConfigStrict(TestDir)!;

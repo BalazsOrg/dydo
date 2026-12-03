@@ -43,10 +43,18 @@ public class ConfigService : IConfigService
 
     /// <summary>
     /// The dydo.json at <paramref name="path"/> as a config, by <see cref="Parse"/>. Bytes its
-    /// encoding cannot hold throw, where a lenient read would decode them to other characters.
+    /// encoding cannot hold throw, where a lenient read would decode them to other characters,
+    /// and so does a root that runs through a file, which every lookup under it would take for
+    /// a missing folder.
     /// </summary>
-    internal static DydoConfig ReadFile(string path, bool validateTesting = false) =>
-        Parse(Decode(File.ReadAllBytes(path)), validateTesting);
+    internal static DydoConfig ReadFile(string path, bool validateTesting = false)
+    {
+        var config = Parse(Decode(File.ReadAllBytes(path)), validateTesting);
+        var root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, ConfigFileLocator.RootFolder(config.Structure.Root));
+        if (ConfigFileLocator.FileInTheWay(root) is { } file)
+            throw new InvalidDataException($"dydo.json structure.root runs through a file, not a folder: {file}");
+        return config;
+    }
 
     // JSON is UTF-8; a byte-order mark may name UTF-16 or UTF-32 instead. The mark is read here
     // rather than by a reader, which would swap in its own lenient decoder on finding one.
@@ -104,18 +112,26 @@ public class ConfigService : IConfigService
     // read as missing. Judged on the text, not by a lookup: a lookup stops at the first missing
     // folder and never reaches a bad part after it. 255 is the name limit of ext4, APFS and NTFS
     // (bytes on the first two, UTF-16 units on NTFS). A drive ("C:", "C:\") or device ("\\?\")
-    // prefix is not a name and is skipped; a UNC server and share are names and are judged.
-    // An empty root has no parts and is valid.
+    // prefix is not a name and is skipped; a UNC server and share, plain or extended
+    // ("\\?\UNC\"), are names and are judged. An empty root has no parts and is valid.
     private static bool CanNameAFolder(string root)
     {
         if (root.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
             return false;
-        var prefix = Path.GetPathRoot(root) ?? "";
-        var unc = prefix.StartsWith(@"\\") && !prefix.StartsWith(@"\\?\") && !prefix.StartsWith(@"\\.\");
-        var parts = (unc ? root : root[prefix.Length..])
-            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        var parts = NamedParts(root).Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
         return parts.All(part => part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
             && (OperatingSystem.IsWindows() ? part.Length : Encoding.UTF8.GetByteCount(part)) <= 255);
+    }
+
+    // The root with any prefix that is not a name taken off.
+    private static string NamedParts(string root)
+    {
+        const string extendedUnc = @"\\?\UNC\";
+        if (root.StartsWith(extendedUnc, StringComparison.OrdinalIgnoreCase))
+            return root[extendedUnc.Length..];
+        var prefix = Path.GetPathRoot(root) ?? "";
+        var unc = prefix.StartsWith(@"\\") && !prefix.StartsWith(@"\\?\") && !prefix.StartsWith(@"\\.\");
+        return unc ? root : root[prefix.Length..];
     }
 
     /// <summary>

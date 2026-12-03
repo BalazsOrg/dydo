@@ -22,7 +22,7 @@ name a folder (a character no path or file name can hold, a part longer than a f
 255 bytes, or 255 UTF-16 units on Windows, or a path that runs through a file). A malformed `dydo.json` is an error, never an absent file or a default: the
 guard refuses every call until it is fixed, with
 `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
-stop with an error naming `dydo.json`; and `dydo pr-ready`, like the guard's check on a PR call,
+stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
 reports the tree not ready.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is

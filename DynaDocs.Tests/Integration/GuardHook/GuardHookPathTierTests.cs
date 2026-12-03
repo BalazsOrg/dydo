@@ -100,7 +100,8 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     // null is malformed too: a null root picked the default root, and a null nudge list or nudge
     // threw inside the call's decision, which lets a call through. So is a root that cannot name a
     // folder, a NUL in it or a name over the filesystem's limit, or that runs through a file: the
-    // lookup of its off-limits file failed and read as no file. A dydo.json that is not UTF-8 is
+    // lookup of its off-limits file failed and read as no file. A dydo.json whose bytes are not
+    // valid in its encoding (UTF-8, or the UTF-16 or UTF-32 its byte-order mark names) is
     // malformed too: decoded with replacement characters, its root named another folder.
     [Theory]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
