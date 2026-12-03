@@ -7,11 +7,14 @@ namespace DynaDocs.Utils;
 /// <see cref="Comparison"/>: ignore case on Windows, exact elsewhere. Safe-delete uses them.
 /// </para>
 /// <para>
-/// <see cref="ScopeSame"/> and <see cref="ScopeWithin"/> are how check and fix select docs for a
-/// path the user named: paths match ignoring case (<see cref="string.ToLowerInvariant()"/>), so
-/// an alternate spelling on a case-folding volume still names its folder, except that two names
-/// one directory lists side by side are two places (<c>docs/guides</c> and <c>docs/Guides</c> on
-/// Linux). Where the directory cannot be listed, the names match.
+/// <see cref="ScopeWithin"/> and <see cref="ScopeSame"/> are how check and fix select docs for a
+/// path the user named. Each keeps the case-insensitive match check and fix used before
+/// (<see cref="ScopeWithin"/>: <see cref="string.ToLowerInvariant()"/> per segment, as directory
+/// scopes did; <see cref="ScopeSame"/>: <see cref="StringComparison.OrdinalIgnoreCase"/>, as
+/// single-file selection did), so an alternate spelling on a case-folding volume still names its
+/// place, except that two names one directory lists side by side are two places
+/// (<c>docs/guides</c> and <c>docs/Guides</c> on Linux). Where the directory cannot be listed,
+/// the names match.
 /// </para>
 /// </summary>
 internal static class PathContainment
@@ -34,25 +37,25 @@ internal static class PathContainment
     {
         var x = Segments(a);
         var y = Segments(b);
-        return x.Count == y.Count && MatchingPrefix(x, y);
+        return x.Count == y.Count && MatchingPrefix(x, y, (a, b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
     }
 
     internal static bool ScopeWithin(string path, string scope)
     {
         var x = Segments(path);
         var y = Segments(scope);
-        return y.Count <= x.Count && MatchingPrefix(x, y);
+        return y.Count <= x.Count && MatchingPrefix(x, y, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant());
     }
 
     // Each of scope's segments matches path's: equal ignoring case, and not two names their
     // shared parent lists side by side.
-    private static bool MatchingPrefix(List<string> path, List<string> scope)
+    private static bool MatchingPrefix(List<string> path, List<string> scope, Func<string, string, bool> caseless)
     {
         var parent = "";
         for (var i = 0; i < scope.Count; i++)
         {
             var (a, b) = (path[i], scope[i]);
-            if (a != b && (a.ToLowerInvariant() != b.ToLowerInvariant() || ListsBoth(parent, a, b)))
+            if (a != b && (!caseless(a, b) || ListsBoth(parent, a, b)))
                 return false;
             parent = i == 0 ? a : Path.Combine(parent, a);
         }
