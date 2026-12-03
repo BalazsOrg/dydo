@@ -11,9 +11,10 @@ type: reference
 Python platform measurement is configured in `DynaDocs.Tests/coverage/python-platforms.json`.
 Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its three mixed-source
 entries name Windows-native callables and pin the normalized source bytes; every unnamed point
-in those modules stays Linux-owned. Review those entries whenever their source changes. No
-threshold or exclusion changes: the policy remains 80% line, 60% branch and HCRAP 20, applied
-to each platform's portion of a module. See
+in those modules stays Linux-owned. Review those entries whenever their source changes. Coverage
+is a report, never a gate (DR 068); the policy applied to each platform's portion of a module is
+the retained callable statics, cognitive complexity at most 20 and at most seven parameters
+outside constructors. See
 [DR 048's platform measurement amendment](../project/decisions/048-one-level-static-gates-certainly-wrong-no-escape-hatch.md)
 for the decision and its proof conditions.
 
@@ -25,7 +26,8 @@ The receipt includes all source hashes, the reviewed selection hash and ownershi
 line, branch, callable and callable body point. Missing selection, unsupported platforms and
 source/callable drift fail before the suite starts.
 
-CI always runs the union job and explicitly fails if either native job failed. After both pass,
+The manual `Coverage` workflow (`.github/workflows/coverage.yml`, `workflow_dispatch` only) always
+runs the union job and explicitly fails if either native job failed. After both pass,
 it downloads their artifacts under the ignored results directory and verifies the complete union
 from the same clean checkout, using the pinned Python runtime and requirements.lock closure:
 
@@ -54,9 +56,9 @@ compiled source inventory fails after the campaign, when the join is scoped (`_m
 `scope`). A skipped selected test fails the Windows gate. The raw `joined.json` keeps every native
 point.
 
-The `dotnet-coverage` CI job runs the gate on `ubuntu-24.04` (the full suite) and on
-`windows-latest` (the selected tests), each on the run's own commit `github.sha` (the merge ref on
-a pull request, the pushed commit on a push), and uploads
+The `Coverage` workflow's `dotnet-coverage` job runs the gate on `ubuntu-24.04` (the full suite)
+and on `windows-latest` (the selected tests), each on the dispatched commit `github.sha`, and
+uploads
 `dotnet-coverage-linux-attempt-<run_attempt>` and `dotnet-coverage-windows-attempt-<run_attempt>`.
 The dependent `dotnet-coverage-union` job requires both legs to pass. It then reads the run's job
 record for its own attempt, and `coverage_artifacts.py select` takes the artifact of the attempt in

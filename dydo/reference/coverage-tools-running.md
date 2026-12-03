@@ -163,9 +163,9 @@ and `statechart` coverage rows write their LCOV and suite reports under their ow
 under the ignored `viewer/coverage/` or the skill folder. The statechart rows run the package's
 tests with whatever managed prerequisites the caller's environment names (`TLA2TOOLS`, `JAVA`,
 `STATECHART_PELE`); a test that lacks one skips by name, and its code then counts as uncovered.
-The release workflow's Windows `validation` job downloads the TLC jar, the win-x64 JRE and Pele
-from their pinned sources in `Resources/Statechart/dependency-lock.json`, refuses any that does not
-match its pinned hash, and names them to the `--force-run` step.
+CI's `statechart-tests` job and the `Coverage` workflow's `statechart-coverage` job download the TLC
+jar, the JRE and Pele from their pinned sources in `Resources/Statechart/dependency-lock.json`,
+refuse any that does not match its pinned hash, and name them to the statechart suite.
 Statechart coverage partitions points by callable: the Windows leg measures only
 the pinned native callables in `statechart-platforms.json`, and Linux measures every remainder.
 That provisioning is the shared `.github/workflows/provision-statechart.ps1`, which selects

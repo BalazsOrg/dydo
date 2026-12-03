@@ -94,7 +94,7 @@ executable behaviour, which is accounted with its evidence instead of being coun
 `GateMetrics.SourceMetrics.PolicyCc` is `1 +` the number of descendant syntax nodes, not entering a
 nested callable, in this set: `if`, conditional expression, `for`, `foreach`, foreach-variable,
 `while`, `do`, `case` label, `default` label, switch-expression arm, `&&`, `||`, `??`, `??=`,
-conditional access, and `and`/`or` patterns. It is the `cc` term of HCRAP; the cognitive term comes
+conditional access, and `and`/`or` patterns. It was the `cc` term of the retired HCRAP; cognitive complexity comes
 from SonarAnalyzer's own `CSharpCognitiveComplexityMetric`, so the build-time rule and the gate
 agree on one number. Methods, accessors, expression-bodied members, local functions and lambdas are
 each measured on their own control flow, and a top-level-statements file is measured as one

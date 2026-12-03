@@ -53,12 +53,10 @@ collectors also need `viewer/node_modules` from `pnpm -C viewer install --frozen
 statechart package's from `pnpm -C skills/engineering/statechart/scripts install --frozen-lockfile`;
 the statechart static row needs both, since its typecheck compiles with the viewer's TypeScript.
 
-`gate_policy.evaluate_policy` judges the joined modules of every stack the same way: line coverage
-at least 80% and branch coverage at least 60% per module, HCRAP
-(`cc² × (1 − covered/total)³ + cognitive`) at most 20 and cognitive complexity at most 20 per
-callable, and at most seven parameters outside constructors. Rates are exact fractions, never
-rounded percentages, and a module that claims to be non-executable may carry no methods, lines or
-branches.
+`gate_policy.evaluate_policy` judges the joined modules of every stack the same way: cognitive
+complexity at most 20 per callable and at most seven parameters outside constructors. Coverage
+itself is reported, never gated: DR 068 retired the line and branch floors and HCRAP. A module that
+claims to be non-executable may carry no methods, lines or branches.
 
 ---
 

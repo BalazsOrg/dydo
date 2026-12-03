@@ -12,7 +12,7 @@ type: reference
 
 `.static-gates/` is git-ignored and no gate installs anything, so every machine creates its own
 measurement environment before any operation below can run. `.github/workflows/release.yml` runs
-these same steps before it invokes the facade. They are grouped here by toolchain rather than given
+these same steps, except the AltCover restore only coverage needs, before it invokes the facade. They are grouped here by toolchain rather than given
 in the workflow's order, because the three toolchains are independent of each other: the only step
 that must precede another is creating the virtual environment its Python packages then install into.
 

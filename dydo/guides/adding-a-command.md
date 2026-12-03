@@ -61,11 +61,11 @@ owns them and the guard blocks direct writes.
 
 ## Verification
 
-Run the command's focused tests through the worktree-isolated runner, then the coverage gate:
+Run the command's focused tests through the worktree-isolated runner, then the .NET static gate:
 
 ```bash
 py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~CommandDocConsistencyTests
-py DynaDocs.Tests/coverage/gap_check.py
+py DynaDocs.Tests/coverage/gap_check.py gate static --stack dotnet
 ```
 
 Finish with `dydo check` and `git diff --check`.

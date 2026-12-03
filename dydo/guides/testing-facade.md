@@ -91,12 +91,13 @@ The facade does not invent isolation.
 DR 048 has one policy for every maintained module: warnings as errors and strict types, no dead code,
 all tests passing and suite tests carrying job tags under
 [DR 067 T5](../project/decisions/067-what-tests-are-for.md#decision),
-line coverage of at least 80%, branch coverage of at least 60%, HCRAP at most 20 per method,
 cognitive complexity at most 20, at most seven parameters outside constructors, no supported nested
 ternary, no clone meeting both 15 lines and 100 tokens, and no namespace or module dependency cycles.
+[DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) retired
+DR 048's line and branch coverage floors and HCRAP: coverage is a report, run on demand, never a gate.
 Only code not maintained here (generated, vendored, or minified) is excluded, plus the two named
-external-host drivers that DR 048's Amendment 2026-09-17 exempts from the coverage thresholds alone
-and from nothing else. There are no tiers,
+external-host drivers that DR 048's Amendment 2026-09-17 exempted from the retired coverage
+thresholds alone and from nothing else. There are no tiers,
 classic CRAP thresholds, registry, annotations, or nesting-depth gate, and there are no
 suppressions: a suppressed C# analyzer diagnostic on maintained source, an `istanbul`, `c8` or
 `v8 ignore` comment, and an inline ESLint disable are a finding or ignored input, never an escape.
