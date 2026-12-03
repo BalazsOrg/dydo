@@ -324,6 +324,64 @@ public class FixCommandIntegrationTests : IntegrationTestBase
 
     #endregion
 
+    #region Case-Distinct Folders
+
+    // DYD-1744: on a case-sensitive filesystem, dydo/guides and dydo/Guides are two folders,
+    // and a scope naming one must leave the other alone.
+
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_SkipsItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/twin.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        Assert.DoesNotContain("Guides", result.Stdout);
+        Assert.DoesNotContain("missing.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_LeavesItsCaseTwinUntouched()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/Twin File.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n");
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/Guides/Twin File.md");
+        AssertFileNotExists("dydo/Guides/twin-file.md");
+        Assert.DoesNotContain("Twin File.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitFile_SelectsItOverItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Same Name\n";
+        WriteFile("dydo/guides/same-name.md", content);
+        WriteFile("dydo/Guides/same-name.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "same-name.md"));
+
+        result.AssertSuccess();
+        Assert.Contains("Fixed 0 issues automatically.", result.Stdout);
+    }
+
+    private void RequireCaseTwinFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(DydoDir, "Guides"));
+        Skip.If(Directory.GetDirectories(DydoDir, "?uides").Length < 2,
+            "The filesystem folds case, so case-twin folders cannot exist.");
+    }
+
+    #endregion
+
     #region Obsidian Compatibility
 
     [Fact]
