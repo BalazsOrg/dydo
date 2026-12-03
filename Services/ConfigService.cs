@@ -38,7 +38,27 @@ public class ConfigService : IConfigService
     private DydoConfig? Load(string? startPath, bool validateTesting)
     {
         var configPath = FindConfigFile(startPath);
-        return configPath == null ? null : Parse(File.ReadAllText(configPath), validateTesting);
+        return configPath == null ? null : ReadFile(configPath, validateTesting);
+    }
+
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>
+    /// The dydo.json at <paramref name="path"/> as a config, by <see cref="Parse"/>. JSON is UTF-8:
+    /// bytes that are not throw, where a lenient read would decode them to other characters.
+    /// </summary>
+    internal static DydoConfig ReadFile(string path, bool validateTesting = false)
+    {
+        string json;
+        try
+        {
+            json = File.ReadAllText(path, StrictUtf8);
+        }
+        catch (DecoderFallbackException ex)
+        {
+            throw new InvalidDataException($"dydo.json is not valid UTF-8: {ex.Message}", ex);
+        }
+        return Parse(json, validateTesting);
     }
 
     /// <summary>
@@ -73,15 +93,16 @@ public class ConfigService : IConfigService
     // A root that cannot name a folder names one that never exists, so its off-limits file would
     // read as missing. Judged on the text, not by a lookup: a lookup stops at the first missing
     // folder and never reaches a bad part after it. 255 is the name limit of ext4, APFS and NTFS
-    // (bytes on the first two, UTF-16 units on NTFS). The whole text is checked for path
-    // characters too, since a drive or UNC prefix is skipped by the per-part check. An empty
-    // root has no parts and is valid.
+    // (bytes on the first two, UTF-16 units on NTFS). A drive part such as "C:" is the one part
+    // allowed a character no file name can hold; a UNC server and share are judged as names.
+    // An empty root has no parts and is valid.
     private static bool CanNameAFolder(string root)
     {
         if (root.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
             return false;
-        var parts = root[(Path.GetPathRoot(root)?.Length ?? 0)..]
-            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        var drive = Path.GetPathRoot(root) is { Length: >= 2 } prefix && prefix[1] == ':' ? prefix[..2] : null;
+        var parts = root.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)
+            .Where((part, index) => !(index == 0 && part == drive));
         return parts.All(part => part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
             && (OperatingSystem.IsWindows() ? part.Length : Encoding.UTF8.GetByteCount(part)) <= 255);
     }
@@ -197,7 +218,7 @@ public class ConfigService : IConfigService
     public string GetDydoRoot(string? startPath = null)
     {
         var baseDir = GetProjectRoot(startPath) ?? startPath ?? Environment.CurrentDirectory;
-        var rootFolder = LoadConfig(startPath)?.Structure.Root ?? DefaultRoot;
+        var rootFolder = ConfigFileLocator.RootFolder(LoadConfig(startPath)?.Structure.Root ?? DefaultRoot);
         return Path.Combine(baseDir, rootFolder);
     }
 
