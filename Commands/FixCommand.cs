@@ -117,12 +117,12 @@ public static class FixCommand
         {
             if (Directory.Exists(path))
             {
-                var directoryPath = Path.GetFullPath(path);
+                var directoryPath = PathContainment.OnDisk(path);
                 var corpusRoot = DocsFolder.Find(Environment.CurrentDirectory);
                 if (corpusRoot == null)
                     return null;
 
-                corpusRoot = Path.GetFullPath(corpusRoot);
+                corpusRoot = PathContainment.OnDisk(corpusRoot);
                 if (PathContainment.Within(corpusRoot, directoryPath))
                     return new FixScope(corpusRoot, null, null);
                 if (!PathContainment.Within(directoryPath, corpusRoot))
@@ -134,7 +134,7 @@ public static class FixCommand
             }
             if (File.Exists(path))
             {
-                var filePath = Path.GetFullPath(path);
+                var filePath = PathContainment.OnDisk(path);
                 return new FixScope(FindContainingCorpusRoot(filePath), filePath, null);
             }
             return null;
@@ -152,7 +152,10 @@ public static class FixCommand
         for (var cursor = parent; cursor != null; cursor = cursor.Parent)
         {
             var candidate = DocsFolder.Find(cursor.FullName);
-            if (candidate != null && PathContainment.Within(filePath, candidate))
+            if (candidate == null)
+                continue;
+            candidate = PathContainment.OnDisk(candidate);
+            if (PathContainment.Within(filePath, candidate))
                 return candidate;
         }
 

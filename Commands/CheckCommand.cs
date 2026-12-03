@@ -84,7 +84,7 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef)
     {
-        var basePath = DocsFolder.Find(projectRoot);
+        var basePath = DocsFolder.Find(projectRoot) is { } docsRoot ? PathContainment.OnDisk(docsRoot) : null;
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -132,7 +132,7 @@ public static class CheckCommand
         if (string.IsNullOrEmpty(path))
             return null;
         if (File.Exists(path) || Directory.Exists(path))
-            return Path.GetFullPath(path);
+            return PathContainment.OnDisk(path);
         return null;
     }
 }
