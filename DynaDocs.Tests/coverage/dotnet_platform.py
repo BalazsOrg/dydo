@@ -120,8 +120,8 @@ def _method(test):
     return f"{methods[0].get('className')}.{methods[0].get('name')}"
 
 
-def _ran(results, declared):
-    """Each result's method, by its definition; a theory's rows count under their method."""
+def _results(results):
+    """Each result with its method, by its definition; a theory's rows count under their method."""
     root = ET.fromstring(results)
     rows = list(root.iter(_TRX + 'UnitTestResult'))
     for result in rows:
@@ -132,14 +132,36 @@ def _ran(results, declared):
         name = _method(test)
         if methods.setdefault(test.get('id'), name) != name:
             raise ValueError(f"Ambiguous Windows test definition: {test.get('id')}")
+    return [(methods.get(result.get('testId')), result) for result in rows]
+
+
+def _passed(result):
+    if result.get('outcome') != 'Passed':
+        raise ValueError(f"Windows test did not pass: {result.get('testName')} is {result.get('outcome')}")
+
+
+def _ran(results, declared):
+    """A selected run: every result is a declared method's, and passed."""
     ran = []
-    for result in rows:
-        name = methods.get(result.get('testId'))
+    for name, result in _results(results):
         if name not in declared:
             raise ValueError(f"Undeclared Windows test ran: {name or result.get('testName')}")
-        if result.get('outcome') != 'Passed':
-            raise ValueError(f"Windows test did not pass: {result.get('testName')} is {result.get('outcome')}")
+        _passed(result)
         ran.append(name)
+    return ran
+
+
+def declared_passed(results, declared):
+    """A whole-suite run: each declared method ran and every one of its results passed. The other
+    tests' outcomes are the run's own verdict."""
+    ran = []
+    for name, result in _results(results):
+        if name in declared:
+            _passed(result)
+            ran.append(name)
+    missing = [name for name in declared if name not in ran]
+    if missing:
+        raise ValueError('Declared Windows tests did not run: ' + ', '.join(missing))
     return ran
 
 

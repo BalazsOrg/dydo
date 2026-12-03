@@ -196,8 +196,38 @@ jobs:
       - name: Install statechart test dependencies
         run: pnpm -C skills/engineering/statechart/scripts install --frozen-lockfile
 
+      # The statechart stack's checker, replay and renderer tests need TLC, a JRE and Pele. Each comes
+      # from its pinned source in dydo's dependency lock and must match its pinned hash there.
+      - name: Provision statechart prerequisites
+        id: statechart
+        shell: pwsh
+        run: ./.github/workflows/provision-statechart.ps1
+
       - name: Run isolated test adapter
-        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py
+        shell: bash
+        run: >-
+          .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py --
+          --logger 'trx;LogFileName=release-tests.trx'
+          --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/release-tests'
+
+      # A skip is missing proof: each test dotnet-platforms.json declares for Windows must have run and
+      # passed in the suite above.
+      - name: Require every declared Windows .NET test to pass
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          .static-gates/python/Scripts/python.exe - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
+          from dotnet_platform import declared_passed, load_selection
+          declared = load_selection(Path('.'), 'windows')['windows_tests']['tests']
+          trx = Path('DynaDocs.Tests/TestResults/release-tests/release-tests.trx')
+          ran = declared_passed(trx.read_bytes(), declared)
+          print(f'{len(ran)} results, all passed, for the {len(declared)} declared Windows tests')
+          PY
 
       - name: Build release with warnings as errors
         run: dotnet build DynaDocs.sln -c Release --warnaserror
@@ -205,9 +235,19 @@ jobs:
       - name: Check documentation
         run: dotnet run --project DynaDocs.csproj -c Release --no-build -- check
 
-      # The .NET suite ran above; CI runs the statechart suite on Windows over its selected tests.
+      # The .NET suite ran above.
       - name: Run the Python, Node and viewer suites
         run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py all --stack python,node,viewer
+
+      # The selection statechart-platforms.json names, the tests that reach the statechart's
+      # Windows-native code. Each selected name must run once and pass, unskipped.
+      - name: Run the selected Windows statechart tests, checked by name
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
+          JAVA: ${{ steps.statechart.outputs.java }}
+          STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
 
       - name: Run static gates
         if: ${{ !cancelled() }}

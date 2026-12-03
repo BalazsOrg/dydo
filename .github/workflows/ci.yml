@@ -223,37 +223,16 @@ jobs:
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack statechart
 
       # Windows runs the selection statechart-platforms.json names, the tests that reach the
-      # statechart's Windows-native code; Linux runs the whole suite.
-      - name: Selected Windows statechart tests
+      # statechart's Windows-native code; Linux runs the whole suite. Each selected name must run once
+      # and pass, unskipped, and nothing else may pass in its place.
+      - name: Selected Windows statechart tests, checked by name
         if: matrix.platform == 'windows'
-        shell: bash
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-          SELECTED_TAP: ${{ runner.temp }}/statechart-tests-windows.tap
-        run: |
-          "${{ matrix.python }}" - <<'PY'
-          import json, os, shlex, subprocess, sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
-          from statechart_platform import load_selection, test_arguments
-          package = Path('skills/engineering/statechart/scripts')
-          script = json.loads((package / 'package.json').read_text(encoding='utf-8'))['scripts']['test']
-          node, *arguments = shlex.split(script)
-          arguments = test_arguments(arguments, load_selection(Path('.'), 'windows'), 'windows')
-          argv = [node, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=tap',
-                  '--test-reporter-destination=' + os.environ['SELECTED_TAP'], *arguments]
-          print(argv, flush=True)
-          sys.exit(subprocess.run(argv, cwd=package).returncode)
-          PY
-
-      # statechart-platforms.json selects 16 tests by name on Windows.
-      - name: Require every selected Windows statechart test to run
-        if: ${{ !cancelled() && matrix.platform == 'windows' }}
-        shell: pwsh
-        run: ./.github/workflows/assert-node-tests-ran.ps1 -Tap '${{ runner.temp }}/statechart-tests-windows.tap' -MinimumTests 16
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
 
       - name: Canonical statechart static gate
         if: ${{ !cancelled() && matrix.platform == 'linux' }}
