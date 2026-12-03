@@ -21,7 +21,7 @@ internal static class CheckDocValidator
 
         var docsToValidate = reportScope == null
             ? allDocs
-            : allDocs.Where(d => PathContainment.Within(d.FilePath, reportScope)).ToList();
+            : allDocs.Where(d => IsInScope(d, reportScope)).ToList();
         var foldersToValidate = reportScope == null
             ? allFolders
             : allFolders.Where(f => PathContainment.Within(f, reportScope)).ToList();
@@ -51,6 +51,11 @@ internal static class CheckDocValidator
 
         return result;
     }
+
+    // A DocFile's path carries forward slashes (MarkdownParser), so the scope is compared in
+    // that form; on Linux a backslash is a name character and must not split the two.
+    internal static bool IsInScope(DocFile doc, string scope) =>
+        PathContainment.Within(doc.FilePath, PathUtils.NormalizePath(scope));
 
     private static List<IRule> CreateRules(
         ILinkResolver linkResolver,
