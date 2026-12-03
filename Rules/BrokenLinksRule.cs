@@ -25,6 +25,13 @@ public class BrokenLinksRule : RuleBase
                 continue;
             }
 
+            // A NUL is the one character Path.GetFullPath rejects in a target; such a link points nowhere.
+            if (link.Target.Contains('\0'))
+            {
+                yield return CreateError(doc, $"Broken link: {link.Target}", link.LineNumber);
+                continue;
+            }
+
             // For non-markdown links (images, etc.), check if file exists on disk.
             // Empty target ([label](#anchor)) flows to the resolver branch below.
             if (link.Target.Length > 0 && !link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
