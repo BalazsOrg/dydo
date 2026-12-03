@@ -1,0 +1,121 @@
+---
+area: project
+type: reference
+---
+
+# DYD-1734 - The guard-hook tests, rebuilt from the spec
+
+[DYD-1734](https://linear.app/bodnar-balazs/issue/DYD-1734) on base
+`b8b423ae7b705f51701cee6de28be53fced6bd71`. This record is the author's; it claims no
+independent review. The worked example for rebuilding a test area under the DYD-1722 rulings. Copy the method for the
+next guard areas; the counts and times are at the end.
+
+## The rule it applies
+
+A test stays only if a realistic boundary test would not go red for the same bug, and the bug
+happens in practice. Resolution is no reason to keep a test (Balazs, DYD-1722). So nothing old is
+migrated: the area is rebuilt from the spec at its boundary, and an old test survives only as a
+*ported trap*, a new boundary case carrying the bug's exact input.
+
+## The method, as it ran
+
+1. **Spec → behaviour list.** Read the area's spec, not its tests: `dydo/understand/guard-system-hook.md`,
+   `-paths.md`, `-nudges.md`, `-enforcement.md`, `dydo/reference/dydo-commands-core.md` (`dydo guard`),
+   `dydo/reference/configuration.md` (Nudges), `dydo/files-off-limits.md`, DR 041/045/055. The
+   captain's 16-row list was the acceptance. Reading the spec against it found one promised
+   behaviour the list missed (a new-file nudge runs after the path tiers); it became one case.
+2. **Boundary cases.** Every case drives the hook the way a host does: hook JSON on stdin through
+   `GuardWithStdinAsync`, the answer read from the exit code, stdout and stderr, plus file state
+   where the behaviour is state (DYD-39). Three cases spawn the built CLI
+   (`dotnet dydo.dll guard`): one allow, one deny, the DYD-675 `@'…'@` trap. Cases that share a
+   shape are `[Theory]` rows; a row's expected value comes from the spec text, never from the code.
+   A shared base (`Integration/GuardHook/GuardHookCaseBase.cs`) builds payloads and edits
+   `dydo.json`; the cases append to the `dydo.json` init wrote, so the shipped nudges stay live.
+3. **Tags.** Each method carries one `[Trait("Job", ...)]` true of every row: `contract:` cites
+   the doc or DR, `trap:` names the bug. A method mixing a contract and a trap row says both.
+4. **Trap pass.** Read every old file for bugs a boundary case must carry. Ported as boundary
+   cases: LC-1021, DYD-39, DYD-386, DYD-396 (two), DYD-406 GS-03, DYD-431 A-02/A-02b, DYD-499/503,
+   DYD-501, DYD-675, DYD-881 (the must-allow twin). Dropped: the Windows UNC rows (never observed,
+   ruled out), the unit tests of `HookInputExtensions` (the boundary patch rows go red for the same
+   bugs), and the "command warn's pass let a new-file warn through" row: since markers are keyed by
+   the command, the two can no longer collide, so the bug cannot happen.
+5. **Green.** All new cases green on the code as it is.
+6. **Red check, scripted.** One driver (kept out of the repo) holds a list of plants: an exact
+   source edit, the tests it should redden. For each it applies the edit, runs those tests through
+   the facade under the memory cap, records the output, and restores the bytes. Traps plant the
+   original bug where it is known (the DYD-881 line reverted, the DYD-503 marker without the
+   command, warns before hard blocks for DYD-386). 46 plants, every one red for the reason its
+   tag names; record below. Two lessons: `TreatWarningsAsErrors` with IDE0051/IDE0060 turns a
+   plant that orphans a member into a build error, so keep the member referenced
+   (`x.Length < 0 && Member(x)`); and check each red log for a test failure, not a compile error.
+7. **Delete.** Whole files, since every case in them was on the audit list; the build's
+   IDE0051 found no orphaned helper. Live references followed: the Windows CI job's exact class
+   list, one harness comment.
+8. **Green again, then the full suite once.**
+
+## Counts and times
+
+Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2026-12-03.
+
+| | Cases (rows) | Test duration | Wall (facade) |
+|---|---|---|---|
+| Old area | 288 (281 passed, 7 skipped) in 14 classes + 1 scenario | 13 s | 23 s |
+| New area | 46 methods, 138 rows | 6 s | 20 s |
+
+## Red-check record
+
+Each plant ran `python3.14 DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter
+<the tests selected>` under the memory cap, on `cdcf82349` (P46 on `a49a6a988`). The label names
+the break; the exact old and new text of every plant is in the driver posted on DYD-1734. Below:
+the tests selected, where it was planted, the red run's summary line and its first failure. Every plant was restored by its bytes; the green re-run after the last one passed 138/138.
+An allowed call where a deny is due shows as a `JsonReaderException`: the deny assertion parses an
+empty stdout.
+
+| Plant | Tests selected | Planted in | Red run | First failure |
+|---|---|---|---|---|
+| P01-lc1021-exit2 | GuardHookAnswerTests.Refusal_IsExitZeroWithOneAsciiDenyObject, GuardHookProcessTests.RefusedCall_ExitsZeroWithOneDenyDecision | `Commands/GuardCommand.Refusal.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 322 ms | Assert.Equal() Failure: Values differ |
+| P02-non-ascii-reason | GuardHookAnswerTests.Refusal_IsExitZeroWithOneAsciiDenyObject | `Commands/GuardCommand.Refusal.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 133 ms | Assert.All() Failure: 1 out of 268 items in the collection did not pass. |
+| P03-deny-everywhere | GuardHookAnswerTests.OutsidePreToolUse | `Commands/GuardCommand.Refusal.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 113 ms | exit 0, stdout: {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"BLOCKED: Path is off-limits to all a |
+| P04-plan-mode-open | GuardHookAnswerTests.PlanModeTools_AreRefused | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 105 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P05-agent-notice-gone | GuardHookAnswerTests.AgentTool_PassesWithANotice | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 76 ms | Assert.StartsWith() Failure: String start does not match |
+| P06-configured-offlimits-off | GuardHookPathTierTests.OffLimitsPath_IsRefusedForEveryOperation, GuardHookPathTierTests.OffLimitsMatching_IgnoresCase | `Services/OffLimitsService.cs` | Failed!  - Failed:     8, Passed:     1, Skipped:     0, Total:     9, Duration: 680 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P07-hardcoded-system-gone | GuardHookPathTierTests.DydoSystemState_IsOffLimitsWithAnEmptyOffLimitsFile | `Services/OffLimitsService.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 135 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P08-case-sensitive-globs | GuardHookPathTierTests.OffLimitsMatching_IgnoresCase | `Utils/GlobMatcher.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 212 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P09-whitelist-lifts-hardcoded | GuardHookPathTierTests.Whitelist_LiftsOnlyConfiguredPatterns | `Services/OffLimitsService.cs` | Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3, Duration: 101 ms | Assert.Equal() Failure: Strings differ |
+| P10-whitelist-ignored | GuardHookPathTierTests.Whitelist_LiftsOnlyConfiguredPatterns | `Services/OffLimitsService.cs` | Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3, Duration: 95 ms | Assert.Equal() Failure: Strings differ |
+| P11-protected-binds-reads | GuardHookPathTierTests.ProtectedFile_IsReadable | `Commands/GuardCommand.cs`; `Commands/GuardCommand.cs` | Failed!  - Failed:     4, Passed:     0, Skipped:     0, Total:     4, Duration: 814 ms | Expected an allowed call but got exit 0. |
+| P12-protected-tier-off | GuardHookPathTierTests.ProtectedFile_FileToolWrite_IsRefused, GuardHookPathTierTests.ProtectedFile_ShellMutation_IsRefused | `Services/OffLimitsService.cs` | Failed!  - Failed:    10, Passed:     0, Skipped:     0, Total:    10, Duration: 855 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P13-lane-check-on-every-caller | GuardHookPathTierTests.DydoCommandRewritingAProtectedFile_Passes | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     1, Skipped:     0, Total:     2, Duration: 370 ms | Expected an allowed call but got exit 0. |
+| P14-inline-interpreter-rule-gone | GuardHookPathTierTests.InlineInterpreterCode_IsRefused | `Services/BashCommandAnalyzer.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 691 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P15-stdin-python-rule-gone | GuardHookPathTierTests.PythonProgramOnStdin_IsRefused | `Services/BashCommandAnalyzer.cs` | Failed!  - Failed:     3, Passed:     1, Skipped:     0, Total:     4, Duration: 562 ms | Assert.Equal() Failure: Strings differ |
+| P16-host-memory-unseen | GuardHookPathTierTests.HostMemoryWrite_IsRefused | `Commands/GuardCommand.cs` | Failed!  - Failed:     4, Passed:     0, Skipped:     0, Total:     4, Duration: 570 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P17-host-memory-reads-closed | GuardHookPathTierTests.HostMemoryRead_Passes | `Commands/GuardCommand.cs`; `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     1, Skipped:     0, Total:     3, Duration: 466 ms | Expected an allowed call but got exit 0. |
+| P18-patch-add-only | GuardHookWriteTargetTests.PatchTarget_IsJudgedByItsKind | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     2, Skipped:     0, Total:     5, Duration: 231 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P19-patch-delete-always-refused | GuardHookWriteTargetTests.PatchOfOrdinaryFiles_Passes | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 148 ms | Expected an allowed call but got exit 0. |
+| P20-patch-cwd-ignored | GuardHookWriteTargetTests.RelativePatchTarget_ResolvesAgainstTheHookCwd | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 120 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P21-DYD396-body-read-as-header | GuardHookWriteTargetTests.PatchBodyLineQuotingAHeader_IsNoTarget | `Models/HookInputExtensions.cs` | Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3, Duration: 171 ms | Expected an allowed call but got exit 0. |
+| P22-DYD396-no-cwd-unresolved | GuardHookWriteTargetTests.RelativePatchTargetWithoutCwd_ResolvesAgainstTheProcessDirectory | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 189 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P23-patch-add-move-never-create | GuardHookWriteTargetTests.NewFileNudge_FiresOnlyOnAFileAWriteToolCreates | `Models/HookInputExtensions.cs` | Failed!  - Failed:     2, Passed:     7, Skipped:     0, Total:     9, Duration: 533 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P24-new-file-warn-as-block | GuardHookWriteTargetTests.NewFileWarn_BlocksTheFirstWrite_AndPassesTheRetry | `Commands/GuardCommand.NewFileNudges.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 162 ms | Expected an allowed call but got exit 0. |
+| P25-notice-blocks | GuardHookWriteTargetTests.NewMarkdownOutsideDydo_PassesWithANotice, GuardHookNudgeTests.NudgeSeverity_DecidesEveryTry | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     6, Skipped:     0, Total:     8, Duration: 725 ms | Expected an allowed call but got exit 0. |
+| P26-warn-never-spent | GuardHookNudgeTests.NudgeSeverity_DecidesEveryTry, GuardHookNudgeTests.WarnRetry_PassesOnlyTheSameCommand | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     4, Skipped:     0, Total:     7, Duration: 1 s | Assert.Equal() Failure: Strings differ |
+| P27-DYD503-marker-ignores-command | GuardHookNudgeTests.WarnRetry_PassesOnlyTheSameCommand, GuardHookNudgeTests.InstallWarn_ADifferentInstallAfterAWarn_IsWarnedToo | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     2, Skipped:     0, Total:     5, Duration: 1 s | Assert.Equal() Failure: Collections differ |
+| P28-marker-whitespace-exact | GuardHookNudgeTests.WarnRetry_PassesOnlyTheSameCommand | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     2, Skipped:     0, Total:     4, Duration: 1 s | Assert.Equal() Failure: Values differ |
+| P29-only-first-warn-armed | GuardHookNudgeTests.TwoWarnsOnOneCall_PassTogether_AndSpendTogether | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 515 ms | Assert.Contains() Failure: Sub-string not found |
+| P30-DYD386-warn-before-hard-blocks | GuardHookNudgeTests.HardBlock_NeitherArmsNorSpendsTheWarnOnTheSameCall | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 475 ms | try 1: BLOCKED: Warning A |
+| P31-DYD406-every-match-counts | GuardHookNudgeTests.LaunchWordsInTextACommandReads_MeetNoNudge | `Commands/GuardCommand.cs` | Failed!  - Failed:     4, Passed:     1, Skipped:     0, Total:     5, Duration: 674 ms | Assert.Equal() Failure: Strings differ |
+| P32-body-file-unread | GuardHookNudgeTests.ReviewBlock_WarnsAPullRequestWithoutAnIndependentReview | `Commands/GuardCommand.PrReady.cs` | Failed!  - Failed:     1, Passed:     3, Skipped:     0, Total:     4, Duration: 740 ms | Assert.Equal() Failure: Strings differ |
+| P33-install-nudge-notice | GuardHookNudgeTests.InstallNudge_WarnsAnInstall_NotARestore | `Services/ConfigFactory.cs` | Failed!  - Failed:     3, Passed:     3, Skipped:     0, Total:     6, Duration: 612 ms | Assert.Equal() Failure: Strings differ |
+| P34-system-nudges-not-pinned | GuardHookNudgeTests.IndirectDydo_IsBlockedOnEveryTry | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:     1, Skipped:     0, Total:     3, Duration: 425 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P35-mode-set-unseen | GuardHookNudgeTests.ModeSet_IsWarnedOncePerCommand | `Commands/GuardCommand.ModeSet.cs`; `Commands/GuardCommand.ModeSet.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 382 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P36-worker-allowlist-shrunk | GuardHookCallerTests.WorkerLane_AllowedDydoCommand_Passes | `Commands/GuardCommand.WorkerLane.cs` | Failed!  - Failed:     2, Passed:     2, Skipped:     0, Total:     4, Duration: 409 ms | Expected an allowed call but got exit 0. |
+| P37-worker-never-detected | GuardHookCallerTests.WorkerLane_TopLevelOnlyDydoCommand_IsRefused | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 501 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P38-only-first-dydo-token | GuardHookCallerTests.WorkerLane_EveryDydoTokenInTheLine_IsChecked | `Commands/GuardCommand.cs` | Failed!  - Failed:     4, Passed:     2, Skipped:     0, Total:     6, Duration: 614 ms | Assert.Equal() Failure: Strings differ |
+| P39-daily-validation-off | GuardHookCallerTests.DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 143 ms | Assert.StartsWith() Failure: String start does not match |
+| P40-validation-unthrottled | GuardHookCallerTests.DailyValidation_RunsOncePerDay | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 144 ms | Assert.Equal() Failure: Strings differ |
+| P41-DYD39-state-where-it-runs | GuardHookCallerTests.DailyValidation_LeavesNoDydoStateOutsideTheDydoRoot | `Commands/GuardCommand.cs`; `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 436 ms | a dydo folder appeared where the guard ran |
+| P42-DYD881-original-bug | GuardHookCallerTests.HereStringBacktick_IsRefused_NotFailedOpen | `Services/ShellReader.cs` | Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2, Duration: 91 ms | Assert.DoesNotContain() Failure: Sub-string found |
+| P43-over-eager-backtick-fix | GuardHookCallerTests.HereStringClosedBacktick_IsAllowed | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 74 ms | Expected an allowed call but got exit 0. |
+| P44-allow-writes-stdout | GuardHookProcessTests.AllowedCall_ExitsZeroWithEmptyStdout | `Commands/GuardCommand.Refusal.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 176 ms | exit 0 |
+| P45-DYD675-response-files | GuardHookProcessTests.HereStringArgument_IsTextAndGetsAVerdict | `Commands/CliParsing.cs` | Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 124 ms | Assert.DoesNotContain() Failure: Sub-string found |
+| P46-new-file-nudge-before-tiers | GuardHookWriteTargetTests.NewFileNudge_RunsAfterTheTiers | `Commands/GuardCommand.cs`; `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:     0, Skipped:     0, Total:     3, Duration: 92 ms | BLOCKED: Any new file. |
