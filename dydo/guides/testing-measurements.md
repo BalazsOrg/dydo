@@ -28,7 +28,7 @@ with an LCOV reporter and a vitest JSON report added on the command line. Every 
 the tools the other stacks use, pointed at the viewer's sources: the same ESLint and SonarJS walker
 for cyclomatic complexity, cognitive complexity and parameters, dependency-cruiser for cycles (type-only
 imports count as edges), knip for unused files and exports, and jscpd for clones. Coverage is
-read per module from Istanbul LCOV and joined to the walker's callables for HCRAP. The build
+read per module from Istanbul LCOV and joined to the walker's callables. The build
 command is not a gate row: the typecheck carries the strict-types invariant, and building would write
 the `viewer/dist` that the .NET build embeds.
 
@@ -43,7 +43,7 @@ by name and leaves its code uncovered. The coverage row runs the full package su
 Windows runs only the files and exact test names in `statechart-platforms.json`, requiring every
 selected case to appear once and pass without a skip. Source-stable Istanbul JSON counters follow
 the CLI, worker and native-entry processes the tests spawn and include zero-hit points in unloaded
-target modules. Joined to the walker's callables, they provide the policy and HCRAP denominator,
+target modules. Joined to the walker's callables, they provide the report's denominator,
 partitioned by the map's native callable ownership: Windows measures its declared callables and
 Linux measures the remainder. Native Node LCOV is diagnostic output only. The row excludes test
 files, while a helper beside them remains measured. The static row typechecks the
@@ -123,9 +123,10 @@ Python coverage has explicit platform ownership under
 [DR 048's platform measurement amendment](../project/decisions/048-one-level-static-gates-certainly-wrong-no-escape-hatch.md).
 `DynaDocs.Tests/coverage/python-platforms.json` assigns native
 callables to Windows; Linux measures every other target and every mixed module's neutral
-remainder. Source pins make selection drift a measurement error. Both hosted CI jobs run the
-whole Python suite, apply the same 80% line / 60% branch / HCRAP 20 policy to their portions, and
-publish the unfiltered native measurements. The dependent union gate requires two passing gates
+remainder. Source pins make selection drift a measurement error. The manual `Coverage` workflow's
+two `python-coverage` jobs run the whole Python suite, apply the retained callable statics
+(cognitive complexity at most 20, at most seven parameters) to their portions, and publish the
+unfiltered native measurements. The dependent union gate requires two passing gates
 on the same clean candidate and accounts for every line, branch and callable body. Neither a
 Linux-only result nor inherited-failure attribution establishes combined coverage success.
 
@@ -138,18 +139,19 @@ initializer goes with its member. A branch belongs to its origin line. Linux run
 and measures every other point, including the neutral remainder of mixed files. Windows runs only
 the selection's named tests, which reach the named members, and judges them by per-test results.
 A declared test without an executed result, a result that is not Passed, or a result outside the
-selection fails the gate; theory rows count under their method. Both gates apply 80% line / 60%
-branch / HCRAP 20 to their own portion. The hosted `dotnet-coverage` job runs both gates on the
-run's own commit, `github.sha`: the merge ref on a pull request and the pushed commit on a push.
-Linux runs on `ubuntu-24.04` and Windows on `windows-latest`. Every `ci.yml` job checks out that
-same commit, so each helper and lock the workflow names comes from the tree it runs on, and the
-preflight receipt still records both `pr_head_sha` and `merge_ref_sha`. The dependent
-`dotnet-coverage-union` job requires both reports and both passing gates on the same clean commit.
-It rebuilds that commit's complete zero-hit Linux denominator and checks that each report holds
+selection fails the gate; theory rows count under their method. Both gates apply the retained
+callable statics to their own portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
+both gates on the dispatched commit, `github.sha`, Linux on `ubuntu-24.04` and Windows on
+`windows-latest`. Push and pull-request CI's `dotnet-tests` job runs the same Linux suite and
+Windows selection uninstrumented, on the run's own commit: the merge ref on a pull request and the
+pushed commit on a push. Every `ci.yml` job checks out that same commit, so each helper and lock the
+workflow names comes from the tree it runs on, and the preflight receipt still records both
+`pr_head_sha` and `merge_ref_sha`. The dependent `dotnet-coverage-union` job requires both reports
+and both passing gates on the same clean commit. It rebuilds that commit's complete zero-hit Linux denominator and checks that each report holds
 exactly its own platform's points and agrees on every owner. Neither report alone establishes .NET
 coverage success.
 
-The Windows coverage leg runs only the statechart's selected tests, so the guard's tests run on
+The Windows .NET legs run only the statechart's selected tests, so the guard's tests run on
 Windows in a separate job. The hosted `guard-windows` job builds the candidate commit on
 `windows-latest`, the merge ref on a pull request and the pushed commit on a push, and runs the
 classes in that job's `GUARD_CLASSES` in `.github/workflows/ci.yml`, the one list of selected
@@ -175,8 +177,8 @@ measurement on every run costs far more than it tells, so no ordinary run includ
   The `guard-windows` filter also names the exclusion.
 - No `ci.yml` job, required check or `dydo merge` expectation runs or needs them.
 - Instrumented coverage runs each one's cheap coverage witness, as `release-proofs.json` maps it,
-  and the `Shared` proofs, which measure once and are their own witnesses. The coverage selection,
-  thresholds and denominator are unchanged.
+  and the `Shared` proofs, which measure once and are their own witnesses. The coverage selection
+  and denominator are unchanged.
 
 Run the suite when a fundamental change to how the guard reads commands, a suspected performance
 regression or a new reader architecture calls for it. Run it under the full-gate lock and 8G cap:

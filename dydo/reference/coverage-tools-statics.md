@@ -99,10 +99,11 @@ digests, the selection digest and every point's owner in `platform_selection`.
 reports for its commit, re-evaluates policy, and checks every module, point, callable, body and
 complexity fact. Matching receipts cannot hide a point removed from both reports.
 
-CI's `statechart-coverage` matrix runs on `ubuntu-24.04` and `windows-latest`; the
-`statechart-coverage-union` job uses `coverage_artifacts.py` to select each leg's latest executing
-attempt before verifying the union. The independent `statechart-windows`,
-`statechart-config-oracle` and `guard-windows` jobs retain their existing work.
+The manual `Coverage` workflow's `statechart-coverage` matrix runs on `ubuntu-24.04` and
+`windows-latest`; its `statechart-coverage-union` job uses `coverage_artifacts.py` to select each
+leg's latest executing attempt before verifying the union. Push and pull-request CI runs the same
+suite and Windows selection uninstrumented in `statechart-tests`, beside the independent
+`statechart-windows`, `statechart-config-oracle` and `guard-windows` jobs.
 
 ```sh
 python DynaDocs.Tests/coverage/statechart_platform.py --linux linux/adapters/statechart-coverage.json --windows windows/adapters/statechart-coverage.json --output union.json
