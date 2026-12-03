@@ -148,6 +148,22 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         else Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
     }
 
+    // The must-allow twin of the rows above: an empty root is a valid config, and the root check
+    // must not mistake it for a malformed one.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 the root check threw on an empty structure.root, so the guard refused every call in a valid project")]
+    public async Task EmptyRoot_IsAValidConfig()
+    {
+        await InitProjectAsync("none");
+        var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "";
+        WriteFile("dydo.json", config.ToJsonString());
+
+        var result = await GuardWithStdinAsync(FileTool("Read", "notes.md"));
+
+        Assert.True(result.IsPreToolUseAllowed, $"the guard refused a read in a valid project. Stderr: {result.Stderr}");
+    }
+
     // ---- Protected ----
 
     [Theory]

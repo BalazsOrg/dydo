@@ -14,14 +14,18 @@ through Linear's official surfaces.
 
 `dydo.json` lives at the project root and is created by `dydo init`.
 
-A `dydo.json` that exists but does not parse, whose fields have the wrong types, or that holds an
-explicit `null` where a field has a value (`structure`, `structure.root`, `nudges`, a nudge, a
-`scanExclude` entry), or whose `structure.root` cannot name a folder (a part holding a character no
-file name can, or a part over 255 bytes), is an error, not an absent file or a default. A
-well-formed root whose folder does not exist is not an error: it holds no `files-off-limits.md`. The guard refuses every call
-until it is fixed, with `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`,
-`fix`, `index` and `graph` stop with an error naming `dydo.json`; and `dydo pr-ready`, like the
-guard's check on a PR call, reports the tree not ready.
+A `dydo.json` is malformed when it exists but does not parse, when its fields have the wrong types,
+when it holds an explicit `null` where a field has a value (`structure`, `structure.root`,
+`nudges`, a nudge, a `scanExclude` entry), or when its `structure.root` cannot name a folder (a
+character no path can hold, or a part longer than a file name can be: 255 bytes, or 255 UTF-16
+units on Windows). A malformed `dydo.json` is an error, never an absent file or a default: the
+guard refuses every call until it is fixed, with
+`BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
+stop with an error naming `dydo.json`; and `dydo pr-ready`, like the guard's check on a PR call,
+reports the tree not ready.
+
+An empty `structure.root`, or a well-formed one whose folder does not exist, is not malformed. A
+root whose folder holds no `files-off-limits.md` gives no project off-limits patterns.
 
 ### Active schema
 
