@@ -110,6 +110,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     [InlineData("a null root", "Read")]
     [InlineData("a root that is no path", "Read")]
     [InlineData("a root name too long for a folder", "Read")]
+    [InlineData("a root name too long under a missing folder", "Read")]
     [InlineData("a null structure", "Read")]
     [InlineData("a null nudge list", "Bash")]
     [InlineData("a null nudge", "Bash")]
@@ -126,6 +127,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
             case "a null root": config["structure"]!["root"] = null; break;
             case "a root that is no path": config["structure"]!["root"] = "docs\0"; break;
             case "a root name too long for a folder": config["structure"]!["root"] = new string('d', 256); break;
+            case "a root name too long under a missing folder": config["structure"]!["root"] = "missing/" + new string('d', 256); break;
             case "a null structure": config["structure"] = null; break;
             case "a null nudge list": config["nudges"] = null; break;
             case "a null nudge": config["nudges"]!.AsArray().Add(null); break;

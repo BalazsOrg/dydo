@@ -54,8 +54,8 @@ public class OffLimitsService : IOffLimitsService
         if (offLimitsPath == null)
             return;
 
-        // Only a missing file means no project patterns. A path the filesystem cannot look up,
-        // such as a root over its name limit, would read as missing under File.Exists.
+        // Only a missing file means no project patterns. Any other failure to read it propagates,
+        // where File.Exists would have read it as missing; the guard refuses on it.
         string content;
         try
         {
@@ -64,10 +64,6 @@ public class OffLimitsService : IOffLimitsService
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return;
-        }
-        catch (IOException ex)
-        {
-            throw new InvalidDataException($"dydo.json structure.root names no usable folder: {ex.Message}", ex);
         }
         var (patterns, whitelist, protectedPaths) = ParseSections(content);
 

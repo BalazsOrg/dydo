@@ -59,16 +59,27 @@ public class ConfigService : IConfigService
             // Nullable annotations bind members, not list entries.
             if (config.Nudges.Contains(null!) || config.ScanExclude.Contains(null!))
                 throw new InvalidDataException("dydo.json has a null entry in nudges or scanExclude.");
-            // A root no path can hold names a folder that never exists, so its off-limits file
-            // would read as missing.
-            if (config.Structure.Root.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-                throw new InvalidDataException("dydo.json structure.root holds a character no path can.");
+            if (!CanNameAFolder(config.Structure.Root))
+                throw new InvalidDataException(
+                    "dydo.json structure.root cannot name a folder: a part of it holds a character no file name can, or is over 255 bytes.");
             return config;
         }
         catch (JsonException ex)
         {
             throw new InvalidDataException($"dydo.json has Invalid JSON: {ex.Message}", ex);
         }
+    }
+
+    // A root that cannot name a folder names one that never exists, so its off-limits file would
+    // read as missing. Judged on the text, not by a lookup: a lookup stops at the first missing
+    // folder and never reaches a bad part after it. 255 is the name limit of ext4, APFS and NTFS
+    // (bytes on the first two, UTF-16 units on NTFS).
+    private static bool CanNameAFolder(string root)
+    {
+        var parts = root[Path.GetPathRoot(root)!.Length..]
+            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        return parts.All(part => part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && (OperatingSystem.IsWindows() ? part.Length : Encoding.UTF8.GetByteCount(part)) <= 255);
     }
 
     /// <summary>
