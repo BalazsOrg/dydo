@@ -9,23 +9,26 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
 {
     // ---- Off-limits ----
 
+    // A row with an agent id runs in the worker lane (a native sub-agent); the tiers bind there too.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md off-limits blocks every operation: read, write, search, bash")]
+    [Trait("Job", "contract: guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
     [InlineData("Write", "config/secrets.json")]
     [InlineData("Grep", ".env")]
     [InlineData("Glob", "deploy/server.pem")]
     [InlineData("Bash", "cat .env")]
     [InlineData("PowerShell", "Get-Content config/secrets.json")]
-    public async Task OffLimitsPath_IsRefusedForEveryOperation(string tool, string target)
+    [InlineData("Write", "config/secrets.json", "wkr-1")]
+    [InlineData("Grep", ".env", "wkr-1")]
+    public async Task OffLimitsPath_IsRefusedForEveryOperation(string tool, string target, string? agentId = null)
     {
         await InitProjectAsync("none");
 
         var payload = tool switch
         {
-            "Bash" or "PowerShell" => Hook(tool, new { command = target }),
-            "Grep" or "Glob" => Hook(tool, new { path = target, pattern = "*" }),
-            _ => FileTool(tool, target),
+            "Bash" or "PowerShell" => Hook(tool, new { command = target }, agentId),
+            "Grep" or "Glob" => Hook(tool, new { path = target, pattern = "*" }, agentId),
+            _ => FileTool(tool, target, agentId),
         };
         var reason = (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
 
@@ -33,19 +36,20 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     // A project's off-limits file that lists nothing still leaves dydo's machine state closed. A
-    // path through '..' names the same file.
+    // path through '..' names the same file, in either lane.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists")]
+    [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [InlineData("Read", "dydo/_system/.local/last-validation")]
     [InlineData("Write", "dydo/_system/types.json")]
     [InlineData("Glob", "src/../dydo/_system/types.json")]
     [InlineData("Read", "src/../dydo/_system/types.json")]
-    public async Task DydoSystemState_IsOffLimitsWithAnEmptyOffLimitsFile(string tool, string target)
+    [InlineData("Read", "src/../dydo/_system/types.json", "wkr-1")]
+    public async Task DydoSystemState_IsOffLimitsWithAnEmptyOffLimitsFile(string tool, string target, string? agentId = null)
     {
         await InitProjectAsync("none");
         WriteFile("dydo/files-off-limits.md", "# Files Off-Limits\n\nNothing listed.\n");
 
-        var payload = tool == "Glob" ? Hook(tool, new { path = target, pattern = "*" }) : FileTool(tool, target);
+        var payload = tool == "Glob" ? Hook(tool, new { path = target, pattern = "*" }, agentId) : FileTool(tool, target, agentId);
         var reason = (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
 
         Assert.Contains("Pattern: dydo/_system/**", reason);
@@ -199,77 +203,153 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
 
     // ---- Host memory (DR 055) ----
 
-    // {H} is the user's home; {X} is CODEX_HOME and {A} the autoMemoryDirectory the project's
-    // settings name, both in a scratch folder. A patch applies from the project, or from the cwd a
-    // row names; "apply_patch CRLF" ends its lines as Codex on Windows does.
+    // {H} is the user's home. In a scratch folder: {X} is CODEX_HOME, {C} is CLAUDE_CONFIG_DIR, {A}
+    // the autoMemoryDirectory the project's local settings name and {U} the one the user settings in
+    // {C} name. A patch applies from the project, or from the cwd a row names; "apply_patch" updates
+    // the target, "apply_patch CRLF" too with the line ends Codex uses on Windows, and Add, Delete
+    // and Move name it in that header. A row with an agent id runs in the worker lane.
     [Theory]
-    [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused: projects/*/memory and agent-memory* under any ~/.claude* profile, the autoMemoryDirectory, the project's .claude/agent-memory*, $CODEX_HOME/memories; a folder beside one is not")]
+    [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused, sub-agents' too: projects/*/memory and agent-memory* under any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories; a file beside one is not")]
     [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true)]
     [InlineData("Write", "{H}/.claude-personal2/projects/p/memory/MEMORY.md", null, true)]
+    [InlineData("Write", "{H}/.claude-personal2/agent-memory-local/x.md", null, true)]
+    [InlineData("Write", "{H}/.claude/projects/p/session.jsonl", null, false)]
+    [InlineData("Write", "{C}/projects/p/memory/MEMORY.md", null, true)]
+    [InlineData("Write", "{C}/agent-memory/reviewer/MEMORY.md", null, true)]
     [InlineData("Write", "{A}/MEMORY.md", null, true)]
     [InlineData("Write", "{A}-other/MEMORY.md", null, false)]
+    [InlineData("Write", "{U}/MEMORY.md", null, true)]
     [InlineData("Edit", ".claude/agent-memory/reviewer/MEMORY.md", null, true)]
     [InlineData("apply_patch", "{X}/memories/note.md", null, true)]
     [InlineData("apply_patch CRLF", "{X}/memories/note.md", null, true)]
+    [InlineData("apply_patch Add", "{X}/memories/new.md", null, true)]
+    [InlineData("apply_patch Delete", "{X}/memories/old.md", null, true)]
+    [InlineData("apply_patch Move", "{X}/memories/moved.md", null, true)]
     [InlineData("apply_patch", "memories/note.md", "{X}", true)]
+    [InlineData("Write", "{X}/sessions/rollout.jsonl", null, false)]
     [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md", null, true)]
-    public async Task HostMemoryWrite_IsRefusedOnlyInAMemoryFolder(string tool, string target, string? cwd, bool refused)
+    [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true, "wkr-1")]
+    [InlineData("apply_patch", "memories/note.md", "{X}", true, "wkr-1")]
+    [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md", null, true, "wkr-1")]
+    public async Task HostMemoryWrite_IsRefusedOnlyInAMemoryFolder(
+        string tool, string target, string? cwd, bool refused, string? agentId = null)
     {
         await InitProjectAsync("none");
 
-        await WithCodexHome(async codexHome =>
+        await WithHostHomes(async scratch =>
         {
-            WriteFile(".claude/settings.local.json", $$"""{ "autoMemoryDirectory": "{{Expand("{A}", codexHome)}}" }""");
-            var path = Expand(target, codexHome);
+            WriteFile(".claude/settings.local.json", $$"""{ "autoMemoryDirectory": "{{Expand("{A}", scratch)}}" }""");
+            Directory.CreateDirectory(Expand("{C}", scratch));
+            File.WriteAllText(Expand("{C}/settings.json", scratch), $$"""{ "autoMemoryDirectory": "{{Expand("{U}", scratch)}}" }""");
+            var path = Expand(target, scratch);
+            var patchCwd = cwd == null ? TestDir : Expand(cwd, scratch);
             var payload = tool switch
             {
-                "Bash" => Bash(path),
+                "Bash" => Bash(path, agentId),
+                "apply_patch Add" => ApplyPatch(patchCwd, agentId, $"*** Add File: {path}", "+x"),
+                "apply_patch Delete" => ApplyPatch(patchCwd, agentId, $"*** Delete File: {path}"),
+                "apply_patch Move" => ApplyPatch(patchCwd, agentId, "*** Update File: notes.md", $"*** Move to: {path}", "@@", "-a", "+b"),
                 "apply_patch" or "apply_patch CRLF" => ApplyPatchWith(tool == "apply_patch" ? "\n" : "\r\n",
-                    cwd == null ? TestDir : Expand(cwd, codexHome), null, $"*** Update File: {path}", "@@", "-a", "+b"),
-                _ => FileTool(tool, path),
+                    patchCwd, agentId, $"*** Update File: {path}", "@@", "-a", "+b"),
+                _ => FileTool(tool, path, agentId),
             };
             var result = await GuardWithStdinAsync(payload);
 
             if (refused) Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", result.AssertPreToolUseDenied());
             else result.AssertPreToolUseAllowed();
-            return 0;
+        });
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset")]
+    public async Task HostMemoryWrite_WithoutCodexHome_IsRefusedInTheDefaultCodexFolder()
+    {
+        await InitProjectAsync("none");
+
+        await WithHostHomes(async scratch =>
+        {
+            var reason = (await GuardWithStdinAsync(FileTool("Write", Expand("{H}/.codex/memories/note.md", scratch))))
+                .AssertPreToolUseDenied();
+            Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", reason);
+        }, codexHome: false);
+    }
+
+    // The guard reads autoMemoryDirectory from the Claude settings. A project settings file it
+    // cannot read, whichever way the read fails, names no extra folder and opens none.
+    [SkippableTheory]
+    [Trait("Job", "contract: DR 055 a write to a host memory folder is refused whatever state the Claude settings are in")]
+    [InlineData("malformed settings")]
+    [InlineData("lone surrogate escape")]
+    [InlineData("settings held open exclusively")]
+    [InlineData("settings without read permission")]
+    public async Task HostMemoryWrite_WithUnreadableClaudeSettings_IsStillRefused(string state)
+    {
+        Skip.If(state == "settings without read permission" && OperatingSystem.IsWindows(),
+            "POSIX modes decide whether the file can be read.");
+        await InitProjectAsync("none");
+
+        await WithHostHomes(async scratch =>
+        {
+            WriteFile(".claude/settings.json", state switch
+            {
+                "malformed settings" => "{\"autoMemoryDirectory\":",
+                "lone surrogate escape" => """{"\uD800":0}""",
+                _ => "{}",
+            });
+            var settings = Path.Combine(TestDir, ".claude", "settings.json");
+            if (state == "settings without read permission" && !OperatingSystem.IsWindows())
+                File.SetUnixFileMode(settings, UnixFileMode.None);
+            using var holder = state == "settings held open exclusively"
+                ? new FileStream(settings, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                : null;
+
+            var reason = (await GuardWithStdinAsync(FileTool("Write", Expand("{X}/memories/note.md", scratch))))
+                .AssertPreToolUseDenied();
+            Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", reason);
         });
     }
 
     [Theory]
-    [Trait("Job", "contract: DR 055 host memory folders stay readable, past the off-limits patterns")]
+    [Trait("Job", "contract: DR 055 host memory folders stay readable, past the off-limits patterns, sub-agents' reads too")]
     [InlineData("Read", "{H}/.claude/projects/my-proj/memory/MEMORY.md")]
     [InlineData("Read", "{X}/memories/secrets.json")]
     [InlineData("Bash", "cat .claude/agent-memory/reviewer/MEMORY.md")]
-    public async Task HostMemoryRead_Passes(string tool, string target)
+    [InlineData("Read", "{X}/memories/secrets.json", "wkr-1")]
+    public async Task HostMemoryRead_Passes(string tool, string target, string? agentId = null)
     {
         await InitProjectAsync("none");
 
-        await WithCodexHome(async codexHome =>
+        await WithHostHomes(async scratch =>
         {
-            var path = Expand(target, codexHome);
-            (await GuardWithStdinAsync(tool == "Bash" ? Bash(path) : FileTool(tool, path))).AssertPreToolUseAllowed();
-            return 0;
+            var path = Expand(target, scratch);
+            (await GuardWithStdinAsync(tool == "Bash" ? Bash(path, agentId) : FileTool(tool, path, agentId))).AssertPreToolUseAllowed();
         });
     }
 
-    private static string Expand(string template, string codexHome) => template
+    private static string Expand(string template, string scratch) => template
         .Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/'))
-        .Replace("{A}", $"{codexHome}/notes-memory")
-        .Replace("{X}", codexHome);
+        .Replace("{A}", $"{scratch}/notes-memory")
+        .Replace("{U}", $"{scratch}/user-memory")
+        .Replace("{C}", $"{scratch}/claude-config")
+        .Replace("{X}", scratch);
 
-    private static async Task<T> WithCodexHome<T>(Func<string, Task<T>> body)
+    // CODEX_HOME is the scratch folder, or unset; CLAUDE_CONFIG_DIR is always {C}, so the user's own
+    // Claude settings never reach a row.
+    private static async Task WithHostHomes(Func<string, Task> body, bool codexHome = true)
     {
-        var saved = Environment.GetEnvironmentVariable("CODEX_HOME");
-        var scratch = Directory.CreateTempSubdirectory("dydo-codex-home-").FullName.Replace('\\', '/');
-        Environment.SetEnvironmentVariable("CODEX_HOME", scratch);
+        var savedCodex = Environment.GetEnvironmentVariable("CODEX_HOME");
+        var savedClaude = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+        var scratch = Directory.CreateTempSubdirectory("dydo-host-homes-").FullName.Replace('\\', '/');
+        Environment.SetEnvironmentVariable("CODEX_HOME", codexHome ? scratch : null);
+        Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", Expand("{C}", scratch));
         try
         {
-            return await body(scratch);
+            await body(scratch);
         }
         finally
         {
-            Environment.SetEnvironmentVariable("CODEX_HOME", saved);
+            Environment.SetEnvironmentVariable("CODEX_HOME", savedCodex);
+            Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", savedClaude);
             Directory.Delete(scratch, recursive: true);
         }
     }

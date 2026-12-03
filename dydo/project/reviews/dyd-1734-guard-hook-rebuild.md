@@ -26,8 +26,10 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
    behaviour the list missed (a new-file nudge runs after the path tiers); it became one case.
 2. **Boundary cases.** Every case drives `dydo guard` from outside, the answer read from the exit
    code, stdout and stderr, plus file state where the behaviour is state (DYD-39). The entry points,
-   as they are: the in-process cases send hook JSON on stdin through `GuardWithStdinAsync`, the
-   daily-validation ones with `--host claude`; three cases spawn the built CLI
+   as they are: the in-process cases send hook JSON on stdin through `GuardWithStdinAsync`. The
+   daily-validation report and throttle cases add `--host claude`; the three DYD-39 rows send a
+   plain `Bash("git status")` without it, since where the guard writes its state does not depend on
+   the host. Three cases spawn the built CLI
    (`dotnet dydo.dll guard`): one allow with `--host claude`, one deny, and the DYD-675 `@'…'@`
    trap. Two cases use the CLI argument mode, which the spec keeps for diagnostics: the `cli` row of
    `OutsidePreToolUse` (`--action edit --path .env`, in-process) and the spawned DYD-675 case
@@ -59,15 +61,32 @@ migrated: the area is rebuilt from the spec at its boundary, and an old test sur
    IDE0051 found no orphaned helper. Live references followed: the Windows CI job's exact class
    list, one harness comment.
 8. **Green again, then the full suite once.**
-9. **Plant every deleted row before review.** Review r1 (DYD-1751) failed the first candidate with
-   12 blockers, and every one was found the same way: take a deleted row, break the code it
-   guarded, and watch the new area stay green. The trap pass had read the old tests for named
-   bugs. It missed the must-deny variants of rows it kept (a CRLF patch, a named `~/.claude*`
-   profile, a `notebook_path`, a `..` in `file_path`, a relative patch target into host memory)
-   and the must-allow twins (`dotnet run`, a folder beside the `autoMemoryDirectory`). So the trap
-   pass is not enough on its own. Before review, run the reviewer's pass yourself: for each deleted
-   row, one plant of the bug it guarded; every plant the area survives becomes a row, red-checked
-   with that plant. The r1 fix did this for its blockers (P47-P64).
+9. **Plant the regressions the boundary suite may miss, before review.** Before review, plant each
+   real regression whose deleted row the boundary suite may miss. That includes the must-deny
+   variants and the must-allow twins of the rows the rebuild kept. A plant the area survives
+   becomes a row, red-checked with that plant. A deleted row whose bug cannot happen, or that tests
+   another area, needs no plant; the cut table below says where those went. The trap pass alone was
+   not enough, and two reviews showed why:
+   - **r1** (DYD-1751) failed the first candidate with 12 blockers. Each came from a deleted row:
+     the reviewer broke the code it guarded and watched the area stay green. The trap pass had read
+     the old tests for named bugs. It missed the must-deny variants of rows it kept (a CRLF patch, a
+     named `~/.claude*` profile, a `notebook_path`, a `..` in `file_path`, a relative patch target
+     into host memory) and the must-allow twins (`dotnet run`, a folder beside the
+     `autoMemoryDirectory`). The r1 fix planted each blocker (P47-P64).
+   - **r2** (DYD-1767) failed the r1 fix with 4 of those 12 still open. The reviewer planted the
+     same bugs on a second code path, and the area stayed green: the `agent-memory*` match of a
+     named profile where r1 planted only its `projects/*/memory`, the worker lane's host-memory
+     check where r1 planted the top-level one, targets grouped by kind where r1 sorted them by path,
+     and the `InvalidOperationException` of a lone surrogate escape where r1 planted only a
+     non-object root.
+10. **Plant every code path a behaviour has, not only one.** r2's lesson. A behaviour runs on
+    several paths, and a plant on one proves nothing about the others. Plant each path:
+    - the worker lane (a call carrying `agent_id`) as well as the top-level one, for every check;
+    - each exception type a read can throw, since each has its own `catch`;
+    - each root or folder the spec names, and the file beside each one that must pass;
+    - each kind a list mixes (Add, Update, Delete, Move to), in each order.
+    The r2 fix did this for the four open blockers (P65-P100): one plant per path, and a row
+    wherever the area stayed green.
 
 ## Out of area, and where each cut goes
 
@@ -100,11 +119,18 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | Old area | 288 (281 passed, 7 skipped) in 14 classes + 1 scenario | 13 s | 23 s |
 | New area | 46 methods, 138 rows | 6 s | 20 s |
 | New area after the r1 fix | 48 methods, 168 rows | 5 s | 20 s |
+| New area after the r2 fix | 50 methods, 194 rows | 5 s | 17 s |
 
 The r1 fix added 30 rows for DYD-1751's twelve blockers and two of its shoulds, all but two of them
 on methods that existed; the two new methods are the cd-chain refusal and the `dotnet run` twin.
 The full suite on the fix's tree: 4474 passed, 37 skipped, 0 failed, 3 m 46 s test duration, 238 s
 wall, exit 0.
+
+The r2 fix added 26 rows for DYD-1767's four open blockers and their same-class sweep. Two are new
+methods: Codex memory with `CODEX_HOME` unset, and a host-memory write while the Claude settings
+cannot be read. The rest sit on existing methods, several of which gained an optional agent-id
+column for the worker lane. The full suite on the fix's tree: 4500 passed, 37 skipped, 0 failed,
+3 m 14 s test duration, exit 0.
 
 ## Red-check record
 
@@ -181,6 +207,42 @@ empty stdout.
 | P62-B12-non-object-settings-pass | GuardHookCallerTests.DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:     3, Skipped:     0, Total:     4, Duration: 293 ms | Assert.StartsWith() Failure: String start does not match |
 | P63-S1-no-cwd-resolves-against-project-root | GuardHookWriteTargetTests.NewFileNudge_FiresOnlyOnAFileAWriteToolCreates | `Commands/GuardCommand.NewFileNudges.cs` | Failed!  - Failed:     2, Passed:    10, Skipped:     0, Total:    12, Duration: 519 ms | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 | P64-S2-github-not-exempt | GuardHookWriteTargetTests.NewMarkdownOutsideDydo_PassesWithANotice | `Services/ConfigFactory.cs` | Failed!  - Failed:     1, Passed:     5, Skipped:     0, Total:     6, Duration: 192 ms | Assert.Equal() Failure: Values differ |
+| P65-B2-named-profile-agent-memory-unmatched | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P66-B2-projects-memory-broadened-to-all-project-contents | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Expected an allowed call but got exit 0. |
+| P67-B2-claude-config-dir-ignored | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P68-B2-user-settings-auto-memory-unread | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P69-B2-local-settings-auto-memory-unread | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P70-B2-codex-home-default-dropped | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P71-B2-codex-memories-broadened-to-codex-home | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 5 s | Expected an allowed call but got exit 0. |
+| P72-B2-agent-memory-broadened-to-whole-profile | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Expected an allowed call but got exit 0. |
+| P73-B2-project-agent-memory-unmatched | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P74-B3-worker-host-memory-gets-no-write-targets | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P75-B3-worker-host-memory-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P76-B3-worker-gets-unresolved-patch-targets | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P77-B3-worker-traversal-unresolved | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P78-B3-worker-host-memory-reads-meet-off-limits | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | Expected an allowed call but got exit 0. |
+| P79-B3-worker-off-limits-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P80-B3-worker-search-path-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P81-B3-worker-protected-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   193, Skipped:     0, Total:   194, Duration: 6 s | BLOCKED: Any new file. |
+| P82-B3-worker-shell-ops-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P83-B3-worker-patch-tiers-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     5, Passed:   190, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P84-B3-worker-new-file-nudges-unchecked | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     2, Passed:   193, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P85-B6-patch-targets-grouped-by-kind | the area | `Models/HookInputExtensions.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | Assert.Equal() Failure: Strings differ |
+| P86-B6-patch-targets-grouped-by-kind-descending | the area | `Models/HookInputExtensions.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Assert.Equal() Failure: Strings differ |
+| P87-B6-last-target-fills-the-capture | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 5 s | Assert.Equal() Failure: Strings differ |
+| P88-B6-update-may-create | the area | `Models/HookInputExtensions.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Expected an allowed call but got exit 0. |
+| P89-B6-delete-may-create | the area | `Models/HookInputExtensions.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Expected an allowed call but got exit 0. |
+| P90-B6-host-memory-skips-add | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P91-B6-host-memory-skips-delete | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P92-B6-host-memory-skips-move-to | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P93-B12-only-json-exception-caught | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | Assert.StartsWith() Failure: String start does not match |
+| P94-B12-only-invalid-operation-caught | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | Assert.StartsWith() Failure: String start does not match |
+| P95-B12-io-exception-uncaught | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 9 s | Assert.StartsWith() Failure: String start does not match |
+| P96-B12-unauthorized-access-uncaught | the area | `Services/ClaudeGuardWiring.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | Assert.StartsWith() Failure: String start does not match |
+| P97-B12-memory-settings-read-catches-json-only | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 9 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P98-B12-memory-settings-read-catches-invalid-operation-only | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     3, Passed:   192, Skipped:     0, Total:   195, Duration: 7 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P99-B12-memory-settings-read-io-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 6 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
+| P100-B12-memory-settings-read-unauthorized-uncaught | the area | `Commands/GuardCommand.cs` | Failed!  - Failed:     1, Passed:   194, Skipped:     0, Total:   195, Duration: 5 s | System.Text.Json.JsonReaderException : The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is tru |
 
 P47-P64 are the r1 fix's plants, one per blocker or should of DYD-1751 (B1 has two, B2 and B4
 three and two), run by a second driver on the fix's working tree over `dcc9e4b39` in one capped,
@@ -193,3 +255,40 @@ lanes; P55 the shadowed row; P56 the two-Add row; P57 the `..` Read; P58 Noteboo
 two cd chains; P60 `dotnet run` and `dotnet run --project SomeApp`; P61 the configured-warn row;
 P62 the `[]` row; P63 both `Write in src/` rows; P64 `.github/x.md`. No plant failed to build.
 Every plant was restored by its bytes, and `git status` afterwards showed only the owned paths.
+
+P65-P100 are the r2 fix's plants, for the four blockers DYD-1767 left open (B2, B3, B6, B12) and
+the same-class sweep step 10 describes. A third driver ran each one against the whole area, not a
+selection, on the fix's working tree over `02a34c1e5`, in one capped, gate-locked run of 195 rows.
+Each run ended on failed tests; none failed to build. Every plant was restored by its bytes, and
+`git status` afterwards showed only the owned paths. One row was dropped after the run: a worker
+`Edit` of `dydo/index.md`, which repeated the `wkr-1` row of `NewFileNudge_RunsAfterTheTiers`.
+P81, the only plant that reddened it, was rerun on the final 194 rows. The rows each plant turned
+red, where "new" is a row the r2 fix added and "kept" one that was there before:
+
+- **B2, each host-memory root DR 055 names and the file beside it.** P65 (the brief's plant) the
+  new `~/.claude-personal2/agent-memory-local` and `{C}/agent-memory` rows. P66 (the brief's plant)
+  the new must-allow `~/.claude/projects/p/session.jsonl`. P67 the two new `CLAUDE_CONFIG_DIR`
+  rows. P68 the new `{U}` row, the `autoMemoryDirectory` of the user settings. P69 the kept `{A}`
+  row, the local settings. P70 the new `CODEX_HOME`-unset case. P71 the new must-allow
+  `{X}/sessions/rollout.jsonl` and the kept `{A}-other`. P72 the new `session.jsonl`. P73 the kept
+  `Edit` and `Bash rm` of the project's `.claude/agent-memory`, and the new worker `Bash rm`. A
+  write to `~/.claude/agent-memory*` matches both the profile check and the `.claude` segment check,
+  so no single plant opens it; P65 and P73 each break one.
+- **B3, the worker lane against the top-level one, for every write-target check.** P74 (the brief's
+  plant) the new worker relative patch into `memories/` from `CODEX_HOME`. P75 that row and the new
+  worker `Write`. P76 that row and the kept worker `RelativePatchTargetWithoutCwd`. P77 the new
+  worker `Read` through `src/../`. P78 the new worker `Read` of `{X}/memories/secrets.json`. P79 the
+  new worker `Write` and `Grep` of off-limits paths and the worker `..` row. P80 the worker `Grep`.
+  P81 the kept worker row of `NewFileNudge_RunsAfterTheTiers`. P82 the new worker `Bash rm`. P83
+  the five kept worker patch rows. P84 the two kept worker new-file rows.
+- **B6, every patch target kind, in each order.** P85 (the brief's plant) the new Move-before-Add
+  row. P86 the new Add-before-Move row. P87 the kept two-Add row and both new ones. P88 and P89 the
+  kept `Update` and `Delete` rows that must not fire. P90-P92 the new host-memory `Add File`,
+  `Delete File` and `Move to` rows.
+- **B12, every exception the settings reads can throw.** In the daily validation: P93 (the brief's
+  plant) the new lone surrogate row, P94 the kept malformed row, P95 the new row with the file held
+  open exclusively (an `IOException`), P96 the new row without read permission (an
+  `UnauthorizedAccessException`, POSIX only, skipped on Windows). In the host-memory folders' own
+  read of `autoMemoryDirectory`, whose fault would fail the guard open: P97 the new lone-surrogate,
+  held-open and no-permission rows, P98 the new malformed, held-open and no-permission rows, P99
+  the held-open row, P100 the no-permission row.

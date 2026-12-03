@@ -109,6 +109,8 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     [InlineData("apply_patch", "*** Add File: tools/x.py|+x", null, "x.py")]
     [InlineData("apply_patch", "*** Update File: scripts/a.py|*** Move to: tools/a.py|@@|-a|+b", "wkr-1", "a.py")]
     [InlineData("apply_patch", "*** Add File: tools/zeta.py|+x|*** Add File: tools/alpha.py|+x", null, "zeta.py")]
+    [InlineData("apply_patch", "*** Update File: scripts/a.py|*** Move to: tools/zeta.py|@@|-a|+b|*** Add File: tools/alpha.py|+x", null, "zeta.py")]
+    [InlineData("apply_patch", "*** Add File: tools/zeta.py|+x|*** Update File: scripts/a.py|*** Move to: tools/alpha.py|@@|-a|+b", null, "zeta.py")]
     [InlineData("Write in src/", "../tools/new.py", null, "new.py")]
     [InlineData("Write in src/", "tools/new.py", null, null)]
     [InlineData("Edit", "tools/existing.py", null, null)]

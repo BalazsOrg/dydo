@@ -63,19 +63,31 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
 
     private string ClaudeRead => Hook("Read", new { file_path = "src/app.cs" });
 
-    [Theory]
-    [Trait("Job", "contract: guard-system-hook.md the daily validation is report-only and never blocks; trap: DYD-501 a Claude project ran without its guard hook")]
+    // Each way the settings read can fail is one row: a parse error, a lone surrogate escape (it
+    // parses, then throws once its string is read), a file another process holds open exclusively,
+    // and, where POSIX modes decide it, a file without read permission.
+    [SkippableTheory]
+    [Trait("Job", "contract: guard-system-hook.md the daily validation is report-only and never blocks; dydo-commands-utilities.md it prints validate's warning when the settings are missing, cannot be read, do not run the guard or are not valid settings JSON; trap: DYD-501 a Claude project ran without its guard hook")]
     [InlineData("hooks removed")]
     [InlineData("settings deleted")]
     [InlineData("malformed settings")]
     [InlineData("valid JSON, not an object")]
+    [InlineData("lone surrogate escape")]
+    [InlineData("settings held open exclusively")]
+    [InlineData("settings without read permission")]
     public async Task DailyValidation_ReportsAMissingClaudeGuard_AndAllowsTheCall(string drift)
     {
+        Skip.If(drift == "settings without read permission" && OperatingSystem.IsWindows(),
+            "POSIX modes decide whether the file can be read.");
         (await InitProjectAsync("claude")).AssertSuccess();
         var settings = Path.Combine(TestDir, ".claude", "settings.json");
+        FileStream? holder = null;
         if (drift == "settings deleted") File.Delete(settings);
         else if (drift == "malformed settings") File.WriteAllText(settings, "{\"hooks\":");
         else if (drift == "valid JSON, not an object") File.WriteAllText(settings, "[]");
+        else if (drift == "lone surrogate escape") File.WriteAllText(settings, """{"\uD800":0}""");
+        else if (drift == "settings held open exclusively") holder = new FileStream(settings, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        else if (drift == "settings without read permission" && !OperatingSystem.IsWindows()) File.SetUnixFileMode(settings, UnixFileMode.None);
         else
         {
             var json = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
@@ -83,7 +95,9 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
             File.WriteAllText(settings, json.ToJsonString());
         }
 
-        var result = await GuardWithStdinAsync(ClaudeRead, "--host", "claude");
+        CommandResult result;
+        using (holder)
+            result = await GuardWithStdinAsync(ClaudeRead, "--host", "claude");
 
         result.AssertPreToolUseAllowed();
         Assert.StartsWith("Daily validation found issues:", result.Stderr);
