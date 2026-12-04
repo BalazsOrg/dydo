@@ -3,7 +3,11 @@
 const $ = s => document.querySelector(s);
 const vp = $('#vp'), world = $('#world'), eg = $('#eg');
 const ui = {legend: true, stats: false, rank: false};
-const READABLE = .6;
+// The scale a file reached from a link is drawn at, at least; and the least scale its text is drawn
+// at, box sizing included, when the box is zoomed out to fit across the free canvas: a title at 5.2px,
+// prose at 4.4px. At LEGIBLE an expanded box is 184px wide, so it fits the 240px of canvas the panels
+// leave at 1024px.
+const READABLE = .6, LEGIBLE = .4;
 let cur = null, view = {x: 40, y: 40, k: READABLE},expanded = new Set(), allExpanded = false, selected = null, showAll = true;
 const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
 
@@ -107,19 +111,24 @@ function freeArea(){
 }
 
 // The one rule for where the selected box sits after anything moves the layout, the view or the
-// panels: inside the free canvas. A box that is already there stays put. One wholly out of it is
-// centred in it; one partly out moves only as far as it must, MARGIN clear of the edge. Along a side
-// where the box is longer than the free canvas less its margins, its top left corner shows, and with
-// it the header and the start of the prose. With readable, as for a link to a file, the box is first
-// zoomed about its centre: in to READABLE when drawn smaller, and out, no further than READABLE, as far
-// as it takes to fit whole.
+// panels: inside the free canvas. With readable, as for a link to a file, the box is first zoomed
+// about its centre: in to READABLE when drawn smaller, and out, no further than READABLE, as far as it
+// takes to fit whole. Then, readable or not, a box wider than the free canvas less its margins is
+// zoomed out about its centre until it fits across, so no line of its prose runs under a panel; but
+// never so far that its text is drawn under LEGIBLE. A box that is already in the free canvas stays
+// put. One wholly out of it is centred in it; one partly out moves only as far as it must, MARGIN
+// clear of the edge. Along a side where the box is still longer than the free canvas less its
+// margins, its top left corner shows, and with it the header and the start of the prose: down the
+// canvas for any box taller than it, and across only for one too wide even at LEGIBLE.
 function keepSelectionVisible(readable = false){
   const n = selected && cur.byId[selected];
   if(!n) return;
   const A = freeArea();
-  if(readable){
-    const whole = Math.min((A.w - 2 * MARGIN) / n.w, (A.h - 2 * MARGIN) / n.h);
-    const k = Math.max(READABLE, Math.min(view.k, whole)), cx = view.x + (n.x + n.w / 2) * view.k, cy = view.y + (n.y + n.h / 2) * view.k;
+  let k = view.k;
+  if(readable) k = Math.max(READABLE, Math.min(k, (A.w - 2 * MARGIN) / n.w, (A.h - 2 * MARGIN) / n.h));
+  k = Math.min(k, Math.max((A.w - 2 * MARGIN) / n.w, LEGIBLE / n.s));
+  if(k !== view.k){
+    const cx = view.x + (n.x + n.w / 2) * view.k, cy = view.y + (n.y + n.h / 2) * view.k;
     view = {k, x: cx - (n.x + n.w / 2) * k, y: cy - (n.y + n.h / 2) * k};
   }
   const x = view.x + n.x * view.k, y = view.y + n.y * view.k, w = n.w * view.k, h = n.h * view.k;

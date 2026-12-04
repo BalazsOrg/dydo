@@ -17,6 +17,7 @@ import {statsClaims} from './claims-stats.mjs';
 import {fixtureClaims} from './claims-fixture.mjs';
 import {rootClaims} from './claims-root.mjs';
 import {navigationClaims} from './claims-navigate.mjs';
+import {expandClaims} from './claims-expand.mjs';
 import {invariantClaims} from './claims-invariant.mjs';
 import {widthClaims} from './claims-width.mjs';
 import {layoutClaim} from './claims-layout.mjs';
@@ -99,6 +100,7 @@ try {
   await group('stats claims', async () => { await fresh(); await statsClaims(ctx); });
   await group('PageRank claims', async () => { await fresh(); await rankClaims(ctx); });
   await group('navigation claims', () => navigationClaims(ctx));
+  await group('expand claims', () => expandClaims(ctx));
   await group('panel width claims', () => widthClaims(ctx));
   await group('invariant claims', () => invariantClaims(ctx));
   await group('fixture claims', () => fixtureClaims({...ctx, load: () => load(fixturePath)}));

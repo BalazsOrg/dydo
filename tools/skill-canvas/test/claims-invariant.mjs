@@ -1,17 +1,18 @@
 // The selected box stays in the free canvas after every user action, on every tab, at 1024×768 and
 // 1366×768: a scripted run of every action that moves the layout, the view or the panels, in an order
 // shuffled by a fixed seed, with the invariant asserted after each step. Every action is real input.
-import {selectionClear, settled} from './invariant.mjs';
+import {proseClear, selectionClear, settled} from './invariant.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
 // The other window size a resize step switches to and back from.
 const OTHER = {1024: [1366, 700], 1366: [1024, 700]};
 // Selecting a box, toggling it or another box from its header, by Enter or Space, moving the keyboard
 // focus on with Tab, Expand all or Collapse all, a tab and back, each toggle, closing the file panel,
-// a statistics or file panel link, Fit by button or key, a window resize, and the two header buttons
-// that change no geometry.
+// a statistics or file panel link, such a link and then a toggle of the box it reached from its
+// chevron or its title, Fit by button or key, a window resize, and the two header buttons that change
+// no geometry.
 const ACTIONS = ['select', 'header', 'otherHeader', 'key', 'tabKey', 'expandAll', 'tab', 'rank', 'stats', 'legend', 'close',
-  'statsLink', 'sideLink', 'fit', 'resize', 'arrows', 'theme'];
+  'statsLink', 'sideLink', 'reachedToggle', 'fit', 'resize', 'arrows', 'theme'];
 const ROUNDS = 3;
 
 // A small seeded generator (mulberry32), so a failing run replays exactly.
@@ -79,7 +80,7 @@ async function run(ctx, key, [w, h], seed){
   await open(key);
   let size = [w, h];
   const done = [], bad = [], covered = new Set();
-  const check = async label => { await settled(d); for(const b of await selectionClear(d)) bad.push({at: `#${done.length} ${label}`, b}); };
+  const check = async label => { await settled(d); for(const b of [...await selectionClear(d), ...await proseClear(d)]) bad.push({at: `#${done.length} ${label}`, b}); };
   const pressed = s => d.fn(s => document.querySelector(s).getAttribute('aria-pressed') === 'true', s);
   // Clicks what pick() finds. While it is too small to aim at, as after Expand all and Fit, it first
   // zooms in toward it as a reader would, with wheel turns. A zoom that still finds nothing to click
@@ -148,6 +149,14 @@ async function run(ctx, key, [w, h], seed){
         await selectBox();
       }
       return null;
+    },
+    // A file reached from a statistics or file panel link, then expanded or collapsed from its chevron
+    // or by a click on its header's title.
+    reachedToggle: async () => {
+      const how = rnd() < .5 ? 'statsLink' : 'sideLink', from = rnd() < .5 ? 'cv' : 't';
+      if(!(await steps[how]())) return null;
+      await check(`${how} before a toggle`);
+      return (await clickAt(`#world .n.sel .hd .${from}`, 0)) && `${how}, then the box reached toggled by its ${from === 'cv' ? 'chevron' : 'title'}`;
     },
     fit: async () => rnd() < .5 ? press('#fit') : (await d.key('f'), 'f key'),
     resize: async () => { size = size[0] === w ? OTHER[w] : [w, h]; await resize(...size); return `resize to ${size.join('×')}`; },

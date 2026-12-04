@@ -2,7 +2,7 @@
 // panel or the file panel is selected, drawn at a readable scale and kept in the free canvas, as is a
 // file selected or focused on the canvas, or selected when a panel opens over it; Fit draws every box
 // clear of the panels.
-import {PANELS, selectionClear, selectedScale} from './invariant.mjs';
+import {LEGIBLE, PANELS, proseClear, selectionClear, selectedScale} from './invariant.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
 const READABLE = .6;
@@ -27,9 +27,11 @@ async function follow(d, selector, before = async () => {}){
     await d.click(at);
     const sel = await d.ev('selected');
     if(sel !== at.id){ bad.push(`the click on ${at.id} selected ${sel}`); continue; }
-    bad.push(...await selectionClear(d, READABLE));
-    const k = await selectedScale(d);
-    if(k < READABLE - 1e-6) bad.push(`${at.id} is drawn at scale ${k.toFixed(2)}`);
+    bad.push(...await selectionClear(d, READABLE), ...await proseClear(d, READABLE));
+    // Readable; or zoomed out just to fit across, its text no smaller than LEGIBLE; or, too wide even
+    // then, its text at LEGIBLE.
+    const {k, text, across} = await selectedScale(d), legible = text >= LEGIBLE - 1e-6 && (across || text <= LEGIBLE + 1e-6);
+    if(k < READABLE - 1e-6 && !legible) bad.push(`${at.id} is drawn at scale ${k.toFixed(2)}, its text at ${text.toFixed(2)}`);
   }
   return {bad, n: i};
 }
