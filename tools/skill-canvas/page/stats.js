@@ -54,7 +54,8 @@ function statsHtml(L){
         `${s.deepest.slice(0, 4).map(go).join(', ')}${s.deepest.length > 4 ? ` and ${s.deepest.length - 4} more` : ''}.` : '') +
       `</p>${histSvg(s.depthHist, 'hops from the nearest entry')}`),
     section('unreachable', `Unreachable from any entry (${s.unreachable.length})`,
-      s.unreachable.length ? `<p class="lead">No path of references leads here from an entry point; only a cycle or nothing points in. ` +
+      s.unreachable.length ? `<p class="lead">No path of references leads here from an entry point: ` +
+        `nothing reachable from an entry points to them, though other unreachable files may. ` +
         `${s.unreferencedResources.length} of them are resources nothing references at all.</p>${list(s.unreachable, n => n.kind, 'ul')}`
         : '<p class="lead">Every file is reachable from an entry.</p>'),
     section('cycles', `Cycles (${s.cycles.length})`, s.cycles.length

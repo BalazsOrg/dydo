@@ -23,7 +23,7 @@ const shown = d => d.fn(() => {
     num: li.querySelector('.num')?.textContent}));
   return {tiles, hist: Object.fromEntries(['links-dist', 'in-hist', 'out-hist', 'depth'].map(k => [k, bars(k)])),
     deepest: [...at('depth').querySelectorAll('.lead a[data-go]')].map(a => a.dataset.go),
-    unreachable: items('unreachable').map(x => x.id),
+    unreachable: items('unreachable').map(x => x.id), unreachableText: at('unreachable').querySelector('.lead').textContent,
     cycles: [...at('cycles').querySelectorAll('li[data-cycle]')].map(li => [...li.querySelectorAll('a[data-go]')].map(a => a.dataset.go)),
     cycleText: at('cycles').textContent, largest: items('largest'), top: items('top-pagerank')};
 });
@@ -76,6 +76,12 @@ export async function statsClaims({d, claim, assert, openTab, setToggle}){
       const max = Math.max(0, ...o.depth.values());
       assert(s.deepest.length && s.deepest.every(i => o.depth.get(i) === max), `deepest shown ${s.deepest}, the deepest files are ${max} hops away`);
       assert(sameSet(s.unreachable, o.unreachable), `unreachable shown ${s.unreachable.length}: ${s.unreachable.slice(0, 4)}…, expected ${o.unreachable.length}`);
+      // What points into an unreachable file is never reachable itself, but it need not be a cycle.
+      const fromAcyclic = L.edges.find(e => o.unreachable.includes(e.t) && !o.cycles.some(c => c.includes(e.s)));
+      assert(o.unreachable.length ? /nothing reachable from an entry points to them/.test(s.unreachableText) : true,
+        `the unreachable files are explained as "${s.unreachableText}"`);
+      assert(!fromAcyclic || !/only a cycle/.test(s.unreachableText),
+        `"${s.unreachableText}" though ${fromAcyclic?.s} points to ${fromAcyclic?.t} and is in no cycle`);
       const comps = c => c.map(x => [...x].sort().join(' ')).sort();
       assert(JSON.stringify(comps(s.cycles)) === JSON.stringify(comps(o.cycles)),
         `cycles shown ${s.cycles.map(c => c.length)}, expected ${o.cycles.map(c => c.length)}`);
