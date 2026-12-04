@@ -11,6 +11,7 @@ import threading
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -134,6 +135,66 @@ class PinnedCache(unittest.TestCase):
         self.assertEqual([], errors)
         self.assert_pinned(sources.read_commit(self.dest(), self.lib))
         self.assertEqual([self.dest().name], [p.name for p in self.cache.iterdir()])
+
+    def test_two_builds_repairing_one_broken_cache_never_wipe_each_others_repair(self):
+        """Build B inspects the broken cache before build A has repaired it, and would wipe it only
+        after A installed its fresh copy: the interleaving that lost A's repair. Each event wait is
+        a hang guard alone; none is waited out when the builds take turns."""
+        git("init", "-q", "--bare", str(self.dest()))
+        a_inspected, b_inspected, a_installed, b_wiped = (threading.Event() for _ in range(4))
+        real_read, real_wipe, real_locked = sources.read_commit, sources._wipe, getattr(sources, "_locked", None)
+        role = lambda: threading.current_thread().name  # noqa: E731
+
+        def read_commit(repo, lib):
+            try:
+                return real_read(repo, lib)
+            finally:
+                if role() == "A" and not a_inspected.is_set():
+                    a_inspected.set()
+                    b_inspected.wait(60)
+                elif role() == "B":
+                    b_inspected.set()
+
+        def wipe(path):
+            if role() == "B":
+                a_installed.wait(60)
+            real_wipe(path)
+            if role() == "B":
+                b_wiped.set()
+
+        @contextlib.contextmanager
+        def locked(dest):
+            if role() == "B":  # B waits its turn here: as far as A is concerned, it has had its go
+                b_inspected.set()
+                b_wiped.set()
+            with real_locked(dest):
+                yield
+
+        def fetch(lib, dest):
+            self.fetch(lib, dest)
+            if role() == "A":
+                a_installed.set()
+                b_wiped.wait(60)
+
+        trees, errors = {}, []
+
+        def build():
+            try:
+                trees[role()] = sources.pinned(self.lib, self.cache, fetch=fetch)
+            except BaseException as e:  # noqa: BLE001 - the test reports whatever a build raised
+                errors.append(e)
+        a, b = threading.Thread(target=build, name="A"), threading.Thread(target=build, name="B")
+        with (mock.patch.object(sources, "read_commit", read_commit), mock.patch.object(sources, "_wipe", wipe),
+              mock.patch.object(sources, "_locked", locked, create=True), contextlib.redirect_stderr(io.StringIO())):
+            a.start()
+            a_inspected.wait(60)
+            b.start()
+            a.join()
+            b.join()
+        self.assertEqual([], errors)
+        self.assertEqual(1, self.fetches)
+        for tree in trees.values():
+            self.assert_pinned(tree)
 
     def test_a_fetch_that_never_yields_the_pinned_tree_stops_the_build(self):
         def empty(lib, dest):

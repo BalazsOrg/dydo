@@ -6,6 +6,8 @@ yields exactly the pinned tree or is wiped and fetched again. Fetched content is
 git runs with hooks disabled and the file protocol refused, nothing is checked out, and nothing
 fetched is ever executed.
 """
+import contextlib
+import fcntl
 import hashlib
 import os
 import shutil
@@ -243,21 +245,33 @@ def _why(e):
     return e.stderr.decode(errors="replace").strip() if isinstance(e, subprocess.CalledProcessError) else str(e)
 
 
+@contextlib.contextmanager
+def _locked(dest):
+    """An exclusive lock on dest's cache entry for the life of the block, held on a lock file beside it
+    that is never removed, so builds sharing a cache inspect, wipe and install that entry in turn."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with open(dest.parent / f".{dest.name}.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def pinned(lib, cache, fetch=fetch):
-    """lib's files at its pinned commit. A cache that does not yield that tree is wiped and fetched again."""
+    """lib's files at its pinned commit. A cache that does not yield that tree is wiped and fetched
+    again, one build at a time; a copy another build placed first is verified, never wiped."""
     dest = Path(cache) / f"{lib.key}-{lib.sha}.git"
     broken = (Unreadable, subprocess.CalledProcessError, ValueError)
-    if dest.exists() or dest.is_symlink():
+    with _locked(dest):
+        if dest.exists() or dest.is_symlink():
+            try:
+                return read_commit(dest, lib)
+            except broken as e:
+                print(f"{lib.repo}: cache {dest.name} is not the pinned tree ({_why(e)}); fetching again", file=sys.stderr)
+            _wipe(dest)
+        fetch(lib, dest)
         try:
             return read_commit(dest, lib)
         except broken as e:
-            print(f"{lib.repo}: cache {dest.name} is not the pinned tree ({_why(e)}); fetching again", file=sys.stderr)
-        _wipe(dest)
-    fetch(lib, dest)
-    try:
-        return read_commit(dest, lib)
-    except broken as e:
-        raise SystemExit(f"{lib.repo}: fetched {lib.sha} but cannot read its tree: {_why(e)}") from e
+            raise SystemExit(f"{lib.repo}: fetched {lib.sha} but cannot read its tree: {_why(e)}") from e
 
 
 def working_tree(root, lib):
