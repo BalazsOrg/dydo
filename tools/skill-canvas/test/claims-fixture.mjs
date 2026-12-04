@@ -1,7 +1,9 @@
 // Edge cases on the page fixture_page.py builds: library text that would end or reshape the data's
 // script element, an empty library, a cycle whose ends do not link directly, and two root context
-// files referencing the same files.
+// files referencing the same files; in the roots library AGENTS.md references a skill, so its
+// arrows are claimed there whatever dydo's AGENTS.md references.
 import {layoutClaim} from './claims-layout.mjs';
+import {rootLayoutClaim, rootArrowsClaim} from './claims-root.mjs';
 
 export async function fixtureClaims(ctx){
   const {d, claim, assert, load, openTab, setToggle} = ctx;
@@ -33,6 +35,8 @@ export async function fixtureClaims(ctx){
   await setToggle('#tStats', false);
   await layoutClaim(ctx, 'roots', {'skills/alpha/SKILL.md': 'AGENTS.md', 'skills/beta/SKILL.md': 'CLAUDE.md'},
     ', even where the walk from AGENTS.md finds CLAUDE.md -> beta closing a cycle');
+  await rootLayoutClaim(ctx, 'roots');
+  await rootArrowsClaim(ctx, 'roots', {atLeastOne: true});
   await layoutClaim(ctx, 'tie', {'skills/shared/SKILL.md': 'AGENTS.md', 'skills/one/SKILL.md': 'CLAUDE.md'},
     ', AGENTS.md winning a file both reference though CLAUDE.md references more');
 }

@@ -1,10 +1,14 @@
-// Criterion 10 on the dydo tab: the repo-root AGENTS.md is a box of its own kind, the layout root
-// and an entry, with an arrow into every skill its text references.
+// Criterion 10: a library's repo-root AGENTS.md is a box of its own kind, the layout root and an
+// entry, with an arrow into every file its text references. Each expectation is read from the
+// embedded data, so an edit that adds or drops a reference in AGENTS.md, or drops its last one,
+// leaves the check true; the fixture's roots library, whose AGENTS.md references a skill, holds the
+// claim that arrows are drawn at all.
 
 const ROOT = 'AGENTS.md';
 
-// The files AGENTS.md's text references, read here by the generator's rules: a markdown link or
-// bare path to a file of the library, and a /skill, backtick or bold mention of a real skill.
+// The files the root's text names by the generator's plainest rules: a markdown link or bare path
+// that is a file's own id, and a /skill, backtick or bold mention of a real skill. The generator
+// reads more ways to name a file, so these are the arrows the root must draw at least.
 function referenced(L){
   const text = L.nodes.find(n => n.id === ROOT).text, ids = new Set(L.nodes.map(n => n.id));
   const skills = new Map(L.nodes.filter(n => n.kind === 'skill').map(n => [n.title, n.id]));
@@ -38,11 +42,62 @@ async function aliasClaim({d, claim, assert, openTab}){
   });
 }
 
-export async function rootClaims({d, claim, assert, shot, fresh, openTab}){
+// On the open tab: AGENTS.md hangs under nothing, is an entry, starts the layout at its left and top,
+// and holds exactly the files it references other than root context files, however many that is.
+export async function rootLayoutClaim({d, claim, assert}, key){
+  await claim(`root [${key}]: AGENTS.md is the layout root and an entry point, holding each file it references`, async () => {
+    const s = await d.fn(id => {
+      const n = cur.byId[id], tops = cur.nodes.filter(m => !m.parent && m.kind !== 'root' && (m.out.length || m.inc.length));
+      return {key: cur.key, parent: n.parent, entry: n.entry, x: n.x, minX: Math.min(...cur.nodes.map(m => m.x)),
+        y: n.y, below: tops.every(m => m.y > n.y), kids: n.kids.map(k => k.id).sort(),
+        refs: [...new Set(n.out.map(e => e.t).filter(t => cur.byId[t].kind !== 'root'))].sort()};
+    }, ROOT);
+    assert(s.key === key, `the open tab is ${s.key}`);
+    assert(s.parent === null && s.entry, `parent ${s.parent}, entry ${s.entry}`);
+    assert(s.x === s.minX && s.below, `at ${s.x},${s.y}; leftmost ${s.minX}; every other tree below it: ${s.below}`);
+    assert(JSON.stringify(s.kids) === JSON.stringify(s.refs), `holds ${s.kids}, references ${s.refs}`);
+    return `holds ${s.kids.length} file${s.kids.length === 1 ? '' : 's'}${s.kids.length ? ': ' + s.kids.join(', ') : ''}`;
+  });
+}
+
+// On the open tab: AGENTS.md draws an arrow into every file its text plainly names, and each arrow
+// it draws cites text that AGENTS.md holds. Selecting it lights exactly those arrows and lists them
+// in the side panel. atLeastOne also claims there is an arrow to draw.
+export async function rootArrowsClaim({d, claim, assert, shot}, key, {atLeastOne = false, screenshot = null} = {}){
+  const L = (await d.data()).find(l => l.key === key);
+  await claim(`root [${key}]: AGENTS.md draws an arrow into every file its text references, each citing its text` +
+    (atLeastOne ? ', and it references some' : ', however many that is'), async () => {
+    const text = L.nodes.find(n => n.id === ROOT).text, out = L.edges.filter(e => e.s === ROOT);
+    const got = out.map(e => e.t).sort(), missing = referenced(L).filter(t => !got.includes(t));
+    const uncited = out.filter(e => !e.ev.length || !e.ev.every(x => text.includes(x))).map(e => e.t);
+    assert(!missing.length, `no arrow to ${missing}, which its text references`);
+    assert(!uncited.length, `arrows to ${uncited} cite no text of AGENTS.md`);
+    assert(!atLeastOne || got.length, 'AGENTS.md draws no arrow');
+    const at = await d.fn(id => {
+      centerOn(id);
+      const r = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .d`).getBoundingClientRect();
+      return {x: r.left + 30, y: r.top + r.height / 2};
+    }, ROOT);
+    await d.click(at);
+    const ui = await d.ev(`({sel: selected, out: [...document.querySelectorAll('#eg path.e.out')].map(p => p.dataset.t).sort(),
+      listed: [...document.querySelectorAll('#srefs a[data-go]')].slice(0, ${got.length}).map(a => a.dataset.go).sort()})`);
+    assert(ui.sel === ROOT, `the click selected ${ui.sel}`);
+    assert(JSON.stringify(ui.out) === JSON.stringify(got) && JSON.stringify(ui.listed) === JSON.stringify(got),
+      `lit arrows to ${ui.out}, side panel lists ${ui.listed}, expected ${got}`);
+    if(screenshot){
+      await d.ev(`(() => { view.k = .8; centerOn(${JSON.stringify(ROOT)}); })()`);
+      await shot(screenshot);
+    }
+    await d.ev(`select(null)`);
+    return got.length ? `arrows to ${got.join(', ')}` : 'no arrows';
+  });
+}
+
+export async function rootClaims(ctx){
+  const {d, claim, assert, fresh} = ctx;
   await fresh();
-  await aliasClaim({d, claim, assert, openTab});
+  await aliasClaim(ctx);
   await fresh();
-  const L = (await d.data()).find(l => l.key === 'dydo');
   await claim('root [dydo]: AGENTS.md is a box of its own kind, drawn unlike any other box, with its own legend entry', async () => {
     const s = await d.fn(id => {
       const box = document.querySelector(`#world .n.root[data-id="${CSS.escape(id)}"]`);
@@ -57,33 +112,6 @@ export async function rootClaims({d, claim, assert, shot, fresh, openTab}){
     assert(s.legendShown && /root context file/.test(s.legend), `legend entry: ${s.legend}`);
     return s.root;
   });
-  await claim('root [dydo]: AGENTS.md is the layout root and an entry point', async () => {
-    const s = await d.fn(id => {
-      const n = cur.byId[id], tops = cur.nodes.filter(m => !m.parent && m.kind !== 'root' && (m.out.length || m.inc.length));
-      return {parent: n.parent, entry: n.entry, x: n.x, minX: Math.min(...cur.nodes.map(m => m.x)),
-        y: n.y, below: tops.every(m => m.y > n.y), kids: n.kids.map(k => k.id)};
-    }, ROOT);
-    assert(s.parent === null && s.entry, `parent ${s.parent}, entry ${s.entry}`);
-    assert(s.x === s.minX && s.below, `at ${s.x},${s.y}; leftmost ${s.minX}; every other tree below it: ${s.below}`);
-    assert(s.kids.length, 'nothing hangs under it');
-    return `hangs ${s.kids.length} file${s.kids.length === 1 ? '' : 's'}: ${s.kids.join(', ')}`;
-  });
-  await claim('root [dydo]: AGENTS.md draws an arrow into every skill its text references, and only those', async () => {
-    const want = referenced(L);
-    const got = L.edges.filter(e => e.s === ROOT).map(e => e.t).sort();
-    assert(want.length && JSON.stringify(got) === JSON.stringify(want), `arrows to ${got}, its text references ${want}`);
-    const lit = await d.fn(id => {
-      centerOn(id);
-      const r = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .d`).getBoundingClientRect();
-      return {x: r.left + 30, y: r.top + r.height / 2};
-    }, ROOT);
-    await d.click(lit);
-    const ui = await d.ev(`({out: document.querySelectorAll('#eg path.e.out').length,
-      listed: [...document.querySelectorAll('#srefs a[data-go]')].slice(0, ${got.length}).map(a => a.dataset.go).sort()})`);
-    assert(ui.out === got.length && JSON.stringify(ui.listed) === JSON.stringify(got), `lit ${ui.out} arrows, side panel lists ${ui.listed}`);
-    await d.ev(`(() => { view.k = .8; centerOn(${JSON.stringify(ROOT)}); })()`);
-    await shot('root-context.png');
-    await d.ev(`select(null)`);
-    return `arrows to ${got.join(', ')}`;
-  });
+  await rootLayoutClaim(ctx, 'dydo');
+  await rootArrowsClaim(ctx, 'dydo', {screenshot: 'root-context.png'});
 }
