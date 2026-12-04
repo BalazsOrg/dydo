@@ -119,6 +119,18 @@ class RootContextFile(unittest.TestCase):
                          {(e["source"], e["target"]) for e in edges})
         self.assertEqual([], unresolved)
 
+    def test_a_bare_root_name_reaches_the_root_node_past_a_nested_file_of_that_name(self):
+        nested = "skills/alpha/AGENTS.md"
+        cases = {"a bare name": ("alpha", "See AGENTS.md first.", "AGENTS.md"),
+                 "a ./ path": ("alpha", "See ./AGENTS.md first.", nested),
+                 "a markdown link": ("alpha", "See [it](AGENTS.md) first.", nested),
+                 "a ../ path": ("beta", "See ../alpha/AGENTS.md first.", nested)}
+        for why, (skill, text, want) in cases.items():
+            with self.subTest(why):
+                src = f"skills/{skill}/SKILL.md"
+                _, edges, _ = root_nodes({"AGENTS.md": "Agents.\n", nested: "Nested.\n", src: f"---\nname: {skill}\n---\n{text}\n"})
+                self.assertEqual({want}, {e["target"] for e in edges if e["source"] == src and e["target"] in ("AGENTS.md", nested)})
+
     def test_a_library_without_one_has_no_root_node(self):
         roots, _, _ = root_nodes({})
         self.assertEqual({}, roots)

@@ -47,12 +47,14 @@ class Resolver:
         self.base, self.nodes, self.skills = base, nodes, skills
         self.by_path = {posixpath.normpath(p): nid for nid, n in nodes.items() for p in [n["path"], *n["aliases"]]}
 
-    def path(self, n, ref):
-        """The node a written path points at, trying the readings a skill author might mean. A bare
-        root context file name, read nowhere nearer, means the one at the repository root."""
+    def path(self, n, ref, bare=False):
+        """The node a written path points at, trying the readings a skill author might mean. A root
+        context file named bare, outside a link, means the one at the repository root; written as a
+        path, it is read by that path first, and at the root only when nothing nearer holds it."""
         fdir, sdir = PurePosixPath(n["path"]).parent, PurePosixPath(n["skilldir"])
+        near = [fdir / ref, sdir / ref, self.base / ref]
         root = [ROOT / ref] if posixpath.normpath(ref) in ROOT_CONTEXT else []
-        for c in (fdir / ref, sdir / ref, self.base / ref, *root):
+        for c in (root + near if bare and ref in ROOT_CONTEXT else near + root):
             hit = self.by_path.get(posixpath.normpath(c))
             if hit:
                 return hit
@@ -94,7 +96,7 @@ def _links(g, r, nid, n, body, unresolved):
         ref = m.group(1) or m.group(2)
         if ref.startswith("http") or "<name>" in ref or "<title>" in ref:
             continue
-        target = r.path(n, ref)
+        target = r.path(n, ref, bare=m.group(2) is not None)
         if target:
             g.add(nid, target, "link", m.group(0)[:80])
         else:
