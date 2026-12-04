@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/GuardCommand.cs", "Commands/GuardCommand.WorkerLane.cs", "Services/ClaudeGuardWiring.cs", "setup-skills.mjs"]
+explains: ["Commands/GuardCommand.cs", "Commands/GuardCommand.SkillCredits.cs", "Services/SkillCreditComments.cs", "Commands/GuardCommand.WorkerLane.cs", "Services/ClaudeGuardWiring.cs", "setup-skills.mjs"]
 area: understand
 type: concept
 ---
@@ -37,7 +37,38 @@ A block decides through stdout rather than exit 2 because Codex runs a hook thro
 shell, `powershell -NoProfile -Command "dydo guard"` on Windows, and Windows PowerShell and pwsh
 both turn a native exit 2 into exit 1 there; Codex treats exit 1 as a failed hook and runs the
 tool. Codex and Claude Code both honour the deny decision at exit 0 (LC-1021). A payload naming
-another `hook_event_name` keeps the old exit 2 with stderr only, and so does the CLI-argument mode.
+`PostToolUse` takes the post-write lane below. A payload naming any other `hook_event_name` keeps
+the old exit 2 with stderr only, and so does the CLI-argument mode.
+
+## After a Write Lands
+
+`dydo init` also wires the guard into the host's **PostToolUse** event, on the tools that write
+files: `dydo guard --host claude --post-write` on `Write|Edit|MultiEdit` on Claude, and
+`dydo guard --post-write` on `apply_patch|Edit|Write` on Codex. `--post-write` chooses the lane
+before the payload is read, so no payload, however malformed or deeply nested, can lead it into a
+refusal. A PostToolUse payload sent without the flag also takes this lane when it parses. That
+lane carries one nudge, the skill-credit nudge (DYD-1885). For each file the call wrote, it follows
+every link on the path, so a write through `.claude/skills/<name>` counts where it landed. It reads
+the file from disk if the file lies under `skills/` in the project of the nearest `dydo.json`. It
+then finds the file's credit comments with `Services/SkillCreditComments.cs`, the matcher the
+repository test `SkillTreeCreditTests` uses, so there is one definition of a credit. Nothing about
+the write is predicted. A credit not yet shown for that file comes back to the agent as
+`{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"<text>"}}` on stdout,
+once. A marker in `dydo/_system/.local/`, keyed by the path and the comment text, records that it
+was shown. The text says to move the credit to `third-party-notices/`.
+
+The lane never blocks: every outcome is exit 0, and a fault (an unreadable file, a link loop) is
+only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. The whole check,
+reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
+It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. Past the deadline,
+the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds the agent.
+Every file operation, marker writes included, runs inside that deadline. Each credit's marker is
+claimed on its own, and a credit is shown as soon as its marker is claimed. So a check abandoned at
+the deadline, or a marker that cannot be written, costs no other credit its notice. Program.cs starts the flagged hook on the guard
+command alone, outside the full command tree, so it also runs from a deleted working directory. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
+socket or device) is not read. A file over 8 MiB is not read (`GuardCommand.SkillCreditMaxFileBytes`, DYD-1882), and a file the matcher
+decodes as no text is skipped. CI's repository test still catches every credit in a shipped skill file. A
+project that ran an older `dydo init` gets the PostToolUse entry by re-running `dydo init <host> --join`.
 
 `dydo init` wires the hook into a committed file, so a fresh clone is guarded: `.claude/settings.json` on Claude, `.codex/hooks.json` on Codex ([DR 056](../project/decisions/056-claude-guard-in-committed-settings.md)). A teammate without a dydo CLI gets a non-blocking hook error on each matched call, and nothing is guarded for them. Init installs the matcher that decides which calls arrive: on Claude `Edit|Write|Read|Bash|Glob|Grep|Agent|EnterPlanMode|ExitPlanMode|PowerShell|NotebookEdit`, on Codex `Bash|apply_patch|Edit|Write|Agent|shell_command|exec|local_shell|unified_exec`. A tool outside its host's matcher never reaches the guard.
 

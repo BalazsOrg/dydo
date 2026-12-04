@@ -1,4 +1,4 @@
-namespace DynaDocs.Tests.Rules;
+namespace DynaDocs.Services;
 
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,7 +10,8 @@ using System.Text.RegularExpressions;
 /// <c>Credit:</c> or <c>Credits:</c>, or says a passage was adapted, adopted, ported, vendored or
 /// borrowed, with at most two words before <c>from</c> (<c>Adapted from</c>, <c>Adopted unchanged
 /// from</c>). A comment is known by its text: whitespace runs collapsed, its delimiters and the space
-/// beside them dropped. <see cref="SkillTreeCreditTests"/> reads skill files with it.
+/// beside them dropped. The one definition of a credit: the repository test <c>SkillTreeCreditTests</c>
+/// reads skill files with it, and the guard's post-write nudge reads a landed skill file with it (DYD-1885).
 /// </summary>
 internal static partial class SkillCreditComments
 {

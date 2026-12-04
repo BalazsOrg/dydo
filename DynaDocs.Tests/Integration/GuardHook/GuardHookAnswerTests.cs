@@ -25,8 +25,8 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: guard-system-hook.md another hook_event_name, and the CLI-argument mode, refuse with exit 2 and stderr only")]
-    [InlineData("PostToolUse")]
+    [Trait("Job", "contract: guard-system-hook.md a hook_event_name other than PreToolUse and PostToolUse, and the CLI-argument mode, refuse with exit 2 and stderr only")]
+    [InlineData("UserPromptSubmit")]
     [InlineData("cli")]
     public async Task OutsidePreToolUse_ARefusalIsExitTwoOnStderrOnly(string mode)
     {
