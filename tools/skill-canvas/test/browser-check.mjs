@@ -1,6 +1,6 @@
 // The skill canvas's acceptance check: the built page in headless Chrome, driven by real mouse and
 // keyboard input, asserting drag release, text selection, the box header, the root context file,
-// the three toggles, the statistics panel against an independent count, and PageRank sizing; then
+// the layout tree, the three toggles, the statistics panel against an independent count, and PageRank sizing; then
 // the fixture page's edge cases. Prints PASS/FAIL per claim, exits 1 on any failure.
 //
 //   node browser-check.mjs <page.html> <fixture.html> <screenshot dir>
@@ -16,6 +16,7 @@ import {toggleClaims, rankClaims} from './claims-panels.mjs';
 import {statsClaims} from './claims-stats.mjs';
 import {fixtureClaims} from './claims-fixture.mjs';
 import {rootClaims} from './claims-root.mjs';
+import {layoutClaim} from './claims-layout.mjs';
 
 const [pagePath, fixturePath, shotDir] = process.argv.slice(2).map(p => resolve(p));
 mkdirSync(shotDir, {recursive: true});
@@ -70,6 +71,7 @@ try {
   await selectionClaims(ctx);
   await headerClaims(ctx);
   await rootClaims(ctx);
+  for(const key of await d.ev(`LIBS.map(l => l.key)`)) await layoutClaim(ctx, key);
   await fresh();
   await toggleClaims(ctx);
   await statsClaims(ctx);

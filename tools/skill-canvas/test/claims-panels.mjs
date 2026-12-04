@@ -4,7 +4,7 @@ const shown = (d, selector) => d.fn(s => getComputedStyle(document.querySelector
 const pressed = (d, selector) => d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector);
 
 // Every box as drawn: rank, size, whether expanded, and the first pair of boxes that overlap.
-const boxes = d => d.fn(() => {
+export const boxes = d => d.fn(() => {
   const bs = [...document.querySelectorAll('#world .n')].map(n => ({id: n.dataset.id, rank: +n.dataset.rank,
     x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight, ex: n.classList.contains('ex')}));
   let overlap = null;

@@ -1,10 +1,11 @@
-// Tidy-tree layout. Every box hangs under one layout parent, the in-neighbour (over non-back edges)
-// that is a root context file, or else has the largest out-degree: the biggest index that
-// references it. Other arrows are overlays. A subtree owns a horizontal band of its own, so boxes
-// never overlap whatever their sizes.
+// Tidy-tree layout. Every box hangs under one layout parent: a root context file that references it,
+// AGENTS.md when both do, or else the in-neighbour over a non-back edge with the largest out-degree,
+// the biggest index that references it. Other arrows are overlays. A subtree owns a horizontal band
+// of its own, so boxes never overlap whatever their sizes.
 
 const CW = 250, CH = 118, EW = 460, EH = 420, GAPX = 150, GAPY = 14, WRAP = 18, FANGAP = 40;
 const RANK_MIN = 0.7, RANK_MAX = 2.4;
+const ROOT_ORDER = ['AGENTS.md', 'CLAUDE.md'];
 const kindRank = n => n.kind === 'resource' ? 0 : n.title.startsWith('principle-') ? 1 : n.kind === 'skill' ? 2 : 3;
 
 // Box scale under PageRank sizing: the library's lowest rank maps to RANK_MIN and its highest to
@@ -23,13 +24,16 @@ function boxSize(n, lo, hi){
 function treeParents(L){
   L.nodes.forEach(n => { n.kids = []; n.parent = null; });
   L.edges.forEach(e => { e.tree = false; });
-  const pull = e => [L.byId[e.s].kind === 'root', L.byId[e.s].out.length];
-  const stronger = (a, b) => { const [ra, oa] = pull(a), [rb, ob] = pull(b); return ra !== rb ? ra : oa > ob; };
-  // A root context file hangs under nothing: it is where the tree starts.
+  // A root context file's reference pulls first, AGENTS.md's before CLAUDE.md's; any other by its
+  // source's out-degree.
+  const pull = e => { const s = L.byId[e.s]; return s.kind === 'root' ? [1, -ROOT_ORDER.indexOf(s.id)] : [0, s.out.length]; };
+  const stronger = (a, b) => { const [ra, xa] = pull(a), [rb, xb] = pull(b); return ra !== rb ? ra > rb : xa > xb; };
+  // A root context file hangs under nothing: it is where the tree starts. So its references are
+  // parents even where they close a cycle; any other back-edge could close a loop of parents.
   L.nodes.filter(n => n.kind !== 'root').forEach(n => {
     let best = null;
     n.inc.forEach(e => {
-      if(e.back) return;
+      if(e.back && L.byId[e.s].kind !== 'root') return;
       if(!best || stronger(e, best)) best = e;
     });
     if(best){ n.parent = best.s; best.tree = true; L.byId[best.s].kids.push(n); }
