@@ -10,15 +10,18 @@ internal enum GitStagingKind { Add, Commit }
 /// NUL-separated when <see cref="PathspecFileNul"/>. A commit's <see cref="All"/> is -a or --all, its
 /// <see cref="Include"/> -i or --include; an add's <see cref="Untracked"/> is false for -u, which
 /// stages tracked files only. An add of -A or -u with no paths names the whole tree, <c>:/</c>.
+/// <see cref="Force"/> is an add's -f; <see cref="Interactive"/> is a call whose selection a person
+/// makes at the terminal (an add's -p, -i or -e, a commit's -p or --interactive).
 /// </summary>
 internal sealed record GitStagingCall(GitStagingKind Kind, string? Directory, IReadOnlyList<string> Pathspecs,
-    bool All = false, bool Include = false, bool Untracked = true, string? PathspecFile = null, bool PathspecFileNul = false)
+    bool All = false, bool Include = false, bool Untracked = true, string? PathspecFile = null, bool PathspecFileNul = false,
+    bool Force = false, bool Interactive = false)
 {
     /// <summary>Whether the call names its paths, by operand or by file.</summary>
     public bool NamesPaths => Pathspecs.Count > 0 || PathspecFile != null;
 
     /// <summary>A value key: records compare lists by reference, so readings merge on this.</summary>
-    public string Key => $"{Kind}\0{Directory}\0{All}\0{Include}\0{Untracked}\0{PathspecFile}\0{PathspecFileNul}\0{string.Join('\0', Pathspecs)}";
+    public string Key => $"{Kind}\0{Directory}\0{All}\0{Include}\0{Untracked}\0{PathspecFile}\0{PathspecFileNul}\0{Force}\0{Interactive}\0{string.Join('\0', Pathspecs)}";
 }
 
 /// <summary>
@@ -114,7 +117,8 @@ internal static partial class PrCallScanner
         var parsed = SplitOptions(words, CommitValueOptions, CommitShortValueOptions);
         return new GitStagingCall(GitStagingKind.Commit, directory, parsed.Paths,
             All: parsed.Has("all", "a"), Include: parsed.Has("include", "i"),
-            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"));
+            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"),
+            Interactive: parsed.Has("patch", "p", "interactive"));
     }
 
     private static GitStagingCall? AddOf(string? directory, List<string> words)
@@ -124,7 +128,8 @@ internal static partial class PrCallScanner
             return null;
         var update = parsed.Has("update", "u");
         var call = new GitStagingCall(GitStagingKind.Add, directory, parsed.Paths, Untracked: !update,
-            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"));
+            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"),
+            Force: parsed.Has("force", "f"), Interactive: parsed.Has("patch", "p", "interactive", "i", "edit", "e"));
         if (call.NamesPaths)
             return call;
         return update || parsed.Has("all", "A") ? call with { Pathspecs = [":/"] } : null;

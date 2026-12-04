@@ -199,20 +199,105 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-1861 an empty pathspec file made a commit read as path-limited, and a C-quoted pathspec line matched nothing")]
-    public async Task PathspecFile_EmptyCommitsTheIndex_AndQuotedLinesAreUnquoted()
+    [Trait("Job", "trap: DYD-1861 an empty pathspec file made a commit read as path-limited")]
+    public async Task PathspecFile_EmptyCommitsTheIndex()
     {
         await InitRepositoryAsync();
         WriteFile("empty.txt", "");
-        WriteFile("quoted.txt", "\"skills/productivity/gr\\151ll/SKILL.md\"\n");
-        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
 
-        var quoted = await GuardWithStdinAsync(Bash("git add --pathspec-from-file=quoted.txt && git commit -m quoted"));
-        Git("add", "skills/productivity/grill/SKILL.md");
         var empty = await GuardWithStdinAsync(Bash("git commit -m skill --pathspec-from-file=empty.txt"));
 
-        Assert.Contains("third-party-notices/", quoted.AssertPreToolUseDenied());
         Assert.Contains("third-party-notices/", empty.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-1861/DYD-1863 a C-quoted pathspec line, octal escapes or a character outside the BMP, matched nothing")]
+    [InlineData("grill", "\"skills/productivity/gr\\151ll/SKILL.md\"", "add")]
+    [InlineData("grill", "\"skills/productivity/gr\\151ll/SKILL.md\"", "commit")]
+    [InlineData("💡", "\"skills/productivity/💡\\040x/SKILL.md\"", "commit")]
+    public async Task PathspecFile_QuotedLinesAreUnquoted(string name, string entry, string verb)
+    {
+        await InitRepositoryAsync();
+        var folder = name == "grill" ? name : name + " x";
+        WriteFile("quoted.txt", entry + "\n");
+        Stage($"skills/productivity/{folder}/SKILL.md", "# Skill\n");
+        Git("commit", "-q", "-m", "base");
+        WriteFile($"skills/productivity/{folder}/SKILL.md", $"# Skill\n\n{Credit}\n");
+        var command = verb == "add"
+            ? "git add --pathspec-from-file=quoted.txt && git commit -m quoted"
+            : "git commit -m quoted --pathspec-from-file=quoted.txt";
+
+        Assert.Contains("third-party-notices/", (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1863 an index-only first commit hid the credit a later -am on the line commits")]
+    public async Task IndexOnlyFirstCommit_DoesNotHideALaterCommitAll()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Stage("ordinary.txt", "one\n");
+        Git("commit", "-q", "-m", "base");
+        Stage("ordinary.txt", "two\n");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        var index = File.ReadAllBytes(Path.Combine(TestDir, ".git", "index"));
+
+        Assert.Contains("third-party-notices/",
+            (await GuardWithStdinAsync(Bash("git commit -m first && git commit -am second"))).AssertPreToolUseDenied());
+        Assert.Equal(index, File.ReadAllBytes(Path.Combine(TestDir, ".git", "index")));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1863 adding a final newline to an existing credit line read as a new credit")]
+    public async Task FinalNewlineOnAnExistingCredit_Passes()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}");
+        Git("commit", "-q", "-m", "base");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash("git commit -m newline"))));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1863 a :(literal) path was read as a pattern and warned about another skill")]
+    public async Task LiteralPathspec_SelectsOnlyItsFile()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/[v1]/SKILL.md", "# One\n");
+        Stage("skills/v/SKILL.md", "# Vee\n");
+        Git("commit", "-q", "-m", "base");
+        WriteFile("skills/[v1]/SKILL.md", "# One\n\nClean.\n");
+        Stage("skills/v/SKILL.md", $"# Vee\n\n{Credit}\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash("git commit -m selected -- ':(literal)skills/[v1]/SKILL.md'"))));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1863 a -diff attribute turned a staged credit into a binary summary")]
+    public async Task DiffAttribute_DoesNotHideACredit()
+    {
+        await InitRepositoryAsync();
+        Stage(".gitattributes", "skills/** -diff\n");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        Assert.Contains("third-party-notices/", (await GuardWithStdinAsync(Bash("git commit -m x"))).AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1863 an ignored skill git knows from HEAD, recreated outside the index, slipped a path-limited commit")]
+    public async Task IgnoredHeadKnownSkill_IsTakenByItsPath()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        Git("rm", "-q", "--cached", "skills/productivity/grill/SKILL.md");
+        WriteFile(".git/info/exclude", "skills/productivity/grill/SKILL.md\n");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        Assert.Contains("third-party-notices/",
+            (await GuardWithStdinAsync(Bash("git commit -m again -- skills/productivity/grill/SKILL.md"))).AssertPreToolUseDenied());
     }
 
     [Fact]
