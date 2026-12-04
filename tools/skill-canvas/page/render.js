@@ -3,7 +3,8 @@
 const $ = s => document.querySelector(s);
 const vp = $('#vp'), world = $('#world'), eg = $('#eg');
 const ui = {legend: true, stats: false, rank: false};
-let cur = null, view = {x: 40, y: 40, k: .6}, expanded = new Set(), allExpanded = false, selected = null, showAll = true;
+const READABLE = .6;
+let cur = null, view = {x: 40, y: 40, k: READABLE},expanded = new Set(), allExpanded = false, selected = null, showAll = true;
 const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -82,10 +83,30 @@ function relayout(anchorId){
 
 function applyView(){ world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
 
-// The canvas area not covered by the statistics panel or the file panel.
+// The canvas no open panel covers, in canvas coordinates. Each panel in turn, the full-height ones
+// first, cuts the area down to the largest of the four parts beside it: left, right, above or below.
+// An area too small to show a box falls back to the whole canvas.
 function freeArea(){
-  const left = ui.stats ? 392 : 0, right = selected ? Math.min(560, innerWidth) : 0;
-  return {left, w: Math.max(200, vp.clientWidth - left - right), h: vp.clientHeight};
+  const c = vp.getBoundingClientRect(), size = r => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
+  let a = {left: c.left, right: c.right, top: c.top, bottom: c.bottom};
+  for(const el of ['#stats', '#side', '#toggles', '#legend'].map($)){
+    if(!el.getClientRects().length) continue;
+    const b = el.getBoundingClientRect();
+    if(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom) continue;
+    a = [{...a, right: b.left}, {...a, left: b.right}, {...a, bottom: b.top}, {...a, top: b.bottom}]
+      .reduce((m, p) => size(p) > size(m) ? p : m);
+  }
+  if(a.right - a.left < 120 || a.bottom - a.top < 120) a = c;
+  return {x: a.left - c.left, y: a.top - c.top, w: a.right - a.left, h: a.bottom - a.top};
+}
+
+// Places the world rectangle x, y, w, h in the middle of the free canvas, at scale k or smaller,
+// as small as it takes to show it whole with a margin.
+function frame(x, y, w, h, k){
+  const A = freeArea(), pad = 16;
+  k = Math.min(k, (A.w - 2 * pad) / w, (A.h - 2 * pad) / h);
+  view = {k, x: A.x + (A.w - w * k) / 2 - x * k, y: A.y + (A.h - h * k) / 2 - y * k};
+  applyView();
 }
 
 function fit(){
@@ -93,10 +114,7 @@ function fit(){
   if(!L.nodes.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   L.nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h); });
-  const A = freeArea(), top = 52;
-  const k = Math.min(1.2, (A.w - 40) / (x1 - x0), (A.h - top - 20) / (y1 - y0));
-  view = {k, x: A.left + (A.w - (x1 - x0) * k) / 2 - x0 * k, y: top + (A.h - top - (y1 - y0) * k) / 2 - y0 * k};
-  applyView();
+  frame(x0, y0, x1 - x0, y1 - y0, 1.2);
 }
 
 function applyFocus(){
@@ -136,9 +154,9 @@ function showSide(n){
 
 function select(id){ selected = id; applyFocus(); }
 
+// Brings a box to the middle of the free canvas, zoomed in to at least a readable scale and out as
+// far as it takes to show the box whole.
 function centerOn(id){
-  const n = cur.byId[id], A = freeArea();
-  view.x = A.left + A.w / 2 - (n.x + n.w / 2) * view.k;
-  view.y = A.h / 2 - (n.y + n.h / 2) * view.k;
-  applyView();
+  const n = cur.byId[id];
+  frame(n.x, n.y, n.w, n.h, Math.max(view.k, READABLE));
 }

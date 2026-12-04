@@ -16,6 +16,7 @@ import {toggleClaims, rankClaims} from './claims-panels.mjs';
 import {statsClaims} from './claims-stats.mjs';
 import {fixtureClaims} from './claims-fixture.mjs';
 import {rootClaims} from './claims-root.mjs';
+import {navigationClaims} from './claims-navigate.mjs';
 import {layoutClaim} from './claims-layout.mjs';
 import {installSeen} from './visible.mjs';
 
@@ -43,7 +44,9 @@ try {
   await page.send('Page.enable');
   await page.send('Runtime.enable');
   await installSeen(page);
-  await page.send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceScaleFactor: 1, mobile: false});
+  // The window's size; every claim but the navigation claims runs at W × H.
+  const resize = (width = W, height = H) => page.send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
+  await resize();
   await page.send('Emulation.setEmulatedMedia', {features: [
     {name: 'prefers-reduced-motion', value: 'reduce'}, {name: 'prefers-color-scheme', value: 'light'}]});
   let loads = 0;
@@ -68,7 +71,7 @@ try {
     if(await d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector) !== String(on)) await d.click(await centre(selector));
   }
   const shot = name => { const p = join(shotDir, name); console.log(`screenshot ${p}`); return d.screenshot(p); };
-  const ctx = {d, claim, assert, shot, fresh, centre, openTab, setToggle};
+  const ctx = {d, claim, assert, shot, fresh, centre, openTab, setToggle, resize};
   await dragClaims(ctx);
   await selectionClaims(ctx);
   await headerClaims(ctx);
@@ -78,6 +81,7 @@ try {
   await toggleClaims(ctx);
   await statsClaims(ctx);
   await rankClaims(ctx);
+  await navigationClaims(ctx);
   await fixtureClaims({...ctx, load: () => load(fixturePath)});
   await claim('the pages throw no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
 } finally {
