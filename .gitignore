@@ -54,3 +54,7 @@ dydo/_system/.local/
 /dydo/project/changelog/**/logs/
 /dydo/project/changelog/**/receipts/
 /dydo/project/changelog/**/testresults/
+
+# Skill canvas dev tool: fetched skill libraries and the generated page
+/tools/skill-canvas/.cache/
+/tools/skill-canvas/out/
