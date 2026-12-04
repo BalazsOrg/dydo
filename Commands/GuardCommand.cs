@@ -129,7 +129,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv);
+        IReadOnlyList<string>? CommandArgv, string? WrittenText = null, string? ReplacedText = null);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -142,6 +142,7 @@ public static partial class GuardCommand
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
+        string? writtenText = null, replacedText = null;
 
         if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
         {
@@ -165,6 +166,8 @@ public static partial class GuardCommand
                     cwd = Blank(hookInput.Cwd);
                     toolCwd = ToolDirectory(Blank(hookInput.ToolInput?.Cwd) ?? Blank(hookInput.ToolInput?.Workdir), cwd);
                     commandArgv = hookInput.ToolInput?.CommandArgv;
+                    writtenText = hookInput.ToolInput?.Content ?? hookInput.ToolInput?.NewString;
+                    replacedText = hookInput.ToolInput?.OldString;
                     hookEventName = hookInput.HookEventName;
                     fromCodex = hookInput.TurnId != null;
                 }
@@ -186,7 +189,8 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv,
+            writtenText, replacedText);
     }
 
     // A blank directory is one the host did not send.
@@ -328,7 +332,7 @@ public static partial class GuardCommand
         if (patchBlock != null) return patchBlock.Value;
 
         // New-file nudges come after off-limits / protected so a nudge never masks a block.
-        var newFileNudge = CheckNewFileNudges(NewFileCandidates(context), context.Cwd, env);
+        var newFileNudge = CheckNewFileNudges(NewFileCandidates(context), context.Cwd, env, SkillCreditWarn(context, env));
         if (newFileNudge != null) return newFileNudge.Value;
 
         if (ShouldRouteToShellHandler(context.ToolName, context.BashCommand))
@@ -514,7 +518,7 @@ public static partial class GuardCommand
         var patchBlock = BlockIfPatchTargetOffLimitsOrProtected(ctx, offLimitsService);
         if (patchBlock != null) return patchBlock.Value;
 
-        return CheckNewFileNudges(NewFileCandidates(ctx), ctx.Cwd, env) ?? ExitCodes.Success;
+        return CheckNewFileNudges(NewFileCandidates(ctx), ctx.Cwd, env, SkillCreditWarn(ctx, env)) ?? ExitCodes.Success;
     }
 
     /// <summary>
@@ -644,8 +648,7 @@ public static partial class GuardCommand
             ?? AnalyzeAndCheckBashOperations(command, offLimitsService, bashAnalyzer, env.Memory);
         if (hardBlock != null) return hardBlock.Value;
 
-        var skillCredit = SkillCreditWarn(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env);
-        return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching, skillCredit) ?? ExitCodes.Success;
+        return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
     }
 
     private static int? BlockIfWorkerDydoCommand(string command)
@@ -708,13 +711,12 @@ public static partial class GuardCommand
     }
 
     /// <summary>
-    /// The command warn nudges, the mode-set reminder when <paramref name="modeSet"/>, and
-    /// <paramref name="extra"/> when given, as one once-only step (<see cref="EnforceWarns"/>).
-    /// <paramref name="prBodyAt"/> gives the text of the body file a <c>gh pr create</c> launched at
-    /// an index reads (<see cref="PrBodyAt"/>).
+    /// The command warn nudges, and the mode-set reminder when <paramref name="modeSet"/>, as one
+    /// once-only step (<see cref="EnforceWarns"/>). <paramref name="prBodyAt"/> gives the text of the
+    /// body file a <c>gh pr create</c> launched at an index reads (<see cref="PrBodyAt"/>).
     /// </summary>
     internal static int? CheckWarnNudges(string command, GuardEnv env, bool modeSet = false, ShellDialect shell = ShellDialect.Unknown,
-        Func<int, string?>? prBodyAt = null, NudgeMatching? matching = null, WarnStep? extra = null)
+        Func<int, string?>? prBodyAt = null, NudgeMatching? matching = null)
     {
         try
         {
@@ -726,8 +728,6 @@ public static partial class GuardCommand
             if (modeSet)
                 warns.Add(new WarnStep(ModeSetNudge, Match.Empty, CommandWarnMarkerName(ModeSetNudge.Pattern, command),
                     "Run the same command again to proceed anyway."));
-            if (extra is { } step)
-                warns.Add(step);
             return EnforceWarns(warns, env);
         }
         catch (RegexMatchTimeoutException)
@@ -875,7 +875,7 @@ public static partial class GuardCommand
     /// A matched warn nudge. <see cref="MarkerName"/> names its pass-through marker, so each nudge
     /// lane keys its own.
     /// </summary>
-    internal readonly record struct WarnStep(NudgeConfig Nudge, Match Match, string MarkerName, string RetryHint);
+    private readonly record struct WarnStep(NudgeConfig Nudge, Match Match, string MarkerName, string RetryHint);
 
     /// <summary>
     /// Warns block once and pass the rerun, all of a call's warns together: while any has no marker,
