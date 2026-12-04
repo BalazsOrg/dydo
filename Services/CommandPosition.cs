@@ -2,12 +2,6 @@ namespace DynaDocs.Services;
 
 using System.Text.RegularExpressions;
 
-/// <summary>A command string a shell or eval is given, and the dialect that shell reads it in.</summary>
-internal sealed record ShellScript(string Text, ShellDialect Dialect, bool Encoded = false)
-{
-    public (ShellReader.Command Command, int Word, int Offset, ShellReader.Position Source)? Origin { get; init; }
-}
-
 /// <summary>
 /// Where the program sits in one command's words, shared by the scanners that read shell command
 /// lines (<see cref="DydoInvocationScanner"/>, <see cref="PrCallScanner"/>): past VAR=value words,
