@@ -27,31 +27,39 @@ const tile = (key, value, label) => `<div class="tile" data-stat="${key}"><b>${v
 const section = (key, title, body) => `<section data-stat="${key}"><h3>${title}</h3>${body}</section>`;
 const pct = x => (100 * x).toFixed(1) + '%';
 
+// Files of a kind other than skill or resource get their own tiles, never folded into the total.
+const otherKinds = s => s.agents ? tile('agents', s.agents, 'agent definitions') +
+  tile('agent-chars', fmt(s.charsByKind.agent), 'characters in agent definitions') : '';
+
 function statsHtml(L){
   const s = analyze(L);
-  const kinds = s.charsByKind.filter(([, c]) => c).map(([k, c]) => `${fmt(c)} in ${k}s`).join(' · ');
+  const most = s.files ? ` Most referenced: ${go(s.maxIn)} (${s.maxIn.inc.length} in). ` +
+    `Most referencing: ${go(s.maxOut)} (${s.maxOut.out.length} out).` : '';
   return [
     `<p class="title"><b>${esc(L.label)}</b> <span class="note">${esc(L.repo)} @ ${esc(shortSha(L.sha, 12))}</span></p>`,
-    `<div class="tiles">${tile('chars', fmt(s.chars), 'characters')}${tile('skills', s.skills, 'skills')}` +
+    `<div class="tiles">${tile('chars', fmt(s.chars), 'characters in skills and resources')}${tile('skills', s.skills, 'skills')}` +
       `${tile('resources', s.resources, 'resources')}${tile('links', s.links, 'links')}` +
-      `${tile('avg-in', s.meanLinks.toFixed(2), 'avg links in / file')}${tile('avg-out', s.meanLinks.toFixed(2), 'avg links out / file')}</div>`,
-    `<p class="note">${kinds}${s.agents ? ` · ${s.agents} agent files` : ''}. Every link has one end in and one end out, so the two ` +
-      `averages always match; the spread is what differs. Median in ${s.medianIn}, out ${s.medianOut}. ` +
-      `Most referenced: ${go(s.maxIn)} (${s.maxIn.inc.length} in). Most referencing: ${go(s.maxOut)} (${s.maxOut.out.length} out).</p>`,
+      `${tile('avg-in', s.meanLinks.toFixed(2), 'avg links in / file')}${tile('avg-out', s.meanLinks.toFixed(2), 'avg links out / file')}` +
+      `${otherKinds(s)}</div>`,
+    `<p class="note">${fmt(s.charsByKind.skill)} characters in skills · ${fmt(s.charsByKind.resource)} in resources. ` +
+      `Every link has one end in and one end out, so the two averages always match; the spread is what differs. ` +
+      `Median in ${s.medianIn}, out ${s.medianOut}.${most}</p>`,
     section('links-dist', 'Links per file (in + out)', histSvg(s.degreeHist, 'links in or out')),
     section('in-hist', 'In-degree: how often a file is referenced', histSvg(s.inHist, 'incoming links')),
     section('out-hist', 'Out-degree: how many files a file references', histSvg(s.outHist, 'outgoing links')),
-    section('depth', 'Depth from entry points', `<p class="lead">${s.entries.length} entries (skills or agents nothing references). ` +
-      `The deepest file is ${s.maxDepth} hop${s.maxDepth === 1 ? '' : 's'} from the nearest entry: ${s.deepest.slice(0, 4).map(go).join(', ')}` +
-      `${s.deepest.length > 4 ? ` and ${s.deepest.length - 4} more` : ''}.</p>${histSvg(s.depthHist, 'hops from the nearest entry')}`),
+    section('depth', 'Depth from entry points', `<p class="lead">${s.entries.length} entries (skills or agents nothing references).` +
+      (s.deepest.length ? ` The deepest file is ${s.maxDepth} hop${s.maxDepth === 1 ? '' : 's'} from the nearest entry: ` +
+        `${s.deepest.slice(0, 4).map(go).join(', ')}${s.deepest.length > 4 ? ` and ${s.deepest.length - 4} more` : ''}.` : '') +
+      `</p>${histSvg(s.depthHist, 'hops from the nearest entry')}`),
     section('unreachable', `Unreachable from any entry (${s.unreachable.length})`,
       s.unreachable.length ? `<p class="lead">No path of references leads here from an entry point; only a cycle or nothing points in. ` +
         `${s.unreferencedResources.length} of them are resources nothing references at all.</p>${list(s.unreachable, n => n.kind, 'ul')}`
         : '<p class="lead">Every file is reachable from an entry.</p>'),
     section('cycles', `Cycles (${s.cycles.length})`, s.cycles.length
-      ? `<p class="lead">Groups of files that all reach each other; ${s.backEdges} back-edges close them on the canvas, ` +
-        `and ${s.reciprocal} pairs reference each other directly.</p><ol>${s.cycles.slice(0, 8).map(c =>
-          `<li><span class="num">${c.length} files</span>${c.slice(0, 6).map(go).join(' ⇄ ')}${c.length > 6 ? ' …' : ''}</li>`).join('')}</ol>`
+      ? `<p class="lead">Each group is a strongly connected component: every file in it reaches every other through ` +
+        `references, though not necessarily directly. ${s.backEdges} back-edges close them on the canvas, ` +
+        `and ${s.reciprocal} pairs reference each other directly.</p><ol>${s.cycles.map(c =>
+          `<li data-cycle><span class="num">${c.length} files</span>${c.map(go).join(', ')}</li>`).join('')}</ol>`
       : '<p class="lead">The reference graph is acyclic.</p>'),
     section('largest', 'Largest files', list(s.largest, n => fmt(n.chars) + ' chars')),
     section('top-pagerank', 'Top files by PageRank', `<p class="lead">Where attention flows: a file ranks high when highly ranked ` +

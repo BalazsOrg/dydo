@@ -107,7 +107,11 @@ function histogram(values){
   return bins;
 }
 
-const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function median(xs){
+  if(!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
 const topBy = (xs, key, k) => [...xs].sort((a, b) => key(b) - key(a)).slice(0, k);
 const sum = (xs, key) => xs.reduce((a, x) => a + key(x), 0);
 
@@ -125,8 +129,9 @@ function analyze(L){
   const ranked = topBy(nodes, n => n.rank, N);
   return {
     files: N, skills: ofKind('skill').length, resources: ofKind('resource').length, agents: ofKind('agent').length,
-    chars: sum(nodes, n => n.chars),
-    charsByKind: ['skill', 'resource', 'agent'].map(k => [k, sum(ofKind(k), n => n.chars)]),
+    // The headline total is skills plus resources; other kinds of file are counted on their own.
+    chars: sum([...ofKind('skill'), ...ofKind('resource')], n => n.chars),
+    charsByKind: Object.fromEntries(['skill', 'resource', 'agent'].map(k => [k, sum(ofKind(k), n => n.chars)])),
     links: E, meanLinks: N ? E / N : 0, density: N > 1 ? E / (N * (N - 1)) : 0,
     medianIn: median(nodes.map(n => n.inc.length)), medianOut: median(nodes.map(n => n.out.length)),
     maxIn: topBy(nodes, n => n.inc.length, 1)[0], maxOut: topBy(nodes, n => n.out.length, 1)[0],
