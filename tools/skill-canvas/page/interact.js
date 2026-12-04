@@ -74,5 +74,11 @@ addEventListener('keydown', e => {
   if(e.key === 'Escape') select(null);
   if(e.key === 'f' && !e.target.closest('input')) fit();
   const hd = e.target.closest && e.target.closest('.hd');
-  if(hd && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); toggleBox(hd.closest('.n').dataset.id); }
+  if(hd && (e.key === 'Enter' || e.key === ' ')){
+    e.preventDefault();
+    const id = hd.closest('.n').dataset.id;
+    toggleBox(id);
+    // The box was drawn anew; keep the keyboard on its header so the next key toggles it back.
+    world.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd`).focus({preventScroll: true});
+  }
 });
