@@ -1,6 +1,7 @@
 // Navigation from a panel keeps its file in sight: at ordinary window sizes, a file reached from the
-// statistics panel or the side panel is drawn whole on the canvas, clear of every open panel, and
-// Fit draws every box clear of them.
+// statistics panel or the side panel is drawn whole on the canvas, clear of every open panel. So is a
+// file selected or focused on the canvas, or selected when a panel opens over it, and Fit draws
+// every box clear of the panels.
 
 const SIZES = [[1024, 768], [1366, 768]];
 const PANELS = ['#toggles', '#legend', '#stats', '#side'];
@@ -46,8 +47,46 @@ async function follow(d, selector, before = async () => {}){
   return {bad, n: i};
 }
 
-// Fit, with both panels open.
+// Puts the most referenced box, collapsed, with its middle at fx, fy of the window, at 1:1; its id.
+const placeHub = (d, fx, fy) => d.fn((fx, fy) => {
+  const n = [...cur.nodes].filter(m => m.desc).sort((a, b) => b.inc.length - a.inc.length)[0];
+  view = {k: 1, x: innerWidth * fx - (n.x + n.w / 2), y: innerHeight * fy - 48 - (n.y + n.h / 2)};
+  applyView();
+  return n.id;
+}, fx, fy);
+
+// The box id's description, where a click selects it.
+const description = (d, id) => d.fn(id => {
+  const r = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .d`).getBoundingClientRect();
+  return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+}, id);
+
+// Selecting, focusing, opening a panel and Fit, on the canvas itself.
 async function canvasClaims({d, claim, assert, fresh, setToggle, centre}, w, h){
+  await claim(`navigate ${w}×${h}: a box clicked where the file panel opens is drawn whole beside it`, async () => {
+    await fresh();
+    const id = await placeHub(d, .8, .5);
+    await d.click(await description(d, id));
+    assert(await d.ev('selected') === id, 'the click selected nothing');
+    const bad = await hidden(d, id);
+    assert(!bad.length, bad[0]);
+  });
+  await claim(`navigate ${w}×${h}: a selected box the statistics panel opens over is drawn whole beside it`, async () => {
+    await fresh();
+    const id = await placeHub(d, .2, .5);
+    await d.fn(id => select(id), id);
+    await setToggle('#tStats', true);
+    const bad = await hidden(d, id);
+    await setToggle('#tStats', false);
+    assert(!bad.length, bad[0]);
+  });
+  await claim(`navigate ${w}×${h}: a box whose header takes the keyboard focus off the canvas is brought into sight`, async () => {
+    await fresh();
+    const id = await placeHub(d, 1.6, .5);
+    await d.fn(id => document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .hd`).focus(), id);
+    const bad = await hidden(d, id);
+    assert(!bad.length, bad[0]);
+  });
   await claim(`navigate ${w}×${h}: Fit draws every box clear of the open panels`, async () => {
     await fresh();
     await setToggle('#tStats', true);

@@ -160,3 +160,10 @@ function centerOn(id){
   const n = cur.byId[id];
   frame(n.x, n.y, n.w, n.h, Math.max(view.k, READABLE));
 }
+
+// Centres a box when the window's edge or a panel hides any of it.
+function reveal(id){
+  const r = world.querySelector(`.n[data-id="${CSS.escape(id)}"]`).getBoundingClientRect(), c = vp.getBoundingClientRect(), A = freeArea();
+  const x = r.left - c.left, y = r.top - c.top;
+  if(x < A.x || y < A.y || x + r.width > A.x + A.w || y + r.height > A.y + A.h) centerOn(id);
+}

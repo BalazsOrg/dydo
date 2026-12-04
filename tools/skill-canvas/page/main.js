@@ -32,6 +32,7 @@ function setToggle(name, on){
   document.body.classList.toggle('stats-open', ui.stats);
   if(name === 'stats') renderStats();
   if(name === 'rank'){ layout(cur); render(); fit(); }
+  else if(selected) reveal(selected);
 }
 
 LIBS.forEach(prep);
