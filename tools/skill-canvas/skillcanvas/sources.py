@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -131,14 +132,27 @@ def _wipe(path):
         path.unlink(missing_ok=True)
 
 
-def fetch(lib, dest):
-    """Fetch lib's pinned commit alone into a new bare repository at dest."""
-    partial = dest.with_name(f".{dest.name}.partial")
-    _wipe(partial)
-    partial.mkdir(parents=True)
-    _git("init", "-q", "--bare", str(partial))
-    _git("--git-dir", str(partial), "fetch", "-q", "--depth", "1", "--no-tags", lib.url, lib.sha)
-    partial.rename(dest)
+def _transfer(lib, repo):
+    """Fetch lib's pinned commit alone from its remote into a new bare repository at repo."""
+    _git("init", "-q", "--bare", str(repo))
+    _git("--git-dir", str(repo), "fetch", "-q", "--depth", "1", "--no-tags", lib.url, lib.sha)
+
+
+def fetch(lib, dest, transfer=_transfer):
+    """Fetch lib's pinned commit alone into a new bare repository at dest. Each fetch fills a
+    temporary repository of its own and renames it into place in one step, so builds sharing a cold
+    cache never touch each other's work; when another build placed dest first, its copy is kept."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = Path(tempfile.mkdtemp(prefix=f".{dest.name}.", suffix=".partial", dir=dest.parent))
+    try:
+        transfer(lib, partial)
+        try:
+            partial.rename(dest)
+        except OSError:
+            if not dest.is_dir():
+                raise
+    finally:
+        _wipe(partial)
 
 
 def _why(e):

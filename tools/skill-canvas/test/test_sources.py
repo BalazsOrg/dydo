@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import zlib
 from pathlib import Path
@@ -105,6 +106,34 @@ class PinnedCache(unittest.TestCase):
         git("init", "-q", "--bare", str(self.dest()))
         self.assert_pinned(self.read())
         self.assertEqual(1, self.fetches)
+
+    def test_two_cold_fetches_into_one_cache_at_once_both_end_on_the_pinned_tree(self):
+        """Both fetches start their repository before either transfers a byte, the interleaving two
+        builds sharing one empty cache can hit; neither may wipe or claim the other's work."""
+        both_started = threading.Barrier(2, timeout=60)
+
+        def transfer(lib, repo):
+            git("init", "-q", "--bare", str(repo))
+            both_started.wait()
+            git("--git-dir", str(repo), "fetch", "-q", str(self.src), lib.sha)
+
+        errors = []
+
+        def build():
+            try:
+                sources.fetch(self.lib, self.dest(), transfer=transfer)
+            except Exception as e:  # noqa: BLE001 - the test reports whatever a fetch raised
+                errors.append(e)
+                both_started.abort()
+
+        threads = [threading.Thread(target=build) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual([], errors)
+        self.assert_pinned(sources.read_commit(self.dest(), self.lib))
+        self.assertEqual([self.dest().name], [p.name for p in self.cache.iterdir()])
 
     def test_a_fetch_that_never_yields_the_pinned_tree_stops_the_build(self):
         def empty(lib, dest):
