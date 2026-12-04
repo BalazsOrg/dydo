@@ -10,9 +10,7 @@ function showLib(key){
   $('#expandAll').textContent = allExpanded ? 'Collapse all' : 'Expand all';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.k === key));
   try { history.replaceState(null, '', '#' + key); } catch(_) { /* file:// in some browsers */ }
-  layout(cur); render();
-  if(st){ view = st.view; applyView(); } else fit();
-  renderStats();
+  // The legend's text first: its height is part of what the free canvas leaves.
   const ent = cur.nodes.filter(n => n.entry).map(n => n.title);
   let meta = `${esc(cur.repo)} @ ${esc(shortSha(cur.sha, 12))} · ${cur.nodes.length} files · ${cur.edges.length} arrows · ` +
     `${cur.edges.filter(e => e.back).length} back-edges<br>entries: ${esc(ent.join(', '))}`;
@@ -22,6 +20,11 @@ function showLib(key){
     meta += `<br>poteto-mode → ${k} principle leaves; missed: ${cur.principleMissing.length ? esc(cur.principleMissing.join(', ')) : 'none'}`;
   }
   $('#meta').innerHTML = meta;
+  renderStats();
+  // The saved view, though PageRank sizing, the panels or the window may have changed since; the
+  // selected box is then brought back into the free canvas.
+  layout(cur); render();
+  if(st){ view = st.view; applyView(); keepSelectionVisible(); } else fit();
 }
 
 function setToggle(name, on){
@@ -32,7 +35,7 @@ function setToggle(name, on){
   document.body.classList.toggle('stats-open', ui.stats);
   if(name === 'stats') renderStats();
   if(name === 'rank'){ layout(cur); render(); fit(); }
-  else if(selected) reveal(selected);
+  else keepSelectionVisible();
 }
 
 LIBS.forEach(prep);
@@ -51,9 +54,10 @@ $('#expandAll').onclick = () => {
 };
 $('#arrows').onclick = () => { showAll = !showAll; $('#arrows').textContent = showAll ? 'All arrows' : 'Selected arrows'; applyFocus(); };
 $('#sclose').onclick = () => select(null);
-const goTo = e => { const a = e.target.closest('[data-go]'); if(a){ select(a.dataset.go); centerOn(a.dataset.go); } };
+const goTo = e => { const a = e.target.closest('[data-go]'); if(a) select(a.dataset.go, true); };
 $('#srefs').addEventListener('click', goTo);
 $('#stats').addEventListener('click', goTo);
+addEventListener('resize', () => keepSelectionVisible());
 $('#theme').onclick = () => {
   const r = document.documentElement;
   const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;

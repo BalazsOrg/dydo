@@ -74,47 +74,77 @@ function render(){
   applyFocus();
 }
 
+// Lays the library out again after a box changed size, keeping the toggled box where it was on screen.
 function relayout(anchorId){
   const n = anchorId && cur.byId[anchorId], before = n && {x: n.x, y: n.y};
   layout(cur); render();
-  // Keep the toggled box where it was on screen.
   if(n){ view.x += (before.x - n.x) * view.k; view.y += (before.y - n.y) * view.k; applyView(); }
+  keepSelectionVisible();
 }
 
 function applyView(){ world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
 
-// The canvas no open panel covers, in canvas coordinates. Each panel in turn, the full-height ones
-// first, cuts the area down to the largest of the four parts beside it: left, right, above or below.
-// An area too small to show a box falls back to the whole canvas.
+// What covers the canvas when open: the two panels, the toggles and the legend.
+const PANELS = ['#stats', '#side', '#toggles', '#legend'];
+const MARGIN = 16;
+
+// The free canvas: the largest rectangle of the canvas that meets no open panel, in pixels from the
+// canvas's top left. Each side of it lies on an edge of the canvas or of a panel, so trying every pair
+// of those edges across and down finds it. Under 120px either way, too small to show a box, it is the
+// whole canvas.
 function freeArea(){
-  const c = vp.getBoundingClientRect(), size = r => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
-  let a = {left: c.left, right: c.right, top: c.top, bottom: c.bottom};
-  for(const el of ['#stats', '#side', '#toggles', '#legend'].map($)){
-    if(!el.getClientRects().length) continue;
-    const b = el.getBoundingClientRect();
-    if(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom) continue;
-    a = [{...a, right: b.left}, {...a, left: b.right}, {...a, bottom: b.top}, {...a, top: b.bottom}]
-      .reduce((m, p) => size(p) > size(m) ? p : m);
-  }
-  if(a.right - a.left < 120 || a.bottom - a.top < 120) a = c;
-  return {x: a.left - c.left, y: a.top - c.top, w: a.right - a.left, h: a.bottom - a.top};
+  const c = vp.getBoundingClientRect();
+  const open = PANELS.map($).filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
+  const edges = (lo, hi, a, b) => [...new Set([lo, hi, ...open.flatMap(p => [p[a], p[b]])])].filter(v => v >= lo && v <= hi).sort((p, q) => p - q);
+  const xs = edges(c.left, c.right, 'left', 'right'), ys = edges(c.top, c.bottom, 'top', 'bottom');
+  let best = {x: 0, y: 0, w: c.width, h: c.height}, most = 0;
+  xs.forEach((l, i) => xs.slice(i + 1).forEach(r => ys.forEach((t, j) => ys.slice(j + 1).forEach(b => {
+    if((r - l) * (b - t) <= most || open.some(p => p.left < r && l < p.right && p.top < b && t < p.bottom)) return;
+    most = (r - l) * (b - t);
+    best = {x: l - c.left, y: t - c.top, w: r - l, h: b - t};
+  }))));
+  return best.w < 120 || best.h < 120 ? {x: 0, y: 0, w: c.width, h: c.height} : best;
 }
 
-// Places the world rectangle x, y, w, h in the middle of the free canvas, at scale k or smaller,
-// as small as it takes to show it whole with a margin.
-function frame(x, y, w, h, k){
-  const A = freeArea(), pad = 16;
-  k = Math.min(k, (A.w - 2 * pad) / w, (A.h - 2 * pad) / h);
-  view = {k, x: A.x + (A.w - w * k) / 2 - x * k, y: A.y + (A.h - h * k) / 2 - y * k};
+// The one rule for where the selected box sits after anything moves the layout, the view or the
+// panels: inside the free canvas. A box that is already there stays put. One wholly out of it is
+// centred in it; one partly out moves only as far as it must, MARGIN clear of the edge. Along a side
+// where the box is longer than the free canvas less its margins, its top left corner shows, and with
+// it the header and the start of the prose. With readable, as for a link to a file, a box drawn
+// smaller than READABLE is first zoomed to it about its centre.
+function keepSelectionVisible(readable = false){
+  const n = selected && cur.byId[selected];
+  if(!n) return;
+  const A = freeArea();
+  if(readable && view.k < READABLE){
+    const cx = view.x + (n.x + n.w / 2) * view.k, cy = view.y + (n.y + n.h / 2) * view.k;
+    view = {k: READABLE, x: cx - (n.x + n.w / 2) * READABLE, y: cy - (n.y + n.h / 2) * READABLE};
+  }
+  const x = view.x + n.x * view.k, y = view.y + n.y * view.k, w = n.w * view.k, h = n.h * view.k;
+  const away = x + w <= A.x || x >= A.x + A.w || y + h <= A.y || y >= A.y + A.h;
+  view.x += inSpan(x, w, A.x, A.w, away) - x;
+  view.y += inSpan(y, h, A.y, A.h, away) - y;
   applyView();
 }
 
+// Where a box spanning p to p + size on one axis goes in the free span lo to lo + len: see above.
+function inSpan(p, size, lo, len, away){
+  const room = len - 2 * MARGIN;
+  if(size > room) return p >= lo && p <= lo + 2 * MARGIN ? p : lo + MARGIN;
+  if(away) return lo + (len - size) / 2;
+  return p >= lo && p + size <= lo + len ? p : Math.min(Math.max(p, lo + MARGIN), lo + len - MARGIN - size);
+}
+
+// Shows the whole library in the middle of the free canvas, at 1.2 or as small as it takes.
 function fit(){
   const L = cur;
   if(!L.nodes.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   L.nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h); });
-  frame(x0, y0, x1 - x0, y1 - y0, 1.2);
+  const A = freeArea(), k = Math.min(1.2, (A.w - 2 * MARGIN) / (x1 - x0), (A.h - 2 * MARGIN) / (y1 - y0));
+  view = {k, x: A.x + (A.w - (x1 - x0) * k) / 2 - x0 * k, y: A.y + (A.h - (y1 - y0) * k) / 2 - y0 * k};
+  applyView();
+  keepSelectionVisible();
 }
 
 function applyFocus(){
@@ -152,18 +182,5 @@ function showSide(n){
   $('#stext').scrollTop = 0;
 }
 
-function select(id){ selected = id; applyFocus(); }
-
-// Brings a box to the middle of the free canvas, zoomed in to at least a readable scale and out as
-// far as it takes to show the box whole.
-function centerOn(id){
-  const n = cur.byId[id];
-  frame(n.x, n.y, n.w, n.h, Math.max(view.k, READABLE));
-}
-
-// Centres a box when the window's edge or a panel hides any of it.
-function reveal(id){
-  const r = world.querySelector(`.n[data-id="${CSS.escape(id)}"]`).getBoundingClientRect(), c = vp.getBoundingClientRect(), A = freeArea();
-  const x = r.left - c.left, y = r.top - c.top;
-  if(x < A.x || y < A.y || x + r.width > A.x + A.w || y + r.height > A.y + A.h) centerOn(id);
-}
+// Selects a box, opening the file panel on it, or with null clears the selection and closes it.
+function select(id, readable = false){ selected = id; applyFocus(); keepSelectionVisible(readable); }

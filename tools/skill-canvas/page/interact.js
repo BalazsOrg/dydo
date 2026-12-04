@@ -2,8 +2,7 @@
 // later move and the release reach the canvas wherever the pointer goes, even outside the window.
 // The gesture ends on release, cancel, lost capture, window blur, or a move with no button held
 // (a release the page never saw). Under the drag threshold the press is a click: a header toggles
-// its box, a box body selects it, bringing it clear of the file panel that opens, and empty canvas
-// clears the selection. Over it the press pans.
+// its box, a box body selects it, and empty canvas clears the selection. Over it the press pans.
 
 const DRAG_THRESHOLD = 4;
 let gesture = null;
@@ -40,8 +39,9 @@ vp.addEventListener('pointercancel', () => endGesture());
 vp.addEventListener('lostpointercapture', () => endGesture());
 addEventListener('blur', () => endGesture());
 vp.addEventListener('dragstart', e => e.preventDefault());
-// The canvas never scrolls, so a header the keyboard reaches is brought into sight by panning.
-vp.addEventListener('focusin', e => { const box = e.target.closest('.n'); if(box) reveal(box.dataset.id); });
+// A click never focuses a header (the press is prevented), so a header takes focus from the keyboard,
+// or from the page's own refocus after a toggle. Its box becomes the selected one, kept in sight.
+vp.addEventListener('focusin', e => { const box = e.target.closest('.n'); if(box && box.dataset.id !== selected) select(box.dataset.id); });
 
 function endGesture(){
   if(!gesture) return;
@@ -54,7 +54,7 @@ function endGesture(){
 function click(target){
   const box = target.closest('.n');
   if(box && target.closest('.hd')) toggleBox(box.dataset.id);
-  else if(box){ select(box.dataset.id); reveal(box.dataset.id); }
+  else if(box) select(box.dataset.id);
   else if(target === vp || target === world || target.closest('svg')) select(null);
 }
 

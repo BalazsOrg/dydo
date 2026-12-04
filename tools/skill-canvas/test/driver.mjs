@@ -31,8 +31,8 @@ export function driver(page){
     await release(releaseAt.x, releaseAt.y);
   }
   async function click(p){ await hover(p.x, p.y); await press(p.x, p.y); await release(p.x, p.y); }
-  // A wheel turn at x, y with Ctrl held (modifier 2), which zooms the canvas even over scrolling prose.
-  const zoomWheel = (x, y, deltaY) => page.send('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers: 2});
+  // A wheel turn at x, y, which zooms the canvas anywhere but over prose that scrolls.
+  const zoomWheel = (x, y, deltaY) => page.send('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY});
   async function dblclick(p){
     await hover(p.x, p.y);
     for(const clickCount of [1, 2]){

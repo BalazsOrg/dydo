@@ -17,6 +17,7 @@ import {statsClaims} from './claims-stats.mjs';
 import {fixtureClaims} from './claims-fixture.mjs';
 import {rootClaims} from './claims-root.mjs';
 import {navigationClaims} from './claims-navigate.mjs';
+import {invariantClaims} from './claims-invariant.mjs';
 import {layoutClaim} from './claims-layout.mjs';
 import {installSeen} from './visible.mjs';
 
@@ -97,6 +98,7 @@ try {
   await group('stats claims', async () => { await fresh(); await statsClaims(ctx); });
   await group('PageRank claims', async () => { await fresh(); await rankClaims(ctx); });
   await group('navigation claims', () => navigationClaims(ctx));
+  await group('invariant claims', () => invariantClaims(ctx));
   await group('fixture claims', () => fixtureClaims({...ctx, load: () => load(fixturePath)}));
   await claim('the pages throw no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
 } finally {
