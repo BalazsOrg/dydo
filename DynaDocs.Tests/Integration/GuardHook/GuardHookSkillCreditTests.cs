@@ -3,15 +3,13 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Services;
 
 /// <summary>
-/// The skill-credit nudge at the hook (DYD-1852): a write that adds a credit comment to a file under
-/// skills/ meets a warn naming third-party-notices/; the same write retried passes.
+/// The skill-credit nudge at the hook (DYD-1852, DYD-1871): a Write or Edit that adds a credit comment
+/// to a file under skills/ meets a warn naming third-party-notices/; the same write retried passes.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
 {
     private const string Credit = "<!-- Adapted from someone/skills grill at 0123456789abcdef0123456789abcdef01234567 (MIT). -->";
-
-    private const string OtherCredit = "<!-- Adapted from other/skills grill at 0123456789abcdef0123456789abcdef01234567 (MIT). -->";
 
     private const string SkillPath = "skills/productivity/grill/SKILL.md";
 
@@ -43,9 +41,27 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Trait("Job", "contract: DYD-1852 the hook warns on each credit-comment shape: a licence in parentheses, an opening Credit:, an attribution verb before from; wrapped or not")]
+    [InlineData("<!-- Synthetic upstream (Zlib). -->")]
+    [InlineData("<!-- Adapted, with changes, from Synthetic Manual. -->")]
+    [InlineData("<!-- Adapted from [Synthetic upstream](https://example.test/skill). -->")]
+    [InlineData("<!-- Credit: Synthetic upstream -->")]
+    [InlineData("<!--\n  Adapted from someone/skills grill\n  at 0123456 (MIT).\n-->")]
+    public async Task WritingEachCreditShape_IsWarned(string credit)
+    {
+        await InitProjectAsync("none");
+
+        var result = await GuardWithStdinAsync(Write(SkillPath, $"# Grill\n\n{credit}\n"));
+
+        Assert.Contains("third-party-notices/", result.AssertPreToolUseDenied());
+    }
+
+    [Theory]
     [Trait("Job", "contract: DYD-1852 a skill with no credit comment, or a credit outside skills/, is written without a warn")]
     [InlineData(SkillPath, "# Grill\n\n<!-- see \"Fog of war\": kept for later -->\n\nAsk one question at a time.\n")]
     [InlineData(SkillPath, "# Grill\n\n<!-- Updated timeout from 5 to 10 seconds. -->\n")]
+    [InlineData(SkillPath, "# Grill\n\n<!-- Updated the defaults from config/defaults.json to config/override.json. -->\n")]
+    [InlineData(SkillPath, "# Grill\n\nCredit: Synthetic upstream, in prose outside a comment.\n")]
     [InlineData("docs/notes.md", "# Notes\n\n" + Credit + "\n")]
     [InlineData("third-party-notices/someone.md", "# Someone\n\n" + Credit + "\n")]
     public async Task WritingWithoutASkillCredit_Passes(string path, string content)
@@ -53,17 +69,6 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         await InitProjectAsync("none");
 
         Assert.Equal("allow", Decision(await GuardWithStdinAsync(Write(path, content))));
-    }
-
-    [Fact]
-    [Trait("Job", "trap: DYD-1872 a credit wrapped across lines inside one HTML comment was missed")]
-    public async Task WritingAWrappedCreditComment_IsWarned()
-    {
-        await InitProjectAsync("none");
-
-        var result = await GuardWithStdinAsync(Write(SkillPath, "# Grill\n\n<!--\n  Adapted from someone/skills grill\n  at 0123456 (MIT).\n-->\n"));
-
-        Assert.Contains("third-party-notices/", result.AssertPreToolUseDenied());
     }
 
     [Theory]
@@ -82,33 +87,52 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-1872 a Write that kept an existing credit warned, the file read as empty past 1 MiB")]
-    [InlineData(10)]
-    [InlineData(1_200_000)]
-    public async Task RewritingASkillThatKeepsItsCredit_Passes(int bodyLength)
+    [Trait("Job", "trap: DYD-1872/DYD-1875 a Write that kept an existing credit warned: the file read as empty past 1 MiB, or the credit reformatted")]
+    [InlineData(10, Credit)]
+    [InlineData(1_200_000, Credit)]
+    [InlineData(10, "<!--Adapted from someone/skills grill at 0123456789abcdef0123456789abcdef01234567 (MIT).-->")]
+    public async Task RewritingASkillThatKeepsItsCredit_Passes(int bodyLength, string kept)
     {
         await InitProjectAsync("none");
-        var body = new string('x', bodyLength);
-        WriteFile(SkillPath, $"# Grill\n\n{Credit}\n\n{body}\n");
+        WriteFile(SkillPath, $"# Grill\n\n{Credit}\n\n{new string('x', bodyLength)}\n");
 
-        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Write(SkillPath, $"# Grill\n\n{Credit}\n\nAsk one question.\n"))));
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Write(SkillPath, $"# Grill\n\n{kept}\n\nAsk one question.\n"))));
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 a Codex apply_patch is judged per file: an Add File against the file it overwrites, an Update File's added lines against its removed ones")]
-    [InlineData(false, "*** Add File: skills/productivity/fresh/SKILL.md", "+# Fresh", "+" + Credit)]
-    [InlineData(true, "*** Add File: skills/productivity/grill/SKILL.md", "+# Grill, renamed", "+" + Credit)]
-    [InlineData(false, "*** Update File: skills/productivity/grill/SKILL.md", "@@", "-# Grill", "+# Grill", "+" + OtherCredit)]
-    [InlineData(true, "*** Update File: skills/productivity/grill/SKILL.md", "@@", "-" + Credit, "+" + Credit, "+Ask one question.")]
-    [InlineData(true, "*** Add File: docs/notes.md", "+" + Credit)]
-    public async Task PatchingASkill_IsJudgedPerFile(bool passes, params string[] body)
+    [Trait("Job", "trap: DYD-1875 reformatting the delimiters of a credit the file already holds read as a new credit")]
+    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--Credit: Synthetic upstream-->")]
+    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--\n  Credit:   Synthetic upstream\n-->")]
+    public async Task ReformattingAnExistingCredit_Passes(string before, string after)
     {
         await InitProjectAsync("none");
-        WriteFile(SkillPath, $"# Grill\n\n{Credit}\n");
+        WriteFile(SkillPath, $"# Grill\n\n{before}\n");
 
-        var decision = Decision(await GuardWithStdinAsync(ApplyPatch(TestDir, null, body)));
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Edit(SkillPath, before, after))));
+    }
 
-        Assert.Equal(passes ? "allow" : "deny", decision);
+    [Fact]
+    [Trait("Job", "contract: DYD-1871 a Codex apply_patch is not judged by the nudge; the repository test catches what it adds")]
+    public async Task ACodexPatch_IsLeftToTheRepositoryTest()
+    {
+        await InitProjectAsync("none");
+
+        var result = await GuardWithStdinAsync(ApplyPatch(TestDir, null, "*** Add File: " + SkillPath, "+# Grill", "+" + Credit));
+
+        Assert.Equal("allow", Decision(result));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1878 a backslash in a POSIX file name was read as a separator, so the guard judged another file")]
+    public async Task ABackslashInAPosixFileName_IsTakenLiterally()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "a backslash is a separator on Windows");
+        await InitProjectAsync("none");
+        WriteFile("skills/synthetic/note\\draft.md", $"# Draft\n\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(Write("skills/synthetic/note\\draft.md", $"# Draft, edited\n\n{Credit}\n"));
+
+        Assert.Equal("allow", Decision(result));
     }
 
     [SkippableFact]
@@ -147,58 +171,17 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-1875 a patch's added lines joined across hunks invented a credit, or missed one inserted between unchanged delimiters")]
-    [InlineData(true, "@@", " # Grill", "-<!-- Note one.", "+<!-- Adapted heading", "@@", " Ask one question.", "-Plain end. -->", "+from config/defaults. -->")]
-    [InlineData(false, "@@", " <!--", "+Credit: Synthetic upstream", " -->")]
-    public async Task PatchingASkill_IsJudgedOnTheFileItLeaves(bool passes, params string[] hunks)
-    {
-        await InitProjectAsync("none");
-        WriteFile(SkillPath, "# Grill\n<!-- Note one.\nstill one -->\n<!--\n-->\nAsk one question.\nPlain end. -->\n");
-
-        var decision = Decision(await GuardWithStdinAsync(ApplyPatch(TestDir, null, ["*** Update File: " + SkillPath, .. hunks])));
-
-        Assert.Equal(passes ? "allow" : "deny", decision);
-    }
-
-    [Theory]
-    [Trait("Job", "trap: DYD-1875 reformatting the delimiters of a credit the file already holds read as a new credit")]
-    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--Credit: Synthetic upstream-->")]
-    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--\n  Credit:   Synthetic upstream\n-->")]
-    public async Task ReformattingAnExistingCredit_Passes(string before, string after)
-    {
-        await InitProjectAsync("none");
-        WriteFile(SkillPath, $"# Grill\n\n{before}\n");
-
-        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Edit(SkillPath, before, after))));
-    }
-
-    [Fact]
-    [Trait("Job", "contract: DYD-1852 a patch that moves a file carrying a credit into skills/ is warned")]
-    public async Task MovingACreditIntoSkills_IsWarned()
-    {
-        await InitProjectAsync("none");
-        WriteFile("docs/borrowed.md", $"# Borrowed\n\n{Credit}\n");
-
-        var result = await GuardWithStdinAsync(ApplyPatch(TestDir, null,
-            "*** Update File: docs/borrowed.md", "*** Move to: " + SkillPath, "@@", "-# Borrowed", "+# Grill"));
-
-        Assert.Contains(SkillPath + ": " + Credit, result.AssertPreToolUseDenied());
-    }
-
-    [Theory]
-    [Trait("Job", "contract: DYD-1852 a credit comment names a license in parentheses, opens with Credit:, or says a passage was adapted, adopted, ported, vendored or borrowed from somewhere")]
+    [Trait("Job", "contract: DYD-1852 the credit shape the nudge and the tree test share, read through SkillCreditComments.Find")]
     [InlineData(Credit, true)]
     [InlineData("<!-- Adopted unchanged from mattpocock/skills grilling at bbadaa6 (MIT). -->", true)]
     [InlineData("<!-- Proof adapted from t3dotgg/tstack full-send at 1085050 (MIT). -->", true)]
-    [InlineData("<!-- Adapted from [Synthetic upstream](https://example.test/skill). -->", true)]
     [InlineData("<!-- Borrowed from https://example.com/skill -->", true)]
     [InlineData("<!-- Statechart companion (Apache-2.0) -->", true)]
-    [InlineData("<!-- Credit: Dex Horthy -->", true)]
-    [InlineData("<!--\n  Vendored\n  from someone/thing\n-->", true)]
+    [InlineData("<!-- Vendored — lightly — from someone/thing -->", true)]
     [InlineData("<!-- Updated timeout from 5 to 10 seconds. -->", false)]
-    [InlineData("<!-- Updated the defaults from config/defaults.json to config/override.json. -->", false)]
     [InlineData("<!-- see \"Fog of war\": in-scope fog -->", false)]
     [InlineData("<!-- Written by hand. Every line is checked against statechart/captain/. -->", false)]
+    [InlineData("<!-- Ported the three examples over from the old page. -->", false)]
     [InlineData("credits: remaining balance (MIT)", false)]
     public void SkillCreditComments_FindsCreditComments(string text, bool credit)
     {

@@ -31,6 +31,8 @@ public sealed class SkillTreeCreditTests
         repo.Write("skills/grill/NOTES", "notes\n<!--\n  Adapted from someone/skills grill\n  at 0123 (MIT).\n-->\n");
         repo.Write("skills/grill/WIDE.md", "<!-- Credit: Synthetic upstream -->\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: true));
         repo.Write("skills/grill/BARE16.md", "# Bare\n<!-- Credit: Bare upstream -->\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: false));
+        repo.Write("skills/grill/WIDE-LE.md", "# Ā\n<!-- Credit: Little upstream -->\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: false));
+        repo.Write("skills/grill/WIDE-BE.md", "# Ā\n<!-- Credit: Big upstream -->\n", new UnicodeEncoding(bigEndian: true, byteOrderMark: false));
         repo.Write("skills/grill/node_modules/kept.md", "<!-- Credit: Kept upstream -->\n");
         repo.Write("skills/grill/SKILL.md", "# Grill\n\n<!-- Updated the defaults from config/defaults.json to config/override.json. -->\n");
 
@@ -40,37 +42,51 @@ public sealed class SkillTreeCreditTests
         [
             "skills/grill/BARE16.md:2: <!-- Credit: Bare upstream -->",
             "skills/grill/NOTES:2: <!-- Adapted from someone/skills grill at 0123 (MIT). -->",
+            "skills/grill/WIDE-BE.md:2: <!-- Credit: Big upstream -->",
+            "skills/grill/WIDE-LE.md:2: <!-- Credit: Little upstream -->",
             "skills/grill/WIDE.md:1: <!-- Credit: Synthetic upstream -->",
             "skills/grill/node_modules/kept.md:1: <!-- Credit: Kept upstream -->",
         ], credits.Order(StringComparer.Ordinal));
     }
 
-    [SkippableFact]
-    [Trait("Job", "trap: DYD-1872/DYD-1875 the tree check printed text a link pointed to, below skills/ or as skills/ itself")]
-    public void TheCheck_FollowsNoLink()
+    // Each case tracks skills/grill/SKILL.md (and a leaf link for "file"), then puts a link where git
+    // still lists tracked paths: the file itself, its directory, or skills/ itself.
+    [SkippableTheory]
+    [Trait("Job", "trap: DYD-1872/DYD-1875 the tree check printed text a link pointed to: a linked file, a linked directory, or skills/ itself")]
+    [InlineData("file")]
+    [InlineData("directory")]
+    [InlineData("root")]
+    public void TheCheck_FollowsNoLink(string where)
     {
         using var repo = new ScratchRepository();
         using var outside = new ScratchRepository();
-        outside.Write("leak/SKILL.md", "<!-- Credit: Outside secret -->\n");
+        outside.Write("leak/grill/SKILL.md", "<!-- Credit: Outside secret -->\n");
         repo.Write("skills/grill/SKILL.md", "# Grill\n");
+        repo.Git("add", "-A");
+        var link = where switch
+        {
+            "file" => Path.Combine(repo.Root, "skills", "grill", "SKILL.md"),
+            "directory" => Path.Combine(repo.Root, "skills", "grill"),
+            _ => Path.Combine(repo.Root, "skills"),
+        };
+        var target = where switch
+        {
+            "file" => Path.Combine(outside.Root, "leak", "grill", "SKILL.md"),
+            "directory" => Path.Combine(outside.Root, "leak", "grill"),
+            _ => Path.Combine(outside.Root, "leak"),
+        };
+        if (where == "file") File.Delete(link); else Directory.Delete(link, recursive: true);
         try
         {
-            File.CreateSymbolicLink(Path.Combine(repo.Root, "skills", "grill", "leak.md"), Path.Combine(outside.Root, "leak", "SKILL.md"));
-            Directory.CreateSymbolicLink(Path.Combine(repo.Root, "skills", "linked"), Path.Combine(outside.Root, "leak"));
+            if (where == "file") File.CreateSymbolicLink(link, target); else Directory.CreateSymbolicLink(link, target);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
-        repo.Git("add", "-A");
-        Directory.Delete(Path.Combine(repo.Root, "skills", "grill"), recursive: true);
-        Directory.CreateSymbolicLink(Path.Combine(repo.Root, "skills", "grill"), Path.Combine(outside.Root, "leak"));
 
-        var (_, credits) = Scan(repo.Root);
-        using var whole = new ScratchRepository();
-        whole.Write("other.md", "# Other\n");
-        Directory.CreateSymbolicLink(Path.Combine(whole.Root, "skills"), Path.Combine(outside.Root, "leak"));
-        var (_, wholeCredits) = Scan(whole.Root);
+        var (files, credits) = Scan(repo.Root);
 
+        Assert.Contains("skills/grill/SKILL.md", GitRunner.Run(repo.Root, "ls-files", "-z", "--cached").Entries);
         Assert.Empty(credits);
-        Assert.Empty(wholeCredits);
+        Assert.DoesNotContain("skills/grill/SKILL.md", files);
     }
 
     // The files git lists under skills/ (tracked, and untracked unless ignored), read without following

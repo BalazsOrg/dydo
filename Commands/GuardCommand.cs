@@ -129,7 +129,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv, string? WrittenText = null, string? ReplacedText = null);
+        IReadOnlyList<string>? CommandArgv, string? WrittenText = null, string? ReplacedText = null, string? WrittenPath = null);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -142,7 +142,7 @@ public static partial class GuardCommand
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
-        string? writtenText = null, replacedText = null;
+        string? writtenText = null, replacedText = null, writtenPath = null;
 
         if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
         {
@@ -167,6 +167,7 @@ public static partial class GuardCommand
                     toolCwd = ToolDirectory(Blank(hookInput.ToolInput?.Cwd) ?? Blank(hookInput.ToolInput?.Workdir), cwd);
                     commandArgv = hookInput.ToolInput?.CommandArgv;
                     writtenText = hookInput.ToolInput?.Content ?? hookInput.ToolInput?.NewString;
+                    writtenPath = writtenText != null ? hookInput.ToolInput?.FilePath : null;
                     replacedText = hookInput.ToolInput?.OldString;
                     hookEventName = hookInput.HookEventName;
                     fromCodex = hookInput.TurnId != null;
@@ -190,7 +191,7 @@ public static partial class GuardCommand
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
             agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv,
-            writtenText, replacedText);
+            writtenText, replacedText, writtenPath);
     }
 
     // A blank directory is one the host did not send.

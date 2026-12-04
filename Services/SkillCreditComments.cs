@@ -31,8 +31,9 @@ internal static partial class SkillCreditComments
     public static string Shown(string credit) => $"<!-- {credit} -->";
 
     /// <summary>
-    /// A file's text, decoded by its byte-order mark, or as UTF-16 when NULs fill every other byte, or
-    /// as UTF-8; null for any other file holding NULs, which is no text.
+    /// A file's text: decoded by its byte-order mark; as UTF-8 when it holds no NUL; otherwise as the
+    /// UTF-16 byte order whose decoding is text (every character a printable one, a tab or a line
+    /// end, and no lone surrogate). Null when neither is, which is no text.
     /// </summary>
     public static string? Decode(byte[] bytes)
     {
@@ -42,22 +43,19 @@ internal static partial class SkillCreditComments
             if (reader.CurrentEncoding is not UTF8Encoding || !bytes.Contains((byte)0))
                 return text;
         }
-        if (bytes.Length % 2 == 0 && NulsOnly(bytes, 1))
-            return Encoding.Unicode.GetString(bytes);
-        if (bytes.Length % 2 == 0 && NulsOnly(bytes, 0))
-            return Encoding.BigEndianUnicode.GetString(bytes);
-        return null;
+        if (bytes.Length % 2 != 0)
+            return null;
+        return new[] { Strict(false), Strict(true) }
+            .Select(encoding => TryDecode(encoding, bytes))
+            .FirstOrDefault(text => text != null && text.All(c => c is '\t' or '\n' or '\r' || !char.IsControl(c)));
     }
 
-    // Every NUL sits at this parity, and every byte at the other parity is not one.
-    private static bool NulsOnly(byte[] bytes, int parity)
+    private static UnicodeEncoding Strict(bool bigEndian) => new(bigEndian, byteOrderMark: false, throwOnInvalidBytes: true);
+
+    private static string? TryDecode(Encoding encoding, byte[] bytes)
     {
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            if (bytes[i] == 0 && i % 2 != parity)
-                return false;
-        }
-        return true;
+        try { return encoding.GetString(bytes); }
+        catch (DecoderFallbackException) { return null; }
     }
 
     [GeneratedRegex(@"<!--([\s\S]*?)-->")]
@@ -66,8 +64,11 @@ internal static partial class SkillCreditComments
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
 
-    [GeneratedRegex(@"\((?:MIT|ISC|Unlicense|0BSD|Apache(?:[- ]License)?[- ]?2\.0|BSD[- ]?[0-4][- ]Clause|MPL[- ]?[12]\.[01]|L?GPL[- ]?[23](?:\.[01])?(?:[-+][\w-]*)?|AGPL[- ]?3(?:\.0)?(?:[-+][\w-]*)?|EPL[- ]?[12]\.0|CC[- ]BY(?:[- ][\w.-]+)?)\)"
+    // A licence in parentheses: the common SPDX identifiers, with or without a version; an opening
+    // Credit: or Credits:; or an attribution verb with at most two words, and any punctuation, before
+    // "from".
+    [GeneratedRegex(@"\((?:MIT(?:-0)?|ISC|Zlib|Unlicense|0BSD|WTFPL|BSL-1\.0|PSF(?:-2\.0)?|Python-2\.0|PostgreSQL|X11|Artistic-[12]\.0|OFL-1\.1|Apache(?:[- ]License)?(?:[- ]?[12]\.[01])?|BSD(?:[- ]?[0-4][- ]Clause(?:[- ]\w+)?)?|MPL(?:[- ]?[12]\.[01])?|L?GPL(?:[- ]?[23](?:\.[01])?)?(?:[-+][\w-]*)?|AGPL(?:[- ]?3(?:\.0)?)?(?:[-+][\w-]*)?|EPL(?:[- ]?[12]\.0)?|CC0(?:-1\.0)?|CC[- ]BY(?:[- ][\w.-]+)?)\)"
         + @"|^credits?\s*:"
-        + @"|\b(?:adapted|adopted|ported|vendored|borrowed)\b(?:\s+[\w-]+){0,2}?\s+from\b", RegexOptions.IgnoreCase)]
+        + @"|\b(?:adapted|adopted|ported|vendored|borrowed)\b(?:[\s,;:()—–-]+[\w'-]+){0,2}?[\s,;:()—–-]+from\b", RegexOptions.IgnoreCase)]
     private static partial Regex CreditRegex();
 }
