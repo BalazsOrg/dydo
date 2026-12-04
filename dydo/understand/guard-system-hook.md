@@ -42,8 +42,11 @@ the old exit 2 with stderr only, and so does the CLI-argument mode.
 
 ## After a Write Lands
 
-`dydo init` also wires the same guard command into the host's **PostToolUse** event, on the tools
-that write files: `Write|Edit|MultiEdit` on Claude and `apply_patch|Edit|Write` on Codex. That
+`dydo init` also wires the guard into the host's **PostToolUse** event, on the tools that write
+files: `dydo guard --host claude --post-write` on `Write|Edit|MultiEdit` on Claude, and
+`dydo guard --post-write` on `apply_patch|Edit|Write` on Codex. `--post-write` chooses the lane
+before the payload is read, so no payload, however malformed or deeply nested, can lead it into a
+refusal. A PostToolUse payload sent without the flag also takes this lane when it parses. That
 lane carries one nudge, the skill-credit nudge (DYD-1885). For each file the call wrote, it follows
 every link on the path, so a write through `.claude/skills/<name>` counts where it landed. It reads
 the file from disk if the file lies under `skills/` in the project of the nearest `dydo.json`. It
@@ -55,8 +58,11 @@ once. A marker in `dydo/_system/.local/`, keyed by the path and the comment text
 was shown. The text says to move the credit to `third-party-notices/`.
 
 The lane never blocks: every outcome is exit 0, and a fault (an unreadable file, a link loop) is
-only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. A file over
-8 MiB is not read (`GuardCommand.SkillCreditMaxFileBytes`, DYD-1882), and a file the matcher
+only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. The whole check,
+reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
+Past it, the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds
+the agent. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
+socket or device) is not read. A file over 8 MiB is not read (`GuardCommand.SkillCreditMaxFileBytes`, DYD-1882), and a file the matcher
 decodes as no text is skipped. CI's repository test still catches every credit in a shipped skill file. A
 project that ran an older `dydo init` gets the PostToolUse entry by re-running `dydo init <host> --join`.
 

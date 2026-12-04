@@ -349,7 +349,7 @@ public static class InitCommand
 
         // The guard is project wiring every clone needs, so it rides the committed file.
         ConfigureGuardHook(root, GuardMatcher, ClaudeGuardHookCommand);
-        ConfigureGuardHook(root, PostWriteMatcher, ClaudeGuardHookCommand, "PostToolUse");
+        ConfigureGuardHook(root, PostWriteMatcher, ClaudePostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(root, "Stop", DydoStopHookCommand);
 
         var content = JsonText.Render(original?.Text, root);
@@ -607,6 +607,14 @@ public static class InitCommand
     private const string GuardHookCommand = "dydo guard";
     private const string ClaudeGuardHookCommand = ClaudeGuardWiring.HookCommand;
 
+    // The PostToolUse hook's own marker picks the guard's never-blocking lane before it reads the payload.
+    private const string PostWriteHookCommand = GuardHookCommand + " --post-write";
+    private const string ClaudePostWriteHookCommand = ClaudeGuardHookCommand + " --post-write";
+
+    // Every guard command dydo wires, in any event: one entry per event is dydo's, whichever it was.
+    private static readonly string[] DydoGuardCommands =
+        [GuardHookCommand, ClaudeGuardHookCommand, PostWriteHookCommand, ClaudePostWriteHookCommand];
+
     // dydo installs no Stop hook, and `dydo guard --stop` is not a guard option, so a Stop entry
     // running it would fail every turn end.
     private const string DydoStopHookCommand = "dydo guard --stop";
@@ -624,9 +632,9 @@ public static class InitCommand
 
         var first = entries.ToList().FindIndex(entry => entry is JsonObject candidate &&
             candidate["hooks"] is JsonArray entryHooks &&
-            entryHooks.Any(hook => IsCommand(hook, GuardHookCommand, ClaudeGuardHookCommand)));
+            entryHooks.Any(hook => IsCommand(hook, DydoGuardCommands)));
         // Every entry before the first holds no dydo command and survives, so first stays in range.
-        RemoveDydoGuardEntries(entries, GuardHookCommand, ClaudeGuardHookCommand);
+        RemoveDydoGuardEntries(entries, DydoGuardCommands);
 
         var hookCommand = new JsonObject
         {
@@ -702,7 +710,7 @@ public static class InitCommand
         var settings = LoadJsonSettings(original?.Text);
 
         ConfigureGuardHook(settings, CodexGuardMatcher);
-        ConfigureGuardHook(settings, CodexPostWriteMatcher, eventName: "PostToolUse");
+        ConfigureGuardHook(settings, CodexPostWriteMatcher, PostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(settings, "Stop", DydoStopHookCommand);
 
         JsonText.Write(hooksPath, original, settings);

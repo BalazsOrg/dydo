@@ -16,6 +16,9 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     private static string PostWrite(string toolName, string path) =>
         Hook(toolName, new Dictionary<string, string> { ["file_path"] = path }, hookEvent: "PostToolUse");
 
+    // The hook as dydo init wires it: the --post-write marker picks the lane before the payload is read.
+    private Task<CommandResult> AfterWriteAsync(string payload) => GuardWithStdinAsync(payload, "--post-write");
+
     // The additionalContext of the one PostToolUse object on stdout, or null when stdout is empty.
     private static string? Context(CommandResult result)
     {
@@ -39,8 +42,8 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         WriteFile("skills/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
         var path = Path.Combine(TestDir, "skills", "grill", "SKILL.md");
 
-        var first = Context(await GuardWithStdinAsync(PostWrite(tool, path)));
-        var again = Context(await GuardWithStdinAsync(PostWrite(tool, path)));
+        var first = Context(await AfterWriteAsync(PostWrite(tool, path)));
+        var again = Context(await AfterWriteAsync(PostWrite(tool, path)));
 
         Assert.NotNull(first);
         Assert.Contains("third-party-notices/", first);
@@ -55,10 +58,10 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         await InitProjectAsync("none");
         var path = Path.Combine(TestDir, "skills", "grill", "SKILL.md");
         WriteFile("skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
-        await GuardWithStdinAsync(PostWrite("Write", path));
+        await AfterWriteAsync(PostWrite("Write", path));
         WriteFile("skills/grill/SKILL.md", $"# Grill\n{Credit}\n<!-- Credit: Dex Horthy -->\n");
 
-        var context = Context(await GuardWithStdinAsync(PostWrite("Edit", path)));
+        var context = Context(await AfterWriteAsync(PostWrite("Edit", path)));
 
         Assert.NotNull(context);
         Assert.Contains("skills/grill/SKILL.md:3: <!-- Credit: Dex Horthy -->", context);
@@ -81,7 +84,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         else if (text.Length > 0)
             WriteFile(relative, text);
 
-        var result = await GuardWithStdinAsync(PostWrite("Write", path));
+        var result = await AfterWriteAsync(PostWrite("Write", path));
 
         Assert.Null(Context(result));
     }
@@ -98,7 +101,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
             command = "*** Begin Patch\n*** Update File: skills/grill/SKILL.md\n@@\n+" + Credit + "\n*** Update File: skills/tdd/SKILL.md\n@@\n+x\n*** End Patch\n"
         }, cwd: TestDir, codex: true, hookEvent: "PostToolUse");
 
-        var context = Context(await GuardWithStdinAsync(payload));
+        var context = Context(await AfterWriteAsync(payload));
 
         Assert.NotNull(context);
         Assert.Contains($"skills/grill/SKILL.md:2: {Credit}", context);
@@ -116,7 +119,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         try { Directory.CreateSymbolicLink(link, Path.Combine("..", "..", "skills", "engineering", "grill")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
 
-        var context = Context(await GuardWithStdinAsync(PostWrite("Edit", Path.Combine(link, "SKILL.md"))));
+        var context = Context(await AfterWriteAsync(PostWrite("Edit", Path.Combine(link, "SKILL.md"))));
 
         Assert.NotNull(context);
         Assert.Contains($"skills/engineering/grill/SKILL.md:2: {Credit}", context);
@@ -127,11 +130,66 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     public async Task AMalformedPostToolUsePayload_IsNeverDenied()
     {
         await InitProjectAsync("none");
+        const string payload = """{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":7}}""";
 
-        var result = await GuardWithStdinAsync("""{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":7}}""");
+        var wired = await AfterWriteAsync(payload);
+        var unmarked = await GuardWithStdinAsync(payload);
+
+        Assert.Null(Context(wired));
+        Assert.Null(Context(unmarked));
+        Assert.Contains("WARNING: Failed to parse hook input", unmarked.Stderr);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1895 a payload too deep for either parser lost its PostToolUse event and was denied as a PreToolUse call")]
+    public async Task APayloadTooDeepToParse_IsNeverDenied_OnTheWiredHook()
+    {
+        await InitProjectAsync("none");
+        var nested = new string('[', 70) + new string(']', 70);
+        var payload = $$"""{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"x"},"tool_response":{{nested}}}""";
+
+        var result = await AfterWriteAsync(payload);
 
         Assert.Null(Context(result));
-        Assert.Contains("WARNING: Failed to parse hook input", result.Stderr);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1895 a FIFO at dydo.json hung the nudge in its config read; the lane abandons any check past its deadline")]
+    public async Task ACheckPastItsDeadline_IsAbandoned_AndTheHookExitsZero()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "no FIFOs on Windows");
+        await InitProjectAsync("none");
+        WriteFile("skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
+        var config = Path.Combine(TestDir, "dydo.json");
+        File.Delete(config);
+        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", [config]))
+            await mkfifo.WaitForExitAsync();
+        Skip.IfNot(File.Exists(config), "mkfifo is not available");
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = await AfterWriteAsync(PostWrite("Write", Path.Combine(TestDir, "skills", "grill", "SKILL.md")));
+        watch.Stop();
+        // Release the abandoned reader: a writer that opens and closes the FIFO gives it end of file.
+        // The open waits for a reader, so it runs aside and the case never waits on it.
+        var release = Task.Run(() => { using var writer = new FileStream(config, FileMode.Open, FileAccess.Write); });
+        await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(2)));
+
+        Assert.Null(Context(result));
+        Assert.Contains("ran past its deadline", result.Stderr);
+        Assert.True(watch.Elapsed < GuardCommand.PostWriteDeadline + TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1895 a working directory that cannot resolve could throw out of the hook")]
+    public async Task AnUnresolvableWorkingDirectory_StillExitsZero()
+    {
+        await InitProjectAsync("none");
+        var payload = Hook("Write", new Dictionary<string, string> { ["file_path"] = "skills/x.md" },
+            cwd: "relative\0bad", hookEvent: "PostToolUse");
+
+        var result = await AfterWriteAsync(payload);
+
+        Assert.Null(Context(result));
     }
 
     [SkippableFact]
@@ -146,7 +204,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
             await mkfifo.WaitForExitAsync();
         Skip.IfNot(File.Exists(fifo), "mkfifo is not available");
 
-        var run = Task.Run(() => GuardWithStdinAsync(PostWrite("Write", fifo)));
+        var run = Task.Run(() => AfterWriteAsync(PostWrite("Write", fifo)));
         var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20)));
 
         Assert.True(finished == run, "the hook hung on a FIFO");
@@ -166,7 +224,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
             command = "*** Begin Patch\n*** Update File: skills/grill/GOOD.md\n@@\n+x\n*** Update File: skills/grill/BAD.md\n@@\n+x\n*** End Patch\n"
         }, cwd: TestDir, codex: true, hookEvent: "PostToolUse");
 
-        var context = Context(await GuardWithStdinAsync(payload));
+        var context = Context(await AfterWriteAsync(payload));
 
         Assert.NotNull(context);
         Assert.Contains($"skills/grill/GOOD.md:2: {Credit}", context);
@@ -180,7 +238,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         await InitProjectAsync("none");
         WriteFile("skills\\outside.md", $"# Outside\n{Credit}\n");
 
-        var result = await GuardWithStdinAsync(PostWrite("Write", Path.Combine(TestDir, "skills\\outside.md")));
+        var result = await AfterWriteAsync(PostWrite("Write", Path.Combine(TestDir, "skills\\outside.md")));
 
         Assert.Null(Context(result));
     }
@@ -193,8 +251,8 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         WriteFile("skills/grill/SKILL.md", "x");
         using var holder = MakeUnopenable(Path.Combine(TestDir, "skills", "grill", "SKILL.md"));
 
-        var offLimits = await GuardWithStdinAsync(PostWrite("Edit", Path.Combine(TestDir, ".env")));
-        var unreadable = await GuardWithStdinAsync(PostWrite("Edit", Path.Combine(TestDir, "skills", "grill", "SKILL.md")));
+        var offLimits = await AfterWriteAsync(PostWrite("Edit", Path.Combine(TestDir, ".env")));
+        var unreadable = await AfterWriteAsync(PostWrite("Edit", Path.Combine(TestDir, "skills", "grill", "SKILL.md")));
 
         Assert.Null(Context(offLimits));
         Assert.Null(Context(unreadable));

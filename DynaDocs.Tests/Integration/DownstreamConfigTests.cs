@@ -45,7 +45,7 @@ public class DownstreamConfigTests : IntegrationTestBase
 
         (await JoinProjectAsync("claude")).AssertSuccess();
 
-        var result = WithoutPostToolUse(Text(ClaudeSettings), "dydo guard --host claude");
+        var result = WithoutPostToolUse(Text(ClaudeSettings), "dydo guard --host claude --post-write");
         var expected = WithoutStopBlock(original
             .Replace($"\"{OldClaudeMatcher}\"", $"\"{ClaudeMatcher}\"")
             .Replace("\"command\": \"dydo guard\"", "\"command\": \"dydo guard --host claude\""));
@@ -83,7 +83,7 @@ public class DownstreamConfigTests : IntegrationTestBase
         Assert.Equal(config + "\n[features]\nmemories = false\n", Text(CodexConfig));
         Assert.True(PreservedText.HasBom(At(CodexConfig)));
 
-        var result = WithoutPostToolUse(Text(CodexHooks), "dydo guard");
+        var result = WithoutPostToolUse(Text(CodexHooks), "dydo guard --post-write");
         Assert.Equal(WithoutStopBlock(hooks.Replace($"\"{OldCodexMatcher}\"", $"\"{CodexMatcher}\"")), result);
         AssertForeignHookLinesIdentical(hooks, result);
         var preToolUse = Assert.IsType<JsonArray>(Parse(result)["hooks"]?["PreToolUse"]);
@@ -177,9 +177,9 @@ public class DownstreamConfigTests : IntegrationTestBase
         Assert.Equal(WithoutStopBlock(settings
             .Replace($"\"{OldClaudeMatcher}\"", $"\"{ClaudeMatcher}\"")
             .Replace("\"command\": \"dydo guard\"", "\"command\": \"dydo guard --host claude\"")),
-            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(ClaudeSettings))), "dydo guard --host claude"));
+            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(ClaudeSettings))), "dydo guard --host claude --post-write"));
         Assert.Equal(WithoutStopBlock(hooks.Replace($"\"{OldCodexMatcher}\"", $"\"{CodexMatcher}\"")),
-            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(CodexHooks))), "dydo guard"));
+            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(CodexHooks))), "dydo guard --post-write"));
         var localResult = Decode("utf-16le", File.ReadAllBytes(At(ClaudeLocalSettings)));
         Assert.StartsWith("{\r\n  \"foreign\": \"keep\",", localResult);
         Assert.Contains("Bash(dydo:*)", localResult);

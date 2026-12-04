@@ -27,8 +27,8 @@ using DynaDocs.Utils;
 /// - Hook-mode refusal: exit code 0 with one PreToolUse deny-decision object on stdout
 ///   (GuardCommand.Refusal.cs); the same text also goes to stderr
 /// - CLI-mode or other-event refusal: exit code 2, message on stderr
-/// - PostToolUse: always exit code 0; at most one additionalContext object on stdout
-///   (GuardCommand.SkillCredits.cs)
+/// - --post-write, or a PostToolUse payload: always exit code 0; at most one additionalContext
+///   object on stdout (GuardCommand.SkillCredits.cs)
 /// </summary>
 public static partial class GuardCommand
 {
@@ -76,18 +76,29 @@ public static partial class GuardCommand
             Description = "The host whose hook runs the guard; dydo init writes 'claude' into the Claude Code hook"
         };
 
+        var postWriteOption = new Option<bool>("--post-write")
+        {
+            Description = "Marks the PostToolUse hook dydo init writes: report on a landed write, never block"
+        };
+
         var command = new Command("guard", "Check if current agent can perform action (used by hooks)");
         command.Options.Add(actionOption);
         command.Options.Add(pathOption);
         command.Options.Add(commandOption);
         command.Options.Add(hostOption);
+        command.Options.Add(postWriteOption);
 
         command.SetAction(parseResult =>
         {
             var cliAction = parseResult.GetValue(actionOption);
             var cliPath = parseResult.GetValue(pathOption);
             var cliCommand = parseResult.GetValue(commandOption);
-            return Execute(cliAction, cliPath, cliCommand, parseResult.GetValue(hostOption));
+            var host = parseResult.GetValue(hostOption);
+            // The post-write lane is chosen by the hook's own argv, before the payload is read, so
+            // no payload can carry it into a refusal.
+            return parseResult.GetValue(postWriteOption)
+                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host))
+                : Execute(cliAction, cliPath, cliCommand, host);
         });
 
         return command;
@@ -233,8 +244,9 @@ public static partial class GuardCommand
         try
         {
             ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            // A PostToolUse call reports on a write that already landed and never blocks.
-            exitCode = IsPostToolUseHook(ctx) ? NudgeSkillCredits(ctx) : Evaluate(ctx);
+            // A PostToolUse payload reaching a hook without --post-write still never blocks.
+            var parsed = ctx;
+            exitCode = IsPostToolUseHook(ctx) ? AfterWrite(() => parsed) : Evaluate(ctx);
         }
         finally
         {

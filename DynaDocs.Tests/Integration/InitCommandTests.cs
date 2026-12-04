@@ -876,8 +876,8 @@ public class InitCommandTests : IntegrationTestBase
 
     [Theory]
     [Trait("Job", "contract: DYD-1885 init wires one PostToolUse guard entry per host for the skill-credit nudge, on the file-writing tools, and a rerun keeps exactly one")]
-    [InlineData("claude", ".claude/settings.json", "Write|Edit|MultiEdit", ClaudeGuard)]
-    [InlineData("codex", ".codex/hooks.json", "apply_patch|Edit|Write", CodexGuard)]
+    [InlineData("claude", ".claude/settings.json", "Write|Edit|MultiEdit", ClaudeGuard + " --post-write")]
+    [InlineData("codex", ".codex/hooks.json", "apply_patch|Edit|Write", CodexGuard + " --post-write")]
     public async Task Init_WiresThePostWriteHook(string host, string file, string matcher, string guard)
     {
         (await InitProjectAsync(host)).AssertSuccess();
