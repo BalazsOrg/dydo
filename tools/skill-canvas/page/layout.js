@@ -3,16 +3,20 @@
 // A subtree owns a horizontal band of its own, so boxes never overlap whatever their sizes.
 
 const CW = 250, CH = 118, EW = 460, EH = 420, GAPX = 150, GAPY = 14, WRAP = 18, FANGAP = 40;
-const RANK_MIN = 0.8, RANK_MAX = 2.4;
+const RANK_MIN = 0.7, RANK_MAX = 2.4;
 const kindRank = n => n.kind === 'resource' ? 0 : n.title.startsWith('principle-') ? 1 : n.kind === 'skill' ? 2 : 3;
 
-// Box scale under PageRank sizing: square root of the rank relative to a uniform share, clamped.
-const rankScale = (n, N) => Math.min(RANK_MAX, Math.max(RANK_MIN, Math.sqrt(n.rank * N)));
+// Box scale under PageRank sizing: the library's lowest rank maps to RANK_MIN and its highest to
+// RANK_MAX, on a log scale, so every rank gets its own size and none is clamped.
+function rankScale(n, lo, hi){
+  return hi > lo ? RANK_MIN + (RANK_MAX - RANK_MIN) * Math.log(n.rank / lo) / Math.log(hi / lo) : 1;
+}
 
-function boxSize(n, N){
-  if(expanded.has(n.id)) return [EW, EH, 1];
-  const s = ui.rank ? rankScale(n, N) : 1;
-  return [Math.round(CW * s), Math.round(CH * s), s];
+// A box's width, height and text scale. PageRank sizing scales collapsed and expanded boxes alike.
+function boxSize(n, lo, hi){
+  const s = ui.rank ? rankScale(n, lo, hi) : 1;
+  const [w, h] = expanded.has(n.id) ? [EW, EH] : [CW, CH];
+  return [Math.round(w * s), Math.round(h * s), s];
 }
 
 function treeParents(L){
@@ -40,8 +44,8 @@ function columns(roots){
 }
 
 function layout(L){
-  const N = L.nodes.length;
-  L.nodes.forEach(n => { [n.w, n.h, n.s] = boxSize(n, N); });
+  const ranks = L.nodes.map(n => n.rank), lo = Math.min(...ranks), hi = Math.max(...ranks);
+  L.nodes.forEach(n => { [n.w, n.h, n.s] = boxSize(n, lo, hi); });
   treeParents(L);
   const linked = n => n.out.length || n.inc.length;
   const roots = L.nodes.filter(n => linked(n) && !n.parent).sort((a, b) => (b.entry - a.entry) || (b.out.length - a.out.length));
