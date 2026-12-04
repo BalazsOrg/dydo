@@ -38,9 +38,9 @@ class Library:
         return [f"{prefix}{d}/" for d in self.dirs]
 
     def wants(self, path):
-        """Whether the canvas reads this repo-relative file: markdown under the library's folders,
-        or a root context file at the repository root."""
-        return path in ROOT_CONTEXT or (path.endswith(".md") and any(path.startswith(f) for f in self.folders))
+        """Whether the canvas reads this repo-relative file as it is: markdown under the library's
+        folders. Root context files are read by _root_context."""
+        return path.endswith(".md") and any(path.startswith(f) for f in self.folders)
 
     def descends(self, folder):
         """Whether a repo-relative folder ("a/b/") can hold a file the canvas reads."""
@@ -102,12 +102,89 @@ def _entries(raw):
         i = nul + 21
 
 
+class Skipped(Exception):
+    """A root context file names no file in the repository."""
+
+
+def _real_path(entry, path):
+    """The repo-relative path of the file path names, each symlink on the way followed as the system
+    follows it: relative to its folder, and ".." from wherever the links led. entry(p) tells what the
+    repository holds at a resolved path p: ("link", target), ("file", _), ("dir", _) or None."""
+    done, todo, kind, hops = [], path.split("/"), "dir", 0
+    while todo:
+        name = todo.pop(0)
+        if kind != "dir":
+            raise Skipped("its target is not a file in the repository")
+        if name in ("", "."):
+            continue
+        if name == "..":
+            if not done:
+                raise Skipped("its target is outside the repository")
+            done.pop()
+            continue
+        kind, value = entry("/".join([*done, name])) or (None, None)
+        if kind == "link":
+            hops += 1
+            if hops > 40:
+                raise Skipped("it is a symlink loop")
+            if value.startswith("/"):
+                raise Skipped("its target is outside the repository")
+            todo[:0], kind = value.split("/"), "dir"
+        elif kind is None:
+            raise Skipped("its target does not exist")
+        else:
+            done.append(name)
+    if kind != "file":
+        raise Skipped("its target is not a file")
+    return "/".join(done)
+
+
+def _root_context(lib, entry, read, tree):
+    """Adds each repo-root context file to tree under its own name, a symlink with the text of the file
+    it finally names; a link naming no file in the repository is skipped with a warning. Root context
+    files that are one file are drawn once: as the name that is that file, else as AGENTS.md, and the
+    other becomes a link to it. read(p) is the text at a resolved path p."""
+    real = {}
+    for name in ROOT_CONTEXT:
+        if entry(name) is None:
+            continue
+        try:
+            real[name] = _real_path(entry, name)
+        except Skipped as e:
+            print(f"{lib.repo}: {name} is skipped: {e}", file=sys.stderr)
+    for name, path in real.items():
+        drawn = next(n for n in (path, *ROOT_CONTEXT) if real.get(n) == path)
+        if drawn == name:
+            tree.files[name] = read(path)
+        else:
+            tree.links[name] = drawn
+
+
+def _commit_entry(repo, root):
+    """What the tree root holds at a resolved repo-relative path, as _real_path asks."""
+    listings, kinds = {}, {"120000": "link", "100644": "file", "100755": "file", "40000": "dir"}
+
+    def entry(path):
+        mode, sha = "40000", root
+        for name in path.split("/"):
+            if mode != "40000":
+                return None
+            if sha not in listings:
+                listings[sha] = {n: (m, s) for m, n, s in _entries(_objects(repo, [sha], "tree")[sha])}
+            mode, sha = listings[sha].get(name, (None, None))
+        if mode == "120000":
+            return "link", _objects(repo, [sha], "blob")[sha].decode(errors="replace")
+        return (kinds[mode], sha) if mode in kinds else None
+    return entry
+
+
 def read_commit(repo, lib):
     """The files the canvas reads from lib's pinned commit, walked a tree level at a time."""
     commit = _objects(repo, [lib.sha], "commit")[lib.sha]
     if not commit.startswith(b"tree "):
         raise Unreadable(f"{lib.sha}: commit names no tree")
-    level, blobs, links = {"": commit[5:45].decode()}, {}, {}
+    root = commit[5:45].decode()
+    level, blobs, links = {"": root}, {}, {}
     while level:
         trees, deeper = _objects(repo, sorted(set(level.values())), "tree"), {}
         for prefix, tsha in level.items():
@@ -122,7 +199,14 @@ def read_commit(repo, lib):
         level = deeper
     content = {sha: body.decode("utf-8", errors="replace") for sha, body in
                _objects(repo, sorted(set(blobs.values()) | set(links.values())), "blob").items()}
-    return Tree({p: content[s] for p, s in blobs.items()}, {p: content[s] for p, s in links.items()})
+    tree = Tree({p: content[s] for p, s in blobs.items()}, {p: content[s] for p, s in links.items()})
+    entry = _commit_entry(repo, root)
+
+    def read(path):
+        sha = entry(path)[1]
+        return _objects(repo, [sha], "blob")[sha].decode("utf-8", errors="replace")
+    _root_context(lib, entry, read, tree)
+    return tree
 
 
 def _wipe(path):
@@ -177,15 +261,23 @@ def pinned(lib, cache, fetch=fetch):
 
 
 def working_tree(root, lib):
-    """lib's files as they are in the working tree at root; a symlink is recorded by its target, never followed."""
+    """lib's files as they are in the working tree at root. A symlink under the library's folders is
+    recorded by its target, never followed; root context files are read as _root_context says."""
     tree = Tree()
     found = [Path(dirpath) / name for folder in lib.folders for dirpath, _, names in os.walk(root / folder) for name in names]
-    for p in found + [root / name for name in ROOT_CONTEXT]:
+    for p in found:
         rel = p.relative_to(root).as_posix()
         if p.is_symlink() and lib.wants(rel):
             tree.links[rel] = os.readlink(p)
         elif p.is_file() and lib.wants(rel):
             tree.files[rel] = p.read_text(encoding="utf-8", errors="replace")
+
+    def entry(path):
+        p = root / path
+        if p.is_symlink():
+            return "link", os.readlink(p)
+        return ("file", None) if p.is_file() else ("dir", None) if p.is_dir() else None
+    _root_context(lib, entry, lambda path: (root / path).read_text(encoding="utf-8", errors="replace"), tree)
     return tree
 
 

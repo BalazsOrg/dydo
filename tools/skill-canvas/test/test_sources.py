@@ -156,5 +156,78 @@ class WorkingTree(unittest.TestCase):
         self.assertEqual({"AGENTS.md": "CLAUDE.md", "skills/a/alias.md": "resources/r.md"}, tree.links)
 
 
+CONTEXT = "Context, kept in docs.\n"
+
+
+class RootContextLinks:
+    """A repo-root context file is read whether it is a file or a symlink to a file in the repository,
+    under its own name; a link that loops, dangles, leaves the repository or names a folder is skipped
+    with a warning. Each reader runs these through its subclass's read()."""
+
+    def roots(self, links, files=None):
+        """The root context files and links read from a repository holding files plus links; and stderr."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        src = tmp / "repo"
+        base = {"skills/a/SKILL.md": "---\nname: a\n---\nAlpha.\n", "docs/context.md": CONTEXT, "deep/inner/x.md": "x\n"}
+        for rel, text in {**base, **(files or {})}.items():
+            (src / rel).parent.mkdir(parents=True, exist_ok=True)
+            (src / rel).write_text(text)
+        (tmp / "outside.md").write_text("Outside the repository.\n")
+        for rel, target in links.items():
+            os.symlink(target.format(outside=tmp / "outside.md"), src / rel)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            tree = self.read(src)
+        self.assertIn("skills/a/SKILL.md", tree.files)
+        pick = lambda d: {k: v for k, v in d.items() if k in sources.ROOT_CONTEXT}  # noqa: E731
+        return pick(tree.files), pick(tree.links), err.getvalue()
+
+    def test_a_link_to_a_file_outside_the_read_folders_is_read_under_its_root_name(self):
+        self.assertEqual(({"AGENTS.md": CONTEXT}, {}, ""), self.roots({"AGENTS.md": "docs/context.md"}))
+
+    def test_a_link_is_followed_through_a_linked_folder_the_way_the_system_does(self):
+        # Read as text, up/../../docs climbs out of the repository; on disk up is deep/inner.
+        self.assertEqual(({"AGENTS.md": CONTEXT}, {}, ""), self.roots({"up": "deep/inner", "AGENTS.md": "up/../../docs/context.md"}))
+
+    def test_a_link_to_the_other_root_context_file_is_that_file(self):
+        self.assertEqual(({"CLAUDE.md": "Claude.\n"}, {"AGENTS.md": "CLAUDE.md"}, ""),
+                         self.roots({"AGENTS.md": "CLAUDE.md"}, {"CLAUDE.md": "Claude.\n"}))
+
+    def test_both_linked_to_one_file_are_that_file_once_under_agents_md(self):
+        self.assertEqual(({"AGENTS.md": CONTEXT}, {"CLAUDE.md": "AGENTS.md"}, ""),
+                         self.roots({"AGENTS.md": "docs/context.md", "CLAUDE.md": "./docs/context.md"}))
+
+    def test_a_link_that_loops_dangles_leaves_the_repository_or_names_a_folder_is_skipped_with_a_warning(self):
+        cases = {"loop": {"AGENTS.md": "AGENTS.md"}, "two-link loop": {"AGENTS.md": "CLAUDE.md", "CLAUDE.md": "AGENTS.md"},
+                 "dangling": {"AGENTS.md": "docs/missing.md"}, "outside": {"AGENTS.md": "../outside.md"},
+                 "absolute": {"AGENTS.md": "{outside}"}, "folder": {"AGENTS.md": "docs"},
+                 "through a file": {"AGENTS.md": "docs/context.md/x.md"}}
+        for why, links in cases.items():
+            with self.subTest(why):
+                files, kept, err = self.roots(links)
+                self.assertEqual(({}, {}), (files, kept))
+                for name in links:
+                    self.assertIn(f"{name} is skipped", err)
+
+    def test_a_broken_link_leaves_the_other_root_context_file_read(self):
+        files, kept, err = self.roots({"AGENTS.md": "docs/missing.md"}, {"CLAUDE.md": "Claude.\n"})
+        self.assertEqual(({"CLAUDE.md": "Claude.\n"}, {}), (files, kept))
+        self.assertIn("AGENTS.md is skipped", err)
+
+
+class WorkingTreeRootContext(RootContextLinks, unittest.TestCase):
+    def read(self, src):
+        return sources.working_tree(src, Library("fx", "fx", "fx", "0" * 40))
+
+
+class CommitRootContext(RootContextLinks, unittest.TestCase):
+    def read(self, src):
+        git("init", "-q", cwd=src)
+        git("add", "-A", cwd=src)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "pin", cwd=src)
+        return sources.read_commit(src / ".git", Library("fx", "fx", "fx", git("rev-parse", "HEAD", cwd=src)))
+
+
 if __name__ == "__main__":
     unittest.main()

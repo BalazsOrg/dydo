@@ -10,6 +10,9 @@ import posixpath
 import re
 from pathlib import PurePosixPath
 
+from .sources import ROOT_CONTEXT
+
+ROOT = PurePosixPath("/")
 PATH_RE = re.compile(r"\]\(([^)\s#]+\.md)(?:#[^)]*)?\)|(?<![\w/.])((?:\.\.?/)?(?:[\w.<>-]+/)*[\w<>-]+\.md)\b")
 MENTION_RE = re.compile(r"`/?([a-z0-9][a-z0-9-]*)`|(?<![\w/.:<])/([a-z][a-z0-9-]+)\b(?![/.\w])")
 BOLD_RE = re.compile(r"\*\*([^*\n]+?)\*\*(\s+principle)?")
@@ -45,9 +48,11 @@ class Resolver:
         self.by_path = {posixpath.normpath(p): nid for nid, n in nodes.items() for p in [n["path"], *n["aliases"]]}
 
     def path(self, n, ref):
-        """The node a written path points at, trying the readings a skill author might mean."""
+        """The node a written path points at, trying the readings a skill author might mean. A bare
+        root context file name, read nowhere nearer, means the one at the repository root."""
         fdir, sdir = PurePosixPath(n["path"]).parent, PurePosixPath(n["skilldir"])
-        for c in (fdir / ref, sdir / ref, self.base / ref):
+        root = [ROOT / ref] if posixpath.normpath(ref) in ROOT_CONTEXT else []
+        for c in (fdir / ref, sdir / ref, self.base / ref, *root):
             hit = self.by_path.get(posixpath.normpath(c))
             if hit:
                 return hit

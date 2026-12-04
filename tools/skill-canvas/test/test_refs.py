@@ -109,6 +109,16 @@ class RootContextFile(unittest.TestCase):
         self.assertIn(("skills/beta/SKILL.md", "skills/alpha/resources/guide.md"), {(e["source"], e["target"]) for e in edges})
         self.assertEqual([], [u for u in unresolved if u[0] == "skills/beta/SKILL.md"])
 
+    def test_a_bare_root_name_reaches_the_root_node_from_a_library_kept_in_a_subfolder(self):
+        lib = Library("fixture", "fixture", "fixture", "0" * 40, sub="pkg")
+        tree = Tree({"pkg/skills/beta/SKILL.md": "---\nname: beta\n---\nSee AGENTS.md and ./CLAUDE.md.\n",
+                     "AGENTS.md": "Agents.\n", "CLAUDE.md": "Claude.\n"})
+        base, nodes, skills = collect.collect(lib, tree)
+        edges, unresolved, _ = refs.resolve(lib, base, nodes, skills)
+        self.assertEqual({("skills/beta/SKILL.md", "AGENTS.md"), ("skills/beta/SKILL.md", "CLAUDE.md")},
+                         {(e["source"], e["target"]) for e in edges})
+        self.assertEqual([], unresolved)
+
     def test_a_library_without_one_has_no_root_node(self):
         roots, _, _ = root_nodes({})
         self.assertEqual({}, roots)
