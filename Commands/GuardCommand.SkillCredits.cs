@@ -31,28 +31,70 @@ public static partial class GuardCommand
     private static bool IsPostToolUseHook(GuardContext ctx) =>
         !ctx.HasCliArgs && ctx.HookEventName == "PostToolUse";
 
-    private static int AfterWrite(Func<GuardContext> parse)
+    // The post-write lane waits this long for its payload, within its deadline; a PreToolUse call
+    // keeps the guard's shorter stdin wait.
+    private static readonly TimeSpan PostWriteStdinWait = TimeSpan.FromSeconds(4);
+
+    /// <summary>Whether the process was started as the post-write hook dydo init writes.</summary>
+    public static bool IsPostWriteInvocation(string[] args) =>
+        args.Length > 0 && args[0] == "guard" && args.Contains("--post-write");
+
+    /// <summary>
+    /// The post-write hook, built on the guard command alone, outside the full command tree: it
+    /// reports on a landed write and exits 0 whatever happens, startup faults included.
+    /// </summary>
+    public static async Task<int> RunPostWriteAsync(string[] args)
     {
         try
         {
-            var check = Task.Run(() => SkillCreditNotice(parse()));
+            return await CliParsing.Parse(Create(), args[1..]).InvokeAsync();
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check: {error.Message}");
+            return ExitCodes.Success;
+        }
+    }
+
+    private static int AfterWrite(Func<GuardContext> parse)
+    {
+        // The worker finds credits; only this thread marks them shown, and only the ones it shows, so
+        // an abandoned or failed check never spends a marker. What it found before the deadline is shown.
+        var found = new System.Collections.Concurrent.ConcurrentQueue<SkillCredit>();
+        try
+        {
+            var check = Task.Run(() => FindSkillCredits(parse(), found));
             if (!check.Wait(PostWriteDeadline))
                 Console.Error.WriteLine("WARNING: dydo guard abandoned the skill-credit check: it ran past its deadline.");
-            else if (check.Result is { } notice)
-                AddPostToolUseContext(notice);
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check: {ex.GetBaseException().Message}");
         }
+
+        try
+        {
+            var lines = found.ToArray().Where(credit => ClaimMarker(credit.Marker)).Select(credit => credit.Line).ToList();
+            if (lines.Count > 0)
+                AddPostToolUseContext(
+                    "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
+                    + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
+                    + "in a skill file:\n" + string.Join("\n", lines));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit notice: {ex.Message}");
+        }
         return ExitCodes.Success;
     }
 
-    // The notice for the credits this call's writes landed in skill files, or null when there are none.
-    private static string? SkillCreditNotice(GuardContext ctx)
+    // A credit found in a landed skill file: its notice line, and the marker that records it shown.
+    private readonly record struct SkillCredit(string Marker, string Line);
+
+    // Adds the credits this call's writes landed in skill files to found.
+    private static void FindSkillCredits(GuardContext ctx, System.Collections.Concurrent.ConcurrentQueue<SkillCredit> found)
     {
         var baseDir = ctx.Cwd ?? Environment.CurrentDirectory;
-        var lines = new List<string>();
         var landed = new HashSet<string>(StringComparer.Ordinal);
         // Each file is judged on its own, so a fault on one never costs another its notice.
         foreach (var target in ctx.WriteTargets.Where(t => t.Kind != WriteTargetKind.Delete).Select(t => t.Path))
@@ -61,23 +103,19 @@ public static partial class GuardCommand
             {
                 var path = LandedPath(Path.GetFullPath(target, baseDir));
                 if (landed.Add(path))
-                    lines.AddRange(UnshownSkillCredits(path));
+                    foreach (var credit in UnshownSkillCredits(path))
+                        found.Enqueue(credit);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check of {target}: {ex.Message}");
             }
         }
-        return lines.Count == 0
-            ? null
-            : "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
-              + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
-              + "in a skill file:\n" + string.Join("\n", lines);
     }
 
-    // The credits in a file under its project's skills/, each as "path:line: comment", that this
-    // project has not shown for that file before; each is marked shown.
-    private static List<string> UnshownSkillCredits(string path)
+    // The credits in a file under its project's skills/, each with the marker that records it shown
+    // for that file; the caller shows only those whose marker it claims.
+    private static List<SkillCredit> UnshownSkillCredits(string path)
     {
         var file = new FileInfo(path);
         // A FIFO, socket or device reports no length, and reading one can block: only a file with
@@ -96,11 +134,11 @@ public static partial class GuardCommand
             return [];
 
         var markerDir = Path.Combine(config.GetDydoRoot(root), "_system", ".local");
-        var unshown = new List<string>();
-        foreach (var (line, credit) in SkillCreditComments.Find(text))
-            if (ClaimMarker(Path.Combine(markerDir, "skill-credit-" + Hash(relative + "\n" + credit))))
-                unshown.Add($"{relative}:{line}: {SkillCreditComments.Shown(credit)}");
-        return unshown;
+        return SkillCreditComments.Find(text)
+            .Select(c => new SkillCredit(
+                Path.Combine(markerDir, "skill-credit-" + Hash(relative + "\n" + c.Credit)),
+                $"{relative}:{c.Line}: {SkillCreditComments.Shown(c.Credit)}"))
+            .ToList();
     }
 
     // Creates the marker; false when it already exists. Creating it is the check, so two hooks

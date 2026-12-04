@@ -97,7 +97,7 @@ public static partial class GuardCommand
             // The post-write lane is chosen by the hook's own argv, before the payload is read, so
             // no payload can carry it into a refusal.
             return parseResult.GetValue(postWriteOption)
-                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host))
+                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait))
                 : Execute(cliAction, cliPath, cliCommand, host);
         });
 
@@ -146,7 +146,8 @@ public static partial class GuardCommand
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
-    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host)
+    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host,
+        TimeSpan? stdinWait = null)
     {
         var hasCliArgs = cliAction != null || cliPath != null || cliCommand != null;
         string? filePath = null, action = null, bashCommand = null;
@@ -156,7 +157,7 @@ public static partial class GuardCommand
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
 
-        if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
+        if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
         {
             try
             {
@@ -1147,7 +1148,7 @@ public static partial class GuardCommand
         return command[..maxLength] + "...";
     }
 
-    private static bool TryReadStdinJson(out string? json)
+    private static bool TryReadStdinJson(TimeSpan wait, out string? json)
     {
         json = null;
         try
@@ -1161,7 +1162,7 @@ public static partial class GuardCommand
             // Stdin is redirected - read with a timeout to avoid blocking forever
             // if the pipe is open but has no data (e.g., chained commands)
             var readTask = Task.Run(() => Console.In.ReadToEnd());
-            if (readTask.Wait(TimeSpan.FromMilliseconds(500)))
+            if (readTask.Wait(wait))
             {
                 json = readTask.Result;
                 return !string.IsNullOrWhiteSpace(json);

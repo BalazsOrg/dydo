@@ -44,4 +44,9 @@ if (args.Length > 0 && (args[0] == "gap-check" || args[0] == "statechart" && !ar
     }
 }
 
+// The post-write hook starts without the full command tree, some of whose commands cannot start
+// from a deleted working directory (DYD-1885).
+if (GuardCommand.IsPostWriteInvocation(args))
+    return await GuardCommand.RunPostWriteAsync(args);
+
 return await CliParsing.Parse(DydoRootCommand.Create(), args).InvokeAsync();

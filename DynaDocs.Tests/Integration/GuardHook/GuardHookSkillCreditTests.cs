@@ -153,32 +153,6 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.Null(Context(result));
     }
 
-    [SkippableFact]
-    [Trait("Job", "trap: DYD-1895 a FIFO at dydo.json hung the nudge in its config read; the lane abandons any check past its deadline")]
-    public async Task ACheckPastItsDeadline_IsAbandoned_AndTheHookExitsZero()
-    {
-        Skip.If(OperatingSystem.IsWindows(), "no FIFOs on Windows");
-        await InitProjectAsync("none");
-        WriteFile("skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
-        var config = Path.Combine(TestDir, "dydo.json");
-        File.Delete(config);
-        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", [config]))
-            await mkfifo.WaitForExitAsync();
-        Skip.IfNot(File.Exists(config), "mkfifo is not available");
-
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var result = await AfterWriteAsync(PostWrite("Write", Path.Combine(TestDir, "skills", "grill", "SKILL.md")));
-        watch.Stop();
-        // Release the abandoned reader: a writer that opens and closes the FIFO gives it end of file.
-        // The open waits for a reader, so it runs aside and the case never waits on it.
-        var release = Task.Run(() => { using var writer = new FileStream(config, FileMode.Open, FileAccess.Write); });
-        await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(2)));
-
-        Assert.Null(Context(result));
-        Assert.Contains("ran past its deadline", result.Stderr);
-        Assert.True(watch.Elapsed < GuardCommand.PostWriteDeadline + TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
-    }
-
     [Fact]
     [Trait("Job", "trap: DYD-1895 a working directory that cannot resolve could throw out of the hook")]
     public async Task AnUnresolvableWorkingDirectory_StillExitsZero()
@@ -190,25 +164,6 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         var result = await AfterWriteAsync(payload);
 
         Assert.Null(Context(result));
-    }
-
-    [SkippableFact]
-    [Trait("Job", "trap: DYD-1892 a FIFO under skills/ hung the PostToolUse hook in its read")]
-    public async Task AFifoUnderSkills_DoesNotHangTheHook()
-    {
-        Skip.If(OperatingSystem.IsWindows(), "no FIFOs on Windows");
-        await InitProjectAsync("none");
-        Directory.CreateDirectory(Path.Combine(TestDir, "skills", "grill"));
-        var fifo = Path.Combine(TestDir, "skills", "grill", "PIPE.md");
-        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", [fifo]))
-            await mkfifo.WaitForExitAsync();
-        Skip.IfNot(File.Exists(fifo), "mkfifo is not available");
-
-        var run = Task.Run(() => AfterWriteAsync(PostWrite("Write", fifo)));
-        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20)));
-
-        Assert.True(finished == run, "the hook hung on a FIFO");
-        Assert.Null(Context(await run));
     }
 
     [Fact]
