@@ -9,7 +9,7 @@ SLOT_RE = re.compile(r"/\*@(STYLE|DATA|SCRIPT)@\*/")
 # Inside a script element "<!--", "<script" and "</script" each change how the HTML parser reads on,
 # so no markup character reaches the page raw; JSON reads the escapes back as the same characters.
 JSON_ESCAPES = str.maketrans({"<": "\\u003c", ">": "\\u003e", "&": "\\u0026",
-                              " ": "\\u2028", " ": "\\u2029"})
+                              "\u2028": "\\u2028", "\u2029": "\\u2029"})
 
 
 def library_data(lib, nodes, edges, missing):

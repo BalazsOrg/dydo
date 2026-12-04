@@ -108,6 +108,15 @@ class Skipped(Exception):
     """A root context file names no file in the repository."""
 
 
+def _follow(target, hops):
+    """The path parts a symlink's target puts back on the walk, hops being the links followed so far."""
+    if hops > 40:
+        raise Skipped("it is a symlink loop")
+    if target.startswith("/"):
+        raise Skipped("its target is outside the repository")
+    return target.split("/")
+
+
 def _real_path(entry, path):
     """The repo-relative path of the file path names, each symlink on the way followed as the system
     follows it: relative to its folder, and ".." from wherever the links led. entry(p) tells what the
@@ -117,25 +126,19 @@ def _real_path(entry, path):
         name = todo.pop(0)
         if kind != "dir":
             raise Skipped("its target is not a file in the repository")
-        if name in ("", "."):
-            continue
         if name == "..":
             if not done:
                 raise Skipped("its target is outside the repository")
             done.pop()
-            continue
-        kind, value = entry("/".join([*done, name])) or (None, None)
-        if kind == "link":
-            hops += 1
-            if hops > 40:
-                raise Skipped("it is a symlink loop")
-            if value.startswith("/"):
-                raise Skipped("its target is outside the repository")
-            todo[:0], kind = value.split("/"), "dir"
-        elif kind is None:
-            raise Skipped("its target does not exist")
-        else:
-            done.append(name)
+        elif name not in ("", "."):
+            kind, value = entry("/".join([*done, name])) or (None, None)
+            if kind is None:
+                raise Skipped("its target does not exist")
+            if kind == "link":
+                hops += 1
+                todo[:0], kind = _follow(value, hops), "dir"
+            else:
+                done.append(name)
     if kind != "file":
         raise Skipped("its target is not a file")
     return "/".join(done)
@@ -303,7 +306,9 @@ def working_tree(root, lib):
         p = root / path
         if p.is_symlink():
             return "link", _link_target(root, p)
-        return ("file", None) if p.is_file() else ("dir", None) if p.is_dir() else None
+        if p.is_file():
+            return "file", None
+        return ("dir", None) if p.is_dir() else None
     _root_context(lib, entry, lambda path: (root / path).read_text(encoding="utf-8", errors="replace"), tree)
     return tree
 

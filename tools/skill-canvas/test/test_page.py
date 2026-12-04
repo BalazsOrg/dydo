@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from skillcanvas import page  # noqa: E402
 
-HOSTILE = "Before <!--<script> inside </script> after </SCRIPT> & >     end"
+HOSTILE = "Before <!--<script> inside </script> after </SCRIPT> & > \u2028 \u2029 end"
 
 
 def embedded(html):
@@ -17,14 +17,14 @@ def embedded(html):
     return m.group(1)
 
 
-class EmbeddedData(unittest.TestCase):
+class EmbeddedDataTests(unittest.TestCase):
     def setUp(self):
         self.libs = [dict(key="k", label="k", nodes=[dict(id="a", text=HOSTILE)], edges=[])]
         self.html = page.html(self.libs)
 
     def test_no_markup_character_survives_in_the_data(self):
         data = embedded(self.html)
-        for ch in "<>&  ":
+        for ch in "<>&\u2028\u2029":
             self.assertNotIn(ch, data)
 
     def test_data_parses_back_to_the_same_text(self):

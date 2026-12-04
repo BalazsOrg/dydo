@@ -31,7 +31,7 @@ def git(*args, cwd=None):
                           cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-class PinnedCache(unittest.TestCase):
+class PinnedCacheTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -203,7 +203,7 @@ class PinnedCache(unittest.TestCase):
             sources.pinned(self.lib, self.cache, fetch=empty)
 
 
-class WorkingTree(unittest.TestCase):
+class WorkingTreeTests(unittest.TestCase):
     def test_a_symlink_the_canvas_would_read_is_recorded_by_its_target_never_followed(self):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
@@ -281,7 +281,7 @@ class RootContextLinks:
         self.assertIn("AGENTS.md is skipped", err)
 
 
-class WorkingTreeRootContext(RootContextLinks, unittest.TestCase):
+class WorkingTreeRootContextTests(RootContextLinks, unittest.TestCase):
     def read(self, src):
         return sources.working_tree(src, Library("fx", "fx", "fx", "0" * 40))
 
@@ -301,7 +301,7 @@ class WorkingTreeRootContext(RootContextLinks, unittest.TestCase):
         self.assertIn("AGENTS.md is skipped", err)
 
 
-class CommitRootContext(RootContextLinks, unittest.TestCase):
+class CommitRootContextTests(RootContextLinks, unittest.TestCase):
     def read(self, src):
         git("init", "-q", cwd=src)
         git("add", "-A", cwd=src)

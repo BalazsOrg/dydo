@@ -33,7 +33,7 @@ def graph(principle_rule):
     return {(short(e["source"]), short(e["target"])): e["kinds"] for e in edges}, missing, nodes
 
 
-class ReferenceDetection(unittest.TestCase):
+class ReferenceDetectionTests(unittest.TestCase):
     def test_markdown_link_to_a_resource(self):
         edges, _, _ = graph(False)
         self.assertIn("link", edges[("alpha", "alpha / resources/guide.md")])
@@ -76,7 +76,7 @@ def root_nodes(files, links=None):
     return {nid: n for nid, n in nodes.items() if n["kind"] == "root"}, edges, unresolved
 
 
-class RootContextFile(unittest.TestCase):
+class RootContextFileTests(unittest.TestCase):
     def test_agents_md_is_a_root_node_whose_references_follow_the_same_rules(self):
         roots, edges, unresolved = root_nodes({"AGENTS.md": ROOT_TEXT})
         self.assertEqual(["AGENTS.md"], list(roots))
