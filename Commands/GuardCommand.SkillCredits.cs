@@ -58,12 +58,14 @@ public static partial class GuardCommand
 
     private static int AfterWrite(Func<GuardContext> parse)
     {
-        // The worker finds credits; only this thread marks them shown, and only the ones it shows, so
-        // an abandoned or failed check never spends a marker. What it found before the deadline is shown.
-        var found = new System.Collections.Concurrent.ConcurrentQueue<SkillCredit>();
+        // Every file operation runs on the worker, under the deadline: reading the payload, finding
+        // credits, claiming their markers. The worker hands over each credit the moment it claims its
+        // marker, and this thread only prints what it was handed, so a check abandoned at the deadline
+        // still shows every credit whose marker it spent.
+        var shown = new System.Collections.Concurrent.ConcurrentQueue<string>();
         try
         {
-            var check = Task.Run(() => FindSkillCredits(parse(), found));
+            var check = Task.Run(() => ShowSkillCredits(parse(), shown));
             if (!check.Wait(PostWriteDeadline))
                 Console.Error.WriteLine("WARNING: dydo guard abandoned the skill-credit check: it ran past its deadline.");
         }
@@ -72,39 +74,43 @@ public static partial class GuardCommand
             Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check: {ex.GetBaseException().Message}");
         }
 
-        try
-        {
-            var lines = found.ToArray().Where(credit => ClaimMarker(credit.Marker)).Select(credit => credit.Line).ToList();
-            if (lines.Count > 0)
-                AddPostToolUseContext(
-                    "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
-                    + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
-                    + "in a skill file:\n" + string.Join("\n", lines));
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit notice: {ex.Message}");
-        }
+        var lines = shown.ToArray();
+        if (lines.Length > 0)
+            AddPostToolUseContext(
+                "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
+                + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
+                + "in a skill file:\n" + string.Join("\n", lines));
         return ExitCodes.Success;
     }
 
     // A credit found in a landed skill file: its notice line, and the marker that records it shown.
     private readonly record struct SkillCredit(string Marker, string Line);
 
-    // Adds the credits this call's writes landed in skill files to found.
-    private static void FindSkillCredits(GuardContext ctx, System.Collections.Concurrent.ConcurrentQueue<SkillCredit> found)
+    // Hands over to shown each credit this call's writes landed in skill files whose marker it claims.
+    private static void ShowSkillCredits(GuardContext ctx, System.Collections.Concurrent.ConcurrentQueue<string> shown)
     {
         var baseDir = ctx.Cwd ?? Environment.CurrentDirectory;
         var landed = new HashSet<string>(StringComparer.Ordinal);
-        // Each file is judged on its own, so a fault on one never costs another its notice.
+        // Each file, and each credit's marker, is judged on its own: one fault costs no other its notice.
         foreach (var target in ctx.WriteTargets.Where(t => t.Kind != WriteTargetKind.Delete).Select(t => t.Path))
         {
             try
             {
                 var path = LandedPath(Path.GetFullPath(target, baseDir));
-                if (landed.Add(path))
-                    foreach (var credit in UnshownSkillCredits(path))
-                        found.Enqueue(credit);
+                if (!landed.Add(path))
+                    continue;
+                foreach (var credit in UnshownSkillCredits(path))
+                {
+                    try
+                    {
+                        if (ClaimMarker(credit.Marker))
+                            shown.Enqueue(credit.Line);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"WARNING: dydo guard could not mark a skill credit shown: {ex.Message}");
+                    }
+                }
             }
             catch (Exception ex)
             {

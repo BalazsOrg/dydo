@@ -62,8 +62,9 @@ only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0
 reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
 It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. Past the deadline,
 the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds the agent.
-The credits found before the deadline are still shown. A marker is written only for a credit the
-hook shows, so an abandoned check spends none. Program.cs starts the flagged hook on the guard
+Every file operation, marker writes included, runs inside that deadline. Each credit's marker is
+claimed on its own, and a credit is shown as soon as its marker is claimed. So a check abandoned at
+the deadline, or a marker that cannot be written, costs no other credit its notice. Program.cs starts the flagged hook on the guard
 command alone, outside the full command tree, so it also runs from a deleted working directory. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
 socket or device) is not read. A file over 8 MiB is not read (`GuardCommand.SkillCreditMaxFileBytes`, DYD-1882), and a file the matcher
 decodes as no text is skipped. CI's repository test still catches every credit in a shipped skill file. A

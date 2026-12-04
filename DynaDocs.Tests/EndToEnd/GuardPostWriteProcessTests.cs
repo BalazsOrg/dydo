@@ -89,11 +89,36 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.True(result.Elapsed < TimeSpan.FromSeconds(15), $"took {result.Elapsed}");
     }
 
-    [SkippableFact]
+    [Fact]
+    [Trait("Job", "trap: DYD-1900 a marker that could not be written in one project cost another project's credit its notice, its marker spent")]
+    public void AMarkerFailure_CostsNoOtherCreditItsNotice()
+    {
+        var good = Project();
+        var goodSkill = Write(good, "skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
+        var broken = Project();
+        var brokenSkill = Write(broken, "skills/tdd/SKILL.md", $"# TDD\n{Credit}\n");
+        // Where broken's markers go is a file, so no marker can be written there.
+        var markers = Path.Combine(broken, "dydo", "_system", ".local");
+        if (Directory.Exists(markers)) Directory.Delete(markers, recursive: true);
+        File.WriteAllText(markers, "not a directory");
+        var payload = JsonSerializer.Serialize(new
+        {
+            session_id = "e2e", hook_event_name = "PostToolUse", tool_name = "apply_patch", turn_id = "t",
+            cwd = good,
+            tool_input = new { command = $"*** Begin Patch\n*** Update File: {goodSkill}\n@@\n+x\n*** Update File: {brokenSkill}\n@@\n+x\n*** End Patch\n" },
+        });
+
+        var result = Run(payload, TimeSpan.Zero, "dotnet", _dllPath, "guard", "--post-write");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("skills/grill/SKILL.md:2:", Context(result));
+        Assert.DoesNotContain("skills/tdd/SKILL.md", Context(result));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-1898 a payload arriving after the guard's 500 ms stdin wait dropped the nudge")]
     public void APayloadThatArrivesLate_IsStillRead()
     {
-        SkipWithoutPosixTools();
         var project = Project();
         var skill = Write(project, "skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
 
@@ -134,7 +159,13 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using (var mkfifo = Process.Start("mkfifo", [path]))
-            mkfifo.WaitForExit();
+        {
+            if (!mkfifo.WaitForExit(TimeSpan.FromSeconds(10)))
+            {
+                mkfifo.Kill();
+                Assert.Fail("mkfifo ran past 10 s");
+            }
+        }
         Skip.IfNot(File.Exists(path), "mkfifo is not available");
         return path;
     }
@@ -181,9 +212,17 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        Thread.Sleep(delay);
-        process.StandardInput.Write(stdin);
-        process.StandardInput.Close();
+        // The payload is written aside, so the bound below covers a process that never reads it.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(delay);
+            try
+            {
+                await process.StandardInput.WriteAsync(stdin);
+                process.StandardInput.Close();
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException) { /* the process is gone */ }
+        });
         if (!process.WaitForExit(Bound))
         {
             process.Kill(entireProcessTree: true);
