@@ -48,7 +48,7 @@ class Library:
 
 @dataclass
 class Tree:
-    """A library's files by repo-relative path, and its root context files that are symlinks, by target."""
+    """A library's files by repo-relative path, and each path it would read that is a symlink, with the link's target."""
     files: dict = field(default_factory=dict)
     links: dict = field(default_factory=dict)
 
@@ -116,7 +116,7 @@ def read_commit(repo, lib):
                     deeper[path + "/"] = sha
                 elif mode in ("100644", "100755") and lib.wants(path):
                     blobs[path] = sha
-                elif mode == "120000" and path in ROOT_CONTEXT:
+                elif mode == "120000" and lib.wants(path):
                     links[path] = sha
         level = deeper
     content = {sha: body.decode("utf-8", errors="replace") for sha, body in
@@ -163,21 +163,15 @@ def pinned(lib, cache, fetch=fetch):
 
 
 def working_tree(root, lib):
-    """lib's files as they are in the working tree at root; symlinked skill files are skipped."""
+    """lib's files as they are in the working tree at root; a symlink is recorded by its target, never followed."""
     tree = Tree()
-    for folder in lib.folders:
-        for dirpath, _, names in os.walk(root / folder):
-            for name in names:
-                p = Path(dirpath) / name
-                rel = p.relative_to(root).as_posix()
-                if not p.is_symlink() and lib.wants(rel):
-                    tree.files[rel] = p.read_text(encoding="utf-8", errors="replace")
-    for name in ROOT_CONTEXT:
-        p = root / name
-        if p.is_symlink():
-            tree.links[name] = os.readlink(p)
-        elif p.is_file():
-            tree.files[name] = p.read_text(encoding="utf-8", errors="replace")
+    found = [Path(dirpath) / name for folder in lib.folders for dirpath, _, names in os.walk(root / folder) for name in names]
+    for p in found + [root / name for name in ROOT_CONTEXT]:
+        rel = p.relative_to(root).as_posix()
+        if p.is_symlink() and lib.wants(rel):
+            tree.links[rel] = os.readlink(p)
+        elif p.is_file() and lib.wants(rel):
+            tree.files[rel] = p.read_text(encoding="utf-8", errors="replace")
     return tree
 
 

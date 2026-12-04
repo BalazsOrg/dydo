@@ -66,6 +66,7 @@ function render(){
     p.setAttribute('d', edgePath(e));
     p.setAttribute('class', 'e' + (e.back ? ' back' : '') + (e.tree ? ' tree' : ''));
     p.setAttribute('marker-end', 'url(#ah)');
+    Object.assign(p.dataset, {s: e.s, t: e.t});
     e.el = p;
     eg.appendChild(p);
   });

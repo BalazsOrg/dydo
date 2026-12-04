@@ -61,7 +61,7 @@ class PinnedCache(unittest.TestCase):
 
     def assert_pinned(self, tree):
         self.assertEqual(PINNED, tree.files)
-        self.assertEqual({"AGENTS.md": "CLAUDE.md"}, tree.links)
+        self.assertEqual({"AGENTS.md": "CLAUDE.md", "skills/a/link.md": "../../README.md"}, tree.links)
 
     def test_a_cold_cache_fetches_once_and_yields_only_the_pinned_files_the_canvas_reads(self):
         self.assert_pinned(self.read())
@@ -111,6 +111,20 @@ class PinnedCache(unittest.TestCase):
             git("init", "-q", "--bare", str(dest))
         with self.assertRaises(SystemExit):
             sources.pinned(self.lib, self.cache, fetch=empty)
+
+
+class WorkingTree(unittest.TestCase):
+    def test_a_symlink_the_canvas_would_read_is_recorded_by_its_target_never_followed(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        for rel, text in {**PINNED, **UNREAD}.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text)
+        os.symlink("CLAUDE.md", root / "AGENTS.md")
+        os.symlink("resources/r.md", root / "skills/a/alias.md")
+        tree = sources.working_tree(root, Library("fx", "fx", "fx", "0" * 40))
+        self.assertEqual(PINNED, tree.files)
+        self.assertEqual({"AGENTS.md": "CLAUDE.md", "skills/a/alias.md": "resources/r.md"}, tree.links)
 
 
 if __name__ == "__main__":

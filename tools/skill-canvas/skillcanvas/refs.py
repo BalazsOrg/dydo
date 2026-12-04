@@ -42,7 +42,7 @@ class Graph:
 class Resolver:
     def __init__(self, base, nodes, skills):
         self.base, self.nodes, self.skills = base, nodes, skills
-        self.by_path = {posixpath.normpath(n["path"]): nid for nid, n in nodes.items()}
+        self.by_path = {posixpath.normpath(p): nid for nid, n in nodes.items() for p in [n["path"], *n["aliases"]]}
 
     def path(self, n, ref):
         """The node a written path points at, trying the readings a skill author might mean."""

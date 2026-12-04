@@ -20,7 +20,27 @@ function referenced(L){
   return [...found].sort();
 }
 
-export async function rootClaims({d, claim, assert, shot, fresh}){
+// Matt Pocock's AGENTS.md is a symlink to CLAUDE.md: one node, which a reference to either reaches.
+const ASK_MATT = 'skills/engineering/ask-matt/SKILL.md';
+
+async function aliasClaim({d, claim, assert, openTab}){
+  await claim('root [matt]: ask-matt names the AGENTS.md alias, and its arrow is drawn into CLAUDE.md', async () => {
+    await openTab('matt');
+    const s = await d.fn(src => {
+      const p = document.querySelector(`#eg path.e[data-s="${CSS.escape(src)}"][data-t="CLAUDE.md"]`);
+      const r = p?.getBoundingClientRect(), e = cur.edges.find(x => x.s === src && x.t === 'CLAUDE.md');
+      return {key: cur.key, drawn: !!p && getComputedStyle(p).display !== 'none' && r.width + r.height > 0,
+        ev: e?.ev ?? [], agents: !!cur.byId['AGENTS.md'], root: cur.byId['CLAUDE.md']?.kind};
+    }, ASK_MATT);
+    assert(s.key === 'matt' && s.root === 'root' && !s.agents, `tab ${s.key}, CLAUDE.md is ${s.root}, AGENTS.md drawn apart: ${s.agents}`);
+    assert(s.drawn && s.ev.some(x => x.includes('AGENTS.md')), `arrow drawn ${s.drawn}, evidence ${JSON.stringify(s.ev)}`);
+    return s.ev.join(' | ');
+  });
+}
+
+export async function rootClaims({d, claim, assert, shot, fresh, openTab}){
+  await fresh();
+  await aliasClaim({d, claim, assert, openTab});
   await fresh();
   const L = (await d.data()).find(l => l.key === 'dydo');
   await claim('root [dydo]: AGENTS.md is a box of its own kind, drawn unlike any other box, with its own legend entry', async () => {

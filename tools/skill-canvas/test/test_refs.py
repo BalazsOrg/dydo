@@ -94,6 +94,21 @@ class RootContextFile(unittest.TestCase):
         self.assertEqual(["CLAUDE.md"], list(roots))
         self.assertIn("AGENTS.md is a symlink", roots["CLAUDE.md"]["fm"]["description"])
 
+    def test_a_reference_to_the_symlinked_root_context_file_reaches_its_target(self):
+        _, edges, unresolved = root_nodes({"CLAUDE.md": "Claude.\n", "skills/beta/SKILL.md": "---\nname: beta\n---\nSee AGENTS.md.\n"},
+                                          {"AGENTS.md": "CLAUDE.md"})
+        self.assertIn(("skills/beta/SKILL.md", "CLAUDE.md"), {(e["source"], e["target"]) for e in edges})
+        self.assertNotIn(("skills/beta/SKILL.md", "AGENTS.md"), unresolved)
+
+    def test_any_symlinked_alias_of_a_collected_file_resolves_to_its_target(self):
+        files = {"skills/beta/SKILL.md": "---\nname: beta\n---\nRead [it](../alpha/resources/alias.md) and "
+                                         "[that](../alpha/resources/again.md).\n"}
+        links = {"skills/alpha/resources/alias.md": "guide.md", "skills/alpha/resources/again.md": "alias.md",
+                 "skills/alpha/resources/loop.md": "loop.md", "skills/alpha/resources/out.md": "../../../README.md"}
+        _, edges, unresolved = root_nodes(files, links)
+        self.assertIn(("skills/beta/SKILL.md", "skills/alpha/resources/guide.md"), {(e["source"], e["target"]) for e in edges})
+        self.assertEqual([], [u for u in unresolved if u[0] == "skills/beta/SKILL.md"])
+
     def test_a_library_without_one_has_no_root_node(self):
         roots, _, _ = root_nodes({})
         self.assertEqual({}, roots)

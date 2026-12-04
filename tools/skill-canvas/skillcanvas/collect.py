@@ -38,7 +38,7 @@ def frontmatter(text):
 
 def _node(nid, path, skilldir, rel, kind, text, name):
     return dict(id=nid, path=str(path), skilldir=str(skilldir), rel=str(rel), kind=kind,
-                text=text, fm=frontmatter(text), name=name, skill=name)
+                text=text, fm=frontmatter(text), name=name, skill=name, aliases=[])
 
 
 def _owned(paths, skill_dirs):
@@ -54,16 +54,36 @@ def _owned(paths, skill_dirs):
 
 
 def _root_context(tree, nodes):
-    """The repository root's AGENTS.md and CLAUDE.md, one node each. A symlink from one to the other
-    is the same file, drawn once and described as such."""
+    """The repository root's AGENTS.md and CLAUDE.md, one node each when both are files."""
     for name in ROOT_CONTEXT:
         if name in tree.files:
             nodes[name] = _node(name, ROOT / name, ROOT, name, "root", tree.files[name], name)
             nodes[name]["fm"].setdefault("description", "Root context file at the repository root.")
-    for name, target in sorted(tree.links.items()):
-        target = posixpath.normpath(target)
-        if target in ROOT_CONTEXT and target in nodes:
-            nodes[target]["fm"]["description"] = f"Root context file; {name} is a symlink to it."
+
+
+def _target(tree, link):
+    """The file a symlink finally names, following links to links; None for a loop or an absolute target."""
+    seen = set()
+    while link in tree.links and link not in seen:
+        seen.add(link)
+        target = tree.links[link]
+        if posixpath.isabs(target):
+            return None
+        link = posixpath.normpath(posixpath.join(posixpath.dirname(link), target))
+    return None if link in seen else link
+
+
+def _aliases(tree, nodes):
+    """Each symlink to a collected file is the same file under another path: the node it names lists
+    the path as an alias, so a reference to either path reaches that one node."""
+    by_path = {n["path"]: n for n in nodes.values()}
+    for link in sorted(tree.links):
+        target = _target(tree, link)
+        node = target and by_path.get(str(ROOT / target))
+        if node:
+            node["aliases"].append(str(ROOT / link))
+            if node["kind"] == "root":
+                node["fm"]["description"] = f"Root context file; {link} is a symlink to it."
 
 
 def collect(lib, tree):
@@ -97,4 +117,5 @@ def collect(lib, tree):
             nodes[nid].update(name="agent: " + aname, skill=aname)
             skills.setdefault(aname, nid)
     _root_context(tree, nodes)
+    _aliases(tree, nodes)
     return base, nodes, skills
