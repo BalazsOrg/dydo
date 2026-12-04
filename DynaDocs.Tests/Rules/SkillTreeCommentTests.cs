@@ -53,6 +53,13 @@ public sealed class SkillTreeCommentTests
     [InlineData("SKILL.md", "One `tick\n\n<!-- a span ends with its paragraph -->`", 1)]
     [InlineData("SKILL.md", "An escaped \\`<!-- not code -->`", 1)]
     [InlineData("SKILL.md", "A lone ` <!-- unmatched tick -->", 1)]
+    [InlineData("SKILL.md", "<div>\n~~~\n<!-- maintenance note -->\n~~~\n</div>", 1)]
+    [InlineData("SKILL.md", "Stray ` tick\n<!-- note -->\nanother ` tick", 1)]
+    [InlineData("SKILL.md", "~~~\r<!-- example -->\r~~~\r<!-- after the fence -->\r", 1)]
+    [InlineData("SKILL.md", "> Quoted\n>\n> <!-- quoted note -->", 1)]
+    [InlineData("SKILL.md", "> ```\n> <!-- an example -->\n> ```", 0)]
+    [InlineData("SKILL.md", "- item\n\n  ```\n  <!-- an example in a list -->\n  ```", 0)]
+    [InlineData("SKILL.md", "    <!-- indented code -->", 0)]
     [InlineData("frame.html", "<pre>\n```\n</pre>\n<!-- a fence means nothing outside Markdown -->", 1)]
     [InlineData("frame.html", "<code>`<!-- nor a backtick -->`</code>", 1)]
     [InlineData("SKILL.md", "No comment here: <!- or -> or <-- -->.", 0)]
@@ -70,6 +77,16 @@ public sealed class SkillTreeCommentTests
         var found = SkillComments.Find(text, "skills/s/SKILL.md");
 
         Assert.Equal([(5, "wrapped"), (9, "last")], found.Select(c => (c.Line, c.Text)));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1910 a carriage-return file counted every comment on line 1, and backticks inside a comment blanked its body before the credit check")]
+    public void ACommentKeepsItsLineAndBody_WhateverTheLineEndsAndBackticks()
+    {
+        var found = SkillComments.Find("# Skill\r~~~\r<!-- example -->\r~~~\r<!-- `Adapted from upstream` -->\r", "skills/s/SKILL.md");
+
+        var comment = Assert.Single(found);
+        Assert.Equal((5, "`Adapted from upstream`", true), (comment.Line, comment.Text, comment.IsCredit));
     }
 
     [Fact]

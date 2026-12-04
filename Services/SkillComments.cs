@@ -2,13 +2,18 @@ namespace DynaDocs.Services;
 
 using System.Text;
 using System.Text.RegularExpressions;
+using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 /// <summary>
 /// The comments a skill file must not carry (DYD-1909): no HTML comment belongs in a skill, because it
 /// pollutes the file when an agent reads it for its purpose. A comment is an HTML comment, wrapped
 /// across lines or not; one opened and never closed runs to the end of the file. In a Markdown file a
-/// comment shown inside fenced code or an inline code span is an example, not a comment. A comment is
-/// known by its text: whitespace runs collapsed, its delimiters and the space beside them dropped.
+/// comment shown inside a code block (fenced or indented, at any depth) or an inline code span is an
+/// example, not a comment; Markdig, the parser dydo reads Markdown with, says where the code is. A
+/// comment is known by its text: whitespace runs collapsed, its delimiters and the space beside them
+/// dropped.
 ///
 /// A credit comment (DYD-1852) is one whose text names a license in parentheses (one of a closed list
 /// of SPDX ids: <c>(MIT)</c>, <c>(Apache-2.0)</c>, ...), opens with <c>Credit:</c> or <c>Credits:</c>,
@@ -26,10 +31,13 @@ internal static partial class SkillComments
     // A comment longer than this is cut where a notice shows it.
     private const int ShownLength = 160;
 
+    // Source spans for every block and inline, so code can be found in the text it came from.
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
+
     /// <summary>
     /// The comments in the text of the file at <paramref name="path"/>, in order. One pass: each
-    /// opener is closed by the first closer after it, and the line count carries on from the last
-    /// comment found.
+    /// opener outside code is closed by the first closer after it, and the line count carries on from
+    /// the last comment found. A line ends at a line feed, a carriage return, or both.
     /// </summary>
     public static List<Comment> Find(string text, string path)
     {
@@ -42,9 +50,9 @@ internal static partial class SkillComments
         {
             var close = visible.IndexOf("-->", at + 4, StringComparison.Ordinal);
             var end = close < 0 ? visible.Length : close;
-            line += visible.AsSpan(counted, at - counted).Count('\n');
+            line += LineBreaks(text.AsSpan(counted, at - counted));
             counted = at;
-            var inner = WhitespaceRegex().Replace(visible[(at + 4)..end], " ").Trim();
+            var inner = WhitespaceRegex().Replace(text[(at + 4)..end], " ").Trim();
             found.Add(new Comment(line, inner, CreditRegex().IsMatch(inner)));
             at = close < 0 ? -1 : visible.IndexOf("<!--", close + 3, StringComparison.Ordinal);
         }
@@ -64,115 +72,41 @@ internal static partial class SkillComments
         || path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The Markdown text with its fenced code blocks and inline code spans blanked: every character
-    /// in them but a line feed becomes a space, so offsets and line numbers stay as they were. A fence
-    /// is three or more backticks or tildes, indented at most three spaces; it closes at a line of the
-    /// same character, at least as long, or runs to the end of the file. An inline code span opens at
-    /// a run of backticks not escaped by a backslash, and closes at the next run of the same length in
-    /// the same paragraph.
+    /// The Markdown text with every code block and inline code span blanked, as Markdig parses it:
+    /// each character in them but a line end becomes a space, so offsets and line numbers stay as they
+    /// were. Raw HTML stays as written, so a comment in an HTML block, a block quote or a list is
+    /// still seen, and a fence written inside an HTML block is no fence.
     /// </summary>
     private static string CodeBlanked(string text)
     {
         var chars = text.ToCharArray();
-        var paragraph = -1;
-        var fence = '\0';
-        var fenceLength = 0;
-        for (var start = 0; start < text.Length;)
+        foreach (var code in Markdown.Parse(text, Pipeline).Descendants().Where(node => node is CodeBlock or CodeInline))
         {
-            var lineEnd = text.IndexOf('\n', start);
-            var next = lineEnd < 0 ? text.Length : lineEnd + 1;
-            var line = text.AsSpan(start, next - start).TrimEnd("\r\n");
-            if (fence != '\0')
-            {
-                if (Fence(line, closing: true) is { } closer && closer.Char == fence && closer.Length >= fenceLength)
-                    fence = '\0';
-                Blank(chars, start, next);
-            }
-            else if (Fence(line, closing: false) is { } opener)
-            {
-                BlankSpans(chars, paragraph, start);
-                paragraph = -1;
-                (fence, fenceLength) = opener;
-                Blank(chars, start, next);
-            }
-            else if (line.IsWhiteSpace())
-            {
-                BlankSpans(chars, paragraph, start);
-                paragraph = -1;
-            }
-            else if (paragraph < 0)
-                paragraph = start;
-            start = next;
+            Blank(chars, code.Span.Start, code.Span.End);
+            // A block's span can stop short of a last line with no line end; its lines are exact.
+            if (code is CodeBlock block)
+                foreach (var line in block.Lines.Lines.Take(block.Lines.Count))
+                    Blank(chars, line.Slice.Start, line.Slice.End);
         }
-        BlankSpans(chars, paragraph, text.Length);
         return new string(chars);
     }
 
-    // The fence a line opens or closes: its character and length; null when it is no fence. An
-    // opening backtick fence's info string holds no backtick; a closing fence has nothing after it.
-    private static (char Char, int Length)? Fence(ReadOnlySpan<char> line, bool closing)
-    {
-        var indent = line.Length - line.TrimStart(' ').Length;
-        if (indent > 3 || indent == line.Length || line[indent] is not ('`' or '~'))
-            return null;
-        var mark = line[indent];
-        var rest = line[indent..];
-        var length = rest.Length - rest.TrimStart(mark).Length;
-        var after = rest[length..];
-        if (length < 3 || (closing ? !after.IsWhiteSpace() : mark == '`' && after.Contains('`')))
-            return null;
-        return (mark, length);
-    }
-
-    // Blanks each inline code span in chars[from..to), a paragraph; nothing when from is negative.
-    // Each run of backticks is visited once: a closer is found by its length, from the runs left.
-    private static void BlankSpans(char[] chars, int from, int to)
-    {
-        if (from < 0)
-            return;
-        var runs = new List<(int At, int Length, bool Escaped)>();
-        for (var i = from; i < to;)
-        {
-            if (chars[i] != '`') { i++; continue; }
-            var length = 1;
-            while (i + length < to && chars[i + length] == '`')
-                length++;
-            runs.Add((i, length, Escaped(chars, from, i)));
-            i += length;
-        }
-        var byLength = runs.Select((run, index) => (run, index))
-            .GroupBy(r => r.run.Length)
-            .ToDictionary(g => g.Key, g => new Queue<int>(g.Select(r => r.index)));
-        var done = -1;
-        for (var k = 0; k < runs.Count; k++)
-        {
-            if (k <= done || runs[k].Escaped)
-                continue;
-            var later = byLength[runs[k].Length];
-            while (later.Count > 0 && later.Peek() <= k)
-                later.Dequeue();
-            if (later.Count == 0)
-                continue;
-            var closer = later.Dequeue();
-            Blank(chars, runs[k].At, runs[closer].At + runs[closer].Length);
-            done = closer;
-        }
-    }
-
-    // Whether the character at i follows an odd run of backslashes inside chars[from..].
-    private static bool Escaped(char[] chars, int from, int i)
-    {
-        var slashes = 0;
-        while (i - slashes - 1 >= from && chars[i - slashes - 1] == '\\')
-            slashes++;
-        return slashes % 2 == 1;
-    }
-
+    // Blanks chars[from..to], both ends inclusive and clamped to the text, keeping line ends.
     private static void Blank(char[] chars, int from, int to)
     {
-        for (var i = from; i < to; i++)
-            if (chars[i] != '\n')
+        for (var i = Math.Max(from, 0); i <= Math.Min(to, chars.Length - 1); i++)
+            if (chars[i] is not ('\n' or '\r'))
                 chars[i] = ' ';
+    }
+
+    // The line breaks in a run of text: a line feed, a carriage return, or the two together.
+    private static int LineBreaks(ReadOnlySpan<char> text)
+    {
+        var breaks = 0;
+        for (var i = 0; i < text.Length; i++)
+            if (text[i] == '\n' || (text[i] == '\r' && (i + 1 == text.Length || text[i + 1] != '\n')))
+                breaks++;
+        return breaks;
     }
 
     /// <summary>

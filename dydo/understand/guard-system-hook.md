@@ -53,8 +53,9 @@ every link on the path, so a write through `.claude/skills/<name>` counts where 
 the file from disk if the file lies under `skills/` in the project of the nearest `dydo.json`. It
 then finds the file's HTML comments with `Services/SkillComments.cs`, the matcher the
 repository test `SkillTreeCommentTests` uses, so there is one definition of a comment and of a
-credit. In a Markdown file, a comment shown inside fenced code or an inline code span is an example
-and is not counted. Nothing about
+credit. In a Markdown file, a comment shown inside a code block or an inline code span, as Markdig
+parses the file, is an example and is not counted; one in an HTML block or a block quote is.
+Nothing about
 the write is predicted. A comment not yet shown for that file comes back to the agent as
 `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"<text>"}}` on stdout,
 once. A marker in `dydo/_system/.local/`, keyed by the path and the comment text, records that it
