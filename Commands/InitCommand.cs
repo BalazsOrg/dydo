@@ -597,8 +597,8 @@ public static class InitCommand
     // Grep, PowerShell, plan mode) are left out because Codex never emits them.
     private const string CodexGuardMatcher = "Bash|apply_patch|Edit|Write|Agent|" + CodexShellTools;
 
-    // The PostToolUse entry runs the same guard after a file write lands, for the skill-credit
-    // nudge (DYD-1885): Claude's file-writing tools, and Codex's apply_patch under its three names.
+    // The PostToolUse entry runs the same guard after a file write lands, for the skill-comment
+    // nudge (DYD-1885, DYD-1909): Claude's file-writing tools, and Codex's apply_patch under its three names.
     private const string PostWriteMatcher = "Write|Edit|MultiEdit";
     private const string CodexPostWriteMatcher = "apply_patch|Edit|Write";
 

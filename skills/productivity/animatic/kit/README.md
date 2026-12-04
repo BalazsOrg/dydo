@@ -84,8 +84,19 @@ SHARED    .caption          a strip along the bottom (a label, never the line)
 1. Copy `house.css` into the frames folder once, and each example you start from beside it. Pages link `./house.css` relative to themselves.
 2. Keep `class="frame"` as the outermost element. It pins the page to 1920x1080 and CUTS whatever does not fit, so overflow shows in the PNG instead of hiding. `build` warns on every cut box, and on a page that lights more than one thing.
 3. Fill it with real content (STYLE.md, "The frames").
-4. **One line of code or output is one element on one source line.** `.l`, `.cmd` and `.out` keep their whitespace, so a line break inside one is a line break in the frame.
+4. **One line of code or output is one element on one source line.** `.l`, `.cmd`, `.out` and a session's lines keep their whitespace, so a line break inside one is a line break in the frame. Keep a formatter off the page.
 5. **Highlighting is hand-written**: wrap each token in a `t-` span. Nothing runs at capture time.
+
+## The examples
+
+Each page keeps its `<link>` to `house.css`; everything below it is yours to rewrite.
+
+- `editor.html` shows the awkward case, not the tidy one: a tree with git status, tabs, a diff, a squiggle, an inline error and a status bar. Delete whatever your moment does not need.
+- `terminal.html` shows a run that fails, because a failure is the frame a moment is usually about. End the last line with `<span class="caret">` when the moment is "and now we wait".
+- `claude-code.html` is the terminal frame with `cc`. Show only the last screenful: cut the history from the top rather than shrinking the type.
+- `browser.html` keeps the chrome dark and the page light on purpose: a docs site is the one thing on a developer's screen that is not dark. For a moment about a dark app, drop `.page` and build the app from the window parts.
+- `title-card.html` says one thing: an opening frame, a section break, or the one sentence a moment is about. A card that needs a second supporting line is probably two moments.
+- `diagram.html` lights one box (`.node.lit`) and pulls back the context the viewer should not look at yet (`.node.muted`). `.diagram` is only a flex row: stack it, nest it, or drop an SVG in.
 
 ## Sizes
 

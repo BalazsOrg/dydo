@@ -2,6 +2,8 @@
 
 The statechart is the digital twin of the process the role skills describe. It is written by hand, every skill file is checked against it, and it shows who sees what (`dydo/core.md`, "The statechart"). This folder is that twin for one captain and its ticket. No build step writes anything here.
 
+The `ticket-captain` skill (`skills/roles/officers/ticket-captain/SKILL.md`) is written by hand too. Every line of it is checked against this folder (`chart.mmd`, `positions.md`) and the truth documents its writing brief names.
+
 The twin has two levels, as Balazs set them at the DYD-1440 walkthrough: "One thing is the observability of the state chart and that should be simple. [...] But there is also the comprehensive version, which should indeed include all the states and all the logic. So it actually serves as a model, a digital twin, so that we can check if a behavior or the process is faulty by design."
 
 - **The model**, `CaptainBase.tla` and `Captain.tla`, is the comprehensive level. A skill line is checked against it.

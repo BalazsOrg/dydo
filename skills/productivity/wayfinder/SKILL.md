@@ -52,11 +52,11 @@ Open tickets are found through Linear queries.
 
 ## Not yet specified
 
-<!-- see "Fog of war": in-scope fog you can't create a ticket for yet; graduates as the frontier advances -->
+<in-scope fog you cannot ticket yet ("Fog of war"); it graduates as the frontier advances>
 
 ## Out of scope
 
-<!-- see "Out of scope": work ruled beyond the destination; closed, never graduates -->
+<work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
 At delivery scale, the parent Task is the local map; the Project's map holder should already have

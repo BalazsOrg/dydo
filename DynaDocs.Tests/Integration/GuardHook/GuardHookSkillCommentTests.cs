@@ -4,12 +4,13 @@ using System.Text.Json;
 using DynaDocs.Commands;
 
 /// <summary>
-/// The skill-credit nudge (DYD-1885): the PostToolUse hook reads a landed file under skills/ from disk
-/// and tells the agent once, through additionalContext, to move each credit comment to
-/// third-party-notices/. It never denies (dydo/understand/guard-system-hook.md).
+/// The skill-comment nudge (DYD-1885, DYD-1909): the PostToolUse hook reads a landed file under skills/
+/// from disk and tells the agent once, through additionalContext, of each comment in it: a credit goes to
+/// third-party-notices/, and any other comment does not belong in a skill file. It never denies
+/// (dydo/understand/guard-system-hook.md).
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
+public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
 {
     private const string Credit = "<!-- Adapted from someone/skills grill at 0123456 (MIT). -->";
 
@@ -68,9 +69,29 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.DoesNotContain(Credit, context);
     }
 
+    [Fact]
+    [Trait("Job", "contract: DYD-1909 a comment that is no credit is shown too, saying comments don't belong in skill files and where its note goes; a credit beside it keeps its own notice")]
+    public async Task AnyLandedComment_IsShown_ACreditWithItsOwnNotice()
+    {
+        await InitProjectAsync("none");
+        const string note = "<!-- dydo's doctrine here is DR 067. -->";
+        WriteFile("skills/tdd/SKILL.md", $"# TDD\n{note}\n{Credit}\n");
+        var path = Path.Combine(TestDir, "skills", "tdd", "SKILL.md");
+
+        var context = Context(await AfterWriteAsync(PostWrite("Write", path)));
+
+        Assert.NotNull(context);
+        var (credits, comments) = (context.IndexOf("credit comment", StringComparison.Ordinal), context.IndexOf("Comments don't belong in skill files", StringComparison.Ordinal));
+        Assert.True(credits >= 0 && comments > credits, context);
+        Assert.Contains("Decision Record", context[comments..]);
+        Assert.Contains($"skills/tdd/SKILL.md:3: {Credit}", context[..comments]);
+        Assert.Contains($"skills/tdd/SKILL.md:2: {note}", context[comments..]);
+    }
+
     [Theory]
-    [Trait("Job", "contract: DYD-1885 no nudge on an ordinary write: a skill without a credit, a credit outside skills/, a file over 8 MiB, a deleted file")]
-    [InlineData("skills/grill/SKILL.md", "# Grill\n\n<!-- Updated timeout from 5 to 10 seconds. -->\n")]
+    [Trait("Job", "contract: DYD-1885/DYD-1909 no nudge on an ordinary write: a skill without a comment, a comment shown as a Markdown example, a credit outside skills/, a file over 8 MiB, a deleted file")]
+    [InlineData("skills/grill/SKILL.md", "# Grill\n\nPlain prose.\n")]
+    [InlineData("skills/grill/SKILL.md", "# Grill\n\n```html\n" + Credit + "\n```\n\nWrite `<!-- x -->` to hide a line.\n")]
     [InlineData("docs/notes.md", "# Notes\n\n" + Credit + "\n")]
     [InlineData("other/skills/grill/SKILL.md", "# Grill\n\n" + Credit + "\n")]
     [InlineData("skills/grill/BIG.md", null)]
@@ -80,7 +101,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         await InitProjectAsync("none");
         var path = Path.Combine(TestDir, relative);
         if (text == null)
-            WriteFile(relative, Credit + "\n" + new string('x', (int)GuardCommand.SkillCreditMaxFileBytes));
+            WriteFile(relative, Credit + "\n" + new string('x', (int)GuardCommand.SkillCommentMaxFileBytes));
         else if (text.Length > 0)
             WriteFile(relative, text);
 
