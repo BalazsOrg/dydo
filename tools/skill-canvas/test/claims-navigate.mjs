@@ -27,7 +27,7 @@ async function follow(d, selector, before = async () => {}){
     await d.click(at);
     const sel = await d.ev('selected');
     if(sel !== at.id){ bad.push(`the click on ${at.id} selected ${sel}`); continue; }
-    bad.push(...await selectionClear(d));
+    bad.push(...await selectionClear(d, READABLE));
     const k = await selectedScale(d);
     if(k < READABLE - 1e-6) bad.push(`${at.id} is drawn at scale ${k.toFixed(2)}`);
   }

@@ -9,8 +9,10 @@ const MARGIN = 16;
 
 // Page-side, by __seen and rectangle intersection: what breaks the invariant for the selected box, or
 // [] when it holds or nothing is selected. The free rectangle is found here on its own: the largest
-// one over every pair of canvas and panel edges across and down that meets no seen panel.
-export const selectionClear = d => d.fn((panels, margin) => {
+// one over every pair of canvas and panel edges across and down that meets no seen panel. With
+// wholeAt, as after a link to a file, a box that would fit the free rectangle whole at that scale
+// must show whole.
+export const selectionClear = (d, wholeAt = 0) => d.fn((panels, margin, wholeAt) => {
   const id = selected;
   if(!id) return [];
   const box = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"]`);
@@ -32,14 +34,15 @@ export const selectionClear = d => d.fn((panels, margin) => {
   const r = box.getBoundingClientRect();
   const at = b => `${Math.round(b.left)}–${Math.round(b.right)} × ${Math.round(b.top)}–${Math.round(b.bottom)}`;
   const verdicts = largest.map(F => {
-    const must = {left: r.left, top: r.top, right: r.left + Math.min(r.width, F.w - 2 * margin), bottom: r.top + Math.min(r.height, F.h - 2 * margin)};
+    const whole = wholeAt && box.offsetWidth * wholeAt <= F.w - 2 * margin && box.offsetHeight * wholeAt <= F.h - 2 * margin;
+    const must = whole ? r : {left: r.left, top: r.top, right: r.left + Math.min(r.width, F.w - 2 * margin), bottom: r.top + Math.min(r.height, F.h - 2 * margin)};
     const bad = [];
     if(must.left < c.left - .5 || must.top < c.top - .5 || must.right > c.right + .5 || must.bottom > c.bottom + .5) bad.push(`it leaves the canvas ${at(c)}`);
     for(const [s, p] of open) if(meets(p, must)) bad.push(`${s} at ${at(p)} covers it`);
     return bad.length ? `${id.split('/').slice(-2).join('/')} at ${at(r)} (must show ${at(must)}): ${bad.join(', ')}` : '';
   });
   return verdicts.includes('') ? [] : verdicts.length ? verdicts.slice(0, 1) : [`no canvas is free to show ${id}`];
-}, PANELS, MARGIN);
+}, PANELS, MARGIN, wholeAt);
 
 // Page-side: the scale the selected box is drawn at.
 export const selectedScale = d => d.ev(`(() => { const b = document.querySelector('#world .n[data-id="' + CSS.escape(selected) + '"]');

@@ -110,15 +110,17 @@ function freeArea(){
 // panels: inside the free canvas. A box that is already there stays put. One wholly out of it is
 // centred in it; one partly out moves only as far as it must, MARGIN clear of the edge. Along a side
 // where the box is longer than the free canvas less its margins, its top left corner shows, and with
-// it the header and the start of the prose. With readable, as for a link to a file, a box drawn
-// smaller than READABLE is first zoomed to it about its centre.
+// it the header and the start of the prose. With readable, as for a link to a file, the box is first
+// zoomed about its centre: in to READABLE when drawn smaller, and out, no further than READABLE, as far
+// as it takes to fit whole.
 function keepSelectionVisible(readable = false){
   const n = selected && cur.byId[selected];
   if(!n) return;
   const A = freeArea();
-  if(readable && view.k < READABLE){
-    const cx = view.x + (n.x + n.w / 2) * view.k, cy = view.y + (n.y + n.h / 2) * view.k;
-    view = {k: READABLE, x: cx - (n.x + n.w / 2) * READABLE, y: cy - (n.y + n.h / 2) * READABLE};
+  if(readable){
+    const whole = Math.min((A.w - 2 * MARGIN) / n.w, (A.h - 2 * MARGIN) / n.h);
+    const k = Math.max(READABLE, Math.min(view.k, whole)), cx = view.x + (n.x + n.w / 2) * view.k, cy = view.y + (n.y + n.h / 2) * view.k;
+    view = {k, x: cx - (n.x + n.w / 2) * k, y: cy - (n.y + n.h / 2) * k};
   }
   const x = view.x + n.x * view.k, y = view.y + n.y * view.k, w = n.w * view.k, h = n.h * view.k;
   const away = x + w <= A.x || x >= A.x + A.w || y + h <= A.y || y >= A.y + A.h;
