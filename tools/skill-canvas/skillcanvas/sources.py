@@ -274,6 +274,19 @@ def pinned(lib, cache, fetch=fetch):
             raise SystemExit(f"{lib.repo}: fetched {lib.sha} but cannot read its tree: {_why(e)}") from e
 
 
+def _link_target(root, link):
+    """A working-tree symlink's target, written relative to the link's folder. An absolute target is
+    resolved as the system resolves it; one that lands inside root is rewritten relative, and one that
+    lands outside stays absolute, which no reader follows."""
+    target = os.readlink(link)
+    if not os.path.isabs(target):
+        return target
+    real, base = os.path.realpath(target), os.path.realpath(root)
+    if os.path.commonpath([real, base]) != base:
+        return target
+    return Path(os.path.relpath(real, os.path.realpath(link.parent))).as_posix()
+
+
 def working_tree(root, lib):
     """lib's files as they are in the working tree at root. A symlink under the library's folders is
     recorded by its target, never followed; root context files are read as _root_context says."""
@@ -282,14 +295,14 @@ def working_tree(root, lib):
     for p in found:
         rel = p.relative_to(root).as_posix()
         if p.is_symlink() and lib.wants(rel):
-            tree.links[rel] = os.readlink(p)
+            tree.links[rel] = _link_target(root, p)
         elif p.is_file() and lib.wants(rel):
             tree.files[rel] = p.read_text(encoding="utf-8", errors="replace")
 
     def entry(path):
         p = root / path
         if p.is_symlink():
-            return "link", os.readlink(p)
+            return "link", _link_target(root, p)
         return ("file", None) if p.is_file() else ("dir", None) if p.is_dir() else None
     _root_context(lib, entry, lambda path: (root / path).read_text(encoding="utf-8", errors="replace"), tree)
     return tree

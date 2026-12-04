@@ -212,9 +212,13 @@ class WorkingTree(unittest.TestCase):
             (root / rel).write_text(text)
         os.symlink("CLAUDE.md", root / "AGENTS.md")
         os.symlink("resources/r.md", root / "skills/a/alias.md")
+        os.symlink(root / "skills/a/resources/r.md", root / "skills/a/absolute.md")
+        os.symlink("/nowhere/r.md", root / "skills/a/away.md")
         tree = sources.working_tree(root, Library("fx", "fx", "fx", "0" * 40))
         self.assertEqual(PINNED, tree.files)
-        self.assertEqual({"AGENTS.md": "CLAUDE.md", "skills/a/alias.md": "resources/r.md"}, tree.links)
+        # An absolute target inside the repository is recorded relative to the link; one outside, as written.
+        self.assertEqual({"AGENTS.md": "CLAUDE.md", "skills/a/alias.md": "resources/r.md",
+                          "skills/a/absolute.md": "resources/r.md", "skills/a/away.md": "/nowhere/r.md"}, tree.links)
 
 
 CONTEXT = "Context, kept in docs.\n"
@@ -236,7 +240,7 @@ class RootContextLinks:
             (src / rel).write_text(text)
         (tmp / "outside.md").write_text("Outside the repository.\n")
         for rel, target in links.items():
-            os.symlink(target.format(outside=tmp / "outside.md"), src / rel)
+            os.symlink(target.format(outside=tmp / "outside.md", repo=src), src / rel)
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             tree = self.read(src)
@@ -281,6 +285,21 @@ class WorkingTreeRootContext(RootContextLinks, unittest.TestCase):
     def read(self, src):
         return sources.working_tree(src, Library("fx", "fx", "fx", "0" * 40))
 
+    def test_an_absolute_link_that_lands_in_the_repository_is_followed_there(self):
+        cases = {"to a file": "{repo}/docs/context.md", "through ..": "{repo}/deep/../docs/context.md",
+                 "through a linked folder": "{repo}/up/../../docs/context.md"}
+        for why, target in cases.items():
+            with self.subTest(why):
+                self.assertEqual(({"AGENTS.md": CONTEXT}, {}, ""), self.roots({"up": "deep/inner", "AGENTS.md": target}))
+        with self.subTest("to the other root context file"):
+            self.assertEqual(({"CLAUDE.md": "Claude.\n"}, {"AGENTS.md": "CLAUDE.md"}, ""),
+                             self.roots({"AGENTS.md": "{repo}/CLAUDE.md"}, {"CLAUDE.md": "Claude.\n"}))
+
+    def test_an_absolute_link_that_leaves_the_repository_is_skipped_with_a_warning(self):
+        files, kept, err = self.roots({"AGENTS.md": "{repo}/../outside.md"})
+        self.assertEqual(({}, {}), (files, kept))
+        self.assertIn("AGENTS.md is skipped", err)
+
 
 class CommitRootContext(RootContextLinks, unittest.TestCase):
     def read(self, src):
@@ -288,6 +307,12 @@ class CommitRootContext(RootContextLinks, unittest.TestCase):
         git("add", "-A", cwd=src)
         git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "pin", cwd=src)
         return sources.read_commit(src / ".git", Library("fx", "fx", "fx", git("rev-parse", "HEAD", cwd=src)))
+
+    def test_an_absolute_link_is_skipped_even_into_the_repository_it_was_committed_from(self):
+        # git stores the target verbatim: a pinned commit read anywhere else names no file of its own.
+        files, kept, err = self.roots({"AGENTS.md": "{repo}/docs/context.md"})
+        self.assertEqual(({}, {}), (files, kept))
+        self.assertIn("AGENTS.md is skipped", err)
 
 
 if __name__ == "__main__":
