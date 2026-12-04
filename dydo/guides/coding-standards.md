@@ -267,7 +267,7 @@ Each class, interface, or enum lives in its own file. Filename matches type name
 ✗ Models.cs contains multiple classes
 ```
 
-C# enforces this through StyleCop SA1402 as a build error; partial parts of one type and `file`-local types are allowed.
+For C#, the build enforces one top-level type per file as an error, through StyleCop SA1402 and Roslynator RCS1060 (SA1402 alone misses `partial class A` beside `class A<T>`). Partial parts of one type and `file`-local types are allowed. Top-level statements are an error too (IDE0211), because SA1402 skips a file that holds them; an entry point is an explicit `Program.Main`. The build does not check that the filename matches the type name.
 
 **Exception:** Frontend props interfaces may be co-located with their component.
 
