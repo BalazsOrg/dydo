@@ -2,7 +2,10 @@
 // and the whole header a toggle, by click, by a click with a hand's jitter, and by keyboard.
 import {shift} from './claims-drag.mjs';
 
+// Whether the box holds an element matching selector at all, and whether a reader sees it (__seen):
+// absence is claimed by the first, presence by the second.
 const boxHas = (d, id, selector) => d.fn((id, s) => !!document.querySelector(`.n[data-id="${CSS.escape(id)}"] ${s}`), id, selector);
+const boxShows = (d, id, selector) => d.fn((id, s) => __seen(document.querySelector(`.n[data-id="${CSS.escape(id)}"] ${s}`)), id, selector);
 
 export async function headerClaims({d, claim, assert, fresh}){
   await fresh();
@@ -34,7 +37,7 @@ export async function headerClaims({d, claim, assert, fresh}){
     const s = await d.fn(id => {
       const n = document.querySelector(`.n[data-id="${CSS.escape(id)}"]`), hd = n.querySelector('.hd');
       const m = new DOMMatrix(getComputedStyle(n.querySelector('.cv')).transform);
-      return {prose: !!n.querySelector('pre.prose'), aria: hd.getAttribute('aria-expanded'), a: m.a, b: m.b};
+      return {prose: __seen(n.querySelector('pre.prose')), aria:hd.getAttribute('aria-expanded'), a: m.a, b: m.b};
     }, t.id);
     assert(s.prose && s.aria === 'true', 'the box did not expand');
     assert(Math.abs(s.a) < 1e-6 && Math.abs(s.b - 1) < 1e-6, `chevron not turned 90deg (matrix a=${s.a} b=${s.b})`);
@@ -49,7 +52,7 @@ export async function headerClaims({d, claim, assert, fresh}){
       return {x: r.left + r.width / 2, y: r.top + r.height / 2};
     }, ex.id);
     await d.click(cv);
-    assert(await boxHas(d, ex.id, 'pre.prose'), 'a click on the chevron did not expand the box');
+    assert(await boxShows(d, ex.id, 'pre.prose'), 'a click on the chevron did not expand the box');
     await d.click(cv);
   });
   await claim('header: a click whose pointer jitters a few pixels still toggles the box', async () => {
@@ -58,13 +61,14 @@ export async function headerClaims({d, claim, assert, fresh}){
     await d.press(t.x, t.y);
     await d.moveHeld(t, shift(t, 2, 1), 2);
     await d.release(t.x + 2, t.y + 1);
-    assert(await boxHas(d, t.id, 'pre.prose'), 'a click with 2px of jitter did not expand the box');
+    assert(await boxShows(d, t.id, 'pre.prose'), 'a click with 2px of jitter did not expand the box');
     await d.click(await d.visible(current + '.ex .hd .t'));
   });
   await claim('header: Enter and Space on a focused header toggle it, and the header keeps focus', async () => {
     const t = await box();
     await d.fn(id => document.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd`).focus(), t.id);
-    const state = () => d.fn(id => ({ex: !!document.querySelector(`.n[data-id="${CSS.escape(id)}"] pre.prose`),
+    // Expanded means prose a reader sees; prose that is there but hidden reads as neither.
+    const state = () => d.fn(id => ({ex: (p => p ? __seen(p) || 'hidden' : false)(document.querySelector(`.n[data-id="${CSS.escape(id)}"] pre.prose`)),
       focus: document.activeElement === document.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd`)}), t.id);
     const seen = [];
     for(const k of ['Enter', 'Enter', ' ', ' ']){ await d.key(k); seen.push(await state()); }
@@ -75,7 +79,7 @@ export async function headerClaims({d, claim, assert, fresh}){
     const t = await d.visible(await d.centreBox() + ' .d');
     assert(t, 'no description on screen');
     await d.click(t);
-    const s = await d.fn(id => ({side: document.querySelector('#side').classList.contains('open'),
+    const s = await d.fn(id => ({side: __seen(document.querySelector('#side')),
       sel: document.querySelector(`.n[data-id="${CSS.escape(id)}"]`).classList.contains('sel'),
       prose: !!document.querySelector(`.n[data-id="${CSS.escape(id)}"] pre`)}), t.id);
     await d.ev(`select(null)`);

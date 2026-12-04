@@ -7,9 +7,12 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
 // What the panel shows: tiles, histogram bars, and the files each list names, with their numbers.
+// Only what a reader sees (__seen) is read: a hidden tile, list entry, link or text reads as absent.
 const shown = d => d.fn(() => {
+  const seenText = el => el && __seen(el) ? el.textContent : '';
+  const all = (root, s) => root ? [...root.querySelectorAll(s)].filter(__seen) : [];
   const at = k => document.querySelector(`#stats [data-stat="${k}"]`);
-  const tiles = Object.fromEntries([...document.querySelectorAll('#stats .tile')].map(t => [t.dataset.stat, t.querySelector('b').textContent]));
+  const tiles = Object.fromEntries(all(document, '#stats .tile').map(t => [t.dataset.stat, seenText(t.querySelector('b'))]));
   // A histogram as drawn: each column's visible axis label and count label, and the on-screen height
   // of its bar. Tooltips are never read; text or a bar the reader cannot see, by __seen, reads as absent.
   const bars = k => [...at(k).querySelectorAll('svg.hist > g')].map(g => {
@@ -17,13 +20,12 @@ const shown = d => d.fn(() => {
     const bar = g.querySelector('.bar');
     return {label: axis ?? '', shown: count ?? '', height: bar && __seen(bar) ? bar.getBoundingClientRect().height : 0};
   });
-  const items = k => [...at(k).querySelectorAll('li')].map(li => ({id: li.querySelector('a[data-go]').dataset.go,
-    num: li.querySelector('.num')?.textContent}));
+  const items = k => all(at(k), 'li').map(li => ({id: all(li, 'a[data-go]')[0]?.dataset.go, num: seenText(li.querySelector('.num'))}));
   return {tiles, hist: Object.fromEntries(['links-dist', 'in-hist', 'out-hist', 'depth'].map(k => [k, bars(k)])),
-    deepest: [...at('depth').querySelectorAll('.lead a[data-go]')].map(a => a.dataset.go),
-    unreachable: items('unreachable').map(x => x.id), unreachableText: at('unreachable').querySelector('.lead').textContent,
-    cycles: [...at('cycles').querySelectorAll('li[data-cycle]')].map(li => [...li.querySelectorAll('a[data-go]')].map(a => a.dataset.go)),
-    cycleText: at('cycles').textContent, largest: items('largest'), top: items('top-pagerank')};
+    deepest: all(at('depth'), '.lead a[data-go]').map(a => a.dataset.go),
+    unreachable: items('unreachable').map(x => x.id), unreachableText: seenText(at('unreachable').querySelector('.lead')),
+    cycles: all(at('cycles'), 'li[data-cycle]').map(li => all(li, 'a[data-go]').map(a => a.dataset.go)),
+    cycleText: seenText(at('cycles')), largest: items('largest'), top: items('top-pagerank')};
 });
 
 // Whether a drawn histogram shows exactly the given values: its bins, read from their visible count
@@ -96,7 +98,7 @@ export async function statsClaims({d, claim, assert, openTab, setToggle}){
         `top #${i + 1} is ${x.id} at ${x.num}; its rank is ${o.rank.get(x.id).toFixed(4)}, #${i + 1}'s is ${o.rank.get(byRank[i]).toFixed(4)}`));
     });
     await claim(`PageRank [${L.key}]: every box carries its own file's rank`, async () => {
-      const drawn = await d.ev(`[...document.querySelectorAll('#world .n')].map(n => [n.dataset.id, +n.dataset.rank])`);
+      const drawn = await d.ev(`[...document.querySelectorAll('#world .n')].filter(__seen).map(n => [n.dataset.id, +n.dataset.rank])`);
       const wrong = drawn.filter(([id, r]) => !near(r, o.rank.get(id)));
       assert(drawn.length === o.ids.length && !wrong.length, `${wrong.length} of ${drawn.length} boxes carry another rank, e.g. ${wrong[0]}`);
     });

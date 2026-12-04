@@ -31,6 +31,8 @@ export function driver(page){
     await release(releaseAt.x, releaseAt.y);
   }
   async function click(p){ await hover(p.x, p.y); await press(p.x, p.y); await release(p.x, p.y); }
+  // A wheel turn at x, y with Ctrl held (modifier 2), which zooms the canvas even over scrolling prose.
+  const zoomWheel = (x, y, deltaY) => page.send('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers: 2});
   async function dblclick(p){
     await hover(p.x, p.y);
     for(const clickCount of [1, 2]){
@@ -39,10 +41,12 @@ export function driver(page){
     }
   }
 
-  const KEYS = {Enter: {code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'}, ' ': {code: 'Space', windowsVirtualKeyCode: 32, text: ' '}};
-  async function key(k){
-    await page.send('Input.dispatchKeyEvent', {type: 'keyDown', key: k, ...KEYS[k]});
-    await page.send('Input.dispatchKeyEvent', {type: 'keyUp', key: k, code: KEYS[k].code, windowsVirtualKeyCode: KEYS[k].windowsVirtualKeyCode});
+  const KEYS = {Enter: {code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'}, ' ': {code: 'Space', windowsVirtualKeyCode: 32, text: ' '},
+    Tab: {code: 'Tab', windowsVirtualKeyCode: 9}, f: {code: 'KeyF', windowsVirtualKeyCode: 70, text: 'f'}};
+  // modifiers as CDP counts them: 8 holds Shift.
+  async function key(k, modifiers = 0){
+    await page.send('Input.dispatchKeyEvent', {type: 'keyDown', key: k, modifiers, ...KEYS[k]});
+    await page.send('Input.dispatchKeyEvent', {type: 'keyUp', key: k, modifiers, code: KEYS[k].code, windowsVirtualKeyCode: KEYS[k].windowsVirtualKeyCode});
   }
 
   // Page-side probes. They run in the page, so they may only use what a page defines.
@@ -77,22 +81,30 @@ export function driver(page){
     return null;
   }, selector, within || null);
 
+  // Draws box id with its middle at the canvas's, at scale k (default: as it is), by setting the
+  // view directly: where a claim needs a box to start, not something the page does.
+  const show = (id, k = null) => fn((id, k) => {
+    const n = cur.byId[id], c = document.querySelector('#vp').getBoundingClientRect();
+    if(k) view.k = k;
+    view.x = c.width / 2 - (n.x + n.w / 2) * view.k;
+    view.y = c.height / 2 - (n.y + n.h / 2) * view.k;
+    applyView();
+  }, id, k);
+
   // Brings the most referenced collapsed box with a description to the middle of the screen at 1:1
   // and returns a selector for it.
-  const centreBox = () => fn(() => {
-    const ids = [...document.querySelectorAll('#world .n:not(.ex)')].filter(n => n.querySelector('.d')).map(n => n.dataset.id);
-    const L = LIBS.find(l => l.nodes.some(n => n.id === ids[0]));
-    const id = ids.map(i => L.byId[i]).sort((a, b) => b.inc.length - a.inc.length)[0].id;
-    view.k = 1;
-    centerOn(id);
-    return `.n[data-id="${CSS.escape(id)}"]`;
-  });
+  async function centreBox(){
+    const id = await fn(() => [...document.querySelectorAll('#world .n:not(.ex)')].filter(n => n.querySelector('.d'))
+      .map(n => cur.byId[n.dataset.id]).sort((a, b) => b.inc.length - a.inc.length)[0].id);
+    await show(id, 1);
+    return `.n[data-id="${id.replace(/["\\]/g, '\\$&')}"]`;
+  }
 
   async function screenshot(path){
     const {data} = await page.send('Page.captureScreenshot', {format: 'png'});
     writeFileSync(path, Buffer.from(data, 'base64'));
   }
 
-  return {ev, fn, press, release, hover, moveHeld, drag, click, dblclick, key, transform, selection, dragState, data,
-    emptyPoint, visible, centreBox, screenshot, errors};
+  return {ev, fn, press, release, hover, moveHeld, drag, click, zoomWheel, dblclick, key, transform, selection, dragState, data,
+    emptyPoint, visible, show, centreBox, screenshot, errors};
 }

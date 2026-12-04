@@ -73,19 +73,22 @@ export async function rootArrowsClaim({d, claim, assert, shot}, key, {atLeastOne
     assert(!missing.length, `no arrow to ${missing}, which its text references`);
     assert(!uncited.length, `arrows to ${uncited} cite no text of AGENTS.md`);
     assert(!atLeastOne || got.length, 'AGENTS.md draws no arrow');
+    await d.show(ROOT);
     const at = await d.fn(id => {
-      centerOn(id);
       const r = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .d`).getBoundingClientRect();
       return {x: r.left + 30, y: r.top + r.height / 2};
     }, ROOT);
     await d.click(at);
-    const ui = await d.ev(`({sel: selected, out: [...document.querySelectorAll('#eg path.e.out')].map(p => p.dataset.t).sort(),
-      listed: [...document.querySelectorAll('#srefs a[data-go]')].slice(0, ${got.length}).map(a => a.dataset.go).sort()})`);
+    // Only what a reader sees counts: a lit arrow that is painted, a listed link that is shown.
+    const ui = await d.fn(n => ({sel: selected, out: [...document.querySelectorAll('#eg path.e.out')].filter(__seen).map(p => p.dataset.t).sort(),
+      listed: [...document.querySelectorAll('#srefs a[data-go]')].filter(__seen).slice(0, n).map(a => a.dataset.go).sort(),
+      drawn: [...document.querySelectorAll('#eg path.e[data-s="AGENTS.md"]')].filter(__seen).length}), got.length);
     assert(ui.sel === ROOT, `the click selected ${ui.sel}`);
     assert(JSON.stringify(ui.out) === JSON.stringify(got) && JSON.stringify(ui.listed) === JSON.stringify(got),
-      `lit arrows to ${ui.out}, side panel lists ${ui.listed}, expected ${got}`);
+      `lit arrows painted to ${ui.out}, side panel shows ${ui.listed}, expected ${got}`);
+    assert(ui.drawn === got.length, `${ui.drawn} of AGENTS.md's ${got.length} arrows are painted`);
     if(screenshot){
-      await d.ev(`(() => { view.k = .8; centerOn(${JSON.stringify(ROOT)}); })()`);
+      await d.show(ROOT, .8);
       await shot(screenshot);
     }
     await d.ev(`select(null)`);

@@ -56,33 +56,48 @@ try {
     await page.send('Page.navigate', {url: `${pathToFileURL(path).href}?load=${++loads}${hash}`});
     await loaded;
   }
+  // A newly loaded page on a tab.
+  const open = key => load(pagePath, `#${key}`);
   // A newly loaded page on the dydo tab, read at 1:1 around its most referenced file.
   async function fresh(){
-    await load(pagePath, '#dydo');
-    await d.ev(`(() => { const n = [...cur.nodes].sort((a, b) => b.inc.length - a.inc.length)[0]; view.k = 1; centerOn(n.id); })()`);
+    await open('dydo');
+    await d.show(await d.ev(`[...cur.nodes].sort((a, b) => b.inc.length - a.inc.length)[0].id`), 1);
   }
   const centre = selector => d.fn(s => {
     const el = document.querySelector(s), r = el.getBoundingClientRect();
     return {x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, seen: __seen(el)};
   }, selector);
-  const openTab = async key => d.click(await centre(`.tab[data-k="${key}"]`));
+  // Clicks an element with real input at its centre, which must show it (__seen) on top.
+  async function press(selector){
+    const p = await d.fn(s => {
+      const el = document.querySelector(s), r = el?.getBoundingClientRect();
+      if(!__seen(el)) return null;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+      return hit && el.contains(hit) ? {x, y} : null;
+    }, selector);
+    assert(p, `${selector} is not seen on top, so it cannot be pressed`);
+    await d.click(p);
+    return true;
+  }
+  const openTab = key => press(`.tab[data-k="${key}"]`);
   // Presses a toggle until it shows the wanted state.
   async function setToggle(selector, on){
-    if(await d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector) !== String(on)) await d.click(await centre(selector));
+    if(await d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector) !== String(on)) await press(selector);
   }
   const shot = name => { const p = join(shotDir, name); console.log(`screenshot ${p}`); return d.screenshot(p); };
-  const ctx = {d, claim, assert, shot, fresh, centre, openTab, setToggle, resize};
-  await dragClaims(ctx);
-  await selectionClaims(ctx);
-  await headerClaims(ctx);
-  await rootClaims(ctx);
-  for(const key of await d.ev(`LIBS.map(l => l.key)`)) await layoutClaim(ctx, key);
-  await fresh();
-  await toggleClaims(ctx);
-  await statsClaims(ctx);
-  await rankClaims(ctx);
-  await navigationClaims(ctx);
-  await fixtureClaims({...ctx, load: () => load(fixturePath)});
+  const ctx = {d, claim, assert, shot, open, fresh, centre, press, openTab, setToggle, resize};
+  // A group whose own setup fails, outside any claim, fails as a claim of its own; the rest still run.
+  const group = (name, f) => f().catch(async e => { await resize(); await claim(`${name} could run`, () => { throw e; }); });
+  await group('drag claims', () => dragClaims(ctx));
+  await group('selection claims', () => selectionClaims(ctx));
+  await group('header claims', () => headerClaims(ctx));
+  await group('root claims', () => rootClaims(ctx));
+  for(const key of await d.ev(`LIBS.map(l => l.key)`)) await group(`layout [${key}]`, () => layoutClaim(ctx, key));
+  await group('toggle claims', async () => { await fresh(); await toggleClaims(ctx); });
+  await group('stats claims', async () => { await fresh(); await statsClaims(ctx); });
+  await group('PageRank claims', async () => { await fresh(); await rankClaims(ctx); });
+  await group('navigation claims', () => navigationClaims(ctx));
+  await group('fixture claims', () => fixtureClaims({...ctx, load: () => load(fixturePath)}));
   await claim('the pages throw no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
 } finally {
   close();

@@ -3,22 +3,31 @@
 const shown = (d, selector) => d.fn(s => __seen(document.querySelector(s)), selector);
 const pressed = (d, selector) => d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector);
 
-// Every box as drawn: rank, size, whether expanded, and the first pair of boxes that overlap.
+// Every box as drawn: rank, size, whether expanded, the first pair of boxes that overlap, and the
+// boxes no reader sees (__seen) wherever the view puts them.
 export const boxes = d => d.fn(() => {
-  const bs = [...document.querySelectorAll('#world .n')].map(n => ({id: n.dataset.id, rank: +n.dataset.rank,
+  const all = [...document.querySelectorAll('#world .n')], unseen = all.filter(n => !__seen(n)).map(n => n.dataset.id);
+  const bs = all.map(n => ({id: n.dataset.id, rank: +n.dataset.rank,
     x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight, ex: n.classList.contains('ex')}));
   let overlap = null;
   for(let i = 0; i < bs.length && !overlap; i++) for(let j = i + 1; j < bs.length; j++){
     const a = bs[i], b = bs[j];
     if(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h){ overlap = [a.id, b.id]; break; }
   }
-  return {bs, overlap};
+  return {bs, overlap, unseen};
 });
 
-// Within each kind of box, collapsed or expanded, a higher rank never draws narrower or shorter,
-// and the sizes are not all one; nothing overlaps.
-function rankSized({bs, overlap}, assert, when){
+// Every box is seen and none overlaps another.
+export function drawn({overlap, unseen}, assert, when){
+  assert(!unseen.length, `${when}: ${unseen.length} boxes are not seen, e.g. ${unseen[0]}`);
   assert(!overlap, `${when}: boxes overlap: ${overlap}`);
+}
+
+// Within each kind of box, collapsed or expanded, a higher rank never draws narrower or shorter,
+// and the sizes are not all one; every box is seen and none overlaps.
+function rankSized(b, assert, when){
+  drawn(b, assert, when);
+  const {bs} = b;
   const spans = [];
   for(const ex of [false, true]){
     const c = bs.filter(b => b.ex === ex).sort((a, b) => a.rank - b.rank);
@@ -56,7 +65,7 @@ export async function toggleClaims({d, claim, assert, shot, centre}){
   });
 }
 
-export async function rankClaims({d, claim, assert, shot, centre, openTab, setToggle}){
+export async function rankClaims({d, claim, assert, shot, press, openTab, setToggle}){
   await claim('PageRank: ranks sum to 1 in every library', async () => {
     const sums = await d.ev(`LIBS.map(L => L.nodes.reduce((a, n) => a + n.rank, 0))`);
     assert(sums.every(s => Math.abs(s - 1) < 1e-9), `sums ${sums}`);
@@ -73,34 +82,33 @@ export async function rankClaims({d, claim, assert, shot, centre, openTab, setTo
   for(const key of await d.ev(`LIBS.map(l => l.key)`)){
     await claim(`PageRank sizing [${key}]: boxes grow with rank, collapsed, some expanded and all expanded, and never overlap`, async () => {
       await openTab(key);
-      const before = await boxes(d);
-      assert(!before.overlap, `boxes overlap before sizing: ${before.overlap}`);
+      drawn(await boxes(d), assert, 'before sizing');
       await setToggle('#tRank', true);
       const collapsed = rankSized(await boxes(d), assert, 'sizing on');
       if(key === 'dydo'){
-        await d.ev(`(() => { view.k = .5; centerOn([...cur.nodes].sort((a, b) => b.rank - a.rank)[0].id); })()`);
+        await d.show(await d.ev(`[...cur.nodes].sort((a, b) => b.rank - a.rank)[0].id`), .5);
         await shot('pagerank-on.png');
       }
       // The three highest and three lowest ranked files, expanded from their headers.
       const ids = await d.ev(`(() => { const r = [...cur.nodes].sort((a, b) => b.rank - a.rank); return [...r.slice(0, 3), ...r.slice(-3)].map(n => n.id); })()`);
       for(const id of ids){
-        await d.click(await d.fn(id => {
-          centerOn(id);
-          const r = document.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd .t`).getBoundingClientRect();
-          return {x: r.left + r.width / 2, y: r.top + r.height / 2};
-        }, id));
+        await d.show(id, .5);
+        const t = await d.visible(`.n[data-id="${id}"] .hd .t`);
+        assert(t, `${id}'s header is not seen on top`);
+        await d.click(t);
       }
       const some = await boxes(d);
       assert(some.bs.filter(b => b.ex).length === ids.length, `expanded ${some.bs.filter(b => b.ex).length} of ${ids.length} boxes`);
       rankSized(some, assert, 'six boxes expanded');
-      await d.click(await centre('#expandAll'));
+      await press('#expandAll');
       const all = await boxes(d);
       assert(all.bs.every(b => b.ex), 'Expand all left boxes collapsed');
       const expanded = rankSized(all, assert, 'all expanded');
-      await d.click(await centre('#expandAll'));
+      await press('#expandAll');
       await setToggle('#tRank', false);
       const off = await boxes(d);
-      assert(!off.overlap && new Set(off.bs.map(b => `${b.w}x${b.h}`)).size === 1, 'turning sizing off did not restore uniform boxes');
+      drawn(off, assert, 'sizing off');
+      assert(new Set(off.bs.map(b => `${b.w}x${b.h}`)).size === 1, 'turning sizing off did not restore uniform boxes');
       return `${collapsed}; ${expanded}`;
     });
   }
