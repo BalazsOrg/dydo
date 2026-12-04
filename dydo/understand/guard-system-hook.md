@@ -60,8 +60,11 @@ was shown. The text says to move the credit to `third-party-notices/`.
 The lane never blocks: every outcome is exit 0, and a fault (an unreadable file, a link loop) is
 only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. The whole check,
 reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
-Past it, the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds
-the agent. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
+It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. Past the deadline,
+the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds the agent.
+The credits found before the deadline are still shown. A marker is written only for a credit the
+hook shows, so an abandoned check spends none. Program.cs starts the flagged hook on the guard
+command alone, outside the full command tree, so it also runs from a deleted working directory. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
 socket or device) is not read. A file over 8 MiB is not read (`GuardCommand.SkillCreditMaxFileBytes`, DYD-1882), and a file the matcher
 decodes as no text is skipped. CI's repository test still catches every credit in a shipped skill file. A
 project that ran an older `dydo init` gets the PostToolUse entry by re-running `dydo init <host> --join`.
