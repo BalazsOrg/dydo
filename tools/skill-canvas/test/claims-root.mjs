@@ -28,8 +28,8 @@ async function aliasClaim({d, claim, assert, openTab}){
     await openTab('matt');
     const s = await d.fn(src => {
       const p = document.querySelector(`#eg path.e[data-s="${CSS.escape(src)}"][data-t="CLAUDE.md"]`);
-      const r = p?.getBoundingClientRect(), e = cur.edges.find(x => x.s === src && x.t === 'CLAUDE.md');
-      return {key: cur.key, drawn: !!p && getComputedStyle(p).display !== 'none' && r.width + r.height > 0,
+      const e = cur.edges.find(x => x.s === src && x.t === 'CLAUDE.md');
+      return {key: cur.key, drawn: __seen(p),
         ev: e?.ev ?? [], agents: !!cur.byId['AGENTS.md'], root: cur.byId['CLAUDE.md']?.kind};
     }, ASK_MATT);
     assert(s.key === 'matt' && s.root === 'root' && !s.agents, `tab ${s.key}, CLAUDE.md is ${s.root}, AGENTS.md drawn apart: ${s.agents}`);
@@ -48,8 +48,9 @@ export async function rootClaims({d, claim, assert, shot, fresh, openTab}){
       const box = document.querySelector(`#world .n.root[data-id="${CSS.escape(id)}"]`);
       const look = el => { const c = getComputedStyle(el); return `${c.backgroundColor} ${c.borderTopStyle} ${c.borderTopColor}`; };
       const others = [...document.querySelectorAll('#world .n:not(.root)')].map(look);
-      return {box: !!box, tag: box?.querySelector('.tag.root')?.textContent, root: box && look(box), like: others.filter(o => o === look(box)).length,
-        legend: document.querySelector('#lg-root')?.textContent, legendShown: !!document.querySelector('#lg-root')?.offsetParent};
+      const tag = box?.querySelector('.tag.root');
+      return {box: __seen(box), tag: __seen(tag) && tag.textContent, root: box && look(box), like: others.filter(o => o === look(box)).length,
+        legend: document.querySelector('#lg-root')?.textContent, legendShown: __seen(document.querySelector('#lg-root'))};
     }, ROOT);
     assert(s.box && s.tag === 'root context', `no root box for ${ROOT} (tag ${s.tag})`);
     assert(!s.like, `the root box looks like ${s.like} other boxes: ${s.root}`);

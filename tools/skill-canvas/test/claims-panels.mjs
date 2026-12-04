@@ -1,6 +1,6 @@
 // Criteria 5 and 7: the three toggles, and PageRank sizing of collapsed and expanded boxes alike.
 
-const shown = (d, selector) => d.fn(s => getComputedStyle(document.querySelector(s)).display !== 'none', selector);
+const shown = (d, selector) => d.fn(s => __seen(document.querySelector(s)), selector);
 const pressed = (d, selector) => d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector);
 
 // Every box as drawn: rank, size, whether expanded, and the first pair of boxes that overlap.
@@ -34,7 +34,7 @@ function rankSized({bs, overlap}, assert, when){
 export async function toggleClaims({d, claim, assert, shot, centre}){
   await claim('toggles: legend, statistics and PageRank sizing sit in the top left', async () => {
     const at = await Promise.all(['#tLegend', '#tStats', '#tRank'].map(s => centre(s)));
-    assert(at.every(p => p.left < 420 && p.top < 110), `toggles at ${JSON.stringify(at.map(p => [p.left, p.top]))}`);
+    assert(at.every(p => p.seen && p.left < 420 && p.top < 110), `toggles at ${JSON.stringify(at.map(p => [p.left, p.top, p.seen]))}`);
   });
   await claim('toggles: the legend collapses and comes back', async () => {
     const t = await centre('#tLegend');

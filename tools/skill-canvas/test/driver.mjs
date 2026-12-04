@@ -64,11 +64,12 @@ export function driver(page){
     return null;
   });
 
-  // Centre of the first element matching selector that is actually on top where it is drawn.
+  // Centre of the first element matching selector that a reader can see (__seen) and that is
+  // actually on top where it is drawn.
   const visible = (selector, within) => fn((selector, within) => {
     for(const el of document.querySelectorAll(selector)){
       const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + Math.min(r.height / 2, 12);
-      if(within && !el.closest(within)) continue;
+      if((within && !el.closest(within)) || !__seen(el)) continue;
       if(x < 0 || x > innerWidth || y < 50 || y > innerHeight) continue;
       const hit = document.elementFromPoint(x, y);
       if(hit && el.contains(hit)) return {x, y, id: el.closest('.n')?.dataset.id, left: r.left, top: r.top, w: r.width, h: r.height};

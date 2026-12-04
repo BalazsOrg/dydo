@@ -20,7 +20,7 @@ export async function headerClaims({d, claim, assert, fresh}){
       const r = s => n.querySelector(s).getBoundingClientRect();
       const b = n.getBoundingClientRect(), cv = r('.cv'), title = r('.t'), tags = r('.tg'), desc = n.querySelector('.d');
       const descTop = desc ? desc.getBoundingClientRect().top + parseFloat(getComputedStyle(desc).paddingTop) * k : null;
-      return {svg: !!n.querySelector('.cv svg path'), left: (cv.left - b.left) / k, top: (cv.top - b.top) / k,
+      return {svg: __seen(n.querySelector('.cv svg path')), left: (cv.left - b.left) / k, top: (cv.top - b.top) / k,
         gap: (title.left - cv.right) / k, below: desc ? (descTop - tags.bottom) / k : null};
     }, t.id);
     assert(m.svg, 'the chevron is not an SVG path');

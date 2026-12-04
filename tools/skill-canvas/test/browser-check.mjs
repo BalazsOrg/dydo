@@ -17,6 +17,7 @@ import {statsClaims} from './claims-stats.mjs';
 import {fixtureClaims} from './claims-fixture.mjs';
 import {rootClaims} from './claims-root.mjs';
 import {layoutClaim} from './claims-layout.mjs';
+import {installSeen} from './visible.mjs';
 
 const [pagePath, fixturePath, shotDir] = process.argv.slice(2).map(p => resolve(p));
 mkdirSync(shotDir, {recursive: true});
@@ -41,6 +42,7 @@ try {
   const d = driver(page);
   await page.send('Page.enable');
   await page.send('Runtime.enable');
+  await installSeen(page);
   await page.send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceScaleFactor: 1, mobile: false});
   await page.send('Emulation.setEmulatedMedia', {features: [
     {name: 'prefers-reduced-motion', value: 'reduce'}, {name: 'prefers-color-scheme', value: 'light'}]});
@@ -57,8 +59,8 @@ try {
     await d.ev(`(() => { const n = [...cur.nodes].sort((a, b) => b.inc.length - a.inc.length)[0]; view.k = 1; centerOn(n.id); })()`);
   }
   const centre = selector => d.fn(s => {
-    const r = document.querySelector(s).getBoundingClientRect();
-    return {x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top};
+    const el = document.querySelector(s), r = el.getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, seen: __seen(el)};
   }, selector);
   const openTab = async key => d.click(await centre(`.tab[data-k="${key}"]`));
   // Presses a toggle until it shows the wanted state.

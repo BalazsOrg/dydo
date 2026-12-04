@@ -11,13 +11,11 @@ const shown = d => d.fn(() => {
   const at = k => document.querySelector(`#stats [data-stat="${k}"]`);
   const tiles = Object.fromEntries([...document.querySelectorAll('#stats .tile')].map(t => [t.dataset.stat, t.querySelector('b').textContent]));
   // A histogram as drawn: each column's visible axis label and count label, and the on-screen height
-  // of its bar. Tooltips are never read; text or a bar the reader cannot see reads as absent.
-  const seen = el => { const c = getComputedStyle(el), r = el.getBoundingClientRect();
-    return c.display !== 'none' && c.visibility === 'visible' && +c.opacity > 0 && c.fill !== 'none' && r.width > 0 && r.height > 0; };
+  // of its bar. Tooltips are never read; text or a bar the reader cannot see, by __seen, reads as absent.
   const bars = k => [...at(k).querySelectorAll('svg.hist > g')].map(g => {
-    const [count, axis] = [...g.querySelectorAll('text')].map(t => seen(t) ? t.textContent.trim() : '');
+    const [count, axis] = [...g.querySelectorAll('text')].map(t => __seen(t) ? t.textContent.trim() : '');
     const bar = g.querySelector('.bar');
-    return {label: axis ?? '', shown: count ?? '', height: bar && seen(bar) ? bar.getBoundingClientRect().height : 0};
+    return {label: axis ?? '', shown: count ?? '', height: bar && __seen(bar) ? bar.getBoundingClientRect().height : 0};
   });
   const items = k => [...at(k).querySelectorAll('li')].map(li => ({id: li.querySelector('a[data-go]').dataset.go,
     num: li.querySelector('.num')?.textContent}));
