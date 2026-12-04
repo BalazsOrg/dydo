@@ -1,6 +1,6 @@
 // Criterion 6: every measure in the statistics panel, each compared with the oracle's own count
 // from the embedded data, plus the per-box PageRank the sizing draws from.
-import {oracle, binsMatch} from './oracle.mjs';
+import {oracle, binsMatch, binRange} from './oracle.mjs';
 
 const fmt = x => Math.round(x).toLocaleString('en-US');
 const near = (a, b) => Math.abs(a - b) < 1e-9;
@@ -10,9 +10,14 @@ const sameSet = (a, b) => a.length === b.length && [...a].sort().join('\n') === 
 const shown = d => d.fn(() => {
   const at = k => document.querySelector(`#stats [data-stat="${k}"]`);
   const tiles = Object.fromEntries([...document.querySelectorAll('#stats .tile')].map(t => [t.dataset.stat, t.querySelector('b').textContent]));
-  const bars = k => [...at(k).querySelectorAll('svg title')].map(t => {
-    const m = t.textContent.match(/^(\d+) files? with (\S+) /);
-    return {count: +m[1], label: m[2]};
+  // A histogram as drawn: each column's visible axis label and count label, and the on-screen height
+  // of its bar. Tooltips are never read; text or a bar the reader cannot see reads as absent.
+  const seen = el => { const c = getComputedStyle(el), r = el.getBoundingClientRect();
+    return c.display !== 'none' && c.visibility === 'visible' && +c.opacity > 0 && c.fill !== 'none' && r.width > 0 && r.height > 0; };
+  const bars = k => [...at(k).querySelectorAll('svg.hist > g')].map(g => {
+    const [count, axis] = [...g.querySelectorAll('text')].map(t => seen(t) ? t.textContent.trim() : '');
+    const bar = g.querySelector('.bar');
+    return {label: axis ?? '', shown: count ?? '', height: bar && seen(bar) ? bar.getBoundingClientRect().height : 0};
   });
   const items = k => [...at(k).querySelectorAll('li')].map(li => ({id: li.querySelector('a[data-go]').dataset.go,
     num: li.querySelector('.num')?.textContent}));
@@ -22,6 +27,22 @@ const shown = d => d.fn(() => {
     cycles: [...at('cycles').querySelectorAll('li[data-cycle]')].map(li => [...li.querySelectorAll('a[data-go]')].map(a => a.dataset.go)),
     cycleText: at('cycles').textContent, largest: items('largest'), top: items('top-pagerank')};
 });
+
+// Whether a drawn histogram shows exactly the given values: its bins, read from their visible count
+// labels, count every value once; a bar stands over each non-empty bin and only there; and bar
+// heights are in proportion to the recomputed counts. The tallest bar spans the 72-unit plot, and a
+// bar shorter than 2 units is drawn at 2 so it stays visible.
+function drawnMatch(columns, values){
+  if(!columns.length) return 'no columns drawn';
+  const want = columns.map(c => { const [lo, hi] = binRange(c.label); return values.filter(v => v >= lo && v <= hi).length; });
+  const counted = binsMatch(columns.map(c => ({label: c.label, count: c.shown === '' ? 0 : +c.shown})), values);
+  if(counted) return `count labels: ${counted}`;
+  if(columns.some((c, i) => c.shown !== (want[i] ? String(want[i]) : ''))) return 'a count label is not a plain count';
+  const max = Math.max(...want), tall = Math.max(...columns.map(c => c.height));
+  if(columns.filter(c => c.height).length !== want.filter(Boolean).length) return `${columns.filter(c => c.height).length} bars for ${want.filter(Boolean).length} non-empty bins`;
+  const off = columns.map((c, i) => [c, want[i], tall * want[i] / max]).filter(([c, w, h]) => w && Math.abs(c.height - Math.max(h, 2 * tall / 72)) > 0.75);
+  return off.length ? `bar heights ${off.map(([c, w]) => `${c.label}:${c.height.toFixed(1)}px for ${w}`).join(' ')} not in proportion (tallest ${tall.toFixed(1)}px for ${max})` : '';
+}
 
 export async function statsClaims({d, claim, assert, openTab, setToggle}){
   const libs = await d.data();
@@ -47,8 +68,9 @@ export async function statsClaims({d, claim, assert, openTab, setToggle}){
     await claim(`stats [${L.key}]: the in-, out-, links-per-file and depth histograms count every file right`, async () => {
       const deg = {'in-hist': o.ids.map(o.inDeg), 'out-hist': o.ids.map(o.outDeg), 'links-dist': o.ids.map(i => o.inDeg(i) + o.outDeg(i)),
         depth: [...o.depth.values()]};
-      const bad = Object.entries(deg).map(([k, v]) => [k, binsMatch(s.hist[k], v)]).filter(([, m]) => m);
+      const bad = Object.entries(deg).map(([k, v]) => [k, drawnMatch(s.hist[k], v)]).filter(([, m]) => m);
       assert(!bad.length, bad.map(([k, m]) => `${k}: ${m}`).join('; '));
+      return Object.entries(s.hist).map(([k, h]) => `${k} ${h.filter(b => b.height).length} bars`).join(', ');
     });
     await claim(`stats [${L.key}]: depth, unreachable files and cycles match the reference graph`, async () => {
       const max = Math.max(0, ...o.depth.values());
