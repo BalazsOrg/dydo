@@ -1,17 +1,22 @@
-// The skill canvas's acceptance check: the built page in headless Chrome, driven by real mouse
-// input, asserting drag release, text selection, the box header, the three toggles, the
-// statistics panel and PageRank sizing. Prints PASS/FAIL per claim, exits 1 on any failure.
+// The skill canvas's acceptance check: the built page in headless Chrome, driven by real mouse and
+// keyboard input, asserting drag release, text selection, the box header, the three toggles, the
+// statistics panel against an independent count, and PageRank sizing; then the fixture page's edge
+// cases. Prints PASS/FAIL per claim, exits 1 on any failure.
 //
-//   node browser-check.mjs <page.html> <screenshot dir>
+//   node browser-check.mjs <page.html> <fixture.html> <screenshot dir>
 import {mkdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {launch} from './cdp.mjs';
 import {driver} from './driver.mjs';
-import {dragClaims, selectionClaims, headerClaims} from './claims-input.mjs';
+import {dragClaims} from './claims-drag.mjs';
+import {selectionClaims} from './claims-select.mjs';
+import {headerClaims} from './claims-header.mjs';
 import {toggleClaims, rankClaims} from './claims-panels.mjs';
+import {statsClaims} from './claims-stats.mjs';
+import {fixtureClaims} from './claims-fixture.mjs';
 
-const [pagePath, shotDir] = process.argv.slice(2).map(p => resolve(p));
+const [pagePath, fixturePath, shotDir] = process.argv.slice(2).map(p => resolve(p));
 mkdirSync(shotDir, {recursive: true});
 const W = 1600, H = 1000;
 const results = [];
@@ -37,25 +42,38 @@ try {
   await page.send('Emulation.setDeviceMetricsOverride', {width: W, height: H, deviceScaleFactor: 1, mobile: false});
   await page.send('Emulation.setEmulatedMedia', {features: [
     {name: 'prefers-reduced-motion', value: 'reduce'}, {name: 'prefers-color-scheme', value: 'light'}]});
-  // A newly loaded page on the dydo tab, read at 1:1 around its most referenced file.
   let loads = 0;
-  async function fresh(){
+  async function load(path, hash = ''){
     const loaded = page.once('Page.loadEventFired');
     // A new query string makes each load a real navigation, never a same-document hash change.
-    await page.send('Page.navigate', {url: `${pathToFileURL(pagePath).href}?load=${++loads}#dydo`});
+    await page.send('Page.navigate', {url: `${pathToFileURL(path).href}?load=${++loads}${hash}`});
     await loaded;
-    await d.ev(`(() => { const L = LIBS.find(l => l.key === 'dydo'); const n = [...L.nodes].sort((a, b) => b.inc.length - a.inc.length)[0];
-      view.k = 1; centerOn(n.id); })()`);
+  }
+  // A newly loaded page on the dydo tab, read at 1:1 around its most referenced file.
+  async function fresh(){
+    await load(pagePath, '#dydo');
+    await d.ev(`(() => { const n = [...cur.nodes].sort((a, b) => b.inc.length - a.inc.length)[0]; view.k = 1; centerOn(n.id); })()`);
+  }
+  const centre = selector => d.fn(s => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top};
+  }, selector);
+  const openTab = async key => d.click(await centre(`.tab[data-k="${key}"]`));
+  // Presses a toggle until it shows the wanted state.
+  async function setToggle(selector, on){
+    if(await d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector) !== String(on)) await d.click(await centre(selector));
   }
   const shot = name => { const p = join(shotDir, name); console.log(`screenshot ${p}`); return d.screenshot(p); };
-  const ctx = {d, claim, assert, shot, fresh};
+  const ctx = {d, claim, assert, shot, fresh, centre, openTab, setToggle};
   await dragClaims(ctx);
   await selectionClaims(ctx);
   await headerClaims(ctx);
   await fresh();
   await toggleClaims(ctx);
+  await statsClaims(ctx);
   await rankClaims(ctx);
-  await claim('the page throws no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
+  await fixtureClaims({...ctx, load: () => load(fixturePath)});
+  await claim('the pages throw no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
 } finally {
   close();
 }

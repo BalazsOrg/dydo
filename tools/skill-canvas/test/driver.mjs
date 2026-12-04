@@ -39,10 +39,20 @@ export function driver(page){
     }
   }
 
+  const KEYS = {Enter: {code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'}, ' ': {code: 'Space', windowsVirtualKeyCode: 32, text: ' '}};
+  async function key(k){
+    await page.send('Input.dispatchKeyEvent', {type: 'keyDown', key: k, ...KEYS[k]});
+    await page.send('Input.dispatchKeyEvent', {type: 'keyUp', key: k, code: KEYS[k].code, windowsVirtualKeyCode: KEYS[k].windowsVirtualKeyCode});
+  }
+
   // Page-side probes. They run in the page, so they may only use what a page defines.
   const transform = () => ev(`document.querySelector('#world').style.transform`);
   const selection = () => ev(`getSelection().toString()`);
-  const panning = () => ev(`document.querySelector('#vp').classList.contains('drag')`);
+  // The pan's state as the page holds it: the grabbing cursor, a live gesture, the pointer capture.
+  const dragState = () => ev(`(() => { const vp = document.querySelector('#vp');
+    return {drag: vp.classList.contains('drag'), gesture: gesture !== null, capture: vp.hasPointerCapture(1)}; })()`);
+  // The library data exactly as embedded in the page, before any of the page's code touched it.
+  const data = () => ev(`JSON.parse(document.getElementById('data').textContent)`);
 
   // A point of bare canvas: the topmost element there is the canvas itself, not a box or a panel.
   const emptyPoint = () => fn(() => {
@@ -82,5 +92,6 @@ export function driver(page){
     writeFileSync(path, Buffer.from(data, 'base64'));
   }
 
-  return {ev, fn, press, release, hover, moveHeld, drag, click, dblclick, transform, selection, panning, emptyPoint, visible, centreBox, screenshot, errors};
+  return {ev, fn, press, release, hover, moveHeld, drag, click, dblclick, key, transform, selection, dragState, data,
+    emptyPoint, visible, centreBox, screenshot, errors};
 }

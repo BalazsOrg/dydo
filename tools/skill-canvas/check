@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Check the skill canvas: reference detection on fixture libraries, then the built page in
-# headless Chrome with real mouse input. Screenshots land in out/shots/. Exits 1 on any failure.
+# Check the skill canvas: the generator's unit tests, then the built page and a page built from
+# fixture libraries in headless Chrome with real input. Screenshots land in out/shots/. Exits 1 on
+# any failure.
 #
 #   tools/skill-canvas/check [page.html]    # defaults to out/index.html; run build first
 #
@@ -11,5 +12,6 @@ page=${1:-$here/out/index.html}
 [ -f "$page" ] || { echo "no page at $page; run $here/build first" >&2; exit 2; }
 status=0
 python3 -I -B -m unittest discover -s "$here/test" -p 'test_*.py' -v || status=1
-node "$here/test/browser-check.mjs" "$page" "$here/out/shots" || status=1
+python3 -I -B "$here/test/fixture_page.py" "$here/out/fixture.html" || status=1
+node "$here/test/browser-check.mjs" "$page" "$here/out/fixture.html" "$here/out/shots" || status=1
 exit $status
