@@ -55,7 +55,7 @@ Do this before the first agent session: the scaffolded `AGENTS.md` sends a sessi
 that thinks with the user to the `co-thinker` skill, and every role is a skill. The skills do not
 come with the npm or .NET package, and `dydo init` does not write them.
 
-1. Copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` from the
+1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the
    [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root. A skill is one
    plain `skills/<category>/<name>/` folder: the roles under `roles/officers/`,
    every other skill under `engineering/` or `productivity/`. The notices carry the MIT licences of

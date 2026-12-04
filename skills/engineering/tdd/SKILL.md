@@ -3,7 +3,6 @@ name: tdd
 description: Which tests to write, which earn a place in the suite, and how to prove them. Use when a change needs tests, a bug needs a failing reproduction, a test is up for the suite, or a review reads tests.
 ---
 
-<!-- Adapted from mattpocock/skills tdd at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
 <!-- dydo's doctrine here is DR 067 (What Tests Are For) with its two accepted amendments, in the dydo repository. -->
 
 # Tests

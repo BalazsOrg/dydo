@@ -3,8 +3,6 @@ name: wayfinder
 description: Fog in a Project map or inside one ticket. Chart the visible route as Wayfinding Tickets and resolve them one at a time until the destination is reached.
 ---
 
-<!-- Adapted from mattpocock/skills wayfinder at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Wayfinder
 
 The destination is known, but the route is wrapped in **fog**. Wayfinding finds that route; it does

@@ -23,7 +23,7 @@ public static class ConfigFactory
     /// </summary>
     public static readonly NudgeConfig DocsOutsideDydoNudge = new()
     {
-        Pattern = @"^(?!(?:README|CLAUDE|AGENTS|CHANGELOG|THIRD-PARTY-NOTICES)\.md$)(?!(?:dydo|skills|\.claude|\.agents|\.codex|\.github)/).*\.md$",
+        Pattern = @"^(?!(?:README|CLAUDE|AGENTS|CHANGELOG)\.md$)(?!(?:dydo|skills|third-party-notices|\.claude|\.agents|\.codex|\.github)/).*\.md$",
         Message = "Docs usually live under `dydo/`. If this is a pointer README, or it belongs here, carry on.",
         Severity = "notice",
         Match = "new-file"

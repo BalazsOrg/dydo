@@ -3,8 +3,6 @@ name: catch-up
 description: "Catch the user up on the work you hold: each deliverable's purpose, progress, current work and next steps, and what needs him. Load only when the user asks."
 ---
 
-<!-- Adapted from cursor/plugins pstack/ketchup at dbf49813a39c1a5389c5e28cb8e4c1c2379e2454 (MIT). -->
-
 # Catch-up
 
 Give Balazs a **catch-up**: an account of the work you hold that he can understand and act on without opening a link or remembering earlier conversations.

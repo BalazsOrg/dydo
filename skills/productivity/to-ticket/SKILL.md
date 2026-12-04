@@ -3,8 +3,6 @@ name: to-ticket
 description: Break a plan, spec, or this conversation into pickable Linear tickets, tracer-bullet slices wired with native blocking relations. Load only when the user asks.
 ---
 
-<!-- Adapted from mattpocock/skills to-tickets at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT), updated from bbadaa631c37af594e5a05c9cefacd9956136b18. -->
-
 # To Ticket
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.

@@ -3,8 +3,6 @@ name: show-me
 description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts.
 ---
 
-<!-- Adapted from humanlayer/skills show-me at 6ab9013a10c28f5046f7f999549cd5328a0b30d7 (MIT). -->
-
 # Show Me
 
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.

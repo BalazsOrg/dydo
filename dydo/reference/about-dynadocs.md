@@ -72,7 +72,7 @@ those roots too; that is untested, and dydo has no OpenCode init mode. There is 
 generated agent definition. The host runtime owns agent identity and orchestration.
 
 Skills do not ship with the package or `dydo init`. Copy `skills/`, `setup-skills.mjs` and
-`THIRD-PARTY-NOTICES.md` (the MIT notices of the adapted skills travel with them) from the dydo
+`third-party-notices/` (the MIT notices of the adapted skills travel with them) from the dydo
 repository into the project root, leaving out each skill's test tree: any `test` or `tests` folder
 inside a `skills/<category>/<name>/` folder, which dydo keeps and runs in its repository. With the
 repository cloned outside the project, run from the project root, `<tag>` being the release to
@@ -80,7 +80,7 @@ install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
 tar -xf <clone>/dydo-skills.tar
 ```
 
@@ -164,7 +164,7 @@ project/
 |-- AGENTS.md                    # Entry point for Claude Code and Codex
 |-- setup-skills.mjs             # Copied from the dydo repository; creates the host projections
 |-- skills/                      # Copied from the dydo repository; roles/officers/, engineering/, productivity/
-|-- THIRD-PARTY-NOTICES.md       # Copied from the dydo repository; MIT notices of the adapted skills
+|-- third-party-notices/          # Copied from the dydo repository; MIT notices of the adapted skills
 |-- .claude/skills/              # Per-skill Claude projections; ignored by init in every mode
 |-- .agents/skills/              # Per-skill Codex projections; ignored by init in every mode
 `-- dydo/

@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills codebase-design at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Design It Twice
 
 When the user wants to explore alternative interfaces for a chosen deepening candidate, use this

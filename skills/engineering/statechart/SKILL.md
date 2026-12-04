@@ -3,8 +3,6 @@ name: statechart
 description: "A bounded TLA+ model of a stateful design or its code, checked by TLC and drawn as a statechart. Use to catch gaps in a substantial review or optimization of stateful work, or to show the user a checked model's states and shortest bug paths."
 ---
 
-<!-- Adapted from cursor/plugins pstack/skills/statechart at 1ba91fc25c0977741dd0e267849e6234b037ed0a (MIT). -->
-
 # Statechart
 
 The chart shows how a system moves between states, in the words of the person who reads it. That person, the reader, decides whether the behavior is right.

@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills prototype at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # UI Prototype
 
 Generate **several radically different UI variations** on a single route, switchable from a floating

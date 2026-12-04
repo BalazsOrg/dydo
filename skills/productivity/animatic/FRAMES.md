@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # Generated frames
 
 A storyboard entry's `"frame"` is the frame's content. `build` writes the page on the kit, colours the code, keeps each code line's real number, lights the one thing and fits the frame. You write no HTML.
