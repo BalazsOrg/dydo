@@ -6,7 +6,8 @@ root = true
 dotnet_diagnostic.S3776.severity = error
 dotnet_diagnostic.S3358.severity = error
 # StyleCop Analyzers supplies exactly one rule, SA1402 (one top-level type per file; partial parts
-# and file-local types are allowed). Every StyleCop category, SA0001 and SA0002 included, is off,
+# and file-local types are allowed, and several parts of one type in one file are not enforced
+# either way). Every StyleCop category, SA0001 and SA0002 included, is off,
 # and the explicit SA1402 line outranks its category's none. SA0001 reports on the compilation, not a
 # line, so its category setting does not reach it and it is turned off by id.
 dotnet_diagnostic.SA0001.severity = none
@@ -21,8 +22,9 @@ dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
 dotnet_diagnostic.SA1402.severity = error
 # SA1402 counts same-named types as parts of one type when the first is partial, whatever their
 # generic arity, so `partial class A` beside `class A<T>` passes it. Roslynator supplies exactly one
-# rule, RCS1060 (declare each type in a separate file), which has no such blind spot and also allows
-# partial parts and file-local types. Every other Roslynator rule is off.
+# rule, RCS1060 (declare each type in a separate file), which closes that A / A<T> gap. It allows
+# partial parts and file-local types, and it rejects several parts of one type in one file only in
+# some layouts, so that case is not enforced either way. Every other Roslynator rule is off.
 dotnet_analyzer_diagnostic.category-Roslynator.severity = none
 dotnet_diagnostic.RCS1060.severity = error
 # SA1402 skips a file that holds top-level statements, so they are an error: an entry point is an
