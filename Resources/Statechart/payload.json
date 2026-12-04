@@ -28,8 +28,8 @@
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 11647,
-      "sha256": "d3ee31e8f94820e8566d2122b93bf82c67ebd8e6ceaa4246a5e72bbd18078dce"
+      "bytes": 11533,
+      "sha256": "26d0d63a2408ea38d4fe1f1d757d4db186fea362d276047443b6a69728307dc7"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",

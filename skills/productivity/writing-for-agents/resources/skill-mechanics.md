@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills writing-for-agents/SKILL-MECHANICS at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Skill mechanics
 
 The skill-specific branch of writing-for-agents: what changes when the document is a dydo skill -
@@ -11,8 +9,8 @@ format; there is no template and no compile step. The canonical artifact is
 `skills/<category>/<name>/SKILL.md`, per the [agentskills.io](https://agentskills.io) standard: `name` and
 `description` in the frontmatter and the methodology in the body. `<category>` is the category path:
 `roles/officers`, `engineering` or `productivity`. Borrow ideas, not whole upstream
-flows; each borrowed passage carries `<!-- Adapted from <repo> <skill> at <sha> (<license>). -->`, as
-this file does. A rule may rely only on what both hosts support; one host's extra is a named
+flows. Credit each borrowed passage in the upstream's file under `third-party-notices/`, with its
+repository, skill, commit and license; the skill itself carries no credit line. A rule may rely only on what both hosts support; one host's extra is a named
 convenience.
 
 ## Frontmatter

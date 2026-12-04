@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # The user's own images or speech
 
 The storyboard does not care where a frame or a line came from. Any entry can take `"image"` (a PNG or JPEG) instead of a `"frame"`, and `"audio"` (a recorded file) instead of a `"say"`. An image can be any size: `build` fits it whole onto a 1920x1080 frame, letterboxed on the kit's ground colour, without stretching it.

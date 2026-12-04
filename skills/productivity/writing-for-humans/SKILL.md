@@ -3,8 +3,6 @@ name: writing-for-humans
 description: A passage meant for a person, such as your reply, a question or decision put to the user, or the human part of a PR, ticket or comment. Give the reader all they need to decide, cut AI tells, add voice; a passage meant for agents is writing-for-agents's.
 ---
 
-<!-- Adapted from cursor/plugins pstack/unslop at 7314f723a487ec406b6369fe5865ba034cfed166 (MIT). -->
-
 # Writing for Humans
 
 Edit text a person reads so it reads as a person wrote it, and so a person can act on it. The

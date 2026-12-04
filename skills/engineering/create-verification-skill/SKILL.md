@@ -4,9 +4,6 @@ description: Generate a project-local verification skill that drives the app the
 disable-model-invocation: true
 ---
 
-<!-- Adapted from cursor/plugins pstack/create-verification-skill at ecc249f1e306fc64ddf83c7bed16cacf7c2239db (MIT). -->
-<!-- Launch readiness, missing journey prerequisites and stand-in proof updated from cursor/plugins pstack/create-verification-skill at 1e5c90a4b6f249917bd21fe361b3a2a7deb741b8 (MIT). -->
-
 # Create a verification skill
 
 Every serious project needs a scripted way to drive the real app and prove behaviour: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill, `skills/engineering/verify-<app>/`, tailored to the repository. You write the generator's output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.

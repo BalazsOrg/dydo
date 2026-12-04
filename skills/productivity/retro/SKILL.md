@@ -4,8 +4,6 @@ description: "Conduct a retrospective on a session, reading its papercuts."
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills retro at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Retro
 
 The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.

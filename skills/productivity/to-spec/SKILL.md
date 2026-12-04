@@ -4,8 +4,6 @@ description: "Turn the current conversation into a spec and publish it to Linear
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills to-spec at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # To Spec
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.

@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills improve-codebase-architecture at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # HTML Report Format
 
 The architectural review is rendered as a single self-contained HTML file outside the repository.

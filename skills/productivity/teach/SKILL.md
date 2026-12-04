@@ -4,8 +4,6 @@ description: Teach the user a new skill or concept, within this workspace. Load 
 argument-hint: "What would you like to learn about?"
 ---
 
-<!-- Adapted from mattpocock/skills teach at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Teach
 
 The user has asked you to teach him something. This is a stateful request - he intends to learn

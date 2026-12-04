@@ -3,8 +3,6 @@ name: prototype
 description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
 ---
 
-<!-- Adapted from mattpocock/skills prototype at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Prototype
 
 A prototype is **throwaway code that answers a question**. The question decides the shape.

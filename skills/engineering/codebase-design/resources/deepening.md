@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills codebase-design at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Deepening
 
 How to deepen a cluster of shallow modules safely, given its dependencies. Assumes the vocabulary in the

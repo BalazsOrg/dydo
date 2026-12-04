@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # The style guide
 
 An animatic is watched once, start to finish, at the speed of the voice. The viewer cannot pause to study a frame or scroll back to a definition. Every rule here follows from that.
