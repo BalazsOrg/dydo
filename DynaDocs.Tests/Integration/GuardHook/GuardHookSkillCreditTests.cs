@@ -198,6 +198,94 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.DoesNotContain("someone/skills", result.Stderr);
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-1861 an empty pathspec file made a commit read as path-limited, and a C-quoted pathspec line matched nothing")]
+    public async Task PathspecFile_EmptyCommitsTheIndex_AndQuotedLinesAreUnquoted()
+    {
+        await InitRepositoryAsync();
+        WriteFile("empty.txt", "");
+        WriteFile("quoted.txt", "\"skills/productivity/gr\\151ll/SKILL.md\"\n");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        var quoted = await GuardWithStdinAsync(Bash("git add --pathspec-from-file=quoted.txt && git commit -m quoted"));
+        Git("add", "skills/productivity/grill/SKILL.md");
+        var empty = await GuardWithStdinAsync(Bash("git commit -m skill --pathspec-from-file=empty.txt"));
+
+        Assert.Contains("third-party-notices/", quoted.AssertPreToolUseDenied());
+        Assert.Contains("third-party-notices/", empty.AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1861 a path-limited commit dropped a skill removed from the index and recreated with a credit")]
+    public async Task PathLimitedCommit_TakesAPathKnownToHead()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        Git("rm", "-q", "skills/productivity/grill/SKILL.md");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(Bash("git commit -m recreate -- skills/productivity/grill/SKILL.md"));
+
+        Assert.Contains("third-party-notices/", result.AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1861 a second commit warned about a credit the first commit on the line had replaced")]
+    public async Task LaterCommit_SkipsAPathAnEarlierCommitTook()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Stage("ordinary.txt", "one\n");
+        Git("commit", "-q", "-m", "base");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        WriteFile("skills/productivity/grill/SKILL.md", "# Grill\n\nAsk one question at a time.\n");
+        WriteFile("ordinary.txt", "two\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash("git commit -am first && git commit --allow-empty -m second"))));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1861 a skill directory replaced by a symlink let the read follow it and print outside text")]
+    public async Task SymlinkedSkillDirectory_IsNotFollowed()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        var outside = Path.Combine(HostScratch, "outside-skill");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "SKILL.md"), Credit + "\n");
+        Directory.Delete(Path.Combine(TestDir, "skills", "productivity", "grill"), recursive: true);
+        try { Directory.CreateSymbolicLink(Path.Combine(TestDir, "skills", "productivity", "grill"), outside); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
+
+        var result = await GuardWithStdinAsync(Bash("git commit -am replace"));
+
+        Assert.Equal("allow", Decision(result));
+        Assert.DoesNotContain("someone/skills", result.Stderr);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-1861 a working-tree-encoding skill and a skill over 1 MiB hid credits git commits")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WorkingTreeVersion_IsReadAsGitStagesIt(bool utf16)
+    {
+        await InitRepositoryAsync();
+        var path = Path.Combine(TestDir, "skills", "productivity", "grill", "SKILL.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        System.Text.Encoding encoding = utf16 ? new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark: false) : new System.Text.UTF8Encoding(false);
+        var body = utf16 ? "# Grill\n" : "# Grill\n" + new string('x', 1_200_000) + "\n";
+        if (utf16)
+            Stage(".gitattributes", "skills/** working-tree-encoding=UTF-16LE\n");
+        File.WriteAllText(path, body, encoding);
+        Git("add", "skills/productivity/grill/SKILL.md");
+        Git("commit", "-q", "-m", "base");
+        File.WriteAllText(path, body + Credit + "\n", encoding);
+
+        Assert.Contains("third-party-notices/", (await GuardWithStdinAsync(Bash("git commit -am credit"))).AssertPreToolUseDenied());
+    }
+
     [Theory]
     [Trait("Job", "contract: DYD-1852 the staging reader: git -C names the tree; -a, --all, -i and pathspecs as git reads them; option values are not pathspecs")]
     [InlineData("git commit -m 'a b'", null, "", false, false)]
