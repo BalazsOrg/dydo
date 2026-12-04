@@ -1,4 +1,4 @@
-namespace DynaDocs.Services;
+namespace DynaDocs.Tests.Rules;
 
 using System.Text;
 using System.Text.RegularExpressions;
@@ -6,11 +6,11 @@ using System.Text.RegularExpressions;
 /// <summary>
 /// The credit comments a skill must not carry (DYD-1852): credits live in <c>third-party-notices/</c>.
 /// A credit comment is an HTML comment, wrapped across lines or not, whose text names a license in
-/// parentheses (<c>(MIT)</c>, <c>(Apache-2.0)</c>, ...), opens with <c>Credit:</c> or <c>Credits:</c>,
-/// or says a passage was adapted, adopted, ported, vendored or borrowed, with at most two words before
-/// <c>from</c> (<c>Adapted from</c>, <c>Adopted unchanged from</c>). A comment is known by its text:
-/// whitespace runs collapsed, its delimiters and the space beside them dropped. The guard's write
-/// nudge and the repository test over <c>skills/</c> share this reading.
+/// parentheses (one of a closed list of SPDX ids: <c>(MIT)</c>, <c>(Apache-2.0)</c>, ...), opens with
+/// <c>Credit:</c> or <c>Credits:</c>, or says a passage was adapted, adopted, ported, vendored or
+/// borrowed, with at most two words before <c>from</c> (<c>Adapted from</c>, <c>Adopted unchanged
+/// from</c>). A comment is known by its text: whitespace runs collapsed, its delimiters and the space
+/// beside them dropped. <see cref="SkillTreeCreditTests"/> reads skill files with it.
 /// </summary>
 internal static partial class SkillCreditComments
 {

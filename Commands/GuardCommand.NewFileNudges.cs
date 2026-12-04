@@ -10,16 +10,12 @@ using DynaDocs.Utils;
 /// </summary>
 public static partial class GuardCommand
 {
-    // A write's warns are met together: the new-file nudges' and the skill-credit nudge's
-    // (<paramref name="skillCredit"/>), so one retry passes them all.
-    private static int? CheckNewFileNudges(IReadOnlyList<string> targets, string? cwd, GuardEnv env, WarnStep? skillCredit = null)
+    internal static int? CheckNewFileNudges(IReadOnlyList<string> targets, string? cwd, GuardEnv env)
     {
         var nudges = env.Config?.Nudges.Where(n => n.IsNewFileMatch).ToList() ?? [];
-        var warns = new List<WarnStep>();
-        if (skillCredit is { } credit)
-            warns.Add(credit);
-        if (nudges.Count == 0 || env.ProjectRoot == null) return EnforceWarns(warns, env);
+        if (nudges.Count == 0 || env.ProjectRoot == null) return null;
 
+        var warns = new List<WarnStep>();
         var newPaths = NewProjectPaths(targets, cwd ?? Environment.CurrentDirectory, env.ProjectRoot);
         return MatchNewFileNudges(nudges, newPaths, warns) ?? EnforceWarns(warns, env);
     }

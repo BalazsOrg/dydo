@@ -5,11 +5,30 @@ using DynaDocs.Services;
 
 /// <summary>
 /// No skill in this repository carries a credit comment (DYD-1852): credits live in
-/// third-party-notices/. The guard warns when an agent writes one; this test catches one any other
-/// way, a shell command included, before it lands.
+/// third-party-notices/. This test fails CI on any credit comment in a skill file that ships, whatever
+/// wrote it, so none lands.
 /// </summary>
 public sealed class SkillTreeCreditTests
 {
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 a credit comment names a licence in parentheses, opens with Credit:, or says a passage was adapted, adopted, ported, vendored or borrowed from somewhere; a skill without one passes")]
+    [InlineData("<!-- Adapted from someone/skills grill at 0123456 (MIT). -->", true)]
+    [InlineData("<!-- Adopted unchanged from mattpocock/skills grilling at bbadaa6 (MIT). -->", true)]
+    [InlineData("<!-- Proof adapted from t3dotgg/tstack full-send at 1085050 (MIT). -->", true)]
+    [InlineData("<!-- Adapted, with changes, from Synthetic Manual. -->", true)]
+    [InlineData("<!-- Borrowed from https://example.com/skill -->", true)]
+    [InlineData("<!-- Synthetic upstream (Apache-2.0). -->", true)]
+    [InlineData("<!-- Credit: Dex Horthy -->", true)]
+    [InlineData("<!--\n  Vendored\n  from someone/thing\n-->", true)]
+    [InlineData("<!-- Updated timeout from 5 to 10 seconds. -->", false)]
+    [InlineData("<!-- see \"Fog of war\": in-scope fog -->", false)]
+    [InlineData("<!-- Spec note (BSD-3-Clause-synthetic). -->", false)]
+    [InlineData("Credit: Synthetic upstream, in prose outside a comment.", false)]
+    public void ACreditComment_IsFound(string text, bool credit)
+    {
+        Assert.Equal(credit, SkillCreditComments.Find($"# Skill\n\n{text}\n").Count == 1);
+    }
+
     [Fact]
     [Trait("Job", "contract: DYD-1852 no file under skills/ carries a credit comment; every credit lives in third-party-notices/")]
     public void NoSkillFileCarriesACreditComment()

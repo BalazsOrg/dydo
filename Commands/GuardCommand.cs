@@ -129,7 +129,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv, string? WrittenText = null, string? ReplacedText = null, string? WrittenPath = null, bool ReplaceAll = false);
+        IReadOnlyList<string>? CommandArgv);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -142,8 +142,6 @@ public static partial class GuardCommand
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
-        string? writtenText = null, replacedText = null, writtenPath = null;
-        var replaceAll = false;
 
         if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
         {
@@ -167,10 +165,6 @@ public static partial class GuardCommand
                     cwd = Blank(hookInput.Cwd);
                     toolCwd = ToolDirectory(Blank(hookInput.ToolInput?.Cwd) ?? Blank(hookInput.ToolInput?.Workdir), cwd);
                     commandArgv = hookInput.ToolInput?.CommandArgv;
-                    writtenText = hookInput.ToolInput?.Content ?? hookInput.ToolInput?.NewString;
-                    writtenPath = writtenText != null ? hookInput.ToolInput?.FilePath : null;
-                    replacedText = hookInput.ToolInput?.OldString;
-                    replaceAll = hookInput.ToolInput?.ReplaceAll == true;
                     hookEventName = hookInput.HookEventName;
                     fromCodex = hookInput.TurnId != null;
                 }
@@ -192,8 +186,7 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv,
-            writtenText, replacedText, writtenPath, replaceAll);
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
     }
 
     // A blank directory is one the host did not send.
@@ -335,7 +328,7 @@ public static partial class GuardCommand
         if (patchBlock != null) return patchBlock.Value;
 
         // New-file nudges come after off-limits / protected so a nudge never masks a block.
-        var newFileNudge = CheckNewFileNudges(NewFileCandidates(context), context.Cwd, env, SkillCreditWarn(context, env));
+        var newFileNudge = CheckNewFileNudges(NewFileCandidates(context), context.Cwd, env);
         if (newFileNudge != null) return newFileNudge.Value;
 
         if (ShouldRouteToShellHandler(context.ToolName, context.BashCommand))
@@ -521,7 +514,7 @@ public static partial class GuardCommand
         var patchBlock = BlockIfPatchTargetOffLimitsOrProtected(ctx, offLimitsService);
         if (patchBlock != null) return patchBlock.Value;
 
-        return CheckNewFileNudges(NewFileCandidates(ctx), ctx.Cwd, env, SkillCreditWarn(ctx, env)) ?? ExitCodes.Success;
+        return CheckNewFileNudges(NewFileCandidates(ctx), ctx.Cwd, env) ?? ExitCodes.Success;
     }
 
     /// <summary>
