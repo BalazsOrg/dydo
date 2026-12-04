@@ -267,6 +267,8 @@ Each class, interface, or enum lives in its own file. Filename matches type name
 ✗ Models.cs contains multiple classes
 ```
 
+C# enforces this through StyleCop SA1402 as a build error; partial parts of one type and `file`-local types are allowed.
+
 **Exception:** Frontend props interfaces may be co-located with their component.
 
 ### Generated Code

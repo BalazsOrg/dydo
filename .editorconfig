@@ -5,6 +5,20 @@ root = true
 # diagnostics and the selected IDE diagnostics remain active.
 dotnet_diagnostic.S3776.severity = error
 dotnet_diagnostic.S3358.severity = error
+# StyleCop Analyzers supplies exactly one rule, SA1402 (one top-level type per file; partial parts
+# and file-local types are allowed). Every StyleCop category, SA0001 and SA0002 included, is off,
+# and the explicit SA1402 line outranks its category's none. SA0001 reports on the compilation, not a
+# line, so its category setting does not reach it and it is turned off by id.
+dotnet_diagnostic.SA0001.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
+dotnet_diagnostic.SA1402.severity = error
 dotnet_diagnostic.IDE0051.severity = error
 dotnet_diagnostic.IDE0052.severity = error
 dotnet_diagnostic.IDE0060.severity = error
