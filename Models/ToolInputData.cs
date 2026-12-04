@@ -17,6 +17,10 @@ public class ToolInputData
     [JsonPropertyName("new_string")]
     public string? NewString { get; set; }
 
+    /// <summary>An Edit's replace_all: absent or false replaces one occurrence, and the host refuses an ambiguous one.</summary>
+    [JsonPropertyName("replace_all")]
+    public bool? ReplaceAll { get; set; }
+
     /// <summary>
     /// The shell command line. Codex may send it as an argv array instead, which reads as its words
     /// joined into one POSIX line; <see cref="CommandArgv"/> keeps the array, and the guard reads a

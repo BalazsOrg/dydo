@@ -44,6 +44,9 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     [Trait("Job", "contract: DYD-1852 the hook warns on each credit-comment shape: a licence in parentheses, an opening Credit:, an attribution verb before from; wrapped or not")]
     [InlineData("<!-- Synthetic upstream (Zlib). -->")]
     [InlineData("<!-- Adapted, with changes, from Synthetic Manual. -->")]
+    [InlineData("<!-- Adapted / with changes / from Synthetic Manual. -->")]
+    [InlineData("<!-- Synthetic upstream (BSD-3-Clause). -->")]
+    [InlineData("<!-- Synthetic upstream (GPL-3.0-or-later). -->")]
     [InlineData("<!-- Adapted from [Synthetic upstream](https://example.test/skill). -->")]
     [InlineData("<!-- Credit: Synthetic upstream -->")]
     [InlineData("<!--\n  Adapted from someone/skills grill\n  at 0123456 (MIT).\n-->")]
@@ -62,6 +65,9 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     [InlineData(SkillPath, "# Grill\n\n<!-- Updated timeout from 5 to 10 seconds. -->\n")]
     [InlineData(SkillPath, "# Grill\n\n<!-- Updated the defaults from config/defaults.json to config/override.json. -->\n")]
     [InlineData(SkillPath, "# Grill\n\nCredit: Synthetic upstream, in prose outside a comment.\n")]
+    [InlineData(SkillPath, "# Grill\n\n<!-- Spec note (BSD-3-Clause-synthetic). -->\n")]
+    [InlineData(SkillPath, "# Grill\n\n<!-- See the note (GPL-synthetic). -->\n")]
+    [InlineData(SkillPath, "# Grill\n\n<!-- Keep the original wording (Note). -->\n")]
     [InlineData("docs/notes.md", "# Notes\n\n" + Credit + "\n")]
     [InlineData("third-party-notices/someone.md", "# Someone\n\n" + Credit + "\n")]
     public async Task WritingWithoutASkillCredit_Passes(string path, string content)
@@ -111,8 +117,27 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.Equal("allow", Decision(await GuardWithStdinAsync(Edit(SkillPath, before, after))));
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-1880 an Edit without replace_all was previewed as replacing every occurrence, though the host refuses an ambiguous one")]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task AnAmbiguousEdit_IsJudgedAsTheHostApplies(bool replaceAll, bool warns)
+    {
+        await InitProjectAsync("none");
+        WriteFile(SkillPath, "# Grill\n\nPlaceholder one.\n\nPlaceholder two.\n");
+        var input = new Dictionary<string, object>
+        {
+            ["file_path"] = Path.Combine(TestDir, SkillPath), ["old_string"] = "Placeholder",
+            ["new_string"] = "<!-- Credit: Synthetic upstream -->", ["replace_all"] = replaceAll,
+        };
+
+        var decision = Decision(await GuardWithStdinAsync(Hook("Edit", input)));
+
+        Assert.Equal(warns ? "deny" : "allow", decision);
+    }
+
     [Fact]
-    [Trait("Job", "contract: DYD-1871 a Codex apply_patch is not judged by the nudge; the repository test catches what it adds")]
+    [Trait("Job", "contract: DYD-1871 the nudge does not judge a Codex apply_patch: the hook allows it")]
     public async Task ACodexPatch_IsLeftToTheRepositoryTest()
     {
         await InitProjectAsync("none");

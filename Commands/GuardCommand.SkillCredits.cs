@@ -37,7 +37,7 @@ public static partial class GuardCommand
             return null;
 
         var after = ctx.ReplacedText is { Length: > 0 } replaced
-            ? existing.Replace(replaced, ctx.WrittenText, StringComparison.Ordinal)
+            ? EditResult(existing, replaced, ctx.WrittenText, ctx.ReplaceAll)
             : ctx.WrittenText;
         var found = AddedCredits(after, existing).Distinct().ToList();
         if (found.Count == 0)
@@ -55,6 +55,19 @@ public static partial class GuardCommand
         };
         var marker = CommandWarnMarkerName(SkillCreditKey, file.Relative + "\0" + string.Join("\0", found));
         return new WarnStep(nudge, Match.Empty, marker, "Retry the same write to proceed anyway.");
+    }
+
+    // The file an Edit leaves: every occurrence replaced with replace_all; otherwise the one
+    // occurrence, and the file unchanged when the old string is missing or ambiguous, as the host
+    // then refuses the edit.
+    private static string EditResult(string existing, string replaced, string written, bool replaceAll)
+    {
+        if (replaceAll)
+            return existing.Replace(replaced, written, StringComparison.Ordinal);
+        var first = existing.IndexOf(replaced, StringComparison.Ordinal);
+        if (first < 0 || existing.IndexOf(replaced, first + replaced.Length, StringComparison.Ordinal) >= 0)
+            return existing;
+        return string.Concat(existing.AsSpan(0, first), written, existing.AsSpan(first + replaced.Length));
     }
 
     // The written file's real path and its project-relative form, when it lies under skills/.

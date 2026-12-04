@@ -31,9 +31,11 @@ internal static partial class SkillCreditComments
     public static string Shown(string credit) => $"<!-- {credit} -->";
 
     /// <summary>
-    /// A file's text: decoded by its byte-order mark; as UTF-8 when it holds no NUL; otherwise as the
-    /// UTF-16 byte order whose decoding is text (every character a printable one, a tab or a line
-    /// end, and no lone surrogate). Null when neither is, which is no text.
+    /// A file's text: decoded by its byte-order mark; as UTF-8 when it holds no NUL; otherwise as
+    /// UTF-16 without a mark. The byte order tried first is the one the NULs point to: ASCII text
+    /// puts its NUL in the high byte, the second of each pair in little-endian and the first in
+    /// big-endian. A decoding counts only when it is text (every character printable, a tab or a line
+    /// end, and no lone surrogate). Null when neither order is, which is no text.
     /// </summary>
     public static string? Decode(byte[] bytes)
     {
@@ -45,7 +47,10 @@ internal static partial class SkillCreditComments
         }
         if (bytes.Length % 2 != 0)
             return null;
-        return new[] { Strict(false), Strict(true) }
+        var highFirst = Enumerable.Range(0, bytes.Length).Count(i => bytes[i] == 0 && i % 2 == 0);
+        var highSecond = Enumerable.Range(0, bytes.Length).Count(i => bytes[i] == 0 && i % 2 == 1);
+        var bigEndianFirst = highFirst > highSecond;
+        return new[] { Strict(bigEndianFirst), Strict(!bigEndianFirst) }
             .Select(encoding => TryDecode(encoding, bytes))
             .FirstOrDefault(text => text != null && text.All(c => c is '\t' or '\n' or '\r' || !char.IsControl(c)));
     }
@@ -64,11 +69,16 @@ internal static partial class SkillCreditComments
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
 
-    // A licence in parentheses: the common SPDX identifiers, with or without a version; an opening
-    // Credit: or Credits:; or an attribution verb with at most two words, and any punctuation, before
-    // "from".
-    [GeneratedRegex(@"\((?:MIT(?:-0)?|ISC|Zlib|Unlicense|0BSD|WTFPL|BSL-1\.0|PSF(?:-2\.0)?|Python-2\.0|PostgreSQL|X11|Artistic-[12]\.0|OFL-1\.1|Apache(?:[- ]License)?(?:[- ]?[12]\.[01])?|BSD(?:[- ]?[0-4][- ]Clause(?:[- ]\w+)?)?|MPL(?:[- ]?[12]\.[01])?|L?GPL(?:[- ]?[23](?:\.[01])?)?(?:[-+][\w-]*)?|AGPL(?:[- ]?3(?:\.0)?)?(?:[-+][\w-]*)?|EPL(?:[- ]?[12]\.0)?|CC0(?:-1\.0)?|CC[- ]BY(?:[- ][\w.-]+)?)\)"
+    // A licence in parentheses, the whole parenthesis one of these SPDX identifiers (a closed list:
+    // an id with an invented suffix is no licence); an opening Credit: or Credits:; or an attribution
+    // verb with at most two words, and any punctuation, before "from".
+    [GeneratedRegex(@"\(\s*(?:MIT|MIT-0|ISC|Zlib|Unlicense|0BSD|WTFPL|BSL-1\.0|PSF-2\.0|Python-2\.0|PostgreSQL|X11|Artistic-[12]\.0|OFL-1\.1"
+        + @"|CC0(?:-1\.0)?|CC-BY(?:-SA|-ND|-NC|-NC-SA|-NC-ND)?-(?:1\.0|2\.0|2\.5|3\.0|4\.0)"
+        + @"|Apache|Apache-(?:1\.0|1\.1|2\.0)|Apache 2\.0|Apache License 2\.0"
+        + @"|BSD|BSD-1-Clause|BSD-2-Clause|BSD-2-Clause-Patent|BSD-3-Clause|BSD-3-Clause-Clear|BSD-4-Clause"
+        + @"|MPL|MPL-(?:1\.0|1\.1|2\.0)|EPL|EPL-(?:1\.0|2\.0)"
+        + @"|GPL|GPL-(?:2\.0|3\.0)(?:-only|-or-later|\+)?|LGPL|LGPL-(?:2\.0|2\.1|3\.0)(?:-only|-or-later|\+)?|AGPL|AGPL-3\.0(?:-only|-or-later)?)\s*\)"
         + @"|^credits?\s*:"
-        + @"|\b(?:adapted|adopted|ported|vendored|borrowed)\b(?:[\s,;:()—–-]+[\w'-]+){0,2}?[\s,;:()—–-]+from\b", RegexOptions.IgnoreCase)]
+        + @"|\b(?:adapted|adopted|ported|vendored|borrowed)\b(?:\W+[\w'-]+){0,2}?\W+from\b", RegexOptions.IgnoreCase)]
     private static partial Regex CreditRegex();
 }

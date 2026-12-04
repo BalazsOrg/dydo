@@ -33,6 +33,7 @@ public sealed class SkillTreeCreditTests
         repo.Write("skills/grill/BARE16.md", "# Bare\n<!-- Credit: Bare upstream -->\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: false));
         repo.Write("skills/grill/WIDE-LE.md", "# Ā\n<!-- Credit: Little upstream -->\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: false));
         repo.Write("skills/grill/WIDE-BE.md", "# Ā\n<!-- Credit: Big upstream -->\n", new UnicodeEncoding(bigEndian: true, byteOrderMark: false));
+        repo.Write("skills/grill/ASCII-BE.md", "# ASCII\n<!-- Credit: Plain big upstream -->\n", new UnicodeEncoding(bigEndian: true, byteOrderMark: false));
         repo.Write("skills/grill/node_modules/kept.md", "<!-- Credit: Kept upstream -->\n");
         repo.Write("skills/grill/SKILL.md", "# Grill\n\n<!-- Updated the defaults from config/defaults.json to config/override.json. -->\n");
 
@@ -40,6 +41,7 @@ public sealed class SkillTreeCreditTests
 
         Assert.Equal(
         [
+            "skills/grill/ASCII-BE.md:2: <!-- Credit: Plain big upstream -->",
             "skills/grill/BARE16.md:2: <!-- Credit: Bare upstream -->",
             "skills/grill/NOTES:2: <!-- Adapted from someone/skills grill at 0123 (MIT). -->",
             "skills/grill/WIDE-BE.md:2: <!-- Credit: Big upstream -->",
