@@ -1,6 +1,6 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
-using DynaDocs.Commands;
+using DynaDocs.Services;
 
 /// <summary>
 /// The skill-credit nudge at the hook (DYD-1852): a write that adds a credit comment to a file under
@@ -147,19 +147,61 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 a credit comment says where a passage came from (a repository or URL) or names its license, or opens with Credit:")]
+    [Trait("Job", "trap: DYD-1875 a patch's added lines joined across hunks invented a credit, or missed one inserted between unchanged delimiters")]
+    [InlineData(true, "@@", " # Grill", "-<!-- Note one.", "+<!-- Adapted heading", "@@", " Ask one question.", "-Plain end. -->", "+from config/defaults. -->")]
+    [InlineData(false, "@@", " <!--", "+Credit: Synthetic upstream", " -->")]
+    public async Task PatchingASkill_IsJudgedOnTheFileItLeaves(bool passes, params string[] hunks)
+    {
+        await InitProjectAsync("none");
+        WriteFile(SkillPath, "# Grill\n<!-- Note one.\nstill one -->\n<!--\n-->\nAsk one question.\nPlain end. -->\n");
+
+        var decision = Decision(await GuardWithStdinAsync(ApplyPatch(TestDir, null, ["*** Update File: " + SkillPath, .. hunks])));
+
+        Assert.Equal(passes ? "allow" : "deny", decision);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-1875 reformatting the delimiters of a credit the file already holds read as a new credit")]
+    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--Credit: Synthetic upstream-->")]
+    [InlineData("<!-- Credit: Synthetic upstream -->", "<!--\n  Credit:   Synthetic upstream\n-->")]
+    public async Task ReformattingAnExistingCredit_Passes(string before, string after)
+    {
+        await InitProjectAsync("none");
+        WriteFile(SkillPath, $"# Grill\n\n{before}\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Edit(SkillPath, before, after))));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1852 a patch that moves a file carrying a credit into skills/ is warned")]
+    public async Task MovingACreditIntoSkills_IsWarned()
+    {
+        await InitProjectAsync("none");
+        WriteFile("docs/borrowed.md", $"# Borrowed\n\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(ApplyPatch(TestDir, null,
+            "*** Update File: docs/borrowed.md", "*** Move to: " + SkillPath, "@@", "-# Borrowed", "+# Grill"));
+
+        Assert.Contains(SkillPath + ": " + Credit, result.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 a credit comment names a license in parentheses, opens with Credit:, or says a passage was adapted, adopted, ported, vendored or borrowed from somewhere")]
     [InlineData(Credit, true)]
     [InlineData("<!-- Adopted unchanged from mattpocock/skills grilling at bbadaa6 (MIT). -->", true)]
     [InlineData("<!-- Proof adapted from t3dotgg/tstack full-send at 1085050 (MIT). -->", true)]
+    [InlineData("<!-- Adapted from [Synthetic upstream](https://example.test/skill). -->", true)]
     [InlineData("<!-- Borrowed from https://example.com/skill -->", true)]
     [InlineData("<!-- Statechart companion (Apache-2.0) -->", true)]
     [InlineData("<!-- Credit: Dex Horthy -->", true)]
+    [InlineData("<!--\n  Vendored\n  from someone/thing\n-->", true)]
     [InlineData("<!-- Updated timeout from 5 to 10 seconds. -->", false)]
+    [InlineData("<!-- Updated the defaults from config/defaults.json to config/override.json. -->", false)]
     [InlineData("<!-- see \"Fog of war\": in-scope fog -->", false)]
     [InlineData("<!-- Written by hand. Every line is checked against statechart/captain/. -->", false)]
-    [InlineData("credits: remaining balance", false)]
-    public void IsSkillCredit_ReadsAComment(string text, bool credit)
+    [InlineData("credits: remaining balance (MIT)", false)]
+    public void SkillCreditComments_FindsCreditComments(string text, bool credit)
     {
-        Assert.Equal(credit, GuardCommand.IsSkillCredit(text));
+        Assert.Equal(credit, SkillCreditComments.Find($"# Skill\n\n{text}\n").Count == 1);
     }
 }
