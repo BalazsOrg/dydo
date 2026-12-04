@@ -1,7 +1,10 @@
-"""Collect a library's files: one node per SKILL.md, per markdown resource beside it, and per agent.
-Paths are repo-relative and rooted at "/"; nothing here reads the disk."""
+"""Collect a library's files: one node per SKILL.md, per markdown resource beside it, per agent, and per
+root context file. Paths are repo-relative and rooted at "/"; nothing here reads the disk."""
+import posixpath
 import re
 from pathlib import PurePosixPath
+
+from .sources import ROOT_CONTEXT
 
 ROOT = PurePosixPath("/")
 
@@ -50,6 +53,19 @@ def _owned(paths, skill_dirs):
     return files
 
 
+def _root_context(tree, nodes):
+    """The repository root's AGENTS.md and CLAUDE.md, one node each. A symlink from one to the other
+    is the same file, drawn once and described as such."""
+    for name in ROOT_CONTEXT:
+        if name in tree.files:
+            nodes[name] = _node(name, ROOT / name, ROOT, name, "root", tree.files[name], name)
+            nodes[name]["fm"].setdefault("description", "Root context file at the repository root.")
+    for name, target in sorted(tree.links.items()):
+        target = posixpath.normpath(target)
+        if target in ROOT_CONTEXT and target in nodes:
+            nodes[target]["fm"]["description"] = f"Root context file; {name} is a symlink to it."
+
+
 def collect(lib, tree):
     """Return (base, nodes by id, skill name -> node id) for lib's files in tree."""
     base = ROOT / lib.sub
@@ -80,4 +96,5 @@ def collect(lib, tree):
             aname = nodes[nid]["fm"].get("name", p.stem)
             nodes[nid].update(name="agent: " + aname, skill=aname)
             skills.setdefault(aname, nid)
+    _root_context(tree, nodes)
     return base, nodes, skills

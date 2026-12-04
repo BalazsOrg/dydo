@@ -1,17 +1,17 @@
 :root{
   --bg:#f4f2ee; --grid:#e4e0d8; --panel:#fffdf9; --ink:#1d1c1a; --muted:#6b675f; --line:#d6d1c6;
-  --box:#ffffff; --res:#f3f6fa; --agent:#f7f2fb; --hover:#ece8df;
+  --box:#ffffff; --res:#f3f6fa; --agent:#f7f2fb; --root:#fdf3dc; --root-edge:#9a6a00; --hover:#ece8df;
   --edge:#8a857b; --hi-out:#d0571b; --hi-in:#1c6fb8; --bar:#1c6fb8;
   --dmi:#b8860b; --entry:#2e8b57; --sel:#d0571b;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#17171a; --grid:#222227; --panel:#1f1f23; --ink:#ebe8e2; --muted:#9a968e; --line:#38383f;
-  --box:#26262b; --res:#212a33; --agent:#2b2433; --hover:#303037; --edge:#77736b; --hi-out:#ff8a4c; --hi-in:#5aa9ff;
+  --box:#26262b; --res:#212a33; --agent:#2b2433; --root:#332a17; --root-edge:#e0b04a; --hover:#303037; --edge:#77736b; --hi-out:#ff8a4c; --hi-in:#5aa9ff;
   --bar:#5aa9ff; --dmi:#e0b23c; --entry:#4cc487; --sel:#ff8a4c;
 }}
 :root[data-theme="dark"]{
   --bg:#17171a; --grid:#222227; --panel:#1f1f23; --ink:#ebe8e2; --muted:#9a968e; --line:#38383f;
-  --box:#26262b; --res:#212a33; --agent:#2b2433; --hover:#303037; --edge:#77736b; --hi-out:#ff8a4c; --hi-in:#5aa9ff;
+  --box:#26262b; --res:#212a33; --agent:#2b2433; --root:#332a17; --root-edge:#e0b04a; --hover:#303037; --edge:#77736b; --hi-out:#ff8a4c; --hi-in:#5aa9ff;
   --bar:#5aa9ff; --dmi:#e0b23c; --entry:#4cc487; --sel:#ff8a4c;
 }
 *{box-sizing:border-box}
@@ -54,6 +54,8 @@ body.focus svg path.e:not(.out):not(.in){opacity:.06}
 .n{position:absolute;background:var(--box);border:1.5px solid var(--line);border-radius:8px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;overflow:hidden;font-size:calc(13px * var(--s,1))}
 .n.resource{background:var(--res);border-style:dashed;border-radius:4px}
 .n.agent{background:var(--agent)}
+.n.root,.n.root.entry{background:var(--root);border:3px double var(--root-edge)}
+.tag.root{color:var(--root-edge);border-color:var(--root-edge);font-weight:600}
 .n.dmi{box-shadow:inset 5px 0 0 var(--dmi),0 1px 2px rgba(0,0,0,.08)}
 .n.entry{border-color:var(--entry);border-width:2.5px}
 .n.sel{outline:3px solid var(--sel);outline-offset:2px;z-index:5}

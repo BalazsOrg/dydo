@@ -66,5 +66,38 @@ class ReferenceDetection(unittest.TestCase):
         self.assertEqual("First skill.", nodes["skills/alpha/SKILL.md"]["fm"]["description"])
 
 
+ROOT_TEXT = "See [alpha](skills/alpha/SKILL.md) and [the docs](docs/index.md). Load `beta`, then **gamma**.\n"
+
+
+def root_nodes(files, links=None):
+    lib = Library("fixture", "fixture", "fixture", "0" * 40)
+    base, nodes, skills = collect.collect(lib, Tree({**FILES, **files}, links or {}))
+    edges, unresolved, _ = refs.resolve(lib, base, nodes, skills)
+    return {nid: n for nid, n in nodes.items() if n["kind"] == "root"}, edges, unresolved
+
+
+class RootContextFile(unittest.TestCase):
+    def test_agents_md_is_a_root_node_whose_references_follow_the_same_rules(self):
+        roots, edges, unresolved = root_nodes({"AGENTS.md": ROOT_TEXT})
+        self.assertEqual(["AGENTS.md"], list(roots))
+        out = {e["target"]: e["kinds"] for e in edges if e["source"] == "AGENTS.md"}
+        self.assertEqual({"skills/alpha/SKILL.md": {"link"}, "skills/beta/SKILL.md": {"mention"},
+                          "skills/gamma/SKILL.md": {"bold"}}, out)
+        self.assertIn(("AGENTS.md", "docs/index.md"), unresolved)
+
+    def test_agents_md_and_claude_md_are_both_drawn_when_both_exist(self):
+        roots, _, _ = root_nodes({"AGENTS.md": ROOT_TEXT, "CLAUDE.md": "Claude.\n"})
+        self.assertEqual({"AGENTS.md", "CLAUDE.md"}, set(roots))
+
+    def test_a_symlink_from_one_root_context_file_to_the_other_is_drawn_once(self):
+        roots, _, _ = root_nodes({"CLAUDE.md": ROOT_TEXT}, {"AGENTS.md": "CLAUDE.md"})
+        self.assertEqual(["CLAUDE.md"], list(roots))
+        self.assertIn("AGENTS.md is a symlink", roots["CLAUDE.md"]["fm"]["description"])
+
+    def test_a_library_without_one_has_no_root_node(self):
+        roots, _, _ = root_nodes({})
+        self.assertEqual({}, roots)
+
+
 if __name__ == "__main__":
     unittest.main()

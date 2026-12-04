@@ -30,7 +30,7 @@ export function oracle(L){
   const ids = L.nodes.map(n => n.id), byId = Object.fromEntries(L.nodes.map(n => [n.id, n]));
   const out = new Map(ids.map(i => [i, []])), inc = new Map(ids.map(i => [i, []]));
   for(const e of L.edges){ out.get(e.s).push(e.t); inc.get(e.t).push(e.s); }
-  const entries = ids.filter(i => byId[i].kind !== 'resource' && !inc.get(i).length);
+  const entries = ids.filter(i => byId[i].kind === 'root' || (byId[i].kind !== 'resource' && !inc.get(i).length));
   const depth = hops(out, entries);
   const closure = new Map(ids.map(i => [i, hops(out, [i])]));
   const cycles = [], placed = new Set();

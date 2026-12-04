@@ -28,8 +28,10 @@ const section = (key, title, body) => `<section data-stat="${key}"><h3>${title}<
 const pct = x => (100 * x).toFixed(1) + '%';
 
 // Files of a kind other than skill or resource get their own tiles, never folded into the total.
-const otherKinds = s => s.agents ? tile('agents', s.agents, 'agent definitions') +
-  tile('agent-chars', fmt(s.charsByKind.agent), 'characters in agent definitions') : '';
+const otherKinds = s => (s.agents ? tile('agents', s.agents, 'agent definitions') +
+  tile('agent-chars', fmt(s.charsByKind.agent), 'characters in agent definitions') : '') +
+  (s.roots ? tile('roots', s.roots, 'root context files') +
+    tile('root-chars', fmt(s.charsByKind.root), 'characters in root context') : '');
 
 function statsHtml(L){
   const s = analyze(L);
@@ -47,7 +49,7 @@ function statsHtml(L){
     section('links-dist', 'Links per file (in + out)', histSvg(s.degreeHist, 'links in or out')),
     section('in-hist', 'In-degree: how often a file is referenced', histSvg(s.inHist, 'incoming links')),
     section('out-hist', 'Out-degree: how many files a file references', histSvg(s.outHist, 'outgoing links')),
-    section('depth', 'Depth from entry points', `<p class="lead">${s.entries.length} entries (skills or agents nothing references).` +
+    section('depth', 'Depth from entry points', `<p class="lead">${s.entries.length} entries (root context files, and skills or agents nothing references).` +
       (s.deepest.length ? ` The deepest file is ${s.maxDepth} hop${s.maxDepth === 1 ? '' : 's'} from the nearest entry: ` +
         `${s.deepest.slice(0, 4).map(go).join(', ')}${s.deepest.length > 4 ? ` and ${s.deepest.length - 4} more` : ''}.` : '') +
       `</p>${histSvg(s.depthHist, 'hops from the nearest entry')}`),

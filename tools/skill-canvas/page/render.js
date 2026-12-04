@@ -28,7 +28,7 @@ function boxHtml(n){
   const ex = expanded.has(n.id), tags = [];
   if(n.entry) tags.push('<span class="tag entry">entry</span>');
   if(n.dmi) tags.push('<span class="tag dmi">user-only</span>');
-  if(n.kind !== 'skill') tags.push(`<span class="tag">${n.kind}</span>`);
+  if(n.kind !== 'skill') tags.push(`<span class="tag ${n.kind}">${n.kind === 'root' ? 'root context' : n.kind}</span>`);
   tags.push(`<span class="tag">in ${n.inc.length} · out ${n.out.length}</span>`);
   return `<div class="hd" role="button" tabindex="0" aria-expanded="${ex}" title="${ex ? 'Collapse' : 'Expand'}">` +
     `<span class="cv">${CHEVRON}</span><div class="hx"><div class="t">${esc(n.title)}</div>` +

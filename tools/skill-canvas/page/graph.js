@@ -23,13 +23,16 @@ function pagerank(n, edges, d = 0.85){
 }
 
 const byOutDesc = byId => (a, b) => byId[b.t].out.length - byId[a.t].out.length;
+// Root context files first, then other entries, then by out-degree: the order the tree hangs from.
+const rootsFirst = (a, b) => ((b.kind === 'root') - (a.kind === 'root')) || (b.entry - a.entry) || (b.out.length - a.out.length);
 
 function prep(L){
   const byId = {};
   L.nodes.forEach((n, i) => { byId[n.id] = n; n.ix = i; n.out = []; n.inc = []; });
   L.edges.forEach((e, i) => { e.i = i; byId[e.s].out.push(e); byId[e.t].inc.push(e); });
   L.byId = byId;
-  L.nodes.forEach(n => { n.entry = n.inc.length === 0 && n.kind !== 'resource'; });
+  // A root context file is always an entry; so is a skill or agent nothing references.
+  L.nodes.forEach(n => { n.entry = n.kind === 'root' || (n.inc.length === 0 && n.kind !== 'resource'); });
   markBackEdges(L);
   const rank = pagerank(L.nodes.length, L.edges.map(e => [byId[e.s].ix, byId[e.t].ix]));
   L.nodes.forEach(n => { n.rank = rank[n.ix]; });
@@ -39,7 +42,7 @@ function prep(L){
 // cycle and is drawn dashed; the rest form the DAG the layout hangs boxes on.
 function markBackEdges(L){
   const byId = L.byId, state = {};
-  const order = [...L.nodes].sort((a, b) => (b.entry - a.entry) || (b.out.length - a.out.length));
+  const order = [...L.nodes].sort(rootsFirst);
   L.edges.forEach(e => { e.back = false; });
   for(const r of order){
     if(state[r.id]) continue;
@@ -129,9 +132,10 @@ function analyze(L){
   const ranked = topBy(nodes, n => n.rank, N);
   return {
     files: N, skills: ofKind('skill').length, resources: ofKind('resource').length, agents: ofKind('agent').length,
+    roots: ofKind('root').length,
     // The headline total is skills plus resources; other kinds of file are counted on their own.
     chars: sum([...ofKind('skill'), ...ofKind('resource')], n => n.chars),
-    charsByKind: Object.fromEntries(['skill', 'resource', 'agent'].map(k => [k, sum(ofKind(k), n => n.chars)])),
+    charsByKind: Object.fromEntries(['skill', 'resource', 'agent', 'root'].map(k => [k, sum(ofKind(k), n => n.chars)])),
     links: E, meanLinks: N ? E / N : 0, density: N > 1 ? E / (N * (N - 1)) : 0,
     medianIn: median(nodes.map(n => n.inc.length)), medianOut: median(nodes.map(n => n.out.length)),
     maxIn: topBy(nodes, n => n.inc.length, 1)[0], maxOut: topBy(nodes, n => n.out.length, 1)[0],

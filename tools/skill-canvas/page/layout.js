@@ -1,6 +1,7 @@
 // Tidy-tree layout. Every box hangs under one layout parent, the in-neighbour (over non-back edges)
-// with the largest out-degree: the biggest index that references it. Other arrows are overlays.
-// A subtree owns a horizontal band of its own, so boxes never overlap whatever their sizes.
+// that is a root context file, or else has the largest out-degree: the biggest index that
+// references it. Other arrows are overlays. A subtree owns a horizontal band of its own, so boxes
+// never overlap whatever their sizes.
 
 const CW = 250, CH = 118, EW = 460, EH = 420, GAPX = 150, GAPY = 14, WRAP = 18, FANGAP = 40;
 const RANK_MIN = 0.7, RANK_MAX = 2.4;
@@ -22,11 +23,14 @@ function boxSize(n, lo, hi){
 function treeParents(L){
   L.nodes.forEach(n => { n.kids = []; n.parent = null; });
   L.edges.forEach(e => { e.tree = false; });
-  L.nodes.forEach(n => {
+  const pull = e => [L.byId[e.s].kind === 'root', L.byId[e.s].out.length];
+  const stronger = (a, b) => { const [ra, oa] = pull(a), [rb, ob] = pull(b); return ra !== rb ? ra : oa > ob; };
+  // A root context file hangs under nothing: it is where the tree starts.
+  L.nodes.filter(n => n.kind !== 'root').forEach(n => {
     let best = null;
     n.inc.forEach(e => {
       if(e.back) return;
-      if(!best || L.byId[e.s].out.length > L.byId[best.s].out.length) best = e;
+      if(!best || stronger(e, best)) best = e;
     });
     if(best){ n.parent = best.s; best.tree = true; L.byId[best.s].kids.push(n); }
   });
@@ -48,11 +52,11 @@ function layout(L){
   L.nodes.forEach(n => { [n.w, n.h, n.s] = boxSize(n, lo, hi); });
   treeParents(L);
   const linked = n => n.out.length || n.inc.length;
-  const roots = L.nodes.filter(n => linked(n) && !n.parent).sort((a, b) => (b.entry - a.entry) || (b.out.length - a.out.length));
+  const roots = L.nodes.filter(n => (linked(n) || n.kind === 'root') && !n.parent).sort(rootsFirst);
   const xs = columns(roots);
   let y = 20;
   roots.forEach(r => { y = place(r, 0, y, xs) + 90; });
-  const isolated = L.nodes.filter(n => !linked(n));
+  const isolated = L.nodes.filter(n => !linked(n) && n.kind !== 'root');
   L.isoY = null;
   if(!isolated.length) return;
   const cols = Math.max(4, Math.ceil(Math.sqrt(isolated.length * 2)));

@@ -31,12 +31,13 @@
 </defs><g id="eg"></g></svg></div></div>
 <aside id="stats" aria-label="Statistics"></aside>
 <div id="legend">
+  <div id="lg-root"><span class="sw" style="background:var(--root);border:3px double var(--root-edge)"></span>root context file (AGENTS.md / CLAUDE.md at the repo root): the layout root, always an entry</div>
   <div><span class="sw" style="background:var(--box)"></span>SKILL.md</div>
   <div><span class="sw" style="background:var(--res);border-style:dashed"></span>resource / playbook / reference file</div>
   <div><span class="sw" style="background:var(--agent)"></span>agent definition</div>
   <div><span class="sw" style="background:var(--box);box-shadow:inset 5px 0 0 var(--dmi)"></span>user-invoke only (disable-model-invocation)</div>
   <div><span class="sw" style="border:2.5px solid var(--entry)"></span>entry (no incoming arrows)</div>
-  <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" stroke-width="1.6"/></svg>layout arrow (box hangs under its biggest referrer)</div>
+  <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" stroke-width="1.6"/></svg>layout arrow (box hangs under the root context file, else its biggest referrer)</div>
   <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" opacity=".35"/></svg>other reference (click a box to light up)</div>
   <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" stroke-dasharray="5 4"/></svg>back-edge (closes a cycle)</div>
   <div class="lg-note">Click a box's header to expand it; only expanded prose is selectable. With PageRank size on, a box grows with the attention flowing into it.</div>

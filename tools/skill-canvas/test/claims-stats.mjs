@@ -37,9 +37,12 @@ export async function statsClaims({d, claim, assert, openTab, setToggle}){
         'avg-in': (L.edges.length / L.nodes.length).toFixed(2), 'avg-out': (L.edges.length / L.nodes.length).toFixed(2)};
       const agents = L.nodes.filter(n => n.kind === 'agent').length;
       if(agents) Object.assign(want, {agents: String(agents), 'agent-chars': fmt(o.chars('agent'))});
+      const roots = L.nodes.filter(n => n.kind === 'root').length;
+      if(roots) Object.assign(want, {roots: String(roots), 'root-chars': fmt(o.chars('root'))});
       const wrong = Object.keys(want).filter(k => s.tiles[k] !== want[k]), extra = Object.keys(s.tiles).filter(k => !(k in want));
       assert(!wrong.length && !extra.length, `shown ${JSON.stringify(s.tiles)}, expected ${JSON.stringify(want)}`);
-      return `${want.chars} chars in skills and resources${agents ? `, ${want['agent-chars']} in ${agents} agents apart` : ''}`;
+      return `${want.chars} chars in skills and resources${agents ? `, ${want['agent-chars']} in ${agents} agents apart` : ''}` +
+        `${roots ? `, ${want['root-chars']} in root context apart` : ''}`;
     });
     await claim(`stats [${L.key}]: the in-, out-, links-per-file and depth histograms count every file right`, async () => {
       const deg = {'in-hist': o.ids.map(o.inDeg), 'out-hist': o.ids.map(o.outDeg), 'links-dist': o.ids.map(i => o.inDeg(i) + o.outDeg(i)),
