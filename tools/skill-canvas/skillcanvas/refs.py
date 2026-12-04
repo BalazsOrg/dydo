@@ -6,9 +6,9 @@ same library (`bold`), and pstack's principle naming rule (`convention`): in pot
 leaf is the **principle-<title>** skill, with the title in kebab case", and its Playbooks list
 names files under playbooks/ the same way.
 """
-import os
+import posixpath
 import re
-from pathlib import Path
+from pathlib import PurePosixPath
 
 PATH_RE = re.compile(r"\]\(([^)\s#]+\.md)(?:#[^)]*)?\)|(?<![\w/.])((?:\.\.?/)?(?:[\w.<>-]+/)*[\w<>-]+\.md)\b")
 MENTION_RE = re.compile(r"`/?([a-z0-9][a-z0-9-]*)`|(?<![\w/.:<])/([a-z][a-z0-9-]+)\b(?![/.\w])")
@@ -42,36 +42,36 @@ class Graph:
 class Resolver:
     def __init__(self, base, nodes, skills):
         self.base, self.nodes, self.skills = base, nodes, skills
-        self.by_path = {os.path.normpath(n["path"]): nid for nid, n in nodes.items()}
+        self.by_path = {posixpath.normpath(n["path"]): nid for nid, n in nodes.items()}
 
     def path(self, n, ref):
         """The node a written path points at, trying the readings a skill author might mean."""
-        fdir, sdir = Path(n["path"]).parent, Path(n["skilldir"])
+        fdir, sdir = PurePosixPath(n["path"]).parent, PurePosixPath(n["skilldir"])
         for c in (fdir / ref, sdir / ref, self.base / ref):
-            hit = self.by_path.get(os.path.normpath(c))
+            hit = self.by_path.get(posixpath.normpath(c))
             if hit:
                 return hit
         return (self._same_skill(n, ref) or self._skill_md(ref) or self._under_skill(ref)
                 or self._unique_suffix(ref))
 
     def _same_skill(self, n, ref):
-        bn = os.path.basename(ref)
+        bn = posixpath.basename(ref)
         same = [i for i, x in self.nodes.items() if x["skilldir"] == n["skilldir"] and x["rel"].endswith(bn)
                 and (x["rel"] == ref or x["rel"].endswith("/" + ref) or x["rel"] == bn)]
         return same[0] if len(same) == 1 else None
 
     def _skill_md(self, ref):
-        parts = Path(ref).parts
+        parts = PurePosixPath(ref).parts
         if len(parts) >= 2 and parts[-1] == "SKILL.md" and parts[-2] in self.skills:
             return self.skills[parts[-2]]
         return None
 
     def _under_skill(self, ref):
-        parts = Path(ref).parts
+        parts = PurePosixPath(ref).parts
         for i, p in enumerate(parts[:-1]):
             if p in self.skills:
-                c = Path(self.nodes[self.skills[p]]["skilldir"]) / Path(*parts[i + 1:])
-                hit = self.by_path.get(os.path.normpath(c))
+                c = PurePosixPath(self.nodes[self.skills[p]]["skilldir"]) / PurePosixPath(*parts[i + 1:])
+                hit = self.by_path.get(posixpath.normpath(c))
                 if hit:
                     return hit
         return None
@@ -121,7 +121,7 @@ def _section(body, heading, nid, unresolved):
 
 def _principle_index(g, r, nid, body, unresolved):
     """poteto-mode's index: each Principles entry and each Playbooks title names its leaf."""
-    sdir = Path(r.nodes[nid]["skilldir"])
+    sdir = PurePosixPath(r.nodes[nid]["skilldir"])
     for m in PRINCIPLE_ENTRY_RE.finditer(_section(body, "Principles", nid, unresolved)):
         title, named = m.group(1).rstrip("."), m.group(2)
         target = named or "principle-" + kebab(title)
@@ -132,7 +132,7 @@ def _principle_index(g, r, nid, body, unresolved):
     lines = [ln for ln in _section(body, "Playbooks", nid, unresolved).strip().split("\n") if ln.strip()]
     for title in [t.strip().rstrip(".") for t in (lines[-1].split(",") if lines else [])]:
         rel = "playbooks/" + kebab(title) + ".md"
-        tgt = r.by_path.get(os.path.normpath(sdir / rel))
+        tgt = r.by_path.get(posixpath.normpath(sdir / rel))
         if tgt:
             g.add(nid, tgt, "convention", f"Playbooks list: {title}")
         else:
@@ -143,9 +143,9 @@ def _playbook_mentions(g, r, nid, body):
     pm = r.skills.get("poteto-mode")
     if not pm:
         return
-    pmdir = Path(r.nodes[pm]["skilldir"])
+    pmdir = PurePosixPath(r.nodes[pm]["skilldir"])
     for m in PLAYBOOK_RE.finditer(body):
-        g.add(nid, r.by_path.get(os.path.normpath(pmdir / "playbooks" / (kebab(m.group(1)) + ".md"))),
+        g.add(nid, r.by_path.get(posixpath.normpath(pmdir / "playbooks" / (kebab(m.group(1)) + ".md"))),
               "convention", m.group(0))
 
 

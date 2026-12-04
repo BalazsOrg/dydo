@@ -22,10 +22,11 @@ def main():
     ap.add_argument("--cache", type=Path, default=HERE / ".cache")
     args = ap.parse_args()
     root = sources.repo_root(HERE)
-    plan = [(sources.dydo(root), root)] + [(lib, sources.fetch(lib, args.cache)) for lib in sources.EXTERNAL]
+    dydo = sources.dydo(root)
+    plan = [(dydo, sources.working_tree(root, dydo))] + [(lib, sources.pinned(lib, args.cache)) for lib in sources.EXTERNAL]
     libraries = []
-    for lib, checkout in plan:
-        base, nodes, skills = collect.collect(lib, checkout)
+    for lib, tree in plan:
+        base, nodes, skills = collect.collect(lib, tree)
         edges, unresolved, missing = refs.resolve(lib, base, nodes, skills)
         libraries.append(page.library_data(lib, nodes, edges, missing))
         sha = lib.sha if "+" in lib.sha else lib.sha[:12]

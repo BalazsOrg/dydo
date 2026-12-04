@@ -1,13 +1,12 @@
-"""Reference detection keeps the prototype's four rules, on a fixture library written to a temp dir."""
+"""Reference detection keeps the prototype's four rules, on a fixture library."""
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from skillcanvas import collect, refs  # noqa: E402
-from skillcanvas.sources import Library  # noqa: E402
+from skillcanvas.sources import Library, Tree  # noqa: E402
 
 FILES = {
     "skills/alpha/SKILL.md": "---\nname: alpha\ndescription: >\n  First skill.\n---\n"
@@ -27,13 +26,9 @@ FILES = {
 
 
 def graph(principle_rule):
-    with tempfile.TemporaryDirectory() as root:
-        for rel, text in FILES.items():
-            (Path(root) / rel).parent.mkdir(parents=True, exist_ok=True)
-            (Path(root) / rel).write_text(text, encoding="utf-8")
-        lib = Library("fixture", "fixture", "fixture", "0" * 40, principle_rule=principle_rule)
-        base, nodes, skills = collect.collect(lib, root)
-        edges, _, missing = refs.resolve(lib, base, nodes, skills)
+    lib = Library("fixture", "fixture", "fixture", "0" * 40, principle_rule=principle_rule)
+    base, nodes, skills = collect.collect(lib, Tree(dict(FILES)))
+    edges, _, missing = refs.resolve(lib, base, nodes, skills)
     short = lambda nid: nodes[nid]["name"]  # noqa: E731
     return {(short(e["source"]), short(e["target"])): e["kinds"] for e in edges}, missing, nodes
 
