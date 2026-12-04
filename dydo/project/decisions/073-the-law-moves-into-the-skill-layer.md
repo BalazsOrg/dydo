@@ -99,9 +99,9 @@ flavors of it. So the same meta skill can build them."
 - **Names, Q26 = a, for now**
   ([DECIDED Q26](https://linear.app/bodnar-balazs/issue/DYD-1684#comment-ae73e07d-d032-441a-a846-9812f60917bf)):
   `tech-principles`, `<product>-principles`, `author-principles`. He is on the fence about
-  `coding-principles` for the first: "I could imagine changing it to coding-principles and then we
-  kind of went full circle from the coding-standards, and tech is kind of general and what it is
-  really about is coding ... but I'm still on the fence." Revisited at DYD-1684's final sweep.
+  `coding-principles` for the first: "26. a. (but I could imagine changing it to coding-principles
+  and then we kind of went full circle from the coding-standards, and tech is kind of general and
+  what it is really about is coding), but I'm still on the fence". Revisited at DYD-1684's final sweep.
 
 ### 3. dydo ships its general tech principles into the project's own skill (Q20, Q25)
 
@@ -111,7 +111,7 @@ be a heavily human involved (HITL) process. So technically (a), and on updates t
 reflected." His reason the tech side ships
 ([round 12](https://linear.app/bodnar-balazs/issue/DYD-1684#comment-6668911c-429b-4a60-bdf2-762d6034010a)):
 "I think the tech law doesn't change much from project to project (especially if it's general) so it
-can ship with dydo."
+can ship with dydo".
 
 - `dydo init` writes dydo's general tech principles into the project's own `tech-principles` skill.
 - `update-dydo` merges later releases into it and keeps the project's changes, the way every dydo
@@ -123,14 +123,14 @@ can ship with dydo."
 His words: "DYDO's own product law can be also shipped as a logged skill, but the point is that
 nothing explicitly will reference it and it will only come up when searched for. So it won't disturb
 any water, but it will still be available, kind of like how it would have been if it lived in the
-docs." The DECIDED settles the form: "dydo's product law in downstream projects: a reference doc,
-written by a deterministic scaffolding step."
+docs." He then placed it by the cut in §1: "although by my own rule then this belongs in the
+reference part of the docs of the downstream projects. But it's probably just a simple deterministic
+scaffolding step." The DECIDED records it: "dydo's product law in downstream projects: a reference
+doc, written by a deterministic scaffolding step."
 
 - Downstream, it is a reference doc written by a deterministic scaffolding step. Nothing points at
   it, so agents find it only by searching.
 - In the dydo repository itself, it is dydo's product-principles skill.
-
-His verbatim says "skill" and the DECIDED says "reference doc" (Open point 2).
 
 ### 5. Changing any principle is always HITL (Q25, Q26)
 
@@ -169,14 +169,14 @@ separately could probably make sense too (I might be wrong, I don't know how the
   ([Fowler, 2026-03-24](https://martinfowler.com/bliki/ArchitectureDecisionRecord.html)).
   adr.github.io: "ADR usage can be extended to design and other decisions ("any decision record")"
   ([adr.github.io](https://adr.github.io/)).
-- **The main template keeps one log and allows categories.** MADR was renamed "Markdown Any Decision
+- **The main template leaves the layout open.** MADR was renamed "Markdown Any Decision
   Records" in 3.0 and back to "Architectural" in 4.0: "They can still be used to sustain any
   decision, our focus is on architectural decisions." It "does not enforce any repository or
   directory organization structure"; a log may be split into category subfolders, in which case
   numbers are unique only within a category, and the split "comes down to a meta-decision to be made
   rather early on" ([MADR](https://adr.github.io/madr/)).
-- **Teams often widen one log rather than split it.** Henderson's collection: teams that rename
-  `adr/` to `decisions/` start putting "vendor decisions, planning decisions, scheduling decisions"
+- **Some teams widen one log rather than split it.** Henderson's collection: when some teams rename
+  `adr/` to `decisions/`, they start putting "vendor decisions, planning decisions, scheduling decisions"
   in it, and "All of these kinds of information can use the same template"
   ([joelparkerhenderson/architecture-decision-record](https://github.com/joelparkerhenderson/architecture-decision-record)).
   It never discusses separate logs per kind.
@@ -202,21 +202,22 @@ separately could probably make sense too (I might be wrong, I don't know how the
 - Today 9 of the 75 earlier records carry `applies:`, every slug `dydo-`. No `tech-` slug exists yet, as the
   tech law is empty. In dydo, the product law is "how agents work", so most dydo records are
   product-law records by construction.
-- Many records weigh both laws at once. This one does: a product-law choice (where the law lives)
-  that also sets a tech-law home. A clean split would force such a record into one log or into two
-  linked halves.
+- Some records decide for both laws at once. This one does: it moves the product principles and the
+  tech principles together. A split by law would have to place such a record in one log by judgment,
+  or cut it into two linked halves.
 
 ### Options
 
 | | Option | For | Against |
 | -- | -- | -- | -- |
-| A | **One log; the `applies:` prefix is the split.** Nothing moves. A filtered view (a `dydo check` listing or an index section) is added only if he wants to browse one side. | No migration, links and numbers stay. Mixed records stay whole. Matches the one-log practice of Fowler, MADR and Henderson. The sort already rides on the law, which is what he connected it to. | The split is invisible in the folder. Records without `applies:` (66 of them, until the F14 backfill) are unsorted. |
+| A | **One log; the `applies:` prefix is the split.** Nothing moves. A filtered view (a `dydo check` listing or an index section) is added only if he wants to browse one side. | No migration, links and numbers stay. Records that decide for both laws stay whole. Compatible with Fowler's single `doc/adr` folder and the examples in MADR and Henderson. The sort already rides on the law, which is what he connected it to. | The split is invisible in the folder. Records without `applies:` (66 of them) stay unsorted until the F14 backfill tags them, and it tags only accepted records; superseded ones stay untagged. |
 | B | **One log, a `kind:` field** (`tech`, `product`, `both`) in frontmatter. | Cheap, explicit, survives a record that cites no slug. Glukhov's `Type` field. | A second label beside `applies:` that can disagree with it. |
-| C | **Two logs**: `decisions/tech/` (ADR) and `decisions/product/` (PDR), numbered per log, as MADR's categories and Glukhov's layout allow. | The split is visible; each side reads as its own case law. | Moves or freezes 75 records and every link to them; numbers stop being unique; mixed records must be split or placed by judgment. |
+| C | **Two logs**: `decisions/tech/` (ADR) and `decisions/product/` (PDR), numbered per log, as MADR's categories and Glukhov's layout allow. | The split is visible; each side reads as its own case law. | Moves or freezes 75 records and every link to them; numbers become unique only per log (three, `008`, `009` and `012`, already repeat); records that decide for both laws must be split or placed by judgment. |
 | D | **Two logs from now on**, the existing records left where they are. | No migration. | Three places to look, and the rule for a mixed record is still needed. |
 
-**Recommendation: A.** The `applies:` prefix already sorts each record by the law it applies, the
-established practice keeps one log, and mixed records like this one stay whole. Revisit when the
+**Recommendation: A.** The `applies:` prefix already sorts each record by the law it applies, at no
+migration cost; records that decide for both laws, like this one, stay whole; and the sources above
+allow a single log, though none mandates one. Revisit when the
 tech law has enacted slugs and the backfill has tagged the older records; by then the counts show
 whether a reader actually needs the split.
 
@@ -237,8 +238,10 @@ Each line below is DR 066's text as accepted; the replacement is what this recor
   dydo ships its general tech principles into each project's `tech-principles` skill (§3).
 - **Decision 6, adopters.** "**Adopters** get dydo's product law read-only at `law/dydo/`, beside
   their own two laws." → Adopters get dydo's product law as a reference doc written by scaffolding,
-  which nothing points at (§4). The rest of that bullet, an empty law with a short guide, is replaced
-  by the shipped tech principles (§3) and the author meta-skill (§2).
+  which nothing points at (§4). It stays read-only for them: "They never edit it" stands. "They also
+  get an empty law of their own" changes for the tech side only: their tech principles start from
+  dydo's shipped ones (§3). Whether the short guide that bullet names stays, and where, is not ruled
+  (Open point 2).
 - **Decision 7.** "a new project starts empty" → a new project starts with dydo's general tech
   principles (§3); its product principles start empty and grow in grilling sessions (§2).
 - **Decision 7, also amended, beyond DYD-1865's list.** "No up-front elicitation interview and no
@@ -255,10 +258,10 @@ councils and the tribunal.
 1. **The skill/doc cut as a law entry.** §1 records it in his words. Its slug (in the design group,
    `dydo-design-…`), its one-line statement and the axiom it cites are his, and no ruling names
    them.
-2. **Skill or reference doc downstream.** His Q24 words say dydo's product law "can be also shipped
-   as a logged skill" that nothing references; the DECIDED line says "a reference doc, written by a
-   deterministic scaffolding step", as does DYD-1865. This record follows the DECIDED. He confirms
-   which.
+2. **The adopter's short guide.** DR 066 decision 6 gives adopters a short guide to their own law:
+   F11's test, the law's three parts, a principle cites an axiom or a broader principle, a DR cites
+   the law it applies, the owner writes it. No ruling says whether it stays as a doc, moves into
+   `author-principles`, or goes.
 3. **Where the axioms live.** The leaves point at their axioms and agents need not read them (§2).
    Whether axioms stay in docs or sit beside the leaves is not ruled.
 4. **The principle-change check.** Its mechanism, and whether `dydo guard lift` serves it, is

@@ -10,7 +10,7 @@ weighed:
 
 # 066 - The Law, Councils and the Tribunal
 
-> **Amended by [073 - The Law Moves into the Skill Layer](./073-the-law-moves-into-the-skill-layer.md)** (proposed 2026-12-04, pending Balazs's approval): decision 2's "skill prose is not part of the law", decision 6's `dydo/law/` layout, "dydo's own tech law is an example to write, not shipped" and adopters' `law/dydo/`, and decision 7's "no new skill" and "a new project starts empty". The principles move into the `tech-principles` and `<product>-principles` skills. The rest remains in force.
+> **Proposed amendment by [073 - The Law Moves into the Skill Layer](./073-the-law-moves-into-the-skill-layer.md)** (2026-12-04, pending Balazs's approval): decision 2's "Standards, requirements and the moves in skill prose are not part of the law", decision 6's `dydo/law/` layout, "dydo's own tech law is an example to write, not shipped" and adopters' `law/dydo/`, and decision 7's "no new skill" and "a new project starts empty". The principles move into the `tech-principles` and `<product>-principles` skills. The rest remains in force.
 
 Each project carries a law (axioms, then principles, then case law) so agents can learn to judge the
 way Balazs would. A Decision Record cites the law it applies and the values it weighed. A council of
