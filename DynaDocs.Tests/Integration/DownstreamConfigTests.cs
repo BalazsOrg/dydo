@@ -45,7 +45,7 @@ public class DownstreamConfigTests : IntegrationTestBase
 
         (await JoinProjectAsync("claude")).AssertSuccess();
 
-        var result = Text(ClaudeSettings);
+        var result = WithoutPostToolUse(Text(ClaudeSettings), "dydo guard --host claude");
         var expected = WithoutStopBlock(original
             .Replace($"\"{OldClaudeMatcher}\"", $"\"{ClaudeMatcher}\"")
             .Replace("\"command\": \"dydo guard\"", "\"command\": \"dydo guard --host claude\""));
@@ -83,7 +83,7 @@ public class DownstreamConfigTests : IntegrationTestBase
         Assert.Equal(config + "\n[features]\nmemories = false\n", Text(CodexConfig));
         Assert.True(PreservedText.HasBom(At(CodexConfig)));
 
-        var result = Text(CodexHooks);
+        var result = WithoutPostToolUse(Text(CodexHooks), "dydo guard");
         Assert.Equal(WithoutStopBlock(hooks.Replace($"\"{OldCodexMatcher}\"", $"\"{CodexMatcher}\"")), result);
         AssertForeignHookLinesIdentical(hooks, result);
         var preToolUse = Assert.IsType<JsonArray>(Parse(result)["hooks"]?["PreToolUse"]);
@@ -177,9 +177,9 @@ public class DownstreamConfigTests : IntegrationTestBase
         Assert.Equal(WithoutStopBlock(settings
             .Replace($"\"{OldClaudeMatcher}\"", $"\"{ClaudeMatcher}\"")
             .Replace("\"command\": \"dydo guard\"", "\"command\": \"dydo guard --host claude\"")),
-            Decode("utf-16le", File.ReadAllBytes(At(ClaudeSettings))));
+            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(ClaudeSettings))), "dydo guard --host claude"));
         Assert.Equal(WithoutStopBlock(hooks.Replace($"\"{OldCodexMatcher}\"", $"\"{CodexMatcher}\"")),
-            Decode("utf-16le", File.ReadAllBytes(At(CodexHooks))));
+            WithoutPostToolUse(Decode("utf-16le", File.ReadAllBytes(At(CodexHooks))), "dydo guard"));
         var localResult = Decode("utf-16le", File.ReadAllBytes(At(ClaudeLocalSettings)));
         Assert.StartsWith("{\r\n  \"foreign\": \"keep\",", localResult);
         Assert.Contains("Bash(dydo:*)", localResult);
@@ -224,9 +224,20 @@ public class DownstreamConfigTests : IntegrationTestBase
     }
 
     // The Stop member, the comma before it and its whole array: what dropping dydo's only Stop entry removes.
-    private static string WithoutStopBlock(string text)
+    private static string WithoutStopBlock(string text) => WithoutBlock(text, "Stop");
+
+    // The join's one addition, the PostToolUse guard entry (DYD-1885), checked and then cut, so the
+    // rest of the text can be compared byte for byte.
+    private static string WithoutPostToolUse(string text, string guard)
     {
-        var key = text.IndexOf("\"Stop\"", StringComparison.Ordinal);
+        var postToolUse = Assert.IsType<JsonArray>(Parse(text)["hooks"]?["PostToolUse"]);
+        Assert.Equal([guard], HookTestAssertions.Commands(Assert.Single(postToolUse)));
+        return WithoutBlock(text, "PostToolUse");
+    }
+
+    private static string WithoutBlock(string text, string name)
+    {
+        var key = text.IndexOf($"\"{name}\"", StringComparison.Ordinal);
         var start = text.LastIndexOf(',', key);
         var depth = 0;
         var end = text.IndexOf('[', key);
