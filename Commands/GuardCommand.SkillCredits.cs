@@ -6,13 +6,14 @@ using DynaDocs.Services;
 
 /// <summary>
 /// The skill-credit nudge (DYD-1852): an agent reads every line of a skill it loads, so credits for
-/// borrowed material live in <c>third-party-notices/</c>, never in a skill. A <c>git commit</c> whose
-/// added lines put a credit line in a file under the repository's <c>skills/</c> meets a warn: it
-/// blocks once and the same command, retried, passes. What the commit takes is read offline, in the
-/// call's directory or the tree git -C names there, before any of the line runs: the index; with -a or
-/// --all the tracked working tree; with pathspecs (and no -i) only the working tree they name, an
-/// untracked file included; and the paths each earlier <c>git add</c> on the line in the same
-/// repository stages. State git cannot read finds nothing, so it never warns on its own.
+/// borrowed material live in <c>third-party-notices/</c>, never in a skill. A <c>git commit</c> that
+/// would add a credit line to a file under the repository's <c>skills/</c> meets a warn: it blocks once
+/// and the same command, retried, passes. The hook runs before any of the line does, so it works out
+/// offline, file by file, which version each commit takes: the working tree's when an earlier
+/// <c>git add</c> on the line, -a, or the commit's own paths stage it, else the index's; a path-limited
+/// commit without -i takes only its paths. Paths are matched by git itself (<c>git ls-files</c>). That
+/// version's lines are compared with HEAD's; a symbolic link's content is its target name, as git
+/// stages it. State git cannot read finds nothing, so it never warns on its own.
 /// </summary>
 public static partial class GuardCommand
 {
@@ -21,15 +22,10 @@ public static partial class GuardCommand
 
     private const int SkillCreditExamples = 3;
 
-    // An untracked file larger than this is no skill text; it is not read.
+    // A working-tree file larger than this is no skill text; it is not read.
     private const long SkillCreditMaxFileBytes = 1 << 20;
 
-    // Diff output pinned against configuration: plain a/ b/ prefixes, root-relative paths, no textconv.
-    private static readonly string[] SkillCreditDiff =
-    [
-        "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-        "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
-    ];
+    private const string SkillsPathspec = ":(top)skills/";
 
     internal static WarnStep? SkillCreditWarn(string command, IReadOnlyList<string>? argv, string? cwd, ShellDialect shell, GuardEnv env)
     {
@@ -62,29 +58,47 @@ public static partial class GuardCommand
             "Run the same command again to proceed anyway.");
     }
 
-    // The credit lines one commit would add: what it takes from the index and working tree, and what
-    // the adds before it on the line, in the same repository, stage first.
+    // The credit lines one commit would add, from the version of each skill file it takes.
     private static List<(string Path, string Line)> CommitCredits(GitStagingCall commit, IEnumerable<GitStagingCall> adds, string directory)
     {
         var tree = StagingTree(commit, directory);
         var top = TopLevel(tree);
         if (top == null)
             return [];
-        if (commit.Pathspecs.Count > 0 && !commit.Include)
-            return WorkingTreeCredits(tree, top, commit.Pathspecs, untracked: true);
 
-        var found = IndexCredits(tree);
-        if (commit.All)
-            found.AddRange(WorkingTreeCredits(tree, top, [":/"], untracked: false));
-        if (commit.Include)
-            found.AddRange(WorkingTreeCredits(tree, top, commit.Pathspecs, untracked: false));
+        // Root-relative paths the line stages from the working tree before this commit runs.
+        var staged = new HashSet<string>(StringComparer.Ordinal);
         foreach (var add in adds)
         {
             var addTree = StagingTree(add, directory);
             if (TopLevel(addTree) == top)
-                found.AddRange(WorkingTreeCredits(addTree, top, add.Pathspecs, add.Untracked));
+                staged.UnionWith(Matching(addTree, add, untracked: add.Untracked));
         }
-        return found;
+
+        return [.. TakenVersions(commit, tree, top, staged)
+            .Where(taken => IsSkillPath(taken.Key))
+            .SelectMany(taken => AddedCredits(top, taken.Key, taken.Value))];
+    }
+
+    // Each path the commit takes, and whether it takes the working tree's version (else the index's).
+    private static Dictionary<string, bool> TakenVersions(GitStagingCall commit, string tree, string top, HashSet<string> staged)
+    {
+        var taken = new Dictionary<string, bool>(StringComparer.Ordinal);
+        if (!commit.NamesPaths || commit.Include)
+        {
+            var tracked = commit.All ? Listed(top, ["ls-files", "-z", "--cached", "--full-name", "--", SkillsPathspec]) : [];
+            foreach (var path in ChangedSkillPaths(top))
+                taken[path] = staged.Contains(path) || tracked.Contains(path);
+        }
+        if (commit.NamesPaths)
+        {
+            // The commit's own paths, as tracked when it runs: the index, plus what the line added.
+            var named = Matching(tree, commit, untracked: true);
+            var trackedNow = Listed(top, ["ls-files", "-z", "--cached", "--full-name", "--", SkillsPathspec]);
+            foreach (var path in named.Where(p => trackedNow.Contains(p) || staged.Contains(p)))
+                taken[path] = true;
+        }
+        return taken;
     }
 
     private static string StagingTree(GitStagingCall call, string directory) =>
@@ -96,66 +110,94 @@ public static partial class GuardCommand
         return result.Ok ? Path.GetFullPath(result.Text.Trim()) : null;
     }
 
-    private static List<(string Path, string Line)> IndexCredits(string tree)
+    private static HashSet<string> Listed(string tree, string[] arguments)
     {
-        var diff = GitRunner.Run(tree, [.. SkillCreditDiff, "--cached", "--", ":(top)skills/"]);
-        return diff.Ok ? SkillCreditLines(diff.Text) : [];
+        var result = GitRunner.Run(tree, arguments);
+        return result.Ok ? new HashSet<string>(result.Entries, StringComparer.Ordinal) : [];
     }
 
-    // The working tree the pathspecs name, against HEAD; before the first commit, the index and the
-    // working tree against it. With untracked, the untracked files they name, read whole.
-    private static List<(string Path, string Line)> WorkingTreeCredits(string tree, string top, IReadOnlyList<string> pathspecs, bool untracked)
+    // The skill paths whose index or working tree differs from HEAD, and the untracked ones; before
+    // the first commit, every indexed skill path.
+    private static HashSet<string> ChangedSkillPaths(string top)
     {
-        var diff = GitRunner.Run(tree, [.. SkillCreditDiff, "HEAD", "--", .. pathspecs]);
-        var text = diff.Ok
-            ? diff.Text
-            : GitRunner.Run(tree, [.. SkillCreditDiff, "--cached", "--", .. pathspecs]).Text
-                + "\n" + GitRunner.Run(tree, [.. SkillCreditDiff, "--", .. pathspecs]).Text;
-        var found = SkillCreditLines(text);
-        if (untracked)
-            found.AddRange(UntrackedCredits(tree, top, pathspecs));
-        return found;
+        var paths = Listed(top, ["ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", SkillsPathspec]);
+        var head = GitRunner.Run(top, "rev-parse", "--verify", "--quiet", "HEAD").Ok;
+        if (!head)
+        {
+            paths.UnionWith(Listed(top, ["ls-files", "-z", "--cached", "--full-name", "--", SkillsPathspec]));
+            return paths;
+        }
+        paths.UnionWith(Listed(top, ["diff", "--name-only", "-z", "--no-relative", "--no-renames", "HEAD", "--", SkillsPathspec]));
+        paths.UnionWith(Listed(top, ["diff", "--cached", "--name-only", "-z", "--no-relative", "--no-renames", "--", SkillsPathspec]));
+        return paths;
     }
 
-    private static IEnumerable<(string Path, string Line)> UntrackedCredits(string tree, string top, IReadOnlyList<string> pathspecs)
+    // The root-relative paths a call's pathspecs match, as git matches them: tracked files, and
+    // untracked unignored ones when asked. A pathspec file is read as git reads it, NUL- or
+    // line-separated; one that cannot be read, or stdin, names nothing.
+    private static HashSet<string> Matching(string tree, GitStagingCall call, bool untracked)
     {
-        var listed = GitRunner.Run(tree, ["ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", .. pathspecs]);
-        if (!listed.Ok)
-            yield break;
-        foreach (var path in listed.Entries.Where(IsSkillPath))
+        var pathspecs = call.Pathspecs.Concat(PathspecFileEntries(tree, call)).ToList();
+        if (pathspecs.Count == 0)
+            return [];
+        string[] which = untracked ? ["--cached", "--others", "--exclude-standard"] : ["--cached"];
+        return Listed(tree, ["ls-files", "-z", "--full-name", .. which, "--", .. pathspecs]);
+    }
+
+    private static IEnumerable<string> PathspecFileEntries(string tree, GitStagingCall call)
+    {
+        if (call.PathspecFile is null or "-")
+            return [];
+        try
+        {
+            var text = File.ReadAllText(Path.Combine(tree, call.PathspecFile));
+            return text.Split(call.PathspecFileNul ? '\0' : '\n').Select(e => e.TrimEnd('\r')).Where(e => e.Length > 0);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+    }
+
+    // The credit lines the taken version has more often than HEAD's version of the path.
+    private static IEnumerable<(string Path, string Line)> AddedCredits(string top, string path, bool fromWorkingTree)
+    {
+        var after = fromWorkingTree ? WorkingTreeText(top, path) : Blob(top, ":" + path);
+        var credits = CreditLines(after);
+        if (credits.Count == 0)
+            return [];
+        var before = CreditLines(Blob(top, "HEAD:" + path)).GroupBy(l => l).ToDictionary(g => g.Key, g => g.Count());
+        return credits.GroupBy(l => l)
+            .SelectMany(g => g.Skip(before.GetValueOrDefault(g.Key)))
+            .Select(line => (path, line));
+    }
+
+    private static List<string> CreditLines(string text) =>
+        [.. text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => SkillCreditRegex().IsMatch(l))];
+
+    private static string Blob(string top, string revision)
+    {
+        var result = GitRunner.Run(top, "cat-file", "blob", revision);
+        return result.Ok ? result.Text : "";
+    }
+
+    // The working-tree version git would stage: a link's target name, a regular file's text.
+    private static string WorkingTreeText(string top, string path)
+    {
+        try
         {
             var file = new FileInfo(Path.Combine(top, path));
-            if (!file.Exists || file.Length > SkillCreditMaxFileBytes)
-                continue;
-            foreach (var line in File.ReadLines(file.FullName).Where(l => SkillCreditRegex().IsMatch(l)))
-                yield return (path, line);
+            if (file.LinkTarget is { } target)
+                return target;
+            return file.Exists && file.Length <= SkillCreditMaxFileBytes ? File.ReadAllText(file.FullName) : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "";
         }
     }
 
     private static bool IsSkillPath(string path) => path.StartsWith("skills/", StringComparison.Ordinal);
-
-    /// <summary>The added credit lines in a unified diff under skills/, each with the path it lands in.</summary>
-    internal static List<(string Path, string Line)> SkillCreditLines(string diff)
-    {
-        var found = new List<(string, string)>();
-        string? path = null;
-        foreach (var raw in diff.Split('\n'))
-        {
-            var line = raw.TrimEnd('\r');
-            if (line.StartsWith("+++ ", StringComparison.Ordinal))
-                path = DiffTarget(line[4..]) is { } target && IsSkillPath(target) ? target : null;
-            else if (path != null && line.StartsWith('+') && SkillCreditRegex().IsMatch(line[1..]))
-                found.Add((path, line[1..]));
-        }
-        return found;
-    }
-
-    // A "+++" header's file: "b/<path>", quoted when git escapes it; /dev/null for a deletion.
-    private static string? DiffTarget(string header)
-    {
-        var target = header.Trim('"');
-        return target.StartsWith("b/", StringComparison.Ordinal) ? target[2..] : null;
-    }
 
     // An HTML comment that credits a source (adapted, adopted, copied ... from; a license in
     // parentheses; Credit:), or a credits: key, as a SKILL.md frontmatter would carry it.

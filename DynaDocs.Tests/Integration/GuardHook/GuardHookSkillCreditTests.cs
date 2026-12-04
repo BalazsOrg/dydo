@@ -118,6 +118,86 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.Contains("third-party-notices/", (await GuardWithStdinAsync(Bash("git commit -m x"))).AssertPreToolUseDenied());
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-1859 a second commit on the line shared the first's key and was dropped, missing the credit staged before it")]
+    public async Task SecondCommitOnTheLine_IsReadToo()
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(Bash("git commit -m docs && git add skills/productivity/grill/SKILL.md && git commit -m docs"));
+
+        Assert.Contains("third-party-notices/", result.AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1859 --pathspec-from-file was dropped from an add and from a path-limited commit")]
+    public async Task PathspecFromFile_SelectsThePaths()
+    {
+        await InitRepositoryAsync();
+        Stage("ordinary.txt", "one\n");
+        Git("commit", "-q", "-m", "base");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        WriteFile("skill-paths.txt", "skills/productivity/grill/SKILL.md\n");
+        WriteFile("ordinary-paths.txt", "ordinary.txt\n");
+
+        var added = await GuardWithStdinAsync(Bash("git add --pathspec-from-file=skill-paths.txt && git commit -m skill"));
+        Git("add", "skills/productivity/grill/SKILL.md");
+        WriteFile("ordinary.txt", "two\n");
+        var limited = Decision(await GuardWithStdinAsync(Bash("git commit -m selected --pathspec-from-file ordinary-paths.txt")));
+
+        Assert.Contains("third-party-notices/", added.AssertPreToolUseDenied());
+        Assert.Equal("allow", limited);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1859 a path-limited commit of . was warned about an untracked skill git leaves out")]
+    public async Task PathLimitedCommitOfTheTree_IgnoresAnUntrackedSkill()
+    {
+        await InitRepositoryAsync();
+        Stage("ordinary.txt", "one\n");
+        Git("commit", "-q", "-m", "base");
+        WriteFile("ordinary.txt", "two\n");
+        WriteFile("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash("git commit -m selected -- ."))));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-1859 restaging a clean skill over a staged credit still warned")]
+    [InlineData("git commit -am clean")]
+    [InlineData("git add skills/productivity/grill/SKILL.md && git commit -m clean")]
+    [InlineData("git commit -i -m clean skills/productivity/grill/SKILL.md")]
+    public async Task RestagingACleanVersion_Passes(string command)
+    {
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        WriteFile("skills/productivity/grill/SKILL.md", "# Grill\n\nAsk one question at a time.\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash(command))));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1859 the untracked scan followed a skill symlink and printed its target's lines")]
+    public async Task SkillSymlink_IsReadAsItsTargetName()
+    {
+        await InitRepositoryAsync();
+        var outside = Path.Combine(HostScratch, "outside.md");
+        File.WriteAllText(outside, Credit + "\n");
+        Directory.CreateDirectory(Path.Combine(TestDir, "skills"));
+        try { File.CreateSymbolicLink(Path.Combine(TestDir, "skills", "link.md"), outside); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
+
+        var result = await GuardWithStdinAsync(Bash("git add skills/link.md && git commit -m link"));
+
+        Assert.Equal("allow", Decision(result));
+        Assert.DoesNotContain("someone/skills", result.Stderr);
+    }
+
     [Theory]
     [Trait("Job", "contract: DYD-1852 the staging reader: git -C names the tree; -a, --all, -i and pathspecs as git reads them; option values are not pathspecs")]
     [InlineData("git commit -m 'a b'", null, "", false, false)]
@@ -143,6 +223,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     [InlineData("git stage -u && git commit -m x", "Add::/:False,Commit::True")]
     [InlineData("git add -n a.md && git commit -m x", "Commit::True")]
     [InlineData("git status && git commit -m x", "Commit::True")]
+    [InlineData("git commit -m a && git add x.md && git commit -m a", "Commit::True,Add:x.md:True,Commit::True")]
     public void FindStagingCalls_ReadsAddsInOrder(string command, string expected)
     {
         var calls = PrCallScanner.FindStagingCalls(command, ShellDialect.Posix);

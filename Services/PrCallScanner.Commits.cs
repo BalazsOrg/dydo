@@ -6,32 +6,38 @@ internal enum GitStagingKind { Add, Commit }
 /// <summary>
 /// One <c>git add</c> or <c>git commit</c> a command line makes (DYD-1852). <see cref="Directory"/> is
 /// the tree git -C names, relative to the call's directory, or null. <see cref="Pathspecs"/> are the
-/// paths it names, as written. A commit's <see cref="All"/> is -a or --all, its <see cref="Include"/>
-/// -i or --include; an add's <see cref="Untracked"/> is false for -u, which stages tracked files only.
-/// An add of -A or -u with no paths names the whole tree, <c>:/</c>.
+/// paths it names, as written; <see cref="PathspecFile"/> is a <c>--pathspec-from-file</c> operand,
+/// NUL-separated when <see cref="PathspecFileNul"/>. A commit's <see cref="All"/> is -a or --all, its
+/// <see cref="Include"/> -i or --include; an add's <see cref="Untracked"/> is false for -u, which
+/// stages tracked files only. An add of -A or -u with no paths names the whole tree, <c>:/</c>.
 /// </summary>
 internal sealed record GitStagingCall(GitStagingKind Kind, string? Directory, IReadOnlyList<string> Pathspecs,
-    bool All = false, bool Include = false, bool Untracked = true)
+    bool All = false, bool Include = false, bool Untracked = true, string? PathspecFile = null, bool PathspecFileNul = false)
 {
-    /// <summary>A value key: records compare lists by reference, so readings dedupe on this.</summary>
-    public string Key => $"{Kind}\0{Directory}\0{All}\0{Include}\0{Untracked}\0{string.Join('\0', Pathspecs)}";
+    /// <summary>Whether the call names its paths, by operand or by file.</summary>
+    public bool NamesPaths => Pathspecs.Count > 0 || PathspecFile != null;
+
+    /// <summary>A value key: records compare lists by reference, so readings merge on this.</summary>
+    public string Key => $"{Kind}\0{Directory}\0{All}\0{Include}\0{Untracked}\0{PathspecFile}\0{PathspecFileNul}\0{string.Join('\0', Pathspecs)}";
 }
 
 /// <summary>
 /// The <c>git add</c> and <c>git commit</c> calls a command line makes, in line order, read with the
 /// merge routes' rules: the same shell readings, command position, substitutions and wrappers; another
-/// program's arguments are data.
+/// program's arguments are data. A call that repeats is kept each time it runs.
 /// </summary>
 internal static partial class PrCallScanner
 {
-    // Options that take the next word as their value: git commit's, and git add's.
+    private const string PathspecFromFile = "pathspec-from-file";
+
+    // Long options that take the next word as their value, without their dashes: git commit's and git add's.
     private static readonly HashSet<string> CommitValueOptions = new(StringComparer.Ordinal)
     {
-        "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash", "--author",
-        "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
+        "message", "file", "reuse-message", "reedit-message", "fixup", "squash", "author",
+        "date", "template", "cleanup", "trailer", PathspecFromFile,
     };
 
-    private static readonly HashSet<string> AddValueOptions = new(StringComparer.Ordinal) { "--chmod", "--pathspec-from-file" };
+    private static readonly HashSet<string> AddValueOptions = new(StringComparer.Ordinal) { "chmod", PathspecFromFile };
 
     // Short options that take the rest of their cluster or the next word: git commit's; git add has none.
     private const string CommitShortValueOptions = "mFCct";
@@ -44,12 +50,27 @@ internal static partial class PrCallScanner
     public static List<GitStagingCall> FindStagingCallsInArgv(IReadOnlyList<string> argv) =>
         CommandPosition.Envelope(argv) is { } envelope ? FindStagingCalls(envelope.Text, envelope.Dialect) : StagingOf(argv, 0);
 
-    private static List<GitStagingCall> ScanStaging(string text, ShellDialect dialect, int depth) =>
-        [.. Readings(dialect, text)
-            .Select(posix => ShellReader.Read(text, posix))
-            .SelectMany(reading => reading.Commands.SelectMany(command => StagingOf(command.Words, depth))
-                .Concat(reading.Substitutions.SelectMany(substitution => ScanStaging(substitution, ShellDialect.Posix, depth + 1))))
-            .DistinctBy(call => call.Key)];
+    // Each reading gives the calls in line order. The first reading's list stands; a call another
+    // reading sees more often than it is joined at the end, so no reading's call is lost.
+    private static List<GitStagingCall> ScanStaging(string text, ShellDialect dialect, int depth)
+    {
+        var merged = new List<GitStagingCall>();
+        foreach (var posix in Readings(dialect, text))
+        {
+            var reading = ShellReader.Read(text, posix);
+            var calls = reading.Commands.SelectMany(command => StagingOf(command.Words, depth))
+                .Concat(reading.Substitutions.SelectMany(substitution => ScanStaging(substitution, ShellDialect.Posix, depth + 1)))
+                .ToList();
+            if (merged.Count == 0)
+            {
+                merged = calls;
+                continue;
+            }
+            foreach (var group in calls.GroupBy(call => call.Key))
+                merged.AddRange(group.Skip(merged.Count(call => call.Key == group.Key)));
+        }
+        return merged;
+    }
 
     private static List<GitStagingCall> StagingOf(IReadOnlyList<string> words, int depth)
     {
@@ -90,50 +111,67 @@ internal static partial class PrCallScanner
 
     private static GitStagingCall CommitOf(string? directory, List<string> words)
     {
-        var (flags, paths) = SplitOptions(words, CommitValueOptions, CommitShortValueOptions);
-        return new GitStagingCall(GitStagingKind.Commit, directory, paths,
-            All: flags.Contains("all") || flags.Contains("a"), Include: flags.Contains("include") || flags.Contains("i"));
+        var parsed = SplitOptions(words, CommitValueOptions, CommitShortValueOptions);
+        return new GitStagingCall(GitStagingKind.Commit, directory, parsed.Paths,
+            All: parsed.Has("all", "a"), Include: parsed.Has("include", "i"),
+            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"));
     }
 
     private static GitStagingCall? AddOf(string? directory, List<string> words)
     {
-        var (flags, paths) = SplitOptions(words, AddValueOptions, "");
-        if (flags.Contains("n") || flags.Contains("dry-run"))
+        var parsed = SplitOptions(words, AddValueOptions, "");
+        if (parsed.Has("dry-run", "n"))
             return null;
-        var update = flags.Contains("u") || flags.Contains("update");
-        var whole = update || flags.Contains("A") || flags.Contains("all");
-        if (paths.Count == 0)
-            return whole ? new GitStagingCall(GitStagingKind.Add, directory, [":/"], Untracked: !update) : null;
-        return new GitStagingCall(GitStagingKind.Add, directory, paths, Untracked: !update);
+        var update = parsed.Has("update", "u");
+        var call = new GitStagingCall(GitStagingKind.Add, directory, parsed.Paths, Untracked: !update,
+            PathspecFile: parsed.Value(PathspecFromFile), PathspecFileNul: parsed.Has("pathspec-file-nul"));
+        if (call.NamesPaths)
+            return call;
+        return update || parsed.Has("all", "A") ? call with { Pathspecs = [":/"] } : null;
+    }
+
+    private sealed record ParsedOptions(HashSet<string> Flags, Dictionary<string, string> Values, List<string> Paths)
+    {
+        public bool Has(params string[] names) => names.Any(Flags.Contains);
+
+        public string? Value(string name) => Values.GetValueOrDefault(name);
     }
 
     // The option names a call's words set (a long one without its dashes, a short cluster's letters up
-    // to a value option) and its pathspecs: every other word, options and paths in any order as git
-    // reads them, and every word past "--".
-    private static (HashSet<string> Flags, List<string> Paths) SplitOptions(List<string> words, HashSet<string> valueOptions, string shortValueOptions)
+    // to a value option), the long options' values, and its pathspecs: every other word, options and
+    // paths in any order as git reads them, and every word past "--".
+    private static ParsedOptions SplitOptions(List<string> words, HashSet<string> valueOptions, string shortValueOptions)
     {
-        var flags = new HashSet<string>(StringComparer.Ordinal);
-        var paths = new List<string>();
+        var parsed = new ParsedOptions(new(StringComparer.Ordinal), new(StringComparer.Ordinal), []);
         for (var i = 0; i < words.Count; i++)
         {
             var word = words[i];
             if (word == "--")
             {
-                paths.AddRange(words.Skip(i + 1));
+                parsed.Paths.AddRange(words.Skip(i + 1));
                 break;
             }
             if (!IsFlag(word))
-                paths.Add(word);
+                parsed.Paths.Add(word);
             else if (word.StartsWith("--", StringComparison.Ordinal))
-            {
-                flags.Add(word[2..].Split('=', 2)[0]);
-                if (valueOptions.Contains(word))
-                    i++;
-            }
-            else if (ShortCluster(word, flags, shortValueOptions))
+                i += LongOption(word, i + 1 < words.Count ? words[i + 1] : null, valueOptions, parsed);
+            else if (ShortCluster(word, parsed.Flags, shortValueOptions))
                 i++;
         }
-        return (flags, paths);
+        return parsed;
+    }
+
+    // Records a long option and its value; returns 1 when the value is the next word.
+    private static int LongOption(string word, string? next, HashSet<string> valueOptions, ParsedOptions parsed)
+    {
+        var parts = word[2..].Split('=', 2);
+        parsed.Flags.Add(parts[0]);
+        if (!valueOptions.Contains(parts[0]))
+            return 0;
+        var value = parts.Length == 2 ? parts[1] : next;
+        if (value != null)
+            parsed.Values[parts[0]] = value;
+        return parts.Length == 2 ? 0 : 1;
     }
 
     // Adds a short cluster's letters up to its value option; true when that value is the next word.
