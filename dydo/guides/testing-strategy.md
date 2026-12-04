@@ -155,6 +155,10 @@ This repository's facade, its command grammar and its manifest are in
 [Testing Facade](./testing-facade.md). What its rows measure on each stack and platform, and the
 gate corrections on record, are in [Testing Measurements](./testing-measurements.md).
 
+The shared `tdd` skill (`skills/engineering/tdd/`) teaches dydo's testing doctrine:
+[DR 067](../project/decisions/067-what-tests-are-for.md) with its two accepted amendments. A change
+to either keeps the other in line.
+
 ### .NET platform coverage
 
 Moved to [Testing Measurements](./testing-measurements.md#net-platform-coverage).

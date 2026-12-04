@@ -28,7 +28,7 @@ using DynaDocs.Utils;
 ///   (GuardCommand.Refusal.cs); the same text also goes to stderr
 /// - CLI-mode or other-event refusal: exit code 2, message on stderr
 /// - --post-write, or a PostToolUse payload: always exit code 0; at most one additionalContext
-///   object on stdout (GuardCommand.SkillCredits.cs)
+///   object on stdout (GuardCommand.SkillComments.cs)
 /// </summary>
 public static partial class GuardCommand
 {
