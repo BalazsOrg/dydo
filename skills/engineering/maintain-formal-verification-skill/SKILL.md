@@ -3,8 +3,6 @@ name: maintain-formal-verification-skill
 description: Bring a project's formal verification back in line with the code after the code changes. Use when merges, refactors or edits touched verified code without rechecking the model, harness or properties.
 ---
 
-<!-- Adapted from cursor/plugins pstack/maintain-formal-verification-skill at 5dba0b8d0bb778182411b2544f7a801d1529aef1 (MIT). -->
-
 # Maintain a formal verification skill
 
 A formal check proves a property of what it describes. When the code changes and the verification does not, the check can keep passing while it describes code that no longer exists. That pass is the dangerous case, because it looks like a proof. This skill is the upkeep loop for a verify skill that `create-formal-verification-skill` generated, or for any project-local skill that runs a model checker, prover, or code-level verifier against named code. The project-local skill handles a change that an agent makes while it uses that skill. This skill handles the changes that skipped it: merges, edits made without the skill, and drift that builds up across many commits.

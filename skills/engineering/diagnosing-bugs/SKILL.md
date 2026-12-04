@@ -3,8 +3,6 @@ name: diagnosing-bugs
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or a ticket reports something broken/throwing/failing/slow.
 ---
 
-<!-- Adapted from mattpocock/skills diagnosing-bugs at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Diagnosing Bugs
 
 A discipline for hard bugs. Skip phases only when explicitly justified.

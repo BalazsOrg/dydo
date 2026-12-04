@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # An animatic for a pull request
 
 Whether a PR gets an animatic at all is the PR author's call, made in the `pr` skill; this file starts once it does.

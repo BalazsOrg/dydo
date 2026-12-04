@@ -4,8 +4,6 @@ description: Scan a codebase for deepening opportunities, present them as a visu
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills improve-codebase-architecture at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Improve Codebase Architecture
 
 Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow

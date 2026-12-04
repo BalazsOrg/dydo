@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills domain-modeling at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Glossary Format
 
 ## Structure

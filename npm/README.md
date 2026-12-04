@@ -46,7 +46,7 @@ another runtime or machine into an existing project.
 ## Skills
 
 The skills do not come with this package, and `dydo init` does not write them. Before the first
-agent session, copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` (the MIT notices of
+agent session, copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the MIT notices of
 the adapted skills travel with them) from the
 [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root, leaving out each
 skill's test tree: any `test` or `tests` folder inside a `skills/<category>/<name>/` folder, which
@@ -55,7 +55,7 @@ project root, `<tag>` being the release to install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
 tar -xf <clone>/dydo-skills.tar
 ```
 
