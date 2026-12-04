@@ -26,7 +26,9 @@ using DynaDocs.Utils;
 /// - Exit code 0, empty stdout = action allowed
 /// - Hook-mode refusal: exit code 0 with one PreToolUse deny-decision object on stdout
 ///   (GuardCommand.Refusal.cs); the same text also goes to stderr
-/// - CLI-mode or non-PreToolUse-event refusal: exit code 2, message on stderr
+/// - CLI-mode or other-event refusal: exit code 2, message on stderr
+/// - PostToolUse: always exit code 0; at most one additionalContext object on stdout
+///   (GuardCommand.SkillCredits.cs)
 /// </summary>
 public static partial class GuardCommand
 {
@@ -211,7 +213,8 @@ public static partial class GuardCommand
         try
         {
             ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            exitCode = Evaluate(ctx);
+            // A PostToolUse call reports on a write that already landed and never blocks.
+            exitCode = IsPostToolUseHook(ctx) ? NudgeSkillCredits(ctx) : Evaluate(ctx);
         }
         finally
         {

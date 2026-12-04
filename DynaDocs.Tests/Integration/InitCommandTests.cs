@@ -874,6 +874,21 @@ public class InitCommandTests : IntegrationTestBase
             tool => Assert.Contains(tool, matched));
     }
 
+    [Theory]
+    [Trait("Job", "contract: DYD-1885 init wires one PostToolUse guard entry per host for the skill-credit nudge, on the file-writing tools, and a rerun keeps exactly one")]
+    [InlineData("claude", ".claude/settings.json", "Write|Edit|MultiEdit", ClaudeGuard)]
+    [InlineData("codex", ".codex/hooks.json", "apply_patch|Edit|Write", CodexGuard)]
+    public async Task Init_WiresThePostWriteHook(string host, string file, string matcher, string guard)
+    {
+        (await InitProjectAsync(host)).AssertSuccess();
+        (await JoinProjectAsync(host)).AssertSuccess();
+
+        var postToolUse = Assert.IsType<JsonArray>(JsonNode.Parse(ReadFile(file))?["hooks"]?["PostToolUse"]);
+        var entry = Assert.Single(postToolUse);
+        Assert.Equal(matcher, entry?["matcher"]?.GetValue<string>());
+        Assert.Equal([guard], HookTestAssertions.Commands(entry));
+    }
+
     [Fact]
     public async Task Init_Claude_GuardHookCarriesTheHostMarker()
     {
