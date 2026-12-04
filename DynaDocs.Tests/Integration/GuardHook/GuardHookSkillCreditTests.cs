@@ -123,6 +123,69 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-1892 a PostToolUse payload whose typed reading failed lost its event and was denied as a PreToolUse call")]
+    public async Task AMalformedPostToolUsePayload_IsNeverDenied()
+    {
+        await InitProjectAsync("none");
+
+        var result = await GuardWithStdinAsync("""{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":7}}""");
+
+        Assert.Null(Context(result));
+        Assert.Contains("WARNING: Failed to parse hook input", result.Stderr);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1892 a FIFO under skills/ hung the PostToolUse hook in its read")]
+    public async Task AFifoUnderSkills_DoesNotHangTheHook()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "no FIFOs on Windows");
+        await InitProjectAsync("none");
+        Directory.CreateDirectory(Path.Combine(TestDir, "skills", "grill"));
+        var fifo = Path.Combine(TestDir, "skills", "grill", "PIPE.md");
+        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", [fifo]))
+            await mkfifo.WaitForExitAsync();
+        Skip.IfNot(File.Exists(fifo), "mkfifo is not available");
+
+        var run = Task.Run(() => GuardWithStdinAsync(PostWrite("Write", fifo)));
+        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20)));
+
+        Assert.True(finished == run, "the hook hung on a FIFO");
+        Assert.Null(Context(await run));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1892 an unreadable target dropped the notice of another file in the same patch, whose marker was already written")]
+    public async Task AnUnreadableTarget_CostsNoOtherFileItsNotice()
+    {
+        await InitProjectAsync("none");
+        WriteFile("skills/grill/GOOD.md", $"# Good\n{Credit}\n");
+        WriteFile("skills/grill/BAD.md", "x");
+        using var holder = MakeUnopenable(Path.Combine(TestDir, "skills", "grill", "BAD.md"));
+        var payload = Hook("apply_patch", new
+        {
+            command = "*** Begin Patch\n*** Update File: skills/grill/GOOD.md\n@@\n+x\n*** Update File: skills/grill/BAD.md\n@@\n+x\n*** End Patch\n"
+        }, cwd: TestDir, codex: true, hookEvent: "PostToolUse");
+
+        var context = Context(await GuardWithStdinAsync(payload));
+
+        Assert.NotNull(context);
+        Assert.Contains($"skills/grill/GOOD.md:2: {Credit}", context);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1892 on Linux the root-level file 'skills\\outside.md' was read as skills/outside.md")]
+    public async Task ABackslashInAFileName_IsNoSeparator()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "a backslash is a separator on Windows");
+        await InitProjectAsync("none");
+        WriteFile("skills\\outside.md", $"# Outside\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(PostWrite("Write", Path.Combine(TestDir, "skills\\outside.md")));
+
+        Assert.Null(Context(result));
+    }
+
+    [Fact]
     [Trait("Job", "contract: DYD-1885 the PostToolUse hook never denies: a write to an off-limits path, or an unreadable skill file, still exits 0 with no decision")]
     public async Task ThePostToolUseHook_NeverDenies()
     {

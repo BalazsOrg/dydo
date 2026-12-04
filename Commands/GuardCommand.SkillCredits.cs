@@ -25,40 +25,42 @@ public static partial class GuardCommand
 
     private static int NudgeSkillCredits(GuardContext ctx)
     {
-        try
+        var baseDir = ctx.Cwd ?? Environment.CurrentDirectory;
+        var lines = new List<string>();
+        // Each file is judged on its own, so a fault on one never costs another its notice.
+        foreach (var target in ctx.WriteTargets.Where(t => t.Kind != WriteTargetKind.Delete).Select(t => t.Path).Distinct())
         {
-            var baseDir = ctx.Cwd ?? Environment.CurrentDirectory;
-            var lines = ResolvePatchTargets(ctx.WriteTargets, ctx.Cwd)
-                .Where(t => t.Kind != WriteTargetKind.Delete)
-                .Select(t => LandedPath(Path.GetFullPath(t.Path, baseDir)))
-                .Distinct()
-                .SelectMany(UnshownSkillCredits)
-                .ToList();
-            if (lines.Count > 0)
-                AddPostToolUseContext(
-                    "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
-                    + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
-                    + "in a skill file:\n" + string.Join("\n", lines));
+            try
+            {
+                lines.AddRange(UnshownSkillCredits(LandedPath(Path.GetFullPath(target, baseDir))));
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check of {target}: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-credit check: {ex.Message}");
-        }
+        if (lines.Count > 0)
+            AddPostToolUseContext(
+                "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
+                + "third-party-notices/ and delete it from the skill; a repository test fails CI on any credit left "
+                + "in a skill file:\n" + string.Join("\n", lines.Distinct()));
         return ExitCodes.Success;
     }
 
     // The credits in a file under its project's skills/, each as "path:line: comment", that this
     // project has not shown for that file before; each is marked shown.
-    private static IEnumerable<string> UnshownSkillCredits(string path)
+    private static List<string> UnshownSkillCredits(string path)
     {
         var file = new FileInfo(path);
-        if (!file.Exists || file.Length > SkillCreditMaxFileBytes)
+        // A FIFO, socket or device reports no length, and reading one can block: only a file with
+        // content is read. An empty file holds no credit.
+        if (!file.Exists || file.Length is 0 or > SkillCreditMaxFileBytes)
             return [];
         var config = new ConfigService();
         var root = config.GetProjectRoot(file.DirectoryName);
         if (root == null)
             return [];
-        var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+        var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
         if (!relative.StartsWith("skills/", StringComparison.Ordinal))
             return [];
         var text = SkillCreditComments.Decode(File.ReadAllBytes(path));
@@ -68,15 +70,25 @@ public static partial class GuardCommand
         var markerDir = Path.Combine(config.GetDydoRoot(root), "_system", ".local");
         var unshown = new List<string>();
         foreach (var (line, credit) in SkillCreditComments.Find(text))
-        {
-            var marker = Path.Combine(markerDir, "skill-credit-" + Hash(relative + "\n" + credit));
-            if (File.Exists(marker))
-                continue;
-            Directory.CreateDirectory(markerDir);
-            File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
-            unshown.Add($"{relative}:{line}: {SkillCreditComments.Shown(credit)}");
-        }
+            if (ClaimMarker(Path.Combine(markerDir, "skill-credit-" + Hash(relative + "\n" + credit))))
+                unshown.Add($"{relative}:{line}: {SkillCreditComments.Shown(credit)}");
         return unshown;
+    }
+
+    // Creates the marker; false when it already exists. Creating it is the check, so two hooks
+    // racing on one credit show it once.
+    private static bool ClaimMarker(string marker)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+        try
+        {
+            using var stream = new FileStream(marker, FileMode.CreateNew, FileAccess.Write);
+            return true;
+        }
+        catch (IOException) when (File.Exists(marker))
+        {
+            return false;
+        }
     }
 
     private static string Hash(string text) =>

@@ -174,6 +174,8 @@ public static partial class GuardCommand
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"WARNING: Failed to parse hook input: {ex.Message}");
+                // The event still decides the lane: a PostToolUse payload never meets a refusal.
+                hookEventName = EventNameOf(json);
             }
         }
 
@@ -189,6 +191,24 @@ public static partial class GuardCommand
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
             agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
+    }
+
+    // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
+    private static string? EventNameOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("hook_event_name", out var name)
+                && name.ValueKind == JsonValueKind.String
+                ? name.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // A blank directory is one the host did not send.
