@@ -33,11 +33,22 @@ header h1{font-size:14px;margin:0 8px 0 0;white-space:nowrap}
 .tgl svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .tgl rect{fill:none}
 .tgl[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#legend{position:fixed;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;z-index:15;font-size:12px;max-width:min(480px,calc(100vw - 24px))}
-body.stats-open #legend{left:404px;max-width:min(480px,calc(100vw - 416px))}
+/* Where the open panels leave room. The file panel keeps its normal width; with the statistics panel
+   open (its right edge at 392px) it narrows only if that leaves under 240px of canvas between the two,
+   as at 1024px, and then to leave 240px, down to 300px. 240px holds a collapsed box at 0.8 scale with
+   its 16px margins. The legend sits 12px clear of each panel: right of the statistics panel when it is
+   open, and stopping short of the file panel when that is open. */
+body{--side-w:min(560px,100vw,max(300px,100vw - 340px));--lg-left:12px;--lg-right:12px}
+body.stats-open{--side-w:min(560px,100vw,max(300px,100vw - 632px));--lg-left:404px}
+body:has(#side.open){--lg-right:calc(var(--side-w) + 12px)}
+/* So the legend never runs under a panel, it narrows to the room between them and its text wraps;
+   past half the window's height it scrolls inside itself, leaving the canvas above it free. */
+#legend{position:fixed;left:var(--lg-left);bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;z-index:15;font-size:12px;
+  max-width:min(480px,calc(100vw - var(--lg-left) - var(--lg-right)));max-height:50vh;overflow:auto;overflow-wrap:anywhere}
 body:not(.legend-open) #legend{display:none}
 #legend div{display:flex;align-items:center;gap:6px;margin:2px 0}
 #legend .sw{width:22px;height:12px;border-radius:3px;border:1px solid var(--line);flex:none}
+#legend svg{flex:none}
 #legend .lg-note{display:block;color:var(--muted);margin-top:6px;max-width:420px}
 #legend #meta{display:block;margin-top:6px;color:var(--muted);font-family:ui-monospace,monospace;font-size:11px}
 #vp{position:fixed;top:48px;left:0;right:0;bottom:0;cursor:grab;touch-action:none;
@@ -74,11 +85,7 @@ body.focus .n:not(.sel):not(.nb){opacity:.18}
 .tag.entry{color:var(--entry);border-color:var(--entry)}
 .n .d{margin:.15em .9em .6em 2.2em;padding-top:.45em;color:var(--muted);font-size:.885em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .n pre.prose{margin:.3em 0 0;padding:6px 8px 8px 12px;border-top:1px solid var(--line);font:calc(11px * var(--s,1))/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;overflow:auto;flex:1}
-#side{position:fixed;top:48px;right:0;bottom:0;width:min(560px,100vw,max(300px,100vw - 340px));background:var(--panel);border-left:1px solid var(--line);z-index:18;display:none;flex-direction:column}
-/* With the statistics panel open (its right edge at 392px), the file panel keeps its width unless that
-   leaves under 240px of canvas between the two, as at 1024px; then it narrows to leave 240px, down to
-   300px. 240px holds a collapsed box at 0.8 scale with its 16px margins. */
-body.stats-open #side{width:min(560px,100vw,max(300px,100vw - 632px))}
+#side{position:fixed;top:48px;right:0;bottom:0;width:var(--side-w);background:var(--panel);border-left:1px solid var(--line);z-index:18;display:none;flex-direction:column}
 #side.open{display:flex}
 #side .sh{padding:10px 14px;border-bottom:1px solid var(--line)}
 #side h2{margin:0 0 4px;font-size:15px;word-break:break-word}

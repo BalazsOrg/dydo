@@ -1,7 +1,9 @@
-// The selected box stays in the free canvas after every user action, on every tab, at 1024×768 and
-// 1366×768: a scripted run of every action that moves the layout, the view or the panels, in an order
-// shuffled by a fixed seed, with the invariant asserted after each step. Every action is real input.
+// The selected box stays in the free canvas, and no two open overlays overlap, after every user
+// action, on every tab, at 1024×768 and 1366×768: a scripted run of every action that moves the
+// layout, the view or the panels, in an order shuffled by a fixed seed, with both invariants asserted
+// after each step. Every action is real input.
 import {proseClear, selectionClear, settled} from './invariant.mjs';
+import {overlaysClear} from './claims-overlays.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
 // The other window size a resize step switches to and back from.
@@ -80,7 +82,7 @@ async function run(ctx, key, [w, h], seed){
   await open(key);
   let size = [w, h];
   const done = [], bad = [], covered = new Set();
-  const check = async label => { await settled(d); for(const b of [...await selectionClear(d), ...await proseClear(d)]) bad.push({at: `#${done.length} ${label}`, b}); };
+  const check = async label => { await settled(d); for(const b of [...await selectionClear(d), ...await proseClear(d), ...await overlaysClear(d)]) bad.push({at: `#${done.length} ${label}`, b}); };
   const pressed = s => d.fn(s => document.querySelector(s).getAttribute('aria-pressed') === 'true', s);
   // Clicks what pick() finds. While it is too small to aim at, as after Expand all and Fit, it first
   // zooms in toward it as a reader would, with wheel turns. A zoom that still finds nothing to click
@@ -193,9 +195,9 @@ export async function invariantClaims(ctx){
   const keys = await d.ev('LIBS.map(l => l.key)');
   for(const [w, h] of SIZES){
     for(const [i, key] of keys.entries()){
-      await claim(`invariant ${w}×${h} [${key}]: after each of ${ROUNDS * ACTIONS.length} shuffled actions the selected box stays in the free canvas`, async () => {
+      await claim(`invariant ${w}×${h} [${key}]: after each of ${ROUNDS * ACTIONS.length} shuffled actions the selected box stays in the free canvas and no two open overlays overlap`, async () => {
         const {bad, steps, missed} = await run(ctx, key, [w, h], 1850 + 10 * i + w);
-        assert(!bad.length, `${bad.length} of ${steps} steps: ${bad.slice(0, 2).map(x => `${x.at}: ${x.b}`).join(' | ')}` +
+        assert(!bad.length, `${new Set(bad.map(x => x.at)).size} of ${steps} steps wrong:${bad.slice(0, 2).map(x => `${x.at}: ${x.b}`).join(' | ')}` +
           (bad.length > 2 ? ` | also ${bad.slice(2).map(x => x.at).join(', ')}` : ''));
         assert(!missed.length, `never performed: ${missed.join(', ')}`);
         return `${steps} steps, seed ${1850 + 10 * i + w}`;

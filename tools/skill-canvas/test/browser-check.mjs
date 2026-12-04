@@ -1,7 +1,7 @@
 // The skill canvas's acceptance check: the built page in headless Chrome, driven by real mouse and
 // keyboard input, asserting drag release, text selection, the box header, the root context file,
-// the layout tree, the three toggles, the statistics panel against an independent count, and PageRank sizing; then
-// the fixture page's edge cases. Prints PASS/FAIL per claim, exits 1 on any failure.
+// the layout tree, the three toggles, the statistics panel against an independent count, PageRank sizing, and
+// overlays that never overlap; then the fixture page's edge cases. Prints PASS/FAIL per claim, exits 1 on any failure.
 //
 //   node browser-check.mjs <page.html> <fixture.html> <screenshot dir>
 import {mkdirSync} from 'node:fs';
@@ -21,6 +21,7 @@ import {expandClaims} from './claims-expand.mjs';
 import {invariantClaims} from './claims-invariant.mjs';
 import {widthClaims} from './claims-width.mjs';
 import {layoutClaim} from './claims-layout.mjs';
+import {overlayClaims} from './claims-overlays.mjs';
 import {installSeen} from './visible.mjs';
 
 const [pagePath, fixturePath, shotDir] = process.argv.slice(2).map(p => resolve(p));
@@ -102,8 +103,14 @@ try {
   await group('navigation claims', () => navigationClaims(ctx));
   await group('expand claims', () => expandClaims(ctx));
   await group('panel width claims', () => widthClaims(ctx));
+  await group('overlay claims', () => overlayClaims(ctx));
   await group('invariant claims', () => invariantClaims(ctx));
   await group('fixture claims', () => fixtureClaims({...ctx, load: () => load(fixturePath)}));
+  // The fixture's libraries too, whose hostile names and empty library reach the legend.
+  await group('fixture overlay claims', async () => {
+    await load(fixturePath);
+    await overlayClaims({...ctx, shot: null, open: key => load(fixturePath, `#${key}`)}, [[1024, 768]]);
+  });
   await claim('the pages throw no error', async () => assert(!d.errors.length, d.errors.join(' | ')));
 } finally {
   close();
