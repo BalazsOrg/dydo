@@ -197,7 +197,7 @@ public sealed class GuardModeSetTests : IntegrationTestBase
         Task<CommandResult> Attempt() => lane switch
         {
             "no permission mode" => GuardWithStdinAsync(Hook("dydo " + Set, permissionMode: null), ClaudeHook),
-            "other hook event" => GuardWithStdinAsync(Hook("dydo " + Set, eventName: "PostToolUse"), ClaudeHook),
+            "other hook event" => GuardWithStdinAsync(Hook("dydo " + Set, eventName: "UserPromptSubmit"), ClaudeHook),
             _ => RunAsync(DynaDocs.Commands.GuardCommand.Create(), "--command", "dydo " + Set),
         };
 
