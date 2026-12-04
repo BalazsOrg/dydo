@@ -74,27 +74,89 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 the commit reader: git -C names the tree; -a, --all and pathspecs take the working tree; option values are not pathspecs")]
-    [InlineData("git commit -m 'a b'", null, false)]
-    [InlineData("git commit -F msg.txt --author 'A <a@a>'", null, false)]
-    [InlineData("git commit -am 'a b'", null, true)]
-    [InlineData("git commit --all -m x", null, true)]
-    [InlineData("git commit -m x -- skills/a.md", null, true)]
-    [InlineData("git commit -m x skills/a.md", null, true)]
-    [InlineData("git -C repo commit -m x", "repo", false)]
-    [InlineData("git status && git commit -m x", null, false)]
-    public void FindCommits_ReadsTreeAndWorkingTree(string command, string? directory, bool workingTree)
+    [Trait("Job", "trap: DYD-1854 the hook read the index before a git add on the same line staged the credit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddThenCommitOnOneLine_IsWarned(bool tracked)
     {
-        Assert.Equal([new GitCommitCall(directory, workingTree)], PrCallScanner.FindCommits(command, ShellDialect.Posix));
+        await InitRepositoryAsync();
+        Stage("skills/productivity/grill/SKILL.md", "# Grill\n");
+        Git("commit", "-q", "-m", "base");
+        var path = tracked ? "skills/productivity/grill/SKILL.md" : "skills/productivity/new/SKILL.md";
+        WriteFile(path, $"# Grill\n\n{Credit}\n");
+
+        var result = await GuardWithStdinAsync(Bash($"git add {path} && git commit -m chained"));
+
+        Assert.Contains(path + ": " + Credit, result.AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1854 a path-limited commit was warned about a credit staged outside its paths")]
+    public async Task PathLimitedCommit_IgnoresACreditOutsideItsPaths()
+    {
+        await InitRepositoryAsync();
+        Stage("ordinary.txt", "one\n");
+        Git("commit", "-q", "-m", "base");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+        WriteFile("ordinary.txt", "two\n");
+
+        Assert.Equal("allow", Decision(await GuardWithStdinAsync(Bash("git commit -m selected -- ordinary.txt"))));
+        Assert.Contains("third-party-notices/",
+            (await GuardWithStdinAsync(Bash("git commit -m selected -- skills/productivity/grill/SKILL.md"))).AssertPreToolUseDenied());
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 text a command only reads, and other git verbs, make no commit")]
+    [Trait("Job", "trap: DYD-1857 diff.mnemonicPrefix or diff.noprefix changed the diff headers and hid a staged credit")]
+    [InlineData("diff.mnemonicPrefix")]
+    [InlineData("diff.noprefix")]
+    public async Task DiffPrefixConfiguration_DoesNotHideACredit(string setting)
+    {
+        await InitRepositoryAsync();
+        Git("config", setting, "true");
+        Stage("skills/productivity/grill/SKILL.md", $"# Grill\n\n{Credit}\n");
+
+        Assert.Contains("third-party-notices/", (await GuardWithStdinAsync(Bash("git commit -m x"))).AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 the staging reader: git -C names the tree; -a, --all, -i and pathspecs as git reads them; option values are not pathspecs")]
+    [InlineData("git commit -m 'a b'", null, "", false, false)]
+    [InlineData("git commit -F msg.txt --author 'A <a@a>'", null, "", false, false)]
+    [InlineData("git commit -am 'a b'", null, "", true, false)]
+    [InlineData("git commit --all -m x", null, "", true, false)]
+    [InlineData("git commit -m x -- skills/a.md", null, "skills/a.md", false, false)]
+    [InlineData("git commit skills/a.md -m x", null, "skills/a.md", false, false)]
+    [InlineData("git commit -i -m x b.md", null, "b.md", false, true)]
+    [InlineData("git -C repo commit -m x", "repo", "", false, false)]
+    public void FindStagingCalls_ReadsACommit(string command, string? directory, string paths, bool all, bool include)
+    {
+        var call = Assert.Single(PrCallScanner.FindStagingCalls(command, ShellDialect.Posix));
+
+        Assert.Equal((GitStagingKind.Commit, directory, paths, all, include),
+            (call.Kind, call.Directory, string.Join(' ', call.Pathspecs), call.All, call.Include));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 the staging reader: an add's paths in line order before the commit; -A or -u alone names the whole tree; -u stages tracked files only; a dry run stages nothing")]
+    [InlineData("git add a.md b.md && git commit -m x", "Add:a.md b.md:True,Commit::True")]
+    [InlineData("git add -A; git commit -m x", "Add::/:True,Commit::True")]
+    [InlineData("git stage -u && git commit -m x", "Add::/:False,Commit::True")]
+    [InlineData("git add -n a.md && git commit -m x", "Commit::True")]
+    [InlineData("git status && git commit -m x", "Commit::True")]
+    public void FindStagingCalls_ReadsAddsInOrder(string command, string expected)
+    {
+        var calls = PrCallScanner.FindStagingCalls(command, ShellDialect.Posix);
+
+        Assert.Equal(expected, string.Join(",", calls.Select(c => $"{c.Kind}:{string.Join(' ', c.Pathspecs)}:{c.Untracked}")));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 text a command only reads, and other git verbs, stage and commit nothing")]
     [InlineData("echo 'git commit -m x'")]
     [InlineData("git log --grep commit")]
     [InlineData("rg -n 'git commit' docs")]
-    public void FindCommits_IgnoresNonCommits(string command)
+    public void FindStagingCalls_IgnoresNonStagingCalls(string command)
     {
-        Assert.Empty(PrCallScanner.FindCommits(command, ShellDialect.Posix));
+        Assert.Empty(PrCallScanner.FindStagingCalls(command, ShellDialect.Posix));
     }
 }

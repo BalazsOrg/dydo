@@ -1,44 +1,57 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// One <c>git commit</c> a command line makes (DYD-1852): <see cref="Directory"/> is the tree git -C
-/// names, relative to the call's directory, or null; <see cref="TakesWorkingTree"/> is true when the
-/// commit takes more than the index, with -a, --all or pathspecs.
-/// </summary>
-internal sealed record GitCommitCall(string? Directory, bool TakesWorkingTree);
+/// <summary>What a staging git call is: a <c>git add</c> (or <c>git stage</c>) or a <c>git commit</c>.</summary>
+internal enum GitStagingKind { Add, Commit }
 
 /// <summary>
-/// The <c>git commit</c> calls a command line makes, read with the merge routes' rules: the same shell
-/// readings, command position, substitutions and wrappers; another program's arguments are data.
+/// One <c>git add</c> or <c>git commit</c> a command line makes (DYD-1852). <see cref="Directory"/> is
+/// the tree git -C names, relative to the call's directory, or null. <see cref="Pathspecs"/> are the
+/// paths it names, as written. A commit's <see cref="All"/> is -a or --all, its <see cref="Include"/>
+/// -i or --include; an add's <see cref="Untracked"/> is false for -u, which stages tracked files only.
+/// An add of -A or -u with no paths names the whole tree, <c>:/</c>.
+/// </summary>
+internal sealed record GitStagingCall(GitStagingKind Kind, string? Directory, IReadOnlyList<string> Pathspecs,
+    bool All = false, bool Include = false, bool Untracked = true)
+{
+    /// <summary>A value key: records compare lists by reference, so readings dedupe on this.</summary>
+    public string Key => $"{Kind}\0{Directory}\0{All}\0{Include}\0{Untracked}\0{string.Join('\0', Pathspecs)}";
+}
+
+/// <summary>
+/// The <c>git add</c> and <c>git commit</c> calls a command line makes, in line order, read with the
+/// merge routes' rules: the same shell readings, command position, substitutions and wrappers; another
+/// program's arguments are data.
 /// </summary>
 internal static partial class PrCallScanner
 {
-    // git commit's options that take the next word as their value, and the short ones that take the
-    // rest of their cluster or the next word.
+    // Options that take the next word as their value: git commit's, and git add's.
     private static readonly HashSet<string> CommitValueOptions = new(StringComparer.Ordinal)
     {
         "--message", "--file", "--reuse-message", "--reedit-message", "--fixup", "--squash", "--author",
         "--date", "--template", "--cleanup", "--trailer", "--pathspec-from-file",
     };
 
+    private static readonly HashSet<string> AddValueOptions = new(StringComparer.Ordinal) { "--chmod", "--pathspec-from-file" };
+
+    // Short options that take the rest of their cluster or the next word: git commit's; git add has none.
     private const string CommitShortValueOptions = "mFCct";
 
-    /// <summary>The commits <paramref name="command"/> makes when <paramref name="dialect"/> runs it.</summary>
-    public static List<GitCommitCall> FindCommits(string command, ShellDialect dialect = ShellDialect.Unknown) =>
-        ScanCommits(command, dialect, 0);
+    /// <summary>The staging calls <paramref name="command"/> makes when <paramref name="dialect"/> runs it.</summary>
+    public static List<GitStagingCall> FindStagingCalls(string command, ShellDialect dialect = ShellDialect.Unknown) =>
+        ScanStaging(command, dialect, 0);
 
-    /// <summary>The commits an argv array makes, read as <see cref="FindMergeRoutesInArgv"/> reads it.</summary>
-    public static List<GitCommitCall> FindCommitsInArgv(IReadOnlyList<string> argv) =>
-        CommandPosition.Envelope(argv) is { } envelope ? FindCommits(envelope.Text, envelope.Dialect) : CommitsOf(argv, 0);
+    /// <summary>The staging calls an argv array makes, read as <see cref="FindMergeRoutesInArgv"/> reads it.</summary>
+    public static List<GitStagingCall> FindStagingCallsInArgv(IReadOnlyList<string> argv) =>
+        CommandPosition.Envelope(argv) is { } envelope ? FindStagingCalls(envelope.Text, envelope.Dialect) : StagingOf(argv, 0);
 
-    private static List<GitCommitCall> ScanCommits(string text, ShellDialect dialect, int depth) =>
+    private static List<GitStagingCall> ScanStaging(string text, ShellDialect dialect, int depth) =>
         [.. Readings(dialect, text)
             .Select(posix => ShellReader.Read(text, posix))
-            .SelectMany(reading => reading.Commands.SelectMany(command => CommitsOf(command.Words, depth))
-                .Concat(reading.Substitutions.SelectMany(substitution => ScanCommits(substitution, ShellDialect.Posix, depth + 1))))
-            .Distinct()];
+            .SelectMany(reading => reading.Commands.SelectMany(command => StagingOf(command.Words, depth))
+                .Concat(reading.Substitutions.SelectMany(substitution => ScanStaging(substitution, ShellDialect.Posix, depth + 1))))
+            .DistinctBy(call => call.Key)];
 
-    private static List<GitCommitCall> CommitsOf(IReadOnlyList<string> words, int depth)
+    private static List<GitStagingCall> StagingOf(IReadOnlyList<string> words, int depth)
     {
         var at = CommandPosition.Skip(words);
         if (at >= words.Count)
@@ -47,14 +60,14 @@ internal static partial class PrCallScanner
         var program = CommandPosition.ProgramName(words[at]);
         var rest = words.Skip(at + 1).ToList();
         if (program == "git")
-            return CommitOf(rest) is { } commit ? [commit] : [];
+            return StagingCallOf(rest) is { } call ? [call] : [];
         return CommandPosition.ScriptOf(program, rest) is { Encoded: false } script && depth < MaxDepth
-            ? ScanCommits(script.Text, script.Dialect, depth + 1)
+            ? ScanStaging(script.Text, script.Dialect, depth + 1)
             : [];
     }
 
-    // git's own options, then commit: -a, --all or any pathspec takes the working tree.
-    private static GitCommitCall? CommitOf(List<string> rest)
+    // git's own options, then add, stage or commit.
+    private static GitStagingCall? StagingCallOf(List<string> rest)
     {
         string? directory = null;
         var at = 0;
@@ -63,41 +76,75 @@ internal static partial class PrCallScanner
             if (rest[at] == "-C" && at + 1 < rest.Count)
                 directory = Under(directory, rest[at + 1]);
         }
-        return at < rest.Count && rest[at] == "commit" ? new GitCommitCall(directory, TakesWorkingTree(rest[(at + 1)..])) : null;
+        if (at >= rest.Count)
+            return null;
+
+        var words = rest[(at + 1)..];
+        return rest[at] switch
+        {
+            "commit" => CommitOf(directory, words),
+            "add" or "stage" => AddOf(directory, words),
+            _ => null,
+        };
     }
 
-    // -a, --all, or a pathspec: a word past the options, or past "--".
-    private static bool TakesWorkingTree(List<string> words)
+    private static GitStagingCall CommitOf(string? directory, List<string> words)
     {
-        var workingTree = false;
+        var (flags, paths) = SplitOptions(words, CommitValueOptions, CommitShortValueOptions);
+        return new GitStagingCall(GitStagingKind.Commit, directory, paths,
+            All: flags.Contains("all") || flags.Contains("a"), Include: flags.Contains("include") || flags.Contains("i"));
+    }
+
+    private static GitStagingCall? AddOf(string? directory, List<string> words)
+    {
+        var (flags, paths) = SplitOptions(words, AddValueOptions, "");
+        if (flags.Contains("n") || flags.Contains("dry-run"))
+            return null;
+        var update = flags.Contains("u") || flags.Contains("update");
+        var whole = update || flags.Contains("A") || flags.Contains("all");
+        if (paths.Count == 0)
+            return whole ? new GitStagingCall(GitStagingKind.Add, directory, [":/"], Untracked: !update) : null;
+        return new GitStagingCall(GitStagingKind.Add, directory, paths, Untracked: !update);
+    }
+
+    // The option names a call's words set (a long one without its dashes, a short cluster's letters up
+    // to a value option) and its pathspecs: every other word, options and paths in any order as git
+    // reads them, and every word past "--".
+    private static (HashSet<string> Flags, List<string> Paths) SplitOptions(List<string> words, HashSet<string> valueOptions, string shortValueOptions)
+    {
+        var flags = new HashSet<string>(StringComparer.Ordinal);
+        var paths = new List<string>();
         for (var i = 0; i < words.Count; i++)
         {
             var word = words[i];
             if (word == "--")
-                return workingTree || i + 1 < words.Count;
+            {
+                paths.AddRange(words.Skip(i + 1));
+                break;
+            }
             if (!IsFlag(word))
-                return true;
-            var (all, takesNext) = word.StartsWith("--", StringComparison.Ordinal)
-                ? (word == "--all", CommitValueOptions.Contains(word))
-                : ShortCluster(word);
-            workingTree |= all;
-            if (takesNext)
+                paths.Add(word);
+            else if (word.StartsWith("--", StringComparison.Ordinal))
+            {
+                flags.Add(word[2..].Split('=', 2)[0]);
+                if (valueOptions.Contains(word))
+                    i++;
+            }
+            else if (ShortCluster(word, flags, shortValueOptions))
                 i++;
         }
-        return workingTree;
+        return (flags, paths);
     }
 
-    // A short cluster such as -am: whether it holds -a before a value option, and whether that value
-    // option ends the cluster, so its value is the next word.
-    private static (bool All, bool TakesNext) ShortCluster(string word)
+    // Adds a short cluster's letters up to its value option; true when that value is the next word.
+    private static bool ShortCluster(string word, HashSet<string> flags, string shortValueOptions)
     {
-        var all = false;
         for (var c = 1; c < word.Length; c++)
         {
-            all |= word[c] == 'a';
-            if (CommitShortValueOptions.Contains(word[c]))
-                return (all, c == word.Length - 1);
+            flags.Add(word[c].ToString());
+            if (shortValueOptions.Contains(word[c]))
+                return c == word.Length - 1;
         }
-        return (all, false);
+        return false;
     }
 }
