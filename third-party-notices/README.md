@@ -5,8 +5,8 @@ the dydo files that use it. Copy this folder with `skills/`: the licenses requir
 travel with the copies.
 
 Skills keep no credit lines of their own: an agent reads every line of a skill it loads. A credit
-for a borrowed passage goes in its upstream's file here, and the guard warns on a commit that adds
-one to a file under `skills/`.
+for a borrowed passage goes in its upstream's file here. The guard warns when a write adds one to a
+file under `skills/`, and a repository test fails on any it finds there.
 
 | Notice | Covers |
 |---|---|

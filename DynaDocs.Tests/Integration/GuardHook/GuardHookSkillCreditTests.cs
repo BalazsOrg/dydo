@@ -3,13 +3,15 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Commands;
 
 /// <summary>
-/// The skill-credit nudge at the hook (DYD-1852): a write that puts a credit line into a file under
+/// The skill-credit nudge at the hook (DYD-1852): a write that adds a credit comment to a file under
 /// skills/ meets a warn naming third-party-notices/; the same write retried passes.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
 {
     private const string Credit = "<!-- Adapted from someone/skills grill at 0123456789abcdef0123456789abcdef01234567 (MIT). -->";
+
+    private const string OtherCredit = "<!-- Adapted from other/skills grill at 0123456789abcdef0123456789abcdef01234567 (MIT). -->";
 
     private const string SkillPath = "skills/productivity/grill/SKILL.md";
 
@@ -23,7 +25,7 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         });
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 a write that puts a credit line into a skill is warned once, naming third-party-notices/, in both lanes; the same write retried passes")]
+    [Trait("Job", "contract: DYD-1852 a write that puts a credit comment into a skill is warned once, naming third-party-notices/, in both lanes; the same write retried passes")]
     [InlineData(null)]
     [InlineData("worker-1")]
     public async Task WritingASkillCredit_IsWarnedOnce_ThenPasses(string? agentId)
@@ -41,8 +43,9 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 a skill without a credit line, or a credit outside skills/, is written without a warn")]
+    [Trait("Job", "contract: DYD-1852 a skill with no credit comment, or a credit outside skills/, is written without a warn")]
     [InlineData(SkillPath, "# Grill\n\n<!-- see \"Fog of war\": kept for later -->\n\nAsk one question at a time.\n")]
+    [InlineData(SkillPath, "# Grill\n\n<!-- Updated timeout from 5 to 10 seconds. -->\n")]
     [InlineData("docs/notes.md", "# Notes\n\n" + Credit + "\n")]
     [InlineData("third-party-notices/someone.md", "# Someone\n\n" + Credit + "\n")]
     public async Task WritingWithoutASkillCredit_Passes(string path, string content)
@@ -52,37 +55,53 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.Equal("allow", Decision(await GuardWithStdinAsync(Write(path, content))));
     }
 
-    [Theory]
-    [Trait("Job", "contract: DYD-1852 an Edit is judged on what it adds: a new credit warns; an edit that keeps an existing credit passes")]
-    [InlineData("Ask one question.", "Ask one question.\n\n" + Credit, false)]
-    [InlineData(Credit + "\nAsk one question.", Credit + "\nAsk two questions.", true)]
-    public async Task EditingASkill_IsJudgedOnWhatItAdds(string oldText, string newText, bool passes)
+    [Fact]
+    [Trait("Job", "trap: DYD-1872 a credit wrapped across lines inside one HTML comment was missed")]
+    public async Task WritingAWrappedCreditComment_IsWarned()
     {
         await InitProjectAsync("none");
-        WriteFile(SkillPath, $"# Grill\n\n{oldText}\n");
+
+        var result = await GuardWithStdinAsync(Write(SkillPath, "# Grill\n\n<!--\n  Adapted from someone/skills grill\n  at 0123456 (MIT).\n-->\n"));
+
+        Assert.Contains("third-party-notices/", result.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1852 an Edit is judged on the file it leaves: a new credit warns; prose, or an edit that keeps an existing credit, passes")]
+    [InlineData("Ask one question.", "Ask one question.\n\n" + Credit, false)]
+    [InlineData(Credit + "\nAsk one question.", Credit + "\nAsk two questions.", true)]
+    [InlineData("token balance", "credits: remaining balance", true)]
+    public async Task EditingASkill_IsJudgedOnTheFileItLeaves(string oldText, string newText, bool passes)
+    {
+        await InitProjectAsync("none");
+        WriteFile(SkillPath, $"# Grill\n\nShow the player {oldText}\n");
 
         var decision = Decision(await GuardWithStdinAsync(Edit(SkillPath, oldText, newText)));
 
         Assert.Equal(passes ? "allow" : "deny", decision);
     }
 
-    [Fact]
-    [Trait("Job", "contract: DYD-1852 a Write is judged against the file it replaces: rewriting a skill that already carries a credit passes")]
-    public async Task RewritingASkillThatKeepsItsCredit_Passes()
+    [Theory]
+    [Trait("Job", "trap: DYD-1872 a Write that kept an existing credit warned, the file read as empty past 1 MiB")]
+    [InlineData(10)]
+    [InlineData(1_200_000)]
+    public async Task RewritingASkillThatKeepsItsCredit_Passes(int bodyLength)
     {
         await InitProjectAsync("none");
-        WriteFile(SkillPath, $"# Grill\n\n{Credit}\n");
+        var body = new string('x', bodyLength);
+        WriteFile(SkillPath, $"# Grill\n\n{Credit}\n\n{body}\n");
 
         Assert.Equal("allow", Decision(await GuardWithStdinAsync(Write(SkillPath, $"# Grill\n\n{Credit}\n\nAsk one question.\n"))));
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1852 a Codex apply_patch is judged on each file's added lines against its removed ones")]
-    [InlineData(false, "*** Add File: skills/productivity/grill/SKILL.md", "+# Grill", "+" + Credit)]
-    [InlineData(false, "*** Update File: skills/productivity/grill/SKILL.md", "@@", "-# Grill", "+# Grill", "+" + Credit)]
+    [Trait("Job", "contract: DYD-1852 a Codex apply_patch is judged per file: an Add File against the file it overwrites, an Update File's added lines against its removed ones")]
+    [InlineData(false, "*** Add File: skills/productivity/fresh/SKILL.md", "+# Fresh", "+" + Credit)]
+    [InlineData(true, "*** Add File: skills/productivity/grill/SKILL.md", "+# Grill, renamed", "+" + Credit)]
+    [InlineData(false, "*** Update File: skills/productivity/grill/SKILL.md", "@@", "-# Grill", "+# Grill", "+" + OtherCredit)]
     [InlineData(true, "*** Update File: skills/productivity/grill/SKILL.md", "@@", "-" + Credit, "+" + Credit, "+Ask one question.")]
     [InlineData(true, "*** Add File: docs/notes.md", "+" + Credit)]
-    public async Task PatchingASkill_IsJudgedOnItsAddedLines(bool passes, params string[] body)
+    public async Task PatchingASkill_IsJudgedPerFile(bool passes, params string[] body)
     {
         await InitProjectAsync("none");
         WriteFile(SkillPath, $"# Grill\n\n{Credit}\n");
@@ -92,19 +111,55 @@ public sealed class GuardHookSkillCreditTests : GuardHookCaseBase
         Assert.Equal(passes ? "allow" : "deny", decision);
     }
 
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-1872 a skill directory linked outside the project was read, and the answer showed what the outside file held")]
+    public async Task SkillDirectoryLinkedOutside_IsNeitherReadNorJudged()
+    {
+        await InitProjectAsync("none");
+        var outside = Path.Combine(HostScratch, "outside-skill");
+        Directory.CreateDirectory(outside);
+        Directory.CreateDirectory(Path.Combine(TestDir, "skills"));
+        try { Directory.CreateSymbolicLink(Path.Combine(TestDir, "skills", "linked"), outside); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
+        var write = Write("skills/linked/SKILL.md", $"# Linked\n\n{Credit}\n");
+
+        File.WriteAllText(Path.Combine(outside, "SKILL.md"), Credit + "\n");
+        var held = Decision(await GuardWithStdinAsync(write));
+        File.WriteAllText(Path.Combine(outside, "SKILL.md"), "# Clean\n");
+        var clean = Decision(await GuardWithStdinAsync(write));
+
+        Assert.Equal(("allow", "allow"), (held, clean));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "contract: DYD-1852 a write through a skill projection (.claude/skills/<name>) reaches the canonical skill and is judged")]
+    public async Task WritingThroughASkillProjection_IsWarned()
+    {
+        await InitProjectAsync("none");
+        WriteFile(SkillPath, "# Grill\n");
+        Directory.CreateDirectory(Path.Combine(TestDir, ".claude", "skills"));
+        try { Directory.CreateSymbolicLink(Path.Combine(TestDir, ".claude", "skills", "grill"), Path.Combine(TestDir, "skills", "productivity", "grill")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip.If(true, $"no symbolic links here: {e.Message}"); }
+
+        var result = await GuardWithStdinAsync(Write(".claude/skills/grill/SKILL.md", $"# Grill\n\n{Credit}\n"));
+
+        Assert.Contains(SkillPath + ": " + Credit, result.AssertPreToolUseDenied());
+    }
+
     [Theory]
-    [Trait("Job", "contract: DYD-1852 what counts as a credit line: an HTML comment naming where a passage came from or its license, a Credit comment, a credits: key")]
+    [Trait("Job", "contract: DYD-1852 a credit comment says where a passage came from (a repository or URL) or names its license, or opens with Credit:")]
     [InlineData(Credit, true)]
     [InlineData("<!-- Adopted unchanged from mattpocock/skills grilling at bbadaa6 (MIT). -->", true)]
     [InlineData("<!-- Proof adapted from t3dotgg/tstack full-send at 1085050 (MIT). -->", true)]
+    [InlineData("<!-- Borrowed from https://example.com/skill -->", true)]
     [InlineData("<!-- Statechart companion (Apache-2.0) -->", true)]
     [InlineData("<!-- Credit: Dex Horthy -->", true)]
-    [InlineData("  credits:", true)]
+    [InlineData("<!-- Updated timeout from 5 to 10 seconds. -->", false)]
     [InlineData("<!-- see \"Fog of war\": in-scope fog -->", false)]
     [InlineData("<!-- Written by hand. Every line is checked against statechart/captain/. -->", false)]
-    [InlineData("Real content only, copied from the source.", false)]
-    public void IsSkillCredit_ReadsALine(string line, bool credit)
+    [InlineData("credits: remaining balance", false)]
+    public void IsSkillCredit_ReadsAComment(string text, bool credit)
     {
-        Assert.Equal(credit, GuardCommand.IsSkillCredit(line));
+        Assert.Equal(credit, GuardCommand.IsSkillCredit(text));
     }
 }
