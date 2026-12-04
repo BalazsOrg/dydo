@@ -1,0 +1,26 @@
+"""Assemble the self-contained page from the template, its stylesheets, its scripts and the data."""
+import json
+import re
+from pathlib import Path
+
+PAGE = Path(__file__).resolve().parent.parent / "page"
+SCRIPTS = ("graph.js", "layout.js", "render.js", "stats.js", "interact.js", "main.js")
+SLOT_RE = re.compile(r"/\*@(STYLE|DATA|SCRIPT)@\*/")
+
+
+def library_data(lib, nodes, edges, missing):
+    return dict(
+        key=lib.key, label=lib.label, repo=lib.repo, sha=lib.sha, principleMissing=missing,
+        nodes=[dict(id=nid, title=n["name"], kind=n["kind"], skill=n["skill"],
+                    desc=n["fm"].get("description", ""),
+                    dmi=str(n["fm"].get("disable-model-invocation", "")).lower() == "true",
+                    chars=len(n["text"]), text=n["text"]) for nid, n in nodes.items()],
+        edges=[dict(s=e["source"], t=e["target"], k=sorted(e["kinds"]), ev=e["evidence"]) for e in edges])
+
+
+def html(libraries):
+    """The page's HTML; every slot is filled in one pass so no library text is ever read as a slot."""
+    data = json.dumps(libraries, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    slots = dict(STYLE=(PAGE / "style.css").read_text(encoding="utf-8"), DATA=data,
+                 SCRIPT="\n".join((PAGE / s).read_text(encoding="utf-8") for s in SCRIPTS))
+    return SLOT_RE.sub(lambda m: slots[m.group(1)], (PAGE / "template.html").read_text(encoding="utf-8"))

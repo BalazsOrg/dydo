@@ -1,0 +1,39 @@
+#!/usr/bin/env -S python3 -I -B
+"""Build the skill canvas: one self-contained HTML page mapping four skill libraries.
+
+  tools/skill-canvas/build [--out PATH] [--cache DIR]
+
+dydo's skills come from this working tree's skills/; pstack, tstack and Matt Pocock's skills are
+fetched once at their pinned commits into the cache. Both paths are gitignored.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from skillcanvas import collect, page, refs, sources  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", type=Path, default=HERE / "out" / "index.html")
+    ap.add_argument("--cache", type=Path, default=HERE / ".cache")
+    args = ap.parse_args()
+    root = sources.repo_root(HERE)
+    plan = [(sources.dydo(root), root)] + [(lib, sources.fetch(lib, args.cache)) for lib in sources.EXTERNAL]
+    libraries = []
+    for lib, checkout in plan:
+        base, nodes, skills = collect.collect(lib, checkout)
+        edges, unresolved, missing = refs.resolve(lib, base, nodes, skills)
+        libraries.append(page.library_data(lib, nodes, edges, missing))
+        sha = lib.sha if "+" in lib.sha else lib.sha[:12]
+        print(f"{lib.label:12} {sha:16} {len(nodes):4} files {len(edges):4} links "
+              f"{len(unresolved):4} unresolved")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(page.html(libraries), encoding="utf-8")
+    print(f"{args.out} {args.out.stat().st_size // 1024} KB")
+
+
+main()
