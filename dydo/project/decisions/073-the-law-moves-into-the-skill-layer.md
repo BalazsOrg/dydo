@@ -1,7 +1,7 @@
 ---
 area: project
 type: decision
-status: proposed
+status: accepted
 date: 2026-12-04
 applies: [dydo-context-pointers, dydo-context-lean-skills, dydo-design-reuse-before-build, dydo-everything-evolves, dydo-attention-human-decisions]
 ---
@@ -20,8 +20,8 @@ retired list stay in docs. This amends [DR 066](./066-the-law-councils-and-the-t
 decisions 2, 6 and 7. Decided by Balazs in the
 [DYD-1684](https://linear.app/bodnar-balazs/issue/DYD-1684) session on 2026-12-03/04, Q20 to Q26,
 whose DECIDED and RULING comments win over this summary. Recorded under
-[DYD-1865](https://linear.app/bodnar-balazs/issue/DYD-1865). **Proposed:** principle and law
-changes are his (DR 066 decision 9), so this record is his to approve.
+[DYD-1865](https://linear.app/bodnar-balazs/issue/DYD-1865). **Approved** by Balazs on 2026-12-05:
+principle and law changes are his (DR 066 decision 9).
 
 ---
 
@@ -151,9 +151,10 @@ mechanism is not something we have to figure out (but it has to be as frictionle
 Case studies, DRs and each law's `retired.md` are records kept for posterity, so by the cut in §1
 they stay docs.
 
-## The open idea: ADR and PDR
+## ADR and PDR: one log
 
-Not decided. His words
+Option A is adopted: the decisions folder stays one log. He approved this record as written, and it
+recommended A (Recommendation below). The idea, in his words
 ([DECIDED Q26](https://linear.app/bodnar-balazs/issue/DYD-1684#comment-ae73e07d-d032-441a-a846-9812f60917bf)):
 "And I just had an other idea. Which may be painful to implement: ADR and PDR. Because if you think
 about it we have Decision Records (which are really great to have), but they mix the product and the
@@ -198,7 +199,8 @@ separately could probably make sense too (I might be wrong, I don't know how the
 ### What dydo already has
 
 - The `applies:` slug prefix already sorts each DR by the law it applies (DR 066 decision 6, A9):
-  `tech-` for the tech law, the product's own prefix (`dydo-`, `lc-`) for the product law.
+  `tech-` for the tech law, the product's own prefix (`dydo-`, `lc-`) for the product law. A
+  record that decides for a law whose slugs it does not carry is not sorted under that law.
 - Today 9 of the 75 earlier records carry `applies:`, every slug `dydo-`. No `tech-` slug exists yet, as the
   tech law is empty. In dydo, the product law is "how agents work", so most dydo records are
   product-law records by construction.
@@ -210,7 +212,7 @@ separately could probably make sense too (I might be wrong, I don't know how the
 
 | | Option | For | Against |
 | -- | -- | -- | -- |
-| A | **One log; the `applies:` prefix is the split.** Nothing moves. A filtered view (a `dydo check` listing or an index section) is added only if he wants to browse one side. | No migration, links and numbers stay. Records that decide for both laws stay whole. Compatible with Fowler's single `doc/adr` folder and the examples in MADR and Henderson. The sort already rides on the law, which is what he connected it to. | The split is invisible in the folder. Records without `applies:` (66 of them) stay unsorted until the F14 backfill tags them, and it tags only accepted records; superseded ones stay untagged. |
+| A | **One log; the `applies:` prefix is the split.** Nothing moves. A filtered view (a `dydo check` listing or an index section) is added only if he wants to browse one side. | No migration, links and numbers stay. Records that decide for both laws stay whole. Compatible with Fowler's single `doc/adr` folder and the examples in MADR and Henderson. The sort already rides on the law, which is what he connected it to. | The split is invisible in the folder. The prefix sorts a record by the slugs it carries, not by every law it decides for: this record decides for both laws and carries only `dydo-` slugs, so a `tech-` filter misses it. Records without `applies:` (66 of them) stay unsorted. Only the 57 accepted ones are eligible for the F14 backfill, which merges only the rows he approves (DR 066 decision 8); the 6 proposed and 3 superseded are not. |
 | B | **One log, a `kind:` field** (`tech`, `product`, `both`) in frontmatter. | Cheap, explicit, survives a record that cites no slug. Glukhov's `Type` field. | A second label beside `applies:` that can disagree with it. |
 | C | **Two logs**: `decisions/tech/` (ADR) and `decisions/product/` (PDR), numbered per log, as MADR's categories and Glukhov's layout allow. | The split is visible; each side reads as its own case law. | Moves or freezes 75 records and every link to them; numbers become unique only per log (three, `008`, `009` and `012`, already repeat); records that decide for both laws must be split or placed by judgment. |
 | D | **Two logs from now on**, the existing records left where they are. | No migration. | Three places to look, and the rule for a mixed record is still needed. |
@@ -220,8 +222,6 @@ migration cost; records that decide for both laws, like this one, stay whole; an
 allow a single log, though none mandates one. Revisit when the
 tech law has enacted slugs and the backfill has tagged the older records; by then the counts show
 whether a reader actually needs the split.
-
-He rules on it. Until then the decisions folder stays as it is.
 
 ## Amends DR 066
 
@@ -267,7 +267,8 @@ councils and the tribunal.
 4. **The principle-change check.** Its mechanism, and whether `dydo guard lift` serves it, is
    DYD-1866's (§5).
 5. **`tech-principles` or `coding-principles`.** Revisited at DYD-1684's final sweep (§2).
-6. **ADR and PDR.** Options above, for him to rule on.
+
+ADR and PDR is no longer open: option A is adopted ([ADR and PDR: one log](#adr-and-pdr-one-log)).
 
 ## Consequences
 
