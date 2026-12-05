@@ -70,7 +70,7 @@ Draft every file and line the change touches, as text you can show:
 - **Sharpen.** Edit the leaf and its index line in place.
 - **Supersede.** The new principle as an Add, and the old one retired as `superseded by <new-slug>`.
 - **Retire.** Remove the leaf and its index line. Add a row to the flavour's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name.
-- **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it, or a broader principle, in this same diff.
+- **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it, a broader principle, or an axiom, in this same diff.
 - **A new `retired.md`.** If the file is missing, draft it whole:
 
   ```
@@ -93,9 +93,9 @@ Draft every file and line the change touches, as text you can show:
 
 ## 3. Test the draft
 
-Test the drafted text, every line of each leaf it adds or changes, not the one sentence you started from:
+Test the drafted text, every line it adds or changes in a leaf or the index, not the one sentence you started from:
 
-- **F11's test.** For the principle and for each bullet under it: could a reasonable person choose otherwise in a given case and still be right? A principle that fails is no principle: file a ticket for the lint, test or gate that holds it, tell the owner, and stop. A bullet that fails leaves the leaf and gets its own ticket. Then name the value the principle can lose to.
+- **F11's test.** For the principle, each bullet under it, and its index line: could a reasonable person choose otherwise in a given case and still be right? A principle that fails is no principle: file a ticket for the lint, test or gate that holds it, tell the owner, and stop. A bullet or index line that fails is redrafted to say only what the principle says, and the checkable rule gets its own ticket. Then name the value the principle can lose to.
 - **The chain.** Every principle in the diff, children included, cites an axiom or a broader principle, and following `cites` ends at an axiom. A chain that ends nowhere is rejected: tell the owner which axiom it lacks. Axioms are the owner's too.
 - **Overlap.** An Add that an existing principle already says becomes a Sharpen of that one: go back to step 2.
 
