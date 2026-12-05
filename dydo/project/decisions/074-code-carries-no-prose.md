@@ -63,7 +63,8 @@ prose is used as a valve to make it appear not so bad together."
 ### 1. Scope (ruling 1)
 
 All non-code prose in a code file, in every language: C# XML docs, JSDoc/TSDoc, `//`, `/* */` and
-CSS comments. Tests get no exemption (ruling 10).
+CSS comments. These are examples, not the whole list: a `#` comment in a shell script or YAML file
+is covered too. Tests get no exemption (ruling 10).
 
 ### 2. Contract prose is not a reason to keep a comment (ruling 3)
 
@@ -175,8 +176,9 @@ it's circumventing something), but we can also make the thing into a restricted 
 
 1. **The tool directive's form and length.** Ruling 4 asks for a reason and a high bar; no ruling
    fixes where the reason sits or how long it may be. DYD-1609 settles it in the lint.
-2. **Other comment syntaxes in the repository.** Ruling 1 names C#, JS/TS and CSS. Comments in
-   project files, YAML, shell scripts and license headers are not ruled.
+2. **How far the lint reaches.** The rule covers every language (§1): comments in shell scripts,
+   YAML and project files are banned too, unless they take an allowed form. DYD-1609 builds the lint
+   for C#, JS/TS and CSS; which other syntaxes it checks, and how, is not ruled.
 
 ## Consequences
 
@@ -198,7 +200,7 @@ it's circumventing something), but we can also make the thing into a restricted 
 
 - [Coding Standards](../../guides/coding-standards.md): its Comments section
 - The `tech-principles` skill (the Comment Sicko leaf) and the `review` Read lens
-- `dydo init` and `update-dydo`, which ship the lint pack
+- The lint pack, whose delivery to dydo projects [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) settles
 
 ## Related
 
