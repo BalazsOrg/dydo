@@ -1,21 +1,21 @@
 # Skills
 
-The 39 canonical dydo skills, sorted by kind:
+The 40 canonical dydo skills, sorted by kind:
 
 - [`roles/`](roles/README.md) - 3 skills. The skills that carry an identity: `roles/officers/`
   hold something and never switch (coordinator, ticket-captain, chief-of-staff). Every agent
   dispatched onto a ticket is its ticket-captain.
-- [`engineering/`](engineering/README.md) - 15 skills. The craft: diagnosing, shaping, designing
+- [`engineering/`](engineering/README.md) - 16 skills. The craft: diagnosing, shaping, designing
   and testing code.
 - [`productivity/`](productivity/README.md) - 21 skills. Thinking, writing, and moving work along
   with the user.
 
-3 + 15 + 21 = 39, the full canonical set.
+3 + 16 + 21 = 40, the full canonical set.
 
 `setup-skills.mjs` walks the tree by rule, not by depth: a folder holding `SKILL.md` is a skill, and
 any other folder under `skills/` is a category to walk into. It still projects every skill flat into
 `.claude/skills/<skill>` and `.agents/skills/<skill>` - the category folders are a source-tree
-convenience only; each host still sees 39 flat entries with no category level.
+convenience only; each host still sees 40 flat entries with no category level.
 
 Each skill's frontmatter carries `disable-model-invocation: true` when it is **user-invoked** (the
 user names it explicitly); otherwise it is **model-invoked** (an agent may load it on its own
