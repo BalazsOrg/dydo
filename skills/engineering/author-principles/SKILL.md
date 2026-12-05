@@ -45,50 +45,76 @@ A principles skill is an **index** with one **leaf** per principle, at `skills/e
 
 **cites** names the axioms or broader principles the leaf follows from, each by slug and by the repository-root path of the file that holds it, wherever the project keeps it. Agents applying the leaf need not read them.
 
-## 1. Take the candidate
+## 1. Name the change
 
-A candidate comes from the owner stating a value in a grilling or co-think, a retro's Law lens, a `new-ground` DR, or a ruling that departed from precedent.
+A change comes from the owner stating a value in a grilling or co-think, a retro's Law lens, a `new-ground` DR, a ruling that departed from precedent, or a principle no DR or ruling has weighed for a long time. Name its kind:
 
-Write it as one sentence, and choose its flavour by the choice it guides: a technical choice goes to tech, a business choice to product. Read the flavour skill's index. If the candidate is a product principle and the project has no `<product>-principles` skill yet, you will create it in step 5.
+| Kind | What changes |
+| --- | --- |
+| **Add** | A new principle. |
+| **Sharpen** | Better words for the same meaning; the slug stays. |
+| **Supersede** | A new meaning: a new principle replaces an old one. |
+| **Retire** | A principle goes, and nothing replaces it. |
 
-**Done when** the candidate is one sentence, its flavour is chosen, and you have read that flavour's index.
+Choose the flavour by the choice the principle guides: a technical choice goes to tech, a business choice to product. Read that flavour's index. When the project has no skill for that flavour yet, the change also **creates** it: there is no index to read, and the change must be an Add.
 
-## 2. Test it
+For Add, Sharpen and Supersede, write the new principle as one sentence. For Retire, write the reason it goes.
 
-- **F11's test.** Could a reasonable person choose otherwise in a given case and still be right? If no, the candidate is checkable: it is no principle. File a ticket for the lint, test or gate that holds it, tell the owner, and stop. If yes, name the value it can lose to.
-- **The chain.** It cites an axiom or a broader principle, and following `cites` from it ends at an axiom. A chain that ends nowhere is rejected: tell the owner which axiom it lacks. Axioms are the owner's too.
-- **Overlap.** An existing principle that already says it gets sharpened instead: step 3's Sharpen.
+**Done when** the change has its kind, its flavour, and its sentence or reason, and you have read the index, or know the change creates it.
 
-**Done when** the candidate has its F11 answer, the value it can lose to, a chain ending at an axiom, and no duplicate in the index.
-
-## 3. Draft the exact change
+## 2. Draft the exact change
 
 Draft every file and line the change touches, as text you can show:
 
 - **Add.** A new slug, unused in the index and in the retired list. A new leaf, and its line in the index under its group.
-- **Sharpen.** Same meaning, better words: edit the leaf and its index line in place. The slug stays.
-- **Change the meaning.** A new slug and leaf. Retire the old one as `superseded by <new-slug>`.
-- **Retire.** Remove the leaf and its index line. Add a row to the law's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name. If the file is missing, create it with this table:
+- **Sharpen.** Edit the leaf and its index line in place.
+- **Supersede.** The new principle as an Add, and the old one retired as `superseded by <new-slug>`.
+- **Retire.** Remove the leaf and its index line. Add a row to the flavour's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name.
+- **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it, or a broader principle, in this same diff.
+- **A new `retired.md`.** If the file is missing, draft it whole:
 
   ```
+  ---
+  area: general
+  type: reference
+  ---
+
+  # <Flavour> Retired Principles
+
+  A retired or superseded principle moves here and leaves its index. Slugs are never renamed or reused.
+
   | Slug | Statement | Retired or superseded by <slug> | Reason |
   | --- | --- | --- | --- |
   ```
 
-**Done when** the whole diff exists as text: every file, every line, and the retired row where there is one.
+- **A new skill.** Draft its whole `SKILL.md`, holding its first principle, never empty. For `<product>-principles`, the description is `"<Product>'s product principles, on what gets built and how. Use for a product call, or to check a spec against them."`, quoted. Draft, too, its line in every list the project keeps of its skills, such as a category README or a glossary.
+
+**Done when** the whole diff exists as text: every file and every line, the retired row and every child leaf where there are some, and for a new skill its catalog lines.
+
+## 3. Test the draft
+
+Test the drafted text, every line of each leaf it adds or changes, not the one sentence you started from:
+
+- **F11's test.** For the principle and for each bullet under it: could a reasonable person choose otherwise in a given case and still be right? A principle that fails is no principle: file a ticket for the lint, test or gate that holds it, tell the owner, and stop. A bullet that fails leaves the leaf and gets its own ticket. Then name the value the principle can lose to.
+- **The chain.** Every principle in the diff, children included, cites an axiom or a broader principle, and following `cites` ends at an axiom. A chain that ends nowhere is rejected: tell the owner which axiom it lacks. Axioms are the owner's too.
+- **Overlap.** An Add that an existing principle already says becomes a Sharpen of that one: go back to step 2.
+
+A Retire with no child leaves only needs its reason.
+
+**Done when** every leaf in the diff passes F11 line by line, has the value it can lose to, and has a chain ending at an axiom, and no Add duplicates the index.
 
 ## 4. Get the owner's yes
 
-- **The owner is here,** in a grilling or co-think. Show the diff, with its F11 answer, the value it can lose to, its chain and its origin. Ask through the host's question tool. Write nothing until the owner answers yes to that exact text. If the owner changes the text, redraft it and ask again. If the answer is no, note it on the origin record and stop.
+- **The owner is here,** in a grilling or co-think. Show the whole diff, with each principle's F11 answer, the value it can lose to, its chain and its origin. Ask through the host's question tool. Write nothing until the owner answers yes to that exact text. If the owner changes the text, redraft it, test it again and ask again. If the answer is no, note it on the origin record and stop.
 - **The owner is away.** Keep each draft on its origin record. Drafts reach the owner batched per Project, at the Milestone walkthrough or as one bundle, never one at a time. Each one is approved on its own.
 
 **Done when** you hold the owner's yes to the exact text, in their own words.
 
 ## 5. Write and commit
 
-1. Write the files exactly as approved. For a new `<product>-principles` skill, write it with its first approved principle, never empty. Its description reads `"<Product>'s product principles, on what gets built and how. Use for a product call, or to check a spec against them."`, quoted. If the project lists its skills somewhere, such as a category README or a glossary, add it there, then run `node setup-skills.mjs` so both hosts find it.
-2. Check the result. Every index line has its leaf, and every leaf has its index line. Every slug in `cites` exists. Every retired slug is gone from the index.
-3. Commit the change alone. The commit carries one trailer for each principle it changes:
+1. Write the files exactly as approved. For a new skill, then run `node setup-skills.mjs` so both hosts find it.
+2. Check the result. Every index line has its leaf, and every leaf has its index line. Every slug in `cites` exists. Every retired slug is gone from the index and from every `cites`. Run the project's docs check (`dydo check`).
+3. Commit the change alone. The commit carries the owner's yes as a trailer, one line for each yes the change holds:
 
    ```
    Principle-Approved-By: <owner>: "<their words, verbatim>"
@@ -96,4 +122,4 @@ Draft every file and line the change touches, as text you can show:
 
 4. Link the commit on the origin record.
 
-**Done when** the commit holds exactly the approved text, carries one trailer for each principle it changes, and is linked on the origin record.
+**Done when** the commit holds exactly the approved text, carries a trailer for each yes, and is linked on the origin record.
