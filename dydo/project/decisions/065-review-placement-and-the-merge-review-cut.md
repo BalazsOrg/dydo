@@ -277,5 +277,5 @@ one run per project per machine
 - [DR 064 - Claims Build the Skills](./064-claims-build-the-skills.md) - Every rule here is written once, through claims
 - [DR 066 - The Law, Councils and the Tribunal](./066-the-law-councils-and-the-tribunal.md) - Review councils and hard calls
 - [DR 071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md) - Which merges need Balazs, sub-captain depth
-- [Review Principles](../../law/dydo/review.md) - `dydo-review-high-impact`
+- `dydo-review-high-impact`, in the `dydo-principles` skill
 - [Working-Tree Standard](../../guides/working-tree-standard.md)

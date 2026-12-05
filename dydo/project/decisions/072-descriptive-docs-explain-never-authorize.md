@@ -117,7 +117,7 @@ the admiral's Project closeout. The DECIDED records it as a finding, not a desig
 ## The shared-language principle
 
 The grilling also gave a new principle (§4), a law amendment that is his. It is now committed in
-[Design Principles](../../law/dydo/design.md#dydo-design-shared-language) and cited in `applies:`.
+the `dydo-principles` skill (`skills/engineering/dydo-principles/resources/dydo-design-shared-language.md`) and cited in `applies:`.
 Its slug is `dydo-design-shared-language`, it cites `dydo-aligned-intent`, and its statement as he approved it
 ("This is good.") is: "Name things precisely and use each name for one meaning, so the user and
 agents mean the same things by the same terms." His reason: "it's only possible to have good

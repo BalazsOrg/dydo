@@ -174,13 +174,13 @@ Before the first agent session:
 
    ```bash
    git clone https://github.com/bodnarbalazs/dydo <clone>
-   git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+   git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
    tar -xf <clone>/dydo-skills.tar
    ```
 
    A skill's test tree is any `test` or `tests` folder inside its `skills/<category>/<name>/`
    folder. dydo keeps the trees of its own skills in its repository and runs them there; a skill
-   only the project has keeps its own tests.
+   only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill.
 2. Commit them. They are the project's own from then on: edit them in place. To update them
    later, load the `update-dydo` skill.
 3. Run `node setup-skills.mjs`. It links every skill folder, flat, into `.claude/skills/` and

@@ -55,11 +55,11 @@ project root, `<tag>` being the release to install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
 
-A skill only the project has keeps its own tests. Commit the files, and run
+A skill only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill. Commit the files, and run
 `node setup-skills.mjs`. The script always creates both `.claude/skills/` and `.agents/skills/`, and
 `dydo init` and every `--join` add both to `.gitignore` in every mode. Edit the
 canonical `skills/<category>/<name>/` folder directly; there is no compile step or automatic

@@ -11,7 +11,7 @@ This page serves the dydo 4.0.0 Project (P-DYD-51) and retires when that Project
 
 ## The truth, in order
 
-The [Axioms](law/dydo/axioms.md) and [Principles](law/dydo/_dydo.md) are always a good source. When records disagree, this order wins:
+The [Axioms](law/dydo/axioms.md) and principles (the `dydo-principles` skill, `skills/engineering/dydo-principles/SKILL.md`) are always a good source. When records disagree, this order wins:
 
 1. His latest recorded words: grilling transcripts and DECIDED comments. When two of his records conflict, the later one wins.
 2. The Project's spec.
