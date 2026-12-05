@@ -7,7 +7,7 @@
 - **create-formal-verification-skill** (user-invoked): Generate a project-local skill that formally verifies the code where a bug costs the most and tests reach the least, in any language, with whichever verification tool fits.
 - **create-verification-skill** (user-invoked): Generate a project-local verification skill that drives the app the way a user does, through a deterministic control CLI and a feature map.
 - **diagnosing-bugs** (model-invoked): Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or a ticket reports something broken/throwing/failing/slow.
-- **dydo-principles** (model-invoked): dydo's product principles, on what gets built and how. Use for a product call, or to check a spec against them. dydo's own: a project gets it as `dydo/reference/dydo-principles.md`, never as a skill.
+- **dydo-principles** (model-invoked): dydo's product principles, on what gets built and how. Use for a product call, or to check a spec against them. dydo's own: a project never takes it as a skill.
 - **domain-modeling** (model-invoked): Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing the glossary, or recording or editing a Decision Record.
 - **grill-with-docs** (user-invoked): A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
 - **improve-codebase-architecture** (user-invoked): Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.

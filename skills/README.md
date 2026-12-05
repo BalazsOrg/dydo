@@ -11,7 +11,7 @@ The 41 canonical dydo skills, sorted by kind:
   with the user.
 
 3 + 17 + 21 = 41, the full canonical set. A project copies 40 of them: `dydo-principles` is
-dydo's own law, and a project gets it as `dydo/reference/dydo-principles.md` instead.
+dydo's own law, and never a project's skill.
 
 `setup-skills.mjs` walks the tree by rule, not by depth: a folder holding `SKILL.md` is a skill, and
 any other folder under `skills/` is a category to walk into. It still projects every skill flat into

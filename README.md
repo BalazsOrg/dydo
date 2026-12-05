@@ -180,7 +180,7 @@ Before the first agent session:
 
    A skill's test tree is any `test` or `tests` folder inside its `skills/<category>/<name>/`
    folder. dydo keeps the trees of its own skills in its repository and runs them there; a skill
-   only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: a project gets dydo's law as `dydo/reference/dydo-principles.md`, which `dydo init` writes.
+   only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill.
 2. Commit them. They are the project's own from then on: edit them in place. To update them
    later, load the `update-dydo` skill.
 3. Run `node setup-skills.mjs`. It links every skill folder, flat, into `.claude/skills/` and

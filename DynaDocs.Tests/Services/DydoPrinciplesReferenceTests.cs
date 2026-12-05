@@ -16,6 +16,7 @@ public partial class DydoPrinciplesReferenceTests
     private const string AxiomsFile = "dydo/law/dydo/axioms.md";
     private const string ReferenceFile = "Scaffold/dydo/reference/dydo-principles.md";
     private const string DecisionsFolder = "dydo/project/decisions";
+    private const string RetiredFile = "dydo/law/dydo/retired.md";
 
     // Set to rewrite the reference copy from the skill instead of asserting it.
     private const string RenderVariable = "DYDO_RENDER_PRINCIPLES_REFERENCE";
@@ -112,6 +113,26 @@ public partial class DydoPrinciplesReferenceTests
         Assert.True(unresolved.Count == 0, "applies: slugs with no axiom or principle:\n  " + string.Join("\n  ", unresolved));
     }
 
+    [Fact]
+    public void ARetiredPrinciple_StillResolves_ThroughTheRetiredList()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"dydo-retired-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "dydo/law/dydo"));
+            File.WriteAllText(Path.Combine(root, RetiredFile),
+                "| Slug | Statement | Retired or superseded by <slug> | Reason |\n"
+                + "| --- | --- | --- | --- |\n"
+                + "| `dydo-effort-old-rule` | An old rule. | superseded by dydo-effort-right-agent | Merged. |\n");
+
+            Assert.Equal(["dydo-effort-old-rule"], RetiredSlugs(root).ToList());
+        }
+        finally
+        {
+            TestDirectory.Delete(root);
+        }
+    }
+
     // The render: the header, the axioms one level down, each group's leaves under it in index
     // order, each leaf under its slug with its title line dropped and its cites reduced to slugs
     // (the paths name files a project does not have), and the footer.
@@ -189,8 +210,19 @@ public partial class DydoPrinciplesReferenceTests
             .Where(line => line.StartsWith("## ", StringComparison.Ordinal))
             .Select(line => line[3..].Trim());
 
-        return axioms.Concat(IndexLines(root).Select(line => line.Slug)).ToHashSet(StringComparer.Ordinal);
+        return axioms
+            .Concat(IndexLines(root).Select(line => line.Slug))
+            .Concat(RetiredSlugs(root))
+            .ToHashSet(StringComparer.Ordinal);
     }
+
+    // A retired or superseded principle leaves the skill for the retired list, and a DR that applied
+    // it still resolves there (DR 066: slugs are never renamed or reused).
+    internal static IEnumerable<string> RetiredSlugs(string root) =>
+        ReadLines(Path.Combine(root, RetiredFile))
+            .Select(line => RetiredRowRegex().Match(line))
+            .Where(row => row.Success)
+            .Select(row => row.Groups["slug"].Value);
 
     private static List<string> ReadLines(string path) =>
         File.ReadAllText(path).ReplaceLineEndings("\n").Split('\n').ToList();
@@ -211,6 +243,9 @@ public partial class DydoPrinciplesReferenceTests
 
     [GeneratedRegex(@"`(?<slug>[a-z0-9-]+)` \(`(?<path>[^`]+)`\)")]
     private static partial Regex CiteRegex();
+
+    [GeneratedRegex(@"^\|\s*`?(?<slug>dydo-[a-z0-9-]+)`?\s*\|")]
+    private static partial Regex RetiredRowRegex();
 
     [GeneratedRegex(@" \(`[^`]+`\)")]
     private static partial Regex CitePathRegex();

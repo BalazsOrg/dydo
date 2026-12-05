@@ -41,8 +41,8 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    reference puts it, except every upstream skill's **test tree**: a `test` or `tests` folder
    inside a `skills/<category>/<name>/` folder the clone holds at new. dydo keeps and runs those
    upstream; a project-only skill's tests stay the project's. Leave out dydo's own
-   `skills/engineering/dydo-principles/` too: its law reaches the project as
-   `reference/dydo-principles.md` in the docs root, an `init` source.
+   `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
+   only through `init`'s sources.
 
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
