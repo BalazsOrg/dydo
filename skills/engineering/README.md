@@ -1,7 +1,8 @@
 # Engineering
 
-15 skills for the craft: diagnosing, shaping, designing and testing code.
+16 skills for the craft: diagnosing, shaping, designing and testing code.
 
+- **author-principles** (model-invoked): Write and keep a project's principles skills, tech or product. Use when a grilling, co-think or retro surfaces a value worth keeping, or a principle needs adding, changing or retiring.
 - **codebase-design** (model-invoked): Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary.
 - **create-formal-verification-skill** (user-invoked): Generate a project-local skill that formally verifies the code where a bug costs the most and tests reach the least, in any language, with whichever verification tool fits.
 - **create-verification-skill** (user-invoked): Generate a project-local verification skill that drives the app the way a user does, through a deterministic control CLI and a feature map.
