@@ -5,7 +5,7 @@ type: context
 
 # Axioms
 
-The seven axioms now live in [dydo Law](../law/dydo/axioms.md); the [principle groups](../law/dydo/_dydo.md) are canonical.
+The seven axioms now live in [dydo Law](../law/dydo/axioms.md); the `dydo-principles` skill (`skills/engineering/dydo-principles/SKILL.md`) is canonical for the principles.
 
 ## Retained doc rules
 

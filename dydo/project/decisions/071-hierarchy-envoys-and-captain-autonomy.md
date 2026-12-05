@@ -339,4 +339,4 @@ living in built skills (D4's first rule) are in [DR 064](./064-claims-build-the-
 - [DR 064 - Claims Build the Skills](./064-claims-build-the-skills.md) - Dispatch templates, built skills, every rule written once
 - [DR 065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md) - Captain autonomy and the landing
 - [DR 066 - The Law, Councils and the Tribunal](./066-the-law-councils-and-the-tribunal.md) - The council that takes hard calls
-- [Attention Principles](../../law/dydo/attention.md) - `dydo-attention-human-decisions`
+- `dydo-attention-human-decisions`, in the `dydo-principles` skill

@@ -1,0 +1,217 @@
+namespace DynaDocs.Tests.Services;
+
+using System.Text;
+using System.Text.RegularExpressions;
+
+/// <summary>
+/// dydo's product law lives in its `dydo-principles` skill and its axioms file (DR 073). A project
+/// gets it as one reference doc, `Scaffold/dydo/reference/dydo-principles.md`, which `dydo init`
+/// writes and `update-dydo` merges. These tests keep that copy equal to a deterministic render of
+/// the skill and the axioms, and keep every DR's `applies:` slug resolving to the law.
+/// </summary>
+[Trait("Job", "DYD-1867: the downstream copy of dydo's law matches the skill, and every applies: slug resolves")]
+public partial class DydoPrinciplesReferenceTests
+{
+    private const string SkillFolder = "skills/engineering/dydo-principles";
+    private const string AxiomsFile = "dydo/law/dydo/axioms.md";
+    private const string ReferenceFile = "Scaffold/dydo/reference/dydo-principles.md";
+    private const string DecisionsFolder = "dydo/project/decisions";
+
+    // Set to rewrite the reference copy from the skill instead of asserting it.
+    private const string RenderVariable = "DYDO_RENDER_PRINCIPLES_REFERENCE";
+
+    private const string Header = """
+        ---
+        area: reference
+        type: reference
+        ---
+
+        # dydo Principles
+
+        dydo's own product law, for reference: the axioms it builds on and the principles that follow
+        from them. dydo keeps this law in its `dydo-principles` skill, and `dydo init` and `update-dydo`
+        write this copy from it. Leave this file as dydo wrote it; your project's own principles live
+        in its principles skills, which `author-principles` writes.
+
+        """;
+
+    private const string Footer = """
+        ## Related
+
+        - [dydo Glossary](./dydo-glossary.md) - Axiom, Principle and Case law
+        """;
+
+    [Fact]
+    public void ReferenceCopy_IsTheRenderOfTheSkillAndTheAxioms()
+    {
+        var root = RepositoryRoot();
+        var expected = Render(root);
+        var path = Path.Combine(root, ReferenceFile);
+
+        if (Environment.GetEnvironmentVariable(RenderVariable) == "1")
+            File.WriteAllText(path, expected);
+
+        var actual = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
+        Assert.True(expected == actual,
+            $"{ReferenceFile} differs from the render of {SkillFolder} and {AxiomsFile}. "
+            + $"Rerun this test with {RenderVariable}=1 to rewrite it, then review the diff.");
+    }
+
+    [Fact]
+    public void EveryIndexLine_HasItsLeaf_AndEveryLeaf_ItsIndexLine()
+    {
+        var root = RepositoryRoot();
+        var indexed = IndexLines(root).Select(line => line.Slug).ToList();
+        var leaves = Directory.GetFiles(Path.Combine(root, SkillFolder, "resources"), "*.md")
+            .Select(file => Path.GetFileNameWithoutExtension(file))
+            .OrderBy(slug => slug, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(indexed.Count, indexed.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(leaves, indexed.OrderBy(slug => slug, StringComparer.Ordinal).ToList());
+    }
+
+    [Fact]
+    public void EveryCitedSlug_IsAnAxiomOrAPrinciple()
+    {
+        var root = RepositoryRoot();
+        var known = LawSlugs(root);
+
+        foreach (var (slug, _) in IndexLines(root))
+        {
+            var cites = Leaf(root, slug).Single(line => line.StartsWith("cites: ", StringComparison.Ordinal));
+            foreach (Match cite in CiteRegex().Matches(cites))
+            {
+                Assert.True(known.Contains(cite.Groups["slug"].Value),
+                    $"{slug} cites {cite.Groups["slug"].Value}, which is no axiom or principle");
+                Assert.True(File.Exists(Path.Combine(root, cite.Groups["path"].Value)),
+                    $"{slug} cites {cite.Groups["slug"].Value} at {cite.Groups["path"].Value}, which does not exist");
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryDecisionRecordAppliesSlug_ResolvesToTheLaw()
+    {
+        var root = RepositoryRoot();
+        var known = LawSlugs(root);
+        var unresolved = new List<string>();
+
+        foreach (var record in Directory.GetFiles(Path.Combine(root, DecisionsFolder), "*.md"))
+        {
+            var applies = File.ReadLines(record).FirstOrDefault(line => line.StartsWith("applies: [", StringComparison.Ordinal));
+            if (applies is null)
+                continue;
+
+            var slugs = applies["applies: [".Length..].TrimEnd(']').Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            unresolved.AddRange(slugs
+                .Where(slug => slug != "new-ground" && slug.StartsWith("dydo-", StringComparison.Ordinal) && !known.Contains(slug))
+                .Select(slug => $"{Path.GetFileName(record)}: {slug}"));
+        }
+
+        Assert.True(unresolved.Count == 0, "applies: slugs with no axiom or principle:\n  " + string.Join("\n  ", unresolved));
+    }
+
+    // The render: the header, the axioms one level down, each group's leaves under it in index
+    // order, each leaf under its slug with its title line dropped and its cites reduced to slugs
+    // (the paths name files a project does not have), and the footer.
+    internal static string Render(string root)
+    {
+        var text = new StringBuilder(Header.ReplaceLineEndings("\n"));
+
+        text.Append("\n## Axioms\n");
+        foreach (var line in AxiomSections(root))
+            text.Append('\n').Append(line.StartsWith("## ", StringComparison.Ordinal) ? "#" + line : line);
+
+        text.Append("\n\n## Principles\n");
+        foreach (var line in SkillBody(root))
+        {
+            if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                text.Append("\n#").Append(line).Append('\n');
+                continue;
+            }
+
+            var index = IndexLineRegex().Match(line);
+            if (!index.Success)
+                continue;
+
+            var slug = index.Groups["slug"].Value;
+            text.Append("\n#### ").Append(slug).Append("\n\n");
+            foreach (var leafLine in Leaf(root, slug).Skip(1).SkipWhile(string.IsNullOrWhiteSpace))
+            {
+                text.Append(leafLine.StartsWith("cites: ", StringComparison.Ordinal)
+                    ? CitePathRegex().Replace(leafLine, "")
+                    : leafLine).Append('\n');
+            }
+        }
+
+        text.Append('\n').Append(Footer.ReplaceLineEndings("\n")).Append('\n');
+        return text.ToString();
+    }
+
+    // The axioms file between its first `## ` heading and its Related section, trailing blanks trimmed.
+    private static List<string> AxiomSections(string root)
+    {
+        var lines = ReadLines(Path.Combine(root, AxiomsFile))
+            .SkipWhile(line => !line.StartsWith("## ", StringComparison.Ordinal))
+            .TakeWhile(line => line != "## Related")
+            .ToList();
+
+        while (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[^1]))
+            lines.RemoveAt(lines.Count - 1);
+
+        return lines;
+    }
+
+    private static IEnumerable<string> SkillBody(string root) =>
+        ReadLines(Path.Combine(root, SkillFolder, "SKILL.md")).Skip(1).SkipWhile(line => line != "---").Skip(1);
+
+    private static List<(string Slug, string Line)> IndexLines(string root) =>
+        SkillBody(root)
+            .Select(line => (Match: IndexLineRegex().Match(line), Line: line))
+            .Where(pair => pair.Match.Success)
+            .Select(pair => (pair.Match.Groups["slug"].Value, pair.Line))
+            .ToList();
+
+    private static List<string> Leaf(string root, string slug)
+    {
+        var lines = ReadLines(Path.Combine(root, SkillFolder, "resources", slug + ".md"));
+        while (lines.Count > 0 && string.IsNullOrWhiteSpace(lines[^1]))
+            lines.RemoveAt(lines.Count - 1);
+
+        return lines;
+    }
+
+    private static HashSet<string> LawSlugs(string root)
+    {
+        var axioms = AxiomSections(root)
+            .Where(line => line.StartsWith("## ", StringComparison.Ordinal))
+            .Select(line => line[3..].Trim());
+
+        return axioms.Concat(IndexLines(root).Select(line => line.Slug)).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static List<string> ReadLines(string path) =>
+        File.ReadAllText(path).ReplaceLineEndings("\n").Split('\n').ToList();
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "DynaDocs.sln")))
+                return directory.FullName;
+        }
+
+        throw new DirectoryNotFoundException("Could not find repository root.");
+    }
+
+    [GeneratedRegex(@"^- \[(?<slug>[a-z0-9-]+)\]\(resources/\k<slug>\.md\) - ")]
+    private static partial Regex IndexLineRegex();
+
+    [GeneratedRegex(@"`(?<slug>[a-z0-9-]+)` \(`(?<path>[^`]+)`\)")]
+    private static partial Regex CiteRegex();
+
+    [GeneratedRegex(@" \(`[^`]+`\)")]
+    private static partial Regex CitePathRegex();
+}

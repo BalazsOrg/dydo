@@ -41,4 +41,4 @@ The seven axioms, in their original order. Text unchanged; named slugs approved 
 
 ## Related
 
-- [dydo Law](./_dydo.md) - Principles, case studies and retirement record
+- [dydo Law](./_dydo.md) - Case studies, retirement record and where the principles live
