@@ -26,7 +26,9 @@ using DynaDocs.Utils;
 /// - Exit code 0, empty stdout = action allowed
 /// - Hook-mode refusal: exit code 0 with one PreToolUse deny-decision object on stdout
 ///   (GuardCommand.Refusal.cs); the same text also goes to stderr
-/// - CLI-mode or non-PreToolUse-event refusal: exit code 2, message on stderr
+/// - CLI-mode or other-event refusal: exit code 2, message on stderr
+/// - --post-write, or a PostToolUse payload: always exit code 0; at most one additionalContext
+///   object on stdout (GuardCommand.SkillComments.cs)
 /// </summary>
 public static partial class GuardCommand
 {
@@ -74,18 +76,29 @@ public static partial class GuardCommand
             Description = "The host whose hook runs the guard; dydo init writes 'claude' into the Claude Code hook"
         };
 
+        var postWriteOption = new Option<bool>("--post-write")
+        {
+            Description = "Marks the PostToolUse hook dydo init writes: report on a landed write, never block"
+        };
+
         var command = new Command("guard", "Check if current agent can perform action (used by hooks)");
         command.Options.Add(actionOption);
         command.Options.Add(pathOption);
         command.Options.Add(commandOption);
         command.Options.Add(hostOption);
+        command.Options.Add(postWriteOption);
 
         command.SetAction(parseResult =>
         {
             var cliAction = parseResult.GetValue(actionOption);
             var cliPath = parseResult.GetValue(pathOption);
             var cliCommand = parseResult.GetValue(commandOption);
-            return Execute(cliAction, cliPath, cliCommand, parseResult.GetValue(hostOption));
+            var host = parseResult.GetValue(hostOption);
+            // The post-write lane is chosen by the hook's own argv, before the payload is read, so
+            // no payload can carry it into a refusal.
+            return parseResult.GetValue(postWriteOption)
+                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait))
+                : Execute(cliAction, cliPath, cliCommand, host);
         });
 
         return command;
@@ -133,7 +146,8 @@ public static partial class GuardCommand
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
-    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host)
+    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host,
+        TimeSpan? stdinWait = null)
     {
         var hasCliArgs = cliAction != null || cliPath != null || cliCommand != null;
         string? filePath = null, action = null, bashCommand = null;
@@ -143,7 +157,7 @@ public static partial class GuardCommand
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
 
-        if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
+        if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
         {
             try
             {
@@ -172,6 +186,8 @@ public static partial class GuardCommand
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"WARNING: Failed to parse hook input: {ex.Message}");
+                // The event still decides the lane: a PostToolUse payload never meets a refusal.
+                hookEventName = EventNameOf(json);
             }
         }
 
@@ -187,6 +203,24 @@ public static partial class GuardCommand
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
             agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
+    }
+
+    // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
+    private static string? EventNameOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("hook_event_name", out var name)
+                && name.ValueKind == JsonValueKind.String
+                ? name.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // A blank directory is one the host did not send.
@@ -211,7 +245,9 @@ public static partial class GuardCommand
         try
         {
             ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            exitCode = Evaluate(ctx);
+            // A PostToolUse payload reaching a hook without --post-write still never blocks.
+            var parsed = ctx;
+            exitCode = IsPostToolUseHook(ctx) ? AfterWrite(() => parsed) : Evaluate(ctx);
         }
         finally
         {
@@ -1112,7 +1148,7 @@ public static partial class GuardCommand
         return command[..maxLength] + "...";
     }
 
-    private static bool TryReadStdinJson(out string? json)
+    private static bool TryReadStdinJson(TimeSpan wait, out string? json)
     {
         json = null;
         try
@@ -1126,7 +1162,7 @@ public static partial class GuardCommand
             // Stdin is redirected - read with a timeout to avoid blocking forever
             // if the pipe is open but has no data (e.g., chained commands)
             var readTask = Task.Run(() => Console.In.ReadToEnd());
-            if (readTask.Wait(TimeSpan.FromMilliseconds(500)))
+            if (readTask.Wait(wait))
             {
                 json = readTask.Result;
                 return !string.IsNullOrWhiteSpace(json);

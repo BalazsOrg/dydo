@@ -3,14 +3,6 @@ namespace DynaDocs.Services;
 using System.Text;
 using System.Text.RegularExpressions;
 
-/// <summary>The shell that runs a command line. Unknown reads it both ways, failing closed.</summary>
-internal enum ShellDialect
-{
-    Unknown,
-    Posix,
-    PowerShell,
-}
-
 /// <summary>
 /// The dydo invocations a shell command line runs, each as the words after the dydo executable.
 /// The line is read as its shell reads it: bash (backslash escapes, backtick substitution) or
