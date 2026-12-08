@@ -39,6 +39,22 @@ public class ScaffoldTreeTests
     }
 
     [Fact]
+    [Trait("Job", "contract: DYD-1919 items 1 and 5 (the stack records are init's docs sources, the set update-dydo merges, and dydo's own docs carry the same pages)")]
+    public void StackRecords_ShipInTheScaffold_AndDydoCarriesTheSamePages()
+    {
+        var root = RepositoryRoot();
+        var embedded = ScaffoldTree.ResourceNames.ToHashSet(StringComparer.Ordinal);
+
+        foreach (var page in StackPages)
+        {
+            Assert.Contains($"Scaffold/dydo/reference/stacks/{page}", embedded);
+            Assert.Equal(
+                File.ReadAllText(Path.Combine(root, "Scaffold", "dydo", "reference", "stacks", page)).ReplaceLineEndings("\n"),
+                File.ReadAllText(Path.Combine(root, "dydo", "reference", "stacks", page)).ReplaceLineEndings("\n"));
+        }
+    }
+
+    [Fact]
     public void WriteDydoTree_WithoutEmbeddedScaffold_Throws()
     {
         var target = Path.Combine(Path.GetTempPath(), $"dydo-scaffold-{Guid.NewGuid():N}");
@@ -57,7 +73,9 @@ public class ScaffoldTreeTests
         }
     }
 
-    private static string ScaffoldDirectory => Path.Combine(RepositoryRoot(), "Scaffold");
+    private static readonly string[] StackPages = ["_stacks.md", "dotnet.md", "typescript.md", "python.md"];
+
+    private static string ScaffoldDirectory =>Path.Combine(RepositoryRoot(), "Scaffold");
 
     private static IEnumerable<string> ScaffoldFiles() =>
         Directory.GetFiles(ScaffoldDirectory, "*", SearchOption.AllDirectories);
