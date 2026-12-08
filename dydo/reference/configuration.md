@@ -229,7 +229,8 @@ adding one. `dydo validate` reports any other `match` value.
   Claude and Codex discovery projections; init gitignores both roots, in every mode. OpenCode is not a supported host: it may read both roots,
   but that is untested and there is no OpenCode init mode.
 - `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no tool may
-  read or write, and `## Protected Patterns`, which every tool may read and none may write or delete.
+  read or write, and `## Protected Patterns`, which every tool may read and none may write or delete
+  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-core.md#dydo-guard-lift).
   Whitelist entries lift off-limits patterns only; [Guard System](../understand/guard-system.md) owns
   how each tier binds.
 
