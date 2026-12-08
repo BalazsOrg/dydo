@@ -8,7 +8,7 @@ applies: [dydo-context-pointers, dydo-design-reuse-before-build, dydo-everything
 
 # 074 - Code Carries No Prose
 
-> **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): §12's clause that a change to the comment-lint config takes Balazs's approval as a DR 073 §5 commit trailer. A deliberate change goes through `dydo guard lift` instead, as Balazs's DYD-2083 Q12 answer asked (075 decisions 9 and 10). The rest remains in force.
+> **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): §12's mechanism for guarding the comment-lint config. Whole restricted files, a nudge on any write and the DR 073 §5 commit trailer give way to a hook and a check that block loosening edits, and a deliberate change goes through `dydo guard lift`, as Balazs's DYD-2083 Q12 answer asked (075 decisions 9 and 10). What §12 puts under guard, and the rest, remains in force.
 
 A code file carries no prose. Every comment, in every language and in tests too, is one of four
 fixed forms: `TODO(remove-when: …)`, `QUIRK(<upstream>): …`, a tool directive with a reason, or a
@@ -168,11 +168,19 @@ decision 9 brings it back, which resolves the cut.
   check fails a change without one. The per-agent unlock his words assumed was removed with the
   identity layer ([DR 041](./041-dydo-cedes-orchestration-becomes-authoring-knowledge-layer.md);
   [DYD-1996](https://linear.app/bodnar-balazs/issue/DYD-1996)).
-  **Amended by [DR 075](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
-  decision 10:** a deliberate change goes through `dydo guard lift`, which only the user can run,
-  and the hook lets it through while the lift holds. The DR 073 §5 trailer still governs
-  principle-skill changes.
 - Like every guard, it stops accidents, not an agent set on faking the trailer.
+
+> **Amended by [DR 075](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
+> decisions 9 and 10:** the mechanism in the bullets above no longer holds; what they put under
+> guard does (the analyzer and ESLint severity, and the rule's options and allowlists). The files
+> are not restricted whole and no nudge comes on any write. A compiled shipped hook blocks edits
+> that loosen the lint (removing a dydo package line, overriding a dydo rule's severity, widening a
+> dydo rule's options or allowlists), and its block message says the change needs Balazs and a
+> `guard lift`. A new suppression gets a warn, and `dydo check` applies the same test to the files
+> as they stand. A deliberate change goes through `dydo guard lift`, which only the user can run,
+> and the hook lets it through while the lift holds; it no longer takes the DR 073 §5 trailer,
+> which still governs principle-skill changes. The guard still stops accidents, not an agent set
+> on getting round it.
 
 ## Replaces
 
