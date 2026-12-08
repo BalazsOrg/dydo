@@ -103,16 +103,29 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
 
     // {H} is the user's home.
     [Theory]
-    [Trait("Job", "contract: DYD-2255 item 2, a lift never relaxes another layer: dangerous commands, the cd-chain refusal and host memory still bind")]
-    [InlineData("Bash", "rm -rf /")]
-    [InlineData("Bash", "cd /tmp && ls")]
-    [InlineData("Write", "{H}/.claude/projects/p/memory/MEMORY.md")]
-    public async Task WholeLift_RelaxesNoOtherLayer(string tool, string target)
+    [Trait("Job", "contract: DYD-2255 item 2, a lift never relaxes another layer: dangerous commands, merge routes, the cd-chain refusal and host memory still bind")]
+    [InlineData("Bash", "rm -rf /", "Dangerous command")]
+    [InlineData("Bash", "gh pr merge 5", "dydo merge")]
+    [InlineData("Bash", "cd /tmp && ls", "Don't chain cd")]
+    [InlineData("Write", "{H}/.claude/projects/p/memory/MEMORY.md", "host memory")]
+    public async Task WholeLift_RelaxesNoOtherLayer(string tool, string target, string refusal)
     {
         await InitRepoAsync();
         await LiftAsync(null);
 
-        (await GuardWithStdinAsync(Payload(tool, target.Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/')), null))).AssertPreToolUseDenied();
+        var reason = (await GuardWithStdinAsync(Payload(tool, target.Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/')), null))).AssertPreToolUseDenied();
+        Assert.Contains(refusal, reason);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-2255 item 2, a lift never relaxes a nudge: a block nudge dydo.json configures still refuses its command")]
+    public async Task WholeLift_RelaxesNoNudge()
+    {
+        await InitRepoAsync();
+        AddNudges(("risky-command", "Mind the risk.", "block", null));
+        await LiftAsync(null);
+
+        Assert.Contains("Mind the risk.", (await GuardWithStdinAsync(Bash("risky-command"))).AssertPreToolUseDenied());
     }
 
     // A shell call's relative target is the file at its execution directory: Codex's workdir.
