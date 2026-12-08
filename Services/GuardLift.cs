@@ -100,9 +100,11 @@ public sealed class GuardLift
     /// <summary>
     /// Whether no lift ever opens <paramref name="path"/>: it is in a lift record's folder, or, named
     /// from the root of the checkout that holds it, it sits in that checkout's dydo/_system or is
-    /// off-limits to the project asking or under that checkout's files-off-limits.md. A worktree
-    /// nested in the main checkout's dydo/_system/.local/worktrees is a checkout of its own, so the
-    /// outer dydo/_system does not hold its files. A path outside git is judged by the project asking.
+    /// off-limits to the project asking or under that checkout's files-off-limits.md, or, named from
+    /// the root of a checkout enclosing that one, it is under the enclosing checkout's
+    /// files-off-limits.md. A worktree nested in the main checkout's dydo/_system/.local/worktrees is
+    /// a checkout of its own, so the outer dydo/_system does not hold its files. A path outside git is
+    /// judged by the project asking.
     /// </summary>
     public bool IsOffLimits(string path)
     {
@@ -112,13 +114,35 @@ public sealed class GuardLift
         if (FindCheckout(Path.GetDirectoryName(full) ?? full) is not { } checkout)
             return _offLimits(full);
 
-        var named = Path.GetRelativePath(checkout.Root, full).Replace('\\', '/');
-        if (IsAtOrUnder(named, "dydo/_system"))
+        var named = NamedFrom(checkout.Root, full);
+        if (IsAtOrUnder(named, "dydo/_system") || _offLimits(named) || RuledOffLimits(checkout.Root, named))
             return true;
 
+        foreach (var outer in EnclosingRoots(checkout.Root))
+        {
+            var outerNamed = NamedFrom(outer, full);
+            if (!IsAtOrUnder(outerNamed, "dydo/_system") && RuledOffLimits(outer, outerNamed))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string NamedFrom(string root, string full) => Path.GetRelativePath(root, full).Replace('\\', '/');
+
+    // Whether the files-off-limits.md of the checkout at root rules out named, a path from that root.
+    private bool RuledOffLimits(string root, string named)
+    {
         var tiers = new OffLimitsService(_config);
-        tiers.LoadPatterns(checkout.Root);
-        return _offLimits(named) || tiers.IsPathOffLimits(named) != null;
+        tiers.LoadPatterns(root);
+        return tiers.IsPathOffLimits(named) != null;
+    }
+
+    // The roots of the checkouts enclosing the one at root, nearest first.
+    private static IEnumerable<string> EnclosingRoots(string root)
+    {
+        while (Path.GetDirectoryName(root) is { } parent && FindCheckout(parent) is { } outer)
+            yield return root = outer.Root;
     }
 
     /// <summary>

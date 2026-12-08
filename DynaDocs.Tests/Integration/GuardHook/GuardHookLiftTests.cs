@@ -249,6 +249,27 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
     }
 
+    // A worktree nested in the main checkout at worktrees/release. Only the main checkout's
+    // files-off-limits.md may name the worktree's dydo.json, from the main checkout's root; the
+    // worktree's own revision names nothing. The hook runs in the worktree under a whole lift.
+    [Theory]
+    [Trait("Job", "trap: DYD-2277 (round-5 blocker 3), a lift never opens what an enclosing checkout's files-off-limits.md marks off-limits, named from that checkout's root: under a whole lift a relative write to a nested worktree's dydo.json stays refused when the main checkout marks worktrees/release/dydo.json, and opens when nothing marks it")]
+    [InlineData("worktrees/release/dydo.json", "deny")]
+    [InlineData("worktrees/other/dydo.json", "allow")]
+    public async Task WholeLift_HonoursAnEnclosingCheckoutsOffLimitsRule(string rule, string decision)
+    {
+        await InitRepoAsync();
+        var nested = Path.Combine(TestDir, "worktrees", "release");
+        Git(TestDir, "worktree", "add", "-b", "release", nested);
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Off-Limits\n```\n{rule}\n```\n");
+        await LiftAsync(null);
+        Environment.CurrentDirectory = nested;
+
+        Assert.Equal(decision, Decision(await GuardWithStdinAsync(Bash("echo x > dydo.json"))));
+        Assert.Equal(decision, Decision(await GuardWithStdinAsync(FileTool("Write", "dydo.json"))));
+        Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
+    }
+
     // Two projects whose names differ only by case are two folders on Linux and one on Windows and
     // macOS. The hook runs in App, which lifts; both copy the case's dydo.json. Each write is Codex's,
     // relative, run in one project.
