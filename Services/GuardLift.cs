@@ -154,7 +154,7 @@ public sealed class GuardLift
 
     /// <summary>
     /// Whether the full path <paramref name="full"/> is a git dir, the folder that holds a lift record's
-    /// folder: moving it, copying into it, deleting it or re-permissioning it reaches the record too.
+    /// folder: a copy, link or move into it can put a forged one there.
     /// </summary>
     public static bool IsRecordContainer(string full) => IsGitDir(full);
 
@@ -172,9 +172,12 @@ public sealed class GuardLift
         if (GitCommonDir is { } common)
             return FindCheckout(Path.GetDirectoryName(full) ?? full) is { } checkout && checkout.CommonDir == common ? checkout.Root : null;
 
-        // As the filesystem tells folders apart: on Linux App and app are two projects.
+        // As the filesystem tells folders apart: on Linux App and app are two projects. Only a spelling
+        // that differs by case alone asks the filesystem, which lists each folder on the way.
         var project = Normalise(_config.GetProjectRoot(_basePath) ?? _basePath);
-        return IsAtOrUnder(RealPath(full), RealPath(project), StringComparison.Ordinal) ? project : null;
+        var within = IsAtOrUnder(full, project, StringComparison.Ordinal)
+            || (IsAtOrUnder(full, project) && IsAtOrUnder(RealPath(full), RealPath(project), StringComparison.Ordinal));
+        return within ? project : null;
     }
 
     private string Key(string full) =>

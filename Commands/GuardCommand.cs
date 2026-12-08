@@ -1118,7 +1118,8 @@ public static partial class GuardCommand
     /// <summary>
     /// One shell file operation against host memory and the tiers, which match <c>op.Path</c> as
     /// written. A lift reads it from <paramref name="directory"/>, where the shell runs, both to ask the
-    /// right repository's lift and to refuse a lift record's folder and the git dir that holds it.
+    /// right repository's lift and to refuse a lift record's folder, and a copy, link or move into the
+    /// git dir that holds it.
     /// </summary>
     internal static int? CheckBashFileOperation(
         FileOperation op, string directory, OffLimitsService offLimitsService, HostMemoryFolders memory)
