@@ -55,15 +55,17 @@ public static class GuardLiftCommand
             return ExitCodes.ToolError;
         }
 
+        // A relative path is the project root's; '..' that leaves the project leaves an absolute key.
+        var target = path == null ? null : Path.GetFullPath(path, projectRoot);
         var tiers = new OffLimitsService(configService);
         tiers.LoadPatterns(projectRoot);
-        if (path != null && tiers.IsPathOffLimits(path) is { } offLimits)
+        if (target != null && tiers.IsPathOffLimits(target) is { } offLimits)
         {
             Console.Error.WriteLine($"Error: {path} is off-limits (pattern {offLimits}); a lift never opens off-limits paths.");
             return ExitCodes.ToolError;
         }
 
-        var entry = tiers.Lift.Open(path, minutes, clock.GetUtcNow(), cwd);
+        var entry = tiers.Lift.Open(target, minutes, clock.GetUtcNow(), cwd);
         Report(tiers, entry.Path, entry.Expires, clock);
         return ExitCodes.Success;
     }

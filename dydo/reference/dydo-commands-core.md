@@ -189,7 +189,7 @@ call never blocks, and neither does a PostToolUse payload the guard can parse: i
 ([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
 every operation, reads included. **Protected** paths are readable by any tool and writable by none,
-Bash included. Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
+Bash included, until the user opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
 with `"match": "new-file"` matches the project-relative path of a file that Write, Edit, NotebookEdit
@@ -197,6 +197,37 @@ or a Codex `apply_patch` is about to create, and never fires for a file that alr
 file a shell command creates.
 A plain `gh pr create`, `gh pr new` or `gh pr ready` is blocked while the tree fails the tree checks
 of [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready).
+
+### dydo guard lift
+
+Open protected files for writing for a limited time
+([DR 075 §9](../project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)). Only
+the user runs it, from their own terminal: the guard refuses it in every agent tool call, on Claude
+and Codex shell tools and in the sub-agent lane, anywhere in a chain, pipe or subshell.
+
+```bash
+dydo guard lift 30 dydo.json   # open one path for 30 minutes
+dydo guard lift 15             # open the whole protected tier for 15 minutes
+```
+
+`<minutes>` is a positive whole number; anything else exits non-zero. The optional path is relative
+to the project root or absolute. With a path, the lift opens that one path; without one, the whole
+protected tier. A path may lie outside the tier, such as a lint config: the lift then opens it for
+any hook that asks, such as DR 075 §10's lint-config check. While the lift holds, every write route
+the protected tier blocks for that path goes through: Edit, Write, NotebookEdit, Codex `apply_patch`,
+and shell writes, deletes, moves, copies and permission changes.
+
+A lift never opens off-limits. Naming an off-limits path exits `2`, and a whole lift leaves
+off-limits closed. It relaxes no other guard layer: dangerous commands, git safety, merge routes,
+nudges and host memory still bind. It expires on its own; nothing closes it.
+
+Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, with its path or
+`"whole": true`, the lift time and expiry in UTC, and the working directory. The record sits in the
+git common dir, so one lift covers the main checkout and every worktree of the repository. Outside
+git it sits in `dydo/_system/.local/guard-lift/`. The folder that holds the record is off-limits to
+every agent by any route, a shell command that names it is refused, and so is a shell change to the
+git common dir itself. The command prints the paths it opened, the expiry in local time and UTC, and
+whether the lift covers every worktree.
 
 The merge-route hard blocks apply to every caller, top-level or sub-agent. They refuse raw
 `gh pr merge` into any base, `gh api` REST and GraphQL merge calls, and `git push` updates to

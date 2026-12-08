@@ -167,6 +167,22 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         Assert.False(lift.IsLifted("src/other.json", Now.AddMinutes(1)));
     }
 
+    // A user in a subfolder still names paths from the project root.
+    [Fact]
+    [Trait("Job", "edge: a lift path that leaves the project through '..' is kept absolute, so the guard's absolute path for it matches")]
+    public async Task PathLiftLeavingTheProject_AnswersForItsAbsolutePath()
+    {
+        await InitRepoAsync();
+        Directory.CreateDirectory(Path.Combine(TestDir, "src"));
+        Environment.CurrentDirectory = Path.Combine(TestDir, "src");
+        var outside = Path.Combine(Path.GetDirectoryName(TestDir)!, Path.GetFileName(TestDir) + "-lint.json");
+
+        (await LiftAsync("30", "../" + Path.GetFileName(outside))).AssertSuccess();
+
+        Assert.True(Tiers().Lift.IsLifted(outside, Now.AddMinutes(1)));
+        Assert.False(Tiers().Lift.IsLifted(Path.GetFileName(outside), Now.AddMinutes(1)));
+    }
+
     [Fact]
     [Trait("Job", "contract: DR 075 §10 and DYD-2255 item 2, a whole lift answers the lift query for any path a hook asks about")]
     public async Task WholeLift_AnswersTheLiftQueryForAnyPath()
