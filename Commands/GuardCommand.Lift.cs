@@ -73,34 +73,78 @@ public static partial class GuardCommand
 
     /// <summary>
     /// The words of one command that may name a file, each with the directory a relative one is read
-    /// from: every word, and the value after a word's '=' (--file=x, include.path=x), but for the text
-    /// values of git's subcommands. git's global -C moves the directory for the words after it.
+    /// from: every word, the value after a word's '=' (--file=x, include.path=x) and a short option's
+    /// value glued on (-fx), but for git's text operands. git's global -C moves the directory for the
+    /// words after it.
     /// </summary>
     private static IEnumerable<(string Word, string Directory)> PathOperands(IReadOnlyList<string> words, string directory)
     {
         var at = CommandPosition.Skip(words);
-        var global = at < words.Count && CommandPosition.ProgramName(words[at]) == "git";
-        var git = global;
+        var git = at < words.Count && CommandPosition.ProgramName(words[at]) == "git";
+        var subcommand = git ? GitSubcommandAt(words, at) : words.Count;
+        var text = git ? GitTextOperands(words, subcommand) : [];
         for (var i = 0; i < words.Count; i++)
         {
-            var word = words[i];
-            global &= i <= at || word.StartsWith('-');
-            if (git && !global && IsGitTextValue(word))
-            {
-                i += GitTextOptions.Contains(word) ? 1 : 0;
+            if (text.Contains(i))
                 continue;
-            }
 
+            var word = words[i];
             yield return (word, directory);
             if (word.IndexOf('=') is var equals and >= 0)
                 yield return (word[(equals + 1)..], directory);
-            if (global && i > at && GitGlobalValueOptions.Contains(word) && i + 1 < words.Count)
+            if (word.Length > 2 && word[0] == '-' && word[1] != '-')
+                yield return (word[2..], directory);
+            if (git && i > at && i < subcommand && GitGlobalValueOptions.Contains(word) && i + 1 < words.Count)
             {
                 yield return (words[++i], directory);
                 if (word == "-C")
                     directory = PathUtils.CollapseRelativeSegments(Path.Combine(directory, words[i]));
             }
         }
+    }
+
+    // git's subcommand: the first word after git that is neither a global option nor its value.
+    private static int GitSubcommandAt(IReadOnlyList<string> words, int git)
+    {
+        var at = git + 1;
+        while (at < words.Count && words[at].StartsWith('-'))
+            at += GitGlobalValueOptions.Contains(words[at]) ? 2 : 1;
+        return at;
+    }
+
+    // The words after git's subcommand that are text, never a file: a text option and its value
+    // (-m msg, --grep=text, -Stext), and git grep's pattern.
+    private static HashSet<int> GitTextOperands(IReadOnlyList<string> words, int subcommand)
+    {
+        var text = new HashSet<int>();
+        for (var i = subcommand + 1; i < words.Count; i++)
+        {
+            if (!IsGitTextValue(words[i]))
+                continue;
+            text.Add(i);
+            if (GitTextOptions.Contains(words[i]))
+                text.Add(++i);
+        }
+
+        if (subcommand < words.Count && words[subcommand] == "grep" && GrepPatternAt(words, subcommand + 1) is var pattern and >= 0)
+            text.Add(pattern);
+        return text;
+    }
+
+    // git grep's pattern is its first operand, unless an -e or -f, alone or in a cluster (-ie),
+    // gave the patterns first; then every operand is a revision or a path. -1 when there is none.
+    private static int GrepPatternAt(IReadOnlyList<string> words, int from)
+    {
+        for (var at = from; at < words.Count && words[at] != "--"; at++)
+        {
+            var word = words[at];
+            if (!word.StartsWith('-'))
+                return at;
+            if (!word.StartsWith("--", StringComparison.Ordinal) && word.IndexOfAny(['e', 'f']) > 0)
+                return -1;
+        }
+
+        return -1;
     }
 
     // -m msg, --grep=text, or a short one with its value glued on (-mmsg, -Stext).

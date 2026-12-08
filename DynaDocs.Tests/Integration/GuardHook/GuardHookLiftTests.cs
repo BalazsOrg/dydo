@@ -368,6 +368,11 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     [InlineData("Bash", "cat .git//dydo/./guard-lift.log", null)]
     [InlineData("Bash", "git add -f .git/dydo/guard-lift.log", null)]
     [InlineData("Bash", "git config -f .git/dydo/guard-lift.log lift.path dydo.json", null)]
+    [InlineData("Bash", "git grep --no-index -F lift .git/dydo/guard-lift.log", null)]
+    [InlineData("Bash", "git grep -e lift -- {R}", null)]
+    [InlineData("Bash", "git grep -f .git/dydo/guard-lift.log", null)]
+    [InlineData("Bash", "git grep -if .git/dydo/guard-lift.log", null)]
+    [InlineData("Bash", "bash -c 'cat .git/dydo/guard-lift.log'", null)]
     [InlineData("Bash", "git -C \".git/dydo\" init", null)]
     [InlineData("Bash", "mv .git /tmp/g", null)]
     [InlineData("Bash", "cp -r /tmp/dydo .git/", null)]
@@ -387,14 +392,16 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     // {G} is the git common dir, {F} the record's folder: each row's workdir. No row's text names
     // .git/dydo; the record is reached only through the directory the command runs in.
     [Theory]
-    [Trait("Job", "trap: DYD-2265 blocker 1, a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option")]
+    [Trait("Job", "trap: DYD-2265 and DYD-2266 blocker 1, a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option, separate, after '=' or glued to -f")]
     [InlineData("{F}", "echo x > guard-lift.log")]
     [InlineData("{F}", "tee -a guard-lift.log")]
     [InlineData("{F}", "cat guard-lift.log")]
     [InlineData("{G}", "echo x >> dydo/guard-lift.log")]
     [InlineData("{G}", "git config -f dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("{G}", "git config -fdydo/guard-lift.log lift.path dydo.json")]
     [InlineData("{T}", "git -C .git config --file dydo/guard-lift.log lift.path dydo.json")]
     [InlineData("{T}", "git -C .git config --file=dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("{T}", "git -C .git config -fdydo/guard-lift.log lift.path dydo.json")]
     [InlineData("{T}", "git -C .git -C dydo add guard-lift.log")]
     public async Task LiftRecord_IsBlockedRelativeToTheExecutionDirectory(string workdir, string command)
     {
@@ -406,10 +413,15 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "edge: DYD-2265 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes")]
+    [Trait("Job", "edge: DYD-2265 and DYD-2266 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes: git grep's pattern is text, and a shell's script is read as the commands it runs")]
     [InlineData("git log --grep .git/dydo/guard-lift.log")]
     [InlineData("git log --grep={R}")]
     [InlineData("git commit -m \"fix how {F} is read\"")]
+    [InlineData("git grep -F .git/dydo/guard-lift.log")]
+    [InlineData("git grep -n -P {R} -- src")]
+    [InlineData("git grep .git/dydo/guard-lift.log")]
+    [InlineData("bash -c 'git log --grep .git/dydo/guard-lift.log'")]
+    [InlineData("bash -c 'git grep -F .git/dydo/guard-lift.log'")]
     public async Task CommandOnlyMentioningTheRecord_Passes(string command)
     {
         await InitRepoAsync();

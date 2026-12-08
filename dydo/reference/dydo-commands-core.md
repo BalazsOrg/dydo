@@ -243,8 +243,10 @@ outside the repository is named absolutely. The record sits in the git common di
 covers the main checkout and every worktree of the repository. Outside git it sits in
 `dydo/_system/.local/guard-lift/`. The folder that holds any repository's record is off-limits to
 every agent by any route. A shell command is refused when one of its words names that folder, read
-from the directory it runs in, and moved by git's `-C`; git's message, search, identity and format
-values are text, not paths. A shell change to a git dir itself is refused too. The command prints
+from the directory it runs in, and moved by git's `-C`; so is a short option's value glued on, as
+in `-f<path>`. git's message, search, identity and format values are text, not paths, and so is
+`git grep`'s pattern. A shell's script, as in `bash -c '…'`, is read as the commands it runs. A
+shell change to a git dir itself is refused too. The command prints
 the paths it opened, the expiry in local time and UTC, and whether the lift covers every worktree.
 
 ---

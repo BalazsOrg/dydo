@@ -15,7 +15,8 @@ using System.Text.RegularExpressions;
 /// its ArgumentList. Any other program that runs a command string <see cref="CommandPosition.ScriptOf(string, IReadOnlyList{string})"/>
 /// reads (ssh, watch) has that string read too. <see cref="Scan.Uncertain"/> is set when a reading cannot finish (an unbalanced
 /// quote, nesting past the limit) or a shell reads commands from a pipe. <see cref="Scan.Commands"/> holds the words of every
-/// command read on the way, dydo or not, each from its first word.
+/// command read on the way, dydo or not, each from its first word. A word read again as commands (bash -c's script) is left out
+/// of it: the commands it holds are there instead.
 /// </summary>
 internal sealed partial class DydoInvocationScanner
 {
@@ -29,13 +30,17 @@ internal sealed partial class DydoInvocationScanner
 
     private readonly List<IReadOnlyList<string>> _invocations = [];
     private readonly List<IReadOnlyList<string>> _commands = [];
+    private readonly HashSet<string> _scripts = new(StringComparer.Ordinal);
     private bool _uncertain;
 
     public static Scan Find(string command, ShellDialect dialect = ShellDialect.Unknown)
     {
         var scanner = new DydoInvocationScanner();
         scanner.ScanText(command, 0, dialect);
-        return new Scan(scanner._invocations, scanner._uncertain, scanner._commands);
+        var commands = scanner._commands
+            .Select(words => (IReadOnlyList<string>)words.Where(word => !scanner._scripts.Contains(word)).ToList())
+            .ToList();
+        return new Scan(scanner._invocations, scanner._uncertain, commands);
     }
 
     private static bool[] Readings(ShellDialect dialect) => dialect switch
@@ -53,6 +58,8 @@ internal sealed partial class DydoInvocationScanner
             return;
         }
 
+        if (depth > 0)
+            _scripts.Add(text);
         foreach (var posix in Readings(dialect))
         {
             var reading = ShellReader.Read(text, posix);
