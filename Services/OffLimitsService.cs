@@ -140,20 +140,29 @@ public class OffLimitsService : IOffLimitsService
     }
 
     /// <summary>
-    /// Maps an absolute path to one relative to the root of the project that holds it, where the
-    /// tier patterns are anchored. That root is the nearest folder above the path with a dydo.json:
-    /// every checkout of a project carries one, so a worktree beside the main checkout or nested in
-    /// it is matched from its own root, while a submodule or clone inside a project keeps the
-    /// project's. A path in no project is matched from the root of its git checkout. Relative paths,
-    /// and paths in neither, are returned unchanged.
+    /// Maps an absolute tool path back to a project-root-relative path so it can match
+    /// repo-relative off-limits patterns. Worktree paths use the main project root.
+    /// Relative paths and paths outside the project are returned unchanged.
     /// </summary>
-    private static string RelativizeToProjectRoot(string path)
+    private string RelativizeToProjectRoot(string path)
     {
-        if (!Path.IsPathRooted(path) || Path.GetDirectoryName(path) is not { } folder)
+        if (!Path.IsPathRooted(path))
             return path;
 
-        var root = ConfigFileLocator.FindProjectRoot(folder) ?? GuardLift.FindCheckout(folder)?.Root;
-        return root == null ? path : Path.GetRelativePath(root, path);
+        var basePath = _basePath ?? Environment.CurrentDirectory;
+        var root = PathUtils.GetMainProjectRoot(basePath) ?? _configService.GetProjectRoot(basePath);
+        if (root == null)
+            return path;
+
+        var relative = Path.GetRelativePath(root, path);
+        // Outside the project root (GetRelativePath yields a rooted path or a leading '..'
+        // segment): leave it absolute so it simply won't match any repo-relative pattern.
+        // Match '..' as a whole segment only - a dir literally named '..foo' is inside the root.
+        var firstSegment = relative.Replace('\\', '/').Split('/', 2)[0];
+        if (Path.IsPathRooted(relative) || firstSegment == "..")
+            return path;
+
+        return relative;
     }
 
     private static string? FindMatchingPattern(string normalizedPath, List<string> patterns, List<Regex> compiled)

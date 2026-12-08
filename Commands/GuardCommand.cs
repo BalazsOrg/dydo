@@ -667,7 +667,9 @@ public static partial class GuardCommand
 
         var shell = ExecutingShellOf(ctx);
         var directory = ExecutionDirectory(ctx);
-        var scan = DydoInvocationScanner.Find(command, shell);
+        // The lift's own reading: a Codex argv envelope in the shell it names, and the command
+        // strings ssh and watch run.
+        var scan = DydoInvocationScanner.Find(command, ctx.EnvelopeDialect ?? shell, throughWrappers: true);
         var nudgeMatching = new NudgeMatching(command, shell);
         // Each gh pr create's own body file, read once however many nudge checks ask (DYD-639).
         var prBodies = new Dictionary<int, string?>();
@@ -684,10 +686,10 @@ public static partial class GuardCommand
             ?? CheckBlockNudges(command, env, shell, PrBody, nudgeMatching)
             ?? CheckPrReady(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? (isDydo ? null : BlockIfCdChain(command, bashAnalyzer))
-            ?? AnalyzeAndCheckBashOperations(command, directory, offLimitsService, bashAnalyzer, env.Memory);
+            ?? AnalyzeAndCheckBashOperations(command, offLimitsService, bashAnalyzer, env.Memory);
         if (hardBlock != null) return hardBlock.Value;
 
-        return CheckWarnNudges(command, env, IsModeSet(command, scan), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
+        return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
     }
 
     // Where a shell call runs, so a relative path in it names what the shell would open: Codex's
@@ -1079,7 +1081,7 @@ public static partial class GuardCommand
     };
 
     private static int? AnalyzeAndCheckBashOperations(
-        string command, string directory, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
+        string command, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
         HostMemoryFolders memory)
     {
         var analysis = bashAnalyzer.Analyze(command);
@@ -1100,9 +1102,6 @@ public static partial class GuardCommand
 
         foreach (var op in analysis.Operations)
         {
-            // Judged where the shell opens it; a '~' path stays as written for host memory to expand.
-            if (!Path.IsPathRooted(op.Path) && !op.Path.StartsWith('~'))
-                op.Path = PathUtils.CollapseRelativeSegments(Path.Combine(directory, op.Path));
             var blocked = CheckBashFileOperation(op, offLimitsService, memory);
             if (blocked != null) return blocked.Value;
         }

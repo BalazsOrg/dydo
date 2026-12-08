@@ -27,11 +27,10 @@ public static partial class GuardCommand
             + "the chief of staff readying overnight mode or ending it; otherwise stop."
     };
 
-    // A Codex argv envelope names its own shell; its script runs there, whatever the host's default.
     private static ShellDialect ExecutingShellOf(GuardContext ctx) =>
         ctx.HasCliArgs
             ? ShellDialect.Unknown
-            : ctx.EnvelopeDialect ?? ExecutingShell(ctx.ToolName, ctx.Host, ctx.FromCodex, OperatingSystem.IsWindows(),
+            : ExecutingShell(ctx.ToolName, ctx.Host, ctx.FromCodex, OperatingSystem.IsWindows(),
                 Environment.GetEnvironmentVariable("SHELL"));
 
     /// <summary>
@@ -54,8 +53,8 @@ public static partial class GuardCommand
         Path.GetFileNameWithoutExtension(shellPath ?? "").ToLowerInvariant() is "pwsh" or "powershell";
 
     /// <summary>Whether the command runs <c>dydo mode set</c>, read by <see cref="RunsDydo"/>.</summary>
-    private static bool IsModeSet(string command, DydoInvocationScanner.Scan scan) =>
-        RunsDydo(command, scan, words => words.Count >= 2
+    private static bool IsModeSet(string command, ShellDialect shell) =>
+        RunsDydo(command, DydoInvocationScanner.Find(command, shell), words => words.Count >= 2
             && string.Equals(words[0], "mode", StringComparison.OrdinalIgnoreCase)
             && string.Equals(words[1], "set", StringComparison.OrdinalIgnoreCase), LooseModeSetRegex());
 
