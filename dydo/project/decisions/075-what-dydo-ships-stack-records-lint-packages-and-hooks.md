@@ -24,8 +24,9 @@ harmless tool call costs milliseconds, not today's 140 to 360 ms. This amends
 [DR 068](./068-gate-set-mutation-over-coverage-changed-files-only.md) G5 for lint and hook adoption,
 [DR 049](./049-skills-are-the-source-retire-the-compiler.md) decision 6's "nudge system (regex
 plus a helpful message)", and DR 074 §12's approval trailer for the lint config (decision 10).
-Decided by Balazs in the [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) grilling session on 2026-12-06 to
-2026-12-08, Q1 to Q33. Recorded under DYD-1919. **Approved** by Balazs on 2026-12-08.
+Decided by Balazs in the [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) grilling
+session on 2026-12-06 to 2026-12-08, Q1 to Q33. Recorded under DYD-1919. **Approved** by Balazs
+on 2026-12-08.
 
 ---
 
@@ -104,9 +105,10 @@ someone imports a new lead rule and leaves the build failing, that's just laugha
 This amends DR 068 G5's changed-files-only reasoning for lint and hook adoption; G5 still governs
 the other static gates.
 
-### 5. Hooks and nudges (Q12, Q16, Q18, Q11)
+### 5. Hooks and nudges (Q12, Q16, Q18, Q11, Q22)
 
-- A **hook** is any script the guard runs on a host event. A **nudge** is a hook that speaks to the
+- A **hook** is any code the guard runs on a host event: compiled into dydo, a project's C#
+  plugin, or a program in any other language (decision 8). A **nudge** is a hook that speaks to the
   agent with a helpful message. A block is always a nudge. Some hooks never speak.
 - A nudge's severity is `notice`, `warn` or `block`. When several hooks answer one call, the
   strongest severity wins and every message is shown.
@@ -162,24 +164,28 @@ runtime, at 15 ms a start; one daemon per worktree, which would keep twenty proc
 ### 9. `dydo guard lift` (Q7 = a)
 
 `dydo guard lift <minutes> [path]` opens protected files for writing for a limited time. It covers
-the protected tier only, never off-limits. Only the user can run it: it is blocked in any agent tool
-call. Every lift is logged and expires on its own. It is the mechanism DYD-1866 and DYD-2087 use.
+the protected tier and the lint-config hook of decision 10 (Q27 reuses Q7's lift), never
+off-limits. Only the user can run it: it is blocked in any agent tool call. Every lift is logged
+and expires on its own. It is the mechanism DYD-1866 and DYD-2087 use.
 
 ### 10. The lint config can't be loosened (Q27 = b)
 
 - A compiled shipped hook blocks edits that loosen the lint: removing a dydo package line,
-  overriding a dydo rule's severity, or widening a dydo rule's options or allowlists. A new
-  suppression gets a warn. `dydo check` applies the same test.
-- A deliberate change goes through `guard lift`. This amends DR 074 §12's clause that a change
+  overriding a dydo rule's severity, or widening a dydo rule's options or allowlists. Its block
+  message tells the agent the change needs Balazs and a `guard lift`. A new suppression gets a
+  warn. `dydo check` applies the same test to the files as they stand, which catches edits made
+  through the shell.
+- A deliberate change goes through `guard lift`, and the hook lets it through while the lift
+  holds. This amends DR 074 §12's clause that a change
   takes Balazs's approval as a DR 073 §5 commit trailer. The DR 073 §5 trailer still governs
   principle-skill changes.
 
 Q27 chose the mechanism, a hook and a check rather than protecting whole files, and did not narrow
 what DR 074 §12 (DYD-2083 ruling 14) put under guard: "the analyzer and ESLint severity, and the
 rule's options and allowlists". In his DYD-2083 Q12 answer, Balazs asked to "make the thing into
-a restricted file so that to edit it agents need a 'guard lift'". DR 074 substituted the trailer only because
-guard lift had been removed with the identity layer, and decision 9 brings it back. The coordinator
-ruled both points from these three sources on 2026-12-08.
+a restricted file so that to edit it agents need a 'guard lift'". DR 074 substituted the trailer
+only because guard lift had been removed with the identity layer, and decision 9 brings it back.
+The coordinator ruled both points from these three sources on 2026-12-08.
 
 ### 11. The dangerous-command list (Q6 = c)
 
@@ -203,3 +209,7 @@ with the hosts' own auto-mode checks. Path tiers stay.
 ## Open points
 
 1. The DYD-2091 speed target is set once the daemon is measured.
+2. How `dydo check` tells a loosening made under a lift from one made without, once the lift has
+   expired, was not ruled. [DYD-2087](https://linear.app/bodnar-balazs/issue/DYD-2087) settles it
+   before building the check, from the lift log decision 9 keeps, and asks Balazs if the log
+   cannot carry it.
