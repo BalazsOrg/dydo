@@ -115,11 +115,43 @@ public sealed class GuardLiftTests : IDisposable
         Assert.True(reader.IsLifted("dydo.json", now.AddMinutes(1)));
     }
 
-    // The query as the guard composes it: the off-limits tier of the project it runs in decides
-    // what no lift opens, for a path in any checkout of the repository.
+    // The query as the guard composes it: the off-limits tier of the project it runs in, and that of
+    // the checkout holding the path, decide what no lift opens, for a path in any checkout.
     [Fact]
     [Trait("Job", "trap: DYD-2266 blocker 6, the §10 query never opens an off-limits path in any checkout: under a whole lift a sibling worktree's dydo/_system file and the lift record answer no, while the worktree's protected file answers yes")]
     public void WholeLift_NeverOpensOffLimits_InASiblingWorktree()
+    {
+        var (main, worktree) = MainAndSiblingWorktree();
+        var lift = TiersLift(main);
+
+        lift.Open(null, 30, Now, main);
+
+        Assert.True(lift.IsLifted(Path.Combine(worktree, "dydo.json"), Now));
+        Assert.False(lift.IsLifted(Path.Combine(worktree, "dydo", "_system", "types.json"), Now));
+        Assert.False(lift.IsLifted(Path.Combine(main, "dydo", "_system", "types.json"), Now));
+        Assert.False(lift.IsLifted(lift.RecordPath, Now));
+    }
+
+    // The sibling's own files-off-limits.md names a file the main checkout's does not.
+    [Fact]
+    [Trait("Job", "trap: DYD-2268 (round-3 blocker 4), the §10 query reads the off-limits tier of the checkout holding the path: under a whole lift a file only the sibling worktree's files-off-limits.md names answers no")]
+    public void WholeLift_NeverOpensWhatTheSiblingCheckoutMarksOffLimits()
+    {
+        var (main, worktree) = MainAndSiblingWorktree();
+        Directory.CreateDirectory(Path.Combine(worktree, "dydo"));
+        File.WriteAllText(Path.Combine(worktree, "dydo", OffLimitsService.OffLimitsFileName), "## Off-Limits\n```\nvendor/keys.txt\n```\n");
+        var lift = TiersLift(main);
+
+        lift.Open(null, 30, Now, main);
+
+        Assert.False(lift.IsLifted(Path.Combine(worktree, "vendor", "keys.txt"), Now));
+        Assert.True(lift.IsLifted(Path.Combine(main, "vendor", "keys.txt"), Now), "the main checkout names no such rule");
+    }
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
+
+    // A project's main checkout and a linked worktree beside it, both under the scratch folder.
+    private (string Main, string Worktree) MainAndSiblingWorktree()
     {
         Assert.True(GuardLift.FindGitCommonDir(_root) == null, "a repository encloses the scratch folder; this case would write in it");
         var main = Path.Combine(_root, "main");
@@ -130,16 +162,15 @@ public sealed class GuardLiftTests : IDisposable
         Git(main, "add", "dydo.json");
         Git(main, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "seed");
         Git(main, "worktree", "add", "-b", "wt", worktree);
+        return (main, worktree);
+    }
+
+    // The lift as the guard composes it in the project at root: its off-limits tier answers first.
+    private static GuardLift TiersLift(string root)
+    {
         var tiers = new OffLimitsService();
-        tiers.LoadPatterns(main);
-        var now = new DateTimeOffset(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
-
-        tiers.Lift.Open(null, 30, now, main);
-
-        Assert.True(tiers.Lift.IsLifted(Path.Combine(worktree, "dydo.json"), now));
-        Assert.False(tiers.Lift.IsLifted(Path.Combine(worktree, "dydo", "_system", "types.json"), now));
-        Assert.False(tiers.Lift.IsLifted(Path.Combine(main, "dydo", "_system", "types.json"), now));
-        Assert.False(tiers.Lift.IsLifted(tiers.Lift.RecordPath, now));
+        tiers.LoadPatterns(root);
+        return GuardLift.For(root, new ConfigService(), path => tiers.IsPathOffLimits(path) != null);
     }
 
     private GuardLift Lift() => GuardLift.For(_root, new ConfigService(), _ => false);

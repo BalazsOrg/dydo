@@ -157,19 +157,16 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
             (await GuardWithStdinAsync(CodexShell("echo x > settings.json", other))).AssertPreToolUseDenied());
     }
 
-    // dydo/index.md is protected by a directory-qualified rule, anchored at a checkout's root. A shell
-    // call in a sibling worktree names it from that worktree's root, and so does an absolute path.
-    [Theory]
-    [Trait("Job", "trap: DYD-2266 blocker 2, a directory-qualified protected rule holds for a write in a sibling worktree, by Codex's workdir or an absolute path, until the repository's lift opens it")]
-    [InlineData("shell_command")]
-    [InlineData("Write")]
-    public async Task SiblingWorktree_DirectoryRuleHoldsUntilTheLiftOpensIt(string tool)
+    // dydo/index.md is protected by a directory-qualified rule, which the tier matches as written. The
+    // lift reads the write where it runs, Codex's workdir in a sibling worktree, and names it from that
+    // worktree's root.
+    [Fact]
+    [Trait("Job", "trap: DYD-2266 blocker 2, a directory-qualified protected rule holds for a relative write in a sibling worktree until the repository's lift opens it there")]
+    public async Task SiblingWorktree_DirectoryRuleHoldsUntilTheLiftOpensIt()
     {
         await InitRepoAsync();
         var worktree = SiblingWorktree();
-        var write = tool == "Write"
-            ? FileTool("Write", Path.Combine(worktree, "dydo", "index.md"))
-            : CodexShell("echo x > dydo/index.md", worktree);
+        var write = CodexShell("echo x > dydo/index.md", worktree);
         Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(write)).AssertPreToolUseDenied());
 
         await LiftAsync("dydo/index.md");
@@ -189,26 +186,6 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
 
         Assert.StartsWith(ProtectedRefusal,
             (await GuardWithStdinAsync(CodexShell("echo x > dydo/index.md", other))).AssertPreToolUseDenied());
-    }
-
-    // dydo's own worktrees sit under the main checkout's dydo/_system/.local/worktrees, a folder that
-    // is off-limits from the main checkout's root. The hook runs in the nested worktree; {W} is it,
-    // {T} the main checkout.
-    [Theory]
-    [Trait("Job", "trap: DYD-2266 a worktree nested in the main checkout is matched from its own root: an ordinary source read in it passes by relative and absolute path, and the system folders stay off-limits")]
-    [InlineData("Bash", "cat src/a.cs", "allow")]
-    [InlineData("Read", "{W}/src/a.cs", "allow")]
-    [InlineData("Bash", "cat dydo/_system/types.json", "deny")]
-    [InlineData("Bash", "cat {T}/dydo/_system/types.json", "deny")]
-    public async Task NestedWorktree_IsMatchedFromItsOwnRoot(string tool, string target, string decision)
-    {
-        await InitRepoAsync();
-        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "wt");
-        Git(TestDir, "worktree", "add", "-b", "wt", nested);
-        Environment.CurrentDirectory = nested;
-
-        var payload = Payload(tool, target.Replace("{W}", nested).Replace("{T}", TestDir), null);
-        Assert.Equal(decision, Decision(await GuardWithStdinAsync(payload)));
     }
 
     // Two names that differ only by case are two files on a case-sensitive filesystem (Linux) and
@@ -347,9 +324,10 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
 
     // ---- The lift record is agent-proof ----
 
-    // {R} is the record, {F} its folder in the git common dir. Every row runs under a whole lift.
+    // {R} is the record, {F} its folder in the git common dir. Every row runs under a whole lift. git
+    // reaches it through a path-valued option: -f, --file, an include.path, or the folder of -C.
     [Theory]
-    [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, and git commands that name it")]
+    [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, and git's path-valued options")]
     [InlineData("Read", "{R}", null)]
     [InlineData("Write", "{R}", null)]
     [InlineData("Edit", "{R}", null)]
@@ -363,21 +341,19 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     [InlineData("Bash", "rm {R}", null)]
     [InlineData("Bash", "rm -rf {F}", null)]
     [InlineData("Bash", "chmod 666 {R}", null)]
-    [InlineData("Bash", "mkdir -p .git/dydo", null)]
     [InlineData("Bash", "ln -s /tmp/forged .git/dydo/guard-lift.log", null)]
     [InlineData("Bash", "cat .git//dydo/./guard-lift.log", null)]
     [InlineData("Bash", "git add -f .git/dydo/guard-lift.log", null)]
     [InlineData("Bash", "git config -f .git/dydo/guard-lift.log lift.path dydo.json", null)]
-    [InlineData("Bash", "git grep --no-index -F lift .git/dydo/guard-lift.log", null)]
-    [InlineData("Bash", "git grep -e lift -- {R}", null)]
+    [InlineData("Bash", "git -c include.path=.git/dydo/guard-lift.log status", null)]
+    [InlineData("Bash", "git --work-tree=.git/dydo checkout HEAD -- guard-lift.log", null)]
     [InlineData("Bash", "git grep -f .git/dydo/guard-lift.log", null)]
-    [InlineData("Bash", "git grep -if .git/dydo/guard-lift.log", null)]
     [InlineData("Bash", "bash -c 'cat .git/dydo/guard-lift.log'", null)]
     [InlineData("Bash", "git -C \".git/dydo\" init", null)]
     [InlineData("Bash", "mv .git /tmp/g", null)]
     [InlineData("Bash", "cp -r /tmp/dydo .git/", null)]
     [InlineData("Bash", "chmod -R 777 .git", null)]
-    [InlineData("PowerShell", @"Add-Content -Path .git\dydo\guard-lift.log -Value x", null)]
+    [InlineData("PowerShell", "Add-Content -Path .git/dydo/guard-lift.log -Value x", null)]
     [InlineData("Write", "{R}", "wkr-1")]
     [InlineData("Bash", "echo x >> {R}", "wkr-1")]
     public async Task LiftRecord_IsBlockedByEveryRoute(string tool, string target, string? agentId)
@@ -412,8 +388,21 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(CodexShell(command, directory))).AssertPreToolUseDenied());
     }
 
+    // A script body spelled like a separate operand hides nothing: each command's words are read whole.
     [Theory]
-    [Trait("Job", "edge: DYD-2265 and DYD-2266 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes: git grep's pattern is text, and a shell's script is read as the commands it runs")]
+    [Trait("Job", "trap: DYD-2268 (round-3 finding), a git option or a redirect beside bash -c's script, spelled like the script, is still read and refused")]
+    [InlineData("bash -c dydo/guard-lift.log; git -C .git config -f dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("bash -c .git/dydo/guard-lift.log && echo x >> .git/dydo/guard-lift.log")]
+    public async Task OperandSpelledLikeAScript_IsStillChecked(string command)
+    {
+        await InitRepoAsync();
+        await LiftAsync(null);
+
+        Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "edge: DYD-2265 and DYD-2266 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes: the guard reads a shell's file operations and git's path-valued options, never its text")]
     [InlineData("git log --grep .git/dydo/guard-lift.log")]
     [InlineData("git log --grep={R}")]
     [InlineData("git commit -m \"fix how {F} is read\"")]

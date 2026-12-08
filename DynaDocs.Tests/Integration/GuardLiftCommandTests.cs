@@ -160,7 +160,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
 
         result.AssertSuccess();
         result.AssertStdoutContains("not in the protected tier");
-        var lift = Tiers().Lift;
+        var lift = Lift();
         Assert.True(lift.IsLifted("src/.eslintrc.json", Now.AddMinutes(29)));
         Assert.True(lift.IsLifted(Path.Combine(TestDir, "src", ".eslintrc.json"), Now.AddMinutes(29)));
         Assert.False(lift.IsLifted("src/.eslintrc.json", Now.AddMinutes(30)));
@@ -179,8 +179,8 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
 
         (await LiftAsync("30", "../" + Path.GetFileName(outside))).AssertSuccess();
 
-        Assert.True(Tiers().Lift.IsLifted(outside, Now.AddMinutes(1)));
-        Assert.False(Tiers().Lift.IsLifted(Path.GetFileName(outside), Now.AddMinutes(1)));
+        Assert.True(Lift().IsLifted(outside, Now.AddMinutes(1)));
+        Assert.False(Lift().IsLifted(Path.GetFileName(outside), Now.AddMinutes(1)));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
 
         (await LiftAsync("30")).AssertSuccess();
 
-        Assert.True(Tiers().Lift.IsLifted("eslint.config.js", Now.AddMinutes(1)));
+        Assert.True(Lift().IsLifted("eslint.config.js", Now.AddMinutes(1)));
     }
 
     // Each row runs under a whole lift and a record line naming the path itself, as a forged line would.
@@ -209,8 +209,8 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         var line = new JsonObject { ["lifted"] = "2026-12-08T16:30:00Z", ["expires"] = "2026-12-08T17:00:00Z", ["path"] = target, ["whole"] = false };
         File.AppendAllText(Record, line.ToJsonString() + "\n");
 
-        Assert.False(Tiers().Lift.IsLifted(target, Now.AddMinutes(1)));
-        Assert.True(Tiers().Lift.IsLifted("dydo.json", Now.AddMinutes(1)), "the whole lift holds");
+        Assert.False(Lift().IsLifted(target, Now.AddMinutes(1)));
+        Assert.True(Lift().IsLifted("dydo.json", Now.AddMinutes(1)), "the whole lift holds");
     }
 
     // ---- Fixture ----
@@ -221,11 +221,12 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         PushedRepository.Git(TestDir, "init", "-b", "main");
     }
 
-    private OffLimitsService Tiers()
+    // The query as a hook in the project asks it: the project's off-limits tier answers first.
+    private GuardLift Lift()
     {
         var tiers = new OffLimitsService();
         tiers.LoadPatterns(TestDir);
-        return tiers;
+        return GuardLift.For(TestDir, new ConfigService(), path => tiers.IsPathOffLimits(path) != null);
     }
 
     private Task<CommandResult> LiftAsync(params string[] args) =>

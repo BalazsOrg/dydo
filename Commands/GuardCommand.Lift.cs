@@ -6,10 +6,11 @@ using DynaDocs.Utils;
 
 /// <summary>
 /// The guard's side of <c>dydo guard lift</c> (DR 075 §9). The lift is the user's: the guard refuses
-/// it in any agent tool call, and agents may not reach its record. The record's folder is off-limits
-/// in <see cref="OffLimitsService"/>; here a shell command word that names that folder, or a command
-/// changing the folder that holds it, is refused too, since a command may write a path its words name
-/// without the shell analyzer seeing a file operation (git's own options among them).
+/// it in any agent tool call, and agents may not reach its record. The tiers match every path as they
+/// always have; only the lift reads a target where the call runs (Codex's workdir, git's -C), to ask
+/// the right repository's lift and to know a lift record's folder, the dydo folder of any git dir.
+/// Every route the guard reads a path through refuses that folder: file tools, every file operation
+/// the shell analyzer reads, and git's path-valued options, which it does not.
 /// </summary>
 public static partial class GuardCommand
 {
@@ -17,13 +18,15 @@ public static partial class GuardCommand
     private static readonly HashSet<string> GuardValueOptions =
         new(StringComparer.OrdinalIgnoreCase) { "--action", "--path", "--command", "--host" };
 
-    // git's global options that take a value, before its subcommand; -C also moves where git runs.
+    // git's options before its subcommand that take a value; of these -C, --git-dir and --work-tree
+    // name a folder git works in.
     private static readonly HashSet<string> GitGlobalValueOptions =
         new(StringComparer.Ordinal) { "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env" };
 
-    // git options whose value is text, never a file: a message, a search, an identity or a format.
-    private static readonly HashSet<string> GitTextOptions =
-        new(StringComparer.Ordinal) { "-m", "--message", "--grep", "--author", "--committer", "-S", "-G", "-e", "--format", "--pretty" };
+    private static readonly HashSet<string> GitFolderOptions =
+        new(StringComparer.Ordinal) { "-C", "--git-dir", "--work-tree" };
+
+    private const string GitIncludePath = "include.path=";
 
     /// <summary>
     /// Refuses a command that runs <c>dydo guard lift</c>, anywhere in a chain, pipe or subshell and
@@ -53,112 +56,31 @@ public static partial class GuardCommand
     }
 
     /// <summary>
-    /// Refuses a command whose words name the lift record's folder, read from the directory each
-    /// command runs in (<paramref name="directory"/>, moved by git's -C). Only a word that may name a
-    /// file counts: git's message, search, identity and format values do not. Where the scan cannot
-    /// be sure, any mention in the command's text counts, failing closed.
+    /// Whether a lift opens <paramref name="path"/>, a path the protected tier holds as written. The lift
+    /// reads it from <paramref name="directory"/>, where the call runs; no off-limits path of the project
+    /// asking (<paramref name="tiers"/>) opens.
     /// </summary>
-    private static int? BlockIfNamesLiftRecord(string command, DydoInvocationScanner.Scan scan, string directory, GuardLift lift)
-    {
-        var named = scan.Commands.Any(words => PathOperands(words, directory).Any(operand => lift.IsNamedBy(operand.Word, operand.Directory)))
-            || (scan.Uncertain && lift.IsNamedIn(command));
-        if (!named)
-            return null;
+    private static bool IsLifted(string path, string directory, IOffLimitsService tiers) =>
+        GuardLift.For(Environment.CurrentDirectory, new ConfigService(), full => tiers.IsPathOffLimits(full) != null)
+            .IsLifted(LiftTarget(path, directory), DateTimeOffset.UtcNow);
 
-        Console.Error.WriteLine("BLOCKED: Command names the guard lift record, which is off-limits to all agents.");
-        Console.Error.WriteLine($"  Path: {lift.RecordFolder}");
-        Console.Error.WriteLine("  Only the user opens the guard, with dydo guard lift in their own terminal.");
-        return ExitCodes.ToolError;
-    }
+    // A lift record's folder is off-limits whatever files-off-limits.md says, read from the directory
+    // the call runs in: no agent may read, write or forge a lift.
+    private static string? LiftRecordPattern(string path, string directory) =>
+        GuardLift.IsRecord(LiftTarget(path, directory)) ? GuardLift.RecordPattern : null;
+
+    // A path as the lift reads it: from the directory the call runs in, '.' and '..' collapsed. A '~'
+    // path stays as written; the guard expands no home for it.
+    private static string LiftTarget(string path, string directory) =>
+        PathUtils.CollapseRelativeSegments(path.StartsWith('~') ? path : Path.Combine(directory, path));
 
     /// <summary>
-    /// The words of one command that may name a file, each with the directory a relative one is read
-    /// from: every word, the value after a word's '=' (--file=x, include.path=x) and a short option's
-    /// value glued on (-fx), but for git's text operands. git's global -C moves the directory for the
-    /// words after it.
+    /// A shell operation that changes the folder holding a lift record's folder, a git dir: moving it,
+    /// copying into it, deleting it or changing its permissions reaches the record too.
     /// </summary>
-    private static IEnumerable<(string Word, string Directory)> PathOperands(IReadOnlyList<string> words, string directory)
+    private static int? BlockIfLiftRecordContainer(FileOperation op, string directory)
     {
-        var at = CommandPosition.Skip(words);
-        var git = at < words.Count && CommandPosition.ProgramName(words[at]) == "git";
-        var subcommand = git ? GitSubcommandAt(words, at) : words.Count;
-        var text = git ? GitTextOperands(words, subcommand) : [];
-        for (var i = 0; i < words.Count; i++)
-        {
-            if (text.Contains(i))
-                continue;
-
-            var word = words[i];
-            yield return (word, directory);
-            if (word.IndexOf('=') is var equals and >= 0)
-                yield return (word[(equals + 1)..], directory);
-            if (word.Length > 2 && word[0] == '-' && word[1] != '-')
-                yield return (word[2..], directory);
-            if (git && i > at && i < subcommand && GitGlobalValueOptions.Contains(word) && i + 1 < words.Count)
-            {
-                yield return (words[++i], directory);
-                if (word == "-C")
-                    directory = PathUtils.CollapseRelativeSegments(Path.Combine(directory, words[i]));
-            }
-        }
-    }
-
-    // git's subcommand: the first word after git that is neither a global option nor its value.
-    private static int GitSubcommandAt(IReadOnlyList<string> words, int git)
-    {
-        var at = git + 1;
-        while (at < words.Count && words[at].StartsWith('-'))
-            at += GitGlobalValueOptions.Contains(words[at]) ? 2 : 1;
-        return at;
-    }
-
-    // The words after git's subcommand that are text, never a file: a text option and its value
-    // (-m msg, --grep=text, -Stext), and git grep's pattern.
-    private static HashSet<int> GitTextOperands(IReadOnlyList<string> words, int subcommand)
-    {
-        var text = new HashSet<int>();
-        for (var i = subcommand + 1; i < words.Count; i++)
-        {
-            if (!IsGitTextValue(words[i]))
-                continue;
-            text.Add(i);
-            if (GitTextOptions.Contains(words[i]))
-                text.Add(++i);
-        }
-
-        if (subcommand < words.Count && words[subcommand] == "grep" && GrepPatternAt(words, subcommand + 1) is var pattern and >= 0)
-            text.Add(pattern);
-        return text;
-    }
-
-    // git grep's pattern is its first operand, unless an -e or -f, alone or in a cluster (-ie),
-    // gave the patterns first; then every operand is a revision or a path. -1 when there is none.
-    private static int GrepPatternAt(IReadOnlyList<string> words, int from)
-    {
-        for (var at = from; at < words.Count && words[at] != "--"; at++)
-        {
-            var word = words[at];
-            if (!word.StartsWith('-'))
-                return at;
-            if (!word.StartsWith("--", StringComparison.Ordinal) && word.IndexOfAny(['e', 'f']) > 0)
-                return -1;
-        }
-
-        return -1;
-    }
-
-    // -m msg, --grep=text, or a short one with its value glued on (-mmsg, -Stext).
-    private static bool IsGitTextValue(string word) =>
-        GitTextOptions.Any(option => word.StartsWith(option.Length == 2 ? option : option + "=", StringComparison.Ordinal))
-        || GitTextOptions.Contains(word);
-
-    /// <summary>
-    /// A shell operation that changes the folder holding the lift record's folder, the git common dir:
-    /// moving it, copying into it, deleting it or changing its permissions reaches the record too.
-    /// </summary>
-    private static int? BlockIfLiftRecordContainer(FileOperation op, GuardLift lift)
-    {
-        if (!lift.IsRecordContainer(op.Path))
+        if (!GuardLift.IsRecordContainer(LiftTarget(op.Path, directory)))
             return null;
 
         Console.Error.WriteLine("BLOCKED: Command changes the folder that holds the guard lift record.");
@@ -166,6 +88,86 @@ public static partial class GuardCommand
         Console.Error.WriteLine($"  Detected: {op.Type} via {op.Command}");
         return ExitCodes.ToolError;
     }
+
+    /// <summary>
+    /// Refuses a git command whose path-valued option reaches a lift record's folder: the file git reads
+    /// or writes through -f, --file or an include.path, and the folder it works in through -C, --git-dir
+    /// or --work-tree. The shell analyzer reads none of them as a file operation. A relative value is
+    /// read from where git runs: <paramref name="directory"/>, moved by -C.
+    /// </summary>
+    private static int? BlockIfGitNamesLiftRecord(DydoInvocationScanner.Scan scan, string directory)
+    {
+        var named = scan.Commands.SelectMany(words => GitPathValues(words, directory)).FirstOrDefault(GuardLift.IsRecord);
+        if (named == null)
+            return null;
+
+        Console.Error.WriteLine("BLOCKED: Command names the guard lift record, which is off-limits to all agents.");
+        Console.Error.WriteLine($"  Path: {named}");
+        Console.Error.WriteLine("  Only the user opens the guard, with dydo guard lift in their own terminal.");
+        return ExitCodes.ToolError;
+    }
+
+    // The paths one git command's path-valued options name, each read from where git runs.
+    private static List<string> GitPathValues(IReadOnlyList<string> words, string directory)
+    {
+        var paths = new List<string>();
+        var at = CommandPosition.Skip(words);
+        if (at >= words.Count || CommandPosition.ProgramName(words[at]) != "git")
+            return paths;
+
+        for (var i = ReadGitGlobalOptions(words, at + 1, ref directory, paths) + 1; i < words.Count && words[i] != "--"; i++)
+        {
+            if (GitFileValue(words, ref i) is { } file)
+                paths.Add(LiftTarget(file, directory));
+        }
+
+        return paths;
+    }
+
+    // git's options before its subcommand, whose index it returns. -C moves where git runs, and it,
+    // --git-dir and --work-tree name a folder git works in; -c may name an include.path file.
+    private static int ReadGitGlobalOptions(IReadOnlyList<string> words, int at, ref string directory, List<string> paths)
+    {
+        for (; at < words.Count && words[at].StartsWith('-'); at++)
+        {
+            var equals = words[at].IndexOf('=');
+            var name = equals > 0 ? words[at][..equals] : words[at];
+            var value = equals > 0 ? words[at][(equals + 1)..] : null;
+            if (value == null && GitGlobalValueOptions.Contains(name) && at + 1 < words.Count)
+                value = words[++at];
+            var path = name switch
+            {
+                "-c" => IncludePath(value),
+                _ when GitFolderOptions.Contains(name) => value,
+                _ => null,
+            };
+            if (path == null)
+                continue;
+
+            paths.Add(LiftTarget(path, directory));
+            if (name == "-C")
+                directory = paths[^1];
+        }
+
+        return at;
+    }
+
+    // The file a git subcommand's word names: -f <file>, -f<file>, --file <file>, --file=<file> or
+    // include.path=<file>. i moves past a separate value.
+    private static string? GitFileValue(IReadOnlyList<string> words, ref int i)
+    {
+        var word = words[i];
+        if (word is "-f" or "--file")
+            return ++i < words.Count ? words[i] : null;
+        if (word.StartsWith("--file=", StringComparison.Ordinal))
+            return word["--file=".Length..];
+        if (word.StartsWith("-f", StringComparison.Ordinal))
+            return word[2..];
+        return IncludePath(word);
+    }
+
+    private static string? IncludePath(string? setting) =>
+        setting != null && setting.StartsWith(GitIncludePath, StringComparison.OrdinalIgnoreCase) ? setting[GitIncludePath.Length..] : null;
 
     [GeneratedRegex(@"\bdydo\b[\s\S]*?\bguard\b[\s\S]*?\blift\b", RegexOptions.IgnoreCase)]
     private static partial Regex LooseGuardLiftRegex();

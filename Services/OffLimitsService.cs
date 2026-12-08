@@ -14,7 +14,6 @@ public class OffLimitsService : IOffLimitsService
     private List<string> _protectedPatterns = [];
     private List<Regex> _protectedCompiled = [];
     private string? _basePath;
-    private GuardLift? _lift;
     private readonly IConfigService _configService;
 
     public IReadOnlyList<string> Patterns => _patterns.AsReadOnly();
@@ -50,8 +49,6 @@ public class OffLimitsService : IOffLimitsService
         _whitelistCompiled.Clear();
         _protectedPatterns.Clear();
         _protectedCompiled.Clear();
-        // Found here, where the guard fails closed: the record's folder is off-limits on every call.
-        _lift = CreateLift();
 
         var offLimitsPath = GetOffLimitsPath(_basePath);
         if (offLimitsPath == null)
@@ -85,22 +82,8 @@ public class OffLimitsService : IOffLimitsService
         return path != null && File.Exists(path);
     }
 
-    /// <summary>
-    /// The guard lift of this project's repository (DR 075 §9). Every lift record's folder is
-    /// off-limits whatever files-off-limits.md says, and the lift never opens an off-limits path.
-    /// </summary>
-    public GuardLift Lift => _lift ??= CreateLift();
-
-    private GuardLift CreateLift() =>
-        GuardLift.For(_basePath ?? Environment.CurrentDirectory, _configService, path => IsPathOffLimits(path) != null);
-
     public string? IsPathOffLimits(string path)
     {
-        // A lift record, wherever it sits (a git common dir is outside every worktree): no agent may
-        // read, write or name one, so none can open the protected tier for itself.
-        if (Lift.HoldsRecord(path))
-            return Lift.RecordFolder + "/**";
-
         // Claude Code delivers absolute tool paths; off-limits patterns are repo-relative.
         // Relativize to the project root first, or none of the path-anchored patterns
         // (dydo/_system/**, dydo/index.md, …) would ever match in production.

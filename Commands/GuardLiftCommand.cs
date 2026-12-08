@@ -59,14 +59,16 @@ public static class GuardLiftCommand
         var target = path == null ? null : Path.GetFullPath(path, projectRoot);
         var tiers = new OffLimitsService(configService);
         tiers.LoadPatterns(projectRoot);
-        if (target != null && tiers.IsPathOffLimits(target) is { } offLimits)
+        var lift = GuardLift.For(projectRoot, configService, full => tiers.IsPathOffLimits(full) != null);
+        if (target != null && lift.IsOffLimits(target))
         {
-            Console.Error.WriteLine($"Error: {path} is off-limits (pattern {offLimits}); a lift never opens off-limits paths.");
+            Console.Error.WriteLine($"Error: {path} is off-limits; a lift never opens off-limits paths.");
             return ExitCodes.ToolError;
         }
 
         // A path is lifted in the repository that holds it, whose guard asks that record.
-        var lift = target == null ? tiers.Lift : tiers.Lift.Of(target);
+        if (target != null)
+            lift = lift.Of(target);
         var entry = lift.Open(target, minutes, clock.GetUtcNow(), cwd);
         Report(tiers, lift, target, entry, clock);
         return ExitCodes.Success;
