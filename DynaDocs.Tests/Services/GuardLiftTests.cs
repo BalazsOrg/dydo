@@ -88,6 +88,20 @@ public sealed class GuardLiftTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-2261 a lift holds from the moment the user made it: a query for a time before it answers no")]
+    public void Lift_DoesNotHoldBeforeItWasMade()
+    {
+        Git(_root, "init", "-b", "main");
+        var lift = Lift();
+        var now = new DateTimeOffset(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
+
+        lift.Open("dydo.json", 10, now, _root);
+
+        Assert.False(lift.IsLifted("dydo.json", now.AddMinutes(-1)));
+        Assert.True(lift.IsLifted("dydo.json", now));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-2262 one query instance sees a lift another process appends after its first answer")]
     public void Query_SeesALiftAppendedAfterItsFirstAnswer()
     {

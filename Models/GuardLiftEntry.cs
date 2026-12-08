@@ -24,6 +24,10 @@ public sealed record GuardLiftEntry
     [JsonPropertyName("cwd")]
     public string? Cwd { get; init; }
 
-    /// <summary>Whether the lift still holds at <paramref name="now"/>: it expires on its own.</summary>
-    public bool HoldsAt(DateTimeOffset now) => now.UtcDateTime < Expires.ToUniversalTime();
+    /// <summary>
+    /// Whether the lift holds at <paramref name="now"/>: from when the user made it until it expires
+    /// on its own.
+    /// </summary>
+    public bool HoldsAt(DateTimeOffset now) =>
+        now.UtcDateTime >= Lifted.ToUniversalTime() && now.UtcDateTime < Expires.ToUniversalTime();
 }
