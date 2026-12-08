@@ -232,26 +232,32 @@ reads the path from where the call runs (Codex's `workdir`, the hook's working d
 `-C`), asks the lift of the repository holding it, and names it from that checkout's root.
 
 A lift never opens off-limits. Naming an off-limits path exits `2`, a whole lift leaves off-limits
-closed, and the lift query answers no for a path that is off-limits to the project asking, under the
-`files-off-limits.md` of the checkout holding it, in that checkout's `dydo/_system`, or in a lift
-record's folder. It relaxes no other guard layer: dangerous commands, git safety, merge routes,
-nudges and host memory still bind. It holds from the moment the user runs it and expires on its own;
-nothing closes it.
+closed, and the lift query answers no for a path in a lift record's folder, or for one that, named
+from the root of the checkout holding it, is off-limits to the project asking, under that
+checkout's `files-off-limits.md`, or in its `dydo/_system`. A worktree nested in the main
+checkout's `dydo/_system/.local/worktrees/` is a checkout of its own, so the outer `dydo/_system`
+does not hold its files. A lift relaxes no other guard layer: dangerous commands, git safety, merge
+routes, nudges and host memory still bind. It holds from the moment the user runs it and expires on
+its own; nothing closes it.
 
 Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, with its path or
 `"whole": true`, the lift time and expiry in UTC, and the working directory. The path is named from
 the root of the checkout that holds it, so one line names the same file in every worktree; a path
 outside the repository is named absolutely. The record sits in the git common dir, so one lift
 covers the main checkout and every worktree of the repository. Outside git it sits in
-`dydo/_system/.local/guard-lift/`. The `dydo` folder of any git dir is off-limits to every agent,
-read from where the call runs, on every route the guard reads a path through: file tools,
+`dydo/_system/.local/guard-lift/` under the project root, whatever `structure.root` names, where the
+built-in off-limits tier holds it; a whole lift there opens the project's own folder only, told
+apart as the filesystem tells folders apart. The `dydo` folder of any git dir is off-limits to every
+agent, read from where the call runs, on every route the guard reads a path through: file tools,
 `apply_patch` and search paths, every file operation the shell analyzer reads (redirects, `tee`,
-`cp`, `mv`, `rm`, `chmod`, `ln`, …), and git's path-valued options (`-f`, `--file`,
-`include.path=`, and the folders of `-C`, `--git-dir` and `--work-tree`). A shell move, delete, copy
-into or permission change of a git dir itself is refused too. A path the shell analyzer does not
-read as a file operation, such as a `git grep` path operand, is not caught, as for every off-limits
-path. The command prints the paths it opened, the expiry in local time and UTC, and whether the
-lift covers every worktree.
+`cp`, `mv`, `rm`, `chmod`, `ln`, …), and git's path-valued options (`-f`, `--file`, an
+`include.path=` after `-c`, and the folders of `-C`, `--git-dir` and `--work-tree`). A shell copy or
+link into a git dir itself is refused too, since it can put a forged `dydo` folder there, and so is
+a move that names one, whose source the shell analyzer does not tell from its destination. Changing
+a git dir's mode, deleting it or copying from it passes. A path the shell analyzer does not read as
+a file operation, such as a `git grep` path operand, is not caught, as for every off-limits path.
+The command prints the paths it opened, the expiry in local time and UTC, and whether the lift
+covers every worktree.
 
 ---
 
