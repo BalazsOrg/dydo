@@ -87,6 +87,7 @@ public static partial class GuardCommand
         command.Options.Add(commandOption);
         command.Options.Add(hostOption);
         command.Options.Add(postWriteOption);
+        command.Subcommands.Add(GuardLiftCommand.Create());
 
         command.SetAction(parseResult =>
         {
@@ -608,14 +609,15 @@ public static partial class GuardCommand
     /// <summary>
     /// Shared protected-tier check (DR 045 §10) for a path the caller is about to change.
     /// Callers gate on the operation being a write or a delete; this one only decides whether
-    /// the path is protected and reports it. <paramref name="detected"/> carries the bash
-    /// analyzer's op description so a shell block names what it saw.
+    /// the path is protected and not lifted (DR 075 §9), and reports it. Every write route meets the
+    /// lift here. <paramref name="detected"/> carries the bash analyzer's op description so a shell
+    /// block names what it saw.
     /// </summary>
     internal static int? BlockIfPathProtected(
         string path, OffLimitsService offLimitsService, string? detected = null)
     {
         var protectedPattern = offLimitsService.IsPathProtected(path);
-        if (protectedPattern == null)
+        if (protectedPattern == null || offLimitsService.Lift.IsLifted(path, DateTimeOffset.UtcNow))
             return null;
 
         Console.Error.WriteLine("BLOCKED: Path is protected - every agent may read it, none may write or delete it.");
@@ -671,7 +673,9 @@ public static partial class GuardCommand
             : prBodies[launch] = PrBodyAt(command, launch, ctx.ToolCwd ?? ctx.Cwd, shell, env, offLimitsService);
 
         // dydo commands skip the cd-chain coaching (they are never a needless cd compound).
-        var hardBlock = (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
+        var hardBlock = BlockIfGuardLift(command, shell)
+            ?? BlockIfNamesLiftRecord(command, offLimitsService.Lift)
+            ?? (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
             ?? BlockIfDangerous(command, bashAnalyzer)
             ?? BlockIfMergeRoute(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? CheckBlockNudges(command, env, shell, PrBody, nudgeMatching)
@@ -1122,7 +1126,8 @@ public static partial class GuardCommand
         // elsewhere` is blocked too. Conservative on purpose: the content stays readable through
         // Read, cat and head. Execute names a binary to run, not a file to change.
         if (op.Type is not (FileOperationType.Read or FileOperationType.Execute))
-            return BlockIfPathProtected(op.Path, offLimitsService, $"{op.Type} via {op.Command}");
+            return BlockIfLiftRecordContainer(op, offLimitsService.Lift)
+                ?? BlockIfPathProtected(op.Path, offLimitsService, $"{op.Type} via {op.Command}");
 
         return null;
     }

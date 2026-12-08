@@ -52,18 +52,22 @@ public static partial class GuardCommand
     private static bool IsPowerShell(string? shellPath) =>
         Path.GetFileNameWithoutExtension(shellPath ?? "").ToLowerInvariant() is "pwsh" or "powershell";
 
+    /// <summary>Whether the command runs <c>dydo mode set</c>, read by <see cref="RunsDydo"/>.</summary>
+    private static bool IsModeSet(string command, ShellDialect shell) =>
+        RunsDydo(command, shell, words => words.Count >= 2
+            && string.Equals(words[0], "mode", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(words[1], "set", StringComparison.OrdinalIgnoreCase), LooseModeSetRegex());
+
     /// <summary>
-    /// Whether the command runs <c>dydo mode set</c>. The
-    /// <see cref="DydoInvocationScanner"/> decides, reading the command as its shell does; where it cannot be sure (an unbalanced quote, a
-    /// shell reading a pipe), any dydo ... mode ... set in the command's words counts, failing closed.
+    /// Whether the command runs a dydo invocation <paramref name="invocation"/> accepts, given the words
+    /// after the dydo executable. The <see cref="DydoInvocationScanner"/> decides, reading the command as
+    /// its shell does; where it cannot be sure (an unbalanced quote, a shell reading a pipe), a
+    /// <paramref name="loose"/> match in the command's words counts, failing closed.
     /// </summary>
-    private static bool IsModeSet(string command, ShellDialect shell)
+    private static bool RunsDydo(string command, ShellDialect shell, Func<IReadOnlyList<string>, bool> invocation, Regex loose)
     {
         var scan = DydoInvocationScanner.Find(command, shell);
-        var modeSet = scan.Invocations.Any(words => words.Count >= 2
-            && string.Equals(words[0], "mode", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(words[1], "set", StringComparison.OrdinalIgnoreCase));
-        return modeSet || (scan.Uncertain && LooseModeSetRegex().IsMatch(NormaliseForDydoScan(command)));
+        return scan.Invocations.Any(invocation) || (scan.Uncertain && loose.IsMatch(NormaliseForDydoScan(command)));
     }
 
     [GeneratedRegex(@"\bdydo\b[\s\S]*?\bmode\b\W*\bset\b[^;&|)}\r\n]*", RegexOptions.IgnoreCase)]

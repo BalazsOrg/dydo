@@ -14,6 +14,7 @@ public class OffLimitsService : IOffLimitsService
     private List<string> _protectedPatterns = [];
     private List<Regex> _protectedCompiled = [];
     private string? _basePath;
+    private GuardLift? _lift;
     private readonly IConfigService _configService;
 
     public IReadOnlyList<string> Patterns => _patterns.AsReadOnly();
@@ -49,6 +50,8 @@ public class OffLimitsService : IOffLimitsService
         _whitelistCompiled.Clear();
         _protectedPatterns.Clear();
         _protectedCompiled.Clear();
+        // Found here, where the guard fails closed: the record's folder is off-limits on every call.
+        _lift = CreateLift();
 
         var offLimitsPath = GetOffLimitsPath(_basePath);
         if (offLimitsPath == null)
@@ -82,8 +85,25 @@ public class OffLimitsService : IOffLimitsService
         return path != null && File.Exists(path);
     }
 
+    /// <summary>
+    /// The guard lift of this project's repository (DR 075 §9). Its record's folder is off-limits
+    /// whatever files-off-limits.md says, and it opens the protected tier only.
+    /// </summary>
+    public GuardLift Lift => _lift ??= CreateLift();
+
+    private GuardLift CreateLift()
+    {
+        var basePath = _basePath ?? Environment.CurrentDirectory;
+        return GuardLift.For(basePath, () => _configService.GetDydoRoot(basePath), TierKey);
+    }
+
     public string? IsPathOffLimits(string path)
     {
+        // The lift record, wherever it sits (the git common dir is outside every worktree): no
+        // agent may read, write or name it, so none can open the protected tier for itself.
+        if (Lift.HoldsRecord(path))
+            return Lift.RecordFolder + "/**";
+
         // Claude Code delivers absolute tool paths; off-limits patterns are repo-relative.
         // Relativize to the project root first, or none of the path-anchored patterns
         // (dydo/_system/**, dydo/index.md, …) would ever match in production.
@@ -120,6 +140,16 @@ public class OffLimitsService : IOffLimitsService
         }
 
         return FindMatchingPattern(normalizedPath, _protectedPatterns, _protectedCompiled);
+    }
+
+    /// <summary>
+    /// A path as the tiers match it: '..' collapsed, project-relative with forward slashes when it
+    /// sits in the project (a worktree's own root counts), else absolute. A lift names paths this way.
+    /// </summary>
+    internal string TierKey(string path)
+    {
+        var relative = RelativizeToProjectRoot(PathUtils.CollapseRelativeSegments(path));
+        return Path.IsPathRooted(relative) ? relative.Replace('\\', '/') : PathUtils.NormalizeForPattern(relative);
     }
 
     /// <summary>
