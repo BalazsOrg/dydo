@@ -1,6 +1,6 @@
 ---
 name: tech-principles
-description: The engineering principles every change is built and reviewed against. Use from /implement and /review, or when a technical decision needs grounding.
+description: The engineering principles every change is built and reviewed against.
 disable-model-invocation: true
 ---
 
@@ -14,13 +14,13 @@ Read the leaf in full for any principle you apply. Each entry names when it appl
 
 **Core**
 
-- **Laziness Protocol.** Refactoring, sizing a diff, or tempted to add abstractions, layers, or signal threading. Bias to deletion and the smallest change that solves the problem.
+- **Laziness Protocol.** Refactoring, sizing a diff, or tempted to add abstractions, layers, or signal threading. Bias to deletion and the smallest change that solves the problem. Whatever you do, do it right.
 - **Foundational Thinking.** Before writing logic: core types and data structures, scaffold-vs-feature sequencing, what concurrent actors share.
 - **Redesign from First Principles.** Integrating a new requirement into an existing design. Redesign as if it had been foundational from day one.
 - **Attack the Premise.** Two or more fixes that share one premise have failed the same gate. Write the premise down and test it directly before you write another fix that assumes it.
 - **Subtract Before You Add.** Sequencing an addition, refactor, or rewrite. Remove dead weight first, then build on the simpler base.
 - **Minimize Reader Load.** Reviewing or shaping code that's hard to trace. Count layers and hidden state, collapse one-caller wrappers, shrink mutable scope.
-- **Comment Sicko.** Writing, reviewing or touching a comment in any code file. Delete it unless a keep clause applies; when unsure, it dies.
+- **Comment Sicko.** Writing, reviewing or touching a comment in any code file. Savor deletion and condemn workaround code.
 - **Outcome-Oriented Execution.** Planned rewrites and migrations with explicit phase boundaries. Converge on the target architecture, don't preserve throwaway compatibility states.
 - **Experience First.** Product, UX, or feature-scope tradeoffs. Choose user delight over implementation convenience.
 - **Exhaust the Design Space.** A novel interaction or architectural decision with no precedent. Build 2-3 competing prototypes and compare before committing.
