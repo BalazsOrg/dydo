@@ -1,12 +1,14 @@
 ---
 area: project
 type: decision
-status: proposed
+status: accepted
 date: 2026-12-05
 applies: [dydo-context-pointers, dydo-design-reuse-before-build, dydo-everything-evolves, dydo-attention-human-decisions]
 ---
 
 # 074 - Code Carries No Prose
+
+> **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): §12's clause that a change to the comment-lint config takes Balazs's approval as a DR 073 §5 commit trailer. A deliberate change goes through `dydo guard lift` instead, as Balazs's DYD-2083 Q12 answer asked (075 decisions 9 and 10). The rest remains in force.
 
 A code file carries no prose. Every comment, in every language and in tests too, is one of four
 fixed forms: `TODO(remove-when: …)`, `QUIRK(<upstream>): …`, a tool directive with a reason, or a
@@ -20,7 +22,8 @@ rules first agreed on [DYD-1609](https://linear.app/bodnar-balazs/issue/DYD-1609
 [DYD-2083](https://linear.app/bodnar-balazs/issue/DYD-2083) grilling session on 2026-12-05, whose
 [DECIDED comment](https://linear.app/bodnar-balazs/issue/DYD-2083#comment-8a37b920-81cb-4d2e-969d-82d86b4b48a5)
 wins over this record. Recorded under [DYD-2085](https://linear.app/bodnar-balazs/issue/DYD-2085).
-**Proposed:** Balazs approves it before it merges.
+**Approved** by Balazs on 2026-12-08: "approve"
+([DYD-2085](https://linear.app/bodnar-balazs/issue/DYD-2085#comment-e4f2e69a-a078-4498-bfb6-046ea7856281)).
 
 ---
 
@@ -149,7 +152,10 @@ thing for the same purpose HRSI has to adopt it."
 
 Agents cannot loosen the lint. Balazs: "agents should get at least warn nudged when they're about to
 do something like this (and the auto mode can actually detect it and hard block them if it thinks
-it's circumventing something), but we can also make the thing into a restricted file".
+it's circumventing something), but we can also make the thing into a restricted file so that to
+edit it agents need a 'guard lift'". The quote was first cut before "so that", because guard lift
+had been removed; [DR 075](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
+decision 9 brings it back, which resolves the cut.
 
 - The files that configure the comment lint, wherever
   [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) places them in a dydo project, are
@@ -162,6 +168,10 @@ it's circumventing something), but we can also make the thing into a restricted 
   check fails a change without one. The per-agent unlock his words assumed was removed with the
   identity layer ([DR 041](./041-dydo-cedes-orchestration-becomes-authoring-knowledge-layer.md);
   [DYD-1996](https://linear.app/bodnar-balazs/issue/DYD-1996)).
+  **Amended by [DR 075](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
+  decision 10:** a deliberate change goes through `dydo guard lift`, which only the user can run,
+  and the hook lets it through while the lift holds. The DR 073 §5 trailer still governs
+  principle-skill changes.
 - Like every guard, it stops accidents, not an agent set on faking the trailer.
 
 ## Replaces
