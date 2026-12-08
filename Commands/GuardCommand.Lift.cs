@@ -61,7 +61,7 @@ public static partial class GuardCommand
     /// asking (<paramref name="tiers"/>) opens.
     /// </summary>
     private static bool IsLifted(string path, string directory, IOffLimitsService tiers) =>
-        GuardLift.For(Environment.CurrentDirectory, new ConfigService(), full => tiers.IsPathOffLimits(full) != null)
+        GuardLift.For(Environment.CurrentDirectory, new ConfigService(), named => tiers.IsPathOffLimits(named) != null)
             .IsLifted(LiftTarget(path, directory), DateTimeOffset.UtcNow);
 
     // A lift record's folder is off-limits whatever files-off-limits.md says, read from the directory
@@ -75,12 +75,16 @@ public static partial class GuardCommand
         PathUtils.CollapseRelativeSegments(path.StartsWith('~') ? path : Path.Combine(directory, path));
 
     /// <summary>
-    /// A shell operation that changes the folder holding a lift record's folder, a git dir: moving it,
-    /// copying into it, deleting it or changing its permissions reaches the record too.
+    /// A shell operation that can put a folder into the folder holding a lift record's folder, a git
+    /// dir, and so create or replace the record's folder: a copy into it, a link in it, or a move,
+    /// whose destination the shell analyzer does not tell from its source. Changing a git dir's mode,
+    /// deleting it or copying from it forges no lift.
     /// </summary>
     private static int? BlockIfLiftRecordContainer(FileOperation op, string directory)
     {
-        if (!GuardLift.IsRecordContainer(LiftTarget(op.Path, directory)))
+        var putsInto = op.Type is FileOperationType.Write or FileOperationType.Move
+            || (op.Type == FileOperationType.Copy && !op.IsCopySource);
+        if (!putsInto || !GuardLift.IsRecordContainer(LiftTarget(op.Path, directory)))
             return null;
 
         Console.Error.WriteLine("BLOCKED: Command changes the folder that holds the guard lift record.");
@@ -91,9 +95,9 @@ public static partial class GuardCommand
 
     /// <summary>
     /// Refuses a git command whose path-valued option reaches a lift record's folder: the file git reads
-    /// or writes through -f, --file or an include.path, and the folder it works in through -C, --git-dir
-    /// or --work-tree. The shell analyzer reads none of them as a file operation. A relative value is
-    /// read from where git runs: <paramref name="directory"/>, moved by -C.
+    /// or writes through -f, --file or a -c include.path, and the folder it works in through -C,
+    /// --git-dir or --work-tree. The shell analyzer reads none of them as a file operation. A relative
+    /// value is read from where git runs: <paramref name="directory"/>, moved by -C.
     /// </summary>
     private static int? BlockIfGitNamesLiftRecord(DydoInvocationScanner.Scan scan, string directory)
     {
@@ -152,8 +156,9 @@ public static partial class GuardCommand
         return at;
     }
 
-    // The file a git subcommand's word names: -f <file>, -f<file>, --file <file>, --file=<file> or
-    // include.path=<file>. i moves past a separate value.
+    // The file a git subcommand's word names: -f <file>, -f<file>, --file <file> or --file=<file>. i
+    // moves past a separate value. An include.path is a config value only after -c; a subcommand's
+    // include.path= is text, such as a search pattern.
     private static string? GitFileValue(IReadOnlyList<string> words, ref int i)
     {
         var word = words[i];
@@ -161,9 +166,7 @@ public static partial class GuardCommand
             return ++i < words.Count ? words[i] : null;
         if (word.StartsWith("--file=", StringComparison.Ordinal))
             return word["--file=".Length..];
-        if (word.StartsWith("-f", StringComparison.Ordinal))
-            return word[2..];
-        return IncludePath(word);
+        return word.StartsWith("-f", StringComparison.Ordinal) ? word[2..] : null;
     }
 
     private static string? IncludePath(string? setting) =>

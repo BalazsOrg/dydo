@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using System.Text.Json.Nodes;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 
@@ -225,6 +226,81 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.True(File.Exists(Record), "the lift is recorded in the git common dir");
     }
 
+    // dydo's own worktrees sit under the main checkout's dydo/_system/.local/worktrees; the hook runs in
+    // one, and the write names the worktree's own file. A null path is a whole lift.
+    [Theory]
+    [Trait("Job", "trap: DYD-2272 (round-4 blocker 1), a lift made in the main checkout opens a relative write in a worktree nested under its dydo/_system/.local/worktrees: the outer checkout's dydo/_system does not swallow the worktree's own files")]
+    [InlineData("dydo.json")]
+    [InlineData(null)]
+    public async Task LiftInTheMainCheckout_OpensARelativeWriteInANestedWorktree(string? lifted)
+    {
+        await InitRepoAsync();
+        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "wt");
+        Git(TestDir, "worktree", "add", "-b", "wt", nested);
+        Environment.CurrentDirectory = nested;
+        var write = Bash("echo x > dydo.json");
+        Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(write)).AssertPreToolUseDenied());
+
+        Environment.CurrentDirectory = TestDir;
+        await LiftAsync(lifted);
+        Environment.CurrentDirectory = nested;
+
+        (await GuardWithStdinAsync(write)).AssertPreToolUseAllowed();
+        Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
+    }
+
+    // Two projects whose names differ only by case are two folders on Linux and one on Windows and
+    // macOS. The hook runs in App, which lifts; both copy the case's dydo.json. Each write is Codex's,
+    // relative, run in one project.
+    [Fact]
+    [Trait("Job", "trap: DYD-2272 (round-4 blocker 4), outside git a whole lift opens its own project only, told apart as the filesystem tells folders apart: on a case-sensitive filesystem a project whose name differs only by case stays closed")]
+    public async Task OutsideGit_WholeLiftLeavesAProjectNamedInAnotherCaseClosed()
+    {
+        Assert.True(GuardLift.FindGitCommonDir(HostScratch) == null, "a repository encloses the scratch folder; this case would lift in it");
+        await InitProjectAsync();
+        var upper = Path.Combine(HostScratch, "App");
+        var lower = Path.Combine(HostScratch, "app");
+        Directory.CreateDirectory(upper);
+        File.WriteAllText(Path.Combine(upper, "dydo.json"), ReadFile("dydo.json"));
+        var oneFolder = Directory.Exists(lower);
+        if (!oneFolder)
+        {
+            Directory.CreateDirectory(lower);
+            File.WriteAllText(Path.Combine(lower, "dydo.json"), ReadFile("dydo.json"));
+        }
+
+        Environment.CurrentDirectory = upper;
+        var other = CodexShell("echo x > dydo.json", lower);
+        Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(other)).AssertPreToolUseDenied());
+
+        await LiftAsync(null);
+
+        (await GuardWithStdinAsync(CodexShell("echo x > dydo.json", upper))).AssertPreToolUseAllowed();
+        Assert.Equal(oneFolder ? "allow" : "deny", Decision(await GuardWithStdinAsync(other)));
+    }
+
+    // structure.root names the project's docs folder; the built-in off-limits tier covers dydo/_system.
+    [Fact]
+    [Trait("Job", "trap: DYD-2272 (round-4 blocker 3), outside git the lift record sits where no agent can write it whatever structure.root names: a Write to it is refused, and a whole lift does not open it")]
+    public async Task OutsideGit_RecordStaysOffLimitsWhateverTheDocsRoot()
+    {
+        Assert.True(GuardLift.FindGitCommonDir(TestDir) == null, "a repository encloses the fixture; this case would lift in it");
+        await InitProjectAsync();
+        var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "handbook";
+        WriteFile("dydo.json", config.ToJsonString());
+        await LiftAsync(null);
+        var tiers = new OffLimitsService();
+        tiers.LoadPatterns(TestDir);
+        var lift = GuardLift.For(TestDir, new ConfigService(), path => tiers.IsPathOffLimits(path) != null);
+
+        Assert.True(File.Exists(lift.RecordPath), "the lift is recorded");
+        var write = await GuardWithStdinAsync(FileTool("Write", lift.RecordPath));
+        Assert.Equal("deny", Decision(write));
+        Assert.StartsWith(OffLimitsRefusal, write.AssertPreToolUseDenied());
+        Assert.False(lift.IsLifted(lift.RecordPath, DateTimeOffset.UtcNow));
+    }
+
     [Fact]
     [Trait("Job", "edge: a lift record the guard cannot read opens nothing; the protected tier stays closed")]
     public async Task UnreadableRecord_OpensNothing()
@@ -325,9 +401,10 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     // ---- The lift record is agent-proof ----
 
     // {R} is the record, {F} its folder in the git common dir. Every row runs under a whole lift. git
-    // reaches it through a path-valued option: -f, --file, an include.path, or the folder of -C.
+    // reaches it through a path-valued option: -f, --file, an include.path, or the folder of -C. A copy,
+    // move or link into the git dir itself can put a forged dydo folder there.
     [Theory]
-    [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, and git's path-valued options")]
+    [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, git's path-valued options, and a copy, move or link into the git dir")]
     [InlineData("Read", "{R}", null)]
     [InlineData("Write", "{R}", null)]
     [InlineData("Edit", "{R}", null)]
@@ -352,7 +429,8 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     [InlineData("Bash", "git -C \".git/dydo\" init", null)]
     [InlineData("Bash", "mv .git /tmp/g", null)]
     [InlineData("Bash", "cp -r /tmp/dydo .git/", null)]
-    [InlineData("Bash", "chmod -R 777 .git", null)]
+    [InlineData("Bash", "mv /tmp/dydo .git/", null)]
+    [InlineData("Bash", "ln -s /tmp/dydo .git/", null)]
     [InlineData("PowerShell", "Add-Content -Path .git/dydo/guard-lift.log -Value x", null)]
     [InlineData("Write", "{R}", "wkr-1")]
     [InlineData("Bash", "echo x >> {R}", "wkr-1")]

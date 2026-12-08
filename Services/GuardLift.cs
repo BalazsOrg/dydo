@@ -36,8 +36,9 @@ public sealed class GuardLift
 
     /// <summary>
     /// The lift of the project at <paramref name="basePath"/>, which a relative path is read from.
-    /// <paramref name="offLimits"/> is the off-limits tier of the project asking, as it matches a path;
-    /// no lift opens a path it holds. Nothing is read until the lift is asked.
+    /// <paramref name="offLimits"/> is the off-limits tier of the project asking, as it matches a path
+    /// named from the root of the checkout holding it, or, outside git, a full path; no lift opens a
+    /// path it holds. Nothing is read until the lift is asked.
     /// </summary>
     public static GuardLift For(string basePath, IConfigService config, Func<string, bool> offLimits) =>
         new(basePath, config, offLimits);
@@ -47,11 +48,12 @@ public sealed class GuardLift
 
     /// <summary>
     /// The folder that holds the record: <c>&lt;git common dir&gt;/dydo/</c>, or, outside git,
-    /// <c>&lt;dydoRoot&gt;/_system/.local/guard-lift/</c>.
+    /// <c>dydo/_system/.local/guard-lift/</c> under the project root, whatever <c>structure.root</c>
+    /// names, where the built-in off-limits tier holds it.
     /// </summary>
     public string RecordFolder => Normalise(GitCommonDir is { } common
         ? Path.Combine(common, "dydo")
-        : Path.Combine(_config.GetDydoRoot(_basePath), "_system", ".local", "guard-lift"));
+        : Path.Combine(_config.GetProjectRoot(_basePath) ?? _basePath, "dydo", "_system", ".local", "guard-lift"));
 
     public string RecordPath => Path.Combine(RecordFolder, RecordFileName);
 
@@ -96,23 +98,27 @@ public sealed class GuardLift
     }
 
     /// <summary>
-    /// Whether no lift ever opens <paramref name="path"/>: it is off-limits to the project asking, or
-    /// under the files-off-limits.md of the checkout that holds it, it sits in that checkout's
-    /// dydo/_system, or it is in a lift record's folder.
+    /// Whether no lift ever opens <paramref name="path"/>: it is in a lift record's folder, or, named
+    /// from the root of the checkout that holds it, it sits in that checkout's dydo/_system or is
+    /// off-limits to the project asking or under that checkout's files-off-limits.md. A worktree
+    /// nested in the main checkout's dydo/_system/.local/worktrees is a checkout of its own, so the
+    /// outer dydo/_system does not hold its files. A path outside git is judged by the project asking.
     /// </summary>
     public bool IsOffLimits(string path)
     {
         var full = Resolve(path);
-        if (_offLimits(full) || IsRecord(full))
+        if (IsRecord(full))
             return true;
         if (FindCheckout(Path.GetDirectoryName(full) ?? full) is not { } checkout)
-            return false;
-        if (IsAtOrUnder(Path.GetRelativePath(checkout.Root, full).Replace('\\', '/'), "dydo/_system"))
+            return _offLimits(full);
+
+        var named = Path.GetRelativePath(checkout.Root, full).Replace('\\', '/');
+        if (IsAtOrUnder(named, "dydo/_system"))
             return true;
 
         var tiers = new OffLimitsService(_config);
         tiers.LoadPatterns(checkout.Root);
-        return tiers.IsPathOffLimits(full) != null;
+        return _offLimits(named) || tiers.IsPathOffLimits(named) != null;
     }
 
     /// <summary>
@@ -152,9 +158,8 @@ public sealed class GuardLift
     /// </summary>
     public static bool IsRecordContainer(string full) => IsGitDir(full);
 
-    private static bool IsAtOrUnder(string path, string folder) =>
-        path.Equals(folder, StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
+    private static bool IsAtOrUnder(string path, string folder, StringComparison comparison = StringComparison.OrdinalIgnoreCase) =>
+        path.Equals(folder, comparison) || path.StartsWith(folder + "/", comparison);
 
     // A repository's git dir as git lays one out, a HEAD beside its objects.
     private static bool IsGitDir(string path) =>
@@ -167,8 +172,9 @@ public sealed class GuardLift
         if (GitCommonDir is { } common)
             return FindCheckout(Path.GetDirectoryName(full) ?? full) is { } checkout && checkout.CommonDir == common ? checkout.Root : null;
 
+        // As the filesystem tells folders apart: on Linux App and app are two projects.
         var project = Normalise(_config.GetProjectRoot(_basePath) ?? _basePath);
-        return IsAtOrUnder(full, project) ? project : null;
+        return IsAtOrUnder(RealPath(full), RealPath(project), StringComparison.Ordinal) ? project : null;
     }
 
     private string Key(string full) =>

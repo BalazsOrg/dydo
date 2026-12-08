@@ -59,7 +59,7 @@ public static class GuardLiftCommand
         var target = path == null ? null : Path.GetFullPath(path, projectRoot);
         var tiers = new OffLimitsService(configService);
         tiers.LoadPatterns(projectRoot);
-        var lift = GuardLift.For(projectRoot, configService, full => tiers.IsPathOffLimits(full) != null);
+        var lift = GuardLift.For(projectRoot, configService, named => tiers.IsPathOffLimits(named) != null);
         if (target != null && lift.IsOffLimits(target))
         {
             Console.Error.WriteLine($"Error: {path} is off-limits; a lift never opens off-limits paths.");

@@ -72,6 +72,33 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command.Replace("{R}", record)))).AssertPreToolUseAllowed();
     }
 
+    // git takes an include.path as a config value only after -c; here it is a search pattern or a
+    // commit message, text naming the lift record's path.
+    [Theory]
+    [Trait("Job", "trap: DYD-2272 (round-4 blocker 2), git text that spells an include.path naming the lift record passes, as on base: a search pattern or message is no config value")]
+    [InlineData("git grep -F -e 'include.path=.git/dydo/guard-lift.log'")]
+    [InlineData("git log --grep include.path=.git/dydo/guard-lift.log")]
+    [InlineData("git commit -m 'include.path=.git/dydo/guard-lift.log'")]
+    public async Task GitTextSpellingAnIncludePath_Passes(string command)
+    {
+        await InitRepoAsync();
+
+        (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
+    }
+
+    // Each changes the git dir's mode or reads it, and puts nothing into it.
+    [Theory]
+    [Trait("Job", "trap: DYD-2272 (round-4 blocker 5), a shell operation on the git dir that cannot put a folder into it passes, as on base: a permission repair or a copy out of it")]
+    [InlineData("chmod u+rwx .git")]
+    [InlineData("chmod -R 777 .git")]
+    [InlineData("cp -r .git .git-backup")]
+    public async Task GitDirChangePuttingNothingInIt_Passes(string command)
+    {
+        await InitRepoAsync();
+
+        (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
+    }
+
     // ---- Fixture ----
 
     private async Task InitRepoAsync()
