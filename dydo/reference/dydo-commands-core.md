@@ -226,7 +226,10 @@ then opens it for any hook that asks, such as DR 075 §10's lint-config check. W
 every write route the protected tier blocks for that path goes through: Edit, Write, NotebookEdit,
 Codex `apply_patch`, and shell writes, deletes, moves, copies and permission changes. A shell
 call's relative path is read from the directory it runs in, Codex's `workdir` included, and the
-lift that answers for a file is the one of the repository holding it.
+lift that answers for a file is the one of the repository holding it. The tiers match a path from
+the root of the project holding it, the nearest folder above it with a `dydo.json` (else its git
+checkout's root), so a worktree beside the main checkout or nested in it is matched from its own
+root.
 
 A lift never opens off-limits. Naming an off-limits path exits `2`, a whole lift leaves off-limits
 closed, and the lift query answers no for an off-limits path. It relaxes no other guard layer:

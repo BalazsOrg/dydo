@@ -73,26 +73,4 @@ public class PathUtilsTests
         Assert.Equal(windowsExpected, PathUtils.CollapseRelativeSegments(input, windows: true));
         Assert.Equal(otherExpected, PathUtils.CollapseRelativeSegments(input, windows: false));
     }
-
-    #region GetMainProjectRoot
-
-    [Theory]
-    [InlineData("C:/Projects/DynaDocs/dydo/_system/.local/worktrees/fix-auth", "C:/Projects/DynaDocs")]
-    [InlineData("C:/Projects/DynaDocs/dydo/_system/.local/worktrees/fix-auth/", "C:/Projects/DynaDocs")]
-    [InlineData("C:\\Projects\\DynaDocs\\dydo\\_system\\.local\\worktrees\\fix-auth", "C:/Projects/DynaDocs")]
-    public void GetMainProjectRoot_WorktreeCwd_ReturnsMainRoot(string cwd, string expected)
-    {
-        Assert.Equal(expected, PathUtils.GetMainProjectRoot(cwd));
-    }
-
-    [Theory]
-    [InlineData("C:/Projects/DynaDocs")]
-    [InlineData("C:/Projects/DynaDocs/Commands")]
-    [InlineData("/home/user/project")]
-    public void GetMainProjectRoot_NonWorktreeCwd_ReturnsNull(string cwd)
-    {
-        Assert.Null(PathUtils.GetMainProjectRoot(cwd));
-    }
-
-    #endregion
 }

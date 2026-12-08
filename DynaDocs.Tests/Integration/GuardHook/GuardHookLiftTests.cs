@@ -157,6 +157,60 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
             (await GuardWithStdinAsync(CodexShell("echo x > settings.json", other))).AssertPreToolUseDenied());
     }
 
+    // dydo/index.md is protected by a directory-qualified rule, anchored at a checkout's root. A shell
+    // call in a sibling worktree names it from that worktree's root, and so does an absolute path.
+    [Theory]
+    [Trait("Job", "trap: DYD-2266 blocker 2, a directory-qualified protected rule holds for a write in a sibling worktree, by Codex's workdir or an absolute path, until the repository's lift opens it")]
+    [InlineData("shell_command")]
+    [InlineData("Write")]
+    public async Task SiblingWorktree_DirectoryRuleHoldsUntilTheLiftOpensIt(string tool)
+    {
+        await InitRepoAsync();
+        var worktree = SiblingWorktree();
+        var write = tool == "Write"
+            ? FileTool("Write", Path.Combine(worktree, "dydo", "index.md"))
+            : CodexShell("echo x > dydo/index.md", worktree);
+        Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(write)).AssertPreToolUseDenied());
+
+        await LiftAsync("dydo/index.md");
+
+        (await GuardWithStdinAsync(write)).AssertPreToolUseAllowed();
+        Assert.StartsWith(ProtectedRefusal,
+            (await GuardWithStdinAsync(CodexShell("echo x > dydo/files-off-limits.md", worktree))).AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2266 blocker 2, a write in another repository meets that repository's directory-qualified rule and its own lift, not this repository's whole lift")]
+    public async Task WholeLift_LeavesAnotherRepositorysDirectoryRuleClosed()
+    {
+        await InitRepoAsync();
+        var other = OtherRepository();
+        await LiftAsync(null);
+
+        Assert.StartsWith(ProtectedRefusal,
+            (await GuardWithStdinAsync(CodexShell("echo x > dydo/index.md", other))).AssertPreToolUseDenied());
+    }
+
+    // dydo's own worktrees sit under the main checkout's dydo/_system/.local/worktrees, a folder that
+    // is off-limits from the main checkout's root. The hook runs in the nested worktree; {W} is it,
+    // {T} the main checkout.
+    [Theory]
+    [Trait("Job", "trap: DYD-2266 a worktree nested in the main checkout is matched from its own root: an ordinary source read in it passes by relative and absolute path, and the system folders stay off-limits")]
+    [InlineData("Bash", "cat src/a.cs", "allow")]
+    [InlineData("Read", "{W}/src/a.cs", "allow")]
+    [InlineData("Bash", "cat dydo/_system/types.json", "deny")]
+    [InlineData("Bash", "cat {T}/dydo/_system/types.json", "deny")]
+    public async Task NestedWorktree_IsMatchedFromItsOwnRoot(string tool, string target, string decision)
+    {
+        await InitRepoAsync();
+        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "wt");
+        Git(TestDir, "worktree", "add", "-b", "wt", nested);
+        Environment.CurrentDirectory = nested;
+
+        var payload = Payload(tool, target.Replace("{W}", nested).Replace("{T}", TestDir), null);
+        Assert.Equal(decision, Decision(await GuardWithStdinAsync(payload)));
+    }
+
     // Two names that differ only by case are two files on a case-sensitive filesystem (Linux) and
     // one on a case-insensitive one (Windows, macOS): the lift opens exactly what the user named.
     [Fact]
@@ -421,6 +475,15 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.True(GuardLift.FindGitCommonDir(other) == null, "a repository encloses the scratch folder; this case would write in it");
         Git(other, "init", "-b", "main");
         return other;
+    }
+
+    /// <summary>A linked worktree of the project beside it, outside it and outside any other repository.</summary>
+    private string SiblingWorktree()
+    {
+        Assert.True(GuardLift.FindGitCommonDir(HostScratch) == null, "a repository encloses the scratch folder; this case would write in it");
+        var worktree = Path.Combine(HostScratch, "wt");
+        Git(TestDir, "worktree", "add", "-b", "wt", worktree);
+        return worktree;
     }
 
     /// <summary>Codex's shell call, run in <paramref name="workdir"/>.</summary>

@@ -115,6 +115,33 @@ public sealed class GuardLiftTests : IDisposable
         Assert.True(reader.IsLifted("dydo.json", now.AddMinutes(1)));
     }
 
+    // The query as the guard composes it: the off-limits tier of the project it runs in decides
+    // what no lift opens, for a path in any checkout of the repository.
+    [Fact]
+    [Trait("Job", "trap: DYD-2266 blocker 6, the §10 query never opens an off-limits path in any checkout: under a whole lift a sibling worktree's dydo/_system file and the lift record answer no, while the worktree's protected file answers yes")]
+    public void WholeLift_NeverOpensOffLimits_InASiblingWorktree()
+    {
+        Assert.True(GuardLift.FindGitCommonDir(_root) == null, "a repository encloses the scratch folder; this case would write in it");
+        var main = Path.Combine(_root, "main");
+        var worktree = Path.Combine(_root, "wt");
+        Directory.CreateDirectory(main);
+        File.WriteAllText(Path.Combine(main, "dydo.json"), "{}");
+        Git(main, "init", "-b", "main");
+        Git(main, "add", "dydo.json");
+        Git(main, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "seed");
+        Git(main, "worktree", "add", "-b", "wt", worktree);
+        var tiers = new OffLimitsService();
+        tiers.LoadPatterns(main);
+        var now = new DateTimeOffset(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
+
+        tiers.Lift.Open(null, 30, now, main);
+
+        Assert.True(tiers.Lift.IsLifted(Path.Combine(worktree, "dydo.json"), now));
+        Assert.False(tiers.Lift.IsLifted(Path.Combine(worktree, "dydo", "_system", "types.json"), now));
+        Assert.False(tiers.Lift.IsLifted(Path.Combine(main, "dydo", "_system", "types.json"), now));
+        Assert.False(tiers.Lift.IsLifted(tiers.Lift.RecordPath, now));
+    }
+
     private GuardLift Lift() => GuardLift.For(_root, new ConfigService(), _ => false);
 
     private static string Git(string directory, params string[] args) => PushedRepository.Git(directory, args).Text.Trim();

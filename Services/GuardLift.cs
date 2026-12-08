@@ -274,7 +274,7 @@ public sealed partial class GuardLift
     /// one. As in git, a <c>.git</c> without a <c>HEAD</c> is no repository and the walk goes on. Null
     /// outside git. No process is started: the guard asks on every call.
     /// </summary>
-    private static (string Root, string CommonDir)? FindCheckout(string start)
+    internal static (string Root, string CommonDir)? FindCheckout(string start)
     {
         for (var directory = new DirectoryInfo(Path.GetFullPath(start)); directory != null; directory = directory.Parent)
         {

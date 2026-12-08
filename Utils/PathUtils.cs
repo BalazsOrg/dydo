@@ -118,19 +118,6 @@ public static partial class PathUtils
     }
 
     /// <summary>
-    /// Returns null if the directory is not inside a worktree.
-    /// </summary>
-    public static string? GetMainProjectRoot(string cwd)
-    {
-        var normalized = cwd.Replace('\\', '/');
-        const string marker = "dydo/_system/.local/worktrees/";
-        var markerIndex = normalized.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (markerIndex < 0)
-            return null;
-        return normalized[..markerIndex].TrimEnd('/');
-    }
-
-    /// <summary>
     /// Resolves a read-only command's <c>--root</c> option. Without it, the current directory
     /// (the default lookup, unchanged). With it, the nearest <c>dydo.json</c> at or above that
     /// directory, announced as <c>Root:</c>; null, after reporting the error, when there is none.
