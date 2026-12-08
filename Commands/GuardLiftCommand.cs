@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Models;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -44,8 +45,7 @@ public static class GuardLiftCommand
 
         var cwd = Environment.CurrentDirectory;
         var configService = new ConfigService();
-        // An absolute path is named from its own checkout's root, so a lift of a worktree's file
-        // opens the same file in every worktree.
+        // An absolute path is judged by the tiers of the project that holds it, a worktree's included.
         var projectRoot = (path != null && Path.IsPathRooted(path)
             ? configService.GetProjectRoot(Path.GetDirectoryName(Path.GetFullPath(path)))
             : null) ?? configService.GetProjectRoot(cwd);
@@ -65,32 +65,35 @@ public static class GuardLiftCommand
             return ExitCodes.ToolError;
         }
 
-        var entry = tiers.Lift.Open(target, minutes, clock.GetUtcNow(), cwd);
-        Report(tiers, entry.Path, entry.Expires, clock);
+        // A path is lifted in the repository that holds it, whose guard asks that record.
+        var lift = target == null ? tiers.Lift : tiers.Lift.Of(target);
+        var entry = lift.Open(target, minutes, clock.GetUtcNow(), cwd);
+        Report(tiers, lift, target, entry, clock);
         return ExitCodes.Success;
     }
 
-    private static void Report(OffLimitsService tiers, string? openPath, DateTime expires, TimeProvider clock)
+    private static void Report(OffLimitsService tiers, GuardLift lift, string? target, GuardLiftEntry entry, TimeProvider clock)
     {
+        var expires = entry.Expires;
         var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(expires, TimeSpan.Zero), clock.LocalTimeZone);
         Console.WriteLine("Guard lifted.");
-        if (openPath == null)
+        if (target == null)
         {
             var tier = string.Join(", ", new[] { "dydo.json" }.Concat(tiers.ProtectedPatterns).Distinct(StringComparer.OrdinalIgnoreCase));
-            Console.WriteLine($"  Open: the whole protected tier ({tier}), and every path a hook asks the lift about.");
+            Console.WriteLine($"  Open: the whole protected tier ({tier}), and every path of this repository a hook asks the lift about.");
         }
         else
         {
-            Console.WriteLine($"  Open: {openPath}");
-            if (tiers.IsPathProtected(openPath) == null)
+            Console.WriteLine($"  Open: {entry.Path}");
+            if (tiers.IsPathProtected(target) == null)
                 Console.WriteLine("  It is not in the protected tier: the lift opens it for any hook that asks, such as the lint-config check.");
         }
 
         Console.WriteLine($"  Until: {local:yyyy-MM-dd HH:mm:ss zzz} local, {expires:yyyy-MM-dd HH:mm:ss} UTC");
-        Console.WriteLine(tiers.Lift.GitCommonDir != null
+        Console.WriteLine(lift.GitCommonDir != null
             ? "  Covers: every worktree of this repository, the main checkout included."
             : "  Covers: this checkout only (it is not in a git repository).");
         Console.WriteLine("  Off-limits paths stay closed. The lift expires on its own; nothing needs closing.");
-        Console.WriteLine($"  Record: {tiers.Lift.RecordPath}");
+        Console.WriteLine($"  Record: {lift.RecordPath}");
     }
 }

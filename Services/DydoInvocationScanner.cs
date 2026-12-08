@@ -12,12 +12,14 @@ using System.Text.RegularExpressions;
 /// quotes, here-strings and heredocs are arguments, never commands, except where a shell runs them:
 /// <c>$(...)</c> and backtick substitutions, and the command string of cmd /c, pwsh -Command,
 /// bash -c, env -S, eval or Invoke-Expression, which is read again with that shell's rules. Start-Process runs its FilePath with
-/// its ArgumentList. <see cref="Scan.Uncertain"/> is set when a reading cannot finish (an unbalanced
-/// quote, nesting past the limit) or a shell reads commands from a pipe.
+/// its ArgumentList. Any other program that runs a command string <see cref="CommandPosition.ScriptOf(string, IReadOnlyList{string})"/>
+/// reads (ssh, watch) has that string read too. <see cref="Scan.Uncertain"/> is set when a reading cannot finish (an unbalanced
+/// quote, nesting past the limit) or a shell reads commands from a pipe. <see cref="Scan.Commands"/> holds the words of every
+/// command read on the way, dydo or not, each from its first word.
 /// </summary>
 internal sealed partial class DydoInvocationScanner
 {
-    internal sealed record Scan(IReadOnlyList<IReadOnlyList<string>> Invocations, bool Uncertain);
+    internal sealed record Scan(IReadOnlyList<IReadOnlyList<string>> Invocations, bool Uncertain, IReadOnlyList<IReadOnlyList<string>> Commands);
 
     private const int MaxDepth = 8;
 
@@ -26,13 +28,14 @@ internal sealed partial class DydoInvocationScanner
          "-redirectstandarderror", "-rse", "-credential", "-windowstyle", "-verb", "-environment"];
 
     private readonly List<IReadOnlyList<string>> _invocations = [];
+    private readonly List<IReadOnlyList<string>> _commands = [];
     private bool _uncertain;
 
     public static Scan Find(string command, ShellDialect dialect = ShellDialect.Unknown)
     {
         var scanner = new DydoInvocationScanner();
         scanner.ScanText(command, 0, dialect);
-        return new Scan(scanner._invocations, scanner._uncertain);
+        return new Scan(scanner._invocations, scanner._uncertain, scanner._commands);
     }
 
     private static bool[] Readings(ShellDialect dialect) => dialect switch
@@ -63,6 +66,8 @@ internal sealed partial class DydoInvocationScanner
 
     private void Analyse(IReadOnlyList<string> words, IReadOnlyList<string> stdin, int depth)
     {
+        if (words.Count > 0)
+            _commands.Add(words);
         var at = CommandPosition.Skip(words);
         if (at >= words.Count)
             return;
@@ -87,6 +92,8 @@ internal sealed partial class DydoInvocationScanner
             RunCommandString(CommandPosition.EvalString(rest), stdin, depth, ShellDialect.PowerShell);
         else if (program is "start-process" or "saps" or "start")
             AnalyseStartProcess(rest, program == "start", depth);
+        else if (CommandPosition.ScriptOf(program, rest) is { } script)
+            ScanText(script.Text, depth + 1, script.Dialect);
     }
 
     private void AddDotnet(List<string> rest)

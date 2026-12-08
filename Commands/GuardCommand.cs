@@ -143,7 +143,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv);
+        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -157,6 +157,7 @@ public static partial class GuardCommand
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
+        ShellDialect? envelopeDialect = null;
 
         if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
         {
@@ -171,10 +172,10 @@ public static partial class GuardCommand
                     filePath = hookInput.GetFilePath();
                     action = hookInput.GetAction();
                     toolName = hookInput.ToolName?.ToLowerInvariant();
-                    // A Codex shell envelope (["bash", "-lc", script]) reads as its script.
-                    bashCommand = hookInput.ToolInput?.CommandArgv is { } argv && CommandPosition.Envelope(argv) is { } envelope
-                        ? envelope.Text
-                        : hookInput.GetCommand();
+                    // A Codex shell envelope (["bash", "-lc", script]) reads as its script, in its shell.
+                    var envelope = hookInput.ToolInput?.CommandArgv is { } argv ? CommandPosition.Envelope(argv) : null;
+                    bashCommand = envelope?.Text ?? hookInput.GetCommand();
+                    envelopeDialect = envelope?.Dialect;
                     searchPath = hookInput.GetSearchPath();
                     writeTargets = hookInput.GetWriteTargets();
                     cwd = Blank(hookInput.Cwd);
@@ -203,7 +204,7 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect);
     }
 
     // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
@@ -665,6 +666,8 @@ public static partial class GuardCommand
         var isDydo = IsDydoCommand(command) && !string.IsNullOrEmpty(ctx.SessionId);
 
         var shell = ExecutingShellOf(ctx);
+        var directory = ExecutionDirectory(ctx);
+        var scan = DydoInvocationScanner.Find(command, shell);
         var nudgeMatching = new NudgeMatching(command, shell);
         // Each gh pr create's own body file, read once however many nudge checks ask (DYD-639).
         var prBodies = new Dictionary<int, string?>();
@@ -673,19 +676,24 @@ public static partial class GuardCommand
             : prBodies[launch] = PrBodyAt(command, launch, ctx.ToolCwd ?? ctx.Cwd, shell, env, offLimitsService);
 
         // dydo commands skip the cd-chain coaching (they are never a needless cd compound).
-        var hardBlock = BlockIfGuardLift(command, shell)
-            ?? BlockIfNamesLiftRecord(command, offLimitsService.Lift)
+        var hardBlock = BlockIfGuardLift(command, scan)
+            ?? BlockIfNamesLiftRecord(command, scan, directory, offLimitsService.Lift)
             ?? (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
             ?? BlockIfDangerous(command, bashAnalyzer)
             ?? BlockIfMergeRoute(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? CheckBlockNudges(command, env, shell, PrBody, nudgeMatching)
             ?? CheckPrReady(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? (isDydo ? null : BlockIfCdChain(command, bashAnalyzer))
-            ?? AnalyzeAndCheckBashOperations(command, offLimitsService, bashAnalyzer, env.Memory);
+            ?? AnalyzeAndCheckBashOperations(command, directory, offLimitsService, bashAnalyzer, env.Memory);
         if (hardBlock != null) return hardBlock.Value;
 
-        return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
+        return CheckWarnNudges(command, env, IsModeSet(command, scan), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
     }
+
+    // Where a shell call runs, so a relative path in it names what the shell would open: Codex's
+    // per-call workdir, else the host's cwd, else this process's.
+    private static string ExecutionDirectory(GuardContext ctx) =>
+        ctx.ToolCwd ?? ctx.Cwd ?? Environment.CurrentDirectory;
 
     private static int? BlockIfWorkerDydoCommand(string command)
     {
@@ -1071,7 +1079,7 @@ public static partial class GuardCommand
     };
 
     private static int? AnalyzeAndCheckBashOperations(
-        string command, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
+        string command, string directory, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
         HostMemoryFolders memory)
     {
         var analysis = bashAnalyzer.Analyze(command);
@@ -1092,6 +1100,9 @@ public static partial class GuardCommand
 
         foreach (var op in analysis.Operations)
         {
+            // Judged where the shell opens it; a '~' path stays as written for host memory to expand.
+            if (!Path.IsPathRooted(op.Path) && !op.Path.StartsWith('~'))
+                op.Path = PathUtils.CollapseRelativeSegments(Path.Combine(directory, op.Path));
             var blocked = CheckBashFileOperation(op, offLimitsService, memory);
             if (blocked != null) return blocked.Value;
         }

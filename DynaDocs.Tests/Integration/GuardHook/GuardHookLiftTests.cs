@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Commands;
+using DynaDocs.Services;
 
 /// <summary>
 /// <c>dydo guard lift</c> at the hook (DR 075 §9, DYD-2255): a lift opens the protected tier, for one
@@ -114,6 +115,52 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Payload(tool, target.Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/')), null))).AssertPreToolUseDenied();
     }
 
+    // A shell call's relative target is the file at its execution directory: Codex's workdir.
+    [Fact]
+    [Trait("Job", "trap: DYD-2265 blocker 2, a path lift opens its file when the shell names it from the file's own folder, and only that file")]
+    public async Task PathLift_OpensItsFileNamedFromTheFilesFolder()
+    {
+        await InitRepoAsync();
+        ProtectEverywhere("settings.json");
+        Directory.CreateDirectory(Path.Combine(TestDir, "src"));
+        await LiftAsync("src/settings.json");
+
+        (await GuardWithStdinAsync(CodexShell("echo x > settings.json", Path.Combine(TestDir, "src")))).AssertPreToolUseAllowed();
+        Assert.StartsWith(ProtectedRefusal,
+            (await GuardWithStdinAsync(CodexShell("echo x > settings.json", TestDir))).AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2265 blocker 2, a lift opens its own repository only: a shell call whose workdir is another repository meets that repository's lift, not this one's")]
+    public async Task WholeLift_LeavesAnotherRepositoryClosed()
+    {
+        await InitRepoAsync();
+        ProtectEverywhere("settings.json");
+        var other = OtherRepository();
+        await LiftAsync(null);
+
+        (await GuardWithStdinAsync(CodexShell("echo x > settings.json", TestDir))).AssertPreToolUseAllowed();
+        Assert.StartsWith(ProtectedRefusal,
+            (await GuardWithStdinAsync(CodexShell("echo x > settings.json", other))).AssertPreToolUseDenied());
+    }
+
+    // Two names that differ only by case are two files on a case-sensitive filesystem (Linux) and
+    // one on a case-insensitive one (Windows, macOS): the lift opens exactly what the user named.
+    [Fact]
+    [Trait("Job", "trap: DYD-2265 blocker 3, a path lift opens the file the user named, by the filesystem's identity: a distinct file whose name differs only by case stays closed")]
+    public async Task PathLift_ComparesByFilesystemIdentity()
+    {
+        await InitRepoAsync();
+        var upper = Path.Combine(TestDir, "DYDO.JSON");
+        var sameFile = File.Exists(upper);
+        if (!sameFile)
+            File.WriteAllText(upper, "{}");
+        await LiftAsync("dydo.json");
+
+        Assert.Equal(sameFile ? "allow" : "deny", Decision(await GuardWithStdinAsync(FileTool("Write", upper))));
+        (await GuardWithStdinAsync(FileTool("Write", Path.Combine(TestDir, "dydo.json")))).AssertPreToolUseAllowed();
+    }
+
     [Fact]
     [Trait("Job", "contract: DYD-2255 item 4 (scope ruling), a lift made in the main checkout opens the path in a linked worktree too, through the record in the git common dir")]
     public async Task LiftInTheMainCheckout_OpensTheWriteInALinkedWorktree()
@@ -161,7 +208,10 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
             "DYDO_X=1 /usr/local/bin/dydo guard lift 5",
             @"d\ydo guard lift 5",
             "dotnet dydo.dll guard lift 5",
-            "dydo guard lift 5 &"),
+            "dydo guard lift 5 &",
+            "watch dydo guard lift 5",
+            "watch -n 1 'dydo guard lift 5'",
+            "dydo guard --action read lift 5"),
         InLanes(PowerShellLanes, "dydo.exe guard lift 5; Write-Output done"),
         InLanes([ClaudeBashLane], "dydo guard lift 5"));
 
@@ -194,11 +244,33 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.Contains("user-only", reason);
     }
 
+    // The user's shell is pwsh, so Codex's own commands read as PowerShell; this envelope says bash,
+    // where a backslash escapes and d\ydo runs dydo.
+    [Fact]
+    [Trait("Job", "trap: DYD-2265 blocker 4, a Codex argv envelope is read in the shell it names, not the user's: a bash envelope's escaped dydo guard lift is refused")]
+    public async Task GuardLiftInABashEnvelope_IsReadAsBash()
+    {
+        await InitRepoAsync();
+        var shell = Environment.GetEnvironmentVariable("SHELL");
+        Environment.SetEnvironmentVariable("SHELL", "/usr/bin/pwsh");
+        try
+        {
+            var envelope = new { command = new[] { "bash", "-lc", @"d\ydo guard lift 5" } };
+            Assert.Contains("user-only", (await GuardWithStdinAsync(Hook("exec", envelope, codex: true))).AssertPreToolUseDenied());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SHELL", shell);
+        }
+    }
+
     [Theory]
     [Trait("Job", "edge: a command that only mentions guard lift runs no lift and passes")]
     [InlineData("echo \"dydo guard lift 5\"")]
     [InlineData("git log --grep 'guard lift'")]
     [InlineData("dydo guard --action edit --path src/a.cs")]
+    [InlineData("dydo guard --action read --path lift")]
+    [InlineData("dydo guard --path=lift --action read")]
     public async Task MentionOfGuardLift_Passes(string command)
     {
         await InitRepoAsync();
@@ -243,6 +315,39 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
 
         var payload = Payload(tool, target.Replace("{R}", Record).Replace("{F}", RecordFolder), agentId);
         (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
+    }
+
+    // {G} is the git common dir, {F} the record's folder: each row's workdir. No row's text names
+    // .git/dydo; the record is reached only through the directory the command runs in.
+    [Theory]
+    [Trait("Job", "trap: DYD-2265 blocker 1, a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option")]
+    [InlineData("{F}", "echo x > guard-lift.log")]
+    [InlineData("{F}", "tee -a guard-lift.log")]
+    [InlineData("{F}", "cat guard-lift.log")]
+    [InlineData("{G}", "echo x >> dydo/guard-lift.log")]
+    [InlineData("{G}", "git config -f dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("{T}", "git -C .git config --file dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("{T}", "git -C .git config --file=dydo/guard-lift.log lift.path dydo.json")]
+    [InlineData("{T}", "git -C .git -C dydo add guard-lift.log")]
+    public async Task LiftRecord_IsBlockedRelativeToTheExecutionDirectory(string workdir, string command)
+    {
+        await InitRepoAsync();
+        await LiftAsync(null);
+        var directory = workdir.Replace("{F}", RecordFolder).Replace("{G}", Path.Combine(TestDir, ".git")).Replace("{T}", TestDir);
+
+        Assert.Contains("off-limits", (await GuardWithStdinAsync(CodexShell(command, directory))).AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "edge: DYD-2265 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes")]
+    [InlineData("git log --grep .git/dydo/guard-lift.log")]
+    [InlineData("git log --grep={R}")]
+    [InlineData("git commit -m \"fix how {F} is read\"")]
+    public async Task CommandOnlyMentioningTheRecord_Passes(string command)
+    {
+        await InitRepoAsync();
+
+        (await GuardWithStdinAsync(Bash(command.Replace("{R}", Record).Replace("{F}", RecordFolder)))).AssertPreToolUseAllowed();
     }
 
     // The record sits outside a linked worktree; its absolute and its relative path both name it.
@@ -290,6 +395,24 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     }
 
     private static void Git(string directory, params string[] args) => PushedRepository.Git(directory, args);
+
+    /// <summary>Puts <paramref name="name"/> in the protected tier as a bare name, which matches it in any folder.</summary>
+    private void ProtectEverywhere(string name) =>
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Protected Patterns\n```\n{name}\n```\n");
+
+    /// <summary>A second repository beside the project, outside it and outside any other repository.</summary>
+    private string OtherRepository()
+    {
+        var other = Path.Combine(HostScratch, "other");
+        Directory.CreateDirectory(other);
+        Assert.True(GuardLift.FindGitCommonDir(other) == null, "a repository encloses the scratch folder; this case would write in it");
+        Git(other, "init", "-b", "main");
+        return other;
+    }
+
+    /// <summary>Codex's shell call, run in <paramref name="workdir"/>.</summary>
+    private static string CodexShell(string command, string workdir) =>
+        Hook("shell_command", new { command, workdir }, codex: true);
 
     /// <summary>The user's <c>dydo guard lift</c>, at <paramref name="at"/> (now by default).</summary>
     private async Task LiftAsync(string? path, DateTimeOffset? at = null, int minutes = 30)

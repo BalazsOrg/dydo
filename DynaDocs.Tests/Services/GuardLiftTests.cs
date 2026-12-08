@@ -52,7 +52,7 @@ public sealed class GuardLiftTests : IDisposable
     [Trait("Job", "contract: DYD-2255 item 4, outside git there is no common dir and the record falls back under the dydo root's _system/.local")]
     public void OutsideGit_TheRecordFallsBackUnderSystemLocal()
     {
-        var lift = GuardLift.For(_root, () => Path.Combine(_root, "dydo"), path => path);
+        var lift = GuardLift.For(_root, new ConfigService(), _ => false);
 
         Assert.Null(lift.GitCommonDir);
         Assert.Equal(Path.Combine(_root, "dydo", "_system", ".local", "guard-lift", GuardLift.RecordFileName).Replace('\\', '/'),
@@ -76,7 +76,7 @@ public sealed class GuardLiftTests : IDisposable
     public void MalformedRecordLine_IsSkipped()
     {
         Git(_root, "init", "-b", "main");
-        var lift = GuardLift.For(_root, () => Path.Combine(_root, "dydo"), path => path);
+        var lift = GuardLift.For(_root, new ConfigService(), _ => false);
         var now = new DateTimeOffset(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
         Directory.CreateDirectory(lift.RecordFolder);
         File.WriteAllText(lift.RecordPath, "not json\n{\"path\":\n\n");
@@ -86,6 +86,22 @@ public sealed class GuardLiftTests : IDisposable
         Assert.True(lift.IsLifted("dydo.json", now.AddMinutes(5)));
         Assert.False(lift.IsLifted("other.json", now.AddMinutes(5)));
     }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2262 one query instance sees a lift another process appends after its first answer")]
+    public void Query_SeesALiftAppendedAfterItsFirstAnswer()
+    {
+        Git(_root, "init", "-b", "main");
+        var reader = Lift();
+        var now = new DateTimeOffset(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
+        Assert.False(reader.IsLifted("dydo.json", now));
+
+        Lift().Open("dydo.json", 10, now, _root);
+
+        Assert.True(reader.IsLifted("dydo.json", now.AddMinutes(1)));
+    }
+
+    private GuardLift Lift() => GuardLift.For(_root, new ConfigService(), _ => false);
 
     private static string Git(string directory, params string[] args) => PushedRepository.Git(directory, args).Text.Trim();
 }

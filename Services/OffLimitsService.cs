@@ -86,21 +86,18 @@ public class OffLimitsService : IOffLimitsService
     }
 
     /// <summary>
-    /// The guard lift of this project's repository (DR 075 §9). Its record's folder is off-limits
-    /// whatever files-off-limits.md says, and it opens the protected tier only.
+    /// The guard lift of this project's repository (DR 075 §9). Every lift record's folder is
+    /// off-limits whatever files-off-limits.md says, and the lift never opens an off-limits path.
     /// </summary>
     public GuardLift Lift => _lift ??= CreateLift();
 
-    private GuardLift CreateLift()
-    {
-        var basePath = _basePath ?? Environment.CurrentDirectory;
-        return GuardLift.For(basePath, () => _configService.GetDydoRoot(basePath), TierKey);
-    }
+    private GuardLift CreateLift() =>
+        GuardLift.For(_basePath ?? Environment.CurrentDirectory, _configService, path => IsPathOffLimits(path) != null);
 
     public string? IsPathOffLimits(string path)
     {
-        // The lift record, wherever it sits (the git common dir is outside every worktree): no
-        // agent may read, write or name it, so none can open the protected tier for itself.
+        // A lift record, wherever it sits (a git common dir is outside every worktree): no agent may
+        // read, write or name one, so none can open the protected tier for itself.
         if (Lift.HoldsRecord(path))
             return Lift.RecordFolder + "/**";
 
@@ -140,16 +137,6 @@ public class OffLimitsService : IOffLimitsService
         }
 
         return FindMatchingPattern(normalizedPath, _protectedPatterns, _protectedCompiled);
-    }
-
-    /// <summary>
-    /// A path as the tiers match it: '..' collapsed, project-relative with forward slashes when it
-    /// sits in the project (a worktree's own root counts), else absolute. A lift names paths this way.
-    /// </summary>
-    internal string TierKey(string path)
-    {
-        var relative = RelativizeToProjectRoot(PathUtils.CollapseRelativeSegments(path));
-        return Path.IsPathRooted(relative) ? relative.Replace('\\', '/') : PathUtils.NormalizeForPattern(relative);
     }
 
     /// <summary>

@@ -194,6 +194,25 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         Assert.True(Tiers().Lift.IsLifted("eslint.config.js", Now.AddMinutes(1)));
     }
 
+    // Each row runs under a whole lift and a record line naming the path itself, as a forged line would.
+    // {R} is the lift record.
+    [Theory]
+    [Trait("Job", "trap: DYD-2265 blocker 6, the lift query never answers true for an off-limits path, under a whole lift or a line naming it: secrets, dydo/_system/** and the lift record")]
+    [InlineData(".env")]
+    [InlineData("dydo/_system/types.json")]
+    [InlineData("{R}")]
+    public async Task LiftQuery_NeverOpensOffLimits(string path)
+    {
+        await InitRepoAsync();
+        (await LiftAsync("30")).AssertSuccess();
+        var target = path.Replace("{R}", Record);
+        var line = new JsonObject { ["lifted"] = "2026-12-08T16:30:00Z", ["expires"] = "2026-12-08T17:00:00Z", ["path"] = target, ["whole"] = false };
+        File.AppendAllText(Record, line.ToJsonString() + "\n");
+
+        Assert.False(Tiers().Lift.IsLifted(target, Now.AddMinutes(1)));
+        Assert.True(Tiers().Lift.IsLifted("dydo.json", Now.AddMinutes(1)), "the whole lift holds");
+    }
+
     // ---- Fixture ----
 
     private async Task InitRepoAsync()
