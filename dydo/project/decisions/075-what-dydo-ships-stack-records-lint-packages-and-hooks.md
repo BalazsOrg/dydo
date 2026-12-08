@@ -21,10 +21,10 @@ pass it in the same change. On the hook side, **the guard is the only registered
 dispatches every **hook**, and the regex nudges in `dydo.json` retire into hooks. A **nudge** is a
 hook that speaks to the agent. The guard becomes a thin AOT client in front of a warm daemon, so a
 harmless tool call costs milliseconds, not today's 140 to 360 ms. This amends
-[DR 068](./068-gate-set-mutation-over-coverage-changed-files-only.md) G5 for lint and hook adoption
-and [DR 049](./049-skills-are-the-source-retire-the-compiler.md) decision 6's "nudge system (regex
-plus a helpful message)". Decided by Balazs in the
-[DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) grilling session on 2026-12-06 to
+[DR 068](./068-gate-set-mutation-over-coverage-changed-files-only.md) G5 for lint and hook adoption,
+[DR 049](./049-skills-are-the-source-retire-the-compiler.md) decision 6's "nudge system (regex
+plus a helpful message)", and DR 074 §12's approval trailer for the lint config (decision 10).
+Decided by Balazs in the [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) grilling session on 2026-12-06 to
 2026-12-08, Q1 to Q33. Recorded under DYD-1919. **Approved** by Balazs on 2026-12-08.
 
 ---
@@ -167,9 +167,19 @@ call. Every lift is logged and expires on its own. It is the mechanism DYD-1866 
 
 ### 10. The lint config can't be loosened (Q27 = b)
 
-A compiled shipped hook blocks edits that loosen the lint: removing a dydo package line, or
-overriding a dydo rule's severity. A new suppression gets a warn. `dydo check` applies the same
-test. A deliberate change goes through `guard lift`.
+- A compiled shipped hook blocks edits that loosen the lint: removing a dydo package line,
+  overriding a dydo rule's severity, or widening a dydo rule's options or allowlists. A new
+  suppression gets a warn. `dydo check` applies the same test.
+- A deliberate change goes through `guard lift`. This amends DR 074 §12's clause that a change
+  takes Balazs's approval as a DR 073 §5 commit trailer. The DR 073 §5 trailer still governs
+  principle-skill changes.
+
+Q27 chose the mechanism, a hook and a check rather than protecting whole files, and did not narrow
+what DR 074 §12 (DYD-2083 ruling 14) put under guard: "the analyzer and ESLint severity, and the
+rule's options and allowlists". In his DYD-2083 Q12 answer, Balazs asked to "make the thing into
+a restricted file so that to edit it agents need a 'guard lift'". DR 074 substituted the trailer only because
+guard lift had been removed with the identity layer, and decision 9 brings it back. The coordinator
+ruled both points from these three sources on 2026-12-08.
 
 ### 11. The dangerous-command list (Q6 = c)
 
