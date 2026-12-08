@@ -99,7 +99,8 @@ build" and is invisible to IDEs and CI; (c) copying analyzer source into each pr
 ### 4. Adoption includes passing (Q3)
 
 Adopting a lint rule or a hook includes making the project pass it, in the same change. Balazs: "if
-someone imports a new lint rule and leaves the build failing, that's just laughable and stupid."
+someone imports a new lead rule and leaves the build failing, that's just laughable and stupid."
+("Lead rule" is as he wrote it, most likely dictation for "lint rule".)
 This amends DR 068 G5's changed-files-only reasoning for lint and hook adoption; G5 still governs
 the other static gates.
 
@@ -119,8 +120,11 @@ the other static gates.
 - The guard is the single hook registered with each host (Claude Code, Codex), and it dispatches
   every hook. Hooks live in `hooks/`, with a common folder and one per stack. PreToolUse and
   PostToolUse are wired now, and other events when a hook needs them.
+- A hook may name one host (`claude` or `codex`), and the guard skips it on the other. A hook that
+  names no host runs on both.
 - Three layers keep it the only one:
-  - `.claude/settings.json`, `.codex/hooks.json` and `.codex/config.toml` are protected files.
+  - `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json` and
+    `.codex/config.toml` are protected files.
   - `dydo check` fails if any other hook is registered in the project, and lists hooks in the
     home profile.
   - A block nudge on writes to those files points the agent to the `create-dydo-hook` skill.

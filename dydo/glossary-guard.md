@@ -10,9 +10,10 @@ rules that warn them.
 
 ## Hook
 
-Any script the guard runs on a host event, such as a tool call. The guard is the only hook a host
-registers, and it dispatches every other one. Some hooks never speak to the agent; those that do
-are **Nudges**.
+Any code the guard runs on a host event, such as a tool call: a hook compiled into dydo, a project's
+C# plugin, or a program in any other language. Once DR 075's migration lands, the guard is the only
+hook a host registers, and it dispatches every other one. Some hooks never speak to the agent; those
+that do are **Nudges**.
 
 **See also:** [DR 075](./project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
 
