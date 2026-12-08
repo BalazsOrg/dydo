@@ -11,6 +11,8 @@ weighed: ['dydo-efficiency over dydo-verify-own-work, because "one of the big mi
 
 > **Amended 2026-11-18:** [the accepted amendment below](#amendment-2026-11-18---the-runner-and-selected-tests) settles both questions left open under Supersedes and amends. Those passages record the earlier uncertainty.
 
+> **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): G5's changed-files-only reasoning no longer covers adopting a lint rule or a hook; adopting one includes making the whole project pass it in the same change (075 decision 4). G5 still governs the other static gates, and the rest remains in force.
+
 Coverage stops being a gate and becomes a report. HCRAP is dropped. Mutation is the gate on test
 quality. Every static gate checks changed files only, at every stage, the landing included. The
 other statics stay as [DR 048](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md) set
