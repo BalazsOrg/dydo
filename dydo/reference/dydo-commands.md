@@ -65,6 +65,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo guard](./dydo-commands-core.md#dydo-guard)
 
+### dydo guard lift
+
+[dydo guard lift](./dydo-commands-core.md#dydo-guard-lift)
+
 ## Linear Commands
 
 [Linear Commands](./dydo-commands-linear.md#linear-commands)
