@@ -213,6 +213,31 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         Assert.True(Lift().IsLifted("dydo.json", Now.AddMinutes(1)), "the whole lift holds");
     }
 
+    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release. Only the main
+    // checkout's files-off-limits.md names a worktree's dydo.json, from the main checkout's root. The
+    // user lifts the release worktree's dydo.json from the main checkout, or from inside that worktree.
+    [Theory]
+    [Trait("Job", "trap: DYD-2278 (round-6 blocker), a path lift is refused with a non-zero exit when an enclosing checkout's explicit files-off-limits.md rule marks the path under that checkout's dydo/_system, however the user names it; a rule naming another worktree leaves it open")]
+    [InlineData("dydo/_system/.local/worktrees/release/dydo.json", false, 2)]
+    [InlineData("dydo/_system/.local/worktrees/release/dydo.json", true, 2)]
+    [InlineData("dydo/_system/.local/worktrees/other/dydo.json", false, 0)]
+    [InlineData("dydo/_system/.local/worktrees/other/dydo.json", true, 0)]
+    public async Task PathAnEnclosingCheckoutMarksUnderItsSystemFolder_IsRefused(string rule, bool fromWorktree, int exitCode)
+    {
+        await InitRepoAsync();
+        PushedRepository.Git(TestDir, "add", "-A");
+        PushedRepository.Git(TestDir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "seed");
+        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "release");
+        PushedRepository.Git(TestDir, "worktree", "add", "-b", "release", nested);
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Off-Limits\n```\n{rule}\n```\n");
+        Environment.CurrentDirectory = fromWorktree ? nested : TestDir;
+
+        var result = await LiftAsync("30", fromWorktree ? "dydo.json" : "dydo/_system/.local/worktrees/release/dydo.json");
+
+        result.AssertExitCode(exitCode);
+        Assert.Equal(exitCode == 0, File.Exists(Record));
+    }
+
     // ---- Fixture ----
 
     private async Task InitRepoAsync()

@@ -242,6 +242,28 @@ public sealed class GuardLiftTests : IDisposable
         Assert.False(lift.IsLifted(lift.RecordPath, Now));
     }
 
+    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release; only the main
+    // checkout's files-off-limits.md names its dydo.json, from the main checkout's root. Asked as a
+    // hook running in the nested worktree composes the query.
+    [Fact]
+    [Trait("Job", "trap: DYD-2278 (round-6 blocker), the §10 query applies an enclosing checkout's explicit files-off-limits.md rule to a path under that checkout's dydo/_system, skipping only its built-in rule: under a whole lift the file the main checkout marks answers no, its sibling yes, and the record and the worktree's own dydo/_system no")]
+    public void WholeLift_NeverOpensWhatAnEnclosingCheckoutMarksUnderItsSystemFolder()
+    {
+        var (main, nested) = MainAndWorktree(Path.Combine("dydo", "_system", ".local", "worktrees", "release"));
+        Directory.CreateDirectory(Path.Combine(main, "dydo"));
+        File.WriteAllText(Path.Combine(main, "dydo", OffLimitsService.OffLimitsFileName),
+            "## Off-Limits\n```\ndydo/_system/.local/worktrees/release/dydo.json\n```\n");
+        var lift = TiersLift(nested);
+
+        lift.Open(null, 30, Now, main);
+
+        Assert.False(lift.IsLifted(Path.Combine(nested, "dydo.json"), Now));
+        Assert.False(lift.IsLifted("dydo.json", Now));
+        Assert.True(lift.IsLifted(Path.Combine(nested, "other.json"), Now), "the main checkout marks only dydo.json");
+        Assert.False(lift.IsLifted(Path.Combine(nested, "dydo", "_system", "types.json"), Now));
+        Assert.False(lift.IsLifted(lift.RecordPath, Now));
+    }
+
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
 
     // A project's main checkout and a linked worktree beside it, both under the scratch folder.

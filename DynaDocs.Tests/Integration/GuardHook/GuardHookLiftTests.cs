@@ -270,6 +270,28 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
     }
 
+    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release. The main
+    // checkout's built-in dydo/_system rule does not hold the worktree's files, but its explicit
+    // files-off-limits.md rule, named from the main checkout's root, still does. The hook runs in the
+    // worktree under a whole lift.
+    [Theory]
+    [Trait("Job", "trap: DYD-2278 (round-6 blocker), an enclosing checkout's explicit files-off-limits.md rule still judges a path under its dydo/_system: under a whole lift a relative write to a worktree nested at dydo/_system/.local/worktrees/release stays refused when the main checkout marks its dydo.json, and opens when the rule names another worktree")]
+    [InlineData("dydo/_system/.local/worktrees/release/dydo.json", "deny")]
+    [InlineData("dydo/_system/.local/worktrees/other/dydo.json", "allow")]
+    public async Task WholeLift_HonoursAnEnclosingCheckoutsRuleUnderItsSystemFolder(string rule, string decision)
+    {
+        await InitRepoAsync();
+        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "release");
+        Git(TestDir, "worktree", "add", "-b", "release", nested);
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Off-Limits\n```\n{rule}\n```\n");
+        await LiftAsync(null);
+        Environment.CurrentDirectory = nested;
+
+        Assert.Equal(decision, Decision(await GuardWithStdinAsync(Bash("echo x > dydo.json"))));
+        Assert.Equal(decision, Decision(await GuardWithStdinAsync(FileTool("Write", "dydo.json"))));
+        Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
+    }
+
     // Two projects whose names differ only by case are two folders on Linux and one on Windows and
     // macOS. The hook runs in App, which lifts; both copy the case's dydo.json. Each write is Codex's,
     // relative, run in one project.

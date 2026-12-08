@@ -103,7 +103,8 @@ public sealed class GuardLift
     /// off-limits to the project asking or under that checkout's files-off-limits.md, or, named from
     /// the root of a checkout enclosing that one, it is under the enclosing checkout's
     /// files-off-limits.md. A worktree nested in the main checkout's dydo/_system/.local/worktrees is
-    /// a checkout of its own, so the outer dydo/_system does not hold its files. A path outside git is
+    /// a checkout of its own, so the outer dydo/_system does not hold its files; the outer
+    /// files-off-limits.md rules still judge them, named from the outer root. A path outside git is
     /// judged by the project asking.
     /// </summary>
     public bool IsOffLimits(string path)
@@ -115,28 +116,28 @@ public sealed class GuardLift
             return _offLimits(full);
 
         var named = NamedFrom(checkout.Root, full);
-        if (IsAtOrUnder(named, "dydo/_system") || _offLimits(named) || RuledOffLimits(checkout.Root, named))
-            return true;
-
-        foreach (var outer in EnclosingRoots(checkout.Root))
-        {
-            var outerNamed = NamedFrom(outer, full);
-            if (!IsAtOrUnder(outerNamed, "dydo/_system") && RuledOffLimits(outer, outerNamed))
-                return true;
-        }
-
-        return false;
+        return IsAtOrUnder(named, "dydo/_system") || _offLimits(named)
+            || EnclosingRoots(checkout.Root).Prepend(checkout.Root).Any(root => RuledOffLimits(root, NamedFrom(root, full)));
     }
 
     private static string NamedFrom(string root, string full) => Path.GetRelativePath(root, full).Replace('\\', '/');
 
-    // Whether the files-off-limits.md of the checkout at root rules out named, a path from that root.
+    // Whether the files-off-limits.md of the checkout at root rules out named, a path from that root,
+    // by its own rules and whitelist alone. The built-in dydo/_system rule holds only the checkout's
+    // own files, so a worktree nested in its dydo/_system/.local/worktrees meets only these rules.
     private bool RuledOffLimits(string root, string named)
     {
         var tiers = new OffLimitsService(_config);
         tiers.LoadPatterns(root);
-        return tiers.IsPathOffLimits(named) != null;
+        var path = PathUtils.NormalizeForPattern(named);
+        return !tiers.WhitelistPatterns.Any(pattern => Matches(path, pattern)) && tiers.Patterns.Any(pattern => Matches(path, pattern));
     }
+
+    // A files-off-limits.md rule matches as the off-limits tier matches it: the whole path, or the
+    // file name alone when the rule names no folder.
+    private static bool Matches(string path, string pattern) =>
+        GlobMatcher.CompileGlob(pattern).IsMatch(path)
+        || (!pattern.Contains('/') && !pattern.Contains("**") && GlobMatcher.CompileGlob(pattern).IsMatch(Path.GetFileName(path)));
 
     // The roots of the checkouts enclosing the one at root, nearest first.
     private static IEnumerable<string> EnclosingRoots(string root)
