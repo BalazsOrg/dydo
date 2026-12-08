@@ -198,6 +198,14 @@ file a shell command creates.
 A plain `gh pr create`, `gh pr new` or `gh pr ready` is blocked while the tree fails the tree checks
 of [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready).
 
+The merge-route hard blocks apply to every caller, top-level or sub-agent. They refuse raw
+`gh pr merge` into any base, `gh api` REST and GraphQL merge calls, and `git push` updates to
+`master`, `main` or the branch the local `origin/HEAD` names. They also refuse default-branch
+changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repository with a
+`default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for reviewed
+feature-branch integration; the default branch remains the user's. These text checks stop
+accidents, not rogue agents.
+
 ### dydo guard lift
 
 Open protected files for writing for a limited time
@@ -211,31 +219,30 @@ dydo guard lift 15             # open the whole protected tier for 15 minutes
 ```
 
 `<minutes>` is a positive whole number; anything else exits non-zero. The optional path is relative
-to the project root or absolute. With a path, the lift opens that one path; without one, the whole
-protected tier. A path may lie outside the tier, such as a lint config: the lift then opens it for
-any hook that asks, such as DR 075 §10's lint-config check. While the lift holds, every write route
-the protected tier blocks for that path goes through: Edit, Write, NotebookEdit, Codex `apply_patch`,
-and shell writes, deletes, moves, copies and permission changes.
+to the project root or absolute. With a path, the lift opens that one file, as the filesystem tells
+files apart: on Linux `dydo.json` does not open `DYDO.JSON`. Without one, it opens the whole
+protected tier of the repository. A path may lie outside the tier, such as a lint config: the lift
+then opens it for any hook that asks, such as DR 075 §10's lint-config check. While the lift holds,
+every write route the protected tier blocks for that path goes through: Edit, Write, NotebookEdit,
+Codex `apply_patch`, and shell writes, deletes, moves, copies and permission changes. A shell
+call's relative path is read from the directory it runs in, Codex's `workdir` included, and the
+lift that answers for a file is the one of the repository holding it.
 
-A lift never opens off-limits. Naming an off-limits path exits `2`, and a whole lift leaves
-off-limits closed. It relaxes no other guard layer: dangerous commands, git safety, merge routes,
-nudges and host memory still bind. It expires on its own; nothing closes it.
+A lift never opens off-limits. Naming an off-limits path exits `2`, a whole lift leaves off-limits
+closed, and the lift query answers no for an off-limits path. It relaxes no other guard layer:
+dangerous commands, git safety, merge routes, nudges and host memory still bind. It holds from the
+moment the user runs it and expires on its own; nothing closes it.
 
 Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, with its path or
-`"whole": true`, the lift time and expiry in UTC, and the working directory. The record sits in the
-git common dir, so one lift covers the main checkout and every worktree of the repository. Outside
-git it sits in `dydo/_system/.local/guard-lift/`. The folder that holds the record is off-limits to
-every agent by any route, a shell command that names it is refused, and so is a shell change to the
-git common dir itself. The command prints the paths it opened, the expiry in local time and UTC, and
-whether the lift covers every worktree.
-
-The merge-route hard blocks apply to every caller, top-level or sub-agent. They refuse raw
-`gh pr merge` into any base, `gh api` REST and GraphQL merge calls, and `git push` updates to
-`master`, `main` or the branch the local `origin/HEAD` names. They also refuse default-branch
-changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repository with a
-`default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for reviewed
-feature-branch integration; the default branch remains the user's. These text checks stop
-accidents, not rogue agents.
+`"whole": true`, the lift time and expiry in UTC, and the working directory. The path is named from
+the root of the checkout that holds it, so one line names the same file in every worktree; a path
+outside the repository is named absolutely. The record sits in the git common dir, so one lift
+covers the main checkout and every worktree of the repository. Outside git it sits in
+`dydo/_system/.local/guard-lift/`. The folder that holds any repository's record is off-limits to
+every agent by any route. A shell command is refused when one of its words names that folder, read
+from the directory it runs in, and moved by git's `-C`; git's message, search, identity and format
+values are text, not paths. A shell change to a git dir itself is refused too. The command prints
+the paths it opened, the expiry in local time and UTC, and whether the lift covers every worktree.
 
 ---
 
