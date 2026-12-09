@@ -361,28 +361,64 @@ class CoverageWorkflowTests(unittest.TestCase):
         report never decides the job"""
         steps = self.steps()
         legs = [step for step in steps if 'coverage_leg.py --stack' in step]
-        self.assertEqual(['python', 'statechart', 'dotnet'],
+        self.assertEqual(['python', 'statechart', 'dotnet', 'viewer'],
                          [step.split('coverage_leg.py --stack ')[1].split()[0] for step in legs])
-        self.assertFalse([step for step in steps if 'gap_check.py report coverage' in step or 'gap_check.py gate coverage' in step])
+        self.assertFalse([step for step in steps if 'gap_check.py report coverage' in step
+                          or 'gap_check.py gate coverage' in step or 'run coverage' in step])
         prints = [step for step in steps if 'report.py' in step]
-        self.assertEqual(3, len(prints))
+        self.assertEqual(4, len(prints))
         for step in legs:
             self.assertNotIn('continue-on-error', step)
         for step in prints:
             self.assertIn('continue-on-error: true', step)
 
-    def test_the_leg_exit_keeps_only_failed_tests_and_interruption(self):
-        """Job: contract: DR 068 G1, DYD-2355, a leg exits 0 when it produced no report, and keeps 1 for
-        failed tests and 130 for an interruption"""
+    def test_the_viewer_leg_never_fails_on_a_missing_coverage_artifact(self):
+        """Job: contract: DR 068 G1, DYD-2355, the viewer leg uploads its evidence without requiring a
+        coverage directory, so a passing suite that wrote none does not turn the job red"""
+        uploads = [step for step in self.steps() if 'name: viewer-coverage' in step]
+        self.assertEqual(1, len(uploads))
+        self.assertIn('if-no-files-found: warn', uploads[0])
+        self.assertNotIn('path: viewer/coverage', uploads[0])
+
+    def leg(self, facade, summary, before=None):
+        """coverage_leg.main's exit when the facade exits `facade` after writing `summary` (None: nothing)."""
         import coverage_leg
-        self.assertEqual([0, 1, 0, 130], [coverage_leg.leg_exit(code) for code in (0, 1, 2, 130)])
-        for facade, job in ((2, 0), (1, 1), (130, 130)):
-            with (self.subTest(facade=facade),
-                  mock.patch.object(coverage_leg.subprocess, 'run',
-                                    return_value=subprocess.CompletedProcess([], facade)) as launched,
+        _, declaration = coverage_leg._summary('python')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'python-coverage.json'
+            if before is not None:
+                path.write_text(json.dumps(before), encoding='utf-8')
+
+            def run(argv, check):
+                self.assertEqual(['report', 'coverage', '--stack', 'python'], argv[2:])
+                if summary is not None:
+                    path.write_text(json.dumps(summary), encoding='utf-8')
+                return subprocess.CompletedProcess(argv, facade)
+
+            with (mock.patch.object(coverage_leg, '_summary', return_value=(path, declaration)),
+                  mock.patch.object(coverage_leg.subprocess, 'run', side_effect=run),
                   contextlib.redirect_stdout(io.StringIO())):
-                self.assertEqual(job, coverage_leg.main(['--stack', 'python']))
-            self.assertEqual(['report', 'coverage', '--stack', 'python'], launched.call_args.args[0][2:])
+                return coverage_leg.main(['--stack', 'python'])
+
+    def test_a_leg_without_a_report_is_green_only_beside_a_recorded_passing_suite(self):
+        """Job: contract: DR 068 G1, DYD-2355, exit 2 turns green only when the summary this run wrote
+        records a passing suite; a missing, stale, failing or silent summary keeps it red, and failed
+        tests and interruption always stay red"""
+        def summary(child_exit, findings=()):
+            return {'exitCode': 2, 'gaps': [{'message': 'measurement crashed'}],
+                    'collectors': {'python-coverage': {'facts': {'child_exit': child_exit}, 'findings': list(findings)}}}
+        passing, failing = summary(0), summary(1, [{'gate': 'functional', 'child_exit': 1}])
+        cases = {'passing suite, no report': (2, passing, None, 0),
+                 'no summary written': (2, None, None, 2),
+                 'stale passing summary': (2, None, passing, 2),
+                 'failed suite': (2, failing, None, 2),
+                 'summary silent about the suite': (2, {'exitCode': 2, 'collectors': {}}, None, 2),
+                 'failed tests': (1, failing, None, 1),
+                 'interrupted': (130, None, None, 130),
+                 'passed': (0, passing, None, 0)}
+        for name, (facade, written, before, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(expected, self.leg(facade, written, before))
 
     def test_printing_a_report_that_measured_nothing_does_not_crash(self):
         """Job: contract: DR 068 G1, DYD-2355, the print step renders a leg's exit-2 summary"""
@@ -391,6 +427,143 @@ class CoverageWorkflowTests(unittest.TestCase):
                    'collectors': {'tools': {'interpreters': {}}, 'commands': []}, 'findings': [],
                    'gaps': [{'message': 'campaign incomplete'}], 'notes': []}
         self.assertIn('gap: <collector>: campaign incomplete', render(summary))
+
+
+_STATECHART_SELECTION = {'schema': 1, 'neutral': 'linux', 'native': {},
+                         'windows_tests': {'reason': 'r', 'tests': ['test/a.test.ts'], 'names': ['a', 'b']}}
+
+
+def _statechart_campaign(run, platform):
+    return {'runner': 'node --test', 'stack': 'statechart', 'base': ROOT, 'lcov': run.raw / 'lcov.info',
+            'failing': [], 'platform': platform, 'selection': _STATECHART_SELECTION,
+            'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
+
+
+class SuiteVerdictFirstTests(unittest.TestCase):
+    """A failed, skipped or unrun selected test is the verdict, exit 1, whatever the measurement did."""
+
+    def test_a_failed_python_suite_wins_over_a_measurement_failure(self):
+        """Job: contract: DR 068 G1, DYD-2355, a Python suite that failed while its measurement also
+        failed exits 1 with the functional finding, never 2"""
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            root = Path(folder).resolve() / 'repo'
+            root.mkdir()
+            (root / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
+            run.write_inventory([{'path': 'a.py', 'language': 'python', 'role': 'target'}])
+            with (mock.patch('python_platform.load_selection', return_value={}),
+                  mock.patch('python_coverage._run_reported', return_value=(1, ['measurement startup failed']))):
+                report = gate_adapter.collect_python_coverage(root, run.raw, run.inventory)
+            exit_code, payload = run.publish('python', report)
+        self.assertEqual(1, exit_code)
+        self.assertEqual([('functional', 1)], [(item['gate'], item['child_exit']) for item in payload['findings']])
+
+    def test_a_skipped_selected_windows_dotnet_test_fails_the_row(self):
+        """Job: contract: DR 068 G1, DR 068 amendment 2026-11-18, DYD-2355, a selected Windows .NET
+        test that was skipped fails the row with exit 1"""
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([])
+
+            def campaign(_argv, _cwd):
+                (run.raw / 'raw').mkdir(parents=True)
+                (run.raw / 'raw' / 'altcover-runner.stdout').write_text(
+                    'Passed! - Failed: 0, Passed: 1, Skipped: 1, Total: 2\n', encoding='utf-8')
+                return 0
+
+            with (mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=campaign),
+                  mock.patch('dotnet_platform.native_platform', return_value='windows'),
+                  mock.patch('dotnet_platform.load_selection', return_value={}),
+                  mock.patch('dotnet_platform.discover_windows_tests', return_value={})):
+                report = gate_adapter.collect_dotnet_coverage(ROOT, run.raw, run.inventory)
+            exit_code, payload = run.publish('dotnet', report)
+        self.assertEqual(1, exit_code)
+        self.assertEqual(['functional'], [item['gate'] for item in payload['findings']])
+        self.assertIn('skipped 1', payload['findings'][0]['failingTestsSummary'])
+
+    def test_a_skipped_selected_windows_statechart_test_fails_the_row(self):
+        """Job: contract: DR 068 G1, DR 068 amendment 2026-11-18, DYD-2355, a selected Windows
+        statechart test that was skipped fails the row with exit 1"""
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([])
+            run.raw.mkdir()
+            (run.raw / 'suite.tap').write_text('ok 1 - a\nok 2 - b # SKIP\n', encoding='utf-8')
+            with (mock.patch.object(gate_adapter, '_walked_targets', return_value=({}, [], [])),
+                  mock.patch('statechart_platform.measured_modules', return_value=[])):
+                report = gate_adapter._typescript_coverage(ROOT, run.raw, run.inventory,
+                                                           _statechart_campaign(run, 'windows'))
+            exit_code, payload = run.publish('statechart', report)
+        self.assertEqual(1, exit_code)
+        self.assertEqual([['b']], [item['failingTests'] for item in payload['findings']])
+
+    def test_a_complete_dotnet_campaign_with_failed_tests_and_unconfirmed_cleanup_exits_1(self):
+        """Job: contract: DR 068 G1, DYD-2355, a campaign that completed with failed tests keeps that
+        verdict when its runner exits 2 for unconfirmed cleanup"""
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([])
+
+            def campaign(_argv, _cwd):
+                run.raw.mkdir()
+                (run.raw / 'identities.json').write_text(json.dumps({'campaign': {
+                    'complete': True, 'cleanup_confirmed': True, 'subject_status': 1}}), encoding='utf-8')
+                return 2
+
+            with (mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=campaign),
+                  mock.patch('dotnet_platform.native_platform', return_value='linux'),
+                  mock.patch('dotnet_platform.load_selection', return_value={})):
+                report = gate_adapter.collect_dotnet_coverage(ROOT, run.raw, run.inventory)
+            exit_code, payload = run.publish('dotnet', report)
+        self.assertEqual(1, exit_code)
+        self.assertEqual([('functional', 1)], [(item['gate'], item['child_exit']) for item in payload['findings']])
+
+    def test_the_derived_test_row_fails_on_a_recorded_failure_despite_exit_0(self):
+        """Job: contract: DR 068 G1, DYD-2355, under --force-run a coverage row recording a failed
+        selected test fails the derived test row even though its run exited 0"""
+        stack = {'name': 'dotnet', 'cwd': '.', 'capabilities': {'coverage': {'suiteVerdict': {
+            'exit': ['collectors', 'c', 'facts', 'child_exit'],
+            'failure': ['collectors', 'c', 'findings', {'gate': 'functional'}]}}}}
+        summary = {'collectors': {'c': {'facts': {'child_exit': 0}, 'findings': [
+            {'gate': 'functional', 'child_exit': 0, 'failingTests': ['b'], 'failingTestsSummary': '1 skipped'}]}}}
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / 's.json').write_text(json.dumps(summary), encoding='utf-8')
+                row = {'state': 'failed', 'artifacts': [{'path': 's.json', 'required': True}]}
+                verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
+                self.assertEqual('failed', verdict['state'])
+
+    def test_a_statechart_module_the_platform_scope_drops_is_still_noted(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2366, a statechart module with a callable and no
+        measured line is noted before the platform scope drops it"""
+        import gate_adapter
+        callable_row = {'kind': 'callable', 'line': 1, 'end_line': 2, 'cc': 1, 'cognitive': 1, 'parameters': 0,
+                        'constructor': False}
+        measured = [{'path': 's/a.ts', 'language': 'typescript', 'executable': True, 'lines': {'1': 1}, 'branches': {},
+                     'methods': [{**callable_row, 'id': 'a::f', 'body_lines': {'1': 1}, 'covered': 1, 'total': 1}]},
+                    {'path': 's/b.ts', 'language': 'typescript', 'executable': False, 'lines': {}, 'branches': {},
+                     'methods': [{**callable_row, 'id': 'b::g', 'body_lines': {}, 'covered': 0, 'total': 0}]}]
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            root = Path(folder).resolve() / 'repo'
+            (root / 's').mkdir(parents=True)
+            for module in measured:
+                (root / module['path']).write_text('export function f() {}\n', encoding='utf-8')
+            run.write_inventory([])
+            run.raw.mkdir()
+            with (mock.patch.object(gate_adapter, '_walked_targets', return_value=({}, [], [])),
+                  mock.patch('statechart_platform.measured_modules', return_value=measured)):
+                report = gate_adapter._typescript_coverage(root, run.raw, run.inventory,
+                                                           _statechart_campaign(run, 'linux'))
+            exit_code, payload = run.publish('statechart', report)
+        self.assertEqual(0, exit_code)
+        self.assertEqual(['s/a.ts'], [module['path'] for module in payload['collectors']['typescript-coverage']['facts']['modules']])
+        self.assertEqual([('s/b.ts', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
 
 
 def _platform_report(commit, findings=(), notes=()):

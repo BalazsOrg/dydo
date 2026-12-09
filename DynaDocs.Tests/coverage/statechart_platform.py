@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 from coverage_union import combine, run
+from gate_policy import SelectedTestsFailed
 from python_platform import _owners, _scoped, check_portion
 from typescript_join import join_istanbul, merge_istanbul
 
@@ -92,10 +93,14 @@ def test_arguments(arguments, selection, platform):
 
 
 def selected_tests(report, selection):
-    """Every declared Windows case must run exactly once and pass, without a skip."""
+    """Every declared Windows case must run exactly once and pass, without a skip. A declared case
+    that failed, was skipped or did not run is the suite's verdict; anything else ran is a defect."""
     text = Path(report).read_text(encoding='utf-8')
     names = re.findall(r'^ok \d+ - (.+)$', text, re.M)
     expected = selection['windows_tests']['names']
+    missing = sorted(set(expected) - set(names))
+    if missing:
+        raise SelectedTestsFailed('Selected Windows tests did not run and pass: ' + ', '.join(missing), missing)
     if sorted(names) != sorted(expected):
         raise ValueError('Selected Windows tests did not all run and pass exactly once')
     return {'names': names, 'total': len(names)}

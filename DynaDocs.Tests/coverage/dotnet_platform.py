@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from coverage_union import combine, run
+from gate_policy import SelectedTestsFailed
 
 SELECTION = Path('DynaDocs.Tests/coverage/dotnet-platforms.json')
 # The selected run's per-test results, written beside the campaign's other evidence.
@@ -106,7 +107,8 @@ def selected_test_counts(stdout):
         raise ValueError('Missing or ambiguous selected test summary')
     failed, passed, skipped, total = rows[0]
     if not total or failed or skipped:
-        raise ValueError(f'Selected Windows tests must all run and pass: {rows[0]}')
+        raise SelectedTestsFailed(f'Selected Windows tests must all run and pass: failed {failed}, '
+                                  f'passed {passed}, skipped {skipped}, total {total}')
     return {'passed': passed, 'total': total}
 
 
@@ -137,7 +139,8 @@ def _results(results):
 
 def _passed(result):
     if result.get('outcome') != 'Passed':
-        raise ValueError(f"Windows test did not pass: {result.get('testName')} is {result.get('outcome')}")
+        raise SelectedTestsFailed(f"Windows test did not pass: {result.get('testName')} is {result.get('outcome')}",
+                                  [result.get('testName')])
 
 
 def _ran(results, declared):
@@ -161,7 +164,7 @@ def declared_passed(results, declared):
             ran.append(name)
     missing = [name for name in declared if name not in ran]
     if missing:
-        raise ValueError('Declared Windows tests did not run: ' + ', '.join(missing))
+        raise SelectedTestsFailed('Declared Windows tests did not run: ' + ', '.join(missing), missing)
     return ran
 
 
@@ -176,7 +179,7 @@ def selected_tests(evidence, selection):
         raise ValueError(f'Missing or unreadable Windows test results: {WINDOWS_RESULTS}') from error
     missing = [name for name in declared if name not in ran]
     if missing:
-        raise ValueError('Declared Windows tests did not run: ' + ', '.join(missing))
+        raise SelectedTestsFailed('Declared Windows tests did not run: ' + ', '.join(missing), missing)
     if len(ran) != counts['total']:
         raise ValueError(f"Windows test results hold {len(ran)} cases but the summary {counts['total']}")
     return {**counts, 'names': sorted(set(ran))}

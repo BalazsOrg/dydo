@@ -437,7 +437,7 @@ def _run_reported(argv, root, env, config, config_path):
             wake.sendall(b"\0")
             reader.join(2 * _SETTLE_SECONDS)
     if not served.is_set():
-        raise ValueError("Python measurement reports stopped being read before the campaign settled")
+        failures.append("Python measurement reports stopped being read before the campaign settled")
     return returncode, failures
 
 
@@ -472,6 +472,9 @@ def collect(root, output, source_paths, command):
     env["PYTHONPATH"] = os.pathsep.join([str(startup), str(tools), env.get("PYTHONPATH", "")])
     argv = [sys.executable if item == "{python}" else item for item in command]
     returncode, failures = _run_reported(argv, root, env, config, config_path)
+    if returncode != 0:
+        # The suite's own failure is the verdict; no measurement step may replace it (DYD-2355).
+        return returncode
     if failures:
         raise ValueError("; ".join(failures))
     data = coverage.Coverage(data_file=str(output / ".coverage"), branch=True,

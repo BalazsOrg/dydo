@@ -6,6 +6,15 @@ measurement raises, because it is no report at all; a module or callable the too
 point in, or left out of its output (a join's `unmeasured` reason), is a note. The cognitive and
 parameter limits are the static row's (gate_collect)."""
 
+class SelectedTestsFailed(ValueError):
+    """A selected test failed, was skipped or did not run: the suite's verdict, never a measurement
+    defect. All selected tests pass (DR 068, amendment 2026-11-18), so the coverage row exits 1."""
+
+    def __init__(self, message, tests=()):
+        super().__init__(message)
+        self.tests = list(tests)
+
+
 def _nonnegative_integer(value):
     if type(value) is not int or value < 0:
         raise ValueError(f"Expected nonnegative integer, received {value!r}")

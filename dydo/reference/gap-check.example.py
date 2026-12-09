@@ -552,10 +552,11 @@ def suite_verdict(root, stack, coverage_row):
     value = walk(report, exit_path)
     if type(value) is not int:
         return result(stack, "test", "invalid", reason=unreadable)
-    if value == 0:
+    # A recorded failure wins over the exit: a selected test that was skipped or did not run fails a run that exited 0.
+    finding = failure_finding(report, declaration["failure"])
+    if value == 0 and finding is None:
         return result(stack, "test", "passed", childExit=0,
                       reason=f"test verdict derived from the coverage row: suite exit 0 at {artifact}")
-    finding = failure_finding(report, declaration["failure"])
     if finding is not None:
         return result(stack, "test", "failed", childExit=value,
                       reason=f"test verdict derived from the coverage row: suite exit {value} "
