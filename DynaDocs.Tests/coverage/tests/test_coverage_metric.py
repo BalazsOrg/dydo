@@ -566,6 +566,118 @@ class SuiteVerdictFirstTests(unittest.TestCase):
         self.assertEqual([('s/b.ts', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
 
 
+def _argument(argv, flag):
+    return Path(argv[argv.index(flag) + 1])
+
+
+class MeasurementAfterPassingSuiteTests(unittest.TestCase):
+    """A measurement that raises after a passing suite exits 2 with the passing verdict in its summary."""
+
+    def crash_after_passing_suite(self, stack, folder):
+        """Each collector's suite passes, then one of its measurement steps raises."""
+        import gate_adapter
+        run = _Run(folder)
+        target = {'path': 'DynaDocs.Tests/coverage/report.py', 'language': 'python', 'role': 'target'}
+        run.inventory.write_text(json.dumps({'schema': 1, 'sources': [target], 'projects': [],
+                                             'candidate': {'sourceFingerprint': 'f'}}), encoding='utf-8')
+        crash = ValueError('measurement crashed')
+        patches = {
+            'python': [mock.patch('python_platform.load_selection', return_value={}),
+                       mock.patch('python_coverage._run_reported', return_value=(0, [])),
+                       mock.patch('coverage.Coverage'),
+                       mock.patch('python_coverage.combine_counters', side_effect=crash)],
+            'node': [mock.patch('inventory.git_file_state', return_value=([], [])),
+                     mock.patch('gate_collect.repository_inputs', return_value={'facts': {}, 'errors': []}),
+                     mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.c8_passed)],
+            'dotnet': [mock.patch('dotnet_platform.native_platform', return_value='linux'),
+                       mock.patch('dotnet_platform.load_selection', return_value={}),
+                       mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.runner_passed)],
+            'viewer': [mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.vitest_passed),
+                       mock.patch.object(gate_adapter, '_walked_targets', side_effect=crash)],
+            'statechart': [mock.patch('statechart_platform.native_platform', return_value='linux'),
+                           mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION),
+                           mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.tap_passed),
+                           mock.patch.object(gate_adapter, '_walked_targets', side_effect=crash)]}[stack]
+        with contextlib.ExitStack() as stack_patches:
+            for patch in patches:
+                stack_patches.enter_context(patch)
+            report = gate_adapter.collected_coverage(ROOT, run.run, stack, run.inventory)
+        return run.publish(stack, report)
+
+    @staticmethod
+    def c8_passed(argv, _cwd):
+        raw = _argument(argv, '--output')
+        raw.mkdir()
+        (raw / 'suite.json').write_text('{"status": 0}', encoding='utf-8')
+        return 0  # joined.json is missing, so reading it raises after the passing suite
+
+    @staticmethod
+    def runner_passed(argv, _cwd):
+        evidence = _argument(argv, '--assurance-output') / 'raw'
+        evidence.mkdir(parents=True)
+        (evidence / 'commands.json').write_text('[{"name": "altcover-runner", "exit": 0}]', encoding='utf-8')
+        return 2  # the campaign's join raised after its runner passed; the row has no streams to hash
+
+    @staticmethod
+    def vitest_passed(argv, _cwd):
+        report = Path(next(item for item in argv if item.startswith('--outputFile.json=')).split('=', 1)[1])
+        report.write_text(json.dumps({'numFailedTests': 0, 'numFailedTestSuites': 0, 'numTotalTests': 1,
+                                      'testResults': []}), encoding='utf-8')
+        return 0
+
+    @staticmethod
+    def tap_passed(argv, _cwd):
+        report = Path(next(item for item in argv if item.startswith('--test-reporter-destination=')
+                           and item.endswith('suite.tap')).split('=', 1)[1])
+        report.write_text('# tests 1\n# fail 0\n# cancelled 0\n# skipped 0\n', encoding='utf-8')
+        return 0
+
+    def test_a_measurement_crash_after_a_passing_suite_keeps_the_verdict_for_the_leg(self):
+        """Job: contract: DR 068 G1, DYD-2355, for every stack a measurement that raises after the suite
+        passed exits 2 with the error and a summary whose suite verdict coverage_leg.py turns green"""
+        import coverage_leg
+        for stack in ('python', 'node', 'dotnet', 'viewer', 'statechart'):
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as folder:
+                exit_code, payload = self.crash_after_passing_suite(stack, folder)
+                summary = (Path(folder) / 'results' / 'adapters' / f'{stack}-coverage.json').read_bytes()
+                self.assertEqual(2, exit_code)
+                self.assertEqual([], payload['findings'])
+                self.assertTrue(payload['gaps'])
+                self.assertTrue(coverage_leg.suite_passed(summary, coverage_leg._summary(stack)[1]), payload)
+
+    def test_a_crash_before_any_suite_verdict_keeps_the_leg_red(self):
+        """Job: contract: DR 068 G1, DYD-2355, a run that raised before its suite verdict was established
+        gives a summary the leg keeps red"""
+        import coverage_leg
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([])
+            with (mock.patch('python_platform.load_selection', return_value={}),
+                  mock.patch('python_coverage._run_reported', side_effect=OSError('suite never started'))):
+                report = gate_adapter.collected_coverage(ROOT, run.run, 'python', run.inventory)
+            exit_code, _ = run.publish('python', report)
+            summary = (run.output / 'adapters' / 'python-coverage.json').read_bytes()
+        self.assertEqual(2, exit_code)
+        self.assertFalse(coverage_leg.suite_passed(summary, coverage_leg._summary('python')[1]))
+
+    def test_the_c8_campaign_records_its_suite_before_a_join_that_throws(self):
+        """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed records that verdict
+        before its join, so a join that throws cannot hide it"""
+        with tempfile.TemporaryDirectory() as folder:
+            root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
+            (root / 'lib').mkdir(parents=True)
+            (root / 'lib' / 'a.js').write_text('module.exports = 1;\n', encoding='utf-8')
+            (root / 'suite.js').write_text('process.exitCode = 0;\n', encoding='utf-8')
+            campaign = subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
+                                       '--output', str(output), '--targets-json', json.dumps(['lib/a.js', 'lib/a.js']),
+                                       '--command-json', json.dumps(['{node}', 'suite.js'])],
+                                      capture_output=True, text=True)
+            self.assertEqual(2, campaign.returncode, campaign.stderr)
+            self.assertIn('outside the target inventory', campaign.stderr)
+            self.assertEqual({'status': 0}, json.loads((output / 'suite.json').read_text(encoding='utf-8')))
+
+
 def _platform_report(commit, findings=(), notes=()):
     """A platform report whose measurement the union cannot use: no platform receipt."""
     return {'schema': 1, 'stack': 'python', 'gate': 'coverage', 'candidate': {'commit': commit, 'dirty': False},

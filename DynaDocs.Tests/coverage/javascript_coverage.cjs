@@ -181,7 +181,11 @@ function campaign(root, output, targets, command) {
   argv.push('--', ...command.map(item => item === '{node}' ? process.execPath : item));
   const result = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
-  if (result.status !== 0) return Number.isInteger(result.status) ? result.status : 130;
+  const status = Number.isInteger(result.status) ? result.status : 130;
+  // The suite's verdict is recorded before the join, so a join that throws cannot hide it (DYD-2355).
+  fs.mkdirSync(output, { recursive: true });
+  fs.writeFileSync(path.join(output, 'suite.json'), JSON.stringify({ status }) + '\n');
+  if (status !== 0) return status;
   fs.writeFileSync(path.join(output, 'joined.json'), JSON.stringify(join(root, output, targets, metrics), null, 2) + '\n');
   return 0;
 }
