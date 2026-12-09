@@ -19,6 +19,7 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 **Reading** (the three Read columns)
 
 - Local: read each changed file, and each function in it, on its own, for what is plainly wrong: a bug, waste, and at every level a security hole.
+- Against the principles: judge the code against `/tech-principles` and name the leaf each finding rests on. Look for code smells.
 - Against the spec: read the change beside the spec and the code around it, for anything built on an assumption the spec does not make.
 - The whole: read the folders and the structure together, for what no single file shows.
 - Read the tests as part of the change, by "In review" in `/tdd`. A coverage report, when one was asked for, is information, never a finding, and no gate reads it.

@@ -1,16 +1,16 @@
 # Skills
 
-The 41 canonical dydo skills, sorted by kind:
+The 42 canonical dydo skills, sorted by kind:
 
 - [`roles/`](roles/README.md) - 3 skills. The skills that carry an identity: `roles/officers/`
   hold something and never switch (coordinator, ticket-captain, chief-of-staff). Every agent
   dispatched onto a ticket is its ticket-captain.
-- [`engineering/`](engineering/README.md) - 17 skills. The craft: diagnosing, shaping, designing
+- [`engineering/`](engineering/README.md) - 18 skills. The craft: diagnosing, shaping, designing
   and testing code.
 - [`productivity/`](productivity/README.md) - 21 skills. Thinking, writing, and moving work along
   with the user.
 
-3 + 17 + 21 = 41, the full canonical set. A project copies 40 of them: `dydo-principles` is
+3 + 18 + 21 = 42, the full canonical set. A project copies 41 of them: `dydo-principles` is
 dydo's own law, and never a project's skill.
 
 `setup-skills.mjs` walks the tree by rule, not by depth: a folder holding `SKILL.md` is a skill, and

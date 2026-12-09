@@ -21,7 +21,7 @@ Every draft here is **blessed for now, not for 4.0.0 as it is**. Balazs, verbati
 | `ticket-captain/resources/wait.md` | `wait.md` | a captain whose parts are out | takes filler up to two, from the open shoulds under its own ticket only |
 | `ticket-captain/resources/ask.md` | `ask.md` | a captain with a call it may not decide | |
 | `ticket-captain/SKILL.md` | `SKILL.md` | every captain | Finish's last line goes to the officer's thread |
-| `engineering/implement/` (core, Feature, Bug, Conflict) | `implement.md` (craft half) | any agent building a change, native helpers included | the Code section is a placeholder for the coding-standards follow-up |
+| `engineering/implement/` (core, Feature, Bug, Conflict) | `implement.md` (craft half) | any agent building a change, native helpers included | the Code section points at `/tech-principles`, live since DYD-1684 |
 | `engineering/review/SKILL.md` | `review-findings.md` (craft half) | any agent reviewing | its lens resources (Read, Break, Drive, Model) are not drafted: today's Findings text, refined later |
 | `engineering/research/SKILL.md` | `research.md` (craft half) | any agent researching | |
 

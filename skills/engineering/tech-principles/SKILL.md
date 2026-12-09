@@ -1,7 +1,6 @@
 ---
 name: tech-principles
 description: The engineering principles every change is built and reviewed against.
-disable-model-invocation: true
 ---
 
 # Tech principles
