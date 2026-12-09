@@ -24,8 +24,8 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 
 **Your lens**
 
-- Reading the code: [Read](resources/read.md). Judge it against `/tech-principles` and name the leaf each finding rests on.
-- Trying to break it: [Break](resources/break.md).
+- Reading the code: [Read](resources/read.md). Judge it against `/tech-principles` and name the leaf each finding rests on. Look for code smells and security vulnerabilities.
+- Trying to break it: [Break](resources/break.md). Look for security vulnerabilities too.
 - Using it as its user would: [Drive](resources/drive.md).
 - Checking its states against a model: [Model](resources/model.md).
 
