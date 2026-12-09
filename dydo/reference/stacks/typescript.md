@@ -81,12 +81,20 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ## Rules
 
-Each entry says what its rule fails. A rule fails nothing on the lines where a directive has turned
-it off. These third-party rules approximate
+Each entry says what its rule fails, and where it fails a comment DR 074 allows. A rule fails
+nothing on the lines where a directive has turned it off. These third-party rules approximate
 [dydo DR 074](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/074-code-carries-no-prose.md)
-only in part. Everything they do not fail belongs to dydo's own lint: `eslint-plugin-dydo` for
-JavaScript and TypeScript (dydo's DYD-1609), and for CSS the lint dydo's Question DYD-2305 settles.
-Until that lint fails it, review is its check (DR 074 §9).
+only in part. They leave these gaps, each closed by dydo's own lint; until that lint fails a gap,
+review is its check (DR 074 §9):
+
+- **JavaScript and TypeScript:** every comment that is not a directive, so prose, a `TODO` or
+  `QUIRK` out of form, and time words, paths, `file:line` and hashes in any comment; and a
+  TypeScript directive whose description is hyphens alone (`// @ts-expect-error --`).
+  `eslint-plugin-dydo` closes them (dydo's DYD-1609).
+- **CSS:** a comment that does not stand on its own, inside a selector, a declaration or an
+  at-rule's parameters, which neither comment-pattern nor comment-word-disallowed-list reads; and
+  paths, `file:line` and hashes in any comment. The lint dydo's Question DYD-2305 settles closes
+  them.
 
 ### @eslint-community/eslint-comments/require-description: a reason on ESLint directives
 
@@ -96,7 +104,9 @@ Until that lint fails it, review is its check (DR 074 §9).
 
   - a `/* */` comment that starts with `eslint` and a space (an inline config), `eslint-disable`,
     `eslint-enable`, `global`, `globals` or `exported`;
-  - a `//` or `/* */` comment that starts with `eslint-disable-line` or `eslint-disable-next-line`.
+  - a `//` comment, or a `/* */` comment on one line, that starts with `eslint-disable-line`; ESLint
+    itself reports a `/* */` one over several lines, which this rule skips;
+  - a `//` or `/* */` comment that starts with `eslint-disable-next-line`.
 
 - **Turn it on:**
 
@@ -106,31 +116,38 @@ Until that lint fails it, review is its check (DR 074 §9).
 
 - **Notes:** the reason follows two hyphens:
   `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. In a `/* */`
-  comment it may run over several lines.
+  comment it may run over several lines. The rule ends the reason at the next run of two or more
+  hyphens set off by whitespace. So when nothing but two or more whitespace characters stands
+  between the first run and a second, as in `--  -- the vendor shim needs it`, it finds no reason
+  and fails the comment, though ESLint reads one: a false rejection.
 
 ### @typescript-eslint/ban-ts-comment: a reason on TypeScript directives
 
 - **Tool:** typescript-eslint.
 - **Why:** the same directive rule for the TypeScript compiler's directives (DR 074 §3). With the
-  line below, the rule fails these directives, written in lowercase:
+  line below, the rule fails these directives, written in lowercase, when only whitespace follows
+  the directive on its line:
 
-  - `// @ts-check` with fewer than 3 characters after it on its line;
-  - `@ts-expect-error` at the start of a `//` comment, or of a `/* */` comment's last line, with
-    fewer than 3 characters after it on that line;
-  - `@ts-ignore` in those places, with or without a description;
-  - `// @ts-nocheck` before the file's first statement, with or without a description.
+  - `// @ts-check`;
+  - `@ts-expect-error` or `@ts-ignore` at the start of a `//` comment, or of a `/* */` comment's last
+    line;
+  - `// @ts-nocheck` before the file's first statement.
 
 - **Turn it on:**
 
   ```js
-  "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true, "ts-check": "allow-with-description" }],
+  "@typescript-eslint/ban-ts-comment": ["error", { "minimumDescriptionLength": 1, "ts-expect-error": "allow-with-description", "ts-ignore": "allow-with-description", "ts-nocheck": "allow-with-description", "ts-check": "allow-with-description" }],
   ```
 
 - **Notes:** every directive is set, because the rule's own default lets a bare `@ts-check`
-  through. The description follows the directive on its line:
-  `// @ts-check -- the JavaScript here is typed through JSDoc`. TypeScript still reads a described
-  `@ts-check` and `@ts-expect-error`. A reason over several lines goes in a `/* */` comment with the
-  directive on its last line, where the rule and TypeScript both read it:
+  through and bans `@ts-ignore` and `@ts-nocheck` even with a reason. The minimum length is 1,
+  because DR 074 sets none and the rule's default of 3 fails a short reason
+  (`// @ts-expect-error IE`). The description follows the directive on its line:
+  `// @ts-check -- the JavaScript here is typed through JSDoc`. TypeScript still reads each
+  directive with a description. The rule reads no other line, so it fails a `/* */` comment whose
+  reason sits only on the lines above the directive, though TypeScript reads the directive: a false
+  rejection. A reason over several lines goes in a `/* */` comment with the directive on its last
+  line and some of the reason after it, where the rule and TypeScript both read it:
 
   ```ts
   /* the vendor typings omit this field,
@@ -163,8 +180,8 @@ Until that lint fails it, review is its check (DR 074 §9).
   a declaration or after a declaration's `;`. It fails one whose text, between `/*` and `*/` and
   trimmed, is none of these:
 
-  - `TODO(remove-when: …)` on one line;
-  - `QUIRK(<upstream>): …` on one line;
+  - `TODO(remove-when: …)` on one line, with a condition that is not blank;
+  - `QUIRK(<upstream>): …` on one line, with an upstream that is not blank;
   - `stylelint-disable`, `stylelint-disable-line`, `stylelint-disable-next-line` or
     `stylelint-enable`, with or without rule names, then two or more hyphens set off by whitespace
     and a reason, on one line or several.
@@ -173,7 +190,7 @@ Until that lint fails it, review is its check (DR 074 §9).
 - **Turn it on:**
 
   ```json
-  "comment-pattern": "^(TODO\\(remove-when: .+\\)|QUIRK\\(.+?\\): .+|stylelint-(disable|disable-line|disable-next-line|enable)(\\s[\\s\\S]*?)?\\s-{2,}\\s+\\S[\\s\\S]*)$"
+  "comment-pattern": "^(TODO\\(remove-when: .*\\S.*\\)|QUIRK\\(.*?\\S.*?\\): .+|stylelint-(disable|disable-line|disable-next-line|enable)(\\s[\\s\\S]*?)?\\s-{2,}\\s+\\S[\\s\\S]*)$"
   ```
 
 - **Notes:** the text is trimmed first, so a form may sit on a line of its own between a `/*` line
