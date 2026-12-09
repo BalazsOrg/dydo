@@ -65,10 +65,9 @@ def _measured(method, record, owners):
     lines, calls = record["lines"], _call_count(method, record)
     points = [hits for line, hits in lines.items() if owners.get(line) == method["id"]]
     points = points or [hits for line, hits in lines.items() if method["line"] <= line <= method["end_line"]]
-    if not points and calls is None:
-        raise ValueError(f"No unambiguous Istanbul LCOV point for callable {method['id']}")
     # A line is hit by any code on it; a callable its counter never entered covered none of its own.
-    points = points or [calls]
+    # With neither, LCOV left the callable out: it has no points, which coverage_notes notes.
+    points = points or ([calls] if calls is not None else [])
     return {"id": method["id"], "line": method["line"], "cc": method["cc"],
             "cognitive": method["cognitive"], "parameters": method["parameters"],
             "constructor": method["constructor"],
@@ -86,12 +85,12 @@ def _module_method(walked, record, owners):
 
 
 def join_module(path, record, walked):
-    """A module absent from LCOV is declarative only when the walker proves nothing in it runs."""
+    """A module absent from LCOV is declarative only when the walker proves nothing in it runs;
+    otherwise it is an executable module the tool left out, which coverage_notes notes."""
     if record is None:
-        if walked["runtime"]:
-            raise ValueError(f"Istanbul LCOV has no record for executable module: {path}")
-        return {"path": path, "language": "typescript", "executable": False,
-                "lines": {}, "branches": {}, "methods": []}
+        absent = {"unmeasured": "Istanbul LCOV has no record for this executable module"} if walked["runtime"] else {}
+        return {"path": path, "language": "typescript", "executable": bool(absent),
+                "lines": {}, "branches": {}, "methods": [], **absent}
     owners = _line_owners(walked["methods"], record["lines"])
     return {"path": path, "language": "typescript", "executable": bool(record["lines"]),
             "lines": {str(line): hits for line, hits in record["lines"].items()},
@@ -126,8 +125,7 @@ def _istanbul_method(method, coverage, lines, owners):
         body = body or {str(method['line']): calls}
         if not calls:
             body = {line: 0 for line in body}
-    if not body:
-        raise ValueError(f"No Istanbul body points for callable: {method['id']}")
+    # No statement and no function counter: Istanbul left the callable out, a no-points note.
     return {key: method[key] for key in ('id', 'line', 'end_line', 'cc', 'cognitive', 'parameters', 'constructor')} | {
         'kind': 'callable', 'body_lines': body, 'total': len(body),
         'covered': sum(hits > 0 for hits in body.values())}

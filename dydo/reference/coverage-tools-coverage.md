@@ -18,8 +18,8 @@ type: reference
 | `viewer` | `typescript-coverage` | `pnpm -C viewer run coverage` with `--coverage.reporter=lcov`, `--coverage.reportsDirectory=<raw>/coverage` and a vitest JSON report added; `typescript_join.py` joins the Istanbul LCOV to the `typescript-source` walker's callables |
 | `statechart` | `typescript-coverage` | `javascript_coverage.cjs --typescript-run` runs the package test script with source-stable Istanbul counters after Node strips TypeScript types without moving positions. A preload hook instruments only inventory targets and follows spawned Node processes through `NODE_OPTIONS`. Per-process JSON reports live in `<raw>/istanbul`; TAP records the suite verdict. `typescript_join.py` joins statements, branches and callable bodies to the existing walker, then `statechart_platform.py` partitions them. Native Node LCOV is retained as diagnostic evidence, not the policy denominator |
 
-A maintained JavaScript file with no filename extension is recorded as a gap naming DYD-105, so the
-row fails closed rather than quietly measuring less than the inventory.
+A maintained JavaScript file with no filename extension is recorded as an `unmeasurable` note naming
+DYD-105, so the report says what it did not measure and the row still exits 0.
 
 The Python, JavaScript and TypeScript rows take their targets from the source inventory through
 `gate_adapter._target_paths`: the stack's non-test rows. The external-host drivers of DR 048's
@@ -32,11 +32,11 @@ rather than the last counter of that name. Each `DA` line belongs to the innermo
 callable spanning it, so a component is charged neither the complexity nor the coverage of its
 callbacks. A callable whose own Istanbul counter is zero covers none of its lines, even on a line
 other code hit, and a callable with no line of its own is measured by that counter alone; with no
-single counter on its line it is a gap. Top-level statements form a `<module>` callable scored by
+single counter on its line it has no points and is a `no-points` note. Top-level statements form a `<module>` callable scored by
 the walker's module metrics, as Python's module entry is. A target absent from the LCOV is
 declarative only when the walker finds no runtime statement in it. The viewer's `vite.config.ts`
 keeps `src/api/types.ts` out of the report, so that file passes this way. Any other absent target
-is a gap. A record for a source outside the repository, such as the managed Pele a statechart
+is an `absent-from-campaign` note. A record for a source outside the repository, such as the managed Pele a statechart
 test loads, is no target and is not read. The suite verdict is `suite_exit`,
 taken from vitest's JSON report rather than the process exit; `viewer/vite.config.ts` sets no
 coverage thresholds. The statechart row takes it from the TAP
@@ -59,8 +59,11 @@ notes, never findings: a module the tool measured no method or point in, or a ca
 measured point, is a `no-points` note. A malformed measurement still raises, because it is no
 report. A module that claims to be non-executable may carry no methods, lines or branches. The
 cognitive and parameter limits are no longer applied here; `gate static` applies them. Extensionless
-JavaScript, which the native analyzer cannot identify (DYD-105), is an `unmeasurable` note, and a
-.NET inventory source absent from the campaign is an `absent-from-campaign` note. Each note is in
+JavaScript, which the native analyzer cannot identify (DYD-105), is an `unmeasurable` note. A target
+the tool left out of its output is an `absent-from-campaign` note: a .NET inventory source absent
+from the campaign, or a module absent from coverage.py's, c8's or Istanbul's data; a callable V8 or
+Istanbul left out is a `no-points` note. A duplicate identity, a malformed report or a disagreeing
+hit count still raises. Each note is in
 the summary's `notes` and is printed as a `note:` line in the report.
 
 ---

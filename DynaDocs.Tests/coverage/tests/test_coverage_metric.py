@@ -189,6 +189,90 @@ class CoverageRowExitTests(unittest.TestCase):
         self.assertEqual([['src/A.cs']], [note['sources'] for note in payload['notes']])
 
 
+_JS_JOIN_DRIVER = """const { join } = require(process.argv[2]);
+const metrics = { moduleMetrics: () => ({}), analyze: () => ({ methods: [
+  { id: 'f', start: 0, end: 15, line: 1, column: 0, end_line: 1, end_column: 15 }] }) };
+process.stdout.write(JSON.stringify(join(process.argv[3], process.argv[4], JSON.parse(process.argv[5]), metrics)));
+"""
+
+
+class JoinAbsenceTests(unittest.TestCase):
+    """A target or callable the tool left out of its output is a note; integrity faults still raise."""
+
+    def test_a_typescript_module_or_callable_absent_from_lcov_is_a_note_and_exits_0(self):
+        """Job: contract: DR 068 G1, DYD-2355, an executable viewer module with no LCOV record and a
+        callable with no LCOV point land in the report as notes, and the row exits 0"""
+        import gate_adapter
+        walked = {'viewer/src/a.ts': {'runtime': True, 'methods': [], 'module': {'cc': 1, 'cognitive': 0}},
+                  'viewer/src/b.ts': {'runtime': True, 'module': {'cc': 1, 'cognitive': 0}, 'methods': [
+                      {'id': 'b::f', 'line': 10, 'end_line': 12, 'start': 0, 'end': 5, 'cc': 1,
+                       'cognitive': 1, 'parameters': 0, 'constructor': False}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([{'path': path, 'language': 'typescript', 'role': 'target'} for path in walked])
+            run.raw.mkdir()
+            lcov = run.raw / 'lcov.info'
+            lcov.write_text('SF:viewer/src/b.ts\nDA:1,1\nend_of_record\n', encoding='utf-8')
+            campaign = {'runner': 'vitest', 'stack': 'viewer', 'base': ROOT, 'lcov': lcov, 'failing': [],
+                        'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
+            with mock.patch.object(gate_adapter, '_walked_targets', return_value=(walked, [], [])):
+                report = gate_adapter._typescript_coverage(ROOT, run.raw, run.inventory, campaign)
+            exit_code, payload = run.publish('viewer', report)
+        self.assertEqual(0, exit_code)
+        self.assertEqual([('viewer/src/a.ts', 'absent-from-campaign', None), ('viewer/src/b.ts', 'no-points', 'b::f')],
+                         [(note['path'], note['kind'], note['member']) for note in payload['notes']])
+
+    def test_a_python_module_absent_from_coverage_py_is_a_note_while_a_foreign_file_still_raises(self):
+        """Job: contract: DR 068 G1, DYD-2355, a target coverage.py left out of its report is a note;
+        a report naming a file outside the targets is still a malformed report"""
+        import hashlib
+        from gate_policy import coverage_notes
+        from python_join import collect
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            source = 'def f():\n    return 1\n'
+            (root / 'a.py').write_text(source, encoding='utf-8')
+            digest = hashlib.sha256(source.encode('utf-8')).hexdigest()
+            (root / 'counters.json').write_text(json.dumps(
+                {'sources': {str(root / 'a.py'): digest}, 'callables': [], 'modules': []}), encoding='utf-8')
+
+            def report(files):
+                (root / 'coverage.json').write_text(json.dumps(
+                    {'meta': {'version': '7.16.0', 'branch_coverage': True}, 'files': files}), encoding='utf-8')
+                return collect(root, root, ['a.py'])
+
+            modules = report({})
+            self.assertEqual([('a.py', 'absent-from-campaign')],
+                             [(note['path'], note['kind']) for note in coverage_notes(modules)])
+            with self.assertRaisesRegex(ValueError, 'outside the target inventory'):
+                report({'other.py': {}})
+
+    def test_a_javascript_module_or_callable_absent_from_c8_or_v8_is_a_note(self):
+        """Job: contract: DR 068 G1, DYD-2355, a target c8 left out and a callable V8 left out are notes,
+        not a failed JavaScript join"""
+        from gate_policy import coverage_notes
+        with tempfile.TemporaryDirectory() as folder:
+            root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
+            (root / 'lib').mkdir(parents=True)
+            (output / 'tmp').mkdir(parents=True)
+            for name in ('a.js', 'b.js'):
+                (root / 'lib' / name).write_text('function f() {}\n', encoding='utf-8')
+            measured = str(root / 'lib' / 'a.js')
+            (output / 'coverage-final.json').write_text(json.dumps({measured: {
+                'path': measured, 's': {'0': 1}, 'branchMap': {}, 'b': {}, 'fnMap': {}, 'f': {},
+                'statementMap': {'0': {'start': {'line': 1, 'column': 0}, 'end': {'line': 1, 'column': 15}}}}}),
+                encoding='utf-8')
+            driver = Path(folder) / 'driver.cjs'
+            driver.write_text(_JS_JOIN_DRIVER, encoding='utf-8')
+            joined = subprocess.run(['node', str(driver), str(TOOLS / 'javascript_coverage.cjs'), str(root),
+                                     str(output), json.dumps(['lib/a.js', 'lib/b.js'])],
+                                    capture_output=True, text=True)
+        self.assertEqual(0, joined.returncode, joined.stderr)
+        notes = coverage_notes(json.loads(joined.stdout)['modules'])
+        self.assertEqual([('lib/a.js', 'no-points', 'f'), ('lib/b.js', 'absent-from-campaign', None)],
+                         [(note['path'], note['kind'], note['member']) for note in notes])
+
+
 def _platform_report(commit, findings=(), notes=()):
     """A platform report whose measurement the union cannot use: no platform receipt."""
     return {'schema': 1, 'stack': 'python', 'gate': 'coverage', 'candidate': {'commit': commit, 'dirty': False},

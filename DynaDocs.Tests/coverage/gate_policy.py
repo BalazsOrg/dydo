@@ -3,7 +3,8 @@
 
 Coverage is a metric (DR 068 G1, DYD-2355): nothing here passes or fails a run. A malformed
 measurement raises, because it is no report at all; a module or callable the tool measured no
-point in is a note. The cognitive and parameter limits are the static row's (gate_collect)."""
+point in, or left out of its output (a join's `unmeasured` reason), is a note. The cognitive and
+parameter limits are the static row's (gate_collect)."""
 
 def _nonnegative_integer(value):
     if type(value) is not int or value < 0:
@@ -18,8 +19,8 @@ def _validate_hits(hits):
         _nonnegative_integer(hit)
 
 
-def _note(module, message, member=None):
-    return {"kind": "no-points", "path": module["path"], "member": member, "message": message}
+def _note(module, message, member=None, kind="no-points"):
+    return {"kind": kind, "path": module["path"], "member": member, "message": message}
 
 
 def _method_notes(module, method):
@@ -43,6 +44,9 @@ def _module_notes(module):
         raise ValueError(f"Missing module fact: {error}") from error
     if type(executable) is not bool or not isinstance(methods, list):
         raise ValueError("Invalid executable flag or method list")
+    if module.get("unmeasured"):
+        # A join marks a target the tool's own output left out; it carries no points to validate.
+        return [_note(module, module["unmeasured"], kind="absent-from-campaign")]
     if not executable:
         if methods or module["lines"] or module["branches"]:
             raise ValueError("Declarative module contains executable facts")

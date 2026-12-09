@@ -498,11 +498,14 @@ def collect_python_coverage(root, raw, inventory):
         return _coverage_report("python-coverage", facts,
                                 [{"gate": "functional", "child_exit": child}], [],
                                 commands, _python_artifacts(raw, run))
-    modules, selection = scope(root, join(root, raw, sources), native_platform, selection)
+    joined = join(root, raw, sources)
+    modules, selection = scope(root, joined, native_platform, selection)
+    # The platform scope keeps only modules with points; a module the tool left out is noted here.
+    absent = [module for module in joined if module.get("unmeasured")]
     return _coverage_report("python-coverage", {**facts, "modules": modules,
                                                "platform_selection": selection},
                             [], [], commands, _python_artifacts(raw, run),
-                            coverage_notes(modules))
+                            [*coverage_notes(absent), *coverage_notes(modules)])
 
 
 def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):

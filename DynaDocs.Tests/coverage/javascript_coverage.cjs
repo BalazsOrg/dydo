@@ -70,8 +70,8 @@ function nativeCallableCount(inventories, metric, relative) {
       found = true;
     }
   }
-  if (count === 0 && !found) throw new Error(`Missing native V8 callable join: ${relative}:${metric.id}`);
-  return count;
+  // V8 left the callable out of its output: it has no points, a note (DR 068 G1, DYD-2355).
+  return found ? count : null;
 }
 
 function istanbulCallableCounts(coverage, metric, relative) {
@@ -103,6 +103,7 @@ function callableExecutionCount(relative, identity, coverage, native, metric) {
     return 0;
   }
   const nativeCount = nativeCallableCount(native.get(identity) || [], metric, relative);
+  if (nativeCount === null) return null;
   validateIstanbulCounts(istanbulCallableCounts(coverage, metric, relative),
     nativeCount, relative, metric);
   return nativeCount;
@@ -110,6 +111,7 @@ function callableExecutionCount(relative, identity, coverage, native, metric) {
 
 function measuredCallable(relative, identity, coverage, native, metric) {
   const count = callableExecutionCount(relative, identity, coverage, native, metric);
+  if (count === null) return { ...metric, covered: 0, total: 0, execution_count: null };
   return { ...metric, covered: Number(count > 0), total: 1, execution_count: count };
 }
 
@@ -121,14 +123,21 @@ function join(root, output, targets, metrics = loadMetrics()) {
   const native = rawFunctions(root, output, targets);
   const modules = [];
   const expected = new Set(targets.map(target => canonical(root, target)));
-  if (rows.size !== expected.size || [...expected].some(identity => !rows.has(identity))) {
-    throw new Error('Incomplete c8 target source inventory');
+  if (expected.size !== targets.length || [...rows.keys()].some(identity => !expected.has(identity))) {
+    throw new Error('c8 coverage names a source outside the target inventory');
   }
   for (const relative of targets) {
     const absolute = path.resolve(root, relative);
     const identity = canonical(root, absolute);
-    const source = fs.readFileSync(absolute, 'utf8');
     const coverage = rows.get(identity);
+    if (!coverage) {
+      // c8 left the target out of its output: a note, not a failure (DR 068 G1, DYD-2355).
+      modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript', executable: true,
+        declarative: false, lines: {}, branches: {}, methods: [],
+        unmeasured: 'c8 recorded no coverage for this module' });
+      continue;
+    }
+    const source = fs.readFileSync(absolute, 'utf8');
     const kind = relative.endsWith('.mjs') ? 'module' : 'commonjs';
     const metrics = analyze(source, kind).methods;
     const methods = metrics.map(metric => measuredCallable(relative, identity, coverage, native, metric));
