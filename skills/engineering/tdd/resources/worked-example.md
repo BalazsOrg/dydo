@@ -113,6 +113,12 @@ Aggregate: 0
 
 On your ticket, record the command, the commit, the planted edit, and what each of the three runs printed.
 
+## Many plants: a plant list
+
+When a rebuild red-checks many tests, script the check. A plant is one exact source edit, old text to new text, and the tests it should turn red. A driver applies a plant, runs those tests through the facade, logs the result, and restores the file's original bytes. The guard-hook rebuild ran 46 plants this way in about 10 minutes of machine time. The list is also a record a reviewer can rerun.
+
+**A plant can break the build.** dydo builds with `TreatWarningsAsErrors` (`Directory.Build.props`) and IDE0051 and IDE0060 set to error (`.editorconfig`). A plant that leaves a member unused, by deleting its only call or by a lambda that ignores its parameter, fails the build, and that run looks red though no test ran. Keep the member referenced, for example `x.Length < 0 && Member(x)`. Check that each red log names a failed test, not a compile error.
+
 ## As a bug
 
 Had the severity bug shipped, the same row is the reproduction: red as in run 2 before any fix. Fix the code and watch it go green. Then revert the fix once, watch the row fail again, and restore the fix.

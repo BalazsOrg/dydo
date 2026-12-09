@@ -9,6 +9,8 @@ applies: [dydo-aligned-intent, dydo-verification-independent-evidence, dydo-effi
 # 067 - What Tests Are For
 
 > **Amended 2026-11-18:** [the accepted purge amendment below](#amendment-2026-11-18---the-test-purge-replaces-t8) replaces T8's grandfathering and gradual pruning. The original T8 text remains as history. The three-smells amendment is also accepted below.
+>
+> **Amended 2026-12-09:** [what decides whether a test stays](#amendment-2026-12-09---what-decides-whether-a-test-stays) replaces the purge amendment's "rewrite it to match otherwise".
 
 A suite test earns its place by one of three jobs: it guards a trap, pins a traced contract, or
 reaches an edge that driving can't. A ticket's proof test stays in the suite only if it graduates,
@@ -153,6 +155,16 @@ Also, verbatim: "Delete on site. Be ruthless. I only want the tests to remain wh
 The old suite keeps running and gating during the migration; an old test blocking 4.0.0 work is
 deleted rather than repaired, with one line in the commit, and the purge removes the rest before
 landing (DYD-1198's recorded option A).
+
+---
+
+## Amendment 2026-12-09 - what decides whether a test stays
+
+**Status: accepted.** Approved by Balazs in
+[DYD-1732 RULINGS round 3, Q8](https://linear.app/bodnar-balazs/issue/DYD-1732#comment-f171e1b8-1733-4d95-86c6-b237013420ce),
+verbatim: "lgtm". It replaces the purge amendment's "rewrite it to match otherwise".
+
+**Amendment 2026-12-09: what decides whether a test stays.** A test is never rewritten to fit. It stays only when its case happens in practice and no higher-level test would go red for the same bug. Losing resolution is no reason to keep a test; the failing higher-level test is enough for an agent to find the cause. A case no real user would hit, and that would do little harm if one did, is a nit and earns no test. Old tests are not migrated: an area is rebuilt from its spec, one pass ports only the real traps the rebuild misses, and the rest are deleted with no proof.
 
 ## Supersedes and amends
 
