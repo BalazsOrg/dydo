@@ -498,14 +498,9 @@ def walk(value, keys):
     return value
 
 
-def failure_finding(report, declaration):
-    container = walk(report, declaration[:-1])
-    if not isinstance(container, list):
-        return None
-    matcher = declaration[-1]
-    return next((item for item in container
-                if isinstance(item, dict) and all(key in item and item[key] == value
-                                                  for key, value in matcher.items())), None)
+def failure_finding(findings, matcher):
+    return next((item for item in findings
+                if all(key in item and item[key] == value for key, value in matcher.items())), None)
 
 
 def named_tests(finding):
@@ -552,8 +547,14 @@ def suite_verdict(root, stack, coverage_row):
     value = walk(report, exit_path)
     if type(value) is not int:
         return result(stack, "test", "invalid", reason=unreadable)
+    # Without a list of finding objects nothing shows the suite passed: the verdict fails closed.
+    findings = walk(report, declaration["failure"][:-1])
+    if not isinstance(findings, list) or not all(isinstance(item, dict) for item in findings):
+        return result(stack, "test", "invalid",
+                      reason=f'suite verdict not established: {artifact} does not record a findings list at '
+                             f'{"/".join(declaration["failure"][:-1])}')
     # A recorded failure wins over the exit: a selected test that was skipped or did not run fails a run that exited 0.
-    finding = failure_finding(report, declaration["failure"])
+    finding = failure_finding(findings, declaration["failure"][-1])
     if value == 0 and finding is None:
         return result(stack, "test", "passed", childExit=0,
                       reason=f"test verdict derived from the coverage row: suite exit 0 at {artifact}")

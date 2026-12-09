@@ -34,7 +34,7 @@
       "capabilities": {
         "test": {"state": "configured", "command": {"kind": "argv", "argv": ["node", "DynaDocs.Tests/coverage/node_tests.cjs"]}, "artifacts": []},
         "static": {"state": "configured", "command": {"kind": "current-python", "argv": ["DynaDocs.Tests/coverage/gate_adapter.py", "--stack", "node", "--gate", "static"]}, "artifacts": [{"path": "DynaDocs.Tests/coverage/results/adapters/node-static.json", "required": true}]},
-        "coverage": {"state": "configured", "command": {"kind": "current-python", "argv": ["DynaDocs.Tests/coverage/gate_adapter.py", "--stack", "node", "--gate", "coverage"]}, "artifacts": [{"path": "DynaDocs.Tests/coverage/results/adapters/node-coverage.json", "required": true}], "suiteVerdict": {"exit": ["collectors", "javascript-coverage", "facts", "suite_exit"], "failure": ["collectors", "javascript-coverage", "findings", {"gate": "functional"}]}},
+        "coverage": {"state": "configured", "command": {"kind": "current-python", "argv": ["DynaDocs.Tests/coverage/gate_adapter.py", "--stack", "node", "--gate", "coverage"]}, "artifacts": [{"path": "DynaDocs.Tests/coverage/results/adapters/node-coverage.json", "required": true}], "suiteVerdict": {"exit": ["collectors", "javascript-coverage", "facts", "child_exit"], "failure": ["collectors", "javascript-coverage", "findings", {"gate": "functional"}]}},
         "mutation": {"state": "unavailable", "reason": "Pending DYD-103"}
       }
     },

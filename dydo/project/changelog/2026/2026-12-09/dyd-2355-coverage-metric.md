@@ -20,9 +20,10 @@ Files a coverage tool cannot measure are not failures either
   Unreached code, files the tool cannot measure, inventory gaps and modules without measured
   points are notes in the report, exit 0. The cognitive and parameter checks a coverage run
   repeated are gone from it; `gate static` keeps them.
-- The manual `Coverage` workflow's union jobs still refuse reports of different or dirty commits
-  and combine both platforms. A missing, partial or gapped report is a note; only failed tests turn
-  a job red.
+- In the manual `Coverage` workflow, each leg first runs its tests uninstrumented through
+  `gap_check.py test`, and only that step decides the leg's job; its `report coverage` step
+  continues on error. The union jobs still refuse reports of different or dirty commits and combine
+  both platforms. Failed tests a report records, and a missing, partial or gapped report, are notes.
 
 DR 048, DR 068 and DR 046 carry a 2026-12-09 amendment recording the ruling and the decisions. The
 testing guides and coverage references now name `report coverage` and describe these exits.

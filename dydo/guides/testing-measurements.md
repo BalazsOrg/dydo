@@ -127,9 +127,9 @@ remainder. Source pins make selection drift a measurement error. The manual `Cov
 two `python-coverage` jobs run the whole Python suite, partition its points by platform and
 publish the unfiltered native measurements; coverage is a metric, so no threshold applies to
 either portion. The dependent union combines the reports of one clean candidate and accounts for
-every line, branch and callable body. It fails only when a platform's tests failed; a missing,
-partial or gapped report is a note
-([Platform Measurement](../reference/coverage-tools-platforms.md)).
+every line, branch and callable body. It refuses only reports of different or dirty commits; failed
+tests and a missing, partial or gapped report are notes, because each leg's own uninstrumented test
+step decides its job ([Platform Measurement](../reference/coverage-tools-platforms.md)).
 
 ## .NET platform coverage
 
@@ -149,8 +149,8 @@ pushed commit on a push. Every `ci.yml` job checks out that same commit, so each
 workflow names comes from the tree it runs on, and the preflight receipt still records both
 `pr_head_sha` and `merge_ref_sha`. The dependent `dotnet-coverage-union` job combines the reports
 of one clean commit. It rebuilds that commit's complete zero-hit Linux denominator and compares each
-report with its own platform's points and owners. It fails only when a platform's tests failed; a
-missing, partial or mismatched report is a note.
+report with its own platform's points and owners. It refuses only reports of different or dirty
+commits; failed tests and a missing, partial or mismatched report are notes.
 
 The Windows .NET legs run only the statechart's selected tests, so the guard's tests run on
 Windows in a separate job. The hosted `guard-windows` job builds the candidate commit on

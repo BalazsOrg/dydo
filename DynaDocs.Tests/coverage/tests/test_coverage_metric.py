@@ -3,11 +3,13 @@
 `report coverage` measures it and `gate coverage` stays its alias through 4.0.0. A coverage row exits 1
 only when its own tests fail and 2 only when it produces no report: unreached code, unmeasurable
 files, sources absent from the campaign, modules without points and the static row's cognitive and
-parameter limits all land in the report with exit 0. A platform union refuses reports of different
-commits and fails on failed tests; a missing, partial or gapped platform report is a note."""
+parameter limits all land in the report with exit 0. A platform union refuses only reports of
+different commits; failed tests and a missing, partial or gapped platform report are notes. In the
+manual Coverage workflow each leg's plain test step decides its job, never its coverage report."""
 import contextlib
 import io
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -347,78 +349,108 @@ class PointlessModuleTests(unittest.TestCase):
         self.assertEqual([('b.py', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
 
 
+def _workflow_steps(path):
+    """Each job's steps in a GitHub workflow, as {key: value} at the step's own level. A block value
+    (`run: |`, `with:`) keeps its deeper lines joined by spaces. Comments and blank lines are skipped."""
+    jobs, job, step, key = {}, None, None, None
+    lines = path.read_text(encoding='utf-8').splitlines()
+    for line in lines[lines.index('jobs:') + 1:]:
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        if re.fullmatch(r'  [\w-]+:', line):
+            job, step = jobs.setdefault(line.strip()[:-1], []), None
+            continue
+        entry = re.fullmatch(r'      (- |  )([\w-]+):(.*)', line)
+        if entry and (entry[1] == '- ' or step is not None):
+            if entry[1] == '- ':
+                step = {}
+                job.append(step)
+            key = entry[2]
+            step[key] = entry[3].strip()
+        elif line.startswith('    ') and not line.startswith('      '):
+            step = None  # A job-level key such as `steps:` or `needs:` ends the step before it.
+        elif step is not None and line.startswith('          '):
+            step[key] = f'{step[key]} {line.strip()}'.strip()
+    return jobs
+
+
 class CoverageWorkflowTests(unittest.TestCase):
+    """The manual Coverage workflow: a plain test step decides each leg; coverage informs, never decides."""
     WORKFLOW = ROOT / '.github/workflows/coverage.yml'
+    LEGS = {'python-coverage': ('python', ('linux', 'windows')),
+            'statechart-coverage': ('statechart', ('linux', 'windows')),
+            'dotnet-coverage': ('dotnet', ('linux', 'windows')),
+            'viewer-coverage': ('viewer', ('linux',))}
 
-    def steps(self):
-        """Each workflow step's text, split at its `- name:` line."""
-        text = self.WORKFLOW.read_text(encoding='utf-8')
-        return [step for step in text.split('      - ')[1:] if step.startswith('name:')]
+    @staticmethod
+    def runs_on(step, platform):
+        condition = step.get('if', '')
+        return 'matrix.platform' not in condition or f"matrix.platform == '{platform}'" in condition
 
-    def test_a_leg_that_produced_no_report_does_not_turn_its_job_red(self):
-        """Job: contract: DR 068 G1, DYD-2355, each stack's coverage leg runs through coverage_leg.py,
-        which keeps exit 2 off the job while failed tests and interruption stay red, and printing a
-        report never decides the job"""
-        steps = self.steps()
-        legs = [step for step in steps if 'coverage_leg.py --stack' in step]
-        self.assertEqual(['python', 'statechart', 'dotnet', 'viewer'],
-                         [step.split('coverage_leg.py --stack ')[1].split()[0] for step in legs])
-        self.assertFalse([step for step in steps if 'gap_check.py report coverage' in step
-                          or 'gap_check.py gate coverage' in step or 'run coverage' in step])
-        prints = [step for step in steps if 'report.py' in step]
-        self.assertEqual(4, len(prints))
-        for step in legs:
-            self.assertNotIn('continue-on-error', step)
-        for step in prints:
-            self.assertIn('continue-on-error: true', step)
+    @staticmethod
+    def is_test_step(step, stack):
+        run = step.get('run', '')
+        return (f'gap_check.py test --stack {stack}' in run
+                or stack == 'statechart' and 'statechart_windows_tests.py' in run
+                or step.get('name') == 'Require every selected Windows .NET test to pass')
+
+    def test_each_leg_is_decided_by_its_test_step_and_never_by_its_coverage_report(self):
+        """Job: contract: DR 068 G1, DYD-2355, every leg runs its stack's tests through the facade's
+        test step on each platform, without continue-on-error, then runs report coverage with
+        continue-on-error and uploads whatever it produced"""
+        jobs = _workflow_steps(self.WORKFLOW)
+        self.assertFalse([step for steps in jobs.values() for step in steps
+                          if 'coverage_leg.py' in ' '.join(step.values())])
+        for job, (stack, platforms) in self.LEGS.items():
+            with self.subTest(job=job):
+                self.assert_leg(jobs[job], stack, platforms)
+
+    def assert_leg(self, steps, stack, platforms):
+        """Each platform's test steps decide; then one report step that continues on error, then one upload."""
+        reports = [index for index, step in enumerate(steps)
+                   if f'gap_check.py report coverage --stack {stack}' in step.get('run', '')]
+        self.assertEqual(1, len(reports))
+        report = reports[0]
+        self.assertEqual('true', steps[report].get('continue-on-error'))
+        tests = [step for step in steps[:report] if self.is_test_step(step, stack)]
+        self.assertEqual([], [platform for platform in platforms
+                              if not any(self.runs_on(step, platform) for step in tests)])
+        self.assertEqual([], [step['name'] for step in tests if 'continue-on-error' in step])
+        uploads = [step for step in steps[report + 1:] if step.get('uses', '').startswith('actions/upload-artifact')]
+        self.assertEqual(['always()'], [step.get('if') for step in uploads])
+
+    def test_the_windows_legs_run_their_selected_tests_and_require_each_to_pass(self):
+        """Job: contract: DR 068 G1, DR 068 amendment 2026-11-18, DYD-2355, the Windows .NET leg runs
+        its selection through the facade's test step and requires every selected test to run and pass;
+        the Windows statechart leg runs ci.yml's selected-by-name check"""
+        jobs = _workflow_steps(self.WORKFLOW)
+        dotnet = [step for step in jobs['dotnet-coverage'] if self.runs_on(step, 'windows')
+                  and self.is_test_step(step, 'dotnet')]
+        self.assertEqual(['Selected Windows .NET tests', 'Require every selected Windows .NET test to pass'],
+                         [step['name'] for step in dotnet])
+        self.assertIn('gap_check.py test --stack dotnet -- --filter "$WINDOWS_FILTER"', dotnet[0]['run'])
+        self.assertEqual('${{ steps.preflight.outputs.filter }}', dotnet[0]['env'].split('WINDOWS_FILTER: ')[1])
+        self.assertIn("matrix.platform == 'windows'", dotnet[1]['if'])
+        self.assertIn('!cancelled()', dotnet[1]['if'])
+        preflight = next(step for step in jobs['dotnet-coverage'] if step.get('id') == 'preflight')
+        self.assertIn("output.write(f'filter={windows_filter(selection)}\\n')", preflight['run'])
+        trx = 'DynaDocs.Tests/coverage/results/dotnet-tests-windows'
+        self.assertIn(trx, dotnet[0]['run'])
+        self.assertIn(f"{trx}/dotnet-tests-windows.trx", dotnet[1]['run'])
+        name = 'Selected Windows statechart tests, checked by name'
+        ci = next(step for step in _workflow_steps(ROOT / '.github/workflows/ci.yml')['statechart-tests']
+                  if step.get('name') == name)
+        statechart = next(step for step in jobs['statechart-coverage'] if step.get('name') == name)
+        self.assertEqual((ci['if'], ci['run']), (statechart['if'], statechart['run']))
 
     def test_the_viewer_leg_never_fails_on_a_missing_coverage_artifact(self):
         """Job: contract: DR 068 G1, DYD-2355, the viewer leg uploads its evidence without requiring a
         coverage directory, so a passing suite that wrote none does not turn the job red"""
-        uploads = [step for step in self.steps() if 'name: viewer-coverage' in step]
+        uploads = [step for step in _workflow_steps(self.WORKFLOW)['viewer-coverage']
+                   if 'name: viewer-coverage' in step.get('with', '')]
         self.assertEqual(1, len(uploads))
-        self.assertIn('if-no-files-found: warn', uploads[0])
-        self.assertNotIn('path: viewer/coverage', uploads[0])
-
-    def leg(self, facade, summary, before=None):
-        """coverage_leg.main's exit when the facade exits `facade` after writing `summary` (None: nothing)."""
-        import coverage_leg
-        _, declaration = coverage_leg._summary('python')
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'python-coverage.json'
-            if before is not None:
-                path.write_text(json.dumps(before), encoding='utf-8')
-
-            def run(argv, check):
-                self.assertEqual(['report', 'coverage', '--stack', 'python'], argv[2:])
-                if summary is not None:
-                    path.write_text(json.dumps(summary), encoding='utf-8')
-                return subprocess.CompletedProcess(argv, facade)
-
-            with (mock.patch.object(coverage_leg, '_summary', return_value=(path, declaration)),
-                  mock.patch.object(coverage_leg.subprocess, 'run', side_effect=run),
-                  contextlib.redirect_stdout(io.StringIO())):
-                return coverage_leg.main(['--stack', 'python'])
-
-    def test_a_leg_without_a_report_is_green_only_beside_a_recorded_passing_suite(self):
-        """Job: contract: DR 068 G1, DYD-2355, exit 2 turns green only when the summary this run wrote
-        records a passing suite; a missing, stale, failing or silent summary keeps it red, and failed
-        tests and interruption always stay red"""
-        def summary(child_exit, findings=()):
-            return {'exitCode': 2, 'gaps': [{'message': 'measurement crashed'}],
-                    'collectors': {'python-coverage': {'facts': {'child_exit': child_exit}, 'findings': list(findings)}}}
-        passing, failing = summary(0), summary(1, [{'gate': 'functional', 'child_exit': 1}])
-        cases = {'passing suite, no report': (2, passing, None, 0),
-                 'no summary written': (2, None, None, 2),
-                 'stale passing summary': (2, None, passing, 2),
-                 'failed suite': (2, failing, None, 2),
-                 'summary silent about the suite': (2, {'exitCode': 2, 'collectors': {}}, None, 2),
-                 'failed tests': (1, failing, None, 1),
-                 'interrupted': (130, None, None, 130),
-                 'passed': (0, passing, None, 0)}
-        for name, (facade, written, before, expected) in cases.items():
-            with self.subTest(name):
-                self.assertEqual(expected, self.leg(facade, written, before))
+        self.assertIn('if-no-files-found: warn', uploads[0]['with'])
+        self.assertNotIn('path: viewer/coverage', uploads[0]['with'])
 
     def test_printing_a_report_that_measured_nothing_does_not_crash(self):
         """Job: contract: DR 068 G1, DYD-2355, the print step renders a leg's exit-2 summary"""
@@ -538,6 +570,25 @@ class SuiteVerdictFirstTests(unittest.TestCase):
                 verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
                 self.assertEqual('failed', verdict['state'])
 
+    def test_the_derived_test_row_fails_closed_without_a_findings_list(self):
+        """Job: contract: DR 068 G1, DYD-2355, under --force-run a passing exit beside a missing, null
+        or malformed findings field establishes no suite verdict: the derived test row is invalid"""
+        stack = {'name': 'dotnet', 'cwd': '.', 'capabilities': {'coverage': {'suiteVerdict': {
+            'exit': ['collectors', 'c', 'facts', 'child_exit'],
+            'failure': ['collectors', 'c', 'findings', {'gate': 'functional'}]}}}}
+        cases = {'missing': {}, 'null': {'findings': None}, 'not a list': {'findings': 'x'},
+                 'not finding objects': {'findings': [1]}}
+        for runner in RUNNERS:
+            for name, findings in cases.items():
+                with self.subTest(runner=runner.name, findings=name), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    summary = {'collectors': {'c': {'facts': {'child_exit': 0}, **findings}}}
+                    (root / 's.json').write_text(json.dumps(summary), encoding='utf-8')
+                    row = {'state': 'passed', 'artifacts': [{'path': 's.json', 'required': True}]}
+                    verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
+                    self.assertEqual('invalid', verdict['state'])
+                    self.assertIn('does not record a findings list', verdict['reason'])
+
     def test_a_statechart_module_the_platform_scope_drops_is_still_noted(self):
         """Job: contract: DR 068 G1, DYD-2355, DYD-2366, a statechart module with a callable and no
         measured line is noted before the platform scope drops it"""
@@ -570,16 +621,27 @@ def _argument(argv, flag):
     return Path(argv[argv.index(flag) + 1])
 
 
-class MeasurementAfterPassingSuiteTests(unittest.TestCase):
-    """A measurement that raises after a passing suite exits 2 with the passing verdict in its summary."""
+class MeasurementCrashTests(unittest.TestCase):
+    """A step that raises after a passing suite leaves no report, exit 2; after a failed suite, the
+    failed tests still decide, exit 1."""
 
-    def crash_after_passing_suite(self, stack, folder):
-        """Each collector's suite passes, then one of its measurement steps raises."""
+    @staticmethod
+    def collected(stack, folder, patches):
+        """The stack's published report when `patches` drive its collector; the inventory names one target."""
         import gate_adapter
         run = _Run(folder)
         target = {'path': 'DynaDocs.Tests/coverage/report.py', 'language': 'python', 'role': 'target'}
         run.inventory.write_text(json.dumps({'schema': 1, 'sources': [target], 'projects': [],
                                              'candidate': {'sourceFingerprint': 'f'}}), encoding='utf-8')
+        with contextlib.ExitStack() as stack_patches:
+            for patch in patches:
+                stack_patches.enter_context(patch)
+            report = gate_adapter.collected_coverage(ROOT, run.run, stack, run.inventory)
+        return run.publish(stack, report)
+
+    def crash_after_passing_suite(self, stack, folder):
+        """Each collector's suite passes, then one of its measurement steps raises."""
+        import gate_adapter
         crash = ValueError('measurement crashed')
         patches = {
             'python': [mock.patch('python_platform.load_selection', return_value={}),
@@ -598,18 +660,55 @@ class MeasurementAfterPassingSuiteTests(unittest.TestCase):
                            mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION),
                            mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.tap_passed),
                            mock.patch.object(gate_adapter, '_walked_targets', side_effect=crash)]}[stack]
-        with contextlib.ExitStack() as stack_patches:
-            for patch in patches:
-                stack_patches.enter_context(patch)
-            report = gate_adapter.collected_coverage(ROOT, run.run, stack, run.inventory)
-        return run.publish(stack, report)
+        return self.collected(stack, folder, patches)
+
+    def crash_after_failed_suite(self, stack, folder):
+        """Each collector's suite fails, then a step after that verdict raises."""
+        import gate_adapter
+        crash = mock.patch.object(gate_adapter, '_raw_artifacts', side_effect=OSError('artifact unreadable'))
+        patches = {
+            'python': [mock.patch('python_platform.load_selection', return_value={}),
+                       mock.patch('python_coverage._run_reported', return_value=(1, [])), crash],
+            'node': [mock.patch('inventory.git_file_state', return_value=([], [])),
+                     mock.patch('gate_collect.repository_inputs', side_effect=OSError('inputs unreadable')),
+                     mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)],
+            'dotnet': [mock.patch('dotnet_platform.native_platform', return_value='linux'),
+                       mock.patch('dotnet_platform.load_selection', return_value={}),
+                       mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.runner_failed)],
+            'viewer': [mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.vitest_failed), crash],
+            'statechart': [mock.patch('statechart_platform.native_platform', return_value='linux'),
+                           mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION),
+                           mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=self.tap_failed),
+                           crash]}[stack]
+        return self.collected(stack, folder, patches)
 
     @staticmethod
     def c8_passed(argv, _cwd):
-        raw = _argument(argv, '--output')
-        raw.mkdir()
-        (raw / 'suite.json').write_text('{"status": 0}', encoding='utf-8')
+        _argument(argv, '--output').mkdir()
         return 0  # joined.json is missing, so reading it raises after the passing suite
+
+    @staticmethod
+    def runner_failed(argv, _cwd):
+        evidence = _argument(argv, '--assurance-output') / 'raw'
+        evidence.mkdir(parents=True)
+        # The runner failed; its command log names no streams, so reading that log raises.
+        (evidence / 'commands.json').write_text('[{"name": "altcover-runner", "exit": 1}]', encoding='utf-8')
+        return 1
+
+    @staticmethod
+    def vitest_failed(argv, _cwd):
+        report = Path(next(item for item in argv if item.startswith('--outputFile.json=')).split('=', 1)[1])
+        report.write_text(json.dumps({'numFailedTests': 1, 'numFailedTestSuites': 0, 'numTotalTests': 1,
+                                      'testResults': [{'assertionResults': [{'status': 'failed', 'fullName': 'a'}]}]}),
+                          encoding='utf-8')
+        return 1
+
+    @staticmethod
+    def tap_failed(argv, _cwd):
+        report = Path(next(item for item in argv if item.startswith('--test-reporter-destination=')
+                           and item.endswith('suite.tap')).split('=', 1)[1])
+        report.write_text('not ok 1 - a\n# tests 1\n# fail 1\n# cancelled 0\n# skipped 0\n', encoding='utf-8')
+        return 1
 
     @staticmethod
     def runner_passed(argv, _cwd):
@@ -632,38 +731,29 @@ class MeasurementAfterPassingSuiteTests(unittest.TestCase):
         report.write_text('# tests 1\n# fail 0\n# cancelled 0\n# skipped 0\n', encoding='utf-8')
         return 0
 
-    def test_a_measurement_crash_after_a_passing_suite_keeps_the_verdict_for_the_leg(self):
+    def test_a_measurement_crash_after_a_passing_suite_produces_no_report(self):
         """Job: contract: DR 068 G1, DYD-2355, for every stack a measurement that raises after the suite
-        passed exits 2 with the error and a summary whose suite verdict coverage_leg.py turns green"""
-        import coverage_leg
+        passed exits 2 with the error and no finding: no report, never failed tests"""
         for stack in ('python', 'node', 'dotnet', 'viewer', 'statechart'):
             with self.subTest(stack=stack), tempfile.TemporaryDirectory() as folder:
                 exit_code, payload = self.crash_after_passing_suite(stack, folder)
-                summary = (Path(folder) / 'results' / 'adapters' / f'{stack}-coverage.json').read_bytes()
                 self.assertEqual(2, exit_code)
                 self.assertEqual([], payload['findings'])
                 self.assertTrue(payload['gaps'])
-                self.assertTrue(coverage_leg.suite_passed(summary, coverage_leg._summary(stack)[1]), payload)
 
-    def test_a_crash_before_any_suite_verdict_keeps_the_leg_red(self):
-        """Job: contract: DR 068 G1, DYD-2355, a run that raised before its suite verdict was established
-        gives a summary the leg keeps red"""
-        import coverage_leg
-        import gate_adapter
-        with tempfile.TemporaryDirectory() as folder:
-            run = _Run(folder)
-            run.write_inventory([])
-            with (mock.patch('python_platform.load_selection', return_value={}),
-                  mock.patch('python_coverage._run_reported', side_effect=OSError('suite never started'))):
-                report = gate_adapter.collected_coverage(ROOT, run.run, 'python', run.inventory)
-            exit_code, _ = run.publish('python', report)
-            summary = (run.output / 'adapters' / 'python-coverage.json').read_bytes()
-        self.assertEqual(2, exit_code)
-        self.assertFalse(coverage_leg.suite_passed(summary, coverage_leg._summary('python')[1]))
+    def test_a_crash_after_a_failed_suite_still_exits_1(self):
+        """Job: contract: DR 068 G1, DYD-2355, for every stack a step that raises after the suite failed
+        keeps the failed tests: exit 1 with the functional finding beside the error"""
+        for stack in ('python', 'node', 'dotnet', 'viewer', 'statechart'):
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as folder:
+                exit_code, payload = self.crash_after_failed_suite(stack, folder)
+                self.assertEqual(1, exit_code, payload)
+                self.assertEqual(['functional'], [finding['gate'] for finding in payload['findings']])
+                self.assertTrue(payload['gaps'])
 
-    def test_the_c8_campaign_records_its_suite_before_a_join_that_throws(self):
-        """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed records that verdict
-        before its join, so a join that throws cannot hide it"""
+    def test_a_c8_join_that_throws_after_a_passing_suite_exits_2(self):
+        """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed and whose join throws
+        exits 2, no report, never 1, which would read as failed tests"""
         with tempfile.TemporaryDirectory() as folder:
             root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
             (root / 'lib').mkdir(parents=True)
@@ -675,7 +765,6 @@ class MeasurementAfterPassingSuiteTests(unittest.TestCase):
                                       capture_output=True, text=True)
             self.assertEqual(2, campaign.returncode, campaign.stderr)
             self.assertIn('outside the target inventory', campaign.stderr)
-            self.assertEqual({'status': 0}, json.loads((output / 'suite.json').read_text(encoding='utf-8')))
 
 
 def _platform_report(commit, findings=(), notes=()):
@@ -747,24 +836,32 @@ class PlatformUnionTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIsNone(union)
 
-    def test_a_union_fails_when_a_platform_tests_failed(self):
-        """Job: contract: DR 068 G1, DYD-2355, a union goes red on a platform's failed tests"""
+    def test_a_union_notes_a_platform_s_failed_tests_and_leaves_the_verdict_to_the_leg(self):
+        """Job: contract: DR 068 G1, DYD-2355, a union refuses only on commit identity: failed tests a
+        same-commit report records are a note, because each leg's own test step decides its job"""
         failed = _platform_report(self.commit, findings=[{'gate': 'functional', 'child_exit': 1}])
         code, union = self.union(failed, _platform_report(self.commit))
-        self.assertEqual(1, code)
-        self.assertEqual(['linux'], union['testsFailed'])
+        self.assertEqual(0, code)
+        self.assertIn(('linux', "the instrumented run recorded failed tests; the leg's test step decides"),
+                      [(note['platform'], note['message']) for note in union['notes']])
 
     def test_the_other_unions_note_a_missing_platform_report(self):
         """Job: contract: DR 068 G1, DYD-2355, the .NET and statechart unions note a missing platform
-        report the same way"""
+        report the same way and exit 0"""
+        import coverage_union
         import dotnet_platform
         import statechart_platform
         for module, stack in ((dotnet_platform, 'dotnet'), (statechart_platform, 'statechart')):
             with self.subTest(stack=stack):
-                report = {**_platform_report(self.commit), 'stack': stack}
+                linux, output = self.folder / f'{stack}-linux.json', self.folder / f'{stack}-union.json'
+                linux.write_text(json.dumps({**_platform_report(self.commit), 'stack': stack}), encoding='utf-8')
                 denominator = [self.folder / 'denominator'] if stack == 'dotnet' else []
-                union = module.verify_union(report, None, self.repo, *denominator)
-                self.assertEqual(0, union['exitCode'])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = coverage_union.run(lambda left, right, notes, module=module, denominator=denominator:
+                                              module.verify_union(left, right, self.repo, *denominator, notes),
+                                              linux, self.folder / 'absent.json', output)
+                self.assertEqual(0, code)
+                union = json.loads(output.read_text(encoding='utf-8'))
                 self.assertEqual(['linux', 'windows'], [note['platform'] for note in union['notes']])
 
 

@@ -97,8 +97,8 @@ dependencies do not appear in the architecture tests' import traces. The existin
 TypeScript walker supplies callable identities and complexity. The report records source
 digests, the selection digest and every point's owner in `platform_selection`.
 `statechart_platform.py` combines the two reports as every platform union does
-([Platform Measurement](./coverage-tools-platforms.md)): it refuses reports of different or dirty
-commits and fails only on failed tests. It rebuilds that denominator from the clean checkout and
+([Platform Measurement](./coverage-tools-platforms.md)): it refuses only reports of different or
+dirty commits and notes the rest. It rebuilds that denominator from the clean checkout and
 compares every module, point, callable, body and complexity fact with each report; a mismatch,
 including a point removed from both reports, is a note in `union.json`.
 

@@ -39,9 +39,11 @@ python DynaDocs.Tests/coverage/python_platform.py --linux DynaDocs.Tests/coverag
 
 Every platform union, Python, .NET and statechart alike, follows `coverage_union.py`. It refuses,
 with exit 2 and no `union.json`, reports that name no candidate, measured a dirty commit or
-different commits, or a checkout that is not that commit's clean root. It exits 1 when a report
-records failed tests, naming the platform in `testsFailed`. Everything else is a note in
-`union.json`'s `notes` and leaves the union at 0: a missing or unreadable report, the gaps and notes
+different commits, or a checkout that is not that commit's clean root. Whether tests passed is each
+leg's own question: a leg first runs its stack's tests uninstrumented through `gap_check.py test`, as
+`ci.yml` does, and that step alone decides the leg's job, while its `report coverage` step continues
+on error. Everything else is a note in `union.json`'s `notes` and leaves the union at 0: failed tests
+a report records, a missing or unreadable report, the gaps and notes
 a report carries, a report that is not usable as a measurement, and a portion that does not match
 the partition rebuilt from the candidate's sources and selection (source or selection differences,
 missing module, branch, line or callable-body points). Both jobs use the declared

@@ -1,9 +1,10 @@
 """What a two-platform coverage union may refuse, and what it only notes.
 
 Coverage is a metric, not a gate (DR 068 G1, DYD-2355). A union combines one commit's Linux and Windows
-coverage reports. It refuses reports that do not belong to one clean commit, and it fails when a platform's
-own tests failed. A missing, partial or gapped platform report, and a portion that does not match the
-source-derived partition, are notes in the union output.
+coverage reports, and it refuses only reports that do not belong to one clean commit. Each platform leg's
+own test step decides whether its tests passed, so failed tests a report records, a missing, partial or
+gapped platform report, and a portion that does not match the source-derived partition are notes in the
+union output.
 """
 import json
 from pathlib import Path
@@ -87,6 +88,8 @@ def report_notes(report, platform):
     """What one same-commit platform report did not measure, or could not say: never a failure."""
     notes = [note(platform, f'the report\'s {key} field is not a list') for key in LISTED
              if _listed(report, key) is None]
+    if tests_failed(report):
+        notes.append(note(platform, 'the instrumented run recorded failed tests; the leg\'s test step decides'))
     for item in (*(_listed(report, 'gaps') or []), *(_listed(report, 'notes') or [])):
         message = item.get('message', 'measurement gap') if isinstance(item, dict) else item
         notes.append(note(platform, str(message)))
@@ -98,15 +101,13 @@ def report_notes(report, platform):
 def combine(reports, root, read, source, check, notes=()):
     """Combine the present reports: `read(report, platform)` takes one report's measured facts,
     `source()` derives the pinned checkout's partition, `check(platform, facts, partition)` compares
-    one platform's portion with it. Refuses only foreign reports; exits 1 only on failed tests."""
+    one platform's portion with it. Refuses only foreign reports; everything else is a note."""
     commit = union_commit(reports, root)
-    notes, measured, failed = list(notes), {}, []
+    notes, measured = list(notes), {}
     for platform, report in reports.items():
         if report is None:
             notes.append(note(platform, 'no platform report'))
             continue
-        if tests_failed(report):
-            failed.append(platform)
         notes.extend(report_notes(report, platform))
         try:
             measured[platform] = read(report, platform)
@@ -124,12 +125,11 @@ def combine(reports, root, read, source, check, notes=()):
             platforms[platform] = check(platform, facts, partition)
         except REPORT_DEFECTS as error:
             notes.append(note(platform, f'partial platform portion: {error}'))
-    return {'schema': 2, 'commit': commit, 'platforms': platforms, 'testsFailed': failed,
-            'notes': notes, 'exitCode': 1 if failed else 0}
+    return {'schema': 2, 'commit': commit, 'platforms': platforms, 'notes': notes}
 
 
 def run(verify, linux, windows, output):
-    """Write the union to `output` and return its exit; foreign reports write nothing and exit 2."""
+    """Write the union to `output` and exit 0; foreign reports write nothing and exit 2."""
     reports, notes = load_reports(linux, windows)
     try:
         result = verify(reports['linux'], reports['windows'], notes)
@@ -138,7 +138,5 @@ def run(verify, linux, windows, output):
         return 2
     for item in result['notes']:
         print(f"note: {item['platform'] or 'union'}: {item['message']}")
-    if result['testsFailed']:
-        print(f"tests failed on: {', '.join(result['testsFailed'])}", file=sys.stderr)
     Path(output).write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    return result['exitCode']
+    return 0

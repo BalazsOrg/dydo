@@ -441,9 +441,8 @@ def _run_reported(argv, root, env, config, config_path):
     return returncode, failures
 
 
-def collect(root, output, source_paths, command, on_suite=None):
-    """Run one ordinary command, then combine native data and flat process counters. `on_suite`
-    hears a passing, fully measured command's exit before any measurement step can raise."""
+def collect(root, output, source_paths, command):
+    """Run one ordinary command, then combine native data and flat process counters."""
     import coverage
     import sysconfig
     from python_runtime import inventory_cache
@@ -479,8 +478,6 @@ def collect(root, output, source_paths, command, on_suite=None):
     if failures:
         # A measured process that could not start its measurement never ran its program: no verdict.
         raise ValueError("; ".join(failures))
-    if on_suite is not None:
-        on_suite(returncode)
     data = coverage.Coverage(data_file=str(output / ".coverage"), branch=True,
                              source=[str(root)], config_file=False)
     data.combine(data_paths=[str(output)], strict=True, keep=True)
