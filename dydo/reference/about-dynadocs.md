@@ -144,7 +144,7 @@ dydo fix              # repair supported documentation issues
 ```
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json` to the project. Use `--join` when wiring another
+`dydo.json` to the project. Use `--join` when wiring another
 runtime or machine into an existing project. Install the skills as described above before the first
 agent session: the `AGENTS.md` entry point sends a thinking session to `co-thinker`.
 

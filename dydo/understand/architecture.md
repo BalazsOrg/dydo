@@ -103,4 +103,3 @@ rules check titles, links, filenames, and project-specific invariants.
 - [Scaffold and Customization](./scaffold-and-customization.md) - Authoring and customization
 - [Guard System](./guard-system.md) - Enforcement layers and the hook contract
 - [Configuration](../reference/configuration.md) - Runtime configuration
-- [Coding Standards](../guides/coding-standards.md) - Repository conventions
