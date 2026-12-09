@@ -53,7 +53,7 @@ When the interface's shape is itself in question (how deep the module is, where 
 
 A test earns its place in the suite by one of three jobs:
 
-- **trap**: it guards a real bug, or a pitfall no lint rule can express. Name the bug or the pitfall. A trap stays only while the code can still make its bug. When a fix could over-reach, give the trap a twin: a case the fix must still allow, red-checked with the over-eager fix as its plant.
+- **trap**: it guards a real bug, or a pitfall no lint rule can express. Name the bug or the pitfall. A trap stays only while the code can still make its bug. When a fix could over-reach, give the trap a twin: a case the fix must still allow, red-checked with the over-eager fix as its plant. A plant is a deliberate break in the code under test, made to check that a test turns red.
 - **contract**: it pins a rule a spec or decision record states. Cite it. Behaviour pinned only because the code does it today is a finding, not a contract.
 - **edge**: it reaches a case that driving the app cannot. A property test, one that checks a rule across generated inputs, is a strong way to reach edges.
 
