@@ -63,9 +63,9 @@ says how an entry is written.
 ### SA1402: one top-level type per file
 
 - **Tool:** StyleCop.Analyzers.
-- **Why:** no file holds several types, DTOs clumped together say. As a build error it fails every
-  build, so no agent can skip it (dydo's DYD-1918). Alone it leaks twice, so it is adopted with
-  RCS1060 and IDE0211, which close the two leaks.
+- **Why:** each file holds one type, so no file clumps several together, DTOs for example. As a
+  build error it fails every build, so no agent can skip it (dydo's DYD-1918). Alone it leaks
+  twice, so it is adopted with RCS1060 and IDE0211, which close the two leaks.
 - **Turn it on:** a `stylecop.json` beside `Directory.Build.props`, counting all five kinds of type
   (records count as class):
 
@@ -103,7 +103,9 @@ says how an entry is written.
 
   The category lines turn every other StyleCop rule off, so the package supplies exactly SA1402;
   the explicit SA1402 line outranks its category's `none`. SA0001 reports on the compilation, not a
-  line, so its category setting does not reach it and it is turned off by id.
+  line, so its category setting does not reach it and it is turned off by id. The `none` lines are
+  only for a project StyleCop is new to: a project that already runs other StyleCop rules adds the
+  SA1402 line alone, because the category lines would turn those rules off.
 - **Notes:** partial parts of one type and `file`-local types are allowed. Several parts of one
   type in one file are not enforced either way: they still hold one type. Mixing the plain and
   verbatim spellings of one name (`A` and `@A`) is unsupported: SA1402 compares the identifier's
@@ -122,7 +124,8 @@ says how an entry is written.
   dotnet_diagnostic.RCS1060.severity = error
   ```
 
-  The category line turns every other Roslynator rule off.
+  The category line turns every other Roslynator rule off, so it is only for a project Roslynator
+  is new to: a project that already runs other Roslynator rules adds the RCS1060 line alone.
 - **Notes:** partial parts and `file`-local types are allowed. It rejects several parts of one type
   in one file only in some layouts, beside an extra `file` type or in separate namespace blocks,
   for example, so that case is not enforced either way.

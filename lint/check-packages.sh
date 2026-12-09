@@ -8,15 +8,26 @@ fail() {
 }
 
 entries() {
+  local listing
   case "$1" in
-    *.nupkg) unzip -Z1 "$1" | grep -v -E '^(_rels/|\[Content_Types\]\.xml$|package/services/metadata/)' | sort ;;
-    *.tgz) tar -tzf "$1" | sort ;;
+    *.nupkg)
+      listing="$(unzip -Z1 "$1")" || fail "$1 is not a readable zip archive"
+      { grep -v -E '^(_rels/|\[Content_Types\]\.xml$|package/services/metadata/)' <<<"$listing" || true; } | sort
+      ;;
+    *.tgz)
+      listing="$(tar -tzf "$1")" || fail "$1 is not a readable gzip tarball"
+      sort <<<"$listing"
+      ;;
   esac
+}
+
+manifest() {
+  unzip -p "$1" "$2" || fail "$1 has no readable $2"
 }
 
 expect_entries() {
   local package="$1" expected="$2" actual
-  actual="$(entries "$package")"
+  actual="$(entries "$package")" || exit 1
   [ "$actual" = "$expected" ] || fail "$package holds:
 $actual
 expected:
@@ -28,19 +39,22 @@ check_analyzers() {
   expect_entries "$1" "Dydo.Analyzers.nuspec
 README.md
 analyzers/dotnet/cs/Dydo.Analyzers.dll"
-  nuspec="$(unzip -p "$1" Dydo.Analyzers.nuspec)"
+  nuspec="$(manifest "$1" Dydo.Analyzers.nuspec)" || exit 1
   grep -q '<developmentDependency>true</developmentDependency>' <<<"$nuspec" || fail "$1 is not a development dependency"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
 }
 
 check_tool() {
-  if unzip -p "$1" dydo.nuspec | grep -q -i 'Dydo.Analyzers'; then fail "$1 names Dydo.Analyzers"; fi
-  if entries "$1" | grep -q -i 'Dydo.Analyzers'; then fail "$1 carries Dydo.Analyzers"; fi
+  local nuspec actual
+  nuspec="$(manifest "$1" dydo.nuspec)" || exit 1
+  actual="$(entries "$1")" || exit 1
+  if grep -q -i 'Dydo.Analyzers' <<<"$nuspec"; then fail "$1 names Dydo.Analyzers"; fi
+  if grep -q -i 'Dydo.Analyzers' <<<"$actual"; then fail "$1 carries Dydo.Analyzers"; fi
 }
 
 check_plugin() {
   local actual base
-  actual="$(entries "$1")"
+  actual="$(entries "$1")" || exit 1
   for base in LICENSE README.md index.d.mts index.mjs package.json plugin.mjs; do
     grep -q -x "package/$base" <<<"$actual" || fail "$1 lacks $base"
   done

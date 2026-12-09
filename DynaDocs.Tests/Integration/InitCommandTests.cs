@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
 using DynaDocs.Utils;
@@ -80,6 +81,74 @@ public class InitCommandTests : IntegrationTestBase
                 ScaffoldTree.Read($"Scaffold/dydo/reference/stacks/{page}"),
                 ReadFile($"dydo/reference/stacks/{page}"));
         }
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1919 item 5 (update-dydo merges the stack records into an existing project: steps 3 and 6 add each page the tree lacks and keep a project edit beside upstream's, and step 8's dydo check passes)")]
+    public async Task UpdateDydo_MergesTheStackRecordsIntoAnExistingTree()
+    {
+        (await InitProjectAsync("none")).AssertSuccess();
+        var theirsDotnet = ScaffoldTree.Read("Scaffold/dydo/reference/stacks/dotnet.md").ReplaceLineEndings("\n");
+        var baseDotnet = theirsDotnet.Replace("## Rules\n", "", StringComparison.Ordinal);
+        Assert.NotEqual(theirsDotnet, baseDotnet);
+        const string projectEdit = "\nThis project adopts SA1402, RCS1060 and IDE0211.\n";
+        Directory.Delete(Path.Combine(DydoDir, "reference", "stacks"), true);
+        WriteFile("dydo/reference/stacks/dotnet.md", baseDotnet + projectEdit);
+
+        var reference = Path.Combine(Path.GetTempPath(), $"dydo-reference-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(reference);
+        try
+        {
+            Environment.CurrentDirectory = reference;
+            (await InitProjectAsync("all")).AssertSuccess();
+            Environment.CurrentDirectory = TestDir;
+
+            var pages = Directory.GetFiles(Path.Combine(reference, "dydo", "reference", "stacks"))
+                .Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(new[] { "_stacks.md", "dotnet.md", "python.md", "typescript.md" }, pages);
+            foreach (var page in pages)
+            {
+                var theirs = File.ReadAllText(Path.Combine(reference, "dydo", "reference", "stacks", page)).ReplaceLineEndings("\n");
+                var ours = $"dydo/reference/stacks/{page}";
+                WriteFile(ours, page == "dotnet.md" ? MergeFile(ReadFile(ours), baseDotnet, theirs) : theirs);
+            }
+        }
+        finally
+        {
+            Environment.CurrentDirectory = TestDir;
+            TestDirectory.Delete(reference);
+        }
+
+        Assert.Equal(theirsDotnet + projectEdit, ReadFile("dydo/reference/stacks/dotnet.md"));
+        foreach (var page in new[] { "_stacks.md", "typescript.md", "python.md" })
+        {
+            Assert.Equal(
+                ScaffoldTree.Read($"Scaffold/dydo/reference/stacks/{page}").ReplaceLineEndings("\n"),
+                ReadFile($"dydo/reference/stacks/{page}"));
+        }
+
+        var check = await CheckAsync();
+        Assert.True(check.ExitCode == 0, $"exit {check.ExitCode}:\n{check.Stdout}{check.Stderr}");
+    }
+
+    private string MergeFile(string ours, string ancestor, string theirs)
+    {
+        var files = new[] { ours, ancestor, theirs }.Select((text, index) =>
+        {
+            var path = Path.Combine(TestDir, $"merge-{index}.md");
+            File.WriteAllText(path, text);
+            return path;
+        }).ToArray();
+        var startInfo = new ProcessStartInfo("git") { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "merge-file", "-p", files[0], files[1], files[2] })
+            startInfo.ArgumentList.Add(argument);
+        using var process = Process.Start(startInfo)!;
+        var merged = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        foreach (var file in files)
+            File.Delete(file);
+        Assert.Equal(0, process.ExitCode);
+        return merged;
     }
 
     #region Adopted dydo version

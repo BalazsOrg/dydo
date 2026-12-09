@@ -75,7 +75,7 @@ public class ScaffoldTreeTests
 
     private static readonly string[] StackPages = ["_stacks.md", "dotnet.md", "typescript.md", "python.md"];
 
-    private static string ScaffoldDirectory =>Path.Combine(RepositoryRoot(), "Scaffold");
+    private static string ScaffoldDirectory => Path.Combine(RepositoryRoot(), "Scaffold");
 
     private static IEnumerable<string> ScaffoldFiles() =>
         Directory.GetFiles(ScaffoldDirectory, "*", SearchOption.AllDirectories);
