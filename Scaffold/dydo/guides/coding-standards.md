@@ -261,6 +261,8 @@ Each class, interface, or enum lives in its own file. Filename matches type name
 ✗ Models.cs contains multiple classes
 ```
 
+For C#, the build can enforce one top-level type per file as an error through SA1402, RCS1060 and IDE0211. The [.NET stack record](../reference/stacks/dotnet.md) holds their settings, why all three are needed, and what they allow. None of them checks that the filename matches the type name.
+
 **Exception:** Frontend props interfaces may be co-located with their component.
 
 ### Generated Code

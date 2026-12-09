@@ -13,4 +13,8 @@
     <PackageReference Include="Roslynator.Analyzers" Version="5.0.1" PrivateAssets="all" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Dydo.Analyzers' and '$(MSBuildProjectName)' != 'GateMetrics'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)lint/Dydo.Analyzers/Dydo.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

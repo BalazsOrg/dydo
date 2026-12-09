@@ -794,6 +794,53 @@ jobs:
       - name: Test
         run: dotnet test --no-build --verbosity normal
 
+  lint-packages:
+    needs: viewer
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download viewer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-dist
+          path: viewer/dist
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+
+      - name: Pack dydo and Dydo.Analyzers
+        run: |
+          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check package contents
+        run: >-
+          bash lint/check-packages.sh
+          '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
+          '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
+          '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
   full-stack:
     needs: viewer
     runs-on: ubuntu-latest
