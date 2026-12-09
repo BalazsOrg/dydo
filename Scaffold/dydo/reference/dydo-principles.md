@@ -16,33 +16,73 @@ in its principles skills, which `author-principles` writes.
 
 **The user can't scale; agents can.** His attention is the scarce resource.
 
+Principles that apply:
+
+- `dydo-attention-human-decisions`
+- `dydo-effort-right-sized-bureaucracy`
+
 ### dydo-aligned-intent
 
 **Align intent.** The system is an extension of the user's will: his values, what he thinks is good
    code, and what he thinks is good aesthetically. His intent must be elicited, then reflected everywhere.
+
+Principles that apply:
+
+- `dydo-attention-human-decisions`
+- `dydo-design-shared-language`
 
 ### dydo-finite-context
 
 **An agent's context is finite.** A full context gets dumber or gets compacted, and either way it
    works worse.
 
+Principles that apply:
+
+- `dydo-context-keep-related-work`
+- `dydo-context-pointers`
+
 ### dydo-everything-evolves
 
 **Everything evolves.** Agents, tools and platforms keep getting better. The system stays modular and
    light so that something new never strands it.
 
+Principles that apply:
+
+- `dydo-design-outcomes-over-methods`
+- `dydo-design-reuse-before-build`
+- `dydo-effort-right-sized-bureaucracy`
+
 ### dydo-efficiency
 
 **Efficiency.** The best result for the time and tokens spent.
+
+Principles that apply:
+
+- `dydo-context-keep-related-work`
+- `dydo-design-reuse-before-build`
+- `dydo-effort-right-sized-bureaucracy`
+- `dydo-effort-right-agent`
+- `dydo-review-high-impact`
 
 ### dydo-easy-path
 
 **Agents are set up for success.** The easy path is the right path.
 
+Principles that apply:
+
+- `dydo-context-pointers`
+- `dydo-design-outcomes-over-methods`
+
 ### dydo-verify-own-work
 
 **Agents can verify their own work.** Consequence: by the time a PR reaches the user, he has very high
    confidence it is correct, because the problems were caught along the way.
+
+Principles that apply:
+
+- `dydo-effort-right-sized-bureaucracy`
+- `dydo-review-high-impact`
+- `dydo-verification-independent-evidence`
 
 ## Principles
 
@@ -56,7 +96,6 @@ Ask the user only what only he can decide, and make it clear whether he is neede
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-scarce-attention`, `dydo-aligned-intent`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 ### Context
@@ -69,7 +108,6 @@ Keep related work with one agent when the shared context is worth more than the 
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-finite-context`, `dydo-efficiency`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 #### dydo-context-pointers
@@ -80,7 +118,6 @@ Give the context needed now, and pointers to the rest.
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-finite-context`, `dydo-easy-path`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 #### dydo-context-lean-skills
@@ -104,7 +141,6 @@ Constrain outcomes, not methods.
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-everything-evolves`, `dydo-easy-path`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 #### dydo-design-reuse-before-build
@@ -115,7 +151,6 @@ Don't reinvent the wheel unless it's really necessary.
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-everything-evolves`, `dydo-efficiency`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 #### dydo-design-shared-language
@@ -128,7 +163,6 @@ This is the same idea as Matt Pocock's domain modelling. And in fact the idea of
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-aligned-intent`
 origin: [DECIDED, DYD-1100](https://linear.app/bodnar-balazs/issue/DYD-1100#comment-bdb6b643-f33d-4bd0-b801-c33566d63bca)
 
 ### Effort
@@ -141,7 +175,6 @@ Bureaucracy has a right amount. Too little and the user becomes the bottleneck a
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-scarce-attention`, `dydo-everything-evolves`, `dydo-efficiency`, `dydo-verify-own-work`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 #### dydo-effort-right-agent
@@ -152,7 +185,6 @@ Use the right agent for the right task.
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-efficiency`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 ### Review
@@ -165,7 +197,6 @@ Review when it has a high impact: early enough so incorrect work isn't built upo
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-efficiency`, `dydo-verify-own-work`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 ### Verification
@@ -178,7 +209,6 @@ Build confidence through complementary evidence and fresh judgement that catch d
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-verify-own-work`
 origin: [DECIDED, Part B](https://linear.app/bodnar-balazs/issue/DYD-1078#comment-9ac278c0-00f3-4688-9971-2693bfc14e38)
 
 ## Related

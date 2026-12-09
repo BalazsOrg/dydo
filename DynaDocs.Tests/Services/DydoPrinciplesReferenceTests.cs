@@ -72,23 +72,75 @@ public partial class DydoPrinciplesReferenceTests
         Assert.Equal(leaves, indexed.OrderBy(slug => slug, StringComparer.Ordinal).ToList());
     }
 
+    // A leaf may cite a broader principle; the axioms list their principles instead (DYD-2039).
     [Fact]
-    public void EveryCitedSlug_IsAnAxiomOrAPrinciple()
+    public void EveryCitedSlug_IsAPrinciple()
     {
         var root = RepositoryRoot();
-        var known = LawSlugs(root);
+        var principles = IndexLines(root).Select(line => line.Slug).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (slug, cite) in Cites(root))
+        {
+            Assert.True(principles.Contains(cite.Groups["slug"].Value),
+                $"{slug} cites {cite.Groups["slug"].Value}, which is no principle");
+            Assert.True(File.Exists(Path.Combine(root, cite.Groups["path"].Value)),
+                $"{slug} cites {cite.Groups["slug"].Value} at {cite.Groups["path"].Value}, which does not exist");
+        }
+    }
+
+    [Fact]
+    public void NoLeaf_NamesOrLinksAnAxiom()
+    {
+        var root = RepositoryRoot();
+        var axioms = AxiomLists(root).Keys.ToList();
+        var named = new List<string>();
 
         foreach (var (slug, _) in IndexLines(root))
         {
-            var cites = Leaf(root, slug).Single(line => line.StartsWith("cites: ", StringComparison.Ordinal));
-            foreach (Match cite in CiteRegex().Matches(cites))
+            var leaf = string.Join('\n', Leaf(root, slug));
+            named.AddRange(axioms.Where(axiom => leaf.Contains(axiom, StringComparison.Ordinal)).Select(axiom => $"{slug}: {axiom}"));
+            if (leaf.Contains(AxiomsFile, StringComparison.Ordinal) || leaf.Contains("axioms.md", StringComparison.Ordinal))
+                named.Add($"{slug}: {AxiomsFile}");
+        }
+
+        Assert.True(axioms.Count > 0, $"{AxiomsFile} has no axioms");
+        Assert.True(named.Count == 0, "leaves that name or link an axiom:\n  " + string.Join("\n  ", named));
+    }
+
+    [Fact]
+    public void EveryAxiomListEntry_IsAPrincipleWithItsLeaf()
+    {
+        var root = RepositoryRoot();
+        var principles = IndexLines(root).Select(line => line.Slug).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (axiom, listed) in AxiomLists(root))
+        {
+            Assert.Equal(listed.Count, listed.Distinct(StringComparer.Ordinal).Count());
+            foreach (var slug in listed)
+                Assert.True(principles.Contains(slug), $"{axiom} lists {slug}, which is no principle in the index");
+        }
+    }
+
+    // The chain: each principle is listed under an axiom, or cites a broader principle that leads to one.
+    [Fact]
+    public void EveryPrinciple_IsReachedFromAnAxiom()
+    {
+        var root = RepositoryRoot();
+        var reached = AxiomLists(root).Values.SelectMany(listed => listed).ToHashSet(StringComparer.Ordinal);
+        var cites = Cites(root).ToList();
+
+        for (var grew = true; grew;)
+        {
+            grew = false;
+            foreach (var (slug, cite) in cites)
             {
-                Assert.True(known.Contains(cite.Groups["slug"].Value),
-                    $"{slug} cites {cite.Groups["slug"].Value}, which is no axiom or principle");
-                Assert.True(File.Exists(Path.Combine(root, cite.Groups["path"].Value)),
-                    $"{slug} cites {cite.Groups["slug"].Value} at {cite.Groups["path"].Value}, which does not exist");
+                if (reached.Contains(cite.Groups["slug"].Value) && reached.Add(slug))
+                    grew = true;
             }
         }
+
+        var unreached = IndexLines(root).Select(line => line.Slug).Where(slug => !reached.Contains(slug)).ToList();
+        Assert.True(unreached.Count == 0, "principles no axiom's list reaches:\n  " + string.Join("\n  ", unreached));
     }
 
     [Fact]
@@ -134,15 +186,19 @@ public partial class DydoPrinciplesReferenceTests
     }
 
     // The render: the header, the axioms one level down, each group's leaves under it in index
-    // order, each leaf under its slug with its title line dropped and its cites reduced to slugs
-    // (the paths name files a project does not have), and the footer.
+    // order, each leaf under its slug with its title line dropped, and the footer. The axioms'
+    // lists and the leaves' cites are reduced to slugs: the paths name files a project does not have.
     internal static string Render(string root)
     {
         var text = new StringBuilder(Header.ReplaceLineEndings("\n"));
 
         text.Append("\n## Axioms\n");
         foreach (var line in AxiomSections(root))
-            text.Append('\n').Append(line.StartsWith("## ", StringComparison.Ordinal) ? "#" + line : line);
+        {
+            text.Append('\n').Append(line.StartsWith("## ", StringComparison.Ordinal)
+                ? "#" + line
+                : CitePathRegex().Replace(line, ""));
+        }
 
         text.Append("\n\n## Principles\n");
         foreach (var line in SkillBody(root))
@@ -184,6 +240,41 @@ public partial class DydoPrinciplesReferenceTests
 
         return lines;
     }
+
+    // Each axiom's slug, with the principles its list names, in order. Each entry's path must be
+    // its principle's leaf.
+    private static Dictionary<string, List<string>> AxiomLists(string root)
+    {
+        var lists = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        List<string>? current = null;
+
+        foreach (var line in AxiomSections(root))
+        {
+            if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                current = [];
+                lists.Add(line[3..].Trim(), current);
+                continue;
+            }
+
+            var entry = AxiomListEntryRegex().Match(line);
+            if (!entry.Success || current is null)
+                continue;
+
+            var slug = entry.Groups["slug"].Value;
+            Assert.Equal($"{SkillFolder}/resources/{slug}.md", entry.Groups["path"].Value);
+            current.Add(slug);
+        }
+
+        return lists;
+    }
+
+    // Every leaf's cites, as (citing slug, cited match); a leaf without a cites line cites nothing.
+    private static IEnumerable<(string Slug, Match Cite)> Cites(string root) =>
+        IndexLines(root).SelectMany(line => Leaf(root, line.Slug)
+            .Where(leafLine => leafLine.StartsWith("cites: ", StringComparison.Ordinal))
+            .SelectMany(cites => CiteRegex().Matches(cites))
+            .Select(cite => (line.Slug, cite)));
 
     private static IEnumerable<string> SkillBody(string root) =>
         ReadLines(Path.Combine(root, SkillFolder, "SKILL.md")).Skip(1).SkipWhile(line => line != "---").Skip(1);
@@ -249,4 +340,7 @@ public partial class DydoPrinciplesReferenceTests
 
     [GeneratedRegex(@" \(`[^`]+`\)")]
     private static partial Regex CitePathRegex();
+
+    [GeneratedRegex(@"^- `(?<slug>[a-z0-9-]+)` \(`(?<path>[^`]+)`\)$")]
+    private static partial Regex AxiomListEntryRegex();
 }

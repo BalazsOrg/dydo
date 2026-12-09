@@ -8,5 +8,4 @@ This is the same idea as Matt Pocock's domain modelling. And in fact the idea of
 
 **Can lose to** to be written by Balazs.
 
-cites: `dydo-aligned-intent` (`dydo/law/dydo/axioms.md`)
 origin: [DECIDED, DYD-1100](https://linear.app/bodnar-balazs/issue/DYD-1100#comment-bdb6b643-f33d-4bd0-b801-c33566d63bca)
