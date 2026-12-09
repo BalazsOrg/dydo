@@ -21,7 +21,7 @@ rule on fixes every violation it reports; a rule the project cannot pass yet is 
 ## Pages
 
 - [.NET](./dotnet.md) - C# rules from StyleCop, Roslynator and the .NET SDK, and `Dydo.Analyzers`
-- [TypeScript](./typescript.md) - ESLint rules, stylelint rules for CSS, and `eslint-plugin-dydo`
+- [TypeScript](./typescript.md) - ESLint rules, a stylelint setting for CSS, and `eslint-plugin-dydo`
 - [Python](./python.md) - no rules recorded yet
 
 ## Entry format
