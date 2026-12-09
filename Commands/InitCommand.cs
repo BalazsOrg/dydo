@@ -143,7 +143,6 @@ public static class InitCommand
         Console.WriteLine();
         Console.WriteLine("Next steps:");
         Console.WriteLine("  1. Customize dydo/understand/architecture.md for your project");
-        Console.WriteLine("  2. Customize dydo/guides/coding-standards.md");
         Console.WriteLine();
 
         var completionResult = ShellCompletionInstaller.Install();

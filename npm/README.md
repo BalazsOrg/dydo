@@ -40,7 +40,7 @@ dydo fix              # repair supported documentation problems
 ```
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json`. Use `dydo init <integration> --join` when wiring
+`dydo.json`. Use `dydo init <integration> --join` when wiring
 another runtime or machine into an existing project.
 
 ## Skills

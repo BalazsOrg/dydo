@@ -128,6 +128,5 @@ public class FreshInstallationSteps(CliScenario scenario)
         ## Related
 
         - [dydo Glossary](../reference/dydo-glossary.md) - Work and knowledge vocabulary
-        - [Coding Standards](../guides/coding-standards.md) - Code conventions
         """;
 }

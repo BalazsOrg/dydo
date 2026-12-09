@@ -16,8 +16,7 @@ If you're new here:
 1. **[About](./understand/about.md)** - What this project is and why it exists
 2. **[Architecture](./understand/architecture.md)** - How the system is structured
 3. **[About DynaDocs](./reference/about-dynadocs.md)** - Full feature overview, installation, and quick start
-4. **[Coding Standards](./guides/coding-standards.md)** - Read before writing code
-5. **[Glossary](./glossary.md)** - The root domain glossary: the universal terms, and the list of area glossaries
+4. **[Glossary](./glossary.md)** - The root domain glossary: the universal terms, and the list of area glossaries
 
 ---
 
@@ -29,7 +28,7 @@ Why things exist and how they fit together - architecture, guard system, roles, 
 
 ### [Guides](./guides/_guides.md)
 
-How-to instructions - coding standards, writing documentation, troubleshooting.
+How-to instructions - testing, writing documentation, troubleshooting.
 
 ### [Reference](./reference/_reference.md)
 

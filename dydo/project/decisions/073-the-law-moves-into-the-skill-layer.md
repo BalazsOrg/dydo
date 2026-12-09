@@ -118,6 +118,11 @@ reflected." His reason the tech side ships
 can ship with dydo".
 
 - `dydo init` writes dydo's general tech principles into the project's own `tech-principles` skill.
+
+> **Amended 2026-12-09** (Balazs, [DYD-1684](https://linear.app/bodnar-balazs/issue/DYD-1684) Q62,
+> "We don't need to write it if it's treated like all the other skills (simplest, cleanest) -
+> because it is kind of a skill..."): `dydo init` does not write it. `tech-principles` reaches a
+> project the way every dydo skill does, through the skills archive. The rest of §3 stands.
 - `update-dydo` merges later releases into it and keeps the project's changes, the way every dydo
   skill already updates. The skill is the project's under
   [DR 049](./049-skills-are-the-source-retire-the-compiler.md) §4.

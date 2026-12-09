@@ -13,7 +13,8 @@ This folder answers "How do I DO this?" - step-by-step instructions for common t
 
 ## Contents
 
-- **coding-standards.md** - Code conventions and style rules
+- [Testing Strategy](./testing-strategy.md) - where each kind of proof runs, and the gates it owes
+- [Working-Tree Standard](./working-tree-standard.md) - how a Project's work moves through branches, worktrees, commits and merges
 
 ## When to Add Docs Here
 
