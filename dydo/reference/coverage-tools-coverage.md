@@ -25,8 +25,8 @@ The Python, JavaScript and TypeScript rows take their targets from the source in
 `gate_adapter._target_paths`: the stack's non-test rows. The external-host drivers of DR 048's
 Amendment 2026-09-17 were deleted in the 4.0.0 purge; their conditional exemption is retired.
 
-The viewer TypeScript join reads Istanbul LCOV per module: `DA` lines for the line floor, `BRDA` branches
-for the branch floor, and `FN`/`FNDA` function counters. Node's reporter can give two functions the
+The viewer TypeScript join reads Istanbul LCOV per module: `DA` lines for line coverage, `BRDA` branches
+for branch coverage, and `FN`/`FNDA` function counters. Node's reporter can give two functions the
 same name; their `FNDA` counters follow their `FN` lines in order, so each pairs with its own line
 rather than the last counter of that name. Each `DA` line belongs to the innermost
 callable spanning it, so a component is charged neither the complexity nor the coverage of its
