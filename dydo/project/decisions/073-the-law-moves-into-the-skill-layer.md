@@ -78,7 +78,7 @@ not living in the reference."
 - Driving the app is a skill, which is why the verification skill is not reference. Making good tech
   and product decisions is a skill too.
 
-Its slug, its statement as a law entry and the axiom it cites are open (Open point 1).
+Its slug, its statement as a law entry and the axiom whose list would name it are open (Open point 1).
 
 ### 2. The law's principles move into the skill layer (Q22, Q24, Q26)
 
@@ -260,11 +260,12 @@ councils and the tribunal.
 ## Open points
 
 1. **The skill/doc cut as a law entry.** §1 records it in his words. Its slug (in the design group,
-   `dydo-design-…`), its one-line statement and the axiom it cites are his, and no ruling names
-   them.
+   `dydo-design-…`), its one-line statement and the axiom whose list would name it are his, and no
+   ruling names them.
 2. **The adopter's short guide.** DR 066 decision 6 gives adopters a short guide to their own law:
    F11's test, the law's three parts, a principle cites an axiom or a broader principle, a DR cites
-   the law it applies, the owner writes it. No ruling says whether it stays as a doc, moves into
+   the law it applies, the owner writes it. That citing direction is historical: each axiom now
+   lists its principles (§2, amended). No ruling says whether the guide stays as a doc, moves into
    `author-principles`, or goes.
 3. **Where the axioms live.** *Resolved by [DYD-2039](https://linear.app/bodnar-balazs/issue/DYD-2039):*
    the axioms stay in docs as a reference, and under each axiom are the principles that apply to it,
