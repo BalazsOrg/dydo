@@ -12,7 +12,7 @@ A **principle** is a value judgement that follows from an axiom or a broader pri
 | tech | `tech-principles` | `tech-` | Technical values and choices. `/implement` and `/review` point at it. |
 | product | `<product>-principles`, named for the product: `acme-principles` | the product's name: `acme-` | What gets built and how. Grown in grilling sessions, read for product calls and spec checks. |
 
-Every principle is the **owner's**: you prepare a change, the owner approves its exact text, and only then is it written. Case law, the axioms' own files and the retired list stay in docs.
+Every principle is the **owner's**: you prepare a change, the owner approves its exact text, and only then is it written. Case law, the axioms' own files and the retired list stay in docs. Under each axiom is the list of principles that apply to it; a principle names no axiom.
 
 ## The shape
 
@@ -37,13 +37,21 @@ A principles skill is an **index** with one **leaf** per principle, at `skills/e
 
   **Can lose to** <the value it is weighed against, and when that value wins>.
 
-  cites: `<slug>` (`<repository-root path of the file that holds it>`), ...
+  cites: `<slug>` (`<repository-root path of its leaf>`), ...
   origin: [<the ruling, grilling decision or DR it came from>](<link>)
+  ```
+
+- The **axiom's list**, under each axiom in the file that holds the axioms, wherever the project keeps it, names each principle that applies to that axiom, one line each, in index order:
+
+  ```
+  Principles that apply:
+
+  - `<slug>` (`<repository-root path of its leaf>`)
   ```
 
 **Slugs** are `<prefix>-<group>-<name>`. A group is the kind of choice the principle guides; an area is never part of the slug. A slug is never renamed or reused.
 
-**cites** names the axioms or broader principles the leaf follows from, each by slug and by the repository-root path of the file that holds it, wherever the project keeps it. Agents applying the leaf need not read them.
+**cites** names the broader principles the leaf follows from, each by slug and by the repository-root path of its leaf. A leaf that follows from no broader principle has no `cites` line. Agents applying the leaf need not read them.
 
 ## 1. Name the change
 
@@ -66,11 +74,11 @@ For Add, Sharpen and Supersede, write the new principle as one sentence. For Ret
 
 Draft every file and line the change touches, as text you can show:
 
-- **Add.** A new slug, unused in the index and in the retired list. A new leaf, and its line in the index under its group.
+- **Add.** A new slug, unused in the index and in the retired list. A new leaf, its line in the index under its group, and its line in the list of each axiom it applies to.
 - **Sharpen.** Edit the leaf and its index line in place.
 - **Supersede.** The new principle as an Add, and the old one retired as `superseded by <new-slug>`.
-- **Retire.** Remove the leaf and its index line. Add a row to the flavour's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name.
-- **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it, a broader principle, or an axiom, in this same diff.
+- **Retire.** Remove the leaf, its index line and its line in every axiom's list. Add a row to the flavour's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name.
+- **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it or another broader principle, or list it under an axiom instead, in this same diff.
 - **A new `retired.md`.** If the file is missing, draft it whole:
 
   ```
@@ -89,14 +97,14 @@ Draft every file and line the change touches, as text you can show:
 
 - **A new skill.** Draft its whole `SKILL.md`, holding its first principle, never empty. For `<product>-principles`, the description is `"<Product>'s product principles, on what gets built and how. Use for a product call, or to check a spec against them."`, quoted. Draft, too, its line in every list the project keeps of its skills, such as a category README or a glossary.
 
-**Done when** the whole diff exists as text: every file and every line, the retired row and every child leaf where there are some, and for a new skill its catalog lines.
+**Done when** the whole diff exists as text: every file and every line, the axiom list lines, the retired row and every child leaf where there are some, and for a new skill its catalog lines.
 
 ## 3. Test the draft
 
 Test the drafted text, every line it adds or changes in a leaf or the index, not the one sentence you started from:
 
 - **F11's test.** For the principle, each bullet under it, and its index line: could a reasonable person choose otherwise in a given case and still be right? A principle that fails is no principle: file a ticket for the lint, test or gate that holds it, tell the owner, and stop. A bullet or index line that fails is redrafted to say only what the principle says, and the checkable rule gets its own ticket. Then name the value the principle can lose to.
-- **The chain.** Every principle in the diff, children included, cites an axiom or a broader principle, and following `cites` ends at an axiom. A chain that ends nowhere is rejected: tell the owner which axiom it lacks. Axioms are the owner's too.
+- **The chain.** Every principle in the diff, children included, is in an axiom's list, or cites a broader principle, and following `cites` ends at a principle in an axiom's list. A chain that ends nowhere is rejected: tell the owner which axiom it lacks. Axioms and their lists are the owner's too.
 - **Overlap.** An Add that an existing principle already says becomes a Sharpen of that one: go back to step 2.
 
 A Retire with no child leaves only needs its reason.
@@ -113,7 +121,7 @@ A Retire with no child leaves only needs its reason.
 ## 5. Write and commit
 
 1. Write the files exactly as approved. For a new skill, then run `node setup-skills.mjs` so both hosts find it.
-2. Check the result. Every index line has its leaf, and every leaf has its index line. Every slug in `cites` exists. Every retired slug is gone from the index and from every `cites`. Run the project's docs check (`dydo check`).
+2. Check the result. Every index line has its leaf, and every leaf has its index line. Every slug in `cites` and in an axiom's list has its leaf, and no leaf names an axiom. Every retired slug is gone from the index, from every `cites` and from every axiom's list. Run the project's docs check (`dydo check`).
 3. Commit the change alone. The commit carries the owner's yes as a trailer, one line for each yes the change holds:
 
    ```

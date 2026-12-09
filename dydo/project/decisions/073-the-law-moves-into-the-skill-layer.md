@@ -8,6 +8,8 @@ applies: [dydo-context-pointers, dydo-context-lean-skills, dydo-design-reuse-bef
 
 # 073 - The Law Moves into the Skill Layer
 
+> **§2 amended 2026-12-09 by Balazs's [DYD-2039](https://linear.app/bodnar-balazs/issue/DYD-2039) ruling** (enacted by [DYD-2282](https://linear.app/bodnar-balazs/issue/DYD-2282)): "The principles are in the skills. The axioms could stay in the docs as reference. (And under that it's written which principles apply to it - not the other way around)." The axioms stay in docs, each listing the principles that apply to it, and no leaf points at an axiom. This resolves Open point 3.
+
 A **skill** teaches the agent to do something and changes how it works; **docs** are kept for
 posterity. Making good tech and product decisions is a skill, so the law's principles move out of
 `dydo/law/` and into the skill layer. Tech principles become a project-owned `tech-principles`
@@ -93,6 +95,8 @@ flavors of it. So the same meta skill can build them."
 - **The leaves point at their axioms**, and agents are not expected to read those: "I wouldn't
   discard the axioms either. Those can just be pointed to by the principals and the agent is not
   expected to read that as well."
+  *Amended by [DYD-2039](https://linear.app/bodnar-balazs/issue/DYD-2039):* the link runs the other
+  way. Each axiom lists the principles that apply to it, and the leaves name no axiom.
 - **Product principles** are a per-project skill, grown in grilling sessions. Reviewers may read it
   to check a spec, and it may support product calls ("how data should be collected, etc.").
 - **One author meta-skill** writes both flavours.
@@ -232,8 +236,8 @@ Each line below is DR 066's text as accepted; the replacement is what this recor
   the moves in every other skill's prose stay outside the law.
 - **Decision 6, layout.** "`dydo/law/`, one folder per law, each with `axioms.md`, one file per
   principle group, `cases/` and `retired.md`." → Principles live in the `tech-principles` and
-  `<product>-principles` skills (§2). Case law and `retired.md` stay in docs (§6). Where the axioms
-  live is open (Open point 3).
+  `<product>-principles` skills (§2). Case law and `retired.md` stay in docs (§6). The axioms stay
+  in docs too, each listing its principles (Open point 3, resolved by DYD-2039).
 - **Decision 6, dydo's tech law.** "**dydo's own tech law** is an example to write, not shipped." →
   dydo ships its general tech principles into each project's `tech-principles` skill (§3).
 - **Decision 6, adopters.** "**Adopters** get dydo's product law read-only at `law/dydo/`, beside
@@ -262,8 +266,9 @@ councils and the tribunal.
    F11's test, the law's three parts, a principle cites an axiom or a broader principle, a DR cites
    the law it applies, the owner writes it. No ruling says whether it stays as a doc, moves into
    `author-principles`, or goes.
-3. **Where the axioms live.** The leaves point at their axioms and agents need not read them (§2).
-   Whether axioms stay in docs or sit beside the leaves is not ruled.
+3. **Where the axioms live.** *Resolved by [DYD-2039](https://linear.app/bodnar-balazs/issue/DYD-2039):*
+   the axioms stay in docs as a reference, and under each axiom are the principles that apply to it,
+   not the other way around (§2, amended).
 4. **The principle-change check.** Its mechanism, and whether `dydo guard lift` serves it, is
    DYD-1866's (§5).
 5. **`tech-principles` or `coding-principles`.** Revisited at DYD-1684's final sweep (§2).
