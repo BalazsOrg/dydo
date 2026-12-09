@@ -5,7 +5,10 @@ name: Coverage
 # Windows, combines each stack's same-candidate platform reports, and uploads every report. Each leg
 # first runs its stack's tests uninstrumented, as ci.yml does, and that step alone decides the job:
 # its `report coverage` step continues on error, so a report that failed, crashed or measured
-# nothing never turns a job red. A union job goes red only when the reports do not belong to one
+# nothing never turns a job red. That step has its own 50-minute limit, above the facade's coverage row
+# deadline (1830 s; 2730 s for Windows Python), so a hang ends only that step and the evidence still
+# uploads; each leg job's limit covers setup, the test row's 1830 s, that 50 minutes and the uploads.
+# A union job goes red only when the reports do not belong to one
 # clean commit; failed tests a report records, a missing report and unreached code are notes.
 # Locally, `gap_check.py report coverage` produces the same per-stack report.
 on:
@@ -22,13 +25,11 @@ jobs:
           - os: ubuntu-24.04
             platform: linux
             python: .static-gates/python/bin/python
-            timeout: 45
           - os: windows-latest
             platform: windows
             python: .static-gates/python/Scripts/python.exe
-            timeout: 60
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.timeout }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,6 +132,7 @@ jobs:
 
       - name: Platform Python coverage report
         continue-on-error: true
+        timeout-minutes: 50
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
@@ -247,7 +249,7 @@ jobs:
             platform: windows
             python: .static-gates/python/Scripts/python.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -333,6 +335,7 @@ jobs:
 
       - name: Platform statechart coverage report
         continue-on-error: true
+        timeout-minutes: 50
         env:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
@@ -467,7 +470,7 @@ jobs:
             platform: windows
             python: .static-gates/python/Scripts/python.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Keep candidate bytes identical on both platforms
         run: git config --global core.autocrlf false
@@ -598,6 +601,7 @@ jobs:
 
       - name: Platform .NET coverage report
         continue-on-error: true
+        timeout-minutes: 50
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack dotnet
@@ -723,7 +727,7 @@ jobs:
   # wrote no coverage is a note, never a failed upload.
   viewer-coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
@@ -776,6 +780,7 @@ jobs:
 
       - name: Viewer coverage report
         continue-on-error: true
+        timeout-minutes: 50
         run: .static-gates/python/bin/python DynaDocs.Tests/coverage/gap_check.py report coverage --stack viewer
 
       - name: Print viewer coverage report

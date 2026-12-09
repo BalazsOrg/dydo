@@ -521,7 +521,7 @@ def collect_python_coverage(root, raw, inventory, verdict=None):
     sources = _target_paths(inventory, "python")
     native_platform = {"linux": "linux", "win32": "windows"}.get(sys.platform)
     selection = load_selection(root, sources, native_platform)
-    argv = [sys.executable, "-m", "unittest", "discover", "-s",
+    argv = [sys.executable, "-m", "python_suite", "{verdict}", "discover", "-s",
             "DynaDocs.Tests/coverage/tests", "-p", "test_*.py"]
     started = time.monotonic()
     child = native_collect(root, raw, sources, argv)

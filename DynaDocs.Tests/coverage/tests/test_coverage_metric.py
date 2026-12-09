@@ -374,6 +374,19 @@ def _workflow_steps(path):
     return jobs
 
 
+def _job_keys(text):
+    """Each job's own one-line keys, such as `timeout-minutes`, read below its `  name:` line."""
+    jobs, job = {}, None
+    for line in text.splitlines():
+        header = re.fullmatch(r'  ([\w-]+):', line)
+        if header:
+            job = jobs.setdefault(header[1], {})
+        entry = re.fullmatch(r'    ([\w-]+): (\S.*)', line)
+        if entry and job is not None:
+            job[entry[1]] = entry[2]
+    return jobs
+
+
 class CoverageWorkflowTests(unittest.TestCase):
     """The manual Coverage workflow: a plain test step decides each leg; coverage informs, never decides."""
     WORKFLOW = ROOT / '.github/workflows/coverage.yml'
@@ -418,6 +431,25 @@ class CoverageWorkflowTests(unittest.TestCase):
         self.assertEqual([], [step['name'] for step in tests if 'continue-on-error' in step])
         uploads = [step for step in steps[report + 1:] if step.get('uses', '').startswith('actions/upload-artifact')]
         self.assertEqual(['always()'], [step.get('if') for step in uploads])
+
+    def test_a_hung_coverage_report_ends_only_its_own_step(self):
+        """Job: contract: DR 068 G1, DYD-2355, every leg's report coverage step continues on error under
+        its own timeout, at least the facade's coverage row deadline (Windows Python's included), and the
+        leg job's timeout exceeds that step's plus the test row's deadline, so the uploads after it run"""
+        facade = runpy.run_path(str(TOOLS / 'gap_check.py'))
+        cleanup = facade['CLEANUP_SECONDS']
+        test_row = (facade['EXECUTION_SECONDS_MAXIMUM'] + cleanup) / 60
+        text = self.WORKFLOW.read_text(encoding='utf-8')
+        jobs = _workflow_steps(self.WORKFLOW)
+        for job, (stack, _) in self.LEGS.items():
+            with self.subTest(job=job):
+                row = facade['WINDOWS_PYTHON_COVERAGE_SECONDS'] if stack == 'python' else facade['EXECUTION_SECONDS_MAXIMUM']
+                report = next(step for step in jobs[job] if 'gap_check.py report coverage' in step.get('run', ''))
+                self.assertEqual('true', report.get('continue-on-error'))
+                step_limit = int(report.get('timeout-minutes', '0'))
+                self.assertGreater(step_limit, (row + cleanup) / 60)
+                job_limit = int(_job_keys(text)[job]['timeout-minutes'])
+                self.assertGreaterEqual(job_limit, step_limit + test_row + 15, 'setup and uploads need room')
 
     def test_the_windows_legs_run_their_selected_tests_and_require_each_to_pass(self):
         """Job: contract: DR 068 G1, DR 068 amendment 2026-11-18, DYD-2355, the Windows .NET leg runs
@@ -471,6 +503,16 @@ def _statechart_campaign(run, platform):
             'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
 
 
+def _reported(suite, returncode, failures=()):
+    """A `_run_reported` stand-in: the measured command records suite exit `suite` (None: records
+    nothing), as python_suite.py does, then the campaign exits `returncode` with `failures`."""
+    def run(argv, _root, _env, config, _config_path):
+        if suite is not None:
+            (Path(config['output']) / 'suite.json').write_text(json.dumps({'exit': suite}), encoding='utf-8')
+        return returncode, list(failures)
+    return run
+
+
 class SuiteVerdictFirstTests(unittest.TestCase):
     """A failed, skipped or unrun selected test is the verdict, exit 1, whatever the measurement did."""
 
@@ -485,7 +527,8 @@ class SuiteVerdictFirstTests(unittest.TestCase):
             (root / 'a.py').write_text('def f():\n    return 1\n', encoding='utf-8')
             run.write_inventory([{'path': 'a.py', 'language': 'python', 'role': 'target'}])
             with (mock.patch('python_platform.load_selection', return_value={}),
-                  mock.patch('python_coverage._run_reported', return_value=(1, ['measurement startup failed']))):
+                  mock.patch('python_coverage._run_reported',
+                             side_effect=_reported(1, 1, ['measurement startup failed']))):
                 report = gate_adapter.collect_python_coverage(root, run.raw, run.inventory)
             exit_code, payload = run.publish('python', report)
         self.assertEqual(1, exit_code)
@@ -645,7 +688,7 @@ class MeasurementCrashTests(unittest.TestCase):
         crash = ValueError('measurement crashed')
         patches = {
             'python': [mock.patch('python_platform.load_selection', return_value={}),
-                       mock.patch('python_coverage._run_reported', return_value=(0, [])),
+                       mock.patch('python_coverage._run_reported', side_effect=_reported(0, 0)),
                        mock.patch('coverage.Coverage'),
                        mock.patch('python_coverage.combine_counters', side_effect=crash)],
             'node': [mock.patch('inventory.git_file_state', return_value=([], [])),
@@ -668,7 +711,7 @@ class MeasurementCrashTests(unittest.TestCase):
         crash = mock.patch.object(gate_adapter, '_raw_artifacts', side_effect=OSError('artifact unreadable'))
         patches = {
             'python': [mock.patch('python_platform.load_selection', return_value={}),
-                       mock.patch('python_coverage._run_reported', return_value=(1, [])), crash],
+                       mock.patch('python_coverage._run_reported', side_effect=_reported(1, 1)), crash],
             'node': [mock.patch('inventory.git_file_state', return_value=([], [])),
                      mock.patch('gate_collect.repository_inputs', side_effect=OSError('inputs unreadable')),
                      mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)],
@@ -751,20 +794,67 @@ class MeasurementCrashTests(unittest.TestCase):
                 self.assertEqual(['functional'], [finding['gate'] for finding in payload['findings']])
                 self.assertTrue(payload['gaps'])
 
-    def test_a_c8_join_that_throws_after_a_passing_suite_exits_2(self):
-        """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed and whose join throws
-        exits 2, no report, never 1, which would read as failed tests"""
+    @staticmethod
+    def c8_campaign(suite, targets=('lib/a.js',)):
+        """javascript_coverage.cjs over one target, its test command `node suite.js OUTPUT` running `suite`."""
         with tempfile.TemporaryDirectory() as folder:
             root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
             (root / 'lib').mkdir(parents=True)
             (root / 'lib' / 'a.js').write_text('module.exports = 1;\n', encoding='utf-8')
-            (root / 'suite.js').write_text('process.exitCode = 0;\n', encoding='utf-8')
-            campaign = subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
-                                       '--output', str(output), '--targets-json', json.dumps(['lib/a.js', 'lib/a.js']),
-                                       '--command-json', json.dumps(['{node}', 'suite.js'])],
-                                      capture_output=True, text=True)
-            self.assertEqual(2, campaign.returncode, campaign.stderr)
-            self.assertIn('outside the target inventory', campaign.stderr)
+            (root / 'suite.js').write_text(suite, encoding='utf-8')
+            return subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
+                                   '--output', str(output), '--targets-json', json.dumps(list(targets)),
+                                   '--command-json', json.dumps(['{node}', 'suite.js', str(output)])],
+                                  capture_output=True, text=True)
+
+    def test_a_c8_join_that_throws_after_a_passing_suite_exits_2(self):
+        """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed and whose join throws
+        exits 2, no report, never 1, which would read as failed tests"""
+        campaign = self.c8_campaign('process.exitCode = 0;\n', ('lib/a.js', 'lib/a.js'))
+        self.assertEqual(2, campaign.returncode, campaign.stderr)
+        self.assertIn('outside the target inventory', campaign.stderr)
+
+    def test_a_c8_report_failure_after_passing_tests_exits_2_and_failing_tests_still_exit_1(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2368, the c8 campaign takes the test command's own exit
+        as its verdict: c8 failing to write its report after the tests passed is no report, exit 2,
+        and a failing test command is still failed tests, exit 1"""
+        breaks_report = ("require('fs').mkdirSync(require('path').join(process.argv[2], 'coverage-final.json'), "
+                         "{ recursive: true });\n")
+        campaign = self.c8_campaign(breaks_report)
+        self.assertEqual(2, campaign.returncode, campaign.stderr)
+        self.assertIn('after the tests passed', campaign.stderr)
+        self.assertEqual(1, self.c8_campaign('process.exitCode = 1;\n').returncode)
+
+    def test_a_python_measurement_exit_after_passing_tests_is_no_report(self):
+        """Job: contract: DR 068 G1, DYD-2355, a measured Python process that exits 70 at shutdown, its
+        measurement unreportable, after its suite recorded a pass exits 2 with no finding, never 1"""
+        import gate_adapter
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([{'path': 'DynaDocs.Tests/coverage/report.py', 'language': 'python', 'role': 'target'}])
+            with (mock.patch('python_platform.load_selection', return_value={}),
+                  mock.patch('python_coverage._run_reported', side_effect=_reported(0, 70))):
+                report = gate_adapter.collected_coverage(ROOT, run.run, 'python', run.inventory)
+            exit_code, payload = run.publish('python', report)
+        self.assertEqual(2, exit_code)
+        self.assertEqual([], payload['findings'])
+        self.assertIn('exited 70 with suite verdict passed', payload['gaps'][0]['message'])
+
+    def test_the_python_suite_records_its_own_verdict(self):
+        """Job: contract: DR 068 G1, DYD-2355, python_suite.py records exit 0 for a passing suite and exit 1
+        for a failing one or one that ran no test, the verdict a later measurement exit cannot change"""
+        cases = {'passes': ('def test_a(self): pass', 0), 'fails': ('def test_a(self): self.fail()', 1),
+                 'runs nothing': ('pass', 1)}
+        for name, (body, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                tests, verdict = Path(folder) / 'tests', Path(folder) / 'suite.json'
+                tests.mkdir()
+                (tests / 'test_x.py').write_text(f'import unittest\nclass X(unittest.TestCase):\n    {body}\n',
+                                                 encoding='utf-8')
+                run = subprocess.run([sys.executable, '-m', 'python_suite', str(verdict), 'discover', '-s', str(tests),
+                                      '-p', 'test_*.py'], cwd=TOOLS, capture_output=True, text=True)
+                self.assertEqual(expected, run.returncode, run.stderr)
+                self.assertEqual({'exit': expected}, json.loads(verdict.read_text(encoding='utf-8')))
 
 
 def _platform_report(commit, findings=(), notes=()):

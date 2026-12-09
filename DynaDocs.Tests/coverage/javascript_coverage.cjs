@@ -165,6 +165,25 @@ function join(root, output, targets, metrics = loadMetrics()) {
   return { schema: 1, modules };
 }
 
+// Under c8, runs the test command and records its own exit at `verdict`, apart from c8's exit.
+function suiteRun(verdict, command) {
+  const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env });
+  if (result.error) throw result.error;
+  const status = Number.isInteger(result.status) ? result.status : 130;
+  fs.mkdirSync(path.dirname(verdict), { recursive: true });
+  fs.writeFileSync(verdict, JSON.stringify({ exit: status }) + '\n');
+  return status;
+}
+
+function recordedSuite(verdict) {
+  try {
+    const status = JSON.parse(fs.readFileSync(verdict, 'utf8')).exit;
+    return Number.isInteger(status) ? status : null;
+  } catch {
+    return null;
+  }
+}
+
 function campaign(root, output, targets, command) {
   root = path.resolve(root); output = path.resolve(output);
   if (fs.existsSync(output) || !targets.length || !command.length) throw new Error('Invalid JavaScript campaign inputs');
@@ -178,10 +197,17 @@ function campaign(root, output, targets, command) {
   const argv = [c8, '--all', '--exclude-after-remap=false', '--reports-dir', output,
     '--temp-directory', path.join(output, 'tmp'), '--reporter=json', '--reporter=lcov'];
   for (const target of targets) argv.push('--include', target.replaceAll('\\', '/'));
-  argv.push('--', ...command.map(item => item === '{node}' ? process.execPath : item));
+  const verdict = path.join(output, 'suite.json');
+  argv.push('--', process.execPath, __filename, '--suite-run', verdict,
+    ...command.map(item => item === '{node}' ? process.execPath : item));
   const result = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
-  if (result.status !== 0) return Number.isInteger(result.status) ? result.status : 130;
+  if (!Number.isInteger(result.status)) return 130;
+  // The test command's own exit is the verdict; c8's exit says only whether its report was written (DYD-2355).
+  const suite = recordedSuite(verdict);
+  if (suite === null) throw new Error(`The test command recorded no verdict; c8 exited ${result.status}`);
+  if (suite !== 0) return suite === 130 ? 130 : 1;
+  if (result.status !== 0) throw new Error(`c8 exited ${result.status} after the tests passed`);
   fs.writeFileSync(path.join(output, 'joined.json'), JSON.stringify(join(root, output, targets, metrics), null, 2) + '\n');
   return 0;
 }
@@ -258,6 +284,7 @@ function typescriptCampaign(configFile, command) {
 
 function main(args = process.argv.slice(2)) {
   if (args[0] === '--typescript-run') return typescriptCampaign(args[1], args.slice(2));
+  if (args[0] === '--suite-run') return suiteRun(args[1], args.slice(2));
   if (args[0] === '--typescript-denominator') {
     const config = JSON.parse(fs.readFileSync(args[1], 'utf8'));
     process.stdout.write(JSON.stringify(typescriptDenominator(config.root, config.targets)));

@@ -441,8 +441,18 @@ def _run_reported(argv, root, env, config, config_path):
     return returncode, failures
 
 
+def _recorded_suite(verdict):
+    """The suite exit `python_suite.py` recorded, or None when it recorded none."""
+    try:
+        code = json.loads(verdict.read_text(encoding="utf-8"))["exit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return code if type(code) is int else None
+
+
 def collect(root, output, source_paths, command):
-    """Run one ordinary command, then combine native data and flat process counters."""
+    """Run one ordinary command, which records its suite verdict at `{verdict}`, then combine native
+    data and flat process counters."""
     import coverage
     import sysconfig
     from python_runtime import inventory_cache
@@ -470,14 +480,21 @@ def collect(root, output, source_paths, command):
     env["DYDO_PYTHON_COVERAGE_CONFIG"] = str(config_path)
     tools = Path(__file__).resolve().parent
     env["PYTHONPATH"] = os.pathsep.join([str(startup), str(tools), env.get("PYTHONPATH", "")])
-    argv = [sys.executable if item == "{python}" else item for item in command]
+    if command.count("{verdict}") != 1:
+        raise ValueError("Python campaign command must name its suite {verdict} file once")
+    verdict = output / "suite.json"
+    placeholders = {"{python}": sys.executable, "{verdict}": str(verdict)}
+    argv = [placeholders.get(item, item) for item in command]
     returncode, failures = _run_reported(argv, root, env, config, config_path)
-    if returncode != 0:
-        # The suite's own failure is the verdict; no measurement step may replace it (DYD-2355).
-        return returncode
-    if failures:
-        # A measured process that could not start its measurement never ran its program: no verdict.
-        raise ValueError("; ".join(failures))
+    suite = _recorded_suite(verdict)
+    if suite:
+        # The suite's own recorded failure is the verdict; no measurement step may replace it (DYD-2355).
+        return suite
+    if suite is None or returncode != 0 or failures:
+        # Only the recorded verdict tells failed tests apart from a failed measurement: without a passing
+        # verdict, or with an exit or failure after it, the campaign produced no report, never failed tests.
+        raise ValueError("; ".join([f"Python campaign exited {returncode} with suite verdict "
+                                    f"{'unrecorded' if suite is None else 'passed'}", *failures]))
     data = coverage.Coverage(data_file=str(output / ".coverage"), branch=True,
                              source=[str(root)], config_file=False)
     data.combine(data_paths=[str(output)], strict=True, keep=True)
