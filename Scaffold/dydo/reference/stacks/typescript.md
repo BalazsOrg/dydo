@@ -98,6 +98,14 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 - **Notes:** the reason follows two hyphens:
   `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`.
 
+  A described disable of this rule turns it off for the lines it covers, so a directive there
+  passes without a reason: after
+  `/* eslint-disable @eslint-community/eslint-comments/require-description -- … */`, a bare
+  `/* eslint-disable @typescript-eslint/ban-ts-comment */` passes, and a bare `// @ts-check` under
+  it too. `no-restricted-disable` from the same plugin would also fail the described disable, which
+  DR 074 allows. dydo owns this gap, under dydo's DYD-1609; until a rule closes it, review is its
+  only check (DR 074 §9).
+
 ### @typescript-eslint/ban-ts-comment: a reason on every TypeScript directive
 
 - **Tool:** typescript-eslint.
@@ -115,6 +123,12 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   (`minimumDescriptionLength`): `// @ts-check -- the JavaScript here is typed through JSDoc`.
   TypeScript still reads a described `@ts-check`.
 
+  The rule reads a directive only in lowercase, while TypeScript reads `@ts-check` and
+  `@ts-nocheck` in any case: `// @TS-CHECK` and `// @Ts-NoCheck` pass the rule and still turn
+  checking on or off. ESLint's `no-warning-comments` matches its terms in any case, so it would
+  also fail the described lowercase directive. dydo owns this gap, under dydo's DYD-1609; until a
+  rule closes it, review is its only check.
+
 ### reportDescriptionlessDisables: a reason on every stylelint disable
 
 - **Tool:** stylelint.
@@ -130,7 +144,9 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 - **Notes:** the reason follows two hyphens, with a space on both sides:
   `/* stylelint-disable-next-line color-named -- the brand colour is named */`. A
-  `stylelint-enable` is not a disable; `comment-pattern` fails one without a reason.
+  `stylelint-enable` is not a disable; `comment-pattern` fails one without a reason, except where
+  a described disable has turned `comment-pattern` off: `/* stylelint-enable comment-pattern */`
+  closing such a range passes.
 
 ### comment-pattern: a CSS comment takes an allowed form
 
@@ -144,15 +160,25 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
 - **Notes:** the pattern is tested against each comment's text between `/*` and `*/`, stylelint's
-  own directives included, so a `stylelint-enable` without ` -- <reason>` fails it. `.` matches no
-  line break, so every allowed comment is one line.
+  own directives included, so a `stylelint-enable` without ` -- <reason>` fails it, but for the
+  one case listed below. `.` matches no line break, so every allowed comment is one line.
 
   What the CSS rules reach: `comment-pattern` and `comment-word-disallowed-list` read every comment
-  that stands between rules, declarations and at-rules. `selector-disallowed-list` fails a comment
-  inside a selector. No stylelint rule reads a comment inside a declaration value
-  (`color: /* … */ red`) or an at-rule's parameters (`@media /* … */ screen`), so such a comment
-  passes whatever it says. dydo owns that gap (DR 074 §11) and ships no CSS rule that closes it;
-  until one does, review is its only check (DR 074 §9).
+  that stands on its own between rules, declarations and at-rules, and `selector-disallowed-list`
+  fails a comment inside a selector. These pass whatever they say:
+
+  - a comment before a selector's `{`: `a /* … */ {`
+  - a comment between a property and its colon: `color /* … */: red`
+  - a comment inside a declaration value: `color: /* … */ red`, `color: red /* … */;`
+  - a comment inside or after an at-rule's parameters: `@media /* … */ screen`,
+    `@media screen /* … */ {`
+  - a `stylelint-enable comment-pattern` without a reason, inside a described disable of
+    `comment-pattern` (reportDescriptionlessDisables, above)
+  - the file references `comment-word-disallowed-list` lets through (its Notes, below)
+
+  No stylelint rule reads those. dydo owns the gap (DR 074 §11); whether dydo's own lint takes CSS
+  back is open, under dydo's Question DYD-2305. Until a rule closes it, review is its only check
+  (DR 074 §9).
 
 ### comment-word-disallowed-list: no time words or file references in a CSS comment
 
@@ -164,20 +190,26 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
   ```json
   "comment-word-disallowed-list": [
-    "/\\b(new|old|now|currently)\\b/i",
+    "/(?<!:\\/\\/\\S*)\\b(new|old|now|currently)\\b/i",
     "/in a real implementation/i",
-    "/(?<![\\w:/.-])(\\.{0,2}\\/[\\w.-]|[\\w.-]+\\/[\\w.-]+\\/|[\\w.-]*\\/[\\w./-]*\\.[A-Za-z])/",
-    "/(?<![\\w:/.-])[\\w-]+(\\.[\\w-]+)*\\.[A-Za-z]\\w*:\\d/",
-    "/(?<![\\w/#.:-])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\\d)[0-9a-f]{7,40}(?![\\w-])/"
+    "/(?<!:\\/\\/\\S*)(?<![\\w:/.-])(\\.{0,2}\\/[\\w.-]|[\\w.-]+\\/[\\w.-]+\\/|[\\w.-]*\\/[\\w./-]*\\.[A-Za-z])/",
+    "/(?<!:\\/\\/\\S*)(?<![\\w\\\\.-])([A-Za-z]:[\\\\/][\\w.-]|[\\w.-]+\\\\[\\w.-]*\\.[A-Za-z])/",
+    "/(?<!:\\/\\/\\S*)(?<![\\w:/.-])[\\w-]+(\\.[\\w-]+)*\\.[A-Za-z]\\w*:\\d/",
+    "/(?<!:\\/\\/\\S*)(?<![\\w/#.:-])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\\d)[0-9a-f]{7,40}(?![\\w-])/"
   ]
   ```
 
-- **Notes:** the third pattern fails a path: a token that starts with `/`, `./` or `../`, holds
-  two slashes, or holds a slash and ends in a file extension (`lint/check.sh`). The fourth fails
-  `file:line` (`theme.css:12`); the fifth, a lowercase hex hash of 7 to 40 characters with a
-  letter and a digit in it (`f420e233b`). None of them starts inside a URL, so a URL passes, ports
-  and commit hashes included. They let through a file name with no line (`theme.css`), a path with
-  one slash and no extension (`src/theme`, which reads like `and/or`), and an uppercase hash.
+- **Notes:** every pattern but the second skips the rest of a word after `://`, so a URL passes
+  whole, its path, query, port and commit hash included. A URL here is a word with `://` in it;
+  `example.com:8080` without its scheme reads as `file:line` and fails. The third pattern fails a
+  path: a word that starts with `/`, `./` or `../`, holds two slashes, or holds a slash and ends in
+  a file extension (`lint/check.sh`). The fourth fails a Windows path: a drive (`C:\src`,
+  `C:/src`) or a backslash before a name with an extension (`src\theme.css`). The fifth fails
+  `file:line` (`theme.css:12`); the sixth, a lowercase hex hash of 7 to 40 characters with a
+  letter and a digit in it (`f420e233b`). They let through a file name with no line (`theme.css`),
+  a path with one separator and no extension (`src/theme`, which reads like `and/or`), a line after
+  a file name with no extension (`Makefile:31`, which reads like `node:20`), and an uppercase hash.
+  Those are part of the gap comment-pattern's Notes name.
 
 ### selector-disallowed-list: no comment inside a selector
 
@@ -188,11 +220,12 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 - **Turn it on:**
 
   ```json
-  "selector-disallowed-list": ["/\\/\\*/"]
+  "selector-disallowed-list": ["/^([^\"'\\\\/]|\\\\.|\\/(?!\\*)|\"(\\\\.|[^\"\\\\])*\"|'(\\\\.|[^'\\\\])*')*\\/\\*/"]
   ```
 
 - **Notes:** in a project that already sets `selector-disallowed-list`, the pattern joins its
-  array. It fails any selector that holds `/*`, a quoted attribute value included.
+  array. It skips quoted strings, so `input[accept="image/*"]` passes. A comment just before the
+  selector's `{` is not part of the selector and passes (comment-pattern's Notes).
 
 ## Related
 
