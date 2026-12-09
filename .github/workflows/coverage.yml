@@ -1,10 +1,12 @@
 name: Coverage
 
-# Coverage is a report, never a gate (DR 068), and no process collects it by default. Dispatch this
+# Coverage is a metric (DR 068 G1, DYD-2355), and no process collects it by default. Dispatch this
 # workflow when a coverage report is wanted: it runs the instrumented stack suites on Linux and
-# Windows, verifies each stack's same-candidate platform union, and uploads every report. Push and
-# pull-request CI (ci.yml) runs the same suites uninstrumented. Locally, `gap_check.py gate coverage`
-# produces the same per-stack report.
+# Windows, combines each stack's same-candidate platform reports, and uploads every report. A job
+# goes red only when tests failed, a leg produced no report, or the reports do not belong to one
+# commit; unreached code, unmeasurable files and a missing or partial platform report are notes.
+# Push and pull-request CI (ci.yml) runs the same suites uninstrumented. Locally,
+# `gap_check.py report coverage` produces the same per-stack report.
 on:
   workflow_dispatch:
 
@@ -124,7 +126,7 @@ jobs:
           DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
           DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
           DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack python
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack python
 
       - name: Print platform Python coverage report
         if: always()
@@ -173,7 +175,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union fails on the tests a report records as failed and
+      # notes a leg that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -181,7 +185,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -207,7 +210,7 @@ jobs:
           --windows DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-windows
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
-      - name: Verify complete same-candidate platform union
+      - name: Combine the same-candidate platform reports
         run: >-
           python DynaDocs.Tests/coverage/python_platform.py
           --linux DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-linux/adapters/python-coverage.json
@@ -303,7 +306,7 @@ jobs:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack statechart
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack statechart
 
       - name: Print platform statechart coverage report
         if: always()
@@ -367,7 +370,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union fails on the tests a report records as failed and
+      # notes a leg that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -375,7 +380,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -401,7 +405,7 @@ jobs:
           --windows DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-windows
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
-      - name: Verify complete same-candidate platform union
+      - name: Combine the same-candidate platform reports
         run: >-
           python DynaDocs.Tests/coverage/statechart_platform.py
           --linux DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-linux/adapters/statechart-coverage.json
@@ -417,7 +421,7 @@ jobs:
 
   # Linux runs the full suite over every point outside dotnet-platforms.json; Windows runs only the
   # selected tests over the Windows-native members it names. Both measure the dispatched commit, and
-  # the union requires both reports. The guard's tests run on Windows in ci.yml's guard-windows,
+  # the union combines both reports, noting a missing one. The guard's tests run on Windows in ci.yml's guard-windows,
   # outside this measurement.
   dotnet-coverage:
     strategy:
@@ -520,7 +524,7 @@ jobs:
       - name: Platform .NET coverage report
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack dotnet
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack dotnet
 
       - name: Print platform .NET coverage report
         if: always()
@@ -586,7 +590,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union fails on the tests a report records as failed and
+      # notes a leg that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -594,7 +600,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -621,7 +626,7 @@ jobs:
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
       # Rebuilds this candidate's complete zero-hit denominator and checks each platform's portion against it.
-      - name: Verify the complete same-candidate platform partition
+      - name: Combine the same-candidate platform reports against the rebuilt partition
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: >-

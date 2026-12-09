@@ -16,7 +16,7 @@ namespace DynaDocs.Commands;
 public static partial class GuardCommand
 {
     /// <summary>
-    /// dydo subcommands a sub-agent may run: the documentation and coverage gates (check, fix,
+    /// dydo subcommands a sub-agent may run: the documentation checks and the testing facade (check, fix,
     /// gap-check), read-only inspection (graph, validate, survey), help/version and the machine mode every
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
     /// pr-ready before they open a PR, merge what a change's officer runs to merge its reviewed PR

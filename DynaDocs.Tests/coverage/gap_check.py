@@ -98,12 +98,14 @@ HELP = """Usage: gap_check.py [--force-run] [operation] [options] [-- native arg
 Project testing facade. It runs manifest argv vectors directly; it never invokes a shell.
   test --stack NAME [-- ARGS]                run one stack's selected tests
   all [--stack NAME[,NAME]]                  run selected tests (all by default)
-  gate static|coverage [--stack NAME[,NAME]]
+  gate static [--stack NAME[,NAME]]
   gate mutation --since BASE [--stack NAME[,NAME]]
+  report coverage [--stack NAME[,NAME]]      measure coverage; only failed tests fail it
+  gate coverage [--stack NAME[,NAME]]        deprecated alias of report coverage through 4.0.0
   capabilities                               report configuration without execution
   --force-run                                tests, static, coverage for every stack
 
-test requires one stack. all and gate default to every declared stack in manifest order.
+test requires one stack. all, gate and report default to every declared stack in manifest order.
 Native arguments after -- are forwarded only by test. Every started operation writes a result
 artifact: <artifactRoot>/run-<unique-id>/result.json, using the adjacent manifest's artifactRoot.
 Examples: test --stack dotnet -- --filter FullyQualifiedName~ParserTests
@@ -261,7 +263,7 @@ def configured_command(config, root, capability):
     if error:
         return None, None, None, error
     if capability != "test" and not any(item["required"] for item in artifacts):
-        return None, None, None, "configured gates require a required artifact"
+        return None, None, None, f"configured {capability} requires a required artifact"
     if "suiteVerdict" in config:
         error = suite_verdict_error(config["suiteVerdict"])
         if error:
@@ -587,6 +589,26 @@ def request_options(args):
     return stacks, since
 
 
+DEPRECATED_COVERAGE_ALIAS = "gate coverage is a deprecated alias of report coverage through 4.0.0; use report coverage"
+
+
+def operation_capability(operation, args):
+    """The operation and the capability it names. Coverage is a metric, not a gate (DR 068 G1,
+    DYD-2355): `report coverage` measures it, and `gate coverage` is that operation's alias."""
+    if operation in ("test", "all"):
+        return operation, "test"
+    if operation == "report":
+        if args[:1] != ["coverage"]: raise ContractError("report requires coverage")
+        return operation, args.pop(0)
+    if operation != "gate": raise ContractError("invalid operation syntax")
+    if not args or args[0] not in CAPS[1:]: raise ContractError("gate requires static or mutation")
+    capability = args.pop(0)
+    if capability == "coverage":
+        print(DEPRECATED_COVERAGE_ALIAS, file=sys.stderr)
+        return "report", capability
+    return operation, capability
+
+
 def request(args):
     if args == ["--force-run"]:
         return "force-run", CAPS[:3], None, None, []
@@ -594,18 +616,15 @@ def request(args):
     if args in (["--help"], ["-h"]): return "help"
     operation = args.pop(0)
     if operation == "capabilities" and not args: return "capabilities", (), None, None, []
-    if operation not in {"test", "all", "gate"}: raise ContractError("invalid operation syntax")
-    capability = "test" if operation != "gate" else None
-    if operation == "gate":
-        if not args or args[0] not in CAPS[1:]: raise ContractError("gate requires static, coverage or mutation")
-        capability = args.pop(0)
+    operation, capability = operation_capability(operation, args)
     args, forwarded = split_forwarded(args, operation)
     stacks, since = request_options(args)
     if operation == "test" and (stacks is None or len(stacks) != 1 or not stacks[0]):
         raise ContractError("test requires exactly one --stack NAME")
     if capability == "mutation" and not since: raise ContractError("mutation requires --since BASE")
     if since is not None and capability != "mutation": raise ContractError("--since is only valid for mutation")
-    return ("gate " + capability if operation == "gate" else operation), (capability,), since, stacks, forwarded
+    named = operation if capability == "test" else f"{operation} {capability}"
+    return named, (capability,), since, stacks, forwarded
 
 
 def candidate_identity(root):

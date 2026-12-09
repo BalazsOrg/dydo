@@ -366,7 +366,7 @@ def _validate_restored(root, producer, assembly_paths, pre, pre_artifacts):
 
 def _join_campaign(root, result_root, report, pre, producer):
     from csharp_join import coverage_methods, excluded_physical_tokens, join_methods
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     xml = report.read_text(encoding="utf-8-sig")
     sources = {name: _source_facts(root, producer, name, result_root) for name in ASSEMBLY_PROJECTS}
     (result_root / "source-facts-artifacts.json").write_text(
@@ -385,7 +385,7 @@ def _join_campaign(root, result_root, report, pre, producer):
                         **join_methods(root, sources[name], assembly, normalized[name])})
     modules = [module for target in targets for module in target["modules"]]
     return {"schema": 1, "targets": targets, "modules": modules,
-            "findings": evaluate_policy(modules)}
+            "notes": coverage_notes(modules)}
 
 
 def _begin(root, result_root):

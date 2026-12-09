@@ -1,4 +1,4 @@
-"""Reviewed .NET native member selection, with a complete two-platform coverage union."""
+"""Reviewed .NET native member selection, with a same-commit two-platform coverage union."""
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from gate_policy import evaluate_policy
+from coverage_union import combine, run
 
 SELECTION = Path('DynaDocs.Tests/coverage/dotnet-platforms.json')
 # The selected run's per-test results, written beside the campaign's other evidence.
@@ -279,13 +279,10 @@ def read_source_files(evidence):
 
 
 def _report_facts(report, platform):
+    """One platform's measured modules and receipt; gaps and failed tests are the union's to judge."""
     if (type(report['schema']) is not int or report['schema'] != 1
-            or report['stack'] != 'dotnet' or report['gate'] != 'coverage'
-            or report['measurementComplete'] is not True or report['gaps']
-            or report['candidate']['dirty'] is not False or not report['candidate']['commit']):
-        raise ValueError('Platform union requires complete clean .NET coverage gates')
-    if report['exitCode'] != 0 or report['findings']:
-        raise ValueError(f'Platform union requires a passing {platform} .NET coverage gate')
+            or report['stack'] != 'dotnet' or report['gate'] != 'coverage'):
+        raise ValueError('Not a .NET coverage report')
     facts = report['collectors']['csharp-coverage']['facts']
     receipt = facts['platform_selection']
     # Windows counts the selected tests it ran; Linux counts none, because it runs the full suite.
@@ -294,8 +291,6 @@ def _report_facts(report, platform):
     if (type(receipt['schema']) is not int or receipt['schema'] != 1 or receipt['platform'] != platform
             or not suite):
         raise ValueError('Missing or wrong platform coverage receipt')
-    if evaluate_policy(facts['modules']) != report['findings']:
-        raise ValueError('Platform coverage findings disagree with its measured points')
     return facts['modules'], receipt
 
 
@@ -325,15 +320,6 @@ def _check_points(modules, receipt, platform, rebuilt):
         _check_module(module, receipt['denominators'][path], platform, rebuilt[path])
 
 
-def _clean_checkout(root, commit):
-    root = Path(root).resolve()
-    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    toplevel = subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=root, text=True).strip()
-    dirty = subprocess.check_output(['git', 'status', '--porcelain'], cwd=root)
-    if head != commit or dirty or Path(toplevel).resolve() != root:
-        raise ValueError('Platform union requires the clean pinned checkout')
-
-
 def rebuild_denominator(root, output):
     """This host's zero-hit join of the candidate: its own build, PDB identities and instrumentation."""
     campaign = Path(__file__).resolve().with_name('csharp_coverage.py')
@@ -345,29 +331,27 @@ def rebuild_denominator(root, output):
     return joined['modules'], read_source_files(output)
 
 
-def _platform_result(platform, facts, authoritative, rebuilt):
+def _platform_result(platform, facts, partition):
     modules, receipt = facts
+    authoritative, rebuilt = partition
     for key in ('sources', 'selection_sha256', 'denominators'):
         if receipt[key] != authoritative[key]:
             raise ValueError(f'Source-derived platform {key} differ: {platform}')
     _check_points(modules, authoritative, platform, rebuilt)
-    return {'modules': len(modules), **({'tests': receipt['tests']} if 'tests' in receipt else {})}
+    return {'modules': len(modules), 'selection_sha256': receipt['selection_sha256'],
+            **({'tests': receipt['tests']} if 'tests' in receipt else {})}
 
 
-def verify_union(linux, windows, root, output):
-    """Fail closed unless both gates pass on their exact portions of the rebuilt candidate partition."""
-    facts = {'linux': _report_facts(linux, 'linux'), 'windows': _report_facts(windows, 'windows')}
-    commit = linux['candidate']['commit']
-    if windows['candidate']['commit'] != commit:
-        raise ValueError('Platform gates measured different candidates')
-    _clean_checkout(root, commit)
+def _partition(root, output):
     modules, source_files = rebuild_denominator(root, output)
     _, authoritative = scope(root, modules, source_files, 'linux')
-    rebuilt = {module['path']: module for module in modules}
-    return {'schema': 1, 'commit': commit, 'selection_sha256': authoritative['selection_sha256'],
-            'modules': len(rebuilt), 'exitCode': 0,
-            'platforms': {platform: _platform_result(platform, rows, authoritative, rebuilt)
-                          for platform, rows in facts.items()}}
+    return authoritative, {module['path']: module for module in modules}
+
+
+def verify_union(linux, windows, root, output, notes=()):
+    """Combine one clean commit's platform reports, each portion against the rebuilt candidate partition."""
+    return combine({'linux': linux, 'windows': windows}, root, _report_facts,
+                   lambda: _partition(root, output), _platform_result, notes)
 
 
 def main():
@@ -377,15 +361,10 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--root', default=Path('.'), type=Path)
     args = parser.parse_args()
-    try:
-        result = verify_union(json.loads(args.linux.read_text(encoding='utf-8')),
-                              json.loads(args.windows.read_text(encoding='utf-8')), args.root,
-                              args.output / 'denominator')
-    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
-        print(error, file=sys.stderr)
-        return 2
-    (args.output / 'union.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    return 0
+    args.output.mkdir(parents=True, exist_ok=True)
+    return run(lambda linux, windows, notes: verify_union(linux, windows, args.root,
+                                                          args.output / 'denominator', notes),
+               args.linux, args.windows, args.output / 'union.json')
 
 
 if __name__ == '__main__':

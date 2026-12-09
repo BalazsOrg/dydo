@@ -294,10 +294,14 @@ def _campaign_diagnosis(raw):
     return diagnosis
 
 
-def _coverage_report(name, facts, findings, errors, commands, artifacts):
-    """One coverage collector, published in the row shape the static gate already uses."""
-    row = {**result(facts, findings, errors), "artifacts": artifacts}
-    return result({"commands": commands, "collectors": {name: row}}, findings, errors)
+def _coverage_report(name, facts, findings, errors, commands, artifacts, notes=()):
+    """One coverage collector, published in the static row's shape. Coverage is a metric
+    (DR 068 G1, DYD-2355): its only finding is a failed suite, its only errors leave no report, and
+    whatever the measurement does not reach is a note that never changes the exit."""
+    notes = [{"collector": name, **note} for note in notes]
+    row = {**result(facts, findings, errors), "artifacts": artifacts, "notes": notes}
+    return {**result({"commands": commands, "collectors": {name: row}}, findings, errors),
+            "notes": notes}
 
 
 def _publication_payload(run, stack, gate, report, candidate, inventory):
@@ -306,14 +310,15 @@ def _publication_payload(run, stack, gate, report, candidate, inventory):
     inventory_relative = inventory.relative_to(run.parent.parent).as_posix()
     findings = report["findings"]
     gaps = report["errors"]
+    notes = {"notes": report.get("notes", [])} if gate == "coverage" else {}
     return {"schema": 1, "candidate": candidate, "stack": stack, "gate": gate,
                "inventory": {"path": inventory_relative,
                               "sha256": hashlib.sha256(inventory.read_bytes()).hexdigest()},
                "tools": report["facts"].get("tools", {}),
                "commands": report["facts"].get("commands", []),
                "collectors": report["facts"].get("collectors", report["facts"]),
-               "findings": findings, "gaps": gaps,
-               "measurementComplete": not gaps,
+               "findings": findings, "gaps": gaps, **notes,
+               "measurementComplete": not gaps and not notes.get("notes"),
                "exitCode": {"pass": 0, "fail": 1, "error": 2}[report["status"]]}
 
 
@@ -477,7 +482,7 @@ def _python_artifacts(raw, run):
 def collect_python_coverage(root, raw, inventory):
     from python_coverage import collect as native_collect
     from python_join import collect as join
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     from python_platform import load_selection, scope
     run = _report_root(raw)
     sources = _target_paths(inventory, "python")
@@ -496,12 +501,12 @@ def collect_python_coverage(root, raw, inventory):
     modules, selection = scope(root, join(root, raw, sources), native_platform, selection)
     return _coverage_report("python-coverage", {**facts, "modules": modules,
                                                "platform_selection": selection},
-                            evaluate_policy(modules), [], commands,
-                            _python_artifacts(raw, run))
+                            [], [], commands, _python_artifacts(raw, run),
+                            coverage_notes(modules))
 
 
 def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     from gate_collect import repository_inputs
     from inventory import build_file_rows, git_file_state, source_fingerprint
     run = _report_root(raw)
@@ -538,17 +543,17 @@ def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):
         return _coverage_report("javascript-coverage", facts, findings, integrity["errors"],
                                 commands, _raw_artifacts([request_path, raw / "joined.json"], run))
     joined = {"modules": []}
-    findings = []
+    findings, notes = [], []
     if child == 0:
         joined = json.loads((raw / "joined.json").read_text(encoding="utf-8"))
-        findings.extend(evaluate_policy(joined["modules"]))
+        notes.extend(coverage_notes(joined["modules"]))
     else:
         findings.append({"gate": "functional", "child_exit": child})
-    errors = [{"gate": "extensionless-javascript", "path": path,
-               "message": "Native analyzer filename identity pending DYD-105"}
-              for path in extensionless]
-    return _coverage_report("javascript-coverage", {**facts, **joined}, findings, errors,
-                            commands, _raw_artifacts([request_path, raw / "joined.json"], run))
+    notes.extend({"kind": "unmeasurable", "path": path,
+                  "message": "Extensionless JavaScript: the native analyzer cannot identify it (DYD-105)"}
+                 for path in extensionless)
+    return _coverage_report("javascript-coverage", {**facts, **joined}, findings, [],
+                            commands, _raw_artifacts([request_path, raw / "joined.json"], run), notes)
 
 
 def _vitest_suite(report):
@@ -590,7 +595,7 @@ def _node_test_suite(report):
 
 def _typescript_coverage(root, raw, inventory, campaign):
     """One TypeScript stack's recorded suite verdict, then its targets' LCOV joined to the walker."""
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     from typescript_join import join
     runner, facts = campaign["runner"], campaign["facts"]
     commands, artifacts = campaign["commands"], campaign["artifacts"]
@@ -617,12 +622,12 @@ def _typescript_coverage(root, raw, inventory, campaign):
             facts["platform_selection"]["tests"] = selected_tests(raw / "suite.tap", campaign["selection"])
     else:
         modules = join(campaign["lcov"], root, campaign["base"], targets, walked)
-    findings = evaluate_policy(modules)
-    if facts["child_exit"] and not findings:
+    notes = coverage_notes(modules)
+    if facts["child_exit"]:
         errors.append({"gate": "typescript-coverage", "child_exit": facts["child_exit"],
-                       "message": f"{runner} failed for a reason the gate did not measure"})
-    return _coverage_report("typescript-coverage", {**facts, "modules": modules}, findings, errors,
-                            commands, artifacts)
+                       "message": f"{runner} failed although its recorded suite passed"})
+    return _coverage_report("typescript-coverage", {**facts, "modules": modules}, [], errors,
+                            commands, artifacts, notes)
 
 
 def collect_viewer_coverage(root, raw, inventory):
@@ -685,7 +690,7 @@ def collect_statechart_coverage(root, raw, inventory):
 
 
 def _dotnet_inventory_gaps(inventory, joined):
-    """Reconcile each evaluated Compile owner against the unpartitioned native join."""
+    """Reconcile each evaluated Compile owner against the unpartitioned native join; each gap is a note."""
     payload = json.loads(Path(inventory).read_text(encoding="utf-8"))
     targets = {row["path"] for row in payload["sources"]
                if row["language"] == "cs" and row["role"] == "target"}
@@ -702,26 +707,27 @@ def _dotnet_inventory_gaps(inventory, joined):
         if missing:
             message = ("Inventory target sources absent from native campaign" if identity in measured
                        else "Inventory target assembly absent from native campaign")
-            gaps.append({"gate": "csharp-coverage", "project": project["path"],
+            gaps.append({"kind": "absent-from-campaign", "project": project["path"],
                          "assembly": assembly, "sources": missing, "message": message})
     return gaps
 
 
 def _scoped_dotnet(root, evidence, platform, selection, inventory):
-    """The native join partitioned by the reviewed selection; the raw join keeps every point."""
+    """The native join partitioned by the reviewed selection; the raw join keeps every point.
+    Sources the campaign did not measure leave the join unpartitioned, as notes."""
     from dotnet_platform import read_source_files, scope, selected_tests
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     joined = json.loads((evidence / "joined.json").read_text(encoding="utf-8"))
     gaps = _dotnet_inventory_gaps(inventory, joined)
     if gaps:
-        return joined, [], gaps
+        return joined, gaps
     modules, receipt = scope(root, joined["modules"], read_source_files(evidence), platform, selection)
     if platform == "windows":
         receipt["tests"] = selected_tests(evidence, selection)
     targets = [{key: value for key, value in target.items() if key != "modules"}
                for target in joined["targets"]]
     return {"schema": joined["schema"], "targets": targets, "modules": modules,
-            "platform_selection": receipt}, evaluate_policy(modules), gaps
+            "platform_selection": receipt}, coverage_notes(modules)
 
 
 def collect_dotnet_coverage(root, raw, inventory):
@@ -754,9 +760,9 @@ def collect_dotnet_coverage(root, raw, inventory):
                                 [{"gate": "functional", "child_exit": child,
                                   "failingTests": names, "failingTestsSummary": summary}], [],
                                 commands, artifacts)
-    joined, findings, gaps = _scoped_dotnet(root, evidence, platform, selection, inventory)
-    return _coverage_report("csharp-coverage", {**facts, **joined}, findings, gaps,
-                            commands, artifacts)
+    joined, notes = _scoped_dotnet(root, evidence, platform, selection, inventory)
+    return _coverage_report("csharp-coverage", {**facts, **joined}, [], [],
+                            commands, artifacts, notes)
 
 
 def collect_coverage(root, output, stack, inventory):
@@ -810,7 +816,8 @@ def main():
         if inventory_errors:
             report = {"status": "error", "facts": report.get("facts", {}),
                       "findings": report.get("findings", []),
-                      "errors": [*report.get("errors", []), *inventory_errors]}
+                      "errors": [*report.get("errors", []), *inventory_errors],
+                      "notes": report.get("notes", [])}
     except REPORT_DEFECTS as error:
         report = {"status": "error", "facts": {}, "findings": [],
                   "errors": [{"type": type(error).__name__, "message": str(error)}]}

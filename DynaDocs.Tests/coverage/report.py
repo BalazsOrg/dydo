@@ -31,6 +31,9 @@ def render(summary):
         lines.append(f"  {finding['gate']}: {finding.get('path', '<project>')}{member}")
     for gap in summary["gaps"]:
         lines.append(f"  gap: {gap.get('collector', '<collector>')}: {gap.get('message', gap.get('reason', 'missing evidence'))}")
+    for note in summary.get("notes", []):
+        where = note.get("path") or ", ".join(note.get("sources", [])) or "<collector>"
+        lines.append(f"  note: {note.get('collector', '<collector>')}: {where}: {note.get('message', 'not measured')}")
     return "\n".join(lines)
 
 
