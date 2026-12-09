@@ -114,7 +114,8 @@ Pipeline Specification's Babashka and Go toolchain is not imported. The format a
   an internal seam gets a test, never a scenario.
 - Issue branches carry more commits, and history reads as hops.
 - Templates: specifier and the `spec` rubric replace issue-planner and `issue-plan`; implementer,
-  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6,
+  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6 (retired by DYD-1684: its testing rules now
+  live in `/tdd` and the testing guide),
   the working-tree contract, and the glossary carry the rules above. The DynaDocs acceptance runner
   and the first feature files are a separate Issue and the dogfood of this decision.
 
