@@ -92,7 +92,7 @@ The ladder runs sub-captain → its officer → commissioning officers → user.
 raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
 settle operational conflicts themselves by precedence, highest first: the user's live instruction, a
 Decision Record, the feature spec (pinned), the ticket contract,
-coding standards, existing code. The user
+the principles skills, existing code. The user
 is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
 external state agents cannot coordinate, or for authority the contract cannot supply.
 

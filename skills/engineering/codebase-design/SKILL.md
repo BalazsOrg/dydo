@@ -85,6 +85,14 @@ When designing an interface, ask:
   *past* the interface, the module is probably the wrong shape.
 - **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam
   unless something actually varies across it.
+- **Each module hides a design decision.** Changing the decision edits one module. A decision that
+  leaks through the interface couples every caller to it.
+- **Pull complexity downward.** Complexity that must live somewhere lives in the module, not in its
+  callers. A parameter the caller cannot choose well is one the module decides.
+- **Define errors out of existence.** Shape the interface so the error case cannot arise, such as an
+  idempotent delete or a range clamped to what exists, rather than handing every caller an exception.
+- **General-purpose over special-purpose.** An interface slightly more general than its one caller
+  needs is often simpler and deeper than a method per special case.
 
 ## Designing for testability
 

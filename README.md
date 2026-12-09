@@ -23,7 +23,6 @@ It has:
 	- Auto generated placeholder files like
 		- About
 		- Architecture
-		- Coding Standards
 
 ## How to use it
 Don't. Seriously. Build your own system.
@@ -156,7 +155,7 @@ wires no host. Initialization creates durable Decisions, changelog and pitfalls 
 live work, FutureFeatures included, stays in Linear.
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json` to the project. Use `dydo init <integration> --join`
+`dydo.json` to the project. Use `dydo init <integration> --join`
 when wiring another host or machine into an existing project. The full checklist, Linear workspace
 and host configuration included, is
 [Getting Started](https://github.com/bodnarbalazs/dydo/blob/master/dydo/guides/getting-started.md).

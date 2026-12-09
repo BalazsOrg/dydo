@@ -146,4 +146,3 @@ says how an entry is written.
 ## Related
 
 - [Stack Records](./_stacks.md) - the entry format and the other stacks
-- [Coding Standards](../../guides/coding-standards.md) - One Type Per File

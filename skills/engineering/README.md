@@ -1,6 +1,6 @@
 # Engineering
 
-17 skills for the craft: diagnosing, shaping, designing and testing code.
+18 skills for the craft: diagnosing, shaping, designing and testing code.
 
 - **author-principles** (model-invoked): Write and keep a project's principles skills, tech or product. Use when a grilling, co-think or retro surfaces a value worth keeping, or a principle needs adding, changing or retiring.
 - **codebase-design** (model-invoked): Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find deepening opportunities, decide where a seam goes, make code more testable or AI-navigable, or when another skill needs the deep-module vocabulary.
@@ -17,5 +17,6 @@
 - **prototype** (model-invoked): Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
 - **statechart** (model-invoked): A bounded TLA+ model of a stateful design or its code, checked by TLC and drawn as a statechart. Use to catch gaps in a substantial review or optimization of stateful work, or to show the user a checked model's states and shortest bug paths.
 - **tdd** (model-invoked): Which tests to write, which earn a place in the suite, and how to prove them. Use when a change needs tests, a bug needs a failing reproduction, a test is up for the suite, or a review reads tests.
+- **tech-principles** (model-invoked): The engineering principles every change is built and reviewed against.
 - **verify-dydo** (model-invoked): Verify DynaDocs CLI and guard journeys in owned disposable projects, with retained evidence. Use for runtime proof, release inquisition or a mapped regression.
 - **wizard** (model-invoked): User-only setup, credentials or cutover steps need a repeatable interactive bash procedure; the Enablement captain uses this method.

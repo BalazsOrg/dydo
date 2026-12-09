@@ -190,4 +190,3 @@ is its check (DR 074 §9).
 ## Related
 
 - [Stack Records](./_stacks.md) - the entry format and the other stacks
-- [Coding Standards](../../guides/coding-standards.md) - the project's coding rules

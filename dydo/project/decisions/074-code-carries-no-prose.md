@@ -216,7 +216,7 @@ decision 9 brings it back, which resolves the cut.
 
 ## Affects
 
-- [Coding Standards](../../guides/coding-standards.md): its Comments section
+- Coding Standards, retired by DYD-1684: its Comments section
 - The `tech-principles` skill (the Comment Sicko leaf) and the `review` Read lens
 - The lint pack, whose delivery to dydo projects [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) settles
 

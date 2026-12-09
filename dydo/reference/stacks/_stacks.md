@@ -46,5 +46,4 @@ A **rule entry** is an H3 `<rule id>: <what it enforces>`, with:
 
 ## Related
 
-- [Coding Standards](../../guides/coding-standards.md) - the project's rules, some enforced by these records
 - [Reference](../_reference.md) - the reference hub

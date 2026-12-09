@@ -162,7 +162,7 @@ of `4fff1ad3`.
 - **Testing Strategy**, the DR 048 policy paragraph and "Python platform coverage" / ".NET platform
   coverage": line coverage 80%, branch coverage 60% and HCRAP 20 as gates. G1 drops the floors;
   G2 drops HCRAP.
-- **[Coding Standards](../../../guides/coding-standards.md)**, the scenario/test/gate list: "A
+- **Coding Standards** (retired by DYD-1684), the scenario/test/gate list: "A
   **test** claims one seam inside, in the code's words. It comes and goes with refactors." T4 asks
   for the deepest observing boundary, and smell 1 makes a test that changes with refactors a finding.
 - **Coding Standards**, same list: a gate proves "the coverage bar". G1.

@@ -114,7 +114,8 @@ Pipeline Specification's Babashka and Go toolchain is not imported. The format a
   an internal seam gets a test, never a scenario.
 - Issue branches carry more commits, and history reads as hops.
 - Templates: specifier and the `spec` rubric replace issue-planner and `issue-plan`; implementer,
-  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6,
+  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6 (retired by DYD-1684: its testing rules now
+  live in `/tdd` and the testing guide),
   the working-tree contract, and the glossary carry the rules above. The DynaDocs acceptance runner
   and the first feature files are a separate Issue and the dogfood of this decision.
 
@@ -141,7 +142,7 @@ posted Spec and Plan are retired.
 - [Linear Issue Lifecycle](../../understand/task-lifecycle.md)
 - [dydo Glossary](../../reference/dydo-glossary.md)
 - [Working-Tree Contract](../../guides/working-tree-standard.md)
-- [Coding Standards](../../guides/coding-standards.md)
+- Coding Standards, retired by DYD-1684
 - [Testing Strategy](../../guides/testing-strategy.md)
 - [Writing Good Briefs](../../guides/writing-good-briefs.md)
 - [Harmonize the skill system](https://github.com/BalazsOrg/dydo/blob/b995a1927c9ad29a78f35fc9ee1d5f82ee3b358c/dydo/project/plans/dydo-3-skill-harmonization.md)
