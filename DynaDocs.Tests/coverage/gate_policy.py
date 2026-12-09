@@ -48,9 +48,11 @@ def _module_notes(module):
         # A join marks a target the tool's own output left out; it carries no points to validate.
         return [_note(module, module["unmeasured"], kind="absent-from-campaign")]
     if not executable:
-        if methods or module["lines"] or module["branches"]:
-            raise ValueError("Declarative module contains executable facts")
-        return []
+        if module["lines"] or module["branches"]:
+            raise ValueError("Declarative module contains executable points")
+        if not methods:
+            return []
+        # A module with callables but no measured point is executable and unmeasured, not declarative.
     if (not methods and not module.get('body_owners')) or not module["lines"]:
         return [_note(module, "Executable module has no measured methods or points")]
     identities = [method.get("id") for method in methods]

@@ -3,8 +3,9 @@ name: Coverage
 # Coverage is a metric (DR 068 G1, DYD-2355), and no process collects it by default. Dispatch this
 # workflow when a coverage report is wanted: it runs the instrumented stack suites on Linux and
 # Windows, combines each stack's same-candidate platform reports, and uploads every report. A job
-# goes red only when tests failed, a leg produced no report, or the reports do not belong to one
-# commit; unreached code, unmeasurable files and a missing or partial platform report are notes.
+# goes red only when tests failed, a leg was interrupted, or the reports do not belong to one commit.
+# Unreached code, unmeasurable files and a leg that produced no report are notes: coverage_leg.py
+# keeps a leg's exit 2 off its job, and printing a report never decides one.
 # Push and pull-request CI (ci.yml) runs the same suites uninstrumented. Locally,
 # `gap_check.py report coverage` produces the same per-stack report.
 on:
@@ -126,9 +127,10 @@ jobs:
           DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
           DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
           DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack python
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/coverage_leg.py --stack python
 
       - name: Print platform Python coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/python-coverage.json
 
@@ -306,9 +308,10 @@ jobs:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack statechart
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/coverage_leg.py --stack statechart
 
       - name: Print platform statechart coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/statechart-coverage.json
 
@@ -524,9 +527,10 @@ jobs:
       - name: Platform .NET coverage report
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack dotnet
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/coverage_leg.py --stack dotnet
 
       - name: Print platform .NET coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/dotnet-coverage.json
 

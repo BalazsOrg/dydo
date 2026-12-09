@@ -500,12 +500,13 @@ def collect_python_coverage(root, raw, inventory):
                                 commands, _python_artifacts(raw, run))
     joined = join(root, raw, sources)
     modules, selection = scope(root, joined, native_platform, selection)
-    # The platform scope keeps only modules with points; a module the tool left out is noted here.
-    absent = [module for module in joined if module.get("unmeasured")]
+    # The platform scope drops every module with no measured line, so those are noted before it:
+    # a module the tool left out, or one with callables and no point (DYD-2363).
+    pointless = [module for module in joined if not module["lines"]]
     return _coverage_report("python-coverage", {**facts, "modules": modules,
                                                "platform_selection": selection},
                             [], [], commands, _python_artifacts(raw, run),
-                            [*coverage_notes(absent), *coverage_notes(modules)])
+                            [*coverage_notes(pointless), *coverage_notes(modules)])
 
 
 def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):

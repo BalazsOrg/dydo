@@ -10,8 +10,11 @@ DEFAULT = ROOT / "DynaDocs.Tests/coverage/results/adapters"
 
 
 def _coverage_lines(collectors):
+    # A summary without a report keeps its raw facts here, so not every value is a collector row.
     for collector in collectors.values():
-        for module in collector.get('facts', {}).get('modules', []):
+        if not isinstance(collector, dict) or not isinstance(collector.get('facts'), dict):
+            continue
+        for module in collector['facts'].get('modules', []):
             rates = []
             for kind in ('lines', 'branches'):
                 hits = module[kind]

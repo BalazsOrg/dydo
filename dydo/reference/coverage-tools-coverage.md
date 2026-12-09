@@ -57,7 +57,8 @@ Coverage is a metric, never a gate: DR 068 retired the line and branch floors an
 `gate_policy.coverage_notes` validates the joined modules of every stack the same way and returns
 notes, never findings: a module the tool measured no method or point in, or a callable with no
 measured point, is a `no-points` note. A malformed measurement still raises, because it is no
-report. A module that claims to be non-executable may carry no methods, lines or branches. The
+report. A module that claims to be non-executable may carry no lines or branches; one that carries
+callables but no measured point is executable and unmeasured, a `no-points` note. The
 cognitive and parameter limits are no longer applied here; `gate static` applies them. Extensionless
 JavaScript, which the native analyzer cannot identify (DYD-105), is an `unmeasurable` note. A target
 the tool left out of its output is an `absent-from-campaign` note: a .NET inventory source absent

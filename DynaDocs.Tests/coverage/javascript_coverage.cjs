@@ -157,9 +157,10 @@ function join(root, output, targets, metrics = loadMetrics()) {
         branches[`${key}:${index}`] = count;
       });
     }
+    // A module with callables but no measured line is executable and unmeasured, a note (DYD-2355).
+    const executable = Object.keys(lines).length > 0 || methods.length > 0;
     modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript',
-      executable: Object.keys(lines).length > 0, declarative: Object.keys(lines).length === 0,
-      lines, branches, methods, module: moduleMetrics(source, kind) });
+      executable, declarative: !executable, lines, branches, methods, module: moduleMetrics(source, kind) });
   }
   return { schema: 1, modules };
 }

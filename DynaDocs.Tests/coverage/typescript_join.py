@@ -92,7 +92,9 @@ def join_module(path, record, walked):
         return {"path": path, "language": "typescript", "executable": bool(absent),
                 "lines": {}, "branches": {}, "methods": [], **absent}
     owners = _line_owners(walked["methods"], record["lines"])
-    return {"path": path, "language": "typescript", "executable": bool(record["lines"]),
+    # A record with no measured line still holds an executable module when the walker finds code in it.
+    executable = bool(record["lines"] or walked["runtime"] or walked["methods"])
+    return {"path": path, "language": "typescript", "executable": executable,
             "lines": {str(line): hits for line, hits in record["lines"].items()},
             "branches": record["branches"],
             "methods": [*(_measured(method, record, owners) for method in walked["methods"]),

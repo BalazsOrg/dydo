@@ -69,16 +69,28 @@ def union_commit(reports, root):
     return commit
 
 
+LISTED = ('findings', 'gaps', 'notes')
+
+
+def _listed(report, key):
+    """A report's list field: absent is empty, anything but a list is malformed (None)."""
+    value = report.get(key, [])
+    return value if isinstance(value, list) else None
+
+
 def tests_failed(report):
     return any(isinstance(finding, dict) and finding.get('gate') == 'functional'
-               for finding in report.get('findings', []))
+               for finding in _listed(report, 'findings') or [])
 
 
 def report_notes(report, platform):
-    """What one platform's report says it did not measure."""
-    notes = [note(platform, item.get('message', 'measurement gap') if isinstance(item, dict) else str(item))
-             for item in (*report.get('gaps', []), *report.get('notes', []))]
-    if report.get('exitCode') == 2 and not report.get('gaps'):
+    """What one same-commit platform report did not measure, or could not say: never a failure."""
+    notes = [note(platform, f'the report\'s {key} field is not a list') for key in LISTED
+             if _listed(report, key) is None]
+    for item in (*(_listed(report, 'gaps') or []), *(_listed(report, 'notes') or [])):
+        message = item.get('message', 'measurement gap') if isinstance(item, dict) else item
+        notes.append(note(platform, str(message)))
+    if report.get('exitCode') == 2 and not _listed(report, 'gaps'):
         notes.append(note(platform, 'the platform run produced no complete report'))
     return notes
 

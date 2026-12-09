@@ -115,7 +115,7 @@ JavaScript target.
 
 A viewer module absent from the LCOV report counts as declarative only if the walker proves it so, with
 every top-level statement a type, an interface or a type-only import or export, as
-`viewer/src/api/types.ts` is. Any other absent module is a measurement gap.
+`viewer/src/api/types.ts` is. Any other absent module is an `absent-from-campaign` note.
 
 ## Python platform coverage
 

@@ -273,6 +273,126 @@ class JoinAbsenceTests(unittest.TestCase):
                          [(note['path'], note['kind'], note['member']) for note in notes])
 
 
+class PointlessModuleTests(unittest.TestCase):
+    """A module with callables but no measured line is executable and unmeasured: a note, never exit 2."""
+
+    def test_a_typescript_record_with_no_line_and_a_callable_is_a_note_and_exits_0(self):
+        """Job: contract: DR 068 G1, DYD-2355, an LCOV record with no measured line for a module the
+        walker finds code in is a no-points note, and the row exits 0"""
+        import gate_adapter
+        walked = {'viewer/src/c.ts': {'runtime': True, 'module': {'cc': 1, 'cognitive': 0}, 'methods': [
+            {'id': 'c::f', 'line': 1, 'end_line': 2, 'start': 0, 'end': 5, 'cc': 1,
+             'cognitive': 1, 'parameters': 0, 'constructor': False}]}}
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            run.write_inventory([{'path': 'viewer/src/c.ts', 'language': 'typescript', 'role': 'target'}])
+            run.raw.mkdir()
+            lcov = run.raw / 'lcov.info'
+            lcov.write_text('SF:viewer/src/c.ts\nend_of_record\n', encoding='utf-8')
+            campaign = {'runner': 'vitest', 'stack': 'viewer', 'base': ROOT, 'lcov': lcov, 'failing': [],
+                        'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
+            with mock.patch.object(gate_adapter, '_walked_targets', return_value=(walked, [], [])):
+                report = gate_adapter._typescript_coverage(ROOT, run.raw, run.inventory, campaign)
+            exit_code, payload = run.publish('viewer', report)
+        self.assertEqual(0, exit_code)
+        self.assertEqual([('viewer/src/c.ts', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
+
+    def test_a_javascript_module_with_no_line_and_a_callable_is_a_note(self):
+        """Job: contract: DR 068 G1, DYD-2355, a c8 row with no statement for a module that has a
+        callable is a no-points note, not a declarative module carrying executable facts"""
+        from gate_policy import coverage_notes
+        with tempfile.TemporaryDirectory() as folder:
+            root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
+            (root / 'lib').mkdir(parents=True)
+            (output / 'tmp').mkdir(parents=True)
+            (root / 'lib' / 'a.js').write_text('function f() {}\n', encoding='utf-8')
+            measured = str(root / 'lib' / 'a.js')
+            (output / 'coverage-final.json').write_text(json.dumps({measured: {
+                'path': measured, 's': {}, 'statementMap': {}, 'branchMap': {}, 'b': {}, 'fnMap': {}, 'f': {}}}),
+                encoding='utf-8')
+            driver = Path(folder) / 'driver.cjs'
+            driver.write_text(_JS_JOIN_DRIVER, encoding='utf-8')
+            joined = subprocess.run(['node', str(driver), str(TOOLS / 'javascript_coverage.cjs'), str(root),
+                                     str(output), json.dumps(['lib/a.js'])], capture_output=True, text=True)
+        self.assertEqual(0, joined.returncode, joined.stderr)
+        self.assertEqual([('lib/a.js', 'no-points')],
+                         [(note['path'], note['kind']) for note in coverage_notes(json.loads(joined.stdout)['modules'])])
+
+    def test_a_python_module_the_platform_scope_drops_is_still_noted(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2363, a Python module with a callable and no measured
+        line is noted before the platform scope drops it"""
+        import gate_adapter
+        selection = {'schema': 1, 'neutral': 'linux', 'native': {}}
+        method = {'kind': 'FunctionDef', 'line': 1, 'end_line': 2, 'cc': 1, 'cognitive': 1, 'parameters': 0,
+                  'constructor': False}
+        joined = [{'path': 'a.py', 'language': 'python', 'executable': True, 'lines': {'1': 1}, 'branches': {},
+                   'methods': [{**method, 'id': 'f:1:0', 'body_lines': {'1': 1}, 'covered': 1, 'total': 1}]},
+                  {'path': 'b.py', 'language': 'python', 'executable': False, 'lines': {}, 'branches': {},
+                   'methods': [{**method, 'id': 'g:1:0', 'body_lines': {}, 'covered': 0, 'total': 0}]}]
+        with tempfile.TemporaryDirectory() as folder:
+            run = _Run(folder)
+            root = Path(folder).resolve() / 'repo'
+            root.mkdir()
+            for path in ('a.py', 'b.py'):
+                (root / path).write_text('def f():\n    return 1\n', encoding='utf-8')
+            run.write_inventory([{'path': path, 'language': 'python', 'role': 'target'} for path in ('a.py', 'b.py')])
+            with (mock.patch('python_coverage.collect', return_value=0),
+                  mock.patch('python_join.collect', return_value=joined),
+                  mock.patch('python_platform.load_selection', return_value=selection),
+                  mock.patch.object(sys, 'platform', 'linux')):
+                report = gate_adapter.collect_python_coverage(root, run.raw, run.inventory)
+            exit_code, payload = run.publish('python', report)
+        self.assertEqual(0, exit_code)
+        self.assertEqual(['a.py'], [module['path'] for module in payload['collectors']['python-coverage']['facts']['modules']])
+        self.assertEqual([('b.py', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
+
+
+class CoverageWorkflowTests(unittest.TestCase):
+    WORKFLOW = ROOT / '.github/workflows/coverage.yml'
+
+    def steps(self):
+        """Each workflow step's text, split at its `- name:` line."""
+        text = self.WORKFLOW.read_text(encoding='utf-8')
+        return [step for step in text.split('      - ')[1:] if step.startswith('name:')]
+
+    def test_a_leg_that_produced_no_report_does_not_turn_its_job_red(self):
+        """Job: contract: DR 068 G1, DYD-2355, each stack's coverage leg runs through coverage_leg.py,
+        which keeps exit 2 off the job while failed tests and interruption stay red, and printing a
+        report never decides the job"""
+        steps = self.steps()
+        legs = [step for step in steps if 'coverage_leg.py --stack' in step]
+        self.assertEqual(['python', 'statechart', 'dotnet'],
+                         [step.split('coverage_leg.py --stack ')[1].split()[0] for step in legs])
+        self.assertFalse([step for step in steps if 'gap_check.py report coverage' in step or 'gap_check.py gate coverage' in step])
+        prints = [step for step in steps if 'report.py' in step]
+        self.assertEqual(3, len(prints))
+        for step in legs:
+            self.assertNotIn('continue-on-error', step)
+        for step in prints:
+            self.assertIn('continue-on-error: true', step)
+
+    def test_the_leg_exit_keeps_only_failed_tests_and_interruption(self):
+        """Job: contract: DR 068 G1, DYD-2355, a leg exits 0 when it produced no report, and keeps 1 for
+        failed tests and 130 for an interruption"""
+        import coverage_leg
+        self.assertEqual([0, 1, 0, 130], [coverage_leg.leg_exit(code) for code in (0, 1, 2, 130)])
+        for facade, job in ((2, 0), (1, 1), (130, 130)):
+            with (self.subTest(facade=facade),
+                  mock.patch.object(coverage_leg.subprocess, 'run',
+                                    return_value=subprocess.CompletedProcess([], facade)) as launched,
+                  contextlib.redirect_stdout(io.StringIO())):
+                self.assertEqual(job, coverage_leg.main(['--stack', 'python']))
+            self.assertEqual(['report', 'coverage', '--stack', 'python'], launched.call_args.args[0][2:])
+
+    def test_printing_a_report_that_measured_nothing_does_not_crash(self):
+        """Job: contract: DR 068 G1, DYD-2355, the print step renders a leg's exit-2 summary"""
+        from report import render
+        summary = {'stack': 'python', 'gate': 'coverage', 'exitCode': 2, 'measurementComplete': False,
+                   'collectors': {'tools': {'interpreters': {}}, 'commands': []}, 'findings': [],
+                   'gaps': [{'message': 'campaign incomplete'}], 'notes': []}
+        self.assertIn('gap: <collector>: campaign incomplete', render(summary))
+
+
 def _platform_report(commit, findings=(), notes=()):
     """A platform report whose measurement the union cannot use: no platform receipt."""
     return {'schema': 1, 'stack': 'python', 'gate': 'coverage', 'candidate': {'commit': commit, 'dirty': False},
@@ -324,6 +444,17 @@ class PlatformUnionTests(unittest.TestCase):
         self.assertEqual([('linux', 'bin/tool'), ('windows', 'no platform report')],
                          [(note['platform'], note['message']) for note in union['notes']
                           if not note['message'].startswith('unusable')])
+
+    def test_malformed_fields_of_a_same_commit_report_are_notes(self):
+        """Job: contract: DR 068 G1, DYD-2355, a same-commit report whose gaps, findings or notes are
+        malformed is noted in the union output, not a crash"""
+        partial = {**_platform_report(self.commit), 'gaps': None, 'findings': None, 'notes': 'x', 'exitCode': 2}
+        code, union = self.union(partial, _platform_report(self.commit))
+        self.assertEqual(0, code)
+        messages = [note['message'] for note in union['notes'] if note['platform'] == 'linux']
+        for key in ('findings', 'gaps', 'notes'):
+            self.assertIn(f"the report's {key} field is not a list", messages)
+        self.assertIn('the platform run produced no complete report', messages)
 
     def test_a_union_across_different_commits_still_refuses(self):
         """Job: contract: DR 068 G1, DYD-2355, reports of different commits never combine"""
