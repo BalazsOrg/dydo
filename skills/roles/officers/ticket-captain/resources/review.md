@@ -48,7 +48,7 @@ Your brief may scope the round to part of the head: the hunks of a merge resolut
 **Give the verdict**
 
 1. The verdict is FAIL when at least one finding is a blocker. Otherwise it is PASS.
-2. Write it on your ticket: PASS or FAIL, the scope, and every blocker, should and nit. Rule on each nit there yourself, by the truth, as in "While you work" in the `ticket-captain` skill: it needs a fix, or it needs none, and why. The ruling is your job, never a question for the user. With seats, name each seat's model beside its findings.
+2. Write it on your ticket: PASS or FAIL, the scope, and every blocker, should and nit. Rule on each nit there yourself, by the truth, as in "While you work" in the `ticket-captain` skill: it needs a fix, or it needs none, and why. A nit needs a fix only when the fix costs next to nothing; no refactor or new code is spent on it. The ruling is your job, never a question for the user. With seats, name each seat's model beside its findings.
 3. On a PASS, add this line: `PASS - rubric/type: <code, docs or merge>; candidate <full head SHA>; base <full base SHA>`. When the candidate already has an open pull request, write the same line, with your ticket's key, into its body's `## Independent review` at the same moment.
 4. Open a sub-ticket under the ticket you judged for each should. File a nit you ruled needs a fix the same way, as a should. Shoulds in the same code may share one. First check the open shoulds under that ticket and the tickets above it for one that says the same. On a FAIL, write on each should whether it sits, or likely sits, in code a blocker's fix will change.
 5. Set your ticket Done. End with `done <KEY>: PASS` or `done <KEY>: FAIL, <number> blockers`.
