@@ -1,7 +1,8 @@
 # Release checklist. Do these before pushing a `v*` tag:
 #   1. Bump every version pin: DynaDocs.csproj Version and InformationalVersion,
-#      npm/package.json version, the `refs/tags/vX.Y.Z` gates on the release, nuget
-#      and npm jobs below, the `release` field in
+#      npm/package.json version, lint/Dydo.Analyzers/Dydo.Analyzers.csproj Version,
+#      lint/eslint-plugin-dydo/package.json version, the `refs/tags/vX.Y.Z` gates on
+#      the release, nuget and npm jobs below, the `release` field in
 #      Resources/Statechart/payload.json, and the csproj PackageReleaseNotes link.
 #   2. Run `update-dydo` on a scratch copy of a real downstream project (LC) with the
 #      release-candidate CLI built from the release branch, never on the real
@@ -10,11 +11,28 @@
 #      --join and adopt on the LC fixture in DynaDocs.Tests/TestData/downstream-lc/,
 #      is green in ci.yml's `dotnet test` run.
 #   4. Run this workflow with `workflow_dispatch` on master. It runs the viewer,
-#      build and Windows `validation` jobs only. The release, nuget and npm jobs run
-#      only on a pushed tag matching their `refs/tags/v...` gate, so a dispatch
-#      publishes nothing.
-#   5. After the maintainer's go, push the tag and watch the release through NuGet
-#      and npm.
+#      build, Windows `validation` and `lint-packages` jobs only; `lint-packages`
+#      packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks their contents.
+#      The release, nuget and npm jobs run only on a pushed tag matching their
+#      `refs/tags/v...` gate, so a dispatch publishes nothing.
+#   5. Once, before the first tag that carries Dydo.Analyzers and eslint-plugin-dydo,
+#      the maintainer readies both registries; neither package exists there yet.
+#      npm: trusted publishing is set per package, and only on a package that exists.
+#        a. With npm >= 11.15.0 and account 2FA on, publish a placeholder from a
+#           scratch copy of lint/eslint-plugin-dydo:
+#           `npm version 0.0.0 --no-git-tag-version`, then `npm publish --access public`.
+#        b. `npm trust github eslint-plugin-dydo --file release.yml --repo BalazsOrg/dydo --env npm --allow-publish`,
+#           or npmjs.com > eslint-plugin-dydo > Settings > Trusted Publisher > GitHub
+#           Actions with BalazsOrg, dydo, release.yml and environment npm.
+#        c. Check that dydo's own trusted publisher names BalazsOrg/dydo too.
+#      NuGet: nuget.org > Trusted Publishing, the policy the nuget job logs in with
+#      (owner balazsbodnar). Its Repository Owner is BalazsOrg, Repository dydo,
+#      Workflow File release.yml, Environment nuget, and its scope allows pushing new
+#      packages, with a glob that matches Dydo.Analyzers. Otherwise widen it or add a
+#      policy for Dydo.Analyzers.
+#   6. After the maintainer's go, push the tag and watch the release through NuGet
+#      and npm. A failed nuget or npm job can be rerun: each push and publish skips
+#      a version already on its registry, and dydo publishes before the new packages.
 
 name: Release
 
@@ -264,9 +282,56 @@ jobs:
             DynaDocs.Tests/TestResults/**
           if-no-files-found: warn
 
+  lint-packages:
+    needs: viewer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download viewer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-dist
+          path: viewer/dist
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+
+      - name: Pack dydo and Dydo.Analyzers
+        run: |
+          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check package contents
+        run: >-
+          bash lint/check-packages.sh
+          '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
+          '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
+          '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
   release:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation]
+    needs: [build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -295,7 +360,7 @@ jobs:
 
   nuget:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation]
+    needs: [build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -329,6 +394,12 @@ jobs:
       - name: Pack
         run: dotnet pack DynaDocs.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
 
+      - name: Pack Dydo.Analyzers
+        run: dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
+
+      - name: Check package contents
+        run: bash lint/check-packages.sh nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg
+
       - name: NuGet login (OIDC)
         uses: nuget/login@v1
         id: nuget-login
@@ -338,9 +409,12 @@ jobs:
       - name: Push to NuGet
         run: dotnet nuget push nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+      - name: Push Dydo.Analyzers to NuGet
+        run: dotnet nuget push nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   npm:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation, release]
+    needs: [build, validation, release, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -365,5 +439,30 @@ jobs:
         working-directory: npm
 
       - name: Publish to npm
-        run: npm publish --access public --provenance --tag latest
+        run: |
+          if [ "$(npm view "dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "dydo@${{ steps.version.outputs.VERSION }} is already on npm"
+          else
+            npm publish --access public --provenance --tag latest
+          fi
         working-directory: npm
+
+      - name: Update eslint-plugin-dydo version
+        run: npm version ${{ steps.version.outputs.VERSION }} --no-git-tag-version --allow-same-version
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check eslint-plugin-dydo contents
+        run: bash lint/check-packages.sh '${{ runner.temp }}/eslint-plugin-dydo-${{ steps.version.outputs.VERSION }}.tgz'
+
+      - name: Publish eslint-plugin-dydo to npm
+        run: |
+          if [ "$(npm view "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }} is already on npm"
+          else
+            npm publish --access public --provenance --tag latest
+          fi
+        working-directory: lint/eslint-plugin-dydo
