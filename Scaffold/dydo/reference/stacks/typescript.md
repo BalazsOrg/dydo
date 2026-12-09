@@ -99,16 +99,19 @@ is its check (DR 074 §9).
 
 - **Tool:** @eslint-community/eslint-plugin-eslint-comments.
 - **Why:** a code comment may carry a tool directive only with a reason (DR 074 §3). This rule
-  fails these directive comments when no reason follows two or more hyphens set off by whitespace.
-  It knows each by its first word, which ends at whitespace (a space, a tab or a newline) or at the
-  comment's end, so `/* eslint */` alone fails:
+  fails each of these directive comments written with no `-- reason`:
 
-  - a `/* */` comment whose first word is `eslint` (an inline config), `eslint-env`,
-    `eslint-disable`, `eslint-enable`, `global`, `globals` or `exported`; ESLint 10 itself reports
-    every such `eslint-env` comment, with a reason or without, as no longer supported;
-  - a `//` comment, or a `/* */` comment on one line, whose first word is `eslint-disable-line`;
-    ESLint itself reports a `/* */` one over several lines, which this rule skips;
-  - a `//` or `/* */` comment whose first word is `eslint-disable-next-line`.
+  - on its own line at the top of a file: `/* eslint-disable */`,
+    `/* eslint-disable no-console */`, `// eslint-disable-next-line no-console`,
+    `/* eslint-disable-next-line no-console */`, the inline config `/* eslint no-console: "off" */`,
+    `/* eslint-env node */`, `/* global foo */`, `/* globals foo */` and `/* exported a */`;
+  - on its own line after code: `/* eslint-enable */` and `/* eslint-enable no-console */`;
+  - at the end of a line of code: `// eslint-disable-line no-console` and
+    `/* eslint-disable-line no-console */`.
+
+  It also fails `/* eslint-disable no-console -- */` at the top of a file, where nothing follows the
+  `--`. Other placements and forms are not guaranteed; they are test cases for `eslint-plugin-dydo`
+  (DYD-1609).
 
 - **Turn it on:**
 
@@ -118,11 +121,10 @@ is its check (DR 074 §9).
 
 - **Notes:** the reason follows two hyphens:
   `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. In a `/* */`
-  comment it may run over several lines. The rule ends the reason at the next run of two or more
-  hyphens set off by whitespace. So when nothing but two or more whitespace characters stands
-  between the first run and a second, as in `--  -- the vendor shim needs it`, it finds no reason
-  and fails the comment, though ESLint reads one: a false rejection. Any other text after the
-  hyphens counts as a reason, so `// eslint-disable-next-line no-console -- .` passes: a missed
+  comment it may run over several lines. ESLint 10 itself reports
+  `/* eslint-env node -- the script runs in node */` as an error, reason and all.
+  `// eslint-disable-next-line no-console --  -- the vendor shim needs it` fails though it carries
+  a reason: a false rejection. `// eslint-disable-next-line no-console -- .` passes: a missed
   violation, left to `eslint-plugin-dydo` (DYD-1609).
 
 ### @typescript-eslint/ban-ts-comment: a reason on TypeScript directives
@@ -168,11 +170,12 @@ is its check (DR 074 §9).
 
 - **Tool:** stylelint.
 - **Why:** a code comment may carry a tool directive only with a reason (DR 074 §3). This setting
-  fails a comment whose first word is `stylelint-disable`, `stylelint-disable-line` or
-  `stylelint-disable-next-line` and that holds no `--`, or nothing but whitespace after its first
-  `--`. It reads such a comment where a rule, an at-rule or a declaration can stand; in a rule or
-  an at-rule, anywhere before its `{` or `;`; and anywhere in a declaration, but for the
-  `!important` positions in the notes.
+  fails `/* stylelint-disable */`, `/* stylelint-disable color-named */`,
+  `/* stylelint-disable-line color-named */` and `/* stylelint-disable-next-line color-named */`
+  written with no `-- reason`, or with nothing after the `--`, when the comment stands on its own
+  line: at the top of a file, between two rules, before an at-rule, first in a rule's block or
+  between two declarations. Other placements and forms are not guaranteed; they are tracked in
+  DYD-2305.
 - **Turn it on:** at the top level of `.stylelintrc.json`, beside `rules`:
 
   ```json
@@ -181,12 +184,8 @@ is its check (DR 074 §9).
 
 - **Notes:** the reason follows two hyphens, with a space on both sides:
   `/* stylelint-disable-next-line color-named -- the brand colour is named */`. It may run over
-  several lines. The setting counts any other text after the first `--` as the reason, so
-  `/* stylelint-disable-next-line color-named --- */` passes; it reads no `stylelint-enable`, so
-  `/* stylelint-enable */` passes with no reason; and it reads no comment after a `!important`
-  written as one word, in any letter case, nor one between a `!` and its `important`, so
-  `a { color: red !important /* stylelint-disable-next-line color-named */; }` passes. All three
-  are missed violations, tracked in DYD-2305.
+  several lines. `/* stylelint-disable-next-line color-named --- */` passes, and so does
+  `/* stylelint-enable */` with no reason: both are missed violations, tracked in DYD-2305.
 
 ## Related
 
