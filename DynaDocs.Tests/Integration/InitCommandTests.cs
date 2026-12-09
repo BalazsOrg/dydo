@@ -66,6 +66,22 @@ public class InitCommandTests : IntegrationTestBase
         Assert.Empty(Directory.GetFiles(TestDir, "dydo.json.*.tmp"));
     }
 
+    [Theory]
+    [Trait("Job", "contract: DYD-1919 item 5 (dydo init scaffolds dydo/reference/stacks/, and update-dydo's reference install, dydo init all in an empty folder, writes each page where the merge pairs it)")]
+    [InlineData("none")]
+    [InlineData("all")]
+    public async Task Init_WritesTheStackRecordsAsTheScaffoldHoldsThem(string integration)
+    {
+        (await InitProjectAsync(integration)).AssertSuccess();
+
+        foreach (var page in new[] { "_stacks.md", "dotnet.md", "typescript.md", "python.md" })
+        {
+            Assert.Equal(
+                ScaffoldTree.Read($"Scaffold/dydo/reference/stacks/{page}"),
+                ReadFile($"dydo/reference/stacks/{page}"));
+        }
+    }
+
     #region Adopted dydo version
 
     [Fact]

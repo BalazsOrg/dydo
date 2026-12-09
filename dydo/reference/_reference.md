@@ -15,6 +15,7 @@ This folder answers "What are the exact specs?" - detailed reference material fo
 
 - [Feature Spec Convention](./feature-spec-convention.md) - rules for temporary shared intent
 - [Working Specs](./working-specs/_working-specs.md) - working specs grouped by Linear Project
+- [Stack Records](./stacks/_stacks.md) - lint rules a project can adopt, one page per stack
 
 - **writing-docs.md** - Documentation conventions and validation rules
 - **dydo-commands.md** - CLI command reference
