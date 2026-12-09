@@ -38,11 +38,10 @@ declarative only when the walker finds no runtime statement in it. The viewer's 
 keeps `src/api/types.ts` out of the report, so that file passes this way. Any other absent target
 is a gap. A record for a source outside the repository, such as the managed Pele a statechart
 test loads, is no target and is not read. The suite verdict is `suite_exit`,
-taken from vitest's JSON report rather than the process exit, because the viewer's own
-per-file coverage thresholds also fail that process. The statechart row takes it from the TAP
+taken from vitest's JSON report rather than the process exit; `viewer/vite.config.ts` sets no
+coverage thresholds. The statechart row takes it from the TAP
 summary: a failed or cancelled test, or no test at all, fails the suite, and the row records the
-skipped count beside it. A nonzero process exit that neither the suite nor a measured finding
-explains is a gap.
+skipped count beside it. A nonzero process exit while the recorded suite passed is a gap.
 
 Each row above is the stack's single suite execution under `--force-run`: the declaring stack's test
 row is derived from it and launches nothing of its own. The C# campaign is Windows-only, so a Linux
@@ -53,10 +52,16 @@ collectors also need `viewer/node_modules` from `pnpm -C viewer install --frozen
 statechart package's from `pnpm -C skills/engineering/statechart/scripts install --frozen-lockfile`;
 the statechart static row needs both, since its typecheck compiles with the viewer's TypeScript.
 
-`gate_policy.evaluate_policy` judges the joined modules of every stack the same way: cognitive
-complexity at most 20 per callable and at most seven parameters outside constructors. Coverage
-itself is reported, never gated: DR 068 retired the line and branch floors and HCRAP. A module that
-claims to be non-executable may carry no methods, lines or branches.
+Coverage is a metric, never a gate: DR 068 retired the line and branch floors and HCRAP, and its
+2026-12-09 amendment leaves a coverage row failing only on its own failed tests.
+`gate_policy.coverage_notes` validates the joined modules of every stack the same way and returns
+notes, never findings: a module the tool measured no method or point in, or a callable with no
+measured point, is a `no-points` note. A malformed measurement still raises, because it is no
+report. A module that claims to be non-executable may carry no methods, lines or branches. The
+cognitive and parameter limits are no longer applied here; `gate static` applies them. Extensionless
+JavaScript, which the native analyzer cannot identify (DYD-105), is an `unmeasurable` note, and a
+.NET inventory source absent from the campaign is an `absent-from-campaign` note. Each note is in
+the summary's `notes` and is printed as a `note:` line in the report.
 
 ---
 

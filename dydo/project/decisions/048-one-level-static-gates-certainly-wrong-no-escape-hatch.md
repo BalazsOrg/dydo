@@ -17,6 +17,8 @@ participants: [balazs, Claude (Fable)]
 
 > **Amended by [069 - File Token Limit](./069-file-token-limit.md)** for §3's "Not gated" note and the Consequences' rejection of file length as a gate: file size, in tokens, is now gated. Method length is untouched.
 
+> **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) makes coverage a metric, not a gate. §1's and §2's coverage wording and the 2026-11-04 and 2026-11-05 amendments' measurement rules now place a report, never a gate. The earlier text records what was decided then.
+
 Replaces the three-tier coverage system (T1/T2/T3 with CRAP thresholds 30/15/5) with one set of
 static gates applied to every module of every stack, admitted by a single rule: a gate exists only
 where a violation is certainly wrong, at a threshold where no exception would be accepted, with no
@@ -259,6 +261,48 @@ he answered, verbatim: "option 1".
 file goes through its own ticket, a council check and Balazs's blessing. This is the only per-file
 exception; a PR cannot grant it to itself. The old coverage exemptions no longer exempt a gate,
 because DR 068 removed the coverage thresholds as gates.
+
+## Amendment 2026-12-09 - coverage is a metric
+
+Balazs's ruling, relayed by the HRSI envoy on 2026-12-09 for
+[DYD-2355](https://linear.app/bodnar-balazs/issue/DYD-2355):
+
+> Coverage is a metric, not a gate. A gate decides pass or fail, and coverage no longer does that,
+> so calling it a "coverage gate" is now misleading. His words: "In 4.0.0 we won't have that."
+> Files a coverage tool can't measure (CSS, HTML, icons, JSON data) are not a problem either: being
+> invisible to the tool is fine, and they don't count as failures.
+
+[DR 068](./068-gate-set-mutation-over-coverage-changed-files-only.md) had already removed the
+coverage thresholds as gates. This amendment removes the pass/fail meaning coverage kept here:
+
+- §1's coverage wording, the category its 2026-09-17 note widens "for the coverage thresholds
+  alone", and §2's "one coverage-scoped exception" describe a report. Neither exempts nor admits a
+  gate.
+- The 2026-11-04 amendment's "Both gates must pass on the same clean PR candidate", its union that
+  "explicitly fails unless both jobs pass" and its unchanged policy applied to each platform's
+  portion, and the 2026-11-05 amendment's union that "requires both reports", rejects "a failed,
+  incomplete or dirty gate", fails matching omissions and holds that "Neither report alone
+  establishes .NET coverage success", no longer decide pass or fail. Their measurement rules, the
+  platform ownership, the source and selection pins, the same-commit check and the rebuilt
+  partition, now place a report, never a gate. No coverage threshold applies to either portion.
+
+The coordinator decided the following on
+[DYD-2358](https://linear.app/bodnar-balazs/issue/DYD-2358) on 2026-12-09. Balazs may overrule any
+of them:
+
+1. The facade verb is `report coverage`. `gate coverage` stays a deprecated alias through 4.0.0.
+   `gate static` and `gate mutation` are unchanged.
+2. A coverage run exits 1 only when its own tests fail and exits 2 only when no report is
+   produced. Unreached lines, unmeasurable files, inventory gaps and modules without points are
+   notes, exit 0. The cognitive and parameter checks it repeated are dropped from it; `gate static`
+   keeps them.
+3. The manual Coverage workflow's union jobs keep the same-commit check and combine both platforms.
+   A missing, partial or gapped report is a note. Only failed tests turn a job red.
+4. The adopter note goes in a ticket-level changelog entry, and the release captain carries it into
+   4.0.0's Upgrade steps.
+
+§3's other rows stand, and the selected tests' pass requirement stands under DR 068's accepted
+2026-11-18 amendment: a coverage run that fails is a test failure, not a coverage verdict.
 
 ## Consequences
 

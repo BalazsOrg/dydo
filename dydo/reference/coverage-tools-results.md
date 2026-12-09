@@ -50,9 +50,10 @@ never a silent overwrite. The identical bytes remain at
 | `tools` | both interpreter identities and every resolved tool pin |
 | `commands` | ordered native command evidence |
 | `collectors` | one uniform row per collector |
-| `findings` | measured policy violations, each tagged with its collector |
-| `gaps` | measurement errors: something the gate could not measure |
-| `measurementComplete` | `false` exactly when `gaps` is nonempty |
+| `findings` | measured policy violations, each tagged with its collector; on a coverage row only failed tests (`gate: functional`) |
+| `gaps` | measurement errors: something the row could not measure, so no complete report |
+| `notes` | coverage rows only: what the measurement did not reach (`no-points`, `unmeasurable`, `absent-from-campaign`), each tagged with its collector; never changes the exit |
+| `measurementComplete` | `false` exactly when `gaps` or `notes` is nonempty |
 | `exitCode` | 0 for a clean pass, 1 for findings, 2 for gaps |
 
 ### tools
