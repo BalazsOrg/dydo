@@ -28,6 +28,8 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 
 **Your lens**
 
+Your review's scope says which lenses are yours and how far each goes. Work each one as far as the scope takes it.
+
 - Reading the code: [Read](resources/read.md).
 - Trying to break it: [Break](resources/break.md).
 - Using it as its user would: [Drive](resources/drive.md).
