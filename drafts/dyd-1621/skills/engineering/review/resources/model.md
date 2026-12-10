@@ -4,13 +4,13 @@ You check the candidate's states against a model of each rule the spec promises.
 
 **Done when**
 
-- Each rule the spec promises for the subject is checked: it holds, or it breaks with a counterexample.
+- Each rule the spec promises for the subject has a result from a check of the candidate's code: it holds within the bounds you give, it breaks with a counterexample replayed against the code, or it is still unchecked, with the reason.
 - Or you have written why modelling is not due.
 
 **Tools**
 
-- **The project's own formal verification**, where it covers the subject. First confirm it still describes the code: a check that passes on code that no longer exists proves nothing. `/maintain-formal-verification-skill` brings it back in line.
-- **`/statechart`**, for a finished subsystem with a state machine and no verification of its own. Model its states and transitions, and check each promised rule.
+- **The project's own formal verification**, where it covers the subject. First confirm it still describes the code: a check that passes on code that no longer exists proves nothing. Verification that has drifted is a finding, fixed by `/maintain-formal-verification-skill`.
+- **`/statechart`**, for the rules of a finished stateful subsystem that no current verification covers. Model its states and transitions, and check those rules.
 - Neither applies: modelling is not due.
 
 **What to look for**
@@ -22,4 +22,5 @@ You check the candidate's states against a model of each rule the spec promises.
 
 **Proof**
 
-The shortest counterexample trace, each step mapped to the code at `file:line`.
+- The commit, the command, the bounds and the output.
+- For a broken rule, the shortest counterexample, replayed against the real code, each step at `file:line`, and the harm it does. A trace you could not replay is a hypothesis for Break.
