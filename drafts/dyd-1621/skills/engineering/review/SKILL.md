@@ -13,6 +13,7 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
   - A **blocker** needs fixing now.
   - A **should** needs a fix that can wait.
   - A **nit** is an observation. It may need no fix at all.
+- A real case: anything a user can do, a hostile user included. A case an attacker can reach is never a nit. A case no user would hit, that would do little harm if one did, is a nit.
 - Checkable without you: the passage at `file:line`, or the steps you took and what they printed.
 - Every blocker you can see, in one pass.
 
@@ -29,4 +30,4 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 - Using it as its user would: [Drive](resources/drive.md).
 - Checking its states against a model: [Model](resources/model.md).
 
-*(The lens resources come from today's Findings, refined later.)*
+A round after a fix judges the fix's diff through every lens its scope switches on, as fully as a first round.
