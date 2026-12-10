@@ -11,8 +11,8 @@ You look at a candidate for what is wrong with it. Each problem you find is a fi
 
 - Give it one severity:
   - A **blocker** is a problem so bad that it needs fixing now.
-  - A **should** is a problem that needs a fix, but the fix can wait.
-  - A **nit** is an observation. It may need no fix at all.
+  - A **should** is a problem that needs a fix, but the fix waits for its natural time: as the code evolves, or batched with other shoulds a refactor naturally picks up.
+  - A **nit** is an observation. It may need no fix at all. A case no real user would hit, and that would do little harm if one did, is a nit; a hostile user is a real user.
 - Write it so that it can be checked without you: quote the passage at `file:line`, or give the steps you took and what they printed.
 - Report every blocker you can see in one pass. Do not stop at the first.
 
