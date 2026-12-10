@@ -16,7 +16,6 @@ You use the candidate as its user would, and judge whether it does what the spec
 **Driving**
 
 - Use the project's verification skill: its launch, its health check and its feature map. Make sure the instance runs the candidate's commit. Trust it only once its health check passes, and check again after a surprise. Clean up what each drive leaves behind once you have its evidence.
-- Something to run but no verification skill: drive it through its documented entry points, and record the missing skill as a verification gap. Nothing to run: Drive is not due. Say so.
 - Capture what you saw: output, exit code, response body or screenshot.
 - Judge it against the spec's intent, not only the feature map. A feature map that disagrees with the running app is a finding too.
 - A user action that works but that the verification skill cannot drive is a verification gap: a should, fixed by `/maintain-verification-skill`. A defect in the product takes the severity of its own harm.
