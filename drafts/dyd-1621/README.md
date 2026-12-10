@@ -22,10 +22,10 @@ Every draft here is **blessed for now, not for 4.0.0 as it is**. Balazs, verbati
 | `ticket-captain/resources/ask.md` | `ask.md` | a captain with a call it may not decide | |
 | `ticket-captain/SKILL.md` | `SKILL.md` | every captain | Finish's last line goes to the officer's thread |
 | `engineering/implement/` (core, Feature, Bug, Conflict) | `implement.md` (craft half) | any agent building a change, native helpers included | the Code section points at `/tech-principles`, live since DYD-1684 |
-| `engineering/review/SKILL.md` | `review-findings.md` (craft half) | any agent reviewing | its lens resources (Read, Break, Drive, Model) are not drafted: today's Findings text, refined later |
+| `engineering/review/` (core, Read, Break, Drive, Model) | `review-findings.md` (craft half) | any agent reviewing | lenses approved by Balazs under DYD-1686; the core's own lines still wait on this return pass |
 | `engineering/research/SKILL.md` | `research.md` (craft half) | any agent researching | |
 
-Not drafted here: the `/review` lens resources and the `/council` skill. Each is its own follow-up.
+Not drafted here: the `/council` skill, its own follow-up.
 
 ## The rules the drafts follow
 
