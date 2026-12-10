@@ -1,28 +1,32 @@
 # Prepare
 
-The call has several good answers, each with its trade-offs, and the user makes it. The council does the thinking first, so the user arrives further down the road and the decision is simpler.
+The call is the user's. The council does the thinking first, so the user arrives further down the road and the decision is simpler.
 
 **Done when**
 
 The user can make the call from one short read:
 
-- Every option still worth choosing, each with its trade-off in plain words.
-- The judges' recommendation, and their prediction of what the user would choose and why.
-- Every dissent, with its reason.
-- Only the questions the user alone can answer: a preference, a priority, a fact only the user holds.
+- Every option still worth choosing, each with its trade-offs in plain words.
+- What each judge recommends, and what it predicts the user would choose, each with its reasons and the facts behind them.
+- Every dissent, flag and refusal.
+- The questions only the user can answer: a preference, a priority, a fact only the user holds.
 
 **Each judge**
 
-- Maps each option to the project's principles it serves, from `/tech-principles` and any principles the project keeps, applied by their spirit.
+- Says whether the call has one correct answer with no serious downside, or several good ones, and names every downside it sees.
+- Maps each option to the project's principles it serves. A principle is applied by its spirit: it reaches cases its trigger does not list, and it can lose to another value in a given case.
 - Reads the project's recorded decisions and the user's earlier rulings that weighed the same tension, and says what they predict.
-- Drops each option no one could defend, with the reason.
+- Names each option it finds untenable, with the reason.
 - Recommends one option, and predicts the one the user would choose.
+- Says whether the call should be made at all, and whether the question is framed too narrowly.
 - Names what only the user can answer.
 
 **The verdict**
 
-Agreed or split, the call goes to the user. A split is shown as it stands, each position beside its reason; it is often the trade-off the user is there to weigh.
+- The judges agree the call should not be made, or is framed too narrowly: take that to whoever gave you the work.
+- Every judge recommends the same option and names no serious downside, the call is yours, and it can be undone: it is decided, as [Decide](decide.md) says.
+- Every other call goes to the user, by the route that sent you here. An option leaves the read only when every judge found it untenable; name it in one line, with the reason. Your own recommendation goes apart, marked as yours.
 
 **After the user answers**
 
-Write the answer on your ticket beside the prediction: matched, or overturned and why. An overturned prediction shows where the project's principles or recorded decisions fall short of the user's judgement.
+Whoever takes the user's answer writes it beside each prediction: matched, or overturned, with the user's reason in the user's words. An overturned prediction is a candidate principle: pass it to whoever keeps the project's principles.

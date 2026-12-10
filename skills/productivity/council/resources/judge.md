@@ -1,28 +1,27 @@
 # Judge
 
-One side made a claim and another ruled against it, and the dispute stands. A mutant claimed equivalent and the review that rejected the claim is one; a severity the author disputes is another. The council rules on the dispute. Finding new problems in the work is `/review`'s.
+A ruling stands, and one side disputes it, such as a reviewer's rejection of a claim that a mutant is equivalent. The council upholds or overturns the ruling. Finding new problems in the work is a review's job.
 
 **Done when**
 
-The ruling stands or falls on the evidence, with the reason, and both sides have the verdict.
+The ruling is upheld or overturned, with the reason, and the verdict is written where the claim and the ruling are recorded.
 
 **The case file**
 
 - The claim and the ruling, each whole, in its author's own words.
 - The evidence each side gave.
-- The work at the exact commit the ruling was made on.
-- The rule the ruling applied, such as the severity definitions or the rule for an equivalent mutant.
+- The exact version of the work the ruling concerns.
+- The rules that could govern it, each with its source.
 
-When you are one of the sides, you still convene. The case file quotes both sides whole, and the verdict binds you like the other side.
+When you are one of the sides, you still convene. Your case file then holds only quotes and artefacts, and no sentence of your own, and the verdict binds you as it binds the other side.
 
-A fact the dispute turns on that neither side proved is proved once before the council sits, the way `/review`'s lens for it would: a proof test by Break, a drive by Drive. Its result goes in the case file.
+A checkable fact the dispute turns on that neither side proved is tested once before the council sits: a test written to fail on it, or a run of the app. When you are one of the sides, a fresh agent runs it. A result that settles the dispute is the verdict, and no council sits. Otherwise the result, conclusive or not, goes in the case file.
 
 **Each judge**
 
-Rules on the claim alone, by the rule the ruling applied, and cites the evidence for its position. A new problem a judge sees in the work is written apart from its position, as a finding for `/review`.
+Rules on the dispute alone, under whichever rule governs it, and cites the rule and the evidence that settle it. A new problem a judge sees in the work is written apart from its position; pass it to whoever holds the work's review.
 
 **The verdict**
 
-- Agreed: the ruling stands or falls, and binds both sides. It covers what the ruling covered: an approved equivalent mutant stays approved until its code or its tests change.
-- Split: the ruling stands. The side that disputes it carries the burden of proof. Record the dissent with the verdict.
-- `single-family`: the verdict holds, and the flag stays on it.
+- Agreed: the ruling that now governs, with its reason. It binds both sides, and covers what the ruling covered, for as long as the ruling would have held.
+- Split: the ruling stands, and the dissent is recorded with it. A ruling that stands and cannot be met is a call for the user: go on by [Prepare](prepare.md).

@@ -34,7 +34,7 @@ Where the project limits the size of each file a change adds or changes (5k toke
 
 **A surviving mutant**
 
-Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute goes to `council` to judge: no agent below a council rules on it. Write the claim, the ruling and your evidence on your ticket, and convene it.
+Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute goes to `/council`: write the claim, the ruling and your evidence on your ticket, and convene it by its Judge resource.
 
 **A fix after review**
 

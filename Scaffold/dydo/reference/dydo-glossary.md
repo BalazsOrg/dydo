@@ -41,11 +41,11 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
   worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
 - **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
-  holding no tickets, weigh one question apart, debate it and reach a verdict. It decides a call,
+  holding no tickets, each weigh one question alone, debate it and reach a verdict. It decides a call,
   prepares one for the user, judges a disputed ruling or scores what no check can. The captain who
   convenes it owns the result and writes it on its own ticket. A Question at stage `council`, Mode
   AFK, is one whose captain convenes it (L16, L23, H23; DYD-1195 ea16ea28; DYD-1649).
-- **Tribunal** - the council's Judge procedure (L18, L23). Its members are two judges from different
+- **Tribunal** - a council on a hard call, by the `council` skill's Decide and Prepare (L18, L23). Its members are two judges from different
   families, who take sealed positions on a neutral case file, then exchange once; the chairing
   captain is not a member (L18). Judges who agree on a two-way call that is not DR-grade decide it;
   otherwise the call is prepared for the user (L18, L20). A one-way or DR-grade call is always

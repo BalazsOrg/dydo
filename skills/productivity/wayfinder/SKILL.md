@@ -112,7 +112,7 @@ broken this).
   - A need passed up opens at stage `research`, held by a fresh ticket captain who researches it
     first by its Research resource (H16, H23).
   - After the research, its captain answers it, or opens a child Question (L18):
-    - a `council` child, an AFK Question whose captain convenes `council` to decide the call or
+    - a `council` child, an AFK Question whose captain convenes `/council` to decide the call or
       prepare it for the user (L23);
     - a `his-call` child, which joins the coordinator's HITL queue, only when the call is worth the
       user's time (H16, H18).
