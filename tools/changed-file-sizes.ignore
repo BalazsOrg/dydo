@@ -1,0 +1,5 @@
+# Vendored from cursor/plugins pstack at the pin in skills/engineering/statechart/PROVENANCE.md; upstream's CLI suite, kept whole so syncs stay mechanical.
+skills/engineering/statechart/scripts/test/cli.test.ts
+
+# Vendored from cursor/plugins pstack at the pin in skills/engineering/statechart/PROVENANCE.md, byte-identical upstream.
+skills/engineering/statechart/scripts/test/chart.test.ts
