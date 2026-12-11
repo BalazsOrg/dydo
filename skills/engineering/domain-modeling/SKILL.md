@@ -20,9 +20,7 @@ Paths are read from the repository root:
 - `dydo/glossary-<area>.md`: one glossary per major area of the project, created with its first
   resolved term.
 - `dydo/reference/dydo-glossary.md`: the work-model glossary, for how work is named. It ships
-  with dydo and is read-only in a project that adopts dydo: challenge against it, never edit it.
-  In the dydo repository itself it is where that vocabulary is authored, so a resolved work-model
-  term is recorded there.
+  with dydo and is read-only: challenge against it, never edit it, unless your ticket owns it.
 - `dydo/project/decisions/`: one Decision Record per choice, governed by
   `dydo/project/decisions/_decisions.md` and shaped like the records already there. Scaffolded in
   every project.
