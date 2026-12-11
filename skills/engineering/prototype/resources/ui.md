@@ -52,7 +52,7 @@ In both sub-shapes the floating bottom bar is identical.
 Default to **3 variants**. More than 5 stops being radically different and starts being noise, so
 cap there.
 
-Write down the plan in one line, in the prototype's location or a top-of-file comment:
+Write down the plan in one line, visible on the prototype's page, never as a code comment:
 
 > "Three variants of the settings page, switchable via `?variant=`, on the existing `/settings`
 > route."
@@ -128,8 +128,9 @@ actual design they want.
 
 Once a variant has won, capture the answer (which variant and why), then capture the prototype the
 way rule 6 describes. The full set of variants and the switcher stay on the `prototype/<name>`
-branch, not in main. The delivery ticket folds the winning design into the real code by rewriting
-it properly, not by copying the variant code, and the rewrite passes that ticket's review:
+branch, not in main. The delivery ticket may lift the winning variant's code into the real code,
+where it is brought to production standards (tests, error handling, the project's conventions) and
+passes that ticket's review:
 
 - **Sub-shape A**: fold the winner into the existing page; the losing variants and the switcher
   never reach main.
@@ -150,4 +151,5 @@ next reader.
   mutate, point it at a stub: the question is "what should this look like", not "does the backend
   work".
 - **Promoting the prototype directly to production.** The variant code was written under prototype
-  constraints (no tests, minimal error handling). Rewrite it properly when you fold it in.
+  constraints (no tests, minimal error handling). Bring it to production standards when you lift
+  it.

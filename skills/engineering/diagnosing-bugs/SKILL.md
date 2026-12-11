@@ -34,10 +34,9 @@ instrumentation all just consume it. If you don't have one, no amount of staring
 
 Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give up.**
 
-Run every loop and probe capped: `[env MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false] systemd-run --user --scope --slice=<agent slice> -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=continue timeout 120 <cmd>`. A cap hit is a finding to diagnose; never raise the cap or grow inputs uncapped.
-Use your session's agent slice: the nearest `.slice` in `/proc/self/cgroup` within the user manager
-(on a T3 host, for example, `app-t3code-agents.slice`; a nearer session slice takes precedence).
-Omit `--slice` where no agent slice exists. Use the bracketed env prefix for .NET commands, without the brackets.
+Run every loop and probe under the hard memory cap that `dydo/guides/testing-strategy.md` gives,
+read from the repository root, as a focused probe: 4G and a short timeout. A cap hit is a finding
+to diagnose; never raise the cap or grow inputs uncapped.
 
 ### Ways to construct one, in roughly this order
 
@@ -123,7 +122,7 @@ config, data, and steps **one at a time**, re-running the loop after each cut, a
 load-bearing for the failure.
 
 Why bother: a minimal repro shrinks the hypothesis space in Phase 3 (fewer moving parts left to
-suspect) and becomes the clean regression test in Phase 5.
+suspect).
 
 Done when **every remaining element is load-bearing**: removing any one of them makes the loop go
 green.
@@ -178,7 +177,9 @@ your officer before any fix.
 
 If a correct seam exists:
 
-1. Turn the minimised repro into a failing test at that seam.
+1. Write the failing test at that seam, by the `tdd` skill: which test, at which boundary, and
+   whether it stays in the suite is that skill's "What earns a place". The minimised repro narrows
+   the cause; it is not the test by default.
 2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine
    copy to prove the mutation landed before you trust it.
 3. Apply the fix.
