@@ -13,6 +13,7 @@ public sealed record GuardFallbackReason(GuardFallbackCause Cause, string Detail
         GuardFallbackCause.Lost => "lost",
         GuardFallbackCause.VersionRefused => "version-refused",
         GuardFallbackCause.Busy => "busy",
+        GuardFallbackCause.Unresponsive => "unresponsive",
         _ => "uncertain",
     };
 

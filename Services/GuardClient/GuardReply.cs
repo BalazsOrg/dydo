@@ -7,4 +7,6 @@ namespace DynaDocs.Services.GuardClient;
 public sealed record GuardReply(GuardReplyStatus Status, int ExitCode, string Stdout, string Stderr, bool Retiring = false)
 {
     public static GuardReply Unserved(string reason) => new(GuardReplyStatus.Unserved, 0, "", reason);
+
+    public static GuardReply Uncertain(string reason) => new(GuardReplyStatus.Uncertain, 0, "", reason);
 }

@@ -184,7 +184,7 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2394 item 3, a guard that throws still gives the process back its directory, environment, console and culture")]
+    [Trait("Job", "contract: DYD-2394 item 3 and DYD-2430 blocker 1, a guard that throws still gives the process back its directory, environment, console and culture, and its throw reaches the daemon, since the guard may have run")]
     public async Task AGuardThatThrows_LeavesTheProcessAsItWas()
     {
         var elsewhere = Path.Combine(TestDir, "elsewhere");
@@ -199,15 +199,15 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
         var before = Snapshot();
         string? inside = null;
 
-        var reply = await GuardInvocation.RunAsync(call, async _ =>
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => GuardInvocation.RunAsync(call, async _ =>
         {
             await Task.Yield();
             inside = $"{Environment.CurrentDirectory} {Environment.GetEnvironmentVariable("DYDO_DAEMON_PROBE")} {CultureInfo.CurrentCulture.Name} {await Console.In.ReadToEndAsync()}";
             throw new InvalidOperationException("the guard broke");
-        });
+        }));
 
         Assert.Equal($"{Path.GetFullPath(elsewhere)} set th-TH payload", inside);
-        Assert.Equal(GuardReplyStatus.Unserved, reply.Status);
+        Assert.Equal("the guard broke", thrown.Message);
         Assert.Equal(before, Snapshot());
     }
 

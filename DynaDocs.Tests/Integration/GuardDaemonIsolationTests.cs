@@ -55,12 +55,12 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2395 blocker 2 and DYD-2400, a call whose handler throws may leave the process half restored: it is unserved and the daemon retires")]
-    public async Task AHandlerThatThrows_IsUnserved_ThenTheDaemonRetires()
+    [Trait("Job", "contract: DYD-2395 blocker 2, DYD-2400 and DYD-2430 blocker 1, a call whose handler throws may have run and may leave the process half restored: its reply says the daemon cannot tell, never unserved, and the daemon retires")]
+    public async Task AHandlerThatThrows_IsUncertain_ThenTheDaemonRetires()
     {
         var endpoint = new GuardDaemonEndpoint(NewEndpointDirectory());
-        GuardCallHandler broken = _ => throw new InvalidOperationException("the restore failed");
-        var server = Task.Run(() => GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromMinutes(1), broken, TextWriter.Null, CancellationToken.None));
+        GuardCallHandler broken = (_, _) => throw new InvalidOperationException("the restore failed");
+        var server = Task.Run(() => GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromMinutes(1), GuardDaemonServer.DefaultStuckBudget, broken, TextWriter.Null, CancellationToken.None));
         var waited = Stopwatch.StartNew();
         while (!File.Exists(endpoint.SocketPath) && !OperatingSystem.IsWindows() && waited.Elapsed < ExitBound)
             await Task.Delay(50);
@@ -72,7 +72,7 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
             reply = await GuardDaemonProtocol.ReadReplyAsync(connection);
         }
 
-        Assert.Equal(GuardReplyStatus.Unserved, reply.Status);
+        Assert.True(reply is { Status: GuardReplyStatus.Uncertain, Retiring: true }, $"{reply.Status}, retiring {reply.Retiring}: {reply.Stderr}");
         Assert.True(await Task.WhenAny(server, Task.Delay(ExitBound)) == server, "the daemon kept serving after a call it could not restore from");
     }
 

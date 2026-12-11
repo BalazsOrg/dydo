@@ -26,6 +26,7 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
     public HookAnswer? Answer(HookPayload payload)
     {
         using var process = Start(payload.Cwd);
+        using var running = HookProcesses.Track(process);
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         var feeding = Feed(process.StandardInput, payload.Json);

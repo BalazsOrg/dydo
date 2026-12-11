@@ -25,9 +25,6 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
 
     public string LockPath => Path.Combine(Directory, "guard.lock");
 
-    /// <summary>The process id of the daemon holding the lock, written before it listens.</summary>
-    public string PidPath => Path.Combine(Directory, "guard.pid");
-
     // Pipe names share one machine-wide namespace, so the name carries what makes it the user's.
     public string PipeName { get; } = pipeName ?? "dydo-guard-" + Digest(Path.GetFullPath(directory));
 

@@ -5,20 +5,22 @@ using DynaDocs.Services.GuardDaemon;
 
 /// <summary>
 /// A daemon that misbehaves as a real one can't be made to on cue: it takes the endpoint's lock at once, listens on the
-/// real endpoint as the daemon does once its start is over, and handles each connection as the case says: it reads the
-/// call with the real protocol and answers it, a null reply closing the connection unanswered, or it never reads the
-/// call at all. After its last call, and a linger with its listener still open, it stops as the daemon does: listener
-/// closed, socket removed, lock released.
+/// real endpoint as the daemon does once its start is over, answers liveness probes as the daemon does, and handles each
+/// connection as the case says: it reads the call with the real protocol and answers it, a null reply closing the
+/// connection unanswered, or it never reads the call at all. A reply that says it retires marks it retiring, as the
+/// daemon is. After its last call, and a linger with its listeners still open, it stops as the daemon does: listeners
+/// closed, sockets removed, lock released.
 /// </summary>
 internal sealed class FakeGuardDaemon : IAsyncDisposable
 {
     private readonly GuardDaemonEndpoint _endpoint;
     private readonly FileStream _lock;
     private readonly CancellationTokenSource _stop = new();
+    private readonly GuardDaemonLiveness _liveness = new();
     private readonly Task _serving;
     private int _calls;
 
-    private FakeGuardDaemon(GuardDaemonEndpoint endpoint, int calls, TimeSpan start, TimeSpan linger, Func<Stream, Action, CancellationToken, Task> handle)
+    private FakeGuardDaemon(GuardDaemonEndpoint endpoint, int calls, TimeSpan start, TimeSpan linger, Func<FakeGuardDaemon, Stream, CancellationToken, Task> handle)
     {
         _endpoint = endpoint;
         endpoint.PrepareDirectory();
@@ -29,19 +31,21 @@ internal sealed class FakeGuardDaemon : IAsyncDisposable
     /// <summary>The calls it has taken: read, or held unread.</summary>
     public int Calls => Volatile.Read(ref _calls);
 
-    /// <summary>Completes once it has stopped: listener closed, socket removed, lock released.</summary>
+    /// <summary>Completes once it has stopped: listeners closed, sockets removed, lock released.</summary>
     public Task Stopped => _serving;
 
     /// <param name="start">How long it holds the lock before it listens, as a daemon starting up does.</param>
     public static FakeGuardDaemon Serve(GuardDaemonEndpoint endpoint, int calls, Func<GuardCall, CancellationToken, Task<GuardReply?>> answer,
         TimeSpan linger = default, TimeSpan start = default) =>
-        new(endpoint, calls, start, linger, async (connection, taken, stop) =>
+        new(endpoint, calls, start, linger, async (fake, connection, stop) =>
         {
             var call = await GuardDaemonProtocol.ReadCallAsync(connection, stop);
             if (call == null)
                 return;
-            taken();
+            fake.Take();
             var reply = await answer(call, stop);
+            if (reply is { Retiring: true })
+                fake._liveness.Retire();
             if (reply != null)
                 await GuardDaemonProtocol.WriteReplyAsync(connection, reply, stop);
         });
@@ -51,9 +55,9 @@ internal sealed class FakeGuardDaemon : IAsyncDisposable
     /// until the stand-in stops.
     /// </summary>
     public static FakeGuardDaemon Unread(GuardDaemonEndpoint endpoint, int calls, bool holding) =>
-        new(endpoint, calls, default, TimeSpan.FromSeconds(60), async (_, taken, stop) =>
+        new(endpoint, calls, default, TimeSpan.FromSeconds(60), async (fake, _, stop) =>
         {
-            taken();
+            fake.Take();
             if (holding)
                 await Task.Delay(Timeout.Infinite, stop);
         });
@@ -65,17 +69,32 @@ internal sealed class FakeGuardDaemon : IAsyncDisposable
         _stop.Dispose();
     }
 
-    private async Task ServeAsync(int calls, TimeSpan start, TimeSpan linger, Func<Stream, Action, CancellationToken, Task> handle)
+    private void Take() => Interlocked.Increment(ref _calls);
+
+    private async Task ServeAsync(int calls, TimeSpan start, TimeSpan linger, Func<FakeGuardDaemon, Stream, CancellationToken, Task> handle)
     {
         IGuardDaemonListener? listener = null;
+        IGuardDaemonListener? statusListener = null;
+        using var probing = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var probes = Task.CompletedTask;
         try
         {
             await Task.Delay(start, _stop.Token);
             listener = _endpoint.Listen();
+            statusListener = _endpoint.ListenForStatus();
+            probes = _liveness.AnswerAsync(statusListener, probing.Token);
             while (Calls < calls)
             {
                 await using var connection = await listener.AcceptAsync(_stop.Token);
-                await handle(connection, () => Interlocked.Increment(ref _calls), _stop.Token);
+                _liveness.Begin();
+                try
+                {
+                    await handle(this, connection, _stop.Token);
+                }
+                finally
+                {
+                    _liveness.End();
+                }
             }
 
             await Task.Delay(linger, _stop.Token);
@@ -86,7 +105,10 @@ internal sealed class FakeGuardDaemon : IAsyncDisposable
         }
         finally
         {
+            await probing.CancelAsync();
+            await probes;
             listener?.Dispose();
+            statusListener?.Dispose();
             _endpoint.RemoveSocket();
             await _lock.DisposeAsync();
         }

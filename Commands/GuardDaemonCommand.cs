@@ -3,6 +3,7 @@ namespace DynaDocs.Commands;
 using System.CommandLine;
 using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
+using DynaDocs.Services.Hooks;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -24,15 +25,22 @@ public static class GuardDaemonCommand
             DefaultValueFactory = _ => (int)GuardDaemonServer.DefaultIdleTimeout.TotalSeconds
         };
 
+        var stuckOption = new Option<int>("--stuck-seconds")
+        {
+            Description = "Retire once one call has run this many seconds",
+            DefaultValueFactory = _ => (int)GuardDaemonServer.DefaultStuckBudget.TotalSeconds
+        };
+
         var command = new Command("daemon", "Answer guard calls from one warm process") { Hidden = true };
         command.Options.Add(directoryOption);
         command.Options.Add(idleOption);
+        command.Options.Add(stuckOption);
         command.SetAction((parseResult, stop) =>
-            RunAsync(parseResult.GetValue(directoryOption), parseResult.GetValue(idleOption), stop));
+            RunAsync(parseResult.GetValue(directoryOption), parseResult.GetValue(idleOption), parseResult.GetValue(stuckOption), stop));
         return command;
     }
 
-    private static async Task<int> RunAsync(string? directory, int idleSeconds, CancellationToken stop)
+    private static async Task<int> RunAsync(string? directory, int idleSeconds, int stuckSeconds, CancellationToken stop)
     {
         // The guard tells a hook call from a terminal by whether stdin is redirected (KeyAvailable
         // throws only then); in a daemon reading a terminal, every call would read as a terminal's.
@@ -42,18 +50,23 @@ public static class GuardDaemonCommand
             return ExitCodes.ToolError;
         }
 
-        if (idleSeconds <= 0)
+        if (idleSeconds <= 0 || stuckSeconds <= 0)
         {
-            Console.Error.WriteLine("dydo guard daemon: --idle-seconds must be a positive whole number.");
+            Console.Error.WriteLine($"dydo guard daemon: {(idleSeconds <= 0 ? "--idle-seconds" : "--stuck-seconds")} must be a positive whole number.");
             return ExitCodes.ToolError;
         }
 
         var endpoint = directory == null ? GuardDaemonEndpoint.ForUser() : new GuardDaemonEndpoint(directory);
-        return await GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromSeconds(idleSeconds), AnswerAsync, Console.Error, stop);
+        return await GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromSeconds(idleSeconds), TimeSpan.FromSeconds(stuckSeconds),
+            AnswerAsync, Console.Error, stop);
     }
 
     // A skill-comment check abandoned at its deadline still runs after the reply. A fresh process ends
-    // it by exiting, so the daemon retires rather than let it meet the next call.
-    private static async Task<GuardOutcome> AnswerAsync(GuardCall call) =>
-        new(await GuardInvocation.RunAsync(call, GuardCommand.RunAsMainAsync), Retire: GuardCommand.LeftWorkRunning);
+    // it by exiting, so the daemon retires rather than let it meet the next call. A call the daemon gives
+    // up as stuck has its hooks' processes stopped before the daemon exits.
+    private static async Task<GuardOutcome> AnswerAsync(GuardCall call, CancellationToken abandoned)
+    {
+        using var stopping = abandoned.Register(HookProcesses.StopAll);
+        return new(await GuardInvocation.RunAsync(call, GuardCommand.RunAsMainAsync), Retire: GuardCommand.LeftWorkRunning);
+    }
 }

@@ -28,8 +28,15 @@ public enum GuardFallbackCause
     Busy,
 
     /// <summary>
-    /// The call was sent whole and no reply came: the connection broke, the reply was unreadable, or the reply budget
-    /// ran out. The daemon may have run it, so it is run no more: the client refuses it, loudly.
+    /// The daemon held the endpoint and took its liveness probe, but gave no answer within the probe budget, frozen or
+    /// starved, so the call was never sent to it.
+    /// </summary>
+    Unresponsive,
+
+    /// <summary>
+    /// The call was sent whole and no answer came: the connection broke, the reply was unreadable or said the daemon
+    /// could not tell, or the reply budget ran out. The daemon may have run it, so it is run no more: the client refuses
+    /// it, loudly.
     /// </summary>
     Uncertain,
 }

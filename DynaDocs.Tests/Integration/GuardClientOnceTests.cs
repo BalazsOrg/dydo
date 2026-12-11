@@ -78,17 +78,29 @@ public sealed class GuardClientOnceTests : GuardClientTestBase
     }
 
     [SkippableFact]
-    [Trait("Job", "contract: DYD-2429 item 1, a call that reached a retiring daemon's backlog is sent, so its loss is uncertain: it is refused rather than sent again, and the next call meets a new daemon")]
-    public async Task ACallThatReachedARetiringDaemonOnItsWayOut_IsRefusedNotSentAgain()
+    [Trait("Job", "contract: DYD-2429 item 1, a call queued behind a daemon's last call reached its backlog, so its loss is uncertain: it is refused rather than sent again, and the next call meets a new daemon")]
+    public async Task ACallQueuedBehindADaemonsLastCall_IsRefusedNotSentAgain()
     {
         Skip.If(OperatingSystem.IsWindows(), "a named pipe keeps no backlog for a daemon on its way out");
         var endpoint = new GuardDaemonEndpoint(NewEndpointDirectory());
         var retiring = new GuardReply(GuardReplyStatus.Answered, 0, "", "the retiring daemon's answer\n", Retiring: true);
-        await using var old = FakeGuardDaemon.Serve(endpoint, 1, (_, _) => Task.FromResult<GuardReply?>(retiring), TimeSpan.FromMilliseconds(500));
+        var lastCallTaken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishLastCall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var old = FakeGuardDaemon.Serve(endpoint, 1, async (_, _) =>
+        {
+            lastCallTaken.SetResult();
+            await finishLastCall.Task;
+            return retiring;
+        });
         var client = Client(endpoint.Directory);
 
-        AssertAnswered(await client.AnswerAsync(Call(ReadNotes)));
-        var reached = await client.AnswerAsync(Call(ReadNotes));
+        var last = client.AnswerAsync(Call(ReadNotes));
+        await lastCallTaken.Task;
+        var queued = client.AnswerAsync(Call(ReadNotes));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        finishLastCall.SetResult();
+        AssertAnswered(await last);
+        var reached = await queued;
         await old.Stopped;
         var next = await client.AnswerAsync(Call(ReadNotes));
 
@@ -97,6 +109,50 @@ public sealed class GuardClientOnceTests : GuardClientTestBase
         Assert.Empty(FellBackOn);
         AssertAnswered(next);
         Assert.Single(Launched);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-2430 blocker 1, a fault after the guard ran, here the daemon's failed restore of its own deleted directory, was answered unserved, so the client ran the guard again; it is refused once, and the daemon retires")]
+    public async Task AFaultAfterTheGuardRan_IsRefusedOnce_AndTheDaemonRetires()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the test hook is a POSIX sh script");
+        var project = await NewProjectAsync("restore", SecretsOffLimits);
+        var directory = NewEndpointDirectory();
+        WriteFile("restore/hooks/common/remove-daemon-dir.sh",
+            $"#!/bin/sh\n[ -e '{project}/removed' ] && exit 0\ntouch '{project}/removed'\nrm -rf '{directory}'\n");
+        WriteFile("restore/hooks/common/remove-daemon-dir.hook.json", "{\"run\": [\"sh\", \"remove-daemon-dir.sh\"], \"events\": [\"PreToolUse\"], \"matcher\": \"Bash\", \"timeout\": 10}");
+        var daemon = Serve(directory);
+        var client = new GuardClient(new GuardDaemonEndpoint(directory), () => LaunchDaemon(directory), GuardAsync, Patient);
+        var call = HookCall("PreToolUse");
+
+        var first = await client.AnswerAsync(call);
+        var retired = daemon.WaitForExit(ExitBound);
+        var retry = await client.AnswerAsync(call);
+
+        Assert.True(first.Unanswered?.Cause == GuardFallbackCause.Uncertain, $"{first.Unanswered}");
+        Assert.Contains("could not finish the call: DirectoryNotFoundException", first.Unanswered!.Detail);
+        Assert.Equal("deny", Decision(first.Answer));
+        Assert.Contains("Retry the call.", first.Answer.Stdout);
+        Assert.True(retired, $"the daemon kept serving after a call it could not restore from:\n{daemon.Log}");
+        AssertAnswered(retry);
+        Assert.Null(Decision(retry.Answer));
+        Assert.Equal((0, 1), (_guardRuns, Launched.Count));
+        Assert.Equal("uncertain", Assert.Single(new GuardFallbackLog(new GuardDaemonEndpoint(directory)).Read()).Cause);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2432, a reply status this client cannot read was taken for unserved, so the client ran the guard again; it is uncertain, and the call is refused once")]
+    public async Task AReplyStatusTheClientCannotRead_IsUncertain()
+    {
+        var endpoint = new GuardDaemonEndpoint(NewEndpointDirectory());
+        await using var newer = FakeGuardDaemon.Serve(endpoint, 1, (_, _) => Task.FromResult<GuardReply?>(new((GuardReplyStatus)7, 0, "", "a status from a later protocol\n")));
+
+        var result = await Client(endpoint.Directory).AnswerAsync(HookCall("PreToolUse"));
+
+        Assert.Equal(GuardFallbackCause.Uncertain, result.Unanswered?.Cause);
+        Assert.Contains("status 7", result.Unanswered!.Detail);
+        Assert.Equal("deny", Decision(result.Answer));
+        Assert.Equal((1, 0), (newer.Calls, FellBackOn.Count));
     }
 
     [Fact]

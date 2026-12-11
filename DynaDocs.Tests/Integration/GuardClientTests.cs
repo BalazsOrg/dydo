@@ -114,16 +114,15 @@ public sealed class GuardClientTests : GuardClientTestBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2424 item 3, a daemon that says it retires is replaced on the next call")]
+    [Trait("Job", "contract: DYD-2424 item 3 and DYD-2436, a daemon that says it retires is replaced on the next call, which waits it out, never sent to it while it still listens")]
     public async Task ARetiringDaemon_IsReplacedOnTheNextCall()
     {
         var directory = NewEndpointDirectory();
         var retiring = new GuardReply(GuardReplyStatus.Answered, 0, "", "the retiring daemon's answer\n", Retiring: true);
-        await using var old = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 1, (_, _) => Task.FromResult<GuardReply?>(retiring));
+        await using var old = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 1, (_, _) => Task.FromResult<GuardReply?>(retiring), TimeSpan.FromMilliseconds(500));
         var client = Client(directory);
 
         var last = await client.AnswerAsync(Call(ReadNotes));
-        await old.Stopped;
         var next = await client.AnswerAsync(Call(ReadNotes));
 
         AssertAnswered(last);

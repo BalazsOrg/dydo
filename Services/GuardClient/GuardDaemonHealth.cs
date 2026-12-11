@@ -1,47 +1,40 @@
 namespace DynaDocs.Services.GuardClient;
 
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 
 /// <summary>
-/// Looks at the daemon before a call is sent to it, through its liveness probe, which it answers off its call queue
-/// (DYD-2428). A call sent to a daemon stuck on another would wait out its reply budget and be refused, unrun; so:
+/// Looks at the daemon that holds the endpoint before a call is sent to it, through its liveness probe, which it
+/// answers off its call queue (DYD-2428). The client sends a call only to a daemon that has just answered it, and never
+/// stops one: a daemon stuck on a call retires itself at its stuck budget (DYD-2436).
 /// <list type="bullet">
-/// <item>A daemon on a call past the queue budget is sent nothing: the client runs the guard itself, safe for a call
-/// never sent.</item>
-/// <item>A daemon on one call past the stuck budget, its caller long gone, is stopped, and so is one that holds the
-/// endpoint and leaves its probe unanswered; the call goes on to a new daemon.</item>
-/// <item>A daemon on a shorter call is never stopped.</item>
+/// <item>Ready: idle, or on a call younger than the queue budget, so the call queues behind it.</item>
+/// <item>Passed by: on a call past the queue budget, or holding the probe unanswered past the probe budget. The client
+/// runs the guard itself, safe for a call never sent. A frozen daemon is passed by on every call until a person or the
+/// OS ends it.</item>
+/// <item>Waited for: retiring, or answering no probe yet, or no longer, because it is starting or exiting.</item>
 /// </list>
 /// </summary>
 internal static class GuardDaemonHealth
 {
     private static readonly TimeSpan ProbeBudget = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(10);
 
-    /// <summary>Why the call must not be sent to the daemon, or null; and, when a daemon was stopped, why.</summary>
-    public static async Task<(GuardFallbackReason? Busy, string? Stopped)> CheckAsync(GuardDaemonEndpoint endpoint, TimeSpan queue, TimeSpan stuck)
+    /// <summary>Whether the call may be sent now; or why the daemon must be passed by; neither, to wait for it.</summary>
+    public static async Task<(bool Ready, GuardFallbackReason? PassedBy)> CheckAsync(GuardDaemonEndpoint endpoint, TimeSpan queue)
     {
-        if (!endpoint.DaemonHoldsLock())
-            return (null, null);
-
-        var (status, frozen) = await ProbeAsync(endpoint);
-        if (frozen)
-            return (null, Stop(ReadPid(endpoint), $"it left its liveness probe unanswered for {Seconds(ProbeBudget)} s"));
-        if (status?.BusyFor is not { } busy)
-            return (null, null);
-        if (busy > stuck)
-            return (null, Stop(status.Pid, $"it had been on one call for {Seconds(busy)} s, past the {Seconds(stuck)} s stuck budget"));
-        return busy > queue
-            ? (new(GuardFallbackCause.Busy, $"the daemon had been on another call for {Seconds(busy)} s, past the {Seconds(queue)} s queue budget"), null)
-            : (null, null);
+        var (status, unanswered) = await ProbeAsync(endpoint);
+        if (unanswered)
+            return (false, new(GuardFallbackCause.Unresponsive, $"the daemon holding {endpoint} took its liveness probe and left it unanswered for {Seconds(ProbeBudget)} s"));
+        if (status is not { Retiring: false })
+            return (false, null);
+        return status.BusyFor is { } busy && busy > queue
+            ? (false, new(GuardFallbackCause.Busy, $"the daemon had been on another call for {Seconds(busy)} s, past the {Seconds(queue)} s queue budget"))
+            : (true, null);
     }
 
-    // Frozen when the daemon took the probe and gave no answer within the probe budget; neither, with no status, when
-    // nothing listens for probes.
-    private static async Task<(GuardDaemonStatus? Status, bool Frozen)> ProbeAsync(GuardDaemonEndpoint endpoint)
+    // Unanswered when the daemon took the probe and gave no answer within the probe budget; no status, and not
+    // unanswered, when nothing took it or the answer was cut off or unreadable.
+    private static async Task<(GuardDaemonStatus? Status, bool Unanswered)> ProbeAsync(GuardDaemonEndpoint endpoint)
     {
         Stream probe;
         try
@@ -69,37 +62,6 @@ internal static class GuardDaemonHealth
                 return (null, false);
             }
         }
-    }
-
-    private static int? ReadPid(GuardDaemonEndpoint endpoint)
-    {
-        try
-        {
-            return int.TryParse(File.ReadAllText(endpoint.PidPath).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) ? pid : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    // Stops the daemon and its hooks, and waits for it to let go of the endpoint.
-    private static string? Stop(int? pid, string why)
-    {
-        if (pid is not { } id || id == Environment.ProcessId)
-            return null;
-        try
-        {
-            using var daemon = Process.GetProcessById(id);
-            daemon.Kill(entireProcessTree: true);
-            daemon.WaitForExit(StopWait);
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
-        {
-            // Gone already, or not the client's to stop: the call goes on to whichever daemon serves.
-        }
-
-        return $"the client stopped daemon {id}, for {why}";
     }
 
     private static string Seconds(TimeSpan span) => span.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture);

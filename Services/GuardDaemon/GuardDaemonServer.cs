@@ -1,21 +1,30 @@
 namespace DynaDocs.Services.GuardDaemon;
 
+using System.Globalization;
 using DynaDocs.Services.GuardClient;
 using DynaDocs.Utils;
 
 /// <summary>
 /// The warm guard daemon (DR 075 §8): one per user, serving calls one at a time on its endpoint, and
-/// exiting after an idle spell, on a client of another dydo version, or when stopped. A daemon that
-/// finds another one serving exits at once.
+/// exiting after an idle spell, on a client of another dydo version, when stopped, or when one call runs
+/// past the stuck budget. A daemon that finds another one serving exits at once.
 /// </summary>
 public static class GuardDaemonServer
 {
     public static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// How long one call may run before the daemon takes itself for stuck: it stops the call's hooks, retires and exits,
+    /// and the next client starts a new daemon. The client's reply budget, so the call's own client has stopped waiting
+    /// and refused it. A call queued behind it keeps its own reply deadline and meets the closing connection, refused
+    /// once as uncertain. No client ever stops a daemon.
+    /// </summary>
+    public static readonly TimeSpan DefaultStuckBudget = GuardClientBudgets.Default.Reply;
+
     // A client that connects and then sends nothing holds the daemon no longer than this.
     private static readonly TimeSpan CallDeadline = TimeSpan.FromSeconds(30);
 
-    public static async Task<int> RunAsync(GuardDaemonEndpoint endpoint, TimeSpan idleTimeout,
+    public static async Task<int> RunAsync(GuardDaemonEndpoint endpoint, TimeSpan idleTimeout, TimeSpan stuckBudget,
         GuardCallHandler handler, TextWriter log, CancellationToken stop)
     {
         endpoint.PrepareDirectory();
@@ -30,7 +39,6 @@ public static class GuardDaemonServer
 
         // Between calls the daemon sits in its own directory, never in a worktree someone may remove.
         Environment.CurrentDirectory = endpoint.Directory;
-        WritePid(endpoint);
         try
         {
             IGuardDaemonListener listener;
@@ -49,15 +57,16 @@ public static class GuardDaemonServer
             using (var statusListener = endpoint.ListenForStatus())
             using (var probing = CancellationTokenSource.CreateLinkedTokenSource(stop))
             {
-                var liveness = new GuardDaemonLiveness();
-                var probes = liveness.AnswerAsync(statusListener, probing.Token);
+                var serving = new Serving(handler, new GuardDaemonLiveness(), stuckBudget, log);
+                var probes = serving.Liveness.AnswerAsync(statusListener, probing.Token);
                 log.WriteLine($"dydo guard daemon {DydoVersion.Current}: serving {endpoint}.");
                 try
                 {
-                    return await ServeUntilDoneAsync(listener, idleTimeout, handler, liveness, log, stop);
+                    return await ServeUntilDoneAsync(listener, idleTimeout, serving, stop);
                 }
                 finally
                 {
+                    serving.Liveness.Retire();
                     await probing.CancelAsync();
                     await probes;
                 }
@@ -67,25 +76,12 @@ public static class GuardDaemonServer
         {
             // Before the lock goes, so the socket of a daemon that starts next is never removed.
             endpoint.RemoveSocket();
-            File.Delete(endpoint.PidPath);
         }
     }
 
-    // A client that finds the daemon frozen, its liveness probe unanswered, stops it by this id.
-    private static void WritePid(GuardDaemonEndpoint endpoint)
-    {
-        try
-        {
-            File.WriteAllText(endpoint.PidPath, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A daemon whose id can't be read is replaced only through its liveness answer.
-        }
-    }
+    private sealed record Serving(GuardCallHandler Handler, GuardDaemonLiveness Liveness, TimeSpan StuckBudget, TextWriter Log);
 
-    private static async Task<int> ServeUntilDoneAsync(IGuardDaemonListener listener, TimeSpan idleTimeout,
-        GuardCallHandler handler, GuardDaemonLiveness liveness, TextWriter log, CancellationToken stop)
+    private static async Task<int> ServeUntilDoneAsync(IGuardDaemonListener listener, TimeSpan idleTimeout, Serving serving, CancellationToken stop)
     {
         // Only a served call moves the idle deadline: a connection that brings no call, such as a
         // client probing whether the daemon is up, leaves it where it was.
@@ -101,7 +97,7 @@ public static class GuardDaemonServer
             }
             catch (OperationCanceledException)
             {
-                log.WriteLine(stop.IsCancellationRequested
+                serving.Log.WriteLine(stop.IsCancellationRequested
                     ? "dydo guard daemon: stopped."
                     : $"dydo guard daemon: no call for {idleTimeout.TotalSeconds:0} seconds, exiting.");
                 return ExitCodes.Success;
@@ -110,8 +106,8 @@ public static class GuardDaemonServer
             await using (connection)
             {
                 // The idle deadline also bounds reading the call: a connection that stalls mid-frame
-                // brings no call. Once a call is read, it runs to its reply whatever the deadline.
-                switch (await ServeAsync(connection, handler, liveness, log, idle.Token))
+                // brings no call. Once a call is read, it runs to its reply or to the stuck budget.
+                switch (await ServeAsync(connection, serving, idle.Token))
                 {
                     case Served.Call:
                         idleUntil = Environment.TickCount64 + (long)idleTimeout.TotalMilliseconds;
@@ -130,8 +126,7 @@ public static class GuardDaemonServer
         LastCall,
     }
 
-    private static async Task<Served> ServeAsync(Stream connection, GuardCallHandler handler, GuardDaemonLiveness liveness,
-        TextWriter log, CancellationToken idle)
+    private static async Task<Served> ServeAsync(Stream connection, Serving serving, CancellationToken idle)
     {
         GuardCall? call;
         try
@@ -151,35 +146,64 @@ public static class GuardDaemonServer
 
         if (call.DydoVersion != DydoVersion.Current)
         {
-            log.WriteLine($"dydo guard daemon: a {call.DydoVersion} client called; exiting for its own daemon.");
+            serving.Log.WriteLine($"dydo guard daemon: a {call.DydoVersion} client called; exiting for its own daemon.");
+            serving.Liveness.Retire();
             await TryReplyAsync(connection, new GuardReply(GuardReplyStatus.VersionMismatch, 0, "",
                 $"dydo guard daemon {DydoVersion.Current} serves only dydo {DydoVersion.Current}, not {call.DydoVersion}; it has exited.", Retiring: true));
             return Served.LastCall;
         }
 
-        GuardOutcome outcome;
-        liveness.Begin();
+        if (call.Argv is ["daemon", ..])
+        {
+            await TryReplyAsync(connection, GuardReply.Unserved("dydo guard daemon does not start a daemon inside itself."));
+            return Served.Call;
+        }
+
+        var outcome = await HandleAsync(call, serving);
+        if (outcome.Retire)
+            serving.Liveness.Retire();
+        await TryReplyAsync(connection, outcome.Reply with { Retiring = outcome.Retire });
+        if (!outcome.Retire)
+            return Served.Call;
+        serving.Log.WriteLine(outcome.Reply.Status == GuardReplyStatus.Uncertain
+            ? $"{outcome.Reply.Stderr} It exits."
+            : "dydo guard daemon: the last call left the process unfit for another; exiting.");
+        return Served.LastCall;
+    }
+
+    // The call runs off the loop, which watches it against the stuck budget. Only the guard entry's own wrapper can tell
+    // that a call never ran, and it says so with an unserved reply: a handler that throws, or a call given up as stuck,
+    // may have run, so the client is told it cannot know.
+    private static async Task<GuardOutcome> HandleAsync(GuardCall call, Serving serving)
+    {
+        using var abandon = new CancellationTokenSource();
+        using var watching = new CancellationTokenSource();
+        var abandoned = abandon.Token;
+        serving.Liveness.Begin();
         try
         {
-            outcome = call.Argv is ["daemon", ..]
-                ? new(GuardReply.Unserved("dydo guard daemon does not start a daemon inside itself."))
-                : await handler(call);
+            var handling = Task.Run(() => serving.Handler(call, abandoned));
+            var stuck = Task.Delay(serving.StuckBudget, watching.Token);
+            if (await Task.WhenAny(handling, stuck) == stuck)
+            {
+                serving.Liveness.Retire();
+                await abandon.CancelAsync();
+                var budget = serving.StuckBudget.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+                return new(GuardReply.Uncertain($"dydo guard daemon gave up a call that ran past its {budget} s stuck budget, and stopped its hooks."), Retire: true);
+            }
+
+            await watching.CancelAsync();
+            return await handling;
         }
         catch (Exception ex)
         {
             // A handler that threw may have left the process half restored; no other call meets it.
-            outcome = new(GuardReply.Unserved($"dydo guard daemon could not run the call: {ex.GetType().Name}: {ex.Message}"), Retire: true);
+            return new(GuardReply.Uncertain($"dydo guard daemon could not finish the call: {ex.GetType().Name}: {ex.Message}"), Retire: true);
         }
         finally
         {
-            liveness.End();
+            serving.Liveness.End();
         }
-
-        await TryReplyAsync(connection, outcome.Reply with { Retiring = outcome.Retire });
-        if (!outcome.Retire)
-            return Served.Call;
-        log.WriteLine("dydo guard daemon: the last call left the process unfit for another; exiting.");
-        return Served.LastCall;
     }
 
     // A client that hung up before its reply has no one to tell.

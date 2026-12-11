@@ -9,6 +9,12 @@ using DynaDocs.Services.GuardClient;
 /// takes the call's working directory, environment, culture, stdin, stdout and stderr for the run,
 /// and gets its own back afterwards, whatever the guard does. Calls must not overlap: all of it is
 /// process-wide.
+/// <para>
+/// A call the process could not take on never reached the guard, so its reply is unserved and the client
+/// runs the guard itself. Once the guard entry has been called, a failure, its own or the process's
+/// restore after it, leaves it unknown what the guard did: it is thrown, for the caller to answer the call
+/// as uncertain.
+/// </para>
 /// </summary>
 public static class GuardInvocation
 {
@@ -18,12 +24,20 @@ public static class GuardInvocation
         var saved = SavedProcess.Capture();
         try
         {
-            EnterEnvironment(call.Environment);
-            // TimeZoneInfo.Local is cached for the process and read from TZ when first used.
-            TimeZoneInfo.ClearCachedData();
-            EnterDirectory(call.Cwd);
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(call.Culture);
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(call.UiCulture);
+            try
+            {
+                EnterEnvironment(call.Environment);
+                // TimeZoneInfo.Local is cached for the process and read from TZ when first used.
+                TimeZoneInfo.ClearCachedData();
+                EnterDirectory(call.Cwd);
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(call.Culture);
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(call.UiCulture);
+            }
+            catch (Exception ex)
+            {
+                // The client runs the guard itself, which then fails as a fresh process does.
+                return GuardReply.Unserved($"dydo guard daemon could not run the call: {ex.GetType().Name}: {ex.Message}");
+            }
 
             var stdout = new StringWriter();
             var stderr = new StringWriter();
@@ -33,11 +47,6 @@ public static class GuardInvocation
 
             var exitCode = await entry([.. call.Argv]);
             return new GuardReply(GuardReplyStatus.Answered, exitCode, stdout.ToString(), stderr.ToString());
-        }
-        catch (Exception ex)
-        {
-            // The client runs the guard itself, which then fails as a fresh process does.
-            return GuardReply.Unserved($"dydo guard daemon could not run the call: {ex.GetType().Name}: {ex.Message}");
         }
         finally
         {

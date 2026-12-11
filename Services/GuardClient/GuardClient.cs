@@ -9,11 +9,14 @@ using System.Net.Sockets;
 /// answer carries a notice for the agent and a systemMessage for the user, and is logged for <c>dydo check</c>.
 /// <para>
 /// One call is evaluated once. It counts as sent once its whole frame is written, for the daemon runs every call it
-/// reads to its reply. Until then, and after a reply saying the daemon did not run it (a version refusal, or unserved),
-/// the client may try another daemon or the fallback. Any other end after the call is sent leaves it uncertain whether
-/// the guard ran, so the client runs it no more and refuses it, loudly (<see cref="GuardFallbackCause.Uncertain"/>).
-/// Before it sends a call, the client looks at the daemon (<see cref="GuardDaemonHealth"/>), so a later call neither
-/// queues behind a daemon stuck on one nor meets that daemon again.
+/// reads. Until then, and after a reply saying the daemon did not run it (a version refusal, or unserved), the client
+/// may try another daemon or the fallback. Any other end after the call is sent, a reply it cannot read as one of those
+/// included, leaves it uncertain whether the guard ran, so the client runs it no more and refuses it, loudly
+/// (<see cref="GuardFallbackCause.Uncertain"/>).
+/// </para>
+/// <para>
+/// The client sends a call only to a daemon whose liveness probe has just answered ready, and stops none
+/// (<see cref="GuardDaemonHealth"/>): one stuck on a call retires itself, and the next call starts a new one.
 /// </para>
 /// Self-contained, so a Native AOT executable can compile this folder alone.
 /// </summary>
@@ -39,19 +42,13 @@ public sealed class GuardClient(GuardDaemonEndpoint endpoint, Func<GuardDaemonLa
 
     private async Task<(GuardAnswer? Answer, GuardFallbackReason? Failure)> AskDaemonAsync(GuardCall call)
     {
-        var (busy, stopped) = await GuardDaemonHealth.CheckAsync(endpoint, budgets.Queue, budgets.Stuck);
-        if (stopped != null)
-            new GuardFallbackLog(endpoint).TryAppend(GuardFallbackEntry.Of(call, "replaced", stopped, DateTimeOffset.UtcNow));
-        if (busy != null)
-            return (null, busy);
-
-        var connector = new GuardDaemonConnector(endpoint, startDaemon, budgets.Startup);
+        var connector = new GuardDaemonConnector(endpoint, startDaemon, budgets);
         var retried = new HashSet<GuardFallbackCause>();
         while (true)
         {
-            var (connection, unreachable) = await connector.ConnectAsync();
+            var (connection, unsent) = await connector.ConnectAsync();
             if (connection == null)
-                return (null, unreachable);
+                return (null, unsent);
 
             var (reply, failure) = await ExchangeAsync(connection, call);
             if (reply is { Status: GuardReplyStatus.Answered })
@@ -60,8 +57,6 @@ public sealed class GuardClient(GuardDaemonEndpoint endpoint, Func<GuardDaemonLa
             failure ??= Refusal(reply!);
             if (!TriedOnceMore.Contains(failure.Cause) || !retried.Add(failure.Cause))
                 return (null, failure);
-            if (reply is { Retiring: true })
-                await connector.AwaitRetirementAsync();
         }
     }
 
@@ -99,8 +94,14 @@ public sealed class GuardClient(GuardDaemonEndpoint endpoint, Func<GuardDaemonLa
         }
     }
 
-    private static GuardFallbackReason Refusal(GuardReply reply) =>
-        new(reply.Status == GuardReplyStatus.VersionMismatch ? GuardFallbackCause.VersionRefused : GuardFallbackCause.Unserved, reply.Stderr);
+    // Only a reply that says so leaves the call certainly unrun.
+    private static GuardFallbackReason Refusal(GuardReply reply) => reply.Status switch
+    {
+        GuardReplyStatus.VersionMismatch => new(GuardFallbackCause.VersionRefused, reply.Stderr),
+        GuardReplyStatus.Unserved => new(GuardFallbackCause.Unserved, reply.Stderr),
+        GuardReplyStatus.Uncertain => new(GuardFallbackCause.Uncertain, reply.Stderr),
+        _ => new(GuardFallbackCause.Uncertain, $"the daemon replied with status {(byte)reply.Status}, which this client cannot read: {reply.Stderr}"),
+    };
 
     private async Task<GuardAnswer> FallBackAsync(GuardCall call, GuardFallbackReason failure, string? unlogged)
     {

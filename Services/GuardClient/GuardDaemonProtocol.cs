@@ -11,10 +11,11 @@ using System.Text;
 /// call  = u32 protocol, str dydoVersion, str cwd, str culture, str uiCulture,
 ///         u32 argc, str × argc, u32 envc, (str name, str value) × envc, str stdin
 /// reply = u32 protocol, u8 status, u8 retiring, i32 exitCode, str stdout, str stderr
-/// status = u32 protocol, i32 pid, i64 busyForMs   (on the liveness endpoint; busyForMs is -1 when idle)
+/// status = u32 protocol, u8 retiring, i64 busyForMs   (on the liveness endpoint; busyForMs is -1 when idle)
 /// </code>
 /// A reply always starts with the protocol and status, so a client of any version can read a refusal.
-/// A retiring of 1 says the daemon exits after this reply, so the next call needs a new daemon.
+/// A retiring of 1 says the daemon exits after this reply, or, in a status, takes no more calls: the next call needs a
+/// new daemon.
 /// </summary>
 public static class GuardDaemonProtocol
 {
@@ -111,7 +112,7 @@ public static class GuardDaemonProtocol
     {
         var body = new FrameWriter();
         body.UInt(Version);
-        body.UInt(unchecked((uint)status.Pid));
+        body.Byte(status.Retiring ? (byte)1 : (byte)0);
         body.ULong(unchecked((ulong)(status.BusyFor is { } busy ? (long)busy.TotalMilliseconds : -1)));
         return body.SendAsync(stream, cancel);
     }
@@ -124,10 +125,10 @@ public static class GuardDaemonProtocol
         var protocol = body.UInt();
         if (protocol != Version)
             throw new InvalidDataException($"The guard daemon speaks protocol {protocol}, not {Version}.");
-        var pid = unchecked((int)body.UInt());
+        var retiring = body.Byte() != 0;
         var busyForMs = unchecked((long)body.ULong());
         body.End();
-        return new GuardDaemonStatus(pid, busyForMs < 0 ? null : TimeSpan.FromMilliseconds(busyForMs));
+        return new GuardDaemonStatus(retiring, busyForMs < 0 ? null : TimeSpan.FromMilliseconds(busyForMs));
     }
 
     private static async Task<byte[]?> ReadFrameAsync(Stream stream, CancellationToken cancel)
