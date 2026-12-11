@@ -9,6 +9,9 @@ internal static class ContentBans
     private static readonly Regex Url = new(
         @"\b[a-z][a-z0-9+.-]*://[^\s<>""'()\[\]{},]*|\bmailto:[^\s<>""'()\[\]{},]*", Options);
 
+    private static readonly Regex UpstreamReference = new(
+        @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
+
     private static readonly Regex FileLine = new(@"\b[\w.-]*[a-z][\w.-]*:[0-9]+\b", Options);
 
     private static readonly Regex Path = new(
@@ -34,12 +37,14 @@ internal static class ContentBans
 
     internal static Violation? Find(string content)
     {
-        var text = ByScalar(Url.Replace(content, url => new string(' ', url.Length)));
+        var text = ByScalar(Blank(UpstreamReference, Blank(Url, content)));
         return First(FileLine, content, text, "file-line", "a file:line reference")
             ?? First(Path, content, text, "path", "a path")
             ?? First(Hash, content, text, "hash", "a commit hash")
             ?? First(TimeWord, content, text, "time-word", "a time word");
     }
+
+    private static string Blank(Regex regex, string text) => regex.Replace(text, match => new string(' ', match.Length));
 
     private static Violation? First(Regex regex, string content, string text, string reason, string what)
     {
