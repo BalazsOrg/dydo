@@ -28,8 +28,8 @@ Local changes:
 - A native PowerShell launcher selects supported Node. Windows workers wait until
   a Job Object owns them; the job kills their descendants on exit. A detached Node
   janitor cleans task-owned scratch after normal or abrupt parent termination.
-  POSIX launch and process groups retain the pre-`0b46ec39` shell janitor, which kills
-  the group through upstream's `kill.ts`.
+  POSIX launch and process groups retain the pre-`0b46ec39` shell janitor; the
+  supervisor kills the group through upstream's `kill.ts`.
 - Streamed TLC/DOT lines normalize CRLF: `linesOf` also strips a trailing `\r` from
   each line of an iterable, which upstream's `splitLines` leaves as given. Tool overrides resolve against the caller
   before TLC changes directory (upstream issue #973 / PR #1017). Empty output folders
@@ -50,7 +50,9 @@ Local changes:
 - Tests serialize files, normalize plain TLC line endings, and explicitly skip the
   upstream POSIX CLI/recording harness on Windows. All original cases remain for POSIX.
   Native Gherkin acceptance and Windows lifecycle tests are added, alongside the CRLF
-  regression. Skips are not Windows proof.
+  regression. Skips are not Windows proof. In `test/cli.test.ts` the only local lines are
+  that skip wrapper, the pinned replay jar, `exitClass` from `test/tlc.ts` and the two
+  discarded callback returns; dydo's POSIX janitor tests are in `test/posix-janitor.test.ts`.
 - The renderer tests install nothing while they run. Upstream's `before` hook runs
   `npm install` for Pele 1.9.0, Mermaid 11.16.0 and jsdom 26.1.0. Here Pele is the
   managed module that `STATECHART_PELE` names. Mermaid and jsdom are dev dependencies,

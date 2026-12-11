@@ -1,4 +1,4 @@
-# Vendored from cursor/plugins pstack at the pin in skills/engineering/statechart/PROVENANCE.md; upstream's CLI suite, kept whole so syncs stay mechanical.
+# Vendored from cursor/plugins pstack at the pin in skills/engineering/statechart/PROVENANCE.md: upstream's CLI suite with only the vendoring adaptations PROVENANCE lists (Windows/no-TLC skip, pinned replay jar, exit class, discarded callback returns); dydo's own tests live in posix-janitor.test.ts.
 skills/engineering/statechart/scripts/test/cli.test.ts
 
 # Vendored from cursor/plugins pstack at the pin in skills/engineering/statechart/PROVENANCE.md, byte-identical upstream.
