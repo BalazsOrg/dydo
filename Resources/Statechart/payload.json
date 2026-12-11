@@ -3,7 +3,7 @@
   "protocol": 1,
   "sourceBase": "7ba426604d7870f6596b2946c3255d1604618bfe",
   "release": "3.6.0",
-  "upstream": "1ba91fc25c0977741dd0e267849e6234b037ed0a",
+  "upstream": "eb55343ae3a4756eb49fee9367d1e870992414b4",
   "dependencyLockSha256": "3ad231072bddc04588d0f2cf1b61a3e62fc38b4ff400ccea5c3b5d41409575ab",
   "supportedLegacyAdaptersRetained": true,
   "files": [
@@ -22,14 +22,14 @@
     {
       "path": "skills/engineering/statechart/PROVENANCE.md",
       "resource": "Statechart/payload/skills/engineering/statechart/PROVENANCE.md",
-      "bytes": 8900,
-      "sha256": "a1739b924fa4c15c37f477e9d9b8bcaf01c7da7a5ac685503dbfcb08bb804603"
+      "bytes": 9924,
+      "sha256": "a1fbf673e586b9ad499547b4e801a236195af5650a45f8ad17ede57224c791fb"
     },
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 11533,
-      "sha256": "26d0d63a2408ea38d4fe1f1d757d4db186fea362d276047443b6a69728307dc7"
+      "bytes": 10014,
+      "sha256": "f9bbcecbf862dce47ae3271319d8291633a6e45c07189554b266dc4a61b35a92"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",
@@ -40,14 +40,14 @@
     {
       "path": "skills/engineering/statechart/references/render.md",
       "resource": "Statechart/payload/skills/engineering/statechart/references/render.md",
-      "bytes": 3716,
-      "sha256": "8cca446eb0c8f87f2ef7b97c4b149f59aacdc153134b4217c4bcde09b10ac3c4"
+      "bytes": 3276,
+      "sha256": "85f8fa2585daf5cc1d29181eb23f7442027f1aade1331bd6489278d596ee1f3b"
     },
     {
       "path": "skills/engineering/statechart/references/runtime.md",
       "resource": "Statechart/payload/skills/engineering/statechart/references/runtime.md",
       "bytes": 3103,
-      "sha256": "670b3fdee5943f1c22e8852a95c73fa1feb229efe9f658ae3afd6514fe1229cb"
+      "sha256": "fcf0cb8b237f5af36201855e9499bad8260f521676ec2d42927372c1dea9cdfe"
     },
     {
       "path": "skills/engineering/statechart/scripts/backends/cfg.ts",
@@ -58,8 +58,8 @@
     {
       "path": "skills/engineering/statechart/scripts/backends/mermaid.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/backends/mermaid.ts",
-      "bytes": 7437,
-      "sha256": "75704b2704a9399a39479ff704a580d5b9a1d0fede01fe771df28bf799b434b6"
+      "bytes": 9170,
+      "sha256": "ce293d34ce3928d93329bd6d1a889d5722620008dae4339add79ef226c3f9b88"
     },
     {
       "path": "skills/engineering/statechart/scripts/backends/plain-text.ts",
@@ -88,8 +88,8 @@
     {
       "path": "skills/engineering/statechart/scripts/frontends/dot.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/frontends/dot.ts",
-      "bytes": 2563,
-      "sha256": "867c2548b727f850934386963c45570baeec49e0e7492d748d5eb9936f863efa"
+      "bytes": 2675,
+      "sha256": "76d3ce31a9fde5ce95b5c1255e5ede4fe40ca50a8b59cd6e64b712ab8996c948"
     },
     {
       "path": "skills/engineering/statechart/scripts/frontends/marks.ts",
@@ -162,6 +162,12 @@
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/java/statechart-tlc-bootstrap.jar",
       "bytes": 1825,
       "sha256": "1772e71e2d82f470f115fa7e6d63205c388f84a0fa55537f120b9d53f3d3fbfa"
+    },
+    {
+      "path": "skills/engineering/statechart/scripts/kill.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/kill.ts",
+      "bytes": 421,
+      "sha256": "058df69d1184029e55d7e81b4fd37a6dc8557c9208979fb7032482d5ab0db448"
     },
     {
       "path": "skills/engineering/statechart/scripts/lifetime.ts",
@@ -250,8 +256,8 @@
     {
       "path": "skills/engineering/statechart/scripts/run.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/run.ts",
-      "bytes": 18646,
-      "sha256": "74b2ef81ced82373e2d6147f4d181da75ac81026bd4dd8b7af67e3d10d7a3365"
+      "bytes": 19235,
+      "sha256": "046b15fdf38b22fbfaa53011d8587ed065b94dba21895d9950725f4c13fa868f"
     },
     {
       "path": "skills/engineering/statechart/scripts/statechart",
@@ -268,8 +274,8 @@
     {
       "path": "skills/engineering/statechart/scripts/statechart.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/statechart.ts",
-      "bytes": 11334,
-      "sha256": "7c914559ddc6faa545e6595a218940d21b6691c7a524c70fb84b57c03be0d7ba"
+      "bytes": 11362,
+      "sha256": "90ac6f57bb1482132f69179ebc7a6a382c70292758187c3d1210852ae4e018cb"
     },
     {
       "path": "skills/engineering/statechart/scripts/windows-cleanup.ts",
