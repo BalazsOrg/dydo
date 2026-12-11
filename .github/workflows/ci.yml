@@ -838,6 +838,18 @@ jobs:
         run: npm test
         working-directory: lint/eslint-plugin-dydo
 
+      - name: Test the speed budget checks
+        run: node --test lint/budget/test/
+
+      - name: Speed budget, dydo/comment-forms (DR 075 §3)
+        run: node lint/budget/eslint-budget.mjs
+
+      - name: Speed budget, DYDA001 (DR 075 §3)
+        run: node lint/budget/analyzer-budget.mjs
+        env:
+          MSBUILDDISABLENODEREUSE: '1'
+          DOTNET_CLI_USE_MSBUILD_SERVER: '0'
+
       - name: Pack eslint-plugin-dydo
         run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
         working-directory: lint/eslint-plugin-dydo

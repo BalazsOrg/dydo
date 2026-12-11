@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RuleSet Name="DYDA001 reported, not failing" ToolsVersion="17.0">
+  <Rules AnalyzerId="Dydo.Analyzers" RuleNamespace="Dydo.Analyzers">
+    <Rule Id="DYDA001" Action="Warning" />
+  </Rules>
+</RuleSet>
