@@ -10,11 +10,11 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/LICENSE</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/PROVENANCE.md">
-      <ExpectedHash>a1739b924fa4c15c37f477e9d9b8bcaf01c7da7a5ac685503dbfcb08bb804603</ExpectedHash>
+      <ExpectedHash>0d8c3c8263863c70e6a6e7131a1fe6ccc133d4e1547b37535ac54250cd8f9b8f</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/PROVENANCE.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
-      <ExpectedHash>26d0d63a2408ea38d4fe1f1d757d4db186fea362d276047443b6a69728307dc7</ExpectedHash>
+      <ExpectedHash>f9bbcecbf862dce47ae3271319d8291633a6e45c07189554b266dc4a61b35a92</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/SKILL.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/agents/openai.yaml">
@@ -22,11 +22,11 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/agents/openai.yaml</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/references/render.md">
-      <ExpectedHash>8cca446eb0c8f87f2ef7b97c4b149f59aacdc153134b4217c4bcde09b10ac3c4</ExpectedHash>
+      <ExpectedHash>85f8fa2585daf5cc1d29181eb23f7442027f1aade1331bd6489278d596ee1f3b</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/references/render.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/references/runtime.md">
-      <ExpectedHash>670b3fdee5943f1c22e8852a95c73fa1feb229efe9f658ae3afd6514fe1229cb</ExpectedHash>
+      <ExpectedHash>fcf0cb8b237f5af36201855e9499bad8260f521676ec2d42927372c1dea9cdfe</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/references/runtime.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/backends/cfg.ts">
@@ -34,7 +34,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/backends/cfg.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/backends/mermaid.ts">
-      <ExpectedHash>75704b2704a9399a39479ff704a580d5b9a1d0fede01fe771df28bf799b434b6</ExpectedHash>
+      <ExpectedHash>ce293d34ce3928d93329bd6d1a889d5722620008dae4339add79ef226c3f9b88</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/backends/mermaid.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/backends/plain-text.ts">
@@ -54,7 +54,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/frontends/config.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/frontends/dot.ts">
-      <ExpectedHash>867c2548b727f850934386963c45570baeec49e0e7492d748d5eb9936f863efa</ExpectedHash>
+      <ExpectedHash>76d3ce31a9fde5ce95b5c1255e5ede4fe40ca50a8b59cd6e64b712ab8996c948</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/frontends/dot.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/frontends/marks.ts">
@@ -104,6 +104,10 @@
     <StatechartPayload Include="skills/engineering/statechart/scripts/java/statechart-tlc-bootstrap.jar">
       <ExpectedHash>1772e71e2d82f470f115fa7e6d63205c388f84a0fa55537f120b9d53f3d3fbfa</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/java/statechart-tlc-bootstrap.jar</ResourceName>
+    </StatechartPayload>
+    <StatechartPayload Include="skills/engineering/statechart/scripts/kill.ts">
+      <ExpectedHash>058df69d1184029e55d7e81b4fd37a6dc8557c9208979fb7032482d5ab0db448</ExpectedHash>
+      <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/kill.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/lifetime.ts">
       <ExpectedHash>29c98a05d7e70b7ef0ad7e34fdab2acf75f0f5522da2df121c2f5536ebde91b1</ExpectedHash>
@@ -162,7 +166,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/render.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/run.ts">
-      <ExpectedHash>74b2ef81ced82373e2d6147f4d181da75ac81026bd4dd8b7af67e3d10d7a3365</ExpectedHash>
+      <ExpectedHash>046b15fdf38b22fbfaa53011d8587ed065b94dba21895d9950725f4c13fa868f</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/run.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/statechart">
@@ -174,7 +178,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/statechart.ps1</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/statechart.ts">
-      <ExpectedHash>7c914559ddc6faa545e6595a218940d21b6691c7a524c70fb84b57c03be0d7ba</ExpectedHash>
+      <ExpectedHash>90ac6f57bb1482132f69179ebc7a6a382c70292758187c3d1210852ae4e018cb</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/statechart.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/windows-cleanup.ts">
