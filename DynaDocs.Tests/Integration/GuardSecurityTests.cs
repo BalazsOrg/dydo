@@ -30,8 +30,9 @@ public class GuardSecurityTests : IntegrationTestBase
             patterns[index] = (_ => throw new System.Text.RegularExpressions.RegexMatchTimeoutException(), original.Reason);
             for (var attempt = 0; attempt < 2; attempt++)
             {
-                var result = toolName == "" ? await UnknownShellGuardAsync("echo ready")
-                    : await GuardWithStdinAsync(ShellJson(toolName, "echo ready"));
+                // The fault lives in this process's statics, so the guard runs here, never in the daemon.
+                var result = toolName == "" ? await GuardInProcessAsync("", "--command", "echo ready")
+                    : await GuardInProcessAsync(ShellJson(toolName, "echo ready"));
                 AssertRefused(toolName, result);
             }
         }

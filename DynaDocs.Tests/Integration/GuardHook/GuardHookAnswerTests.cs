@@ -33,7 +33,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
         await InitProjectAsync("none");
 
         var result = mode == "cli"
-            ? await RunAsync(GuardCommand.Create(), "--action", "edit", "--path", ".env")
+            ? await GuardArgsAsync("--action", "edit", "--path", ".env")
             : await GuardWithStdinAsync(Hook("Edit", new { file_path = ".env" }, hookEvent: mode));
 
         Assert.True(result.ExitCode == 2 && result.Stdout == "", $"exit {result.ExitCode}, stdout: {result.Stdout}");

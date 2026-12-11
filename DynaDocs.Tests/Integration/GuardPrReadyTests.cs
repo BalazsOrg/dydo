@@ -122,7 +122,7 @@ public class GuardPrReadyTests(PushedProjectTemplates templates) : IntegrationTe
     private async Task<CommandResult> Attempt(string lane, object command, string? toolCwd = null)
     {
         if (lane == "cli")
-            return await RunAsync(GuardCommand.Create(), "--command", (string)command);
+            return await GuardArgsAsync("--command", (string)command);
         if (lane == "claude")
             return await GuardWithStdinAsync(Payload(command, toolCwd: toolCwd, toolName: "Bash"), "--host", ClaudeGuardWiring.Host);
         return await GuardWithStdinAsync(Payload(command, codex: lane == "exec" || command is string[], toolCwd: toolCwd, toolName: lane));

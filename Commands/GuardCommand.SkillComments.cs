@@ -49,6 +49,18 @@ public static partial class GuardCommand
     // keeps the guard's shorter stdin wait.
     private static readonly TimeSpan PostWriteStdinWait = TimeSpan.FromSeconds(4);
 
+    /// <summary>
+    /// <c>dydo guard &lt;argv&gt;</c> as Program.Main dispatches it: the post-write hook on its own
+    /// fast path, everything else through the full command tree. The guard daemon runs calls here too.
+    /// </summary>
+    public static Task<int> RunAsMainAsync(string[] argv)
+    {
+        string[] args = ["guard", .. argv];
+        return IsPostWriteInvocation(args)
+            ? RunPostWriteAsync(args)
+            : CliParsing.Parse(DydoRootCommand.Create(), args).InvokeAsync();
+    }
+
     /// <summary>Whether the process was started as the post-write hook dydo init writes.</summary>
     public static bool IsPostWriteInvocation(string[] args) =>
         args.Length > 0 && args[0] == "guard" && args.Contains("--post-write");

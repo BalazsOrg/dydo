@@ -198,7 +198,7 @@ public sealed class GuardModeSetTests : IntegrationTestBase
         {
             "no permission mode" => GuardWithStdinAsync(Hook("dydo " + Set, permissionMode: null), ClaudeHook),
             "other hook event" => GuardWithStdinAsync(Hook("dydo " + Set, eventName: "UserPromptSubmit"), ClaudeHook),
-            _ => RunAsync(DynaDocs.Commands.GuardCommand.Create(), "--command", "dydo " + Set),
+            _ => GuardArgsAsync("--command", "dydo " + Set),
         };
 
         var first = await Attempt();

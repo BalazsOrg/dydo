@@ -48,10 +48,10 @@ internal static class Program
             }
         }
 
-        // The post-write hook starts without the full command tree, some of whose commands cannot start
-        // from a deleted working directory (DYD-1885).
-        if (GuardCommand.IsPostWriteInvocation(args))
-            return await GuardCommand.RunPostWriteAsync(args);
+        // The guard's one entry, which the guard daemon runs too. Its post-write hook starts without the
+        // full command tree, some of whose commands cannot start from a deleted working directory (DYD-1885).
+        if (args.Length > 0 && args[0] == "guard")
+            return await GuardCommand.RunAsMainAsync(args[1..]);
 
         return await CliParsing.Parse(DydoRootCommand.Create(), args).InvokeAsync();
     }

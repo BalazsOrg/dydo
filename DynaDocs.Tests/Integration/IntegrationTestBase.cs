@@ -92,13 +92,19 @@ public abstract class IntegrationTestBase : IDisposable
         return await RunAsync(command, args);
     }
 
-    protected async Task<CommandResult> GuardAsync(string action, string path)
-    {
-        var command = GuardCommand.Create();
-        return await RunAsync(command, "--action", action, "--path", path);
-    }
+    protected Task<CommandResult> GuardAsync(string action, string path) =>
+        GuardArgsAsync("--action", action, "--path", path);
 
-    protected async Task<CommandResult> GuardWithStdinAsync(string json, params string[] args)
+    /// <summary><c>dydo guard &lt;args&gt;</c> with no payload: in process, or through the daemon (<see cref="GuardDaemonSeam"/>).</summary>
+    protected Task<CommandResult> GuardArgsAsync(params string[] args) =>
+        GuardDaemonSeam.Enabled ? GuardDaemonSeam.GuardAsync("", args) : RunAsync(GuardCommand.Create(), args);
+
+    /// <summary><c>dydo guard &lt;args&gt;</c> reading <paramref name="json"/> on stdin: in process, or through the daemon (<see cref="GuardDaemonSeam"/>).</summary>
+    protected Task<CommandResult> GuardWithStdinAsync(string json, params string[] args) =>
+        GuardDaemonSeam.Enabled ? GuardDaemonSeam.GuardAsync(json, args) : GuardInProcessAsync(json, args);
+
+    /// <summary>The guard in this process whatever the seam says, for a case that changes the guard's own statics.</summary>
+    protected async Task<CommandResult> GuardInProcessAsync(string json, params string[] args)
     {
         var command = GuardCommand.Create();
         var stdinReader = new StringReader(json);

@@ -88,6 +88,7 @@ public static partial class GuardCommand
         command.Options.Add(hostOption);
         command.Options.Add(postWriteOption);
         command.Subcommands.Add(GuardLiftCommand.Create());
+        command.Subcommands.Add(GuardDaemonCommand.Create());
 
         command.SetAction(parseResult =>
         {
