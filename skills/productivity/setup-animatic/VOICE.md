@@ -16,7 +16,7 @@ kokoro     none of the above         --voice af_heart (default), af_bella, am_mi
                                       bf_emma, bm_george ...
 ```
 
-The built-in voices are free and instant, and sound robotic. Kokoro-82M is a local model run on the CPU: free, no key, faster than real time, and the best-sounding of the five; `setup --engine kokoro` installs it (about 90MB on first use). `--engine` picks any engine in the table by name; `spd-say` cannot write a file, so it is not one.
+The built-in voices are free and instant, and sound robotic. Kokoro-82M is a local model run on the CPU: free, no key, faster than real time, and the best-sounding of the five; `setup --engine kokoro` installs it on first use (about 470MB with its runtime and model; the model alone is about 90MB). `--engine` picks any engine in the table by name; `spd-say` cannot write a file, so it is not one.
 
 ## Any other engine: `--tts-command`
 

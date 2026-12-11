@@ -11,14 +11,17 @@ nothing more:
 
 - The config lives at `dydo/reference/animatic.md`, in place of `docs/agents/animatic.md`, and the
   seed `animatic.md` carries dydo frontmatter so `dydo check` passes. A style sheet moves to
-  `dydo/reference/animatic.css` with it, recorded as `--css <repo>/dydo/reference/animatic.css`,
-  since every command runs outside the repo and `--css` resolves against the working directory.
+  `dydo/reference/animatic.css` with it, recorded as `--css "<repo>/dydo/reference/animatic.css"`,
+  since every command runs outside the repo and `--css` resolves against the working directory; the
+  quotes keep a repository path with a space in one argument.
 - In place of the `## Agent skills` pointer in `CLAUDE.md` or `AGENTS.md`, the skill adds one
   Contents line to `dydo/reference/_reference.md` when it is missing.
 - An existing config, dydo's shipped default included, gives the recommended answers.
 - A step that installs a tool asks the user first. On Linux x64, Kokoro's `setup` needs
   `npm_config_onnxruntime_node_install_cuda=skip`, and Kokoro speaks only after `setup`, so `setup`
   runs before `say` for it.
+- `VOICE.md` gives Kokoro's first install as about 470MB with its runtime and model, where upstream
+  gives 90MB, the model alone.
 
 dydo ships a default config built from the seed: `Scaffold/dydo/reference/animatic.md`, which
 `dydo init` writes, with local Kokoro `af_heart` as its voice so that no line leaves the machine.
