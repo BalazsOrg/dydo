@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Dydo.Analyzers;
 
 internal sealed class Violation
@@ -12,11 +14,14 @@ internal sealed class Violation
     {
         Reason = reason;
         Fragment = fragment;
+        Properties = ImmutableDictionary<string, string?>.Empty.Add(CommentFormAnalyzer.ReasonKey, reason);
     }
 
     internal string Reason { get; }
 
     internal string Fragment { get; }
+
+    internal ImmutableDictionary<string, string?> Properties { get; }
 
     internal static Violation SummaryLines() =>
         new("summary-lines", "This doc comment's summary runs past 2 lines");

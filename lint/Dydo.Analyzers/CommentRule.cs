@@ -7,10 +7,9 @@ internal static class CommentRule
 {
     internal static Violation? Evaluate(CommentBlock block, Func<MemberDeclarationSyntax, bool> isPublished)
     {
-        var content = string.Join("\n", block.Lines);
         if (ToolDirective.Is(block) || CommentForms.IsTodoOrQuirk(block.Lines))
         {
-            return ContentBans.Find(content);
+            return ContentBans.Find(Content(block));
         }
 
         if (!block.IsDoc)
@@ -23,6 +22,9 @@ internal static class CommentRule
             return Violation.OffSurface;
         }
 
+        var content = Content(block);
         return ContentBans.Find(content) ?? DocShape.Check(content);
     }
+
+    private static string Content(CommentBlock block) => string.Join("\n", block.Lines);
 }

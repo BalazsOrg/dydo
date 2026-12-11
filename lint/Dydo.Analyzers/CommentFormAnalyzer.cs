@@ -28,24 +28,31 @@ public sealed class CommentFormAnalyzer : DiagnosticAnalyzer
 
     public override void Initialize(AnalysisContext context)
     {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            if (PublishedSurface.IsPublishedProject(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions))
+            var compilation = start.Compilation;
+            var published = PublishedSurface.IsPublishedProject(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
+            start.RegisterSyntaxTreeAction(tree =>
             {
-                start.RegisterSemanticModelAction(model => Analyze(
-                    model.SemanticModel.SyntaxTree,
-                    member => PublishedSurface.IsExternallyVisible(model.SemanticModel, member, model.CancellationToken),
-                    model.ReportDiagnostic,
-                    model.CancellationToken));
-            }
-            else
-            {
-                start.RegisterSyntaxTreeAction(tree => Analyze(tree.Tree, _ => false, tree.ReportDiagnostic, tree.CancellationToken));
-            }
+                if (!tree.IsGeneratedCode)
+                {
+                    Analyze(tree.Tree, published ? Surface(compilation, tree.Tree, tree.CancellationToken) : _ => false, tree.ReportDiagnostic, tree.CancellationToken);
+                }
+            });
         });
     }
+
+    private static Func<MemberDeclarationSyntax, bool> Surface(Compilation compilation, SyntaxTree tree, CancellationToken cancellationToken)
+    {
+        SemanticModel? model = null;
+        return member => PublishedSurface.IsExternallyVisible(model ??= SemanticModelOf(compilation, tree), member, cancellationToken);
+    }
+
+#pragma warning disable RS1030 // the driver's compilation caches its semantic models, and only a doc comment leading a member asks for one
+    private static SemanticModel SemanticModelOf(Compilation compilation, SyntaxTree tree) => compilation.GetSemanticModel(tree);
+#pragma warning restore RS1030
 
     private static void Analyze(
         SyntaxTree tree,
@@ -53,12 +60,11 @@ public sealed class CommentFormAnalyzer : DiagnosticAnalyzer
         Action<Diagnostic> report,
         CancellationToken cancellationToken)
     {
-        foreach (var block in CommentScan.Blocks(tree.GetRoot(cancellationToken)))
+        foreach (var block in CommentScan.Blocks(tree, cancellationToken))
         {
             if (CommentRule.Evaluate(block, isPublished) is { } violation)
             {
-                var properties = ImmutableDictionary<string, string?>.Empty.Add(ReasonKey, violation.Reason);
-                report(Diagnostic.Create(Rule, Location.Create(tree, block.Span), properties, violation.Fragment));
+                report(Diagnostic.Create(Rule, Location.Create(tree, block.Span), violation.Properties, violation.Fragment));
             }
         }
     }

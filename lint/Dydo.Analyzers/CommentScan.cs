@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -6,42 +7,61 @@ namespace Dydo.Analyzers;
 
 internal static class CommentScan
 {
-    internal static IEnumerable<CommentBlock> Blocks(SyntaxNode root)
+    internal static IEnumerable<CommentBlock> Blocks(SyntaxTree tree, CancellationToken cancellationToken)
     {
-        foreach (var token in root.DescendantTokens(descendIntoTrivia: true))
+        var text = tree.GetText(cancellationToken).ToString();
+        SyntaxNode? root = null;
+        var position = text.IndexOf('/');
+        while (position >= 0 && position + 1 < text.Length)
         {
-            foreach (var block in InList(token, token.LeadingTrivia, leading: true))
+            var next = position + 1;
+            if (text[next] is '/' or '*')
             {
-                yield return block;
+                root ??= tree.GetRoot(cancellationToken);
+                var trivia = TriviaAt(root, position);
+                if (CommentText.IsComment(trivia) && trivia.FullSpan.Start == position)
+                {
+                    var block = BlockAt(trivia);
+                    yield return block;
+                    next = block.Span.End;
+                }
+                else
+                {
+                    next = SkipPast(root, trivia, position);
+                }
             }
 
-            foreach (var block in InList(token, token.TrailingTrivia, leading: false))
-            {
-                yield return block;
-            }
+            position = text.IndexOf('/', next);
         }
     }
 
-    private static IEnumerable<CommentBlock> InList(SyntaxToken token, SyntaxTriviaList list, bool leading)
+    private static SyntaxTrivia TriviaAt(SyntaxNode root, int position)
     {
-        var index = 0;
-        while (index < list.Count)
+        var trivia = root.FindTrivia(position);
+        return trivia.HasStructure && !CommentText.IsComment(trivia)
+            ? trivia.GetStructure()!.FindTrivia(position, findInsideTrivia: true)
+            : trivia;
+    }
+
+    private static int SkipPast(SyntaxNode root, SyntaxTrivia trivia, int position)
+    {
+        var end = trivia.RawKind == 0 ? root.FindToken(position, findInsideTrivia: true).Span.End : trivia.Span.End;
+        return end > position ? end : position + 1;
+    }
+
+    private static CommentBlock BlockAt(SyntaxTrivia trivia)
+    {
+        var token = trivia.Token;
+        var leading = trivia.SpanStart < token.SpanStart;
+        var list = leading ? token.LeadingTrivia : token.TrailingTrivia;
+        var index = list.IndexOf(trivia);
+        var last = index;
+        while (CommentText.IsDocLine(list[index]) && NextDocLine(list, last + 1) is { } next)
         {
-            if (!CommentText.IsComment(list[index]))
-            {
-                index++;
-                continue;
-            }
-
-            var last = index;
-            while (CommentText.IsDocLine(list[index]) && NextDocLine(list, last + 1) is { } next)
-            {
-                last = next;
-            }
-
-            yield return CommentBlock.Create(token, list, index, last, leading);
-            index = last + 1;
+            last = next;
         }
+
+        return CommentBlock.Create(token, list, index, last, leading);
     }
 
     private static int? NextDocLine(SyntaxTriviaList list, int start)
