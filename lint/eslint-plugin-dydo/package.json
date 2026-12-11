@@ -27,12 +27,21 @@
     "index.mjs",
     "index.d.mts",
     "plugin.mjs",
+    "lib/",
     "rules/"
   ],
+  "scripts": {
+    "test": "node --test"
+  },
   "peerDependencies": {
     "eslint": ">=9.0.0"
   },
   "engines": {
     "node": ">=18.18.0"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.70.0",
+    "eslint": "10.10.0",
+    "typescript": "6.0.3"
   }
 }

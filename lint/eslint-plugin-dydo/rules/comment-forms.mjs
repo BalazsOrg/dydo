@@ -1,0 +1,79 @@
+import { isTodoOrQuirk } from '../lib/comment-forms.mjs';
+import { isDoc, lines } from '../lib/comment-text.mjs';
+import { find } from '../lib/content-bans.mjs';
+import { check } from '../lib/doc-shape.mjs';
+import { isPublishedFile, surface } from '../lib/published-surface.mjs';
+import { toolDirective } from '../lib/tool-directive.mjs';
+import { messages, violation } from '../lib/violation.mjs';
+
+const isComment = (token) => token.type === 'Line' || token.type === 'Block';
+
+const ledBy = (sourceCode, comment, decorators, isDeclaration) => {
+  const before = sourceCode.getTokenBefore(comment);
+  const token = sourceCode.getTokenAfter(comment, { includeComments: true });
+  if (!token || isComment(token) || before?.loc.end.line === comment.loc.start.line) {
+    return null;
+  }
+  const decorator = decorators.get(token.range[0]);
+  if (decorator) {
+    return isDeclaration(decorator.parent) ? decorator.parent : null;
+  }
+  for (let node = sourceCode.getNodeByRangeIndex(token.range[0]); node?.range[0] === token.range[0]; node = node.parent) {
+    if (isDeclaration(node)) {
+      return node;
+    }
+  }
+  return null;
+};
+
+export default {
+  meta: {
+    type: 'problem',
+    docs: { description: "A comment is one of dydo DR 074's allowed forms." },
+    schema: [],
+    messages,
+  },
+  create(context) {
+    const { sourceCode } = context;
+    if (typeof sourceCode.getAllComments !== 'function') {
+      return {};
+    }
+    const decorators = new Map();
+    return {
+      Decorator: (node) => void decorators.set(node.range[0], node),
+      'Program:exit': (program) => {
+        const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
+        const { isDeclaration, isPublished } = surface(program);
+        let publishedFile;
+        const onSurface = (comment) => {
+          const declaration = ledBy(sourceCode, comment, decorators, isDeclaration);
+          if (declaration === null) {
+            return false;
+          }
+          publishedFile ??= isPublishedFile(context.filename);
+          return publishedFile && isPublished(declaration);
+        };
+        const evaluate = (comment) => {
+          const directive = toolDirective(comment, comment.range[1] <= firstToken);
+          if (directive) {
+            return find(directive.reason);
+          }
+          const text = lines(comment);
+          if (isTodoOrQuirk(text)) {
+            return find(text.join('\n'));
+          }
+          if (!isDoc(comment)) {
+            return violation('form');
+          }
+          return onSurface(comment) ? find(text.join('\n')) ?? check(text) : violation('surface');
+        };
+        for (const comment of sourceCode.getAllComments()) {
+          const found = evaluate(comment);
+          if (found) {
+            context.report({ loc: comment.loc, ...found });
+          }
+        }
+      },
+    };
+  },
+};

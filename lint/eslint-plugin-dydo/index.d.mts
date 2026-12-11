@@ -5,12 +5,12 @@ interface DydoRule {
 
 interface DydoPlugin {
   meta: { name: string; version: string; namespace: 'dydo' };
-  rules: Record<string, DydoRule>;
+  rules: { 'comment-forms': DydoRule };
   configs: {
     recommended: {
       name: 'dydo/recommended';
       plugins: { dydo: DydoPlugin };
-      rules: Record<string, 'error'>;
+      rules: { 'dydo/comment-forms': 'error' };
     };
   };
 }

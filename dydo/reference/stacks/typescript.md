@@ -81,8 +81,11 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
   and `dydo.configs.recommended` in the exported config array.
-- **Rules:** none yet. dydo writes a rule only for a gap no maintained rule fills, and each is on at
-  error in `dydo.configs.recommended`.
+- **Rules:** `dydo/comment-forms`, DR 074's comment forms. A comment is `TODO(remove-when: …)`,
+  `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment on an exported declaration in a
+  concrete target of the package's `exports` map, and holds no path, `file:line`, commit hash or
+  time word. The package README lists the directives it recognises. dydo writes a rule only for a
+  gap no maintained rule fills, and each is on at error in `dydo.configs.recommended`.
 
 ## Rules
 

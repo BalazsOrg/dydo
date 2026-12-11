@@ -54,13 +54,17 @@ check_tool() {
 }
 
 check_plugin() {
-  local actual base
+  local actual base manifest
   actual="$(entries "$1")" || exit 1
   for base in LICENSE README.md index.d.mts index.mjs package.json plugin.mjs; do
     grep -q -x "package/$base" <<<"$actual" || fail "$1 lacks $base"
   done
-  if grep -v -x -E 'package/(LICENSE|README\.md|index\.d\.mts|index\.mjs|package\.json|plugin\.mjs|rules/[^/]+\.mjs)' <<<"$actual"; then
+  if grep -v -x -E 'package/(LICENSE|README\.md|index\.d\.mts|index\.mjs|package\.json|plugin\.mjs|(lib|rules)/[^/]+\.mjs)' <<<"$actual"; then
     fail "$1 carries files outside the plugin"
+  fi
+  manifest="$(tar -xzOf "$1" package/package.json)" || fail "$1 has no readable package.json"
+  if grep -q -E '"(dependencies|bundleDependencies|bundledDependencies)"' <<<"$manifest"; then
+    fail "$1 declares a dependency it would ship"
   fi
 }
 

@@ -830,6 +830,14 @@ jobs:
           dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
           dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
 
+      - name: Install eslint-plugin-dydo dependencies
+        run: npm ci
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Test eslint-plugin-dydo
+        run: npm test
+        working-directory: lint/eslint-plugin-dydo
+
       - name: Pack eslint-plugin-dydo
         run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
         working-directory: lint/eslint-plugin-dydo

@@ -1,0 +1,103 @@
+import { fail, pass, verify } from './harness.mjs';
+
+const doc = '/** Reads the value. */';
+
+const at = (template) => template.replace('{doc}', doc);
+
+const line = (template) => template.split('\n').findIndex((text) => text.includes('{doc}')) + 1;
+
+const published = (name, template, options = {}) => pass(name, at(template), options);
+
+const off = (name, template, options = {}) => fail(name, at(template), 'surface', { line: line(template), ...options });
+
+verify('contract: DR 074 §6, a doc comment on an exported declaration in a concrete exports target passes', [
+  published('an exported class in the "." target', '{doc}\nexport class Example {}\n'),
+  published('an exported function', '{doc}\nexport function example() {}\n'),
+  published('an exported const', '{doc}\nexport const example = 1;\n'),
+  published('a second exported declarator', 'export const first = 1,\n  {doc}\n  second = 2;\n'),
+  published('a default function', '{doc}\nexport default function () {}\n'),
+  published('a default class', '{doc}\nexport default class {}\n'),
+  published('a default expression', '{doc}\nexport default { value: 1 };\n'),
+  published('a declaration exported by name', '{doc}\nconst example = 1;\nexport { example };\n'),
+  published('a declaration exported under another name', '{doc}\nfunction example() {}\nexport { example as renamed };\n'),
+  published('a declaration exported as default', '{doc}\nfunction example() {}\nexport default example;\n'),
+  published('a blank line between the doc comment and the declaration', '{doc}\n\nexport class Example {}\n'),
+  published('a public method of an exported class', 'export class Example {\n  {doc}\n  read() {}\n}\n'),
+  published('a static method', 'export class Example {\n  {doc}\n  static read() {}\n}\n'),
+  published('a getter', 'export class Example {\n  {doc}\n  get value() { return 1; }\n}\n'),
+  published('a class field', 'export class Example {\n  {doc}\n  value = 1;\n}\n'),
+  published('a method of an exported class expression', 'export const Example = class {\n  {doc}\n  read() {}\n};\n'),
+  published('a method of a default class', 'export default class {\n  {doc}\n  read() {}\n}\n'),
+  published('a conditional types leaf', '{doc}\nexport declare function example(): void;\n', { filename: 'types/index.d.ts', parsers: ['ts'] }),
+  published('a nested conditional import leaf', '{doc}\nexport function example() {}\n', { filename: 'esm/node.mjs' }),
+  published('a conditional default leaf', '{doc}\nexport function example() {}\n', { filename: 'esm/index.mjs' }),
+  published('a conditional require leaf', '{doc}\nexport function example() {}\n', { filename: 'cjs/index.cjs' }),
+  published('a fallback array target', '{doc}\nexport function example() {}\n', { filename: 'fallback.js' }),
+  published('a .mjs target', '{doc}\nexport function example() {}\n', { filename: 'module.mjs', parsers: ['js'] }),
+  published('a .jsx target', '{doc}\nexport function Example() { return <div />; }\n', { filename: { js: 'view.jsx', ts: 'view.tsx' } }),
+  published('a decorated exported class', '{doc}\n@sealed\nexport class Example {}\n', { parsers: ['ts'] }),
+  published('a decorated method', 'export class Example {\n  {doc}\n  @logged\n  read() {}\n}\n', { parsers: ['ts'] }),
+  published('a protected method', 'export class Example {\n  {doc}\n  protected read() {}\n}\n', { parsers: ['ts'] }),
+  published('an abstract member', 'export abstract class Example {\n  {doc}\n  abstract read(): void;\n}\n', { parsers: ['ts'] }),
+  published('an interface', '{doc}\nexport interface Example {}\n', { parsers: ['ts'] }),
+  published('an interface member', 'export interface Example {\n  {doc}\n  value: string;\n}\n', { parsers: ['ts'] }),
+  published('an interface method', 'export interface Example {\n  {doc}\n  read(): void;\n}\n', { parsers: ['ts'] }),
+  published('a type alias', '{doc}\nexport type Example = string;\n', { parsers: ['ts'] }),
+  published('a type literal member', 'export type Example = {\n  {doc}\n  value: string;\n};\n', { parsers: ['ts'] }),
+  published('a nested type literal member', 'export interface Example {\n  inner: {\n    {doc}\n    value: string;\n  };\n}\n', { parsers: ['ts'] }),
+  published('an enum', '{doc}\nexport enum Example { One }\n', { parsers: ['ts'] }),
+  published('an enum member', 'export enum Example {\n  {doc}\n  One,\n}\n', { parsers: ['ts'] }),
+  published('a function overload', '{doc}\nexport function example(value: string): void;\nexport function example(value: unknown) {}\n', { parsers: ['ts'] }),
+  published('an exported namespace member', 'export namespace Example {\n  {doc}\n  export const value = 1;\n}\n', { parsers: ['ts'] }),
+  published('an ambient namespace member exported by assignment', 'declare namespace Example {\n  {doc}\n  function read(): void;\n}\nexport = Example;\n', { filename: 'types/index.d.ts', parsers: ['ts'] }),
+]);
+
+verify('contract: DR 074 §6, a doc comment off the published surface fails', [
+  off('a declaration that is not exported', '{doc}\nclass Example {}\nexport const first = 0;\n'),
+  off('a file outside the exports map', '{doc}\nexport class Example {}\n', { filename: 'internal.js' }),
+  off('a wildcard subpath target', '{doc}\nexport class Example {}\n', { filename: 'star/a.js' }),
+  off('a wildcard target', '{doc}\nexport class Example {}\n', { filename: 'starred/a.js' }),
+  off('a folder mapping', '{doc}\nexport class Example {}\n', { filename: 'folder/a.js' }),
+  off('a target without ./', '{doc}\nexport class Example {}\n', { filename: 'bare.js' }),
+  off('a nearest package.json without exports', '{doc}\nexport class Example {}\n', { filename: 'nested/index.js' }),
+  off('a nearest package.json with only main', '{doc}\nexport class Example {}\n', { filename: 'main-only/index.js' }),
+  off('a nearest package.json that does not parse', '{doc}\nexport class Example {}\n', { filename: 'broken/index.js' }),
+  off('a private method', 'export class Example {\n  {doc}\n  #read() {}\n}\n'),
+  off('a TypeScript private method', 'export class Example {\n  {doc}\n  private read() {}\n}\n', { parsers: ['ts'] }),
+  off('a class inside a function body', 'export function example() {\n  {doc}\n  class Inner {}\n  return Inner;\n}\n'),
+  off('a member of a class inside a function body', 'export function example() {\n  return class {\n    {doc}\n    read() {}\n  };\n}\n'),
+  off('an object literal property', 'export const example = {\n  {doc}\n  value: 1,\n};\n'),
+  off('a re-export', "{doc}\nexport { value } from './other.js';\n"),
+  off('an export of everything', "{doc}\nexport * from './other.js';\n"),
+  off('a statement', '{doc}\nconsole.log(0);\nexport const first = 0;\n'),
+  off('a doc comment after code on its line', 'export const first = 0; {doc}\nexport class Example {}\n'),
+  off('a namespace member without export', 'export namespace Example {\n  {doc}\n  const value = 1;\n}\n', { parsers: ['ts'] }),
+  off('an interface that is not exported', '{doc}\ninterface Example {}\nexport const first = 0;\n', { parsers: ['ts'] }),
+  fail('a doc comment followed by another comment', '/** Reads the value. */\n// prose\nexport class Example {}\n', [['surface', 1], ['form', 2]]),
+  fail('a doc comment with nothing after it', 'export const first = 0;\n/** Reads the value. */\n', 'surface'),
+]);
+
+const shaped = (name, comment, expect, options = {}) => (expect === 'pass'
+  ? pass(name, `${comment}\nexport function example(value) { return value; }\n`, options)
+  : fail(name, `${comment}\nexport function example(value) { return value; }\n`, expect, { line: 1, ...options }));
+
+verify('contract: DR 074 §5, a published doc comment holds 2 summary lines and one line per @param, @returns or @throws', [
+  shaped('two summary lines', '/**\n * Reads the value.\n * Returns it unchanged.\n */', 'pass'),
+  shaped('every allowed tag on one line each', '/**\n * Reads the value.\n * Returns it unchanged.\n * @param value The value.\n * @returns The value.\n * @throws {TypeError} Never.\n */', 'pass'),
+  shaped('the return and exception synonyms', '/**\n * Reads the value.\n * @return The value.\n * @exception {TypeError} Never.\n */', 'pass'),
+  shaped('an inline link in the summary', '/** Reads the value with {@link example}. */', 'pass'),
+  shaped('a typed param', '/**\n * @param {string} value The value.\n */', 'pass'),
+  shaped('three summary lines', '/**\n * Reads the value.\n * Returns it.\n * Never throws.\n */', 'summary-lines'),
+  shaped('three summary lines around a blank line', '/**\n * Reads the value.\n *\n * Returns it.\n * Never throws.\n */', 'summary-lines'),
+  shaped('a remarks tag', '/**\n * Reads the value.\n * @remarks It is fast.\n */', 'tag'),
+  shaped('an example tag', '/**\n * Reads the value.\n * @example example(1)\n */', 'tag'),
+  shaped('a deprecated tag', '/** @deprecated */', 'tag'),
+  shaped('an arg tag, which the contract does not name', '/** @arg value The value. */', 'tag'),
+  shaped('a type tag in JavaScript', '/** @type {number} */', 'tag'),
+  shaped('a typedef tag', '/** @typedef {object} Example */', 'tag'),
+  shaped('a param over two lines', '/**\n * @param value The value,\n *   unchanged.\n */', 'tag-lines'),
+  shaped('a returns over two lines after a blank line', '/**\n * @returns The value.\n *\n * Unchanged.\n */', 'tag-lines'),
+  shaped('a path in a published doc comment', '/** Reads src/value. */', 'path'),
+  shaped('a time word in a published doc comment', '/** Reads the new value. */', 'time-word'),
+  shaped('a URL and an issue in a published doc comment', '/** Reads the value, as DYD-1609 and https://example.com/a/b say. */', 'pass'),
+]);
