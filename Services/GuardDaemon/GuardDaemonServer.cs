@@ -30,6 +30,7 @@ public static class GuardDaemonServer
 
         // Between calls the daemon sits in its own directory, never in a worktree someone may remove.
         Environment.CurrentDirectory = endpoint.Directory;
+        WritePid(endpoint);
         try
         {
             IGuardDaemonListener listener;
@@ -45,20 +46,46 @@ public static class GuardDaemonServer
             }
 
             using (listener)
+            using (var statusListener = endpoint.ListenForStatus())
+            using (var probing = CancellationTokenSource.CreateLinkedTokenSource(stop))
             {
+                var liveness = new GuardDaemonLiveness();
+                var probes = liveness.AnswerAsync(statusListener, probing.Token);
                 log.WriteLine($"dydo guard daemon {DydoVersion.Current}: serving {endpoint}.");
-                return await ServeUntilDoneAsync(listener, idleTimeout, handler, log, stop);
+                try
+                {
+                    return await ServeUntilDoneAsync(listener, idleTimeout, handler, liveness, log, stop);
+                }
+                finally
+                {
+                    await probing.CancelAsync();
+                    await probes;
+                }
             }
         }
         finally
         {
             // Before the lock goes, so the socket of a daemon that starts next is never removed.
             endpoint.RemoveSocket();
+            File.Delete(endpoint.PidPath);
+        }
+    }
+
+    // A client that finds the daemon frozen, its liveness probe unanswered, stops it by this id.
+    private static void WritePid(GuardDaemonEndpoint endpoint)
+    {
+        try
+        {
+            File.WriteAllText(endpoint.PidPath, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A daemon whose id can't be read is replaced only through its liveness answer.
         }
     }
 
     private static async Task<int> ServeUntilDoneAsync(IGuardDaemonListener listener, TimeSpan idleTimeout,
-        GuardCallHandler handler, TextWriter log, CancellationToken stop)
+        GuardCallHandler handler, GuardDaemonLiveness liveness, TextWriter log, CancellationToken stop)
     {
         // Only a served call moves the idle deadline: a connection that brings no call, such as a
         // client probing whether the daemon is up, leaves it where it was.
@@ -84,7 +111,7 @@ public static class GuardDaemonServer
             {
                 // The idle deadline also bounds reading the call: a connection that stalls mid-frame
                 // brings no call. Once a call is read, it runs to its reply whatever the deadline.
-                switch (await ServeAsync(connection, handler, log, idle.Token))
+                switch (await ServeAsync(connection, handler, liveness, log, idle.Token))
                 {
                     case Served.Call:
                         idleUntil = Environment.TickCount64 + (long)idleTimeout.TotalMilliseconds;
@@ -103,7 +130,8 @@ public static class GuardDaemonServer
         LastCall,
     }
 
-    private static async Task<Served> ServeAsync(Stream connection, GuardCallHandler handler, TextWriter log, CancellationToken idle)
+    private static async Task<Served> ServeAsync(Stream connection, GuardCallHandler handler, GuardDaemonLiveness liveness,
+        TextWriter log, CancellationToken idle)
     {
         GuardCall? call;
         try
@@ -130,6 +158,7 @@ public static class GuardDaemonServer
         }
 
         GuardOutcome outcome;
+        liveness.Begin();
         try
         {
             outcome = call.Argv is ["daemon", ..]
@@ -140,6 +169,10 @@ public static class GuardDaemonServer
         {
             // A handler that threw may have left the process half restored; no other call meets it.
             outcome = new(GuardReply.Unserved($"dydo guard daemon could not run the call: {ex.GetType().Name}: {ex.Message}"), Retire: true);
+        }
+        finally
+        {
+            liveness.End();
         }
 
         await TryReplyAsync(connection, outcome.Reply with { Retiring = outcome.Retire });

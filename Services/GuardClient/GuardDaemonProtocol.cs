@@ -11,6 +11,7 @@ using System.Text;
 /// call  = u32 protocol, str dydoVersion, str cwd, str culture, str uiCulture,
 ///         u32 argc, str × argc, u32 envc, (str name, str value) × envc, str stdin
 /// reply = u32 protocol, u8 status, u8 retiring, i32 exitCode, str stdout, str stderr
+/// status = u32 protocol, i32 pid, i64 busyForMs   (on the liveness endpoint; busyForMs is -1 when idle)
 /// </code>
 /// A reply always starts with the protocol and status, so a client of any version can read a refusal.
 /// A retiring of 1 says the daemon exits after this reply, so the next call needs a new daemon.
@@ -106,6 +107,29 @@ public static class GuardDaemonProtocol
         return new GuardReply(status, exitCode, stdout, stderr, retiring);
     }
 
+    public static Task WriteStatusAsync(Stream stream, GuardDaemonStatus status, CancellationToken cancel = default)
+    {
+        var body = new FrameWriter();
+        body.UInt(Version);
+        body.UInt(unchecked((uint)status.Pid));
+        body.ULong(unchecked((ulong)(status.BusyFor is { } busy ? (long)busy.TotalMilliseconds : -1)));
+        return body.SendAsync(stream, cancel);
+    }
+
+    public static async Task<GuardDaemonStatus> ReadStatusAsync(Stream stream, CancellationToken cancel = default)
+    {
+        var frame = await ReadFrameAsync(stream, cancel)
+            ?? throw new InvalidDataException("The guard daemon closed its liveness probe without an answer.");
+        var body = new FrameReader(frame);
+        var protocol = body.UInt();
+        if (protocol != Version)
+            throw new InvalidDataException($"The guard daemon speaks protocol {protocol}, not {Version}.");
+        var pid = unchecked((int)body.UInt());
+        var busyForMs = unchecked((long)body.ULong());
+        body.End();
+        return new GuardDaemonStatus(pid, busyForMs < 0 ? null : TimeSpan.FromMilliseconds(busyForMs));
+    }
+
     private static async Task<byte[]?> ReadFrameAsync(Stream stream, CancellationToken cancel)
     {
         var header = new byte[4];
@@ -136,6 +160,13 @@ public static class GuardDaemonProtocol
             _body.Write(bytes);
         }
 
+        public void ULong(ulong value)
+        {
+            Span<byte> bytes = stackalloc byte[8];
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes, value);
+            _body.Write(bytes);
+        }
+
         public void Str(string value)
         {
             var bytes = Utf8.GetBytes(value);
@@ -162,6 +193,8 @@ public static class GuardDaemonProtocol
         public byte Byte() => Take(1)[0];
 
         public uint UInt() => BinaryPrimitives.ReadUInt32LittleEndian(Take(4));
+
+        public ulong ULong() => BinaryPrimitives.ReadUInt64LittleEndian(Take(8));
 
         // A count of items that each take at least four bytes, so it can never be larger than what is left.
         public int Count()

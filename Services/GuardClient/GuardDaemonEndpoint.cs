@@ -20,10 +20,18 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
 
     public string SocketPath => Path.Combine(Directory, "guard.sock");
 
+    /// <summary>Where the daemon answers liveness probes, outside its call queue.</summary>
+    public string StatusSocketPath => Path.Combine(Directory, "guard.status.sock");
+
     public string LockPath => Path.Combine(Directory, "guard.lock");
+
+    /// <summary>The process id of the daemon holding the lock, written before it listens.</summary>
+    public string PidPath => Path.Combine(Directory, "guard.pid");
 
     // Pipe names share one machine-wide namespace, so the name carries what makes it the user's.
     public string PipeName { get; } = pipeName ?? "dydo-guard-" + Digest(Path.GetFullPath(directory));
+
+    public string StatusPipeName => PipeName + "-status";
 
     /// <summary>
     /// This user's endpoint, named after the OS user and nothing in the environment, so every process
@@ -87,11 +95,18 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
         }
     }
 
-    public async Task<Stream> ConnectAsync(TimeSpan timeout, CancellationToken cancel = default)
+    public Task<Stream> ConnectAsync(TimeSpan timeout, CancellationToken cancel = default) =>
+        ConnectAsync(SocketPath, PipeName, timeout, cancel);
+
+    /// <summary>A connection to the daemon's liveness endpoint, which answers at once with its status.</summary>
+    public Task<Stream> ConnectStatusAsync(TimeSpan timeout, CancellationToken cancel = default) =>
+        ConnectAsync(StatusSocketPath, StatusPipeName, timeout, cancel);
+
+    private static async Task<Stream> ConnectAsync(string socketPath, string pipeName, TimeSpan timeout, CancellationToken cancel)
     {
         if (OperatingSystem.IsWindows())
         {
-            var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut,
+            var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             try
             {
@@ -110,7 +125,7 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             deadline.CancelAfter(timeout);
-            await socket.ConnectAsync(new UnixDomainSocketEndPoint(SocketPath), deadline.Token);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), deadline.Token);
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch

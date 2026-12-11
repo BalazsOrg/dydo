@@ -12,6 +12,8 @@ using System.Net.Sockets;
 /// reads to its reply. Until then, and after a reply saying the daemon did not run it (a version refusal, or unserved),
 /// the client may try another daemon or the fallback. Any other end after the call is sent leaves it uncertain whether
 /// the guard ran, so the client runs it no more and refuses it, loudly (<see cref="GuardFallbackCause.Uncertain"/>).
+/// Before it sends a call, the client looks at the daemon (<see cref="GuardDaemonHealth"/>), so a later call neither
+/// queues behind a daemon stuck on one nor meets that daemon again.
 /// </para>
 /// Self-contained, so a Native AOT executable can compile this folder alone.
 /// </summary>
@@ -37,6 +39,12 @@ public sealed class GuardClient(GuardDaemonEndpoint endpoint, Func<GuardDaemonLa
 
     private async Task<(GuardAnswer? Answer, GuardFallbackReason? Failure)> AskDaemonAsync(GuardCall call)
     {
+        var (busy, stopped) = await GuardDaemonHealth.CheckAsync(endpoint, budgets.Queue, budgets.Stuck);
+        if (stopped != null)
+            new GuardFallbackLog(endpoint).TryAppend(GuardFallbackEntry.Of(call, "replaced", stopped, DateTimeOffset.UtcNow));
+        if (busy != null)
+            return (null, busy);
+
         var connector = new GuardDaemonConnector(endpoint, startDaemon, budgets.Startup);
         var retried = new HashSet<GuardFallbackCause>();
         while (true)

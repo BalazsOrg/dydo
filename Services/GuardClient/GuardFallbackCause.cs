@@ -24,6 +24,9 @@ public enum GuardFallbackCause
     /// <summary>The daemon refused this client's dydo version, and so did the one started in its place.</summary>
     VersionRefused,
 
+    /// <summary>The daemon had been on another call past the queue budget, so the call was never sent to it.</summary>
+    Busy,
+
     /// <summary>
     /// The call was sent whole and no reply came: the connection broke, the reply was unreadable, or the reply budget
     /// ran out. The daemon may have run it, so it is run no more: the client refuses it, loudly.

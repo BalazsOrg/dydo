@@ -7,18 +7,34 @@ using DynaDocs.Services.GuardClient;
 /// <summary>The daemon's side of its endpoint: listening on it, and removing the socket when it stops.</summary>
 internal static class GuardDaemonListening
 {
-    /// <summary>Starts listening. The caller holds the lock, so a socket file already there is stale.</summary>
-    public static IGuardDaemonListener Listen(this GuardDaemonEndpoint endpoint)
+    /// <summary>Starts listening for calls. The caller holds the lock, so a socket file already there is stale.</summary>
+    public static IGuardDaemonListener Listen(this GuardDaemonEndpoint endpoint) =>
+        Listen(endpoint.SocketPath, endpoint.PipeName);
+
+    /// <summary>Starts listening for liveness probes, answered outside the call queue.</summary>
+    public static IGuardDaemonListener ListenForStatus(this GuardDaemonEndpoint endpoint) =>
+        Listen(endpoint.StatusSocketPath, endpoint.StatusPipeName);
+
+    /// <summary>Removes the socket files; a no-op on Windows, where a pipe ends with its server.</summary>
+    public static void RemoveSocket(this GuardDaemonEndpoint endpoint)
     {
         if (OperatingSystem.IsWindows())
-            return new PipeListener(endpoint.PipeName);
-
+            return;
         File.Delete(endpoint.SocketPath);
+        File.Delete(endpoint.StatusSocketPath);
+    }
+
+    private static IGuardDaemonListener Listen(string socketPath, string pipeName)
+    {
+        if (OperatingSystem.IsWindows())
+            return new PipeListener(pipeName);
+
+        File.Delete(socketPath);
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
         {
-            socket.Bind(new UnixDomainSocketEndPoint(endpoint.SocketPath));
-            File.SetUnixFileMode(endpoint.SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            socket.Bind(new UnixDomainSocketEndPoint(socketPath));
+            File.SetUnixFileMode(socketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             socket.Listen(16);
             return new SocketListener(socket);
         }
@@ -27,13 +43,6 @@ internal static class GuardDaemonListening
             socket.Dispose();
             throw;
         }
-    }
-
-    /// <summary>Removes the socket file; a no-op on Windows, where a pipe ends with its server.</summary>
-    public static void RemoveSocket(this GuardDaemonEndpoint endpoint)
-    {
-        if (!OperatingSystem.IsWindows())
-            File.Delete(endpoint.SocketPath);
     }
 
     private sealed class SocketListener(Socket socket) : IGuardDaemonListener

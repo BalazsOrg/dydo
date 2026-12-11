@@ -12,6 +12,7 @@ public sealed record GuardFallbackReason(GuardFallbackCause Cause, string Detail
         GuardFallbackCause.Unserved => "unserved",
         GuardFallbackCause.Lost => "lost",
         GuardFallbackCause.VersionRefused => "version-refused",
+        GuardFallbackCause.Busy => "busy",
         _ => "uncertain",
     };
 

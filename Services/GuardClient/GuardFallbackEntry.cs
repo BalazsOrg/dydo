@@ -12,7 +12,11 @@ using System.Text.Json;
 public sealed record GuardFallbackEntry(DateTimeOffset Time, string? ProjectRoot, string Cause, string Detail, IReadOnlyList<string> Argv)
 {
     public static GuardFallbackEntry Of(GuardCall call, GuardFallbackReason reason, DateTimeOffset time) =>
-        new(time, ProjectRootAbove(call.Cwd), reason.Id, reason.Detail.Trim(), call.Argv);
+        Of(call, reason.Id, reason.Detail, time);
+
+    /// <summary>An entry of <paramref name="cause"/>, such as <c>replaced</c>, which no fallback reason names.</summary>
+    public static GuardFallbackEntry Of(GuardCall call, string cause, string detail, DateTimeOffset time) =>
+        new(time, ProjectRootAbove(call.Cwd), cause, detail.Trim(), call.Argv);
 
     /// <summary>The entry a log line holds; null for a line that holds none.</summary>
     public static GuardFallbackEntry? Parse(string line)
