@@ -118,12 +118,18 @@ const shebang = (comment) => (comment.type === 'Shebang' ? '' : null);
 
 const always = () => true;
 
+const mayBePragma = /@ts-|@jsx|</i;
+
+const mayBeDirective = /[@<_]|eslint|exported|global|ignore|node:coverage|webpack|ReSharper/;
+
 const holds = (...words) => (value) => words.some((word) => value.includes(word));
 
 const tools = [
   ['shebang', always, shebang],
   ['eslint', (value) => /^\s*(?:eslint|exported|global)/.test(value), eslint],
-  ['typescript', holds('@', '<'), (comment, leading) => typescriptSuppression(comment) ?? typescriptPragma(comment, leading)],
+  ['typescript', holds('@', '<'), (comment, leading) =>
+    (comment.value.includes('@ts-') ? typescriptSuppression(comment) : null)
+    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading) : null)],
   ['babel', holds('@jsx'), babelPragma],
   ['coverage', holds('ignore', 'node:coverage'), (comment) => nodeCoverage(comment) ?? coverageHint(comment)],
   ['annotation', holds('__'), annotation],
@@ -135,6 +141,9 @@ const tools = [
 
 // TODO(remove-when: DYD-2458 rules the tool directive's reason, and this seam checks it)
 export const toolDirective = (comment, leading) => {
+  if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
+    return null;
+  }
   for (const [tool, mayHold, read] of tools) {
     const reason = mayHold(comment.value) ? read(comment, leading) : null;
     if (reason !== null) {

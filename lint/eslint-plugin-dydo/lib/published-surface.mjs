@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const exportStatements = new Set(['ExportNamedDeclaration', 'ExportDefaultDeclaration', 'TSExportAssignment']);
@@ -51,18 +51,32 @@ const nearestManifest = (folder) => {
   }
 };
 
+const manifests = new Map();
+
+const publishedTargets = (manifest) => {
+  try {
+    const { mtimeMs, size } = statSync(manifest);
+    const known = manifests.get(manifest);
+    if (known?.mtimeMs === mtimeMs && known.size === size) {
+      return known.targets;
+    }
+    const { exports } = JSON.parse(readFileSync(manifest, 'utf8'));
+    const targets = concreteTargets(exports, []).map((target) => resolve(dirname(manifest), target));
+    manifests.set(manifest, { mtimeMs, size, targets });
+    return targets;
+  } catch {
+    manifests.delete(manifest);
+    return [];
+  }
+};
+
 export const isPublishedFile = (filename) => {
   const file = resolve(filename);
   const manifest = nearestManifest(dirname(file));
   if (!manifest) {
     return false;
   }
-  try {
-    const { exports } = JSON.parse(readFileSync(manifest, 'utf8'));
-    return concreteTargets(exports, []).some((target) => resolve(dirname(manifest), target) === file);
-  } catch {
-    return false;
-  }
+  return publishedTargets(manifest).includes(file);
 };
 
 const exportedNames = (program) => {

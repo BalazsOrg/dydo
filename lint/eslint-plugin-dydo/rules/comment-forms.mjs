@@ -49,11 +49,11 @@ export default {
         let publishedFile;
         const onSurface = (comment) => {
           const declaration = ledBy(sourceCode, comment, decorators, isDeclaration);
-          if (declaration === null) {
+          if (declaration === null || !isPublished(declaration)) {
             return false;
           }
           publishedFile ??= isPublishedFile(context.filename);
-          return publishedFile && isPublished(declaration);
+          return publishedFile;
         };
         const evaluate = (comment) => {
           const directive = toolDirective(comment, comment.range[1] <= firstToken);
