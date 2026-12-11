@@ -41,12 +41,12 @@ The following portions are imported, updated or adapted from commit
 
 | Upstream portion | Adapted in |
 |---|---|
-| `codebase-design` | `skills/engineering/codebase-design/SKILL.md`, `skills/engineering/codebase-design/resources/deepening.md`, `skills/engineering/codebase-design/resources/design-it-twice.md` |
-| `diagnosing-bugs` | `skills/engineering/diagnosing-bugs/SKILL.md` |
+| `codebase-design` | `skills/engineering/codebase-design/SKILL.md`, `skills/engineering/codebase-design/resources/deepening.md`, `skills/engineering/codebase-design/resources/design-it-twice.md`, `skills/engineering/codebase-design/agents/openai.yaml` |
+| `diagnosing-bugs` | `skills/engineering/diagnosing-bugs/SKILL.md`, `skills/engineering/diagnosing-bugs/agents/openai.yaml` |
 | `domain-modeling` and its `GLOSSARY-FORMAT.md` | `skills/engineering/domain-modeling/SKILL.md`, `skills/engineering/domain-modeling/resources/glossary-format.md` |
-| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture/SKILL.md`, `skills/engineering/improve-codebase-architecture/resources/html-report.md` |
+| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture/SKILL.md`, `skills/engineering/improve-codebase-architecture/resources/html-report.md`, `skills/engineering/improve-codebase-architecture/agents/openai.yaml` |
 | `pr` | `skills/engineering/pr/SKILL.md`, `skills/engineering/pr/agents/openai.yaml` |
-| `prototype` | `skills/engineering/prototype/SKILL.md`, `skills/engineering/prototype/resources/logic.md`, `skills/engineering/prototype/resources/ui.md` |
+| `prototype` | `skills/engineering/prototype/SKILL.md`, `skills/engineering/prototype/resources/logic.md`, `skills/engineering/prototype/resources/ui.md`, `skills/engineering/prototype/agents/openai.yaml` |
 | `retro` | `skills/productivity/retro/SKILL.md`, `skills/productivity/retro/agents/openai.yaml` |
 | `tdd` and its `mocking.md` | `skills/engineering/tdd/SKILL.md`, `skills/engineering/tdd/resources/mocking.md` |
 | `teach` | `skills/productivity/teach/SKILL.md` |
