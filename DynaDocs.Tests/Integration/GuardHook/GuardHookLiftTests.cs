@@ -616,7 +616,11 @@ public sealed class GuardHookLiftTests : GuardHookCaseBase
     private async Task LiftAsync(string? path, DateTimeOffset? at = null, int minutes = 30)
     {
         string[] args = path == null ? [$"{minutes}"] : [$"{minutes}", path];
-        (await RunAsync(GuardLiftCommand.Create(new FixedClock(at ?? DateTimeOffset.UtcNow)), args)).AssertSuccess();
+        // A lift made now goes through the daemon under the seam; a backdated one needs the fixed clock.
+        var result = at == null && GuardDaemonSeam.Enabled
+            ? await GuardArgsAsync(["lift", .. args])
+            : await RunAsync(GuardLiftCommand.Create(new FixedClock(at ?? DateTimeOffset.UtcNow)), args);
+        result.AssertSuccess();
     }
 
     private string Payload(string tool, string target, string? agentId) => tool switch

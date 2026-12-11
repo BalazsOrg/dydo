@@ -69,7 +69,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
     {
         await InitRepoAsync();
 
-        (await LiftAsync("30", path.Replace("{T}", TestDir))).AssertSuccess();
+        (await LiftAtNowAsync("30", path.Replace("{T}", TestDir))).AssertSuccess();
 
         var line = Assert.Single(File.ReadAllLines(Record));
         var entry = JsonNode.Parse(line)!;
@@ -102,7 +102,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
     {
         await InitRepoAsync();
 
-        var result = await LiftAsync("30", "dydo.json");
+        var result = await LiftAtNowAsync("30", "dydo.json");
 
         result.AssertSuccess();
         result.AssertStdoutContains("Open: dydo.json");
@@ -156,7 +156,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
     {
         await InitRepoAsync();
 
-        var result = await LiftAsync("30", "src/.eslintrc.json");
+        var result = await LiftAtNowAsync("30", "src/.eslintrc.json");
 
         result.AssertSuccess();
         result.AssertStdoutContains("not in the protected tier");
@@ -177,7 +177,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         Environment.CurrentDirectory = Path.Combine(TestDir, "src");
         var outside = Path.Combine(Path.GetDirectoryName(TestDir)!, Path.GetFileName(TestDir) + "-lint.json");
 
-        (await LiftAsync("30", "../" + Path.GetFileName(outside))).AssertSuccess();
+        (await LiftAtNowAsync("30", "../" + Path.GetFileName(outside))).AssertSuccess();
 
         Assert.True(Lift().IsLifted(outside, Now.AddMinutes(1)));
         Assert.False(Lift().IsLifted(Path.GetFileName(outside), Now.AddMinutes(1)));
@@ -189,7 +189,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
     {
         await InitRepoAsync();
 
-        (await LiftAsync("30")).AssertSuccess();
+        (await LiftAtNowAsync("30")).AssertSuccess();
 
         Assert.True(Lift().IsLifted("eslint.config.js", Now.AddMinutes(1)));
     }
@@ -204,7 +204,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
     public async Task LiftQuery_NeverOpensOffLimits(string path)
     {
         await InitRepoAsync();
-        (await LiftAsync("30")).AssertSuccess();
+        (await LiftAtNowAsync("30")).AssertSuccess();
         var target = path.Replace("{R}", Record);
         var line = new JsonObject { ["lifted"] = "2026-12-08T16:30:00Z", ["expires"] = "2026-12-08T17:00:00Z", ["path"] = target, ["whole"] = false };
         File.AppendAllText(Record, line.ToJsonString() + "\n");
@@ -254,7 +254,13 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
         return GuardLift.For(TestDir, new ConfigService(), path => tiers.IsPathOffLimits(path) != null);
     }
 
+    // Through the daemon under the seam, on the real clock: for a case whose answer reads no time.
     private Task<CommandResult> LiftAsync(params string[] args) =>
+        GuardDaemonSeam.Enabled ? GuardArgsAsync(["lift", .. args]) : LiftAtNowAsync(args);
+
+    // In this process on the fixed clock and zone, whatever the seam says: for a case whose answer
+    // reads the time. Its daemon twins are GuardDaemonTests.Lift_ThroughTheDaemon_*.
+    private Task<CommandResult> LiftAtNowAsync(params string[] args) =>
         RunAsync(GuardLiftCommand.Create(new UserClock()), args);
 
     private sealed class UserClock : TimeProvider

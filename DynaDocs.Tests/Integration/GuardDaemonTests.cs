@@ -10,21 +10,8 @@ using DynaDocs.Services.GuardDaemon;
 /// guard suite run through it (<see cref="GuardDaemonSeam"/>); these cases hold what that run cannot.
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardDaemonTests : IntegrationTestBase, IAsyncLifetime
+public sealed class GuardDaemonTests : GuardDaemonTestBase
 {
-    private static readonly TimeSpan ExitBound = TimeSpan.FromSeconds(30);
-
-    private readonly List<GuardDaemonProcess> _daemons = [];
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public Task DisposeAsync()
-    {
-        foreach (var daemon in _daemons)
-            daemon.Dispose();
-        return Task.CompletedTask;
-    }
-
     [SkippableFact]
     [Trait("Job", "contract: DR 075 §8 and DYD-2394 item 1, an endpoint only its user can reach: the socket sits in a directory of mode 0700, taken back to it when found open")]
     public void Endpoint_OnlyItsUserCanReachIt()
@@ -241,35 +228,5 @@ public sealed class GuardDaemonTests : IntegrationTestBase, IAsyncLifetime
         });
         Assert.True(reply is { Status: GuardReplyStatus.Answered, ExitCode: 0 }, $"{reply.Status}, exit {reply.ExitCode}: {reply.Stderr}");
         return reply.Stdout.Split(Environment.NewLine).Single(line => line.StartsWith("  Until: ", StringComparison.Ordinal));
-    }
-
-    private async Task<string> NewProjectAsync(string name, string offLimits)
-    {
-        var project = Path.Combine(TestDir, name);
-        Directory.CreateDirectory(project);
-        Environment.CurrentDirectory = project;
-        await InitProjectAsync("none");
-        File.WriteAllText(Path.Combine(project, "dydo", "files-off-limits.md"), offLimits.Replace("\n", Environment.NewLine));
-        return project;
-    }
-
-    private string NewEndpointDirectory()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), "dydo-gd-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(directory);
-        return directory;
-    }
-
-    private GuardDaemonProcess Serve(string directory, params string[] options)
-    {
-        var daemon = Track(GuardDaemonProcess.Start(directory, options));
-        Assert.True(daemon.WaitServing(), daemon.Log);
-        return daemon;
-    }
-
-    private GuardDaemonProcess Track(GuardDaemonProcess daemon)
-    {
-        _daemons.Add(daemon);
-        return daemon;
     }
 }

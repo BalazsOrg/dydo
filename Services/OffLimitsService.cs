@@ -26,19 +26,13 @@ public class OffLimitsService : IOffLimitsService
     }
 
     // Machine-managed state no agent may even read, whatever files-off-limits.md says:
-    // prevents self-escalation (Decision 024).
-    private static readonly (string Pattern, Regex Compiled)[] SystemOffLimits =
-    [
-        ("dydo/_system/**", CompileGlobToRegex("dydo/_system/**")),
-    ];
+    // prevents self-escalation (Decision 024). Compiled at use, in the caller's culture (GlobMatcher).
+    private static readonly string[] SystemOffLimits = ["dydo/_system/**"];
 
     // dydo.json carries the guard's own nudges, so it must never be agent-writable whatever
     // files-off-limits.md says. Agents do read it to orient, so it sits in the protected tier
     // rather than off-limits (DR 045 §10), and no whitelist entry can lift it.
-    private static readonly (string Pattern, Regex Compiled)[] SystemProtected =
-    [
-        ("dydo.json", CompileGlobToRegex("dydo.json")),
-    ];
+    private static readonly string[] SystemProtected = ["dydo.json"];
 
     public void LoadPatterns(string? basePath = null)
     {
@@ -90,9 +84,9 @@ public class OffLimitsService : IOffLimitsService
         var normalizedPath = PathUtils.NormalizeForPattern(RelativizeToProjectRoot(path));
 
         // Hardcoded system patterns - always enforced, not whitelistable
-        foreach (var (pattern, compiled) in SystemOffLimits)
+        foreach (var pattern in SystemOffLimits)
         {
-            if (compiled.IsMatch(normalizedPath))
+            if (CompileGlobToRegex(pattern).IsMatch(normalizedPath))
                 return pattern;
         }
 
@@ -113,9 +107,9 @@ public class OffLimitsService : IOffLimitsService
     {
         var normalizedPath = PathUtils.NormalizeForPattern(RelativizeToProjectRoot(path));
 
-        foreach (var (pattern, compiled) in SystemProtected)
+        foreach (var pattern in SystemProtected)
         {
-            if (compiled.IsMatch(normalizedPath))
+            if (CompileGlobToRegex(pattern).IsMatch(normalizedPath))
                 return pattern;
         }
 

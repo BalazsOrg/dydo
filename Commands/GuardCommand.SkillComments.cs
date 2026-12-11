@@ -82,6 +82,14 @@ public static partial class GuardCommand
         }
     }
 
+    private static Task? _abandonedCheck;
+
+    /// <summary>
+    /// Whether a skill-comment check this process abandoned at its deadline is still running. A fresh
+    /// process ends it by exiting; the guard daemon retires instead of serving another call beside it.
+    /// </summary>
+    public static bool LeftWorkRunning => Volatile.Read(ref _abandonedCheck) is { IsCompleted: false };
+
     private static int AfterWrite(Func<GuardContext> parse)
     {
         // Every file operation runs on the worker, under the deadline: reading the payload, finding
@@ -93,7 +101,10 @@ public static partial class GuardCommand
         {
             var check = Task.Run(() => ShowSkillComments(parse(), shown));
             if (!check.Wait(PostWriteDeadline))
+            {
+                Volatile.Write(ref _abandonedCheck, check);
                 Console.Error.WriteLine("WARNING: dydo guard abandoned the skill-comment check: it ran past its deadline.");
+            }
         }
         catch (Exception ex)
         {

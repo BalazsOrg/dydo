@@ -9,9 +9,10 @@ using System.Text;
 /// <summary>
 /// Where one user's guard daemon listens, reachable only by that user: a Unix domain socket in a
 /// directory of mode 0700 on Linux and macOS, a named pipe open to the current user only on Windows.
-/// The directory also holds the lock that keeps the daemon single.
+/// The directory also holds the lock that keeps the daemon single. A pipe name given explicitly wins
+/// over the one derived from the directory.
 /// </summary>
-public sealed class GuardDaemonEndpoint(string directory)
+public sealed class GuardDaemonEndpoint(string directory, string? pipeName = null)
 {
     private const UnixFileMode UserOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
@@ -21,23 +22,26 @@ public sealed class GuardDaemonEndpoint(string directory)
 
     public string LockPath => Path.Combine(Directory, "guard.lock");
 
-    // Pipe names share one machine-wide namespace; the per-user directory makes the name per user.
-    public string PipeName =>
-        "dydo-guard-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Directory)))[..16];
+    // Pipe names share one machine-wide namespace, so the name carries what makes it the user's.
+    public string PipeName { get; } = pipeName ?? "dydo-guard-" + Digest(Path.GetFullPath(directory));
 
     /// <summary>
-    /// This user's endpoint: under XDG_RUNTIME_DIR when it is set, which is the user's own; otherwise
-    /// a per-user folder in the temp directory.
+    /// This user's endpoint, named after the OS user and nothing in the environment, so every process
+    /// of the user finds the same daemon whatever its TMPDIR, XDG_RUNTIME_DIR or HOME: /tmp/dydo-&lt;euid&gt;
+    /// on Linux and macOS, and on Windows a pipe named after the user's SID, with its lock under the
+    /// user's local application data.
     /// </summary>
     public static GuardDaemonEndpoint ForUser()
     {
-        if (OperatingSystem.IsWindows())
-            return new(Path.Combine(Path.GetTempPath(), "dydo-guard"));
-        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-        return !string.IsNullOrEmpty(runtime) && Path.IsPathRooted(runtime)
-            ? new(Path.Combine(runtime, "dydo"))
-            : new(Path.Combine(Path.GetTempPath(), $"dydo-{geteuid()}"));
+        if (!OperatingSystem.IsWindows())
+            return new(Path.Combine("/tmp", $"dydo-{geteuid()}"));
+
+        var user = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        return new(Path.Combine(local, "dydo", "guard"), "dydo-guard-" + Digest(user));
     }
+
+    private static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
 
     public override string ToString() => OperatingSystem.IsWindows() ? $@"\\.\pipe\{PipeName}" : SocketPath;
 
@@ -135,34 +139,39 @@ public sealed class GuardDaemonEndpoint(string directory)
     }
 
     // One server instance at a time: the daemon serves its calls one by one. The first instance is
-    // created as the first of its name, so a second daemon cannot answer under the same pipe.
-    private sealed class PipeListener(string name) : IGuardDaemonListener
+    // created at once as the first of its name, so a second daemon fails to listen under the same pipe.
+    private sealed class PipeListener : IGuardDaemonListener
     {
-        private bool _first = true;
+        private readonly string _name;
         private NamedPipeServerStream? _waiting;
+
+        public PipeListener(string name)
+        {
+            _name = name;
+            _waiting = Create(PipeOptions.FirstPipeInstance);
+        }
 
         public async Task<Stream> AcceptAsync(CancellationToken cancel)
         {
-            var options = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
-            if (_first)
-                options |= PipeOptions.FirstPipeInstance;
-            _first = false;
-            _waiting = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
+            var waiting = _waiting ??= Create(PipeOptions.None);
             try
             {
-                await _waiting.WaitForConnectionAsync(cancel);
-                var connected = _waiting;
+                await waiting.WaitForConnectionAsync(cancel);
                 _waiting = null;
-                return connected;
+                return waiting;
             }
             catch
             {
-                _waiting?.Dispose();
+                waiting.Dispose();
                 _waiting = null;
                 throw;
             }
         }
 
         public void Dispose() => _waiting?.Dispose();
+
+        private NamedPipeServerStream Create(PipeOptions first) =>
+            new(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first);
     }
 }

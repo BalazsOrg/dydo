@@ -48,7 +48,11 @@ public static class GuardDaemonCommand
         }
 
         var endpoint = directory == null ? GuardDaemonEndpoint.ForUser() : new GuardDaemonEndpoint(directory);
-        return await GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromSeconds(idleSeconds),
-            call => GuardInvocation.RunAsync(call, GuardCommand.RunAsMainAsync), Console.Error, stop);
+        return await GuardDaemonServer.RunAsync(endpoint, TimeSpan.FromSeconds(idleSeconds), AnswerAsync, Console.Error, stop);
     }
+
+    // A skill-comment check abandoned at its deadline still runs after the reply. A fresh process ends
+    // it by exiting, so the daemon retires rather than let it meet the next call.
+    private static async Task<GuardOutcome> AnswerAsync(GuardCall call) =>
+        new(await GuardInvocation.RunAsync(call, GuardCommand.RunAsMainAsync), Retire: GuardCommand.LeftWorkRunning);
 }

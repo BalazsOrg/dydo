@@ -1,6 +1,7 @@
 namespace DynaDocs.Utils;
 
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 /// <summary>
@@ -9,7 +10,9 @@ using System.Text.RegularExpressions;
 /// </summary>
 public static class GlobMatcher
 {
-    private static readonly ConcurrentDictionary<string, Regex> _cache = new();
+    // IgnoreCase folds case the way the culture current at construction does, so a regex is kept per
+    // culture: a warm process serving callers of other cultures matches as each caller's own would.
+    private static readonly ConcurrentDictionary<(string Culture, string Pattern), Regex> _cache = new();
 
     public static bool IsMatch(string path, string pattern)
     {
@@ -21,7 +24,7 @@ public static class GlobMatcher
     public static Regex CompileGlob(string pattern)
     {
         pattern = PathUtils.NormalizePath(pattern);
-        return _cache.GetOrAdd(pattern, BuildRegex);
+        return _cache.GetOrAdd((CultureInfo.CurrentCulture.Name, pattern), key => BuildRegex(key.Pattern));
     }
 
     private static Regex BuildRegex(string normalizedPattern)
