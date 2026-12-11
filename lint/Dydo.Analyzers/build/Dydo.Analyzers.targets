@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <DydoAnalyzersIsPackable>$(IsPackable)</DydoAnalyzersIsPackable>
+    <DydoAnalyzersPackageId>$(PackageId)</DydoAnalyzersPackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="DydoAnalyzersIsPackable" />
+    <CompilerVisibleProperty Include="DydoAnalyzersPackageId" />
+  </ItemGroup>
+</Project>

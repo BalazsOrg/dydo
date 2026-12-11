@@ -8,7 +8,6 @@
         <AssemblyName>Dydo.Analyzers</AssemblyName>
         <IsRoslynComponent>true</IsRoslynComponent>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-        <NoWarn>$(NoWarn);RS2008</NoWarn>
         <Version>3.6.0</Version>
 
         <PackageId>Dydo.Analyzers</PackageId>
@@ -32,7 +31,13 @@
     </ItemGroup>
 
     <ItemGroup>
+        <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+        <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    </ItemGroup>
+
+    <ItemGroup>
         <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="build/Dydo.Analyzers.targets" Pack="true" PackagePath="build" />
         <None Include="README.md" Pack="true" PackagePath="" />
     </ItemGroup>
 

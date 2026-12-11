@@ -6,6 +6,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DynaDocs.Tests", "DynaDocs.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dydo.Analyzers", "lint\Dydo.Analyzers\Dydo.Analyzers.csproj", "{41D03415-F182-4A2F-A36E-C0D0BB0299FD}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "lint", "lint", "{ED03FEBE-24A3-92B4-8A81-B6FB8A67C30C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dydo.Analyzers.Tests", "lint\Dydo.Analyzers.Tests\Dydo.Analyzers.Tests.csproj", "{AB9BB26B-5040-480A-B53F-2CCCDDA86081}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -52,8 +56,23 @@ Global
 		{41D03415-F182-4A2F-A36E-C0D0BB0299FD}.Release|x64.Build.0 = Release|Any CPU
 		{41D03415-F182-4A2F-A36E-C0D0BB0299FD}.Release|x86.ActiveCfg = Release|Any CPU
 		{41D03415-F182-4A2F-A36E-C0D0BB0299FD}.Release|x86.Build.0 = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|x64.Build.0 = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Debug|x86.Build.0 = Debug|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|x64.ActiveCfg = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|x64.Build.0 = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|x86.ActiveCfg = Release|Any CPU
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AB9BB26B-5040-480A-B53F-2CCCDDA86081} = {ED03FEBE-24A3-92B4-8A81-B6FB8A67C30C}
 	EndGlobalSection
 EndGlobal

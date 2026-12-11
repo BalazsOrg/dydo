@@ -38,7 +38,8 @@ check_analyzers() {
   local nuspec
   expect_entries "$1" "Dydo.Analyzers.nuspec
 README.md
-analyzers/dotnet/cs/Dydo.Analyzers.dll"
+analyzers/dotnet/cs/Dydo.Analyzers.dll
+build/Dydo.Analyzers.targets"
   nuspec="$(manifest "$1" Dydo.Analyzers.nuspec)" || exit 1
   grep -q '<developmentDependency>true</developmentDependency>' <<<"$nuspec" || fail "$1 is not a development dependency"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi

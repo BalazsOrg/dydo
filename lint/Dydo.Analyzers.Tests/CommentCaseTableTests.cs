@@ -1,0 +1,46 @@
+using System.Text.Json;
+
+namespace Dydo.Analyzers.Tests;
+
+public sealed class CommentCaseTableTests
+{
+    private static readonly string[] Keys = ["from", "comment", "expect", "only", "regraded"];
+
+    private static readonly string[] Expectations =
+        ["pass", "form", "surface", "summary-lines", "tag-lines", "tag", "path", "file-line", "hash", "time-word"];
+
+    public static TheoryData<string, string, string> Cases()
+    {
+        using var table = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "comment-cases.json")));
+        var cases = new TheoryData<string, string, string>();
+        foreach (var row in table.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            Assert.All(row.EnumerateObject(), property => Assert.Contains(property.Name, Keys));
+            var expect = row.GetProperty("expect").GetString()!;
+            Assert.Contains(expect, Expectations);
+            if (!row.TryGetProperty("only", out var only) || only.GetString() == "cs")
+            {
+                cases.Add(row.GetProperty("from").GetString()!, row.GetProperty("comment").GetString()!, expect);
+            }
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DR 074 §3, §5 and §7 - each case on the shared table passes or fails for its stated reason")]
+    [MemberData(nameof(Cases))]
+    public async Task Each_case_meets_its_expectation(string from, string comment, string expect)
+    {
+        Assert.NotEmpty(from);
+        var source = $"namespace Cases;\n{comment}\npublic class Example\n{{\n}}\n";
+        if (expect == "pass")
+        {
+            await Analysis.AssertPasses(source);
+        }
+        else
+        {
+            await Analysis.AssertFails(source, expect, line: 2);
+        }
+    }
+}

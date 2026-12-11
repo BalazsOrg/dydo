@@ -17,4 +17,11 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)lint/Dydo.Analyzers/Dydo.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Dydo.Analyzers'">
+    <CustomAfterMicrosoftCommonTargets>$(MSBuildThisFileDirectory)lint/Dydo.Analyzers/build/Dydo.Analyzers.targets</CustomAfterMicrosoftCommonTargets>
+  </PropertyGroup>
+  <!-- TODO(remove-when: DYD-2086 purges dydo's comments) -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);DYDA001</NoWarn>
+  </PropertyGroup>
 </Project>

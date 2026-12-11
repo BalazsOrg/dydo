@@ -11,5 +11,24 @@ Turn it on in a project file:
 
 Adopting it includes making the project pass it, in the same change.
 
+## Rules
+
+- **DYDA001: a comment is one of dydo DR 074's allowed forms.** Every comment in the code is
+  `TODO(remove-when: <condition>)` on one line, `QUIRK(<upstream>): <reason>` on one line, a tool
+  directive, or a doc comment on the published surface. Anything else fails the build.
+  - **Tool directives:** the comment on a `#pragma warning disable` or `#pragma warning restore`
+    line, and a `// ReSharper disable …` or `// ReSharper restore …` comment.
+  - **Published surface:** an externally visible member of a project whose `IsPackable` is `true` or
+    whose `PackageId` is set in the project. The doc comment holds at most 2 summary lines, plus one
+    line per `<param>`, `<returns>` and `<exception>`; inline tags inside them are fine, and no other
+    tag is allowed.
+  - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
+    currently and "in a real implementation" fail inside every form. URLs and `mailto:` addresses
+    are not paths.
+  - Generated code is not checked.
+
+The package's `build/Dydo.Analyzers.targets` reads `IsPackable` and `PackageId` as the project sets
+them, before the .NET SDK fills in its defaults, and hands them to the analyzer.
+
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/dotnet.md`.
