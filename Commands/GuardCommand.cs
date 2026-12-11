@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using DynaDocs.Models;
 using DynaDocs.Serialization;
 using DynaDocs.Services;
+using DynaDocs.Services.Hooks;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -54,8 +55,10 @@ public static partial class GuardCommand
         }
     }
 
-    public static Command Create()
+    /// <param name="compiledHooks">The hooks compiled into dydo; <see cref="HookRegistry.Shipped"/> by default.</param>
+    public static Command Create(IReadOnlyList<IHook>? compiledHooks = null)
     {
+        var hooks = compiledHooks ?? HookRegistry.Shipped;
         var actionOption = new Option<string?>("--action")
         {
             Description = "Action being attempted (edit, write, delete, read)"
@@ -99,8 +102,8 @@ public static partial class GuardCommand
             // The post-write lane is chosen by the hook's own argv, before the payload is read, so
             // no payload can carry it into a refusal.
             return parseResult.GetValue(postWriteOption)
-                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait))
-                : Execute(cliAction, cliPath, cliCommand, host);
+                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait), hooks)
+                : Execute(cliAction, cliPath, cliCommand, host, hooks);
         });
 
         return command;
@@ -235,31 +238,6 @@ public static partial class GuardCommand
         toolCwd == null || sessionCwd == null || Path.IsPathRooted(toolCwd)
             ? toolCwd
             : Path.GetFullPath(Path.Combine(sessionCwd, toolCwd));
-
-    private static int Execute(string? cliAction, string? cliPath, string? cliCommand, string? host)
-    {
-        // Everything the call writes to stderr is held, so a PreToolUse refusal can carry the
-        // whole text as its deny reason, then replayed to stderr unchanged.
-        var stderr = Console.Error;
-        var transcript = new StringWriter();
-        Console.SetError(transcript);
-        GuardContext ctx;
-        int exitCode;
-        try
-        {
-            ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            // A PostToolUse payload reaching a hook without --post-write still never blocks.
-            var parsed = ctx;
-            exitCode = IsPostToolUseHook(ctx) ? AfterWrite(() => parsed) : Evaluate(ctx);
-        }
-        finally
-        {
-            Console.SetError(stderr);
-            stderr.Write(transcript.ToString());
-        }
-
-        return Conclude(ctx, exitCode, transcript.ToString());
-    }
 
     private static int Evaluate(GuardContext ctx)
     {

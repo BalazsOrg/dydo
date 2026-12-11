@@ -11,7 +11,7 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// comparing them is the daemon's parity proof. Each test call is sent once: it is resent only when
 /// it never reached a daemon, and a daemon that says it retires is replaced before the next call.
 /// <para>
-/// Three kinds of call stay in this process, because what they inject cannot cross into another one:
+/// Four kinds of call stay in this process, because what they inject cannot cross into another one:
 /// </para>
 /// <list type="bullet">
 /// <item><c>GuardSecurityTests.PythonFallbackTimeout_HookRefusesOnEveryAttempt</c> patches the guard's
@@ -21,6 +21,9 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// the real clock, are in <c>GuardDaemonLiftTests</c>.</item>
 /// <item><c>GuardHookLiftTests.Lift_ExpiresOnItsOwn</c> backdates its lift with a fixed clock; the guard
 /// calls that judge the lift still go through the daemon.</item>
+/// <item><c>GuardHookCompiledTests</c> compile a test hook into the guard they call; a daemon runs only the
+/// hooks compiled into dydo. The process hooks of the other <c>GuardHook*</c> classes meet the same
+/// dispatcher through the daemon.</item>
 /// </list>
 /// </summary>
 public static class GuardDaemonSeam

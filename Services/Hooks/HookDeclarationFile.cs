@@ -1,0 +1,116 @@
+namespace DynaDocs.Services.Hooks;
+
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+/// <summary>
+/// A process hook's declaration, one file per hook, <c>hooks/&lt;folder&gt;/&lt;name&gt;.hook.json</c>:
+/// <code>
+/// {"run": ["sh", "check.sh"], "events": ["PreToolUse", "PostToolUse"],
+///  "host": "claude", "matcher": "Bash|Write", "timeout": 5}
+/// </code>
+/// <list type="bullet">
+/// <item><c>run</c>: the program and its arguments. A word naming a file in the hook's folder runs as that file.</item>
+/// <item><c>events</c>: <c>PreToolUse</c>, <c>PostToolUse</c> or both.</item>
+/// <item><c>host</c>, optional: <c>claude</c> or <c>codex</c>; the hook is skipped on any other call.</item>
+/// <item><c>matcher</c>, optional: a regular expression the whole tool name matches, in any case; every tool when absent.</item>
+/// <item><c>timeout</c>, optional: the budget in seconds, 2 by default.</item>
+/// </list>
+/// A file the guard cannot read as this is a broken hook, with a notice on every call until it is fixed.
+/// </summary>
+public static class HookDeclarationFile
+{
+    public const string Suffix = ".hook.json";
+
+    private static readonly string[] Keys = ["run", "events", "host", "matcher", "timeout"];
+
+    /// <summary>The hook <paramref name="path"/> declares, named <c>&lt;folder&gt;/&lt;name&gt;</c>.</summary>
+    public static IHook Read(string path)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileName(folder) + "/" + Path.GetFileName(path)[..^Suffix.Length];
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            return new ProcessHook(name, folder, Run(document.RootElement), DeclarationOf(document.RootElement));
+        }
+        catch (Exception ex) when (ex is HookFailedException or JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new UnreadableHook(name, $"{path} is not a hook declaration: {ex.Message}");
+        }
+    }
+
+    private static List<string> Run(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new HookFailedException("it is not a JSON object");
+        if (root.EnumerateObject().Select(property => property.Name).FirstOrDefault(key => !Keys.Contains(key)) is { } unknown)
+            throw new HookFailedException($"'{unknown}' is no declaration key; the keys are {string.Join(", ", Keys)}");
+        var run = Words(root, "run");
+        return run.Count > 0 && run.All(word => word.Length > 0)
+            ? run
+            : throw new HookFailedException("'run' names no program");
+    }
+
+    private static HookDeclaration DeclarationOf(JsonElement root)
+    {
+        var events = Words(root, "events").Select(EventOf).ToHashSet();
+        if (events.Count == 0)
+            throw new HookFailedException("'events' names no event; name PreToolUse, PostToolUse or both");
+        return new HookDeclaration(events, HostOf(root), MatcherOf(root), BudgetOf(root));
+    }
+
+    private static List<string> Words(JsonElement root, string key) =>
+        root.TryGetProperty(key, out var value)
+        && value.ValueKind == JsonValueKind.Array
+        && value.EnumerateArray().All(word => word.ValueKind == JsonValueKind.String)
+            ? [.. value.EnumerateArray().Select(word => word.GetString()!)]
+            : throw new HookFailedException($"'{key}' must be an array of strings");
+
+    private static HookEvent EventOf(string name) => name switch
+    {
+        nameof(HookEvent.PreToolUse) => HookEvent.PreToolUse,
+        nameof(HookEvent.PostToolUse) => HookEvent.PostToolUse,
+        _ => throw new HookFailedException($"'{name}' is no event; the events are PreToolUse and PostToolUse"),
+    };
+
+    private static HookHost? HostOf(JsonElement root) => Optional(root, "host", JsonValueKind.String)?.GetString() switch
+    {
+        null => null,
+        "claude" => HookHost.Claude,
+        "codex" => HookHost.Codex,
+        var host => throw new HookFailedException($"'{host}' is no host; the hosts are claude and codex"),
+    };
+
+    private static Regex? MatcherOf(JsonElement root)
+    {
+        if (Optional(root, "matcher", JsonValueKind.String)?.GetString() is not { } pattern)
+            return null;
+        try
+        {
+            return HookDeclaration.ToolMatcher(pattern);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HookFailedException($"'matcher' is no regular expression: {ex.Message}");
+        }
+    }
+
+    private static TimeSpan BudgetOf(JsonElement root)
+    {
+        if (Optional(root, "timeout", JsonValueKind.Number) is not { } timeout)
+            return HookDeclaration.DefaultBudget;
+        return timeout.TryGetDouble(out var seconds) && seconds > 0 && seconds <= TimeSpan.MaxValue.TotalSeconds / 2
+            ? TimeSpan.FromSeconds(seconds)
+            : throw new HookFailedException("'timeout' must be a positive number of seconds");
+    }
+
+    private static JsonElement? Optional(JsonElement root, string key, JsonValueKind kind)
+    {
+        if (!root.TryGetProperty(key, out var value))
+            return null;
+        return value.ValueKind == kind
+            ? value
+            : throw new HookFailedException($"'{key}' must be a {kind.ToString().ToLowerInvariant()}");
+    }
+}

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using DynaDocs.Models;
 using DynaDocs.Services;
+using DynaDocs.Services.Hooks;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -85,21 +86,25 @@ public static partial class GuardCommand
     private static Task? _abandonedCheck;
 
     /// <summary>
-    /// Whether a skill-comment check this process abandoned at its deadline is still running. A fresh
-    /// process ends it by exiting; the guard daemon retires instead of serving another call beside it.
+    /// Whether a skill-comment check this process abandoned at its deadline, or a hook it stopped, still
+    /// runs. A fresh process ends it by exiting; the guard daemon retires instead of serving another call
+    /// beside it.
     /// </summary>
-    public static bool LeftWorkRunning => Volatile.Read(ref _abandonedCheck) is { IsCompleted: false };
+    public static bool LeftWorkRunning =>
+        Volatile.Read(ref _abandonedCheck) is { IsCompleted: false } || ProcessHook.LeftWorkRunning;
 
-    private static int AfterWrite(Func<GuardContext> parse)
+    private static int AfterWrite(Func<GuardContext> parse, IReadOnlyList<IHook> hooks)
     {
         // Every file operation runs on the worker, under the deadline: reading the payload, finding
         // comments, claiming their markers. The worker hands over each comment the moment it claims
         // its marker, and this thread only prints what it was handed, so a check abandoned at the
-        // deadline still shows every comment whose marker it spent.
+        // deadline still shows every comment whose marker it spent. The hooks run after it, each under
+        // its own budget, on the payload once it has been read.
         var shown = new ConcurrentQueue<SkillComment>();
+        var parsing = Task.Run(parse);
         try
         {
-            var check = Task.Run(() => ShowSkillComments(parse(), shown));
+            var check = Task.Run(() => ShowSkillComments(parsing.GetAwaiter().GetResult(), shown));
             if (!check.Wait(PostWriteDeadline))
             {
                 Volatile.Write(ref _abandonedCheck, check);
@@ -112,11 +117,16 @@ public static partial class GuardCommand
         }
 
         var comments = shown.ToArray();
-        var notices = new[] { Notice(CreditNotice, comments.Where(c => c.IsCredit)), Notice(CommentNotice, comments.Where(c => !c.IsCredit)) }
+        var notices = new[]
+            {
+                Notice(CreditNotice, comments.Where(c => c.IsCredit)),
+                Notice(CommentNotice, comments.Where(c => !c.IsCredit)),
+                parsing.IsCompletedSuccessfully ? PostToolUseHookNotice(parsing.Result, hooks) : null,
+            }
             .OfType<string>()
             .ToList();
         if (notices.Count > 0)
-            AddPostToolUseContext(string.Join("\n\n", notices));
+            AddHookContext("PostToolUse", string.Join("\n\n", notices));
         return ExitCodes.Success;
     }
 
@@ -230,17 +240,17 @@ public static partial class GuardCommand
     }
 
     /// <summary>
-    /// Writes one PostToolUse object carrying <paramref name="context"/> to stdout, ASCII-escaped as the
-    /// deny decision is, so a shell that re-encodes stdout cannot break it.
+    /// Writes one <paramref name="hookEventName"/> object carrying <paramref name="context"/> to stdout,
+    /// ASCII-escaped as the deny decision is, so a shell that re-encodes stdout cannot break it.
     /// </summary>
-    private static void AddPostToolUseContext(string context)
+    private static void AddHookContext(string hookEventName, string context)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
         {
             json.WriteStartObject();
             json.WriteStartObject("hookSpecificOutput");
-            json.WriteString("hookEventName", "PostToolUse");
+            json.WriteString("hookEventName", hookEventName);
             json.WriteString("additionalContext", context);
             json.WriteEndObject();
             json.WriteEndObject();
