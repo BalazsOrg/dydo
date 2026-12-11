@@ -1,5 +1,7 @@
 namespace DynaDocs.Services;
 
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -994,8 +996,16 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
     // These shapes are read on the raw text; RunsPasswordStore then asks that a pass or gopass
     // runs at command position, so a heredoc body, a quoted grep pattern or a PR body saying
     // "pass" is no password-store access (DYD-406).
-    [GeneratedRegex(@"(?:^|(?<cell>(?<!\|)\|(?!\|))|\|\||[;&\r\n({`])[ \t]*(?:[^\s;&|'""`(){]*/)?(?:go)?pass(?:\s+(?:show|insert|add|edit|generate|rm|remove|delete|mv|rename|cp|copy|git|init|ls|list|find|search|grep|otp)(?=[ \t]|$|[\r\n;&|<>'""`)])|\s+-\S|\s+(?:(?<q>['""])[^'""\r\n]+\k<q>|\$\([^()\r\n]*\)|(?![0-9]+(?:[\s;&|'""`()<>]|$))[^\s;&|'""`()<>]+)(?=[ \t]*(?:[0-9]?[<>]|$|[\r\n;&|'""`)])|[ \t]+#)(?(cell)(?![ \t]*\|(?!\|))))", RegexOptions.IgnoreCase, DangerousPatternTimeoutMs)]
-    private static partial Regex OndrejPassRegex();
+    private const string OndrejPassPattern = @"(?:^|(?<cell>(?<!\|)\|(?!\|))|\|\||[;&\r\n({`])[ \t]*(?:[^\s;&|'""`(){]*/)?(?:go)?pass(?:\s+(?:show|insert|add|edit|generate|rm|remove|delete|mv|rename|cp|copy|git|init|ls|list|find|search|grep|otp)(?=[ \t]|$|[\r\n;&|<>'""`)])|\s+-\S|\s+(?:(?<q>['""])[^'""\r\n]+\k<q>|\$\([^()\r\n]*\)|(?![0-9]+(?:[\s;&|'""`()<>]|$))[^\s;&|'""`()<>]+)(?=[ \t]*(?:[0-9]?[<>]|$|[\r\n;&|'""`)])|[ \t]+#)(?(cell)(?![ \t]*\|(?!\|))))";
+
+    // The source generator cannot specialise this pattern (a case-insensitive backreference), so it is a
+    // runtime Regex, and IgnoreCase folds in the culture current when one is built. One is kept per
+    // culture, so a warm process matches each caller as a fresh process in the caller's culture does.
+    private static readonly ConcurrentDictionary<string, Regex> OndrejPassRegexes = new();
+
+    private static Regex OndrejPassRegex() =>
+        OndrejPassRegexes.GetOrAdd(CultureInfo.CurrentCulture.Name, _ =>
+            new Regex(OndrejPassPattern, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs)));
 
     // A command line that cannot be read for certain keeps the raw shape's verdict, failing closed.
     private static bool RunsPasswordStore(string command)

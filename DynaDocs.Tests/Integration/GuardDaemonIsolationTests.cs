@@ -48,6 +48,7 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
         Assert.True(reply is { Status: GuardReplyStatus.Answered, ExitCode: 0 }, $"{reply.Status}, exit {reply.ExitCode}: {reply.Stderr}");
         Assert.Contains("ran past its deadline", reply.Stderr);
         Assert.Contains("skills/grill/SKILL.md:2:", reply.Stdout);
+        Assert.True(reply.Retiring, "the reply did not say the daemon retires");
         Assert.True(daemon.WaitForExit(ExitBound), $"the daemon kept serving beside the abandoned check:\n{daemon.Log}");
     }
 
@@ -73,9 +74,13 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
         Assert.True(await Task.WhenAny(server, Task.Delay(ExitBound)) == server, "the daemon kept serving after a call it could not restore from");
     }
 
-    [Fact]
-    [Trait("Job", "trap: DYD-2395 blocker 3, path patterns fold case in the culture they were compiled in and were kept for the process; each caller of a warm daemon matches as a fresh process in its own culture does (Turkish folds I to dotless i)")]
-    public async Task EachCall_MatchesPathsInItsOwnCulture()
+    // Each row's answers are a fresh dydo's under LANG=en_US.UTF-8 and LANG=tr_TR.UTF-8 (DYD-2402, DYD-2406):
+    // en-US refuses both, tr-TR lets both through, since Turkish folds I to dotless ı.
+    [Theory]
+    [Trait("Job", "trap: DYD-2395 blocker 3 and DYD-2404 blocker 2, regexes that fold case in the culture they were built in were kept for the process (path patterns, and the password-store rule the source generator cannot specialise); each caller of a warm daemon matches as a fresh process in its own culture does")]
+    [InlineData("--action", "read", "--path", "notes/ITEM.txt")]
+    [InlineData("--command", "pass INSERT foo")]
+    public async Task EachCall_MatchesInItsOwnCulture(params string[] argv)
     {
         var daemon = Serve(NewEndpointDirectory());
         await NewProjectAsync("project", "## Off-Limits\n```\nnotes/item.txt\n```\n");
@@ -84,11 +89,25 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
         {
             foreach (var (culture, exitCode) in new[] { ("en-US", 2), ("tr-TR", 0) })
             {
-                var call = GuardCall.FromThisProcess(["--action", "read", "--path", "notes/ITEM.txt"], "");
-                var reply = await daemon.SendAsync(call with { Culture = culture, UiCulture = culture });
-                Assert.True(reply.ExitCode == exitCode, $"{culture}, turn {turn}: exit {reply.ExitCode}, a fresh process exits {exitCode}: {reply.Stderr}");
+                var reply = await daemon.SendAsync(GuardCall.FromThisProcess(argv, "") with { Culture = culture, UiCulture = culture });
+                Assert.True(reply.Status == GuardReplyStatus.Answered && reply.ExitCode == exitCode,
+                    $"{culture}, turn {turn}: {reply.Status}, exit {reply.ExitCode}; a fresh process answers with exit {exitCode}: {reply.Stderr}");
             }
         }
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2404 blocker 4, a connection stalled mid-frame held the daemon past its idle deadline, until the 30-second read deadline")]
+    public async Task AConnectionStalledMidCall_DoesNotPutOffTheIdleExit()
+    {
+        var daemon = Serve(NewEndpointDirectory(), "--idle-seconds", "3");
+        var since = Stopwatch.StartNew();
+        await using var stalled = await daemon.Endpoint.ConnectAsync(TimeSpan.FromSeconds(10));
+
+        await stalled.WriteAsync(new byte[] { 0x10, 0x00 });
+        await stalled.FlushAsync();
+
+        Assert.True(daemon.WaitForExit(TimeSpan.FromSeconds(15)), $"still serving {since.Elapsed.TotalSeconds:0} s into a stalled call:\n{daemon.Log}");
     }
 
     [Fact]

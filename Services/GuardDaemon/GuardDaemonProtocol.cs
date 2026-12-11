@@ -10,9 +10,10 @@ using System.Text;
 /// <code>
 /// call  = u32 protocol, str dydoVersion, str cwd, str culture, str uiCulture,
 ///         u32 argc, str × argc, u32 envc, (str name, str value) × envc, str stdin
-/// reply = u32 protocol, u8 status, i32 exitCode, str stdout, str stderr
+/// reply = u32 protocol, u8 status, u8 retiring, i32 exitCode, str stdout, str stderr
 /// </code>
 /// A reply always starts with the protocol and status, so a client of any version can read a refusal.
+/// A retiring of 1 says the daemon exits after this reply, so the next call needs a new daemon.
 /// </summary>
 public static class GuardDaemonProtocol
 {
@@ -79,6 +80,7 @@ public static class GuardDaemonProtocol
         var body = new FrameWriter();
         body.UInt(Version);
         body.Byte((byte)reply.Status);
+        body.Byte(reply.Retiring ? (byte)1 : (byte)0);
         body.UInt(unchecked((uint)reply.ExitCode));
         body.Str(reply.Stdout);
         body.Str(reply.Stderr);
@@ -94,13 +96,14 @@ public static class GuardDaemonProtocol
         var status = (GuardReplyStatus)body.Byte();
         if (protocol != Version)
             return status == GuardReplyStatus.VersionMismatch
-                ? new GuardReply(status, 0, "", $"The guard daemon speaks protocol {protocol}.")
+                ? new GuardReply(status, 0, "", $"The guard daemon speaks protocol {protocol}.", Retiring: true)
                 : throw new InvalidDataException($"The guard daemon speaks protocol {protocol}, not {Version}.");
+        var retiring = body.Byte() != 0;
         var exitCode = unchecked((int)body.UInt());
         var stdout = body.Str();
         var stderr = body.Str();
         body.End();
-        return new GuardReply(status, exitCode, stdout, stderr);
+        return new GuardReply(status, exitCode, stdout, stderr, retiring);
     }
 
     private static async Task<byte[]?> ReadFrameAsync(Stream stream, CancellationToken cancel)

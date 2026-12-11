@@ -81,7 +81,9 @@ public static class GuardDaemonServer
 
             await using (connection)
             {
-                switch (await ServeAsync(connection, handler, log))
+                // The idle deadline also bounds reading the call: a connection that stalls mid-frame
+                // brings no call. Once a call is read, it runs to its reply whatever the deadline.
+                switch (await ServeAsync(connection, handler, log, idle.Token))
                 {
                     case Served.Call:
                         idleUntil = Environment.TickCount64 + (long)idleTimeout.TotalMilliseconds;
@@ -100,12 +102,13 @@ public static class GuardDaemonServer
         LastCall,
     }
 
-    private static async Task<Served> ServeAsync(Stream connection, GuardCallHandler handler, TextWriter log)
+    private static async Task<Served> ServeAsync(Stream connection, GuardCallHandler handler, TextWriter log, CancellationToken idle)
     {
         GuardCall? call;
         try
         {
-            using var deadline = new CancellationTokenSource(CallDeadline);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(idle);
+            deadline.CancelAfter(CallDeadline);
             call = await GuardDaemonProtocol.ReadCallAsync(connection, deadline.Token);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or OperationCanceledException)
@@ -121,7 +124,7 @@ public static class GuardDaemonServer
         {
             log.WriteLine($"dydo guard daemon: a {call.DydoVersion} client called; exiting for its own daemon.");
             await TryReplyAsync(connection, new GuardReply(GuardReplyStatus.VersionMismatch, 0, "",
-                $"dydo guard daemon {DydoVersion.Current} serves only dydo {DydoVersion.Current}, not {call.DydoVersion}; it has exited."));
+                $"dydo guard daemon {DydoVersion.Current} serves only dydo {DydoVersion.Current}, not {call.DydoVersion}; it has exited.", Retiring: true));
             return Served.LastCall;
         }
 
@@ -138,7 +141,7 @@ public static class GuardDaemonServer
             outcome = new(GuardReply.Unserved($"dydo guard daemon could not run the call: {ex.GetType().Name}: {ex.Message}"), Retire: true);
         }
 
-        await TryReplyAsync(connection, outcome.Reply);
+        await TryReplyAsync(connection, outcome.Reply with { Retiring = outcome.Retire });
         if (!outcome.Retire)
             return Served.Call;
         log.WriteLine("dydo guard daemon: the last call left the process unfit for another; exiting.");

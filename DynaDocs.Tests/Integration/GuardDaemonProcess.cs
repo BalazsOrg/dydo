@@ -16,7 +16,7 @@ public sealed class GuardDaemonProcess : IDisposable
     private readonly StringBuilder _log = new();
     private readonly TaskCompletionSource<bool> _serving = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private GuardDaemonProcess(string directory, params string[] options)
+    private GuardDaemonProcess(string directory, string[] options)
     {
         Directory = directory;
         Endpoint = new GuardDaemonEndpoint(directory);
@@ -82,6 +82,12 @@ public sealed class GuardDaemonProcess : IDisposable
     public async Task<GuardReply> SendAsync(GuardCall call)
     {
         await using var connection = await Endpoint.ConnectAsync(TimeSpan.FromSeconds(10));
+        return await ExchangeAsync(connection, call);
+    }
+
+    /// <summary>Sends <paramref name="call"/> on an open connection and reads the reply.</summary>
+    public static async Task<GuardReply> ExchangeAsync(Stream connection, GuardCall call)
+    {
         await GuardDaemonProtocol.WriteCallAsync(connection, call);
         return await GuardDaemonProtocol.ReadReplyAsync(connection);
     }

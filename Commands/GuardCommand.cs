@@ -1188,8 +1188,11 @@ public static partial class GuardCommand
         catch (InvalidOperationException)
         {
             // Stdin is redirected - read with a timeout to avoid blocking forever
-            // if the pipe is open but has no data (e.g., chained commands)
-            var readTask = Task.Run(() => Console.In.ReadToEnd());
+            // if the pipe is open but has no data (e.g., chained commands). The reader is taken
+            // here, so a read that starts late still reads this call's stdin, whatever Console.In
+            // is by then (the guard daemon swaps it per call).
+            var stdin = Console.In;
+            var readTask = Task.Run(() => stdin.ReadToEnd());
             if (readTask.Wait(wait))
             {
                 json = readTask.Result;
