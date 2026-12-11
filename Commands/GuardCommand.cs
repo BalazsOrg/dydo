@@ -147,7 +147,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect);
+        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect, string? Payload);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -157,7 +157,7 @@ public static partial class GuardCommand
         var hasCliArgs = cliAction != null || cliPath != null || cliCommand != null;
         string? filePath = null, action = null, bashCommand = null;
         string? toolName = null, sessionId = null, searchPath = null;
-        string? agentId = null, agentType = null, cwd = null, hookEventName = null, toolCwd = null;
+        string? agentId = null, agentType = null, cwd = null, hookEventName = null, toolCwd = null, payload = null;
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
@@ -165,6 +165,7 @@ public static partial class GuardCommand
 
         if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
         {
+            payload = json;
             try
             {
                 var hookInput = JsonSerializer.Deserialize(json, DydoDefaultJsonContext.Default.HookInput);
@@ -208,25 +209,7 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect);
-    }
-
-    // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
-    private static string? EventNameOf(string json)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("hook_event_name", out var name)
-                && name.ValueKind == JsonValueKind.String
-                ? name.GetString()
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect, payload);
     }
 
     // A blank directory is one the host did not send.

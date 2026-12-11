@@ -64,7 +64,8 @@ public static partial class GuardCommand
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
 
-    // A call with no payload has no session to key a warn on, and no event a hook could handle.
+    // A call with no payload has no session to key a warn on, and no event a hook could handle. Compiled
+    // hooks run in this process, so each is held to its budget here; a process hook holds itself to its own.
     private static HookVerdict DispatchHooks(GuardContext ctx, HookEvent hookEvent, IReadOnlyList<IHook> compiled)
     {
         if (ctx.HasCliArgs || string.IsNullOrEmpty(ctx.SessionId))
@@ -72,7 +73,8 @@ public static partial class GuardCommand
         try
         {
             var projectRoot = ProjectRootOf();
-            IReadOnlyList<IHook> hooks = projectRoot == null ? compiled : [.. compiled, .. ProjectHooks.Find(projectRoot)];
+            IReadOnlyList<IHook> hooks =
+                [.. compiled.Select(hook => new BoundedHook(hook)), .. projectRoot == null ? [] : ProjectHooks.Find(projectRoot)];
             return hooks.Count == 0
                 ? HookVerdict.Silent
                 : HookDispatcher.Dispatch(PayloadOf(ctx, hookEvent, projectRoot), hooks,
@@ -105,8 +107,8 @@ public static partial class GuardCommand
         var paths = named.OfType<string>().Where(path => path.Length > 0)
             .Select(path => Path.GetFullPath(path, cwd)).Distinct().ToList();
         var shell = ctx.ToolName != null && ShellTools.Contains(ctx.ToolName);
-        return new HookPayload(hookEvent, HostOf(ctx), ctx.SessionId!, ctx.ToolName, ActionOf(ctx), paths,
-            shell ? ctx.BashCommand : null, cwd, projectRoot);
+        return new HookPayload(hookEvent, HostOf(ctx), ctx.SessionId!, ctx.ToolName, ActionOf(ctx.ToolName), paths,
+            shell ? ctx.BashCommand : null, cwd, projectRoot, ToolInputOf(ctx.Payload));
     }
 
     private static HookHost? HostOf(GuardContext ctx) => (ctx.Host == ClaudeHost, ctx.FromCodex) switch
@@ -116,10 +118,14 @@ public static partial class GuardCommand
         _ => null,
     };
 
-    private static string? ActionOf(GuardContext ctx) => ctx.ToolName switch
+    // The payload's action for each tool the hosts send, both hosts' names; any other tool has none.
+    private static string? ActionOf(string? tool) => tool switch
     {
-        { } tool when ShellTools.Contains(tool) => "execute",
-        { } tool when MutatingTools.Contains(tool) => "edit",
-        _ => ctx.Action is "read" or "write" or "edit" ? ctx.Action : null,
+        null => null,
+        _ when ShellTools.Contains(tool) => "execute",
+        "write" => "write",
+        "edit" or "multiedit" or "notebookedit" or "apply_patch" => "edit",
+        "read" or "glob" or "grep" => "read",
+        _ => null,
     };
 }

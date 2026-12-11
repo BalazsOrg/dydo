@@ -10,11 +10,12 @@ using System.Text.RegularExpressions;
 ///  "host": "claude", "matcher": "Bash|Write", "timeout": 5}
 /// </code>
 /// <list type="bullet">
-/// <item><c>run</c>: the program and its arguments. A word naming a file in the hook's folder runs as that file.</item>
+/// <item><c>run</c>: the program and its arguments, any of which may be empty. A word naming a file in the
+/// hook's folder runs as that file.</item>
 /// <item><c>events</c>: <c>PreToolUse</c>, <c>PostToolUse</c> or both.</item>
 /// <item><c>host</c>, optional: <c>claude</c> or <c>codex</c>; the hook is skipped on any other call.</item>
 /// <item><c>matcher</c>, optional: a regular expression the whole tool name matches, in any case; every tool when absent.</item>
-/// <item><c>timeout</c>, optional: the budget in seconds, 2 by default.</item>
+/// <item><c>timeout</c>, optional: the budget in seconds, 2 by default, at most what a wait can hold.</item>
 /// </list>
 /// A file the guard cannot read as this is a broken hook, with a notice on every call until it is fixed.
 /// </summary>
@@ -47,7 +48,7 @@ public static class HookDeclarationFile
         if (root.EnumerateObject().Select(property => property.Name).FirstOrDefault(key => !Keys.Contains(key)) is { } unknown)
             throw new HookFailedException($"'{unknown}' is no declaration key; the keys are {string.Join(", ", Keys)}");
         var run = Words(root, "run");
-        return run.Count > 0 && run.All(word => word.Length > 0)
+        return run.Count > 0 && run[0].Length > 0
             ? run
             : throw new HookFailedException("'run' names no program");
     }
@@ -100,9 +101,13 @@ public static class HookDeclarationFile
     {
         if (Optional(root, "timeout", JsonValueKind.Number) is not { } timeout)
             return HookDeclaration.DefaultBudget;
-        return timeout.TryGetDouble(out var seconds) && seconds > 0 && seconds <= TimeSpan.MaxValue.TotalSeconds / 2
+        var budget = timeout.TryGetDouble(out var seconds) && seconds > 0 && seconds <= HookDeclaration.MaxBudget.TotalSeconds
             ? TimeSpan.FromSeconds(seconds)
-            : throw new HookFailedException("'timeout' must be a positive number of seconds");
+            : TimeSpan.Zero;
+        return budget > TimeSpan.Zero
+            ? budget
+            : throw new HookFailedException(
+                $"'timeout' must be a positive number of seconds, at most {(long)HookDeclaration.MaxBudget.TotalSeconds}");
     }
 
     private static JsonElement? Optional(JsonElement root, string key, JsonValueKind kind)

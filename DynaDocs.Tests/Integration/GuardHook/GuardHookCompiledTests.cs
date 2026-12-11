@@ -61,6 +61,40 @@ public sealed class GuardHookCompiledTests : GuardHookDispatchCaseBase
         Assert.Empty(hook.Payloads);
     }
 
+    [Fact]
+    [Trait("Job", "contract: DR 075 §7 and DYD-2410 blocker 4, a compiled hook past its budget fails open with the notice, and its work, which nothing can stop, counts as left running, so the daemon retires")]
+    public async Task ACompiledHookPastItsBudget_FailsOpen_AndItsWorkCountsAsLeftRunning()
+    {
+        await InitProjectAsync("none");
+        using var release = new ManualResetEventSlim();
+        using var lastResort = new Timer(_ => release.Set(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
+        var hook = new TestHook("stalls", release);
+
+        var result = await GuardWithAsync(hook, Hook("Bash", new { command = "echo hi" }), "--host", Claude);
+        var leftRunning = GuardCommand.LeftWorkRunning;
+        release.Set();
+
+        Assert.Equal("NOTICE: hook test/compiled is broken, so the guard skipped it: it ran past its 0.2 s budget, so the guard stopped waiting for it",
+            Context(result, Pre));
+        Assert.True(leftRunning, "the stalled hook's work did not count as left running");
+        Assert.True(SpinWait.SpinUntil(() => !GuardCommand.LeftWorkRunning, TimeSpan.FromSeconds(10)), "the released hook's work still counts as running");
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-2410 blocker 1, compiled hooks still run when hooks/ cannot be listed, which is a broken hook of its own")]
+    public async Task CompiledHooks_RunWhenHooksCannotBeListed()
+    {
+        await InitProjectAsync("none");
+        var hooks = Directory.CreateDirectory(Path.Combine(TestDir, "hooks")).FullName;
+
+        await WithFolderUnlistable(hooks, async () =>
+        {
+            var context = Context(await GuardWithAsync(new TestHook("notice"), Hook("Bash", new { command = "echo hi" }), "--host", Claude), Pre);
+
+            Assert.StartsWith($"NOTICE: compiled in\nNOTICE: hook */* is broken, so the guard skipped it: {hooks} cannot be listed: ", context);
+        });
+    }
+
     private static async Task<CommandResult> GuardWithAsync(IHook hook, string payload, params string[] args)
     {
         var (exitCode, stdout, stderr) = await ConsoleCapture.AllAsyncWithStdin(
@@ -68,17 +102,20 @@ public sealed class GuardHookCompiledTests : GuardHookDispatchCaseBase
         return new CommandResult(exitCode, stdout, stderr);
     }
 
-    private sealed class TestHook(string answer) : IHook
+    // A hook that stalls until released, with a 0.2 s budget.
+    private sealed class TestHook(string answer, ManualResetEventSlim? stall = null) : IHook
     {
         public string Name => "test/compiled";
 
-        public HookDeclaration Declaration { get; } = HookDeclaration.Everything;
+        public HookDeclaration Declaration { get; } =
+            stall == null ? HookDeclaration.Everything : HookDeclaration.Everything with { Budget = TimeSpan.FromSeconds(0.2) };
 
         public List<HookPayload> Payloads { get; } = [];
 
         public HookAnswer? Answer(HookPayload payload)
         {
             Payloads.Add(payload);
+            stall?.Wait();
             return answer switch
             {
                 "notice" => new HookAnswer(HookSeverity.Notice, "compiled in"),

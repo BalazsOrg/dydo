@@ -63,6 +63,47 @@ public sealed class GuardHookWarnTests : GuardHookDispatchCaseBase
         Assert.Equal(Warning + "\n" + WarnRetryHint, retry.AssertPreToolUseDenied());
     }
 
+    public static TheoryData<string, string, string, string> ChangedCalls() => new()
+    {
+        { "an edit's text", Claude,
+            Hook("Edit", new { file_path = "notes/a.md", old_string = "a", new_string = "b" }),
+            Hook("Edit", new { file_path = "notes/a.md", old_string = "a", new_string = "c" }) },
+        { "a patch's body", Codex,
+            ApplyPatch(null, null, "*** Update File: notes/a.md", "@@", "-a", "+b"),
+            ApplyPatch(null, null, "*** Update File: notes/a.md", "@@", "-a", "+c") },
+        { "a search's pattern", Claude,
+            Hook("Grep", new { pattern = "alpha", path = "notes" }),
+            Hook("Grep", new { pattern = "beta", path = "notes" }) },
+    };
+
+    [SkippableTheory]
+    [Trait("Job", "trap: DYD-2410 blocker 2, a warn's retry is the identical call, tool input included: a changed edit, patch or search is a first attempt")]
+    [MemberData(nameof(ChangedCalls))]
+    public async Task AChangedEditPatchOrSearch_IsAFirstAttempt(string changed, string host, string first, string then)
+    {
+        await InitProjectAsync("none");
+        DeclareHook("careful", Answering("warn", "think twice"));
+        (await SendAsync(first, host)).AssertPreToolUseDenied();
+
+        var retry = await SendAsync(then, host);
+
+        Assert.True(!retry.IsPreToolUseAllowed, $"{changed}: the changed call passed as the first one's retry");
+        Assert.EndsWith(Warning + "\n" + WarnRetryHint, retry.AssertPreToolUseDenied());
+    }
+
+    [SkippableFact]
+    [Trait("Job", "contract: DR 075 §5 the identical retry passes; one that only rewords the free-text description a host has the model write is still identical")]
+    public async Task ARetryThatOnlyRewordsItsDescription_Passes()
+    {
+        await InitProjectAsync("none");
+        DeclareHook("careful", Answering("warn", "think twice"));
+        (await SendAsync(Hook("Bash", new { command = "ls notes", description = "List the notes" }), Claude)).AssertPreToolUseDenied();
+
+        var retry = await SendAsync(Hook("Bash", new { command = "ls notes", description = "Look at the notes again" }), Claude);
+
+        retry.AssertPreToolUseAllowed();
+    }
+
     [SkippableFact]
     [Trait("Job", "contract: DR 075 §5 the strongest severity wins: a warn behind a block neither arms nor spends, so once the block is gone the warn refuses its first attempt and passes its retry")]
     public async Task AWarnBehindABlock_NeitherArmsNorSpends()

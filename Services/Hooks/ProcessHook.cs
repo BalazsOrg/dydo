@@ -7,10 +7,10 @@ using System.Text;
 
 /// <summary>
 /// A hook in any language (DR 075 §8): a program run with the call's normalized JSON on stdin, in the
-/// call's working directory and environment, under its budget. It answers on stdout
-/// (<see cref="HookAnswer.Parse"/>) and exits 0. A start that fails, a nonzero exit, output that is no
-/// answer, or a run past the budget makes it broken; past the budget it is killed with every process it
-/// started before the call returns.
+/// directory the call runs in (<see cref="HookPayload.Cwd"/>) and the call's environment, under its
+/// budget. It answers on stdout (<see cref="HookAnswer.Parse"/>) and exits 0. A start that fails, a nonzero
+/// exit, output that is no answer, or a run past the budget makes it broken; past the budget it is killed
+/// with every process it started before the call returns.
 /// </summary>
 public sealed class ProcessHook(string name, string folder, IReadOnlyList<string> run, HookDeclaration declaration) : IHook
 {
@@ -19,21 +19,13 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
     private static readonly TimeSpan KillGrace = TimeSpan.FromSeconds(2);
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
-    private static Task? _abandoned;
-
     public string Name => name;
 
     public HookDeclaration Declaration => declaration;
 
-    /// <summary>
-    /// Whether a hook this process stopped left work behind it: a pipe a process outside its tree still
-    /// holds open. The guard daemon retires rather than serve the next call beside it.
-    /// </summary>
-    public static bool LeftWorkRunning => Volatile.Read(ref _abandoned) is { IsCompleted: false };
-
     public HookAnswer? Answer(HookPayload payload)
     {
-        using var process = Start();
+        using var process = Start(payload.Cwd);
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         var feeding = Feed(process.StandardInput, payload.Json);
@@ -50,20 +42,18 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
         }
 
         if (!inBudget)
-        {
-            var seconds = declaration.Budget.TotalSeconds.ToString(CultureInfo.InvariantCulture);
-            throw new HookFailedException($"it ran past its {seconds} s budget, so it was stopped");
-        }
+            throw new HookFailedException($"it ran past its {declaration.BudgetSeconds} s budget, so it was stopped");
 
         if (process.ExitCode != 0)
             throw new HookFailedException($"it exited {process.ExitCode.ToString(CultureInfo.InvariantCulture)}{Tail(stderr.Result)}");
         return HookAnswer.Parse(stdout.Result);
     }
 
-    private Process Start()
+    private Process Start(string cwd)
     {
         var start = new ProcessStartInfo(Resolve(run[0]))
         {
+            WorkingDirectory = cwd,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -106,32 +96,28 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
         }
     });
 
+    // Whatever the kill meets, the reads, the input and the exit are waited for, and what outlives the
+    // grace is left running.
     private static void Stop(Process process, Task work)
     {
         try
         {
             process.Kill(entireProcessTree: true);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
         {
-            // It exited between the wait and the kill.
+            // It exited between the wait and the kill, or part of its tree could not be killed.
         }
 
         try
         {
             if (!work.Wait(KillGrace))
-                Abandon(work);
+                AbandonedHookWork.Add(work);
         }
         catch (AggregateException)
         {
             // Killed: its pipes closed under the reads.
         }
-    }
-
-    private static void Abandon(Task work)
-    {
-        var earlier = Volatile.Read(ref _abandoned);
-        Volatile.Write(ref _abandoned, earlier is { IsCompleted: false } ? Task.WhenAll(earlier, work) : work);
     }
 
     private static string Tail(string stderr)

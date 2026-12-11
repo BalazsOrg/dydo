@@ -86,12 +86,12 @@ public static partial class GuardCommand
     private static Task? _abandonedCheck;
 
     /// <summary>
-    /// Whether a skill-comment check this process abandoned at its deadline, or a hook it stopped, still
-    /// runs. A fresh process ends it by exiting; the guard daemon retires instead of serving another call
-    /// beside it.
+    /// Whether a skill-comment check this process abandoned at its deadline, or hook work it stopped
+    /// waiting for, still runs. A fresh process ends it by exiting; the guard daemon retires instead of
+    /// serving another call beside it.
     /// </summary>
     public static bool LeftWorkRunning =>
-        Volatile.Read(ref _abandonedCheck) is { IsCompleted: false } || ProcessHook.LeftWorkRunning;
+        Volatile.Read(ref _abandonedCheck) is { IsCompleted: false } || AbandonedHookWork.Running;
 
     private static int AfterWrite(Func<GuardContext> parse, IReadOnlyList<IHook> hooks)
     {

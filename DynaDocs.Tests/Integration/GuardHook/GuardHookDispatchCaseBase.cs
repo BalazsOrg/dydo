@@ -68,12 +68,41 @@ public abstract class GuardHookDispatchCaseBase : GuardHookCaseBase
             return null;
         using var json = JsonDocument.Parse(result.Stdout.Trim());
         var output = json.RootElement.GetProperty("hookSpecificOutput");
-        Assert.Equal(["hookEventName", "additionalContext"], output.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["additionalContext", "hookEventName"], output.EnumerateObject().Select(property => property.Name).Order());
         Assert.Equal(hookEvent, output.GetProperty("hookEventName").GetString());
         return output.GetProperty("additionalContext").GetString();
     }
 
-    /// <summary>The text a host shows the agent for <paramref name="hookEvent"/>: the deny reason of a refusal, else the context.</summary>
-    protected static string? Shown(CommandResult result, string hookEvent) =>
-        result.Stdout.Contains("\"permissionDecision\"") ? result.AssertPreToolUseDenied() : Context(result, hookEvent);
+    /// <summary>
+    /// Takes every permission off <paramref name="folder"/> for <paramref name="act"/>, then gives the owner's
+    /// back. A user who lists the folder anyway, such as root, skips the case.
+    /// </summary>
+    protected static async Task WithFolderUnlistable(string folder, Func<Task> act)
+    {
+        if (OperatingSystem.IsWindows())
+            throw new SkipException("the folder is closed by its POSIX mode");
+        File.SetUnixFileMode(folder, UnixFileMode.None);
+        try
+        {
+            Skip.If(CanList(folder), "this user lists a folder whatever its mode");
+            await act();
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    private static bool CanList(string folder)
+    {
+        try
+        {
+            Directory.GetFiles(folder);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 }

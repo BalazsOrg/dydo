@@ -5,7 +5,8 @@ using System.Security.Cryptography;
 using System.Text;
 
 /// <summary>
-/// The hooks' warn register (DR 075 §5): one marker per session, hook and normalized input, in the folder
+/// The hooks' warn register (DR 075 §5): one marker per session, hook and normalized input
+/// (<see cref="HookPayload.Identity"/>, the tool input included), in the folder
 /// that holds the guard's own warn markers, so the daemon and a plain <c>dydo guard</c> read one register.
 /// The folder is asked for only when a warn needs it.
 /// </summary>
@@ -35,7 +36,7 @@ public sealed class HookWarnRegister(Func<string> folder)
 
     private static string MarkerName(string hook, HookPayload payload)
     {
-        var key = SHA256.HashData(Encoding.UTF8.GetBytes($"{payload.Session}\n{hook}\n{payload.Json}"));
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes($"{payload.Session}\n{hook}\n{payload.Identity}"));
         return ".hook-warn-" + Convert.ToHexString(key)[..32].ToLowerInvariant();
     }
 }

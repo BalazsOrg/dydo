@@ -117,8 +117,79 @@ public sealed class GuardHookDispatchTests : GuardHookDispatchCaseBase
         await SendAsync(ApplyPatch(TestDir, null, "*** Add File: notes/a.md", "+hello"), Codex);
         var codex = JsonNode.Parse(File.ReadAllText(LeftBy("input.json")));
 
-        AssertJson(Normalized("claude", "bash", "execute", [], "ls -la"), claude);
-        AssertJson(Normalized("codex", "apply_patch", "edit", [Path.Combine(TestDir, "notes", "a.md")], null), codex);
+        AssertJson(Normalized("claude", "bash", "execute", [], "ls -la", new JsonObject { ["command"] = "ls -la" }), claude);
+        AssertJson(Normalized("codex", "apply_patch", "edit", [Path.Combine(TestDir, "notes", "a.md")], null,
+            new JsonObject { ["command"] = "*** Begin Patch\n*** Add File: notes/a.md\n+hello\n*** End Patch\n" }), codex);
+    }
+
+    public static TheoryData<string, string, string, string?> EverySupportedTool() => new()
+    {
+        { Claude, "Write", "{\"file_path\": \"notes/a.md\", \"content\": \"x\"}", "write" },
+        { Claude, "Edit", "{\"file_path\": \"notes/a.md\", \"old_string\": \"a\", \"new_string\": \"b\"}", "edit" },
+        { Claude, "MultiEdit", "{\"file_path\": \"notes/a.md\", \"edits\": [{\"old_string\": \"a\", \"new_string\": \"b\"}]}", "edit" },
+        { Claude, "NotebookEdit", "{\"notebook_path\": \"notes/a.ipynb\", \"new_source\": \"x\"}", "edit" },
+        { Codex, "apply_patch", "{\"command\": \"*** Begin Patch\\n*** Add File: notes/a.md\\n+x\\n*** End Patch\\n\"}", "edit" },
+        { Claude, "Read", "{\"file_path\": \"notes/a.md\"}", "read" },
+        { Claude, "Grep", "{\"pattern\": \"x\"}", "read" },
+        { Claude, "Glob", "{\"pattern\": \"*.md\"}", "read" },
+        { Claude, "Bash", "{\"command\": \"ls\"}", "execute" },
+        { Codex, "shell_command", "{\"command\": \"ls\"}", "execute" },
+        { Claude, "WebFetch", "{\"url\": \"https://example.com\"}", null },
+    };
+
+    [SkippableTheory]
+    [Trait("Job", "contract: DYD-2396 item 4, each tool names its action in the payload; trap: DYD-2410 blocker 5, MultiEdit's edit read as no action")]
+    [MemberData(nameof(EverySupportedTool))]
+    public async Task EachTool_NamesItsAction(string host, string tool, string input, string? action)
+    {
+        await InitProjectAsync("none");
+        DeclareHook("reader", "cat > \"$(dirname \"$0\")/input.json\"", events: Post);
+
+        await SendAsync(Hook(tool, JsonNode.Parse(input)!, codex: host == Codex, hookEvent: Post), host, Post);
+
+        Assert.Equal(action, (string?)JsonNode.Parse(File.ReadAllText(LeftBy("input.json")))!["action"]);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-2410 blocker 3, a process hook runs where the call runs, the cwd its payload names, when a Codex call's workdir is not the guard's own directory")]
+    public async Task AProcessHook_RunsWhereTheCallRuns()
+    {
+        await InitProjectAsync("none");
+        var workdir = Directory.CreateDirectory(Path.Combine(TestDir, "src", "app")).FullName;
+        DeclareHook("where", "pwd -P > \"$(dirname \"$0\")/pwd.txt\"\ncat > \"$(dirname \"$0\")/input.json\"");
+
+        await SendAsync(Hook("shell_command", new { command = "ls", workdir }, codex: true), Codex);
+
+        Assert.Equal(workdir, File.ReadAllText(LeftBy("pwd.txt")).Trim());
+        Assert.Equal(workdir, (string?)JsonNode.Parse(File.ReadAllText(LeftBy("input.json")))!["cwd"]);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-2410 blocker 1, a stack folder that cannot be listed is a broken hook of its own, and every other hook still runs")]
+    public async Task AFolderThatCannotBeListed_IsBrokenOnItsOwn_AndTheOtherHooksRun()
+    {
+        await InitProjectAsync("none");
+        DeclareHook("note", Answering("notice", "from common"));
+        DeclareHook("note", Answering("notice", "from dotnet"), folder: "dotnet");
+        var dotnet = Path.Combine(TestDir, "hooks", "dotnet");
+
+        await WithFolderUnlistable(dotnet, async () =>
+        {
+            var context = Context(await CallAsync(Claude), Pre);
+
+            Assert.StartsWith($"NOTICE: from common\nNOTICE: hook dotnet/* is broken, so the guard skipped it: {dotnet} cannot be listed: ", context);
+        });
+    }
+
+    [SkippableFact]
+    [Trait("Job", "contract: DYD-2414, an empty argument in run reaches the program as written")]
+    public async Task AnEmptyArgument_ReachesTheProgramAsWritten()
+    {
+        await InitProjectAsync("none");
+        DeclareHook("arguments", "printf '{\"severity\":\"notice\",\"message\":\"%s, [%s]\"}' \"$#\" \"$1\"");
+        WriteFile("hooks/common/arguments.hook.json", "{\"run\": [\"sh\", \"arguments.sh\", \"\"], \"events\": [\"PreToolUse\"]}");
+
+        Assert.Equal("NOTICE: 1, []", Context(await CallAsync(Claude), Pre));
     }
 
     public static TheoryData<string, string, bool> CallsTheSafetyLayersJudge() => new()
@@ -142,8 +213,9 @@ public sealed class GuardHookDispatchTests : GuardHookDispatchCaseBase
         Assert.True(meetsHooks == reason.Contains("a hook refused"), $"{call}: refused with {reason}");
     }
 
-    private JsonObject Normalized(string host, string tool, string action, string[] paths, string? command) => new()
+    private JsonObject Normalized(string host, string tool, string action, string[] paths, string? command, JsonObject toolInput) => new()
     {
+        ["toolInput"] = toolInput,
         ["version"] = 1,
         ["event"] = Pre,
         ["host"] = host,

@@ -64,6 +64,8 @@ public sealed class GuardHookBrokenTests : GuardHookDispatchCaseBase
     [InlineData("{\"run\": [], \"events\": [\"PreToolUse\"]}", "'run' names no program")]
     [InlineData("{\"run\": [\"x\"], \"events\": [\"PreToolUse\"], \"host\": \"cursor\"}", "'cursor' is no host")]
     [InlineData("{\"run\": [\"x\"], \"events\": [\"PreToolUse\"], \"timeout\": 0}", "'timeout' must be a positive number of seconds")]
+    [InlineData("{\"run\": [\"x\"], \"events\": [\"PreToolUse\"], \"timeout\": 1e10}", "'timeout' must be a positive number of seconds, at most 2147483")]
+    [InlineData("{\"run\": [\"\", \"x\"], \"events\": [\"PreToolUse\"]}", "'run' names no program")]
     [InlineData("{\"run\": [\"x\"], \"events\": [\"PreToolUse\"], \"matcher\": \"(\"}", "'matcher' is no regular expression")]
     [InlineData("run = sh", "is not a hook declaration")]
     public async Task AnUnreadableDeclaration_IsABrokenHook(string declaration, string reason)
