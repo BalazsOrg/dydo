@@ -26,7 +26,7 @@ public static class GuardClientSeam
     public static async Task<CommandResult> GuardAsync(string stdin, string[] argv)
     {
         var result = await Client().AnswerAsync(GuardCall.FromThisProcess(DydoVersion.Current, argv, stdin));
-        Assert.True(result.FellBack == null, $"The guard client fell back: {result.FellBack}");
+        Assert.True(result.Unanswered == null, $"The guard daemon did not answer: {result.Unanswered}");
         return new CommandResult(result.Answer.ExitCode, result.Answer.Stdout, result.Answer.Stderr);
     }
 

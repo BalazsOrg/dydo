@@ -13,6 +13,7 @@ internal sealed class GuardDaemonConnector(GuardDaemonEndpoint endpoint, Func<Gu
 
     private static readonly TimeSpan Attempt = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan RetirementWait = TimeSpan.FromSeconds(1);
 
     private GuardDaemonLaunch? _started;
     private int _starts;
@@ -34,6 +35,17 @@ internal sealed class GuardDaemonConnector(GuardDaemonEndpoint endpoint, Func<Gu
                 return (null, new(GuardFallbackCause.StartTimeout, TimedOut()));
             await Task.Delay(Pause);
         }
+    }
+
+    /// <summary>
+    /// Waits, a second at most, for a daemon that said it retires to let go of the endpoint, its lock last. A call sent
+    /// to its listener before then would reach a daemon on its way out, and could not be sent again.
+    /// </summary>
+    public async Task AwaitRetirementAsync()
+    {
+        var giveUp = Environment.TickCount64 + (long)RetirementWait.TotalMilliseconds;
+        while (endpoint.DaemonHoldsLock() && Environment.TickCount64 < giveUp)
+            await Task.Delay(Pause);
     }
 
     private async Task<Stream?> TryConnectAsync(long? deadline)

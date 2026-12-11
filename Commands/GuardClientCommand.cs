@@ -45,7 +45,7 @@ public static class GuardClientCommand
     {
         var endpoint = directory == null ? GuardDaemonEndpoint.ForUser() : new GuardDaemonEndpoint(directory);
         var dydo = StatechartExecutable.Current();
-        string[] daemon = [.. dydo.ArgumentList, "guard", "daemon", .. directory == null ? [] : (string[])["--dir", directory]];
+        string[] daemon = [.. dydo.ArgumentList, "guard", "daemon", .. directory == null ? [] : (string[])["--dir", endpoint.Directory]];
         var client = new GuardClient(endpoint, () => GuardDaemonLaunch.Start(dydo.FileName, daemon), InProcessAsync, GuardClientBudgets.Default);
         return GuardClientEntry.RunAsync(client, DydoVersion.Current, argv);
     }

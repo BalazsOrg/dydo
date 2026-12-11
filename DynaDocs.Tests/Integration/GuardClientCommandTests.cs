@@ -61,6 +61,20 @@ public sealed class GuardClientCommandTests : GuardDaemonTestBase
         await StopAsync(endpoint);
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-2425 blocker 2, a relative --dir reached the daemon unresolved, which resolved it in its own directory, so the client waited at one endpoint while its daemon served another")]
+    public async Task ARelativeEndpointDirectory_IsWhereTheDaemonItStartsServes()
+    {
+        var project = await NewProjectAsync("relative", SecretsOffLimits);
+        var endpoint = new GuardDaemonEndpoint(Path.Combine(project, "endpoint"));
+
+        var (exitCode, stdout, stderr) = await RunClientAsync("endpoint", project, Payload("claude", "PreToolUse", project, "notes.txt"), Argv("claude", "PreToolUse"));
+
+        Assert.True((exitCode, stdout) == (0, ""), $"exit {exitCode}, expected 0 and no output:\n{stdout}\n{stderr}");
+        Assert.True(endpoint.DaemonHoldsLock(), "no daemon serves the client's endpoint");
+        await StopAsync(endpoint);
+    }
+
     private static string[] Argv(string host, string hookEvent) =>
         [.. host == "claude" ? ["--host", "claude"] : Array.Empty<string>(), .. hookEvent == "PostToolUse" ? ["--post-write"] : Array.Empty<string>()];
 

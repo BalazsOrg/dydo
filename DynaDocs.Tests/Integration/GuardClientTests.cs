@@ -4,24 +4,16 @@ using System.Diagnostics;
 using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Services.GuardClient;
-using DynaDocs.Utils;
 
 /// <summary>
-/// The guard client's core (DR 075 §8, DYD-2424), driven in this process: a real <c>dydo guard daemon</c> on an endpoint
-/// of the case's own, started by the client itself where none serves, and a fake fallback that records each call it
-/// runs. Where a daemon must misbehave on cue, a <see cref="FakeGuardDaemon"/> stands on the real endpoint. That a warm
-/// client answers every guard call as <c>dydo guard</c> does is proven by the guard suite run through it
-/// (<see cref="GuardClientSeam"/>).
+/// The guard client's core (DR 075 §8, DYD-2424): how it reaches or starts a daemon and when it falls back. Where a
+/// daemon must misbehave on cue, a <see cref="FakeGuardDaemon"/> stands on the real endpoint. That a warm client answers
+/// every guard call as <c>dydo guard</c> does is proven by the guard suite run through it (<see cref="GuardClientSeam"/>);
+/// that it evaluates one call once is <see cref="GuardClientOnceTests"/>.
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardClientTests : GuardDaemonTestBase
+public sealed class GuardClientTests : GuardClientTestBase
 {
-    private static readonly GuardClientBudgets Patient = new(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
-    private static readonly GuardAnswer FallbackAnswer = new(0, "", "the fallback ran\n");
-    private static readonly string[] ReadNotes = ["--action", "read", "--path", "notes.txt"];
-
-    private readonly List<GuardCall> _fellBackOn = [];
-
     [Fact]
     [Trait("Job", "contract: DR 075 §8 and DYD-2424 items 2 and 3, a warm call is the running daemon's answer, as dydo guard gives it, and starts no daemon")]
     public async Task AWarmCall_IsTheRunningDaemonsAnswer_AndStartsNothing()
@@ -122,15 +114,16 @@ public sealed class GuardClientTests : GuardDaemonTestBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2424 item 3, a daemon that says it retires is replaced on the next call, even when that call reaches it on its way out")]
-    public async Task ARetiringDaemon_IsReplaced_EvenWhenTheNextCallReachesItOnItsWayOut()
+    [Trait("Job", "contract: DYD-2424 item 3, a daemon that says it retires is replaced on the next call")]
+    public async Task ARetiringDaemon_IsReplacedOnTheNextCall()
     {
         var directory = NewEndpointDirectory();
         var retiring = new GuardReply(GuardReplyStatus.Answered, 0, "", "the retiring daemon's answer\n", Retiring: true);
-        await using var old = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 1, (_, _) => Task.FromResult<GuardReply?>(retiring), TimeSpan.FromMilliseconds(500));
+        await using var old = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 1, (_, _) => Task.FromResult<GuardReply?>(retiring));
         var client = Client(directory);
 
         var last = await client.AnswerAsync(Call(ReadNotes));
+        await old.Stopped;
         var next = await client.AnswerAsync(Call(ReadNotes));
 
         AssertAnswered(last);
@@ -163,9 +156,9 @@ public sealed class GuardClientTests : GuardDaemonTestBase
 
         var result = await Client(NewEndpointDirectory()).AnswerAsync(call);
 
-        Assert.Equal(GuardFallbackCause.VersionRefused, result.FellBack?.Cause);
+        Assert.Equal(GuardFallbackCause.VersionRefused, result.Unanswered?.Cause);
         Assert.Equal(2, Launched.Count);
-        Assert.Equal([call], _fellBackOn);
+        Assert.Equal([call], FellBackOn);
     }
 
     [Fact]
@@ -180,11 +173,11 @@ public sealed class GuardClientTests : GuardDaemonTestBase
         var missing = await Client(directory, budgets, () => GuardDaemonLaunch.Start(Path.Combine(directory, "no-such-dydo"), [])).AnswerAsync(Call(ReadNotes));
 
         Assert.True(watch.Elapsed < budgets.Startup, $"falling back took {watch.Elapsed}");
-        Assert.Equal(GuardFallbackCause.Unreachable, exits.FellBack?.Cause);
-        Assert.Contains("code 2: dydo guard daemon: --idle-seconds must be a positive whole number.", exits.FellBack!.Detail);
-        Assert.Equal(GuardFallbackCause.Unreachable, missing.FellBack?.Cause);
-        Assert.StartsWith("it could not start the daemon: ", missing.FellBack!.Detail);
-        Assert.Equal(2, _fellBackOn.Count);
+        Assert.Equal(GuardFallbackCause.Unreachable, exits.Unanswered?.Cause);
+        Assert.Contains("code 2: dydo guard daemon: --idle-seconds must be a positive whole number.", exits.Unanswered!.Detail);
+        Assert.Equal(GuardFallbackCause.Unreachable, missing.Unanswered?.Cause);
+        Assert.StartsWith("it could not start the daemon: ", missing.Unanswered!.Detail);
+        Assert.Equal(2, FellBackOn.Count);
     }
 
     [Fact]
@@ -197,30 +190,9 @@ public sealed class GuardClientTests : GuardDaemonTestBase
 
         var result = await Client(NewEndpointDirectory(), budgets, () => LaunchDaemon(elsewhere)).AnswerAsync(Call(ReadNotes));
 
-        Assert.Equal(GuardFallbackCause.StartTimeout, result.FellBack?.Cause);
+        Assert.Equal(GuardFallbackCause.StartTimeout, result.Unanswered?.Cause);
         Assert.InRange(watch.Elapsed, budgets.Startup, budgets.Startup + TimeSpan.FromSeconds(20));
         Assert.Single(Launched);
-    }
-
-    [Fact]
-    [Trait("Job", "contract: DR 075 §8 and DYD-2424 item 4, a daemon that takes the call and never replies falls back once the reply budget is spent")]
-    public async Task ADaemonThatNeverReplies_FallsBackAtTheReplyBudget()
-    {
-        var directory = NewEndpointDirectory();
-        await using var stuck = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 1, async (_, stop) =>
-        {
-            await Task.Delay(Timeout.Infinite, stop);
-            return null;
-        });
-        var budgets = new GuardClientBudgets(TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500));
-        var watch = Stopwatch.StartNew();
-
-        var result = await Client(directory, budgets).AnswerAsync(Call(ReadNotes));
-
-        Assert.Equal(GuardFallbackCause.ReplyTimeout, result.FellBack?.Cause);
-        Assert.InRange(watch.Elapsed, budgets.Reply, budgets.Reply + TimeSpan.FromSeconds(20));
-        Assert.Equal(1, stuck.Calls);
-        Assert.Empty(Launched);
     }
 
     [Fact]
@@ -232,23 +204,9 @@ public sealed class GuardClientTests : GuardDaemonTestBase
 
         var result = await Client(directory).AnswerAsync(Call("daemon"));
 
-        Assert.Equal(GuardFallbackCause.Unserved, result.FellBack?.Cause);
-        Assert.Contains("does not start a daemon inside itself", result.FellBack!.Detail);
-        Assert.Single(_fellBackOn);
-    }
-
-    [Fact]
-    [Trait("Job", "contract: DYD-2424 item 4, a connection lost before the reply is tried once more, then falls back")]
-    public async Task ALostConnection_IsTriedOnceMore_ThenFallsBack()
-    {
-        var directory = NewEndpointDirectory();
-        await using var dropping = FakeGuardDaemon.Serve(new GuardDaemonEndpoint(directory), 2, (_, _) => Task.FromResult<GuardReply?>(null), TimeSpan.FromSeconds(60));
-
-        var result = await Client(directory).AnswerAsync(Call(ReadNotes));
-
-        Assert.Equal(GuardFallbackCause.Lost, result.FellBack?.Cause);
-        Assert.Equal(2, dropping.Calls);
-        Assert.Empty(Launched);
+        Assert.Equal(GuardFallbackCause.Unserved, result.Unanswered?.Cause);
+        Assert.Contains("does not start a daemon inside itself", result.Unanswered!.Detail);
+        Assert.Single(FellBackOn);
     }
 
     [Fact]
@@ -270,26 +228,19 @@ public sealed class GuardClientTests : GuardDaemonTestBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-2424's central risk, a fallback never weakens a refusal: when the guard cannot run at all the call is refused, on each lane")]
-    [InlineData("PreToolUse", 0)]
-    [InlineData("PostToolUse", 0)]
-    [InlineData(null, 2)]
-    public async Task AGuardThatCannotRun_RefusesTheCall(string? hookEvent, int exitCode)
+    [Trait("Job", "contract: DYD-2424's central risk, a fallback never weakens a refusal: when the guard cannot run at all the call is refused, on each lane, and a PostToolUse call hears its checks did not run")]
+    [InlineData("PreToolUse", 0, "BLOCKED: dydo guard could not check this call", "dydo guard could not run, so it refused the call: dydo is gone.")]
+    [InlineData("PostToolUse", 0, "NOTICE: dydo guard could not run the post-write checks of this call", "dydo guard could not run the post-write checks of a call: dydo is gone.")]
+    [InlineData(null, 2, "BLOCKED: dydo guard could not check this call", null)]
+    public async Task AGuardThatCannotRun_RefusesTheCall(string? hookEvent, int exitCode, string told, string? user)
     {
-        var payload = hookEvent == null ? "" : JsonSerializer.Serialize(new Dictionary<string, object>
-        {
-            ["session_id"] = TestSessionId,
-            ["hook_event_name"] = hookEvent,
-            ["tool_name"] = "Bash",
-            ["tool_input"] = new Dictionary<string, string> { ["command"] = "echo hi" },
-        });
         var client = new GuardClient(new GuardDaemonEndpoint(NewEndpointDirectory()), () => throw new IOException("no dydo here"),
             _ => throw new IOException("dydo is gone"), Patient);
 
-        var answer = (await client.AnswerAsync(GuardCall.FromThisProcess(DydoVersion.Current, ["--host", "claude"], payload))).Answer;
+        var answer = (await client.AnswerAsync(HookCall(hookEvent))).Answer;
 
         Assert.True(answer.ExitCode == exitCode, $"exit {answer.ExitCode}, expected {exitCode}:\n{answer.Stderr}");
-        Assert.StartsWith("BLOCKED: dydo guard could not check this call", answer.Stderr);
+        Assert.StartsWith(told, answer.Stderr);
         Assert.EndsWith("dydo is gone" + Environment.NewLine, answer.Stderr);
         if (hookEvent == null)
             return;
@@ -298,22 +249,7 @@ public sealed class GuardClientTests : GuardDaemonTestBase
         Assert.Equal(hookEvent, output.GetProperty("hookEventName").GetString());
         var refusal = hookEvent == "PreToolUse" ? output.GetProperty("permissionDecisionReason") : output.GetProperty("additionalContext");
         Assert.Equal(hookEvent == "PreToolUse" ? "deny" : null, output.TryGetProperty("permissionDecision", out var decision) ? decision.GetString() : null);
-        Assert.StartsWith("BLOCKED: dydo guard could not check this call", refusal.GetString());
-        Assert.Contains("dydo guard could not run, so it refused the call: dydo is gone.", json.RootElement.GetProperty("systemMessage").GetString());
-    }
-
-    private static GuardCall Call(params string[] argv) => GuardCall.FromThisProcess(DydoVersion.Current, argv, "");
-
-    private static void AssertAnswered(GuardClientResult result) =>
-        Assert.True(result.FellBack == null, $"the client fell back: {result.FellBack}");
-
-    private GuardClient Client(string directory, GuardClientBudgets? budgets = null, Func<GuardDaemonLaunch>? start = null) =>
-        new(new GuardDaemonEndpoint(directory), start ?? (() => LaunchDaemon(directory)), FallBackAsync, budgets ?? Patient);
-
-    private Task<GuardAnswer> FallBackAsync(GuardCall call)
-    {
-        lock (_fellBackOn)
-            _fellBackOn.Add(call);
-        return Task.FromResult(FallbackAnswer);
+        Assert.StartsWith(told, refusal.GetString());
+        Assert.Contains(user!, json.RootElement.GetProperty("systemMessage").GetString());
     }
 }

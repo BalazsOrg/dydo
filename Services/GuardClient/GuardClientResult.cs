@@ -1,4 +1,4 @@
 namespace DynaDocs.Services.GuardClient;
 
-/// <summary>A call's answer, and why it fell back when the daemon did not give it.</summary>
-public sealed record GuardClientResult(GuardAnswer Answer, GuardFallbackReason? FellBack);
+/// <summary>A call's answer, and why the daemon did not give it; null when it did.</summary>
+public sealed record GuardClientResult(GuardAnswer Answer, GuardFallbackReason? Unanswered);

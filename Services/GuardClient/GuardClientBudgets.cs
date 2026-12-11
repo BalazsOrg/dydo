@@ -5,7 +5,10 @@ namespace DynaDocs.Services.GuardClient;
 /// Once the first connection fails, the longest the client keeps trying to connect: to a daemon it started, one
 /// another client started, or, on Windows, one busy with another call. A start that fails outright ends it at once.
 /// </param>
-/// <param name="Reply">From the connection to the daemon's reply, queueing behind other calls included.</param>
+/// <param name="Reply">
+/// From the connection to the daemon's reply, queueing behind other calls included. Spent before the daemon read the
+/// whole call, the client falls back; spent after, the call may have run, and the client refuses it instead.
+/// </param>
 public sealed record GuardClientBudgets(TimeSpan Startup, TimeSpan Reply)
 {
     /// <summary>

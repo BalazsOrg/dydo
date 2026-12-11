@@ -9,6 +9,7 @@ using System.Text.Json;
 /// <c>systemMessage</c> on PreToolUse and PostToolUse and show it to the user. The agent reads a deny's
 /// <c>permissionDecisionReason</c>, and any other answer's <c>additionalContext</c>. A refusal stays a refusal: only text
 /// is added. An answer no host reads as JSON, a nonzero exit or a call that is not a hook's, gets the notice on stderr.
+/// A call the guard could not run, or may already have run, is refused in the same shapes.
 /// </summary>
 public static class GuardFallbackNotice
 {
@@ -22,18 +23,34 @@ public static class GuardFallbackNotice
         return merged == null ? answer with { Stderr = WithLine(answer.Stderr, agent) } : answer with { Stdout = merged };
     }
 
-    /// <summary>The answer when the guard could not run at all: the call is refused wherever a refusal is possible.</summary>
-    public static GuardAnswer Refuse(GuardCall call, GuardFallbackReason reason, string why, string? unlogged)
-    {
-        var refusal = $"BLOCKED: dydo guard could not check this call: its daemon could not answer ({reason}), and running the full guard itself failed: {why}";
-        var user = $"dydo guard could not run, so it refused the call: {why}. Its daemon could not answer ({reason})." + Counted(unlogged);
-        return HookEventOf(call) switch
+    /// <summary>
+    /// The answer when the guard could not run at all: the call is refused wherever a refusal is possible, and a
+    /// PostToolUse call, already run, hears that its post-write checks did not run.
+    /// </summary>
+    public static GuardAnswer Refuse(GuardCall call, GuardFallbackReason reason, string why, string? unlogged) => Refused(call,
+        $"BLOCKED: dydo guard could not check this call: its daemon could not answer ({reason}), and running the full guard itself failed: {why}",
+        $"NOTICE: dydo guard could not run the post-write checks of this call: its daemon could not answer ({reason}), and running them itself failed: {why}",
+        $"dydo guard could not run, so it refused the call: {why}. Its daemon could not answer ({reason})." + Counted(unlogged),
+        $"dydo guard could not run the post-write checks of a call: {why}. Its daemon could not answer ({reason})." + Counted(unlogged));
+
+    /// <summary>
+    /// The answer when the daemon was sent the call and its end is unknown: the guard may have run it, so it is not run
+    /// again. The call is refused wherever a refusal is possible, for the agent to retry; a PostToolUse call hears that
+    /// its post-write checks may not have finished.
+    /// </summary>
+    public static GuardAnswer RefuseUncertain(GuardCall call, GuardFallbackReason reason, string? unlogged) => Refused(call,
+        $"BLOCKED: dydo guard cannot tell whether its daemon checked this call ({reason}), and it checks no call twice. Retry the call.",
+        $"NOTICE: dydo guard cannot tell whether its daemon finished the post-write checks of this call ({reason}). Any notice they had for you is lost; they were not run twice.",
+        $"dydo guard refused a call it cannot tell its daemon checked ({reason}); the agent can retry it." + Counted(unlogged),
+        $"dydo guard cannot tell whether its daemon finished the post-write checks of a call ({reason})." + Counted(unlogged));
+
+    private static GuardAnswer Refused(GuardCall call, string blocked, string missed, string userBlocked, string userMissed) =>
+        HookEventOf(call) switch
         {
-            "PreToolUse" => new(0, Object("PreToolUse", "permissionDecision", "deny", "permissionDecisionReason", refusal, user), refusal + Environment.NewLine),
-            "PostToolUse" => new(0, Object("PostToolUse", null, null, "additionalContext", refusal, user), refusal + Environment.NewLine),
-            _ => new(DydoToolErrorExitCode, "", refusal + Environment.NewLine),
+            "PreToolUse" => new(0, Object("PreToolUse", "permissionDecision", "deny", "permissionDecisionReason", blocked, userBlocked), blocked + Environment.NewLine),
+            "PostToolUse" => new(0, Object("PostToolUse", null, null, "additionalContext", missed, userMissed), missed + Environment.NewLine),
+            _ => new(DydoToolErrorExitCode, "", blocked + Environment.NewLine),
         };
-    }
 
     private static string UserMessage(GuardFallbackReason reason, string? unlogged) =>
         $"dydo guard fell back to running the full guard itself ({reason}); its answer stands." + Counted(unlogged);
