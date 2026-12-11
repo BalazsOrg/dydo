@@ -1,4 +1,4 @@
-namespace DynaDocs.Services.GuardDaemon;
+namespace DynaDocs.Services.GuardClient;
 
 using System.Globalization;
 
@@ -19,8 +19,8 @@ public sealed record GuardCall(
     string UiCulture,
     string Stdin)
 {
-    /// <summary>A call carrying this process's working directory, environment and culture.</summary>
-    public static GuardCall FromThisProcess(IReadOnlyList<string> argv, string stdin)
+    /// <summary>A call from a client of <paramref name="dydoVersion"/>, carrying this process's working directory, environment and culture.</summary>
+    public static GuardCall FromThisProcess(string dydoVersion, IReadOnlyList<string> argv, string stdin)
     {
         string cwd;
         try
@@ -36,7 +36,7 @@ public sealed record GuardCall(
         foreach (System.Collections.DictionaryEntry entry in System.Environment.GetEnvironmentVariables())
             environment.Add(new((string)entry.Key, (string?)entry.Value ?? ""));
 
-        return new GuardCall(Utils.DydoVersion.Current, argv, cwd, environment,
+        return new GuardCall(dydoVersion, argv, cwd, environment,
             CultureInfo.CurrentCulture.Name, CultureInfo.CurrentUICulture.Name, stdin);
     }
 }

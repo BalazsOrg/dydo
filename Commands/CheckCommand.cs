@@ -57,6 +57,7 @@ public static class CheckCommand
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
+            ReportGuardFallbacks(projectRoot);
             return WriteSummary(
                 configHasErrors || docsOutcome.HasErrors || evidenceProblems.Count > 0,
                 docsOutcome.HasWarnings);
@@ -113,6 +114,15 @@ public static class CheckCommand
         var result = CheckDocValidator.Validate(basePath, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
+    }
+
+    private static void ReportGuardFallbacks(string projectRoot)
+    {
+        var fallbacks = GuardFallbackReport.Take(projectRoot);
+        if (fallbacks == null)
+            return;
+        Console.WriteLine();
+        Console.WriteLine(fallbacks);
     }
 
     private static int WriteSummary(bool hasErrors, bool hasWarnings)

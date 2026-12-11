@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
 using DynaDocs.Utils;
 

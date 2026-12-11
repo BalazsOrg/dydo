@@ -1,4 +1,4 @@
-namespace DynaDocs.Services.GuardDaemon;
+namespace DynaDocs.Services.GuardClient;
 
 public enum GuardReplyStatus : byte
 {

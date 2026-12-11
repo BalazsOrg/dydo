@@ -1,4 +1,4 @@
-namespace DynaDocs.Services.GuardDaemon;
+namespace DynaDocs.Services.GuardClient;
 
 /// <summary>
 /// The daemon's answer. Only <see cref="GuardReplyStatus.Answered"/> carries the guard's result.

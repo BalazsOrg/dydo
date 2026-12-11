@@ -1,4 +1,4 @@
-namespace DynaDocs.Services.GuardDaemon;
+namespace DynaDocs.Services.GuardClient;
 
 using System.Buffers.Binary;
 using System.Text;

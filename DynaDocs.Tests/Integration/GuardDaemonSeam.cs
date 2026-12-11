@@ -1,7 +1,9 @@
 namespace DynaDocs.Tests.Integration;
 
 using System.Net.Sockets;
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
+using DynaDocs.Utils;
 using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
@@ -53,7 +55,7 @@ public static class GuardDaemonSeam
         // A failure past this point leaves it unknown whether the guard ran, so it fails the test.
         GuardReply reply;
         await using (connection)
-            reply = await GuardDaemonProcess.ExchangeAsync(connection, GuardCall.FromThisProcess(argv, stdin));
+            reply = await GuardDaemonProcess.ExchangeAsync(connection, GuardCall.FromThisProcess(DydoVersion.Current, argv, stdin));
         if (reply.Retiring)
             Assert.True(daemon.WaitForExit(ConnectBound), $"The guard daemon said it retires, and kept running:\n{daemon.Log}");
         Assert.True(reply.Status == GuardReplyStatus.Answered, $"The guard daemon answered {reply.Status}: {reply.Stderr}\n{daemon.Log}");

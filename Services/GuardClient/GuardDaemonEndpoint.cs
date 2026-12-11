@@ -1,4 +1,4 @@
-namespace DynaDocs.Services.GuardDaemon;
+namespace DynaDocs.Services.GuardClient;
 
 using System.IO.Pipes;
 using System.Net.Sockets;
@@ -10,7 +10,7 @@ using System.Text;
 /// Where one user's guard daemon listens, reachable only by that user: a Unix domain socket in a
 /// directory of mode 0700 on Linux and macOS, a named pipe open to the current user only on Windows.
 /// The directory also holds the lock that keeps the daemon single. A pipe name given explicitly wins
-/// over the one derived from the directory.
+/// over the one derived from the directory. The daemon listens through GuardDaemonListening.
 /// </summary>
 public sealed class GuardDaemonEndpoint(string directory, string? pipeName = null)
 {
@@ -65,25 +65,25 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
         File.SetUnixFileMode(Directory, UserOnly);
     }
 
-    /// <summary>Starts listening. The caller holds the lock, so a socket file already there is stale.</summary>
-    internal IGuardDaemonListener Listen()
+    /// <summary>
+    /// Whether a daemon holds the lock: one serves, starts or exits here, so starting another is no use.
+    /// The probe takes the lock for an instant; a daemon that starts in that instant exits, as it does
+    /// beside any other, and the client starts another.
+    /// </summary>
+    public bool DaemonHoldsLock()
     {
-        if (OperatingSystem.IsWindows())
-            return new PipeListener(PipeName);
-
-        File.Delete(SocketPath);
-        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
         {
-            socket.Bind(new UnixDomainSocketEndPoint(SocketPath));
-            File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            socket.Listen(16);
-            return new SocketListener(socket);
+            using var probe = new FileStream(LockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
         }
-        catch
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
         {
-            socket.Dispose();
-            throw;
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
         }
     }
 
@@ -120,58 +120,6 @@ public sealed class GuardDaemonEndpoint(string directory, string? pipeName = nul
         }
     }
 
-    /// <summary>Removes the socket file; a no-op on Windows, where a pipe ends with its server.</summary>
-    internal void RemoveSocket()
-    {
-        if (!OperatingSystem.IsWindows())
-            File.Delete(SocketPath);
-    }
-
     [DllImport("libc", EntryPoint = "geteuid")]
     private static extern uint geteuid();
-
-    private sealed class SocketListener(Socket socket) : IGuardDaemonListener
-    {
-        public async Task<Stream> AcceptAsync(CancellationToken cancel) =>
-            new NetworkStream(await socket.AcceptAsync(cancel), ownsSocket: true);
-
-        public void Dispose() => socket.Dispose();
-    }
-
-    // One server instance at a time: the daemon serves its calls one by one. The first instance is
-    // created at once as the first of its name, so a second daemon fails to listen under the same pipe.
-    private sealed class PipeListener : IGuardDaemonListener
-    {
-        private readonly string _name;
-        private NamedPipeServerStream? _waiting;
-
-        public PipeListener(string name)
-        {
-            _name = name;
-            _waiting = Create(PipeOptions.FirstPipeInstance);
-        }
-
-        public async Task<Stream> AcceptAsync(CancellationToken cancel)
-        {
-            var waiting = _waiting ??= Create(PipeOptions.None);
-            try
-            {
-                await waiting.WaitForConnectionAsync(cancel);
-                _waiting = null;
-                return waiting;
-            }
-            catch
-            {
-                waiting.Dispose();
-                _waiting = null;
-                throw;
-            }
-        }
-
-        public void Dispose() => _waiting?.Dispose();
-
-        private NamedPipeServerStream Create(PipeOptions first) =>
-            new(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | first);
-    }
 }

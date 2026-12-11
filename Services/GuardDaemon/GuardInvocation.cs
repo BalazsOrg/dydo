@@ -2,6 +2,7 @@ namespace DynaDocs.Services.GuardDaemon;
 
 using System.Collections;
 using System.Globalization;
+using DynaDocs.Services.GuardClient;
 
 /// <summary>
 /// Runs one call inside the daemon as a fresh <c>dydo guard</c> process would run it: the process

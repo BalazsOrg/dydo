@@ -1,5 +1,6 @@
 namespace DynaDocs.Services.GuardDaemon;
 
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Utils;
 
 /// <summary>

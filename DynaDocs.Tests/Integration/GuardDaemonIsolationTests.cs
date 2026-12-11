@@ -3,7 +3,9 @@ namespace DynaDocs.Tests.Integration;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text.Json;
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
+using DynaDocs.Utils;
 
 /// <summary>
 /// What keeps one warm daemon's calls apart (DYD-2395 round 1): work a call leaves running, the culture
@@ -43,7 +45,7 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
             },
         });
 
-        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(["--post-write"], payload));
+        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(DydoVersion.Current, ["--post-write"], payload));
 
         Assert.True(reply is { Status: GuardReplyStatus.Answered, ExitCode: 0 }, $"{reply.Status}, exit {reply.ExitCode}: {reply.Stderr}");
         Assert.Contains("ran past its deadline", reply.Stderr);
@@ -66,7 +68,7 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
         GuardReply reply;
         await using (var connection = await endpoint.ConnectAsync(TimeSpan.FromSeconds(10)))
         {
-            await GuardDaemonProtocol.WriteCallAsync(connection, GuardCall.FromThisProcess(["--action", "read", "--path", "notes.txt"], ""));
+            await GuardDaemonProtocol.WriteCallAsync(connection, GuardCall.FromThisProcess(DydoVersion.Current, ["--action", "read", "--path", "notes.txt"], ""));
             reply = await GuardDaemonProtocol.ReadReplyAsync(connection);
         }
 
@@ -89,7 +91,7 @@ public sealed class GuardDaemonIsolationTests : GuardDaemonTestBase
         {
             foreach (var (culture, exitCode) in new[] { ("en-US", 2), ("tr-TR", 0) })
             {
-                var reply = await daemon.SendAsync(GuardCall.FromThisProcess(argv, "") with { Culture = culture, UiCulture = culture });
+                var reply = await daemon.SendAsync(GuardCall.FromThisProcess(DydoVersion.Current, argv, "") with { Culture = culture, UiCulture = culture });
                 Assert.True(reply.Status == GuardReplyStatus.Answered && reply.ExitCode == exitCode,
                     $"{culture}, turn {turn}: {reply.Status}, exit {reply.ExitCode}; a fresh process answers with exit {exitCode}: {reply.Stderr}");
             }

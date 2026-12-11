@@ -2,7 +2,9 @@ namespace DynaDocs.Tests.Integration;
 
 using System.Globalization;
 using System.Text.Json;
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
+using DynaDocs.Utils;
 
 /// <summary>
 /// The warm guard daemon (DR 075 §8, DYD-2394): each case runs a real <c>dydo guard daemon</c> on an
@@ -60,7 +62,7 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
     {
         var daemon = Serve(NewEndpointDirectory());
 
-        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(["--action", "read", "--path", "notes.txt"], "") with { DydoVersion = "0.0.1" });
+        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(DydoVersion.Current, ["--action", "read", "--path", "notes.txt"], "") with { DydoVersion = "0.0.1" });
 
         Assert.Equal(GuardReplyStatus.VersionMismatch, reply.Status);
         Assert.True(daemon.WaitForExit(ExitBound), daemon.Log);
@@ -175,7 +177,7 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
             ["cwd"] = TestDir,
         });
 
-        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(["--host", "claude", "--post-write"], payload) with { Cwd = "" });
+        var reply = await daemon.SendAsync(GuardCall.FromThisProcess(DydoVersion.Current, ["--host", "claude", "--post-write"], payload) with { Cwd = "" });
 
         Assert.True(reply is { Status: GuardReplyStatus.Answered, ExitCode: 0 }, $"{reply.Status}, exit {reply.ExitCode}: {reply.Stderr}");
         Assert.Contains("skills/grill/SKILL.md:2:", reply.Stdout);
@@ -187,7 +189,7 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
     {
         var elsewhere = Path.Combine(TestDir, "elsewhere");
         Directory.CreateDirectory(elsewhere);
-        var call = GuardCall.FromThisProcess([], "payload") with
+        var call = GuardCall.FromThisProcess(DydoVersion.Current, [], "payload") with
         {
             Cwd = elsewhere,
             Environment = [new("DYDO_DAEMON_PROBE", "set")],
@@ -219,7 +221,7 @@ public sealed class GuardDaemonTests : GuardDaemonTestBase
 
     private async Task<string> LiftUntilAsync(GuardDaemonProcess daemon, string zone, string culture)
     {
-        var call = GuardCall.FromThisProcess(["lift", "30"], "");
+        var call = GuardCall.FromThisProcess(DydoVersion.Current, ["lift", "30"], "");
         var reply = await daemon.SendAsync(call with
         {
             Environment = [.. call.Environment.Where(variable => variable.Key != "TZ"), new("TZ", zone)],

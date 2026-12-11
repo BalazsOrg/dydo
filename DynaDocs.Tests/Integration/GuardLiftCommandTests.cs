@@ -256,7 +256,7 @@ public sealed class GuardLiftCommandTests : IntegrationTestBase
 
     // Through the daemon under the seam, on the real clock: for a case whose answer reads no time.
     private Task<CommandResult> LiftAsync(params string[] args) =>
-        GuardDaemonSeam.Enabled ? GuardArgsAsync(["lift", .. args]) : LiftAtNowAsync(args);
+        GuardSeams.Routed ? GuardArgsAsync(["lift", .. args]) : LiftAtNowAsync(args);
 
     // In this process on the fixed clock and zone, whatever the seam says: for a case whose answer
     // reads the time. Its daemon twins are GuardDaemonLiftTests.

@@ -2,7 +2,9 @@ namespace DynaDocs.Tests.Integration;
 
 using System.Diagnostics;
 using System.Text;
+using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
+using DynaDocs.Utils;
 
 /// <summary>
 /// A real guard daemon, <c>dotnet dydo.dll guard daemon</c>, built with this test assembly and serving
@@ -56,7 +58,7 @@ public sealed class GuardDaemonProcess : IDisposable
     }
 
     // The dydo built beside this assembly, so the daemon runs the code under test.
-    private static string DllPath => Path.Combine(AppContext.BaseDirectory, "dydo.dll");
+    public static string DllPath => Path.Combine(AppContext.BaseDirectory, "dydo.dll");
 
     /// <summary>Starts a daemon in <paramref name="directory"/> and returns at once.</summary>
     public static GuardDaemonProcess Start(string directory, params string[] options) => new(directory, options);
@@ -95,7 +97,7 @@ public sealed class GuardDaemonProcess : IDisposable
     /// <summary><c>dydo guard &lt;argv&gt;</c> answered by the daemon, from this process's directory and environment.</summary>
     public async Task<CommandResult> GuardAsync(string stdin, params string[] argv)
     {
-        var reply = await SendAsync(GuardCall.FromThisProcess(argv, stdin));
+        var reply = await SendAsync(GuardCall.FromThisProcess(DydoVersion.Current, argv, stdin));
         Assert.True(reply.Status == GuardReplyStatus.Answered, $"The guard daemon answered {reply.Status}: {reply.Stderr}\n{Log}");
         return new CommandResult(reply.ExitCode, reply.Stdout, reply.Stderr);
     }
