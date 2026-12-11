@@ -1,6 +1,7 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
+using DynaDocs.Utils;
 using System.Text.Json;
 
 internal sealed class SafeDeleteService(string directory, SafeDeleteDependencies dependencies, TextWriter output)
@@ -56,7 +57,7 @@ internal sealed class SafeDeleteService(string directory, SafeDeleteDependencies
         if (kind == "worktree")
         {
             var path = Path.GetFullPath(target, directory);
-            tree = repository.Trees.SingleOrDefault(t => SafeDeletePaths.Same(t.Path, path))
+            tree = repository.Trees.SingleOrDefault(t => PathContainment.Same(t.Path, path))
                 ?? throw new InvalidDataException("Target is not a registered linked worktree");
             branch = tree.Branch;
         }
@@ -150,8 +151,8 @@ internal sealed class SafeDeleteService(string directory, SafeDeleteDependencies
     private static void CheckRestorePath(SafeDeleteRepository repository, string path)
     {
         SafeDeletePaths.NoLinks(path);
-        if (SafeDeletePaths.Within(path, repository.Common)) throw new InvalidDataException("Restore path is inside Git administrative data");
-        if (Directory.Exists(path) || File.Exists(path) || repository.ReadTrees().Any(t => SafeDeletePaths.Same(t.Path, path))) throw new InvalidDataException("Restore path collision");
+        if (PathContainment.Within(path, repository.Common)) throw new InvalidDataException("Restore path is inside Git administrative data");
+        if (Directory.Exists(path) || File.Exists(path) || repository.ReadTrees().Any(t => PathContainment.Same(t.Path, path))) throw new InvalidDataException("Restore path collision");
     }
 
     private void RestoreWorktree(string entry, SafeDeleteManifest manifest, string? branch, string? path)
@@ -381,8 +382,8 @@ internal sealed class SafeDeleteService(string directory, SafeDeleteDependencies
     private static void Recheck(SafeDeleteRepository repository, SafeDeleteManifest manifest, WorktreeEntry? tree, SafeDeleteDependencies dependencies)
     {
         var currentRepository = new SafeDeleteRepository(repository.Directory);
-        if (!SafeDeletePaths.Same(currentRepository.Common, repository.Common)) throw new InvalidDataException("Repository identity changed");
-        var current = tree == null ? null : currentRepository.Trees.SingleOrDefault(t => SafeDeletePaths.Same(t.Path, tree.Path));
+        if (!PathContainment.Same(currentRepository.Common, repository.Common)) throw new InvalidDataException("Repository identity changed");
+        var current = tree == null ? null : currentRepository.Trees.SingleOrDefault(t => PathContainment.Same(t.Path, tree.Path));
         currentRepository.Eligible(manifest.Branch, current, dependencies, false);
         if (manifest.Branch != null && SafeDeleteGit.Ref(repository.Directory, "refs/heads/" + manifest.Branch) != manifest.LocalOid)
             throw new InvalidDataException("Local ref changed; target retained");

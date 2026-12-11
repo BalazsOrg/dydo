@@ -14,39 +14,6 @@ public static partial class PathUtils
         return NormalizePath(resolved);
     }
 
-    public static string? FindDocsFolder(string startPath)
-    {
-        var projectRoot = ConfigFileLocator.FindProjectRoot(startPath);
-
-        if (projectRoot != null)
-        {
-            var dydoRoot = ConfigFileLocator.GetDydoRoot(projectRoot);
-            if (Directory.Exists(dydoRoot) && File.Exists(Path.Combine(dydoRoot, "index.md")))
-                return dydoRoot;
-        }
-
-        return FindLegacyDocsFolder(startPath);
-    }
-
-    private static string? FindLegacyDocsFolder(string startPath)
-    {
-        var docsPath = Path.Combine(startPath, "docs");
-        if (!Directory.Exists(docsPath)) return null;
-
-        var indexPath = Directory.GetFiles(docsPath, "index.md", SearchOption.TopDirectoryOnly)
-            .FirstOrDefault();
-        if (indexPath != null) return docsPath;
-
-        foreach (var subDir in Directory.GetDirectories(docsPath))
-        {
-            indexPath = Directory.GetFiles(subDir, "index.md", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault();
-            if (indexPath != null) return subDir;
-        }
-
-        return null;
-    }
-
     public static string GetRelativePath(string fromPath, string toPath)
     {
         var fromDir = Path.GetDirectoryName(fromPath) ?? "";

@@ -8,13 +8,24 @@ type: reference
 Read this glossary when the topic touches the guard: which paths agents may read or write, and the
 rules that warn them.
 
+## Hook
+
+Any code the guard runs on a host event, such as a tool call: a hook compiled into dydo, a project's
+C# plugin, or a program in any other language. Once DR 075's migration lands, the guard is the only
+hook a host registers, and it dispatches every other one. Some hooks never speak to the agent; those
+that do are **Nudges**.
+
+**See also:** [DR 075](./project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
+
 ## Nudge
 
-A guard rule: a pattern plus a message, at one of three severities, `notice`, `warn` or `block`. A
-project configures its nudges in `dydo.json`, and the guard merges dydo's shipped `block` nudges in
-memory on every evaluation, so `dydo.json` can neither remove nor downgrade them.
+A **Hook** that speaks to the agent with a helpful message, at one of three severities: `notice`,
+`warn` or `block`. A block is always a nudge. Until DR 075's migration lands, a nudge is a pattern
+plus a message in `dydo.json`, and the guard merges dydo's shipped `block` nudges in memory on every
+evaluation, so `dydo.json` can neither remove nor downgrade them.
 
-**See also:** [Guard System: Nudges](./understand/guard-system-nudges.md#layer-3-nudges)
+**See also:** [Guard System: Nudges](./understand/guard-system-nudges.md#layer-3-nudges),
+[DR 075](./project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)
 
 ## Off-Limits
 

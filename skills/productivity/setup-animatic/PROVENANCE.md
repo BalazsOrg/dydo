@@ -3,10 +3,11 @@
 Source: [mattpocock/skills, skills/in-progress/setup-animatic](https://github.com/mattpocock/skills/tree/71009050da79506823464512ee76d71bbc014ce1/skills/in-progress/setup-animatic),
 commit `71009050da79506823464512ee76d71bbc014ce1`, the head of the open pull request
 [#1422](https://github.com/mattpocock/skills/pull/1422), the same pin as `../animatic/`. MIT,
-Copyright (c) 2026 Matt Pocock; the license text is in the repository's `THIRD-PARTY-NOTICES.md`.
+Copyright (c) 2026 Matt Pocock; the license text is in the repository's
+`third-party-notices/mattpocock-skills.md`.
 
-`agents/openai.yaml` is byte-identical to upstream. The Markdown files carry an adapted-from header
-and light dydo tailoring, nothing more:
+`agents/openai.yaml` is byte-identical to upstream. The Markdown files carry light dydo tailoring,
+nothing more:
 
 - The config lives at `dydo/reference/animatic.md`, in place of `docs/agents/animatic.md`, and the
   seed `animatic.md` carries dydo frontmatter so `dydo check` passes. A style sheet moves to

@@ -29,7 +29,7 @@
     "install.js",
     "README.md",
     "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "third-party-notices/"
   ],
   "scripts": {
     "postinstall": "node install.js"

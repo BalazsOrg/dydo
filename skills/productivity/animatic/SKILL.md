@@ -3,8 +3,6 @@ name: animatic
 description: Make an animatic, a narrated video of still frames. Use when the user asks for an animatic or a narrated explainer, a video for a pull request or a tour of several, or gives feedback on one they have watched.
 ---
 
-<!-- Adapted from mattpocock/skills animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 An **animatic** is a run of **moments**, each one still frame held while its one spoken line plays. One **storyboard** file drives it, and one command builds it:
 
 ```

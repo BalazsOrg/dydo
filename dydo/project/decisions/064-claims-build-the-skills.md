@@ -157,7 +157,8 @@ anything." Agents still learn their place from the prose.
     one." The restructure ships as one release of built `SKILL.md` files and runtime resources, with
     an upgrade note: swap the old skills for the new ones, update the tool. Downstream gets neither
     the model nor the builder; project-specific content stays in the project-owned docs (glossaries,
-    `about.md`, `architecture.md`, `coding-standards.md`, `testing-strategy.md`), hand-written and in
+    `about.md`, `architecture.md`, `coding-standards.md` (retired by DYD-1684 into the project's own
+    `tech-principles` skill), `testing-strategy.md`), hand-written and in
     place. After that release the builder stays line-stable (one claim per bullet, no reflow). No
     migration aid; no dual layout.
 16. **Officers brief crew from built dispatch templates (D-D13).** "a". One template per crew kind,

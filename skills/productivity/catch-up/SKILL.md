@@ -3,8 +3,6 @@ name: catch-up
 description: "Catch the user up on the work you hold: each deliverable's purpose, progress, current work and next steps, and what needs him. Load only when the user asks."
 ---
 
-<!-- Adapted from cursor/plugins pstack/ketchup at dbf49813a39c1a5389c5e28cb8e4c1c2379e2454 (MIT). -->
-
 # Catch-up
 
 Give Balazs a **catch-up**: an account of the work you hold that he can understand and act on without opening a link or remembering earlier conversations.
@@ -18,7 +16,7 @@ A **deliverable** is something that works differently for Balazs once it is done
 The scope follows the speaker:
 
 - **Coordinator**: every deliverable in its Project.
-- **Ticket captain**: its own deliverable, placed in its Project in one sentence. Split it into parts only for real parallel lanes. Tell the deliverable's story; the crew's hops, retries and review rounds are evidence for that story.
+- **Ticket captain**: its own deliverable, placed in its Project in one sentence. Split it into parts only for real parallel lanes. Tell the deliverable's story; the commits, retries and review rounds of the captains under it are evidence for that story.
 - **Any other agent**: the thing it worked on.
 
 The project is the one you hold; work that only passed through the chat is not in it. Leave out work another officer owns unless it blocks or changes yours; then give it one line naming its owner, not a section.

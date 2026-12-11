@@ -10,13 +10,22 @@ re-read against the amendment approved at updatedAt 2026-11-20T01:58:55.576Z and
 (DYD-1082 555a8300, DYD-1195 envoy 5) before the generated actions were read (DYD-1289). Rule IDs below
 refer to that document. These are test inputs, never builder output (K3, DR 064 §1).
 
+Not current workflow: the `hops`, `review`, `feature-merge`, `master-route`, `liveness` and
+`ticket-status` rows, and the properties under them, verify the approved spec's hop rules (S3, S4, S9,
+S24, R8, R20, R22, R31): Implement, Review, Fix rN and Merge hops, and the master route's separate Merge
+ticket. The one-way route's green CI before the user's click still holds. The DYD-1621 rulings of 2026-12-02 retire them: a part
+carries its parent's Type, each review round is a Review ticket beside the work, a blocker is a Bug
+under the ticket judged, and a change is Done only when merged. These rows and properties change with
+the spec, in Balazs's words; the
+[Linear Workspace Standard](../../dydo/reference/linear-workspace-standard.md) holds the current rules.
+
 | Machine | Required behaviour from the spec | Coverage in this PR |
 |---|---|---|
 | overview | Skills precede the final candidate (K20); inquisition, merge review and acceptance precede landing (N5, N6); cleanup follows landing (S14, D11). | Phase order checked; skills/final-candidate and cleanup unobservable. |
 | claim-build | Spec, C# rebuild and spec review precede the push (K20); failed TLC cannot finish the push (K3, K20); final claims approval is his (K16); a candidate he rejects is rebuilt (K16, K22; gap 9). | Current-edit check/approval order and the rejection's rebuild checked; prerequisites, result binding and actor unobservable. |
 | role-evaluation | Evaluation precedes rewriting survivors (K22); every accepted outcome requires his approval (K16, K22); a fold or rewrite he rejects returns as a change and is questioned again (K22; gap 9, DYD-1195 8661b8f4). | Rewrite/outcome order and the rejection's re-questioning checked; nine-role set, approver identity and the new captains unobservable. |
 | project | Project spec precedes delivery (S14–S16); closeout moves lasting knowledge before deleting the spec (S14); a Project with no live coordinator moves only when he charts it or he or the chief of staff wakes its coordinator (H4; gaps 1–2). | Watch/replan/landing phases and the unheld exits checked; spec-before-delivery, closeout, Paused status and running agents unobservable. |
-| dispatch | Dispatch names every skill the role requires (K14); work with children returns to its cutter (H2); crew finish with committed evidence (R32); officer receives the return (H1). | Brief/work/return/re-cut phases checked; skills, authority and commit data unobservable. |
+| dispatch | Dispatch names every skill the role requires (K14); work with children returns to its cutter (H2); a dispatched captain whose result is a change finishes with committed evidence (R32); officer receives the return (H1). | Brief/work/return/re-cut phases checked; skills, authority and commit data unobservable. |
 | ticket-status | Working statuses are the seven statuses in S5; dead work is canceled (S10); only he promotes a FutureFeature out (S5; gap 3); an uncontracted Backlog ticket is contracted to Todo before work (S5; gap 4). | Start/Done order, structural terminal guard, FutureFeature exits and Backlog exits checked; status data, reasons, promoter and contract unobservable. |
 | hops | Hop Type/kind is stable (S3); steps obey Implement → Review → Fix → fresh Review → Merge order (S3, R8); independent agents judge steps (R33). | Hop order checked; persistent kind and author/reviewer identities unobservable. |
 | proof | Graduation requires a demonstrated red and a job tag (T1, T3, T5); lint precedes more expensive proof (T2); receipts identify the checked state (T5, Y4); mutation never gates ordinary work (T12). | New/rewritten/conformance red and receipt order checked; lint order, tags and receipt SHA unobservable. |

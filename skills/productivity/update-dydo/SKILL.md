@@ -40,7 +40,9 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    `README.md`, or holds among its sources, paired with the project file where the README or the
    reference puts it, except every upstream skill's **test tree**: a `test` or `tests` folder
    inside a `skills/<category>/<name>/` folder the clone holds at new. dydo keeps and runs those
-   upstream; a project-only skill's tests stay the project's.
+   upstream; a project-only skill's tests stay the project's. Leave out dydo's own
+   `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
+   only through `init`'s sources.
 
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
@@ -125,8 +127,8 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 8. **Prove.** The update is done only when all of these hold:
    - every link `setup-skills.mjs` makes into `skills/` resolves to a `skills/**/<name>/SKILL.md`
      (read its host folders from the script; it leaves other entries alone);
-   - every skill the new release added (rename targets included) and every project-only skill is
-     linked in each of those folders;
+   - every skill the new release added (rename targets included), `dydo-principles` aside, and
+     every project-only skill is linked in each of those folders;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
    - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists lies
      in a project-only skill: the project tracks no upstream test tree;
@@ -190,8 +192,8 @@ asking, and report each such case as a dydo defect with its repro.
 - Codex hook trust: the user confirms Codex trusted the changed hooks.
 
 **Skills.** In the clone,
-`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"`
-lists added and removed files, test trees left out; step 6's rename rule says which are moves. `skills/` at new
+`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"`
+lists added and removed files, test trees and `dydo-principles` left out; step 6's rename rule says which are moves. `skills/` at new
 against the project's shows the project-local ones.
 
 **Linear workspace.** Through whatever Linear connection the session has, read the team's label

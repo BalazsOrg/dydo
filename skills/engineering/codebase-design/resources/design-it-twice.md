@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills codebase-design at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Design It Twice
 
 When the user wants to explore alternative interfaces for a chosen deepening candidate, use this
@@ -11,7 +9,7 @@ Uses the vocabulary in the `codebase-design` skill: **module**, **interface**, *
 
 ## Process
 
-Crew loading this keeps its role: return any step that shows the user or dispatches agents to your captain.
+A native helper loading this returns any step that shows the user or dispatches agents to the captain that started it.
 
 ### 1. Frame the problem space
 
@@ -29,8 +27,8 @@ sub-agents work in parallel.
 
 ### 2. Spawn sub-agents
 
-Spawn 3+ sub-agents in parallel. Each must produce a **radically different** interface for the deepened
-module.
+Spawn 3+ sub-agents in parallel, each with a fresh context window. Each must produce a **radically
+different** interface for the deepened module.
 
 Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency
 category from [deepening](deepening.md), what sits behind the seam). The brief is independent of the
@@ -41,8 +39,10 @@ user-facing problem-space explanation in Step 1. Give each agent a different des
 - Agent 3: "Optimise for the most common caller: make the default case trivial."
 - Agent 4 (if applicable): "Design around ports & adapters for cross-seam dependencies."
 
-Include both the `codebase-design` vocabulary and the repository-root `dydo/glossary.md` vocabulary in the brief so each
-sub-agent names things consistently with the architecture language and the project's domain language.
+Include both the `codebase-design` vocabulary and the domain vocabulary in the brief, the latter from
+the root glossary `dydo/glossary.md`, read from the repository root, plus the area glossaries it lists
+that the candidate touches (by the `domain-modeling` skill's "Which glossaries to read"), so each sub-agent names things consistently with the architecture language
+and the project's domain language.
 
 Each sub-agent outputs:
 

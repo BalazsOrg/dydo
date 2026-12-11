@@ -1,0 +1,151 @@
+---
+area: guides
+type: guide
+---
+
+# Testing Facade
+
+How this repository runs the [Testing Strategy](./testing-strategy.md): its testing facade, the
+facade's command grammar, and its manifest. What the configured rows measure is in
+[Testing Measurements](./testing-measurements.md).
+
+## Current project facade
+
+This repository exposes a project-local testing facade. It is a small Python runner beside a schema
+1 JSON manifest. The facade selects declared adapters and executes their argv arrays directly: it
+does not construct a shell command, infer an omitted gate, or turn missing assurance into success.
+
+Run this repository's facade with the pinned local interpreter, because the `dotnet` static row
+measures the caller's own package identities. The assurance environment uses CPython 3.14.4,
+Node 26.13.0 and .NET SDK 10.0.303. Framework-dependent dydo and its test children
+also require shared runtime Microsoft.NETCore.App 10.0.14 or later, matching the
+patched AOT/runtime minimum in `DynaDocs.csproj`. Package restore alone does not
+provision that shared runtime. The pinned interpreter lives in the repo-root, gitignored
+`.static-gates/python`, which an agent provisions without user action: on Linux,
+`python3.14 -m venv .static-gates/python` then
+`.static-gates/python/bin/python -m pip install -r DynaDocs.Tests/coverage/requirements.lock`;
+on Windows, `python -m venv .static-gates/python` then
+`& .static-gates/python/Scripts/python.exe -m pip install -r DynaDocs.Tests/coverage/requirements.lock`.
+[Provisioning](../reference/coverage-tools.md#provisioning) lists the other toolchains and the
+prepared-environment link. On Linux, use `py=.static-gates/python/bin/python` and invoke `"$py"`
+instead of PowerShell's `& $py` below:
+
+```powershell
+$py = ".static-gates/python/Scripts/python.exe"
+& $py DynaDocs.Tests/coverage/gap_check.py all
+& $py DynaDocs.Tests/coverage/gap_check.py gate static
+& $py DynaDocs.Tests/coverage/gap_check.py gate coverage
+& $py DynaDocs.Tests/coverage/gap_check.py --force-run
+& $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE
+```
+
+## Stable grammar
+
+`test --stack NAME -- ARGS` runs only one selected test adapter and forwards the arguments
+after `--` as literal argv items. `all` runs every declared test adapter by default, or the
+selected stacks in manifest order. `gate static`, `gate coverage`, and `gate mutation --since
+BASE` run only that capability. `capabilities` checks the same stack, isolation, command and path
+contracts without running children or creating result artifacts. Valid configuration, including
+declared unavailable capabilities, returns 0; malformed entries are reported as invalid alongside
+valid peers and return 2. Mutation's argv structure is checked without requiring `--since` for inspection.
+`--force-run` selects every test, static, and coverage row; it never runs mutation. When a stack's
+coverage row declares its suite verdict, that row's single instrumented run is the stack's one test
+execution and the test row is derived from it instead of launching the suite a second time.
+
+Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
+`result.json` under the manifest's repository-contained `artifactRoot`. It records schema,
+candidate commit and dirty state, operation, selected stacks, ordered rows, and aggregate exit.
+Each row records its stack, capability, state, argv, working directory, isolation requirement and
+evidence, raw child exit, result exit, artifacts, and any reason.
+The result destination is prepared before dispatch. An unusable destination starts no adapter;
+filesystem failures are reported as exit 2, while an already interrupted operation retains exit 130.
+
+Exit 0 means every selected configured row passed. Exit 1 means a measurement failed. Exit 2 means
+invalid, missing, malformed, unsupported, or unavailable work. Exit 130 means an interrupted
+adapter completed cleanup. The aggregate preserves that priority: interruption, then unavailable or
+invalid work, then measured failure, then pass.
+
+## Manifest and adaptation
+
+The manifest has schema `1`, a repository-relative artifact root, and an ordered array of uniquely
+named stacks. A stack declares `name`, `kind`, `cwd`, `isolation`, and all four capabilities:
+`test`, `static`, `coverage`, and `mutation`. A configured capability owns an `argv` or
+`current-python` command and artifact declarations; `current-python` prefixes argv with the
+running interpreter. An unavailable capability has a reason and is a failed-closed result, not a
+passing gate.
+
+An `argv` executable path is resolved from the stack's declared working directory while the argv
+record stays unchanged. Bare executable names use the platform search rules.
+
+Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured non-test
+gate must declare required artifacts and create or observably refresh each one during its successful
+child invocation. The facade compares file metadata and content, recursively for directory artifacts;
+an unchanged old report cannot pass. It never deletes or modifies old evidence to manufacture freshness.
+This comparison establishes an observable change inside the child-operation interval; the isolation
+adapter remains responsible for preventing another process from writing the same evidence path.
+Mutation has exactly one argv item equal to `{base}`; the
+facade replaces that one item with `--since`'s value. Isolation is a project adapter claim:
+in-place work has direct evidence, while worktree and per-run requirements name a verified adapter.
+The facade does not invent isolation.
+
+DR 048 has one policy for every maintained module: warnings as errors and strict types, no dead code,
+all tests passing and suite tests carrying job tags under
+[DR 067 T5](../project/decisions/067-what-tests-are-for.md#decision),
+cognitive complexity at most 20, at most seven parameters outside constructors, no supported nested
+ternary, no clone meeting both 15 lines and 100 tokens, and no namespace or module dependency cycles.
+[DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) retired
+DR 048's line and branch coverage floors and HCRAP: coverage is a report, run on demand, never a gate.
+Only code not maintained here (generated, vendored, or minified) is excluded, plus the two named
+external-host drivers that DR 048's Amendment 2026-09-17 exempted from the retired coverage
+thresholds alone and from nothing else. There are no tiers,
+classic CRAP thresholds, registry, annotations, or nesting-depth gate, and there are no
+suppressions: a suppressed C# analyzer diagnostic on maintained source, an `istanbul`, `c8` or
+`v8 ignore` comment, and an inline ESLint disable are a finding or ignored input, never an escape.
+What DR 048 permits instead is correcting a gate that is wrong, with the triage recorded; this
+repository has two recorded triages, that coverage exemption and the Vulture correction in
+[Testing Measurements](./testing-measurements.md#recorded-gate-correction-three-dynamic-vulture-uses).
+Mutation is separate: DynaDocs requires
+no surviving or uncovered changed-code mutants. A stack
+without a reviewed mechanism reports that gate as unavailable until adoption.
+
+`DynaDocs.Tests/coverage/gap_check.py` is the canonical runner and
+`dydo/reference/gap-check.example.py` is its derived copy, not a second maintained source:
+`DynaDocs.Tests/coverage/sync_testing_example.py` writes the example from the canonical bytes, and
+`sync_testing_example.py --check` exits 2 when the two differ. Divergence is a defect to re-sync,
+never a waiver, and the static gate refuses to exclude the derived copy from its source inventory
+unless the canonical runner, the producer and the producer's test are all present and the bytes
+match. Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
+`gap_check.py` and `gap_check.json` at the chosen project location. The runner discovers the
+enclosing Git root; paths in the manifest resolve from that root. Outside Git, they resolve from
+the runner's folder.
+
+Replace each project's cwd and artifact placeholders, supply the real isolation adapter, then enable
+its capability with faithful argv. The ASP.NET example shows `dotnet test` but leaves execution
+unavailable until a worktree adapter copies working changes. The React/Vite example shows Node
+running `node_modules/vitest/vitest.mjs run`; its adapter must arrange per-run artifacts. The Python
+example uses `uv run --locked --extra dev -m pytest` from the adapted Python project directory.
+A fully adapted targeted test can run while other stacks remain unfinished. Default `all` still
+reports every declared test row and returns 2 until all selected tests are available and valid.
+
+Global JSON/schema/request errors start nothing. Row-local defects skip only that row; valid peers
+run before aggregate failure is reported. Configured rows require command and artifacts and forbid a
+reason. Unavailable rows require a reason, forbid executable commands/artifacts, and may carry
+non-executable `exampleArgv` for adoption. A configured coverage row may additionally declare
+`suiteVerdict` - an `exit` path and a `failure` match into its required report - so that under
+`--force-run` its test row derives the verdict from that one instrumented execution rather than
+running the suite again. Do not relabel an unwired available mechanism as a pass.
+The example's own static and coverage rows stay unavailable until DYD-91's adoption pass gives each
+applicable row a faithful command and evidence contract; mutation adoption is DYD-103.
+
+An interrupt goes to the active adapter process group. The facade grants up to 30 seconds for adapter
+cleanup before escalation, preserves raw child exit when observed, stops all remaining rows, and
+records exit 130. Adapters
+own cleanup; the router does not invent worktree or artifact isolation. DynaDocs' real cancellation
+probe uses a safe filtered test and verifies its newly observed worktree directory and Git
+registration have disappeared before the result is reported.
+
+## Related
+
+- [Testing Strategy](./testing-strategy.md) - the portable policy this facade runs
+- [Testing Measurements](./testing-measurements.md) - what the configured rows measure
+- [Coverage Tools](../reference/coverage-tools.md) - adapter commands, schemas and provenance

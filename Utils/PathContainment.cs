@@ -1,0 +1,89 @@
+namespace DynaDocs.Utils;
+
+/// <summary>
+/// Whether one filesystem path is, or lies inside, another.
+/// <para>
+/// <see cref="Same"/> and <see cref="Within"/> compare by the platform default,
+/// <see cref="Comparison"/>: ignore case on Windows, exact elsewhere. Safe-delete uses them.
+/// </para>
+/// <para>
+/// <see cref="ScopeWithin"/> and <see cref="ScopeSame"/> are how check and fix select docs for a
+/// path the user named. Each keeps the case-insensitive match check and fix used before
+/// (<see cref="ScopeWithin"/>: <see cref="string.ToLowerInvariant()"/> per segment, as directory
+/// scopes did; <see cref="ScopeSame"/>: <see cref="StringComparison.OrdinalIgnoreCase"/>, as
+/// single-file selection did), so an alternate spelling on a case-folding volume still names its
+/// place, except that two names one directory lists side by side are two places
+/// (<c>docs/guides</c> and <c>docs/Guides</c> on Linux). Where the directory cannot be listed,
+/// the names match.
+/// </para>
+/// </summary>
+internal static class PathContainment
+{
+    internal static StringComparison Comparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    internal static bool Same(string a, string b) =>
+        string.Equals(Full(a), Full(b), Comparison);
+
+    internal static bool Within(string path, string root)
+    {
+        // A volume root such as "/" or "C:\" already ends in its separator; never double it.
+        var parent = Path.GetFullPath(root);
+        if (!Path.EndsInDirectorySeparator(parent)) parent += Path.DirectorySeparatorChar;
+        return Same(path, root) || Path.GetFullPath(path).StartsWith(parent, Comparison);
+    }
+
+    internal static bool ScopeSame(string a, string b)
+    {
+        var x = Segments(a);
+        var y = Segments(b);
+        return x.Count == y.Count && MatchingPrefix(x, y, (a, b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool ScopeWithin(string path, string scope)
+    {
+        var x = Segments(path);
+        var y = Segments(scope);
+        return y.Count <= x.Count && MatchingPrefix(x, y, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant());
+    }
+
+    // Each of scope's segments matches path's: equal ignoring case, and not two names their
+    // shared parent lists side by side.
+    private static bool MatchingPrefix(List<string> path, List<string> scope, Func<string, string, bool> caseless)
+    {
+        var parent = "";
+        for (var i = 0; i < scope.Count; i++)
+        {
+            var (a, b) = (path[i], scope[i]);
+            if (a != b && (!caseless(a, b) || ListsBoth(parent, a, b)))
+                return false;
+            parent = i == 0 ? a : Path.Combine(parent, a);
+        }
+        return true;
+    }
+
+    private static bool ListsBoth(string directory, string a, string b)
+    {
+        if (directory.Length == 0) return false;
+        try
+        {
+            var names = Directory.EnumerateFileSystemEntries(directory).Select(entry => Path.GetFileName(entry)).ToHashSet(StringComparer.Ordinal);
+            return names.Contains(a) && names.Contains(b);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static List<string> Segments(string path)
+    {
+        var full = Full(path);
+        var root = Path.GetPathRoot(full)!;
+        var segments = new List<string> { root };
+        segments.AddRange(full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries));
+        return segments;
+    }
+
+    private static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+}

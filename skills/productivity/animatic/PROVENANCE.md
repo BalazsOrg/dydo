@@ -4,10 +4,10 @@ Source: [mattpocock/skills, skills/in-progress/animatic](https://github.com/matt
 commit `71009050da79506823464512ee76d71bbc014ce1`, the head of the open pull request
 [#1422](https://github.com/mattpocock/skills/pull/1422). The skill is on neither upstream `main`
 nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock; the license
-text is in the repository's `THIRD-PARTY-NOTICES.md`.
+text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
-`scripts/` and `kit/` are byte-identical to upstream. The Markdown files outside `kit/` carry an
-adapted-from header and light dydo tailoring: the config path `dydo/reference/animatic.md`,
+`scripts/` and `kit/` are byte-identical to upstream. The Markdown files outside `kit/` carry
+light dydo tailoring: the config path `dydo/reference/animatic.md`,
 reading and posting a PR on GitHub and a ticket in Linear, the PR's merger as its viewer, a
 `setup` run with the user's consent before the first `say` or `build` (with Kokoro's CUDA
 download skipped on Linux x64), and `<repo>` in the config's flags for the repository root. The

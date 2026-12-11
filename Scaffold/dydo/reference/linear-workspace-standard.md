@@ -16,36 +16,40 @@ type: reference
 
 - Whoever starts a step sets it In Progress and attaches the holder's T3 thread link, titled `T3 · <role> · <model>`; neither the assignee nor Linear's `delegate` carries identity.
 - Whoever started a step closes it; a parent's In Progress means its officer holds it.
-- `liveness` fires on a hop In Progress and quiet for 2 hours, or a ticket In Progress with no open hop for 2 hours, counted from the later of its last change and its latest `liveness <UTC time>: <outcome>` comment.
-- A reverted Merge goes Canceled with `reverted: <gate> red on <merge SHA>`.
-- On a re-plan, dead hops go Canceled with a one-line reason.
+- `liveness` fires on a sub-ticket In Progress and quiet for 2 hours, or a ticket In Progress with no open sub-ticket for 2 hours, counted from the later of its last change and its latest `liveness <UTC time>: <outcome>` comment.
+- A change whose merge is reverted goes back to its writer, and its ticket records `reverted: <gate> red on <merge SHA>`.
+- On a re-plan, dead sub-tickets go Canceled with a one-line reason.
 
 ## Ticket labels
 
-- Each hop's kind is its Type label: Implement, Review, Fix, Blocker and Wayfinding sit in the Type group next to `Merge`; setting them up is his Enablement.
+- The Type label says what a ticket is for: Feature, Bug, Review, Research, Question, Prototype, Wayfinding, Grilling, Walkthrough or Enablement. A docs request is a Feature. A part carries its parent's Type; no Type names a step of the work.
+- `Merge` and `Inquisition` are no longer Types, and go on no new ticket.
+- Every Review carries exactly one Scope label, set by whoever opens it: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition. An inquisition is a Review at Inquisition scope, and its sub-tickets are Reviews. A lens is what a scope switches on, and gets no label.
 - The Mode label, AFK or HITL, says who the work waits on.
-- Severity is `blocker`, `should` or `nit`: blocker, the intended case is wrong; should, a real bug callers will hit inside the intent; nit, everything else. FAIL means at least one blocker.
+- Severity is `blocker`, `should` or `nit`: blocker, the intended case is wrong; should, a real bug callers will hit inside the intent; nit, everything else. A case no real user would hit, and that would do little harm if one did, is a nit; a hostile user is a real user. FAIL means at least one blocker.
+- A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: it is fixed as the code evolves, or batched with other shoulds where a refactor naturally picks them up, never jumped on at once.
 
 ## Tickets
 
-- A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a scout, a lookup, one seat among several, a command or a file stays off the record.
+- A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a lookup, a native seat among several, a command or a file stays off the record.
 - One agent holds one ticket, and several steps given to one agent are wrapped in one ticket; sub-tickets may nest.
-- A leaf lane or a batched should is one ticket, with no hops.
-- Hops appear only under a step with its own review loop: Implement, Review (one per round), Fix and Merge, blocked in step order; each goes Todo → In Progress → Done and may be opened ahead in Todo.
-- A leaf's evidence check is a Review hop beside it.
-- At verdict time, blockers become a Fix rN ticket with one Blocker ticket per blocker inside it; Fix rN is Done when its blockers are Done and proof ran on the head; for parallel writers it splits into Fix rNb.
-- Merge sub-tickets: an AFK Merge for a feature-branch merge or a two-way main merge, a HITL Merge only for a one-way one.
+- A leaf lane or a batched should is one ticket.
+- A change's review is a Review ticket beside it, never under it, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
+- A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
+- At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and each blocker Bug closes Done when fixed. The next round is a new Review, opened only once every blocker Bug of the round is Done and proof ran on the fixed head.
+- A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: into a `feature/*` branch by `dydo merge`, the one entry point there, or into master for a two-way change; a one-way change into master lands only by his click.
+- The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 
 ## Communication and evidence
 
-- The verdict lives on the Review sub-ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo map` and `dydo survey board` show the latest verdict on its card.
+- The verdict lives on the Review ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo map` and `dydo survey board` show the latest verdict on its card.
 - The round-3 checkpoint is one line on the Review: `checkpoint: one more round, because …` or `escalated: …`.
 - A nit is one line on its record; an inquisition round's nits go on that round's nit ticket.
 
 ## Shoulds
 
-- A should is registered as a child of the ticket where it was found, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate.
+- A should is registered as a child of the ticket where it was found, the ticket a Review judged and never the Review, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate.
 - A should's parent may close Done while the should stays open.
 - Shoulds are collected into a `Shoulds batch N` root ticket the coordinator cuts for one captain (Type `Feature` by default); there is no standing collection ticket.
 - The batch captain re-parents the shoulds into it and keeps a `related: found in <KEY> rN` link on each.
@@ -53,7 +57,7 @@ type: reference
 
 ## Spec and contract
 
-- The spec is a main Linear document on the Project, `Spec: <Project>`, with C8's headings: problem, behaviour, decisions, out of scope, acceptance checks. A sub-feature that needs defining well gets its own spec, linked from it. The map holder writes and refines it; at acceptance it is deleted after its lasting parts move to DRs, the glossary, docs and the verification map.
+- The spec is a main Linear document on the Project, `Spec: <Project>`, with C8's headings: problem, behaviour, decisions, out of scope, acceptance checks. A sub-feature that needs defining well gets its own spec, linked from it. The map holder writes and refines it; at acceptance it is deleted after its lasting parts move to DRs, the glossaries, docs and the verification map.
 - A contract is one ticket's expected outcome, in its description. It quotes and links the spec sections it derives from, and that frozen quote replaces pinning a commit.
 
 ## Priority

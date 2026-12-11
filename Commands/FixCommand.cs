@@ -118,14 +118,14 @@ public static class FixCommand
             if (Directory.Exists(path))
             {
                 var directoryPath = Path.GetFullPath(path);
-                var corpusRoot = PathUtils.FindDocsFolder(Environment.CurrentDirectory);
+                var corpusRoot = DocsFolder.Find(Environment.CurrentDirectory);
                 if (corpusRoot == null)
                     return null;
 
                 corpusRoot = Path.GetFullPath(corpusRoot);
-                if (CheckDocValidator.IsUnderScope(corpusRoot, directoryPath))
+                if (PathContainment.ScopeWithin(corpusRoot, directoryPath))
                     return new FixScope(corpusRoot, null, null);
-                if (!CheckDocValidator.IsUnderScope(directoryPath, corpusRoot))
+                if (!PathContainment.ScopeWithin(directoryPath, corpusRoot))
                 {
                     error = $"Path is outside the docs tree: {path}";
                     return null;
@@ -140,7 +140,7 @@ public static class FixCommand
             return null;
         }
 
-        var docsPath = PathUtils.FindDocsFolder(Environment.CurrentDirectory);
+        var docsPath = DocsFolder.Find(Environment.CurrentDirectory);
         return docsPath == null ? null : new FixScope(Path.GetFullPath(docsPath), null, null);
     }
 
@@ -151,8 +151,8 @@ public static class FixCommand
 
         for (var cursor = parent; cursor != null; cursor = cursor.Parent)
         {
-            var candidate = PathUtils.FindDocsFolder(cursor.FullName);
-            if (candidate != null && CheckDocValidator.IsUnderScope(filePath, candidate))
+            var candidate = DocsFolder.Find(cursor.FullName);
+            if (candidate != null && PathContainment.ScopeWithin(filePath, candidate))
                 return candidate;
         }
 
@@ -164,11 +164,9 @@ public static class FixCommand
         if (scope.FilePath == null)
             return scope.DirectoryPath == null
                 ? resolutionCorpus
-                : resolutionCorpus.Where(doc => CheckDocValidator.IsUnderScope(doc.FilePath, scope.DirectoryPath)).ToList();
+                : resolutionCorpus.Where(doc => PathContainment.ScopeWithin(doc.FilePath, scope.DirectoryPath)).ToList();
 
-        var selected = resolutionCorpus.Where(doc =>
-            PathUtils.NormalizePath(Path.GetFullPath(doc.FilePath)).Equals(
-                PathUtils.NormalizePath(scope.FilePath), StringComparison.OrdinalIgnoreCase)).ToList();
+        var selected = resolutionCorpus.Where(doc => PathContainment.ScopeSame(doc.FilePath, scope.FilePath)).ToList();
 
         if (selected.Count == 1)
             return selected;

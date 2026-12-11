@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # The renderer and the style
 
 ## Another renderer

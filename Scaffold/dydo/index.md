@@ -19,7 +19,8 @@ comes after you.
   release history, pitfalls, and legacy FutureFeature records.
 - [dydo glossary](reference/dydo-glossary.md) - locked definitions of how work is named: the Linear
   work graph, fog and question tickets, roles and skills, evidence - and the retired PM terms to avoid.
-- [glossary.md](glossary.md) - this project's own domain vocabulary.
+- [glossary.md](glossary.md) - this project's root domain glossary: the universal terms, and the list
+  of area glossaries.
 
 About to write or edit any doc? [Writing docs](reference/writing-docs.md) is the standard it is
 held to.

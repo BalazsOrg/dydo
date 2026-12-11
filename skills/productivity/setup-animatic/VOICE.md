@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # The voice
 
 A voice is one flag on every `animatic.mjs` command: `--engine` (with `--voice`) for an engine the script drives itself, or `--tts-command` for anything else. Test a candidate with `say` (SKILL.md step 3) before recommending it to the user by name.

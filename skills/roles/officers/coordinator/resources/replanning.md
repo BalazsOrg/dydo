@@ -8,7 +8,7 @@ Arrivals:
 
 Exits:
 
-- Once the re-plan is filed and its dead hops are Canceled with a one-line reason, sequence what it filed and go back to watching.
+- Once the re-plan is filed and its dead sub-tickets are Canceled with a one-line reason, sequence what it filed and go back to watching.
 
 ## Save, resume and end
 

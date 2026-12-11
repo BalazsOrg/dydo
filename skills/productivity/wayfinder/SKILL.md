@@ -3,8 +3,6 @@ name: wayfinder
 description: Fog in a Project map or inside one ticket. Chart the visible route as Wayfinding Tickets and resolve them one at a time until the destination is reached.
 ---
 
-<!-- Adapted from mattpocock/skills wayfinder at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Wayfinder
 
 The destination is known, but the route is wrapped in **fog**. Wayfinding finds that route; it does
@@ -54,11 +52,11 @@ Open tickets are found through Linear queries.
 
 ## Not yet specified
 
-<!-- see "Fog of war": in-scope fog you can't create a ticket for yet; graduates as the frontier advances -->
+<in-scope fog you cannot ticket yet ("Fog of war"); it graduates as the frontier advances>
 
 ## Out of scope
 
-<!-- see "Out of scope": work ruled beyond the destination; closed, never graduates -->
+<work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
 At delivery scale, the parent Task is the local map; the Project's map holder should already have
@@ -71,7 +69,8 @@ contract, or the Project map is escalated to the Project's map holder instead.
 The map contains both Tasks and Wayfinding Tickets. Tasks are the route someone builds; a Ticket
 Captain owns each one end to end. Wayfinding Tickets clear the fog around that route.
 
-Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session.
+Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session, and its level, as "Your level" in the
+`ticket-captain` skill defines it.
 Assignment is the claim: assign it first, before any work, so concurrent sessions skip it.
 
 Blocking uses Linear's native dependency relationship: essential because it renders the frontier
@@ -84,7 +83,7 @@ protocol. Assets created while resolving a ticket are linked from it, not pasted
 
 For the Project's map holder, contracts are tickets under the Project; for a captain they are
 Sub-tickets under its ticket. The same Types, statuses and chain hold. The captain specifies its parent before naming
-disjoint parallel lanes, and each merging lane or ticket gets its own Merge Sub-ticket in order, except an atomic ticket's own merge into main.
+disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
 
@@ -96,11 +95,12 @@ agent never stands in for the user's side of it (a grilling agent that answers i
 broken this).
 
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
-  it. Its Ticket Captain and crew carry it through its contract, production, review, and its Merge
-  Sub-ticket.
+  it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
+  review, and its merge.
 - **Research**: Reading documentation, third-party APIs, or local resources like knowledge
-  bases to surface a fact a decision waits on. Resolved by a subagent that calls the Skill tool with
-  "research". Use when authoritative evidence, inside or outside the repository, can settle the fact.
+  bases to surface a fact a decision waits on. Resolved by a fresh ticket captain, dispatched with
+  `/ticket-captain`, which answers it by its Research resource. Use when authoritative evidence,
+  inside or outside the repository, can settle the fact.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
@@ -110,10 +110,10 @@ broken this).
 - **Question** (Mode set by its stage): one open call. Whoever opens it sets its stage label:
   `research` or `council` (AFK), or `his-call` (HITL) (H23).
   - A need passed up opens at stage `research`, held by a fresh ticket captain who researches it
-    first with `research` crew (H16, H23).
+    first by its Research resource (H16, H23).
   - After the research, its captain answers it, or opens a child Question (L18):
-    - a `council` child, an AFK council chaired with the ticket captain's council-chair resource
-      (L23);
+    - a `council` child, an AFK Question whose captain convenes `/council` to decide the call or
+      prepare it for the user (L23);
     - a `his-call` child, which joins the coordinator's HITL queue, only when the call is worth the
       user's time (H16, H18).
 - **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
@@ -123,8 +123,9 @@ broken this).
 
 A captain drives Enablement alone where it can (AFK); for human-only steps it uses `wizard` in
 a top-level HITL session. Prototype also has a captain. A Grilling goes to a fresh ticket captain,
-and a Question to a fresh ticket captain at its stage (H15, H16, H22). Research stays with the map
-holder. Enablement is resolved when the work is done; the answer records what was done and any resulting
+and a Question to a fresh ticket captain at its stage (H15, H16, H22). A Research ticket goes to a fresh
+ticket captain that the map holder dispatches; a map holder at level 0 passes the need to its
+officer by Ask instead. Enablement is resolved when the work is done; the answer records what was done and any resulting
 facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
@@ -159,15 +160,16 @@ the fog.
 
 - Decide an obvious, reversible call where it arises; it never becomes a ticket (H16).
 - Decide a call a Decision Record clearly settles, citing the record (L18).
-- Open a Question at stage `research` for any other call (L18, H23).
+- Open a Question at stage `research` for any other call (L18, H23). A captain at level 0 opens
+  none: it sends the call to its officer by Ask, in the `ticket-captain` skill.
 
 Fog can surface through several hands:
 
 | Found by | Recording path |
 |---|---|
 | Project's map holder | create and wire it while charting, or as delivery clears Project fog |
-| An implementer or other crew | return it to the Ticket Captain |
-| Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16) |
+| A native helper | return it to the captain that started it |
+| Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16); at level 0, send it to its officer by Ask instead |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -211,14 +213,24 @@ Charting starts from a Linear Project and a loose destination.
    `dydo/reference/feature-spec-convention.md`. Commit a new spec under the map holder's custody and
    make that commit reachable to recipients before relying on its Project-map link; otherwise record
    the anchor as unresolved. Atomic intent stays in its ticket.
+   A spec you write or refine may get one scout pass, when its risk is worth it, and never a
+   second (R4). A native helper runs it with the helper prompt in the ticket captain's Research
+   resource (`skills/roles/officers/ticket-captain/resources/research.md`), the whole of it, the spec as its source and
+   "which choices does this spec leave open to the agent who must build it?" as its question. One
+   difference: it returns each open choice as a Question, with the options it sees and its
+   citation, and never PASS or FAIL. Answer or escalate each Question like any
+   other fog.
 4. **Create the tickets you can specify now**, both Tasks and Wayfinding Tickets, then wire blocking
    edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
    Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
    them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
-   walking skeleton first, the landing last.
-5. **Fire the Research subagents.** For each Research Ticket just created that is unassigned, in
-   `Todo` and unblocked, claim it, then spin up a subagent that uses `research` to resolve it in parallel, recording its cited findings as a comment on that ticket.
+   walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
+   it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
+   map to the Question key its officer sends back, staffed or already answered.
+5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
+   `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
+   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map
@@ -229,7 +241,7 @@ one, take the next ticket rather than asking the user to choose.
 1. Load the **map**: the low-resolution view, not every ticket body.
 2. Choose the ticket. If one was named, use it. Otherwise take the first pickable frontier ticket in `Todo`.
    A captain-held Type goes to its Ticket Captain, which claims it; a Question goes to a fresh
-   ticket captain at its stage (H16, H23). For a map-holder-held Type, claim it before work.
+   ticket captain at its stage (H16, H23).
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
 4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution

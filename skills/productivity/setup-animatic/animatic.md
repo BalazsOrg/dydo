@@ -3,8 +3,6 @@ area: reference
 type: reference
 ---
 
-<!-- Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # Animatic
 
 The `animatic` skill's toolchain for this repo, chosen and tested with `setup-animatic`. Edit it by hand, or run `setup-animatic` again to change a tool.

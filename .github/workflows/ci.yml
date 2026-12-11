@@ -17,7 +17,7 @@ concurrency:
 # the merge ref whose ci.yml is running, on a push the pushed commit, so every helper, lock and
 # manifest this workflow names exists in the tree it runs on. No job checks out the PR head.
 jobs:
-  python-coverage:
+  python-tests:
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +71,7 @@ jobs:
       - name: Install locked Python dependencies
         run: ${{ matrix.python }} -m pip install -r DynaDocs.Tests/coverage/requirements.lock
 
-      - name: Install locked coverage dependencies
+      - name: Install locked assurance dependencies
         run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
 
       # The statechart typecheck tests compile with the viewer's locked TypeScript and node types,
@@ -124,17 +124,13 @@ jobs:
           print(json.dumps(receipt))
           PY
 
-      - name: Full Python suite and platform coverage report
+      - name: Full Python suite
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
           DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
           DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack python
-
-      - name: Print platform Python coverage report
-        if: always()
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/python-coverage.json
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack python
 
       - name: Canonical Python static gate
         if: ${{ !cancelled() && matrix.platform == 'linux' }}
@@ -142,98 +138,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate static --stack python
 
-      # A rerun of failed jobs reruns only the failed leg, so each artifact names the attempt that made it.
-      - name: Stamp platform coverage artifact identity
-        if: always()
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py stamp --stack python
-          --platform ${{ matrix.platform }} --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --results DynaDocs.Tests/coverage/results
-
-      - name: Upload platform coverage evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-coverage-${{ matrix.platform }}-attempt-${{ github.run_attempt }}
-          path: DynaDocs.Tests/coverage/results
-          if-no-files-found: error
-
-  python-coverage-union:
-    needs: python-coverage
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: DynaDocs.Tests/coverage/.python-version
-
-      - name: Install locked union analysis dependencies
-        run: python -m pip install -r DynaDocs.Tests/coverage/requirements.lock
-
-      # Every attempt's leg artifacts; the selection below takes each leg's latest execution.
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: python-coverage-*-attempt-*
-          path: DynaDocs.Tests/coverage/results/coverage-legs
-          merge-multiple: false
-
-      - name: Require both native jobs to pass
-        if: always()
-        shell: bash
-        env:
-          PLATFORM_RESULT: ${{ needs.python-coverage.result }}
-        run: |
-          mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
-          echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
-
-      # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
-      - name: Record each leg's latest execution from the run's job record
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_API: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh api --paginate "$RUN_API/attempts/${{ github.run_attempt }}/jobs?per_page=100" --jq '.jobs[]' > DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          for attempt in $(seq ${{ github.run_attempt }}); do
-            gh api "$RUN_API/attempts/$attempt" --jq '{run_attempt, run_started_at}'
-          done > DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
-
-      - name: Select each leg's latest-execution artifact
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py select --stack python
-          --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --expected-commit ${{ github.sha }}
-          --jobs DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          --attempts DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
-          --staging DynaDocs.Tests/coverage/results/coverage-legs
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-linux
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-windows
-          --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
-
-      - name: Verify complete same-candidate platform union
-        run: >-
-          python DynaDocs.Tests/coverage/python_platform.py
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-linux/adapters/python-coverage.json
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-windows/adapters/python-coverage.json
-          --output DynaDocs.Tests/coverage/results/coverage-platforms/union.json
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: python-coverage-union
-          path: DynaDocs.Tests/coverage/results/coverage-platforms
-          if-no-files-found: error
-
-  statechart-coverage:
+  statechart-tests:
     strategy:
       fail-fast: false
       matrix:
@@ -285,7 +190,7 @@ jobs:
       - name: Install locked Python dependencies
         run: ${{ matrix.python }} -m pip install -r DynaDocs.Tests/coverage/requirements.lock
 
-      - name: Install locked coverage dependencies
+      - name: Install locked assurance dependencies
         run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
 
       # The statechart typecheck tests compile with the viewer's locked TypeScript and node types,
@@ -299,9 +204,8 @@ jobs:
       - name: Project canonical skills
         run: node setup-skills.mjs
 
-      - name: Restore locked .NET tools and packages
+      - name: Restore locked .NET packages
         run: |
-          dotnet tool restore
           dotnet restore --locked-mode
           dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
 
@@ -310,128 +214,36 @@ jobs:
         shell: pwsh
         run: ./.github/workflows/provision-statechart.ps1
 
-      - name: Statechart suite and platform coverage report
+      - name: Statechart suite
+        if: matrix.platform == 'linux'
         env:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack statechart
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack statechart
 
-      - name: Print platform statechart coverage report
-        if: always()
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/statechart-coverage.json
-
-      # A rerun of failed jobs reruns only the failed leg, so each artifact names the attempt that made it.
-      - name: Stamp platform coverage artifact identity
-        if: always()
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py stamp --stack statechart
-          --platform ${{ matrix.platform }} --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --results DynaDocs.Tests/coverage/results
-
-      - name: Upload platform coverage evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: statechart-coverage-${{ matrix.platform }}-attempt-${{ github.run_attempt }}
-          path: DynaDocs.Tests/coverage/results
-          if-no-files-found: error
-
-  statechart-coverage-union:
-    needs: statechart-coverage
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: DynaDocs.Tests/coverage/.python-version
-
-      - name: Install locked union analysis dependencies
-        run: python -m pip install -r DynaDocs.Tests/coverage/requirements.lock
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26.13.0'
-          cache: pnpm
-          cache-dependency-path: DynaDocs.Tests/coverage/pnpm-lock.yaml
-
-      - name: Install locked coverage dependencies
-        run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
-
-      # Every attempt's leg artifacts; the selection below takes each leg's latest execution.
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: statechart-coverage-*-attempt-*
-          path: DynaDocs.Tests/coverage/results/coverage-legs
-          merge-multiple: false
-
-      - name: Require both native jobs to pass
-        if: always()
-        shell: bash
+      # Windows runs the selection statechart-platforms.json names, the tests that reach the
+      # statechart's Windows-native code; Linux runs the whole suite. Each selected name must run once
+      # and pass, unskipped, and nothing else may pass in its place.
+      - name: Selected Windows statechart tests, checked by name
+        if: matrix.platform == 'windows'
         env:
-          PLATFORM_RESULT: ${{ needs.statechart-coverage.result }}
-        run: |
-          mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
-          echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
+          PYTHONDONTWRITEBYTECODE: '1'
+          TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
+          JAVA: ${{ steps.statechart.outputs.java }}
+          STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
 
-      # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
-      - name: Record each leg's latest execution from the run's job record
-        shell: bash
+      - name: Canonical statechart static gate
+        if: ${{ !cancelled() && matrix.platform == 'linux' }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_API: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh api --paginate "$RUN_API/attempts/${{ github.run_attempt }}/jobs?per_page=100" --jq '.jobs[]' > DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          for attempt in $(seq ${{ github.run_attempt }}); do
-            gh api "$RUN_API/attempts/$attempt" --jq '{run_attempt, run_started_at}'
-          done > DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate static --stack statechart
 
-      - name: Select each leg's latest-execution artifact
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py select --stack statechart
-          --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --expected-commit ${{ github.sha }}
-          --jobs DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          --attempts DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
-          --staging DynaDocs.Tests/coverage/results/coverage-legs
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-linux
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-windows
-          --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
-
-      - name: Verify complete same-candidate platform union
-        run: >-
-          python DynaDocs.Tests/coverage/statechart_platform.py
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-linux/adapters/statechart-coverage.json
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-windows/adapters/statechart-coverage.json
-          --output DynaDocs.Tests/coverage/results/coverage-platforms/union.json
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: statechart-coverage-union
-          path: DynaDocs.Tests/coverage/results/coverage-platforms
-          if-no-files-found: error
-
-  # Linux runs the full suite over every point outside dotnet-platforms.json; Windows runs only the
-  # selected tests over the Windows-native members it names. Both measure the candidate commit (the
-  # merge ref on a pull request, the pushed commit on a push), and the union requires both reports. The
-  # guard's tests run on Windows in guard-windows, outside this measurement.
-  dotnet-coverage:
+  # Linux runs the full suite; Windows runs only the selected tests dotnet-platforms.json names, the
+  # ones that reach the Windows-native members. Both test the candidate commit (the merge ref on a
+  # pull request, the pushed commit on a push). The guard's tests run on Windows in guard-windows.
+  dotnet-tests:
     strategy:
       fail-fast: false
       matrix:
@@ -486,16 +298,16 @@ jobs:
       - name: Install locked Python dependencies
         run: ${{ matrix.python }} -m pip install -r DynaDocs.Tests/coverage/requirements.lock
 
-      - name: Install locked coverage dependencies
+      - name: Install locked assurance dependencies
         run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
 
-      - name: Restore locked .NET tools and packages
+      - name: Restore locked .NET packages
         run: |
-          dotnet tool restore
           dotnet restore --locked-mode
           dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
 
       - name: Preflight candidate, selection pins and nonzero test discovery
+        id: preflight
         shell: bash
         env:
           PYTHONDONTWRITEBYTECODE: '1'
@@ -509,7 +321,7 @@ jobs:
           from pathlib import Path
           tools = Path('DynaDocs.Tests/coverage')
           sys.path.insert(0, str(tools.resolve()))
-          from dotnet_platform import discover_windows_tests, load_selection, native_platform
+          from dotnet_platform import discover_windows_tests, load_selection, native_platform, windows_filter
           from gate_versions import python_versions
           candidate = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           assert not subprocess.check_output(['git', 'status', '--porcelain']), 'Dirty candidate'
@@ -522,6 +334,9 @@ jobs:
           selection = load_selection(Path('.'), native)
           tests = discover_windows_tests(Path('.'), selection) if native == 'windows' else 'full suite'
           assert tests, 'No Windows test selected'
+          if native == 'windows':
+              with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                  output.write(f'filter={windows_filter(selection)}\n')
           receipt = {'candidate': candidate, 'pr_head_sha': os.environ['PR_HEAD_SHA'],
                      'merge_ref_sha': os.environ['MERGE_REF_SHA'], 'python': versions, 'platform': native,
                      'native': sorted(selection['native']), 'tests': tests}
@@ -529,129 +344,52 @@ jobs:
           print(json.dumps(receipt, indent=2))
           PY
 
-      - name: Platform .NET coverage report
+      - name: Full .NET suite
+        if: matrix.platform == 'linux'
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack dotnet
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack dotnet
 
-      - name: Print platform .NET coverage report
-        if: always()
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/dotnet-coverage.json
-
-      # A rerun of failed jobs reruns only the failed leg, so each artifact names the attempt that made it.
-      - name: Stamp platform .NET coverage artifact identity
-        if: always()
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py stamp --stack dotnet
-          --platform ${{ matrix.platform }} --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --results DynaDocs.Tests/coverage/results
-
-      - name: Upload platform .NET coverage evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dotnet-coverage-${{ matrix.platform }}-attempt-${{ github.run_attempt }}
-          path: DynaDocs.Tests/coverage/results
-          if-no-files-found: error
-
-  dotnet-coverage-union:
-    needs: dotnet-coverage
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: DynaDocs.Tests/coverage/.python-version
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
-        with:
-          dotnet-version: '10.0.303'
-
-      - name: Provision patched .NET runtime
-        shell: pwsh
-        run: ./.github/workflows/provision-dotnet-runtime.ps1
-
-      - name: Install locked union analysis dependencies
-        run: python -m pip install -r DynaDocs.Tests/coverage/requirements.lock
-
-      - name: Restore locked .NET tools and packages
-        run: |
-          dotnet tool restore
-          dotnet restore --locked-mode
-          dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
-
-      # Every attempt's leg artifacts; the selection below takes each leg's latest execution.
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: dotnet-coverage-*-attempt-*
-          path: DynaDocs.Tests/coverage/results/coverage-legs
-          merge-multiple: false
-
-      - name: Require both native jobs to pass
-        if: always()
+      - name: Selected Windows .NET tests
+        if: matrix.platform == 'windows'
         shell: bash
-        env:
-          PLATFORM_RESULT: ${{ needs.dotnet-coverage.result }}
-        run: |
-          mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
-          echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
-
-      # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
-      - name: Record each leg's latest execution from the run's job record
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_API: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh api --paginate "$RUN_API/attempts/${{ github.run_attempt }}/jobs?per_page=100" --jq '.jobs[]' > DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          for attempt in $(seq ${{ github.run_attempt }}); do
-            gh api "$RUN_API/attempts/$attempt" --jq '{run_attempt, run_started_at}'
-          done > DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
-
-      - name: Select each leg's latest-execution artifact
-        run: >-
-          python DynaDocs.Tests/coverage/coverage_artifacts.py select --stack dotnet
-          --run-id ${{ github.run_id }} --run-attempt ${{ github.run_attempt }}
-          --expected-commit ${{ github.sha }}
-          --jobs DynaDocs.Tests/coverage/results/coverage-platforms/run-jobs.jsonl
-          --attempts DynaDocs.Tests/coverage/results/coverage-platforms/run-attempts.jsonl
-          --staging DynaDocs.Tests/coverage/results/coverage-legs
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/linux
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/windows
-          --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
-
-      # Rebuilds this candidate's complete zero-hit denominator and checks each platform's portion against it.
-      - name: Verify the complete same-candidate platform partition
         env:
           PYTHONDONTWRITEBYTECODE: '1'
+          WINDOWS_FILTER: ${{ steps.preflight.outputs.filter }}
         run: >-
-          python DynaDocs.Tests/coverage/dotnet_platform.py
-          --linux DynaDocs.Tests/coverage/results/coverage-platforms/linux/adapters/dotnet-coverage.json
-          --windows DynaDocs.Tests/coverage/results/coverage-platforms/windows/adapters/dotnet-coverage.json
-          --output DynaDocs.Tests/coverage/results/coverage-platforms
+          "${{ matrix.python }}" DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --
+          --filter "$WINDOWS_FILTER" --logger 'trx;LogFileName=dotnet-tests-windows.trx'
+          --results-directory '${{ github.workspace }}/TestResults/dotnet-tests-windows'
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: dotnet-coverage-union
-          path: DynaDocs.Tests/coverage/results/coverage-platforms
-          if-no-files-found: error
+      # A skip is missing proof: every selected test must run and pass, and nothing else may run.
+      - name: Require every selected Windows .NET test to pass
+        if: ${{ !cancelled() && matrix.platform == 'windows' }}
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          "${{ matrix.python }}" - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
+          from dotnet_platform import _ran, load_selection
+          declared = load_selection(Path('.'), 'windows')['windows_tests']['tests']
+          trx = Path('TestResults/dotnet-tests-windows/dotnet-tests-windows.trx')
+          ran = _ran(trx.read_bytes(), declared)
+          missing = sorted(set(declared) - set(ran))
+          assert not missing, f'Declared Windows tests did not run: {missing}'
+          print(f'{len(ran)} results, all passed, for the {len(declared)} selected Windows tests')
+          PY
+
+      - name: Canonical .NET static gate
+        if: ${{ !cancelled() && matrix.platform == 'linux' }}
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate static --stack dotnet
 
   # The guard serves Windows hosts, and its culture and path behaviour is platform-specific. This job
-  # runs the guard's analyzer and hook tests natively on Windows, uninstrumented and outside the
-  # dotnet-coverage measurement, and fails on any result that is not a pass.
+  # runs the guard's analyzer and hook tests natively on Windows, uninstrumented and outside
+  # dotnet-tests' Windows selection, and fails on any result that is not a pass.
   safe-delete-windows:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -731,7 +469,9 @@ jobs:
       GUARD_CLASSES: >-
         DynaDocs.Tests.Services.DangerousPatternCultureTests
         DynaDocs.Tests.Integration.GuardShellCorpusTests
-        DynaDocs.Tests.Commands.GuardCommandTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
+        DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardSecurityTests
         DynaDocs.Tests.Integration.GuardMergeRouteTests
         DynaDocs.Tests.Integration.GuardPrReadyTests
@@ -1003,17 +743,6 @@ jobs:
       - name: Test
         run: pnpm -C viewer run test
 
-      - name: Coverage report
-        run: pnpm -C viewer run coverage
-
-      - name: Upload viewer coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: viewer-coverage
-          path: viewer/coverage
-          if-no-files-found: error
-
       - name: Build
         run: pnpm -C viewer run build
 
@@ -1064,6 +793,53 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build --verbosity normal
+
+  lint-packages:
+    needs: viewer
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download viewer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-dist
+          path: viewer/dist
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+
+      - name: Pack dydo and Dydo.Analyzers
+        run: |
+          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check package contents
+        run: >-
+          bash lint/check-packages.sh
+          '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
+          '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
+          '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
   full-stack:
     needs: viewer

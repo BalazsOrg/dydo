@@ -143,7 +143,6 @@ public static class InitCommand
         Console.WriteLine();
         Console.WriteLine("Next steps:");
         Console.WriteLine("  1. Customize dydo/understand/architecture.md for your project");
-        Console.WriteLine("  2. Customize dydo/guides/coding-standards.md");
         Console.WriteLine();
 
         var completionResult = ShellCompletionInstaller.Install();
@@ -194,7 +193,7 @@ public static class InitCommand
                 Console.WriteLine("  - Codex hooks configured");
             }
 
-            UpdateGitignore(projectRoot, config?.Structure.Root ?? "dydo", integrations);
+            UpdateGitignore(projectRoot, ConfigFileLocator.RootFolder(config?.Structure.Root ?? ""), integrations);
 
             // Joining wires this machine, but the integration set is project state: record it
             // so dydo.json reflects every integration the project actually uses (issue 0300).
@@ -349,6 +348,7 @@ public static class InitCommand
 
         // The guard is project wiring every clone needs, so it rides the committed file.
         ConfigureGuardHook(root, GuardMatcher, ClaudeGuardHookCommand);
+        ConfigureGuardHook(root, PostWriteMatcher, ClaudePostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(root, "Stop", DydoStopHookCommand);
 
         var content = JsonText.Render(original?.Text, root);
@@ -596,30 +596,44 @@ public static class InitCommand
     // Grep, PowerShell, plan mode) are left out because Codex never emits them.
     private const string CodexGuardMatcher = "Bash|apply_patch|Edit|Write|Agent|" + CodexShellTools;
 
+    // The PostToolUse entry runs the same guard after a file write lands, for the skill-comment
+    // nudge (DYD-1885, DYD-1909): Claude's file-writing tools, and Codex's apply_patch under its three names.
+    private const string PostWriteMatcher = "Write|Edit|MultiEdit";
+    private const string CodexPostWriteMatcher = "apply_patch|Edit|Write";
+
     // The Claude Code hook alone carries the host marker: it is the guard's only proof that the
     // host can answer an ask (the mode-set rerun). The Codex hook stays unmarked, so it is denied.
     private const string GuardHookCommand = "dydo guard";
     private const string ClaudeGuardHookCommand = ClaudeGuardWiring.HookCommand;
 
+    // The PostToolUse hook's own marker picks the guard's never-blocking lane before it reads the payload.
+    private const string PostWriteHookCommand = GuardHookCommand + " --post-write";
+    private const string ClaudePostWriteHookCommand = ClaudeGuardHookCommand + " --post-write";
+
+    // Every guard command dydo wires, in any event: one entry per event is dydo's, whichever it was.
+    private static readonly string[] DydoGuardCommands =
+        [GuardHookCommand, ClaudeGuardHookCommand, PostWriteHookCommand, ClaudePostWriteHookCommand];
+
     // dydo installs no Stop hook, and `dydo guard --stop` is not a guard option, so a Stop entry
     // running it would fail every turn end.
     private const string DydoStopHookCommand = "dydo guard --stop";
 
-    // Exactly one dydo guard entry, standing where dydo's first one stood, so a rerun changes
-    // nothing and foreign entries keep their place.
-    private static void ConfigureGuardHook(JsonNode settings, string matcher, string guardCommand = GuardHookCommand)
+    // Exactly one dydo guard entry under the event, standing where dydo's first one stood, so a
+    // rerun changes nothing and foreign entries keep their place.
+    private static void ConfigureGuardHook(JsonNode settings, string matcher, string guardCommand = GuardHookCommand,
+        string eventName = "PreToolUse")
     {
         var hooks = settings["hooks"]?.AsObject() ?? new JsonObject();
         settings["hooks"] = hooks;
 
-        var preToolUse = hooks["PreToolUse"]?.AsArray() ?? new JsonArray();
-        hooks["PreToolUse"] = preToolUse;
+        var entries = hooks[eventName]?.AsArray() ?? new JsonArray();
+        hooks[eventName] = entries;
 
-        var first = preToolUse.ToList().FindIndex(entry => entry is JsonObject candidate &&
+        var first = entries.ToList().FindIndex(entry => entry is JsonObject candidate &&
             candidate["hooks"] is JsonArray entryHooks &&
-            entryHooks.Any(hook => IsCommand(hook, GuardHookCommand, ClaudeGuardHookCommand)));
+            entryHooks.Any(hook => IsCommand(hook, DydoGuardCommands)));
         // Every entry before the first holds no dydo command and survives, so first stays in range.
-        RemoveDydoGuardEntries(preToolUse, GuardHookCommand, ClaudeGuardHookCommand);
+        RemoveDydoGuardEntries(entries, DydoGuardCommands);
 
         var hookCommand = new JsonObject
         {
@@ -634,7 +648,7 @@ public static class InitCommand
             ["matcher"] = matcher,
             ["hooks"] = hooksArray
         };
-        preToolUse.Insert(first < 0 ? preToolUse.Count : first, guardEntry);
+        entries.Insert(first < 0 ? entries.Count : first, guardEntry);
     }
 
     // An event array dydo empties goes with it, and so does a hooks object it empties; one that
@@ -695,6 +709,7 @@ public static class InitCommand
         var settings = LoadJsonSettings(original?.Text);
 
         ConfigureGuardHook(settings, CodexGuardMatcher);
+        ConfigureGuardHook(settings, CodexPostWriteMatcher, PostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(settings, "Stop", DydoStopHookCommand);
 
         JsonText.Write(hooksPath, original, settings);

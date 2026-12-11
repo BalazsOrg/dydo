@@ -5,17 +5,13 @@ type: hub
 
 # dydo Law
 
+dydo's principles live in its `dydo-principles` skill, `skills/engineering/dydo-principles/SKILL.md` ([DR 073](../../project/decisions/073-the-law-moves-into-the-skill-layer.md)). The records stay here.
+
 - [Axioms](./axioms.md) - The seven foundations
-- [Attention](./attention.md) - Principles
-- [Effort](./effort.md) - Principles
-- [Context](./context.md) - Principles
-- [Design](./design.md) - Principles
-- [Review](./review.md) - Principles
-- [Verification](./verification.md) - Principles
 - [Case Studies](./cases/readme.md) - Optional git records of origins
 - [Retired Principles](./retired.md) - Retirement record
 
 ## Related
 
-- [Law](../_law.md) - Product and tech laws
+- [Law](../_law.md) - The law's records
 - [dydo Glossary](../../reference/dydo-glossary.md) - Law vocabulary

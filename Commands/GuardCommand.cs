@@ -26,7 +26,9 @@ using DynaDocs.Utils;
 /// - Exit code 0, empty stdout = action allowed
 /// - Hook-mode refusal: exit code 0 with one PreToolUse deny-decision object on stdout
 ///   (GuardCommand.Refusal.cs); the same text also goes to stderr
-/// - CLI-mode or non-PreToolUse-event refusal: exit code 2, message on stderr
+/// - CLI-mode or other-event refusal: exit code 2, message on stderr
+/// - --post-write, or a PostToolUse payload: always exit code 0; at most one additionalContext
+///   object on stdout (GuardCommand.SkillComments.cs)
 /// </summary>
 public static partial class GuardCommand
 {
@@ -74,18 +76,30 @@ public static partial class GuardCommand
             Description = "The host whose hook runs the guard; dydo init writes 'claude' into the Claude Code hook"
         };
 
+        var postWriteOption = new Option<bool>("--post-write")
+        {
+            Description = "Marks the PostToolUse hook dydo init writes: report on a landed write, never block"
+        };
+
         var command = new Command("guard", "Check if current agent can perform action (used by hooks)");
         command.Options.Add(actionOption);
         command.Options.Add(pathOption);
         command.Options.Add(commandOption);
         command.Options.Add(hostOption);
+        command.Options.Add(postWriteOption);
+        command.Subcommands.Add(GuardLiftCommand.Create());
 
         command.SetAction(parseResult =>
         {
             var cliAction = parseResult.GetValue(actionOption);
             var cliPath = parseResult.GetValue(pathOption);
             var cliCommand = parseResult.GetValue(commandOption);
-            return Execute(cliAction, cliPath, cliCommand, parseResult.GetValue(hostOption));
+            var host = parseResult.GetValue(hostOption);
+            // The post-write lane is chosen by the hook's own argv, before the payload is read, so
+            // no payload can carry it into a refusal.
+            return parseResult.GetValue(postWriteOption)
+                ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait))
+                : Execute(cliAction, cliPath, cliCommand, host);
         });
 
         return command;
@@ -129,11 +143,12 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv);
+        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
-    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host)
+    private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host,
+        TimeSpan? stdinWait = null)
     {
         var hasCliArgs = cliAction != null || cliPath != null || cliCommand != null;
         string? filePath = null, action = null, bashCommand = null;
@@ -142,8 +157,9 @@ public static partial class GuardCommand
         var fromCodex = false;
         IReadOnlyList<WriteTarget> writeTargets = [];
         IReadOnlyList<string>? commandArgv = null;
+        ShellDialect? envelopeDialect = null;
 
-        if (!hasCliArgs && TryReadStdinJson(out var json) && json != null)
+        if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
         {
             try
             {
@@ -156,10 +172,10 @@ public static partial class GuardCommand
                     filePath = hookInput.GetFilePath();
                     action = hookInput.GetAction();
                     toolName = hookInput.ToolName?.ToLowerInvariant();
-                    // A Codex shell envelope (["bash", "-lc", script]) reads as its script.
-                    bashCommand = hookInput.ToolInput?.CommandArgv is { } argv && CommandPosition.Envelope(argv) is { } envelope
-                        ? envelope.Text
-                        : hookInput.GetCommand();
+                    // A Codex shell envelope (["bash", "-lc", script]) reads as its script, in its shell.
+                    var envelope = hookInput.ToolInput?.CommandArgv is { } argv ? CommandPosition.Envelope(argv) : null;
+                    bashCommand = envelope?.Text ?? hookInput.GetCommand();
+                    envelopeDialect = envelope?.Dialect;
                     searchPath = hookInput.GetSearchPath();
                     writeTargets = hookInput.GetWriteTargets();
                     cwd = Blank(hookInput.Cwd);
@@ -172,6 +188,8 @@ public static partial class GuardCommand
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"WARNING: Failed to parse hook input: {ex.Message}");
+                // The event still decides the lane: a PostToolUse payload never meets a refusal.
+                hookEventName = EventNameOf(json);
             }
         }
 
@@ -186,7 +204,25 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv);
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect);
+    }
+
+    // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
+    private static string? EventNameOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("hook_event_name", out var name)
+                && name.ValueKind == JsonValueKind.String
+                ? name.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // A blank directory is one the host did not send.
@@ -211,7 +247,9 @@ public static partial class GuardCommand
         try
         {
             ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            exitCode = Evaluate(ctx);
+            // A PostToolUse payload reaching a hook without --post-write still never blocks.
+            var parsed = ctx;
+            exitCode = IsPostToolUseHook(ctx) ? AfterWrite(() => parsed) : Evaluate(ctx);
         }
         finally
         {
@@ -312,14 +350,15 @@ public static partial class GuardCommand
     private static int? RouteToolLayers(GuardContext context, OffLimitsService offLimitsService,
         IBashCommandAnalyzer bashAnalyzer, GuardEnv env)
     {
+        var directory = ExecutionDirectory(context);
         if (!string.IsNullOrEmpty(context.FilePath))
         {
-            var blocked = BlockIfPathOffLimits(context.FilePath, offLimitsService);
+            var blocked = BlockIfPathOffLimits(context.FilePath, offLimitsService, directory);
             if (blocked != null) return blocked.Value;
 
             if (IsMutatingCall(context.Action, context.ToolName))
             {
-                var protectedBlock = BlockIfPathProtected(context.FilePath, offLimitsService);
+                var protectedBlock = BlockIfPathProtected(context.FilePath, directory, offLimitsService);
                 if (protectedBlock != null) return protectedBlock.Value;
             }
         }
@@ -338,7 +377,7 @@ public static partial class GuardCommand
 
         if (context.ToolName != null && SearchTools.Contains(context.ToolName))
         {
-            return HandleSearchTool(context.SearchPath, context.ToolName, offLimitsService);
+            return HandleSearchTool(context.SearchPath, context.ToolName, directory, offLimitsService);
         }
 
         if (context.ToolName == "enterplanmode" || context.ToolName == "exitplanmode")
@@ -495,10 +534,11 @@ public static partial class GuardCommand
         var memoryWrite = BlockIfHostMemoryWrite(ctx, env);
         if (memoryWrite != null) return memoryWrite.Value;
 
+        var directory = ExecutionDirectory(ctx);
         var checkPath = filePath ?? searchPath;
         if (!string.IsNullOrEmpty(checkPath) && !env.Memory.Contains(checkPath))
         {
-            var offLimitsBlock = BlockIfPathOffLimits(checkPath, offLimitsService);
+            var offLimitsBlock = BlockIfPathOffLimits(checkPath, offLimitsService, directory);
             if (offLimitsBlock != null) return offLimitsBlock.Value;
         }
 
@@ -506,7 +546,7 @@ public static partial class GuardCommand
         {
             if (IsMutatingCall(ctx.Action, ctx.ToolName))
             {
-                var protectedBlock = BlockIfPathProtected(filePath, offLimitsService);
+                var protectedBlock = BlockIfPathProtected(filePath, directory, offLimitsService);
                 if (protectedBlock != null) return protectedBlock.Value;
             }
         }
@@ -524,9 +564,11 @@ public static partial class GuardCommand
     /// </summary>
     private static int? BlockIfPatchTargetOffLimitsOrProtected(GuardContext ctx, OffLimitsService offLimitsService)
     {
+        var directory = ExecutionDirectory(ctx);
         foreach (var target in ctx.WriteTargets.Where(t => t.FromPatch))
         {
-            var block = BlockIfPathOffLimits(target.Path, offLimitsService) ?? BlockIfPathProtected(target.Path, offLimitsService);
+            var block = BlockIfPathOffLimits(target.Path, offLimitsService, directory)
+                ?? BlockIfPathProtected(target.Path, directory, offLimitsService);
             if (block != null) return block;
         }
 
@@ -554,11 +596,12 @@ public static partial class GuardCommand
         ctx.WriteTargets.Where(t => t.MayCreate).Select(t => t.Path).ToList();
 
     /// <summary>
-    /// One copy for every lane so the block message cannot drift.
+    /// One copy for every lane so the block message cannot drift. A lift record's folder is
+    /// off-limits too (DR 075 §9), read from <paramref name="directory"/>, where the call runs.
     /// </summary>
-    internal static int? BlockIfPathOffLimits(string path, IOffLimitsService offLimitsService)
+    internal static int? BlockIfPathOffLimits(string path, IOffLimitsService offLimitsService, string directory)
     {
-        var offLimitsPattern = offLimitsService.IsPathOffLimits(path);
+        var offLimitsPattern = offLimitsService.IsPathOffLimits(path) ?? LiftRecordPattern(path, directory);
         if (offLimitsPattern == null)
             return null;
 
@@ -572,14 +615,16 @@ public static partial class GuardCommand
     /// <summary>
     /// Shared protected-tier check (DR 045 §10) for a path the caller is about to change.
     /// Callers gate on the operation being a write or a delete; this one only decides whether
-    /// the path is protected and reports it. <paramref name="detected"/> carries the bash
+    /// the path is protected and not lifted (DR 075 §9), and reports it. Every write route meets the
+    /// lift here: the tier matches the path as written, and the lift reads it from
+    /// <paramref name="directory"/>, where the call runs. <paramref name="detected"/> carries the bash
     /// analyzer's op description so a shell block names what it saw.
     /// </summary>
     internal static int? BlockIfPathProtected(
-        string path, OffLimitsService offLimitsService, string? detected = null)
+        string path, string directory, OffLimitsService offLimitsService, string? detected = null)
     {
         var protectedPattern = offLimitsService.IsPathProtected(path);
-        if (protectedPattern == null)
+        if (protectedPattern == null || IsLifted(path, directory, offLimitsService))
             return null;
 
         Console.Error.WriteLine("BLOCKED: Path is protected - every agent may read it, none may write or delete it.");
@@ -592,7 +637,7 @@ public static partial class GuardCommand
     }
 
     private static int HandleSearchTool(
-        string? searchPath, string? toolName, IOffLimitsService offLimitsService)
+        string? searchPath, string? toolName, string directory, IOffLimitsService offLimitsService)
     {
         if (string.Equals(toolName, "agent", StringComparison.OrdinalIgnoreCase))
         {
@@ -603,7 +648,7 @@ public static partial class GuardCommand
 
         if (!string.IsNullOrEmpty(searchPath))
         {
-            var offLimitsBlock = BlockIfPathOffLimits(searchPath, offLimitsService);
+            var offLimitsBlock = BlockIfPathOffLimits(searchPath, offLimitsService, directory);
             if (offLimitsBlock != null) return offLimitsBlock.Value;
         }
 
@@ -627,6 +672,10 @@ public static partial class GuardCommand
         var isDydo = IsDydoCommand(command) && !string.IsNullOrEmpty(ctx.SessionId);
 
         var shell = ExecutingShellOf(ctx);
+        var directory = ExecutionDirectory(ctx);
+        // The lift's own reading: a Codex argv envelope in the shell it names, and the command
+        // strings ssh and watch run.
+        var scan = DydoInvocationScanner.Find(command, ctx.EnvelopeDialect ?? shell, throughWrappers: true);
         var nudgeMatching = new NudgeMatching(command, shell);
         // Each gh pr create's own body file, read once however many nudge checks ask (DYD-639).
         var prBodies = new Dictionary<int, string?>();
@@ -635,17 +684,24 @@ public static partial class GuardCommand
             : prBodies[launch] = PrBodyAt(command, launch, ctx.ToolCwd ?? ctx.Cwd, shell, env, offLimitsService);
 
         // dydo commands skip the cd-chain coaching (they are never a needless cd compound).
-        var hardBlock = (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
+        var hardBlock = BlockIfGuardLift(command, scan)
+            ?? BlockIfGitNamesLiftRecord(scan, directory)
+            ?? (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
             ?? BlockIfDangerous(command, bashAnalyzer)
             ?? BlockIfMergeRoute(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? CheckBlockNudges(command, env, shell, PrBody, nudgeMatching)
             ?? CheckPrReady(command, ctx.CommandArgv, ctx.ToolCwd ?? ctx.Cwd, shell, env)
             ?? (isDydo ? null : BlockIfCdChain(command, bashAnalyzer))
-            ?? AnalyzeAndCheckBashOperations(command, offLimitsService, bashAnalyzer, env.Memory);
+            ?? AnalyzeAndCheckBashOperations(command, directory, offLimitsService, bashAnalyzer, env.Memory);
         if (hardBlock != null) return hardBlock.Value;
 
         return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
     }
+
+    // Where a shell call runs, so a relative path in it names what the shell would open: Codex's
+    // per-call workdir, else the host's cwd, else this process's.
+    private static string ExecutionDirectory(GuardContext ctx) =>
+        ctx.ToolCwd ?? ctx.Cwd ?? Environment.CurrentDirectory;
 
     private static int? BlockIfWorkerDydoCommand(string command)
     {
@@ -1031,7 +1087,7 @@ public static partial class GuardCommand
     };
 
     private static int? AnalyzeAndCheckBashOperations(
-        string command, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
+        string command, string directory, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
         HostMemoryFolders memory)
     {
         var analysis = bashAnalyzer.Analyze(command);
@@ -1052,15 +1108,21 @@ public static partial class GuardCommand
 
         foreach (var op in analysis.Operations)
         {
-            var blocked = CheckBashFileOperation(op, offLimitsService, memory);
+            var blocked = CheckBashFileOperation(op, directory, offLimitsService, memory);
             if (blocked != null) return blocked.Value;
         }
 
         return null;
     }
 
+    /// <summary>
+    /// One shell file operation against host memory and the tiers, which match <c>op.Path</c> as
+    /// written. A lift reads it from <paramref name="directory"/>, where the shell runs, both to ask the
+    /// right repository's lift and to refuse a lift record's folder, and a copy, link or move into the
+    /// git dir that holds it.
+    /// </summary>
     internal static int? CheckBashFileOperation(
-        FileOperation op, OffLimitsService offLimitsService, HostMemoryFolders memory)
+        FileOperation op, string directory, OffLimitsService offLimitsService, HostMemoryFolders memory)
     {
         // DR 055: a shell op that can change a host memory file is blocked; reading one is not,
         // and a copy only reads its sources (`cp <memory>/MEMORY.md notes.md`).
@@ -1069,7 +1131,7 @@ public static partial class GuardCommand
                 ? null
                 : ReportHostMemoryWrite(op.Path, $"{op.Type} via {op.Command}");
 
-        var offLimitsPattern = offLimitsService.IsPathOffLimits(op.Path);
+        var offLimitsPattern = offLimitsService.IsPathOffLimits(op.Path) ?? LiftRecordPattern(op.Path, directory);
         if (offLimitsPattern != null)
         {
             Console.Error.WriteLine("BLOCKED: Command references off-limits path.");
@@ -1086,7 +1148,8 @@ public static partial class GuardCommand
         // elsewhere` is blocked too. Conservative on purpose: the content stays readable through
         // Read, cat and head. Execute names a binary to run, not a file to change.
         if (op.Type is not (FileOperationType.Read or FileOperationType.Execute))
-            return BlockIfPathProtected(op.Path, offLimitsService, $"{op.Type} via {op.Command}");
+            return BlockIfLiftRecordContainer(op, directory)
+                ?? BlockIfPathProtected(op.Path, directory, offLimitsService, $"{op.Type} via {op.Command}");
 
         return null;
     }
@@ -1112,7 +1175,7 @@ public static partial class GuardCommand
         return command[..maxLength] + "...";
     }
 
-    private static bool TryReadStdinJson(out string? json)
+    private static bool TryReadStdinJson(TimeSpan wait, out string? json)
     {
         json = null;
         try
@@ -1126,7 +1189,7 @@ public static partial class GuardCommand
             // Stdin is redirected - read with a timeout to avoid blocking forever
             // if the pipe is open but has no data (e.g., chained commands)
             var readTask = Task.Run(() => Console.In.ReadToEnd());
-            if (readTask.Wait(TimeSpan.FromMilliseconds(500)))
+            if (readTask.Wait(wait))
             {
                 json = readTask.Result;
                 return !string.IsNullOrWhiteSpace(json);
@@ -1212,7 +1275,7 @@ public static partial class GuardCommand
             var config = configService.LoadConfig(basePath);
             var dydoRoot = config == null
                 ? null
-                : Path.Combine(projectRoot, config.Structure.Root);
+                : Path.Combine(projectRoot, ConfigFileLocator.RootFolder(config.Structure.Root));
             var timestampPath = dydoRoot == null
                 ? null
                 : Path.Combine(dydoRoot, "_system", ".local", "last-validation");

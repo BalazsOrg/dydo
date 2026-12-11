@@ -6,7 +6,8 @@ from gate_inventory import TYPESCRIPT_OUTSIDE_ROOT
 from gate_run import result
 
 
-PACKAGE_ROOTS = {'.': '../..', 'DynaDocs.Tests/coverage': '.', 'npm': '../../npm'}
+PACKAGE_ROOTS = {'.': '../..', 'DynaDocs.Tests/coverage': '.', 'npm': '../../npm',
+                 'lint/eslint-plugin-dydo': '../../lint/eslint-plugin-dydo'}
 EXTENSIONS = {'.js', '.mjs', '.cjs'}
 ISSUES = ('files', 'exports', 'nsExports', 'duplicates', 'unresolved')
 # The statechart CLI loads a corpus view by path (--view FILE), as the corpus harness does for each

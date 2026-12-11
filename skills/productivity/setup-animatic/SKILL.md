@@ -4,8 +4,6 @@ description: "Choose the tools the animatic skill uses in this repo (voice, rend
 disable-model-invocation: true
 ---
 
-<!-- Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). -->
-
 # Setup Animatic
 
 Pick the tool for each stage of the `animatic` pipeline, prove each one works on this machine, and record the choices in `dydo/reference/animatic.md`, where the `animatic` skill reads them on every run:

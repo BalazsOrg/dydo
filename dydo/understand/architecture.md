@@ -31,7 +31,7 @@ Services/        Documentation, configuration, scaffold, and guard behavior
 Models/          Configuration and parsing data types
 Rules/           Documentation validation rules
 Scaffold/        The project tree `dydo init` copies out, embedded in the binary
-DynaDocs.Tests/  Unit, integration, E2E, and coverage gates
+DynaDocs.Tests/  Unit, integration and E2E tests, and the testing facade
 npm/             Native-binary npm wrapper
 ```
 
@@ -45,7 +45,7 @@ A skill is a plain `SKILL.md` folder authored directly in the cross-vendor
 ([Decision 049](../project/decisions/049-skills-are-the-source-retire-the-compiler.md)). The
 canonical folder is `skills/<category>/<name>/`, sorted by kind
 ([Decision 050](../project/decisions/050-officers-crew-and-skills-hats-retired.md)): the roles under
-`roles/officers/` and `roles/crew/`, every other skill under `engineering/` or `productivity/`. It
+`roles/officers/`, every other skill under `engineering/` or `productivity/`. It
 keeps Claude's frontmatter, resources, and Codex's `agents/openai.yaml` together. The
 dependency-free `setup-skills.mjs` walks the tree by rule - a folder holding `SKILL.md` is a skill,
 any other folder a category - and creates one directory symlink or Windows junction per skill in
@@ -73,7 +73,9 @@ states how one ticket moves through it.
 ## Guard system
 
 Three universal layers, applied to every caller: path tiers (off-limits paths that no tool may even
-read, and protected paths that every tool may read and none may write), dangerous-command detection for
+read, and protected paths that every tool may read and none may write, except while a user-only,
+time-limited `dydo guard lift` is open; a lift covers every worktree of the repository and never
+opens off-limits paths), dangerous-command detection for
 destructive shell patterns, and configurable nudges that notice, warn, or block.
 
 The host platform owns identity and permissions. A sandbox value in native configuration requests a
@@ -103,4 +105,3 @@ rules check titles, links, filenames, and project-specific invariants.
 - [Scaffold and Customization](./scaffold-and-customization.md) - Authoring and customization
 - [Guard System](./guard-system.md) - Enforcement layers and the hook contract
 - [Configuration](../reference/configuration.md) - Runtime configuration
-- [Coding Standards](../guides/coding-standards.md) - Repository conventions

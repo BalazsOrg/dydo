@@ -9,8 +9,8 @@ The self-containment bar for work handed to an agent. A brief is good when a fre
 and an independent reviewer can decide PASS or FAIL from the same text, without reconstructing the
 conversation that produced it.
 
-Two things get briefed: a **Linear ticket**, picked up and owned end to end, and a **crew prompt**, one
-bounded job that returns to whoever spawned it. Everything else - a feature spec, a Decision Record, a
+Two things get briefed: a **Linear ticket**, picked up and owned end to end, and a **native helper prompt**,
+one bounded job that returns to the captain that started it. Everything else - a feature spec, a Decision Record, a
 guide - is context the brief links, never a substitute for it.
 
 ---
@@ -24,7 +24,7 @@ Every implementation ticket carries five fields. They are the contract; the rest
 | **Outcome** | what becomes true, in observable terms - the result, not the route |
 | **Owned paths** | the exact files this ticket may change; everything else belongs to another ticket |
 | **Blockers** | what must land first, wired as Linear blocking relations rather than described in prose |
-| **Exact gates** | the commands that decide done, verbatim with their pass conditions, in two lists - what one hop proves, and what the final gates, each merge and the landing prove |
+| **Exact gates** | the commands that decide done, verbatim with their pass conditions, in two lists - what each commit handed to review proves, and what the final gates, each merge and the landing prove |
 | **Base branch** | the branch this one is cut from |
 
 What the ticket deliberately does **not** carry is the route. Pre-writing it ages badly and buys
@@ -38,22 +38,23 @@ parallel, so two tickets in flight together own disjoint files or say plainly th
 [working-tree standard](./working-tree-standard.md) turns those two fields - owned paths and base
 branch - into a branch, a worktree and a claim.
 
-## The crew brief
+## The native helper brief
 
-A spawned crew member has no memory of the conversation that made it and returns unanswered choices to its invoker.
+A native helper is a native sub-agent: it has no memory of the conversation that made it and returns
+unanswered choices to the captain that started it.
 Give it five things:
 
 1. **One deliverable**, named by path.
 2. **What to read first**, in order: the governing Decision Record, the section of the plan that binds
    this deliverable, the file as it stands, and the code or configuration its claims must match.
 3. **The boundary** - what it owns, what it must leave alone, and what it must not run; in a tree
-   several crew members share, name the files that are not its own. State the positive target beside each
+   several helpers share, name the files that are not its own. State the positive target beside each
    prohibition.
-4. **The return shape** the receiver parses. For a writer: the hop SHA, changed paths, contract-to-proof trace,
+4. **The return shape** the receiver parses. For a helper that edits: changed paths (the captain commits them), contract-to-proof trace,
    gates and output, and any prepared hand-raise. After FAIL, include its review block in Must-Reads.
-5. **The constraints that decide the verdict** - budget, vocabulary, and the gates this hop owes.
+5. **The constraints that decide the verdict** - budget, vocabulary, and the gates this candidate owes.
 
-The same bar applies as to a ticket. If the crew member has to infer which of two files you meant, or invent
+The same bar applies as to a ticket. If the helper has to infer which of two files you meant, or invent
 a product decision to finish, the brief is not ready.
 
 ## What comes back

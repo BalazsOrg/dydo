@@ -9,7 +9,7 @@ const states = {
 const steps = {
   "Backfill_Approve": "he marks the row approved · L12",
   "Backfill_Check": "a reviewer checks every citation · L12",
-  "Backfill_Draft": "cheap-tier crew drafts the tags · L12",
+  "Backfill_Draft": "a cheap-tier captain drafts the tags · L12",
   "Backfill_Page": "batched onto one review page · L12",
   "Backfill_Reject": "he rejects the row · L12",
   "Backfill_Retag": "he marks the row retag · L12"

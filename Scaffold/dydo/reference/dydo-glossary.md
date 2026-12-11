@@ -6,7 +6,7 @@ type: reference
 # dydo Glossary
 
 The locked vocabulary for dydo's Linear-native work model, durable knowledge, and agent execution.
-Project-domain terms belong in the separate [glossary.md](../glossary.md).
+Project-domain terms belong in the root [glossary.md](../glossary.md) and the area glossaries it lists.
 
 ## Linear work graph
 
@@ -25,8 +25,7 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
   deliverables. The lane ledger is retired (S25). Distinct from a Lane Sub-ticket, a captain's parallel child ticket.
 - **Filler** - small, ready work, such as review `should` tickets, that an officer takes into a lane
   when the next core ticket is blocked, toward a soft goal of four occupied lanes, not a cap (H10).
-- **Papercut** - one small thing that slowed an agent down, filed through the papercut skill in its
-  team's `Papercuts` grouping; the user's retro reads them as evidence.
+- **Papercut** - one small thing that slowed an agent down.
 - **Cycle** - an optional team capacity timebox, orthogonal to Projects.
 - **Label** - restrained cross-cutting routing metadata, never a shadow work-type hierarchy.
 
@@ -34,16 +33,19 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
 
 - **Fog** - the unknown unknowns: relevant uncertainty not yet sharp enough to state as a question.
   The rule is *fog → discovery → Question Ticket*. Search the Decision Records, the feature specs, the
-  ticket's own links, the glossary, and the code first; file only what that leaves open.
+  ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
+  code first; file only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
   **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
   captain, a Project ticket under the coordinator. A fresh captain holds it and researches first,
   then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
   worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
-- **Council** - a Question ticket at stage `council`, with Mode AFK, chaired by a ticket captain with
-  its council-chair resource; the deliberation sits on the ticket next to the answer (L16, L23, H23;
-  DYD-1195 ea16ea28).
-- **Tribunal** - the council's Judge procedure (L18, L23). Its members are two judges from different
+- **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
+  holding no tickets, each weigh one question alone, debate it and reach a verdict. It decides a call,
+  prepares one for the user, judges a disputed ruling or scores what no check can. The captain who
+  convenes it owns the result and writes it on its own ticket. A Question at stage `council`, Mode
+  AFK, is one whose captain convenes it (L16, L23, H23; DYD-1195 ea16ea28; DYD-1649).
+- **Tribunal** - a council on a hard call, by the `council` skill's Decide and Prepare (L18, L23). Its members are two judges from different
   families, who take sealed positions on a neutral case file, then exchange once; the chairing
   captain is not a member (L18). Judges who agree on a two-way call that is not DR-grade decide it;
   otherwise the call is prepared for the user (L18, L20). A one-way or DR-grade call is always
@@ -73,7 +75,7 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
 - **Skill** - an authored native skill folder: methodology and resources any session loads when the
   work needs it. A skill that carries an identity is a role; every other skill sorts by subject into
   `engineering` (the craft) or `productivity` (thinking, writing and moving work along with the user).
-- **Role** - a skill that carries an identity: an officer or crew.
+- **Role** - a skill that carries an identity: an officer.
 - **Officer** - a role that holds something and never switches: the ticket-captain, the default
   officer, holds a ticket; the coordinator holds a Project, and every open Project has one (H4, H5);
   the chief-of-staff holds the board. A session or agent has at most one officer role; a captain never
@@ -86,19 +88,19 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
 - **Map holder** - who holds a map and charts it: for a Project, its coordinator together with a
   captain on a Wayfinding ticket, the coordinator keeping things on track and the Wayfinding
   captain doing the deciding (S14, S15; DYD-1195 b46e8343); for a ticket, its captain.
-- **Crew** - a role spawned for one bounded job that holds nothing and returns its result to whoever
-  sent it: implementer, reviewer, research, scout (DYD-1082 1bc04dce change 3).
-- **Agent** - a native-platform instance of a spawned role: a crew member, or a Ticket Captain that
-  the coordinator or the user's session keeps in flight.
+- **Native helper** - a native sub-agent a captain starts for a lookup or side work. It shares its
+  captain's checkout, holds no ticket and loads no role; its captain commits and answers for its work.
+- **Agent** - a native-platform instance of a spawned role: a Ticket Captain that the coordinator, a
+  captain or the user's session keeps in flight. Every agent dispatched onto a ticket is its captain.
 - **Method** - a plain skill used inside other work, carrying no identity of its own: co-thinker,
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
-  maintain-formal-verification-skill. These load only when the user asks: to-project, to-ticket,
+  maintain-formal-verification-skill, statechart, author-principles, tech-principles, council. These load only when the user asks: to-project, to-ticket,
   in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
   when an officer briefs an agent it dispatches).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
-  grill-me, bro, improve-codebase-architecture, create-verification-skill,
-  create-formal-verification-skill, statechart, update-dydo, retro.
+  grill-me, grill-with-docs, bro, improve-codebase-architecture, create-verification-skill,
+  create-formal-verification-skill, update-dydo, retro, to-spec.
 - **Rubric** - the one named standard a reviewer judges a candidate against: code or docs (D6). A
   spec gets no review, only an optional scout pass that returns Questions (R4).
 
@@ -112,22 +114,23 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
   ticket's feature files, where the ticket's contract calls for Gherkin. It is contract: the captain
   decides the set, and it is wired without weakening it; a change to it is a contract amendment.
 - **Gate** - any explicit pass/fail checkpoint.
-- **Hop** - one crew member's committed pass over a ticket branch: `implement`, `fix` or `merge`, and
-  `proof` for a proof test on a proof branch, a Break reviewer's included. Its SHA is evidence on the ticket,
-  and the reviewer reads the hops in order.
 - **Ticket review** - an independent reviewer's verdict on one candidate against one named rubric,
   before it merges. FAIL means at least one blocker; PASS means none, and may list should and nit
   findings. There is no unlabelled note: every finding carries a severity and is answered.
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
-  now; only a blocker FAILs a review and sends a fix hop. A `should`: a problem that needs a fix, but
-  the fix can wait; the captain files it as its own ticket, and a Project lands only once each is
+  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
+  the fix waits for its natural time, as the code evolves or batched with other shoulds a refactor
+  naturally picks up, never jumped on at once; the captain files it as its own ticket, and a Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
-  all; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
+  all; a case no real user would hit, and that would do little harm if one did, is a nit, and a
+  hostile user is a real user. A nit is fixed only when the fix costs next to nothing, never with a
+  refactor or new code; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
   lists each that needs no fix with its ruling, bringing the user only rulings already made (one
   ruled to need a fix becomes a `should`, listed as one); an inquisition's nits go on
-  its round's nit ticket instead (DR 059). The fix-hop author checks each label against
-  the source and may change it with evidence; the captain records the change and its reason.
+  its round's nit ticket instead (DR 059). The captain fixing a finding checks its label against
+  the source; a label it disputes it leaves unfixed and writes on the finding's ticket with its
+  evidence, and its officer records any change and its reason.
 - **Merge review** - kept only at the landing, as a Merge-confidence council on the landing
   candidate before the user's walkthrough (R20, L16, N6). A merge into the feature branch has none;
   the combined gates on the merge SHA and hosted CI prove it (R18).
@@ -135,7 +138,7 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
   inquisition-captain resource: the landed work cut by feature and staffed with reviewers (N5;
   DYD-1082 1bc04dce change 5). Its captain conducts and never hunts: it draws the feature map, has
   each lens run on every slice by its own reviewer, and triages each finding by severity. Its record
-  is written by an implementer (N12). Rounds repeat from zero until one finds no blocker and no
+  is written by a captain it dispatches (N12). Rounds repeat from zero until one finds no blocker and no
   should (N5, DR 059).
 - **Round** - one Inquisition, started from zero with a fresh feature map, never a recheck of an
   earlier round's findings; each round has its own Bugs and nit ticket.
@@ -162,16 +165,15 @@ Project-domain terms belong in the separate [glossary.md](../glossary.md).
 - **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
   sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
   slices of its own (N5).
-- **Merge** - the Type of a Merge hop, one merge operation (Todo → In Progress → Done) with no
-  Review under it. It is Done when DYTEST holds a green receipt on the merge tree and hosted CI is
-  green on the merge SHA (R20). Its captain runs `dydo merge` itself (R21). A two-way PR into master
-  merges AFK, by its captain, once its evidence is complete (R26).
+- **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
+  by `dydo merge` into a `feature/*` branch, or AFK into master for a two-way change. A merge holds
+  when DYTEST has a green receipt on the merge tree and hosted CI is green on the merge SHA.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
   returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
 - **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's
   review slot, in the one-line `PASS` or `FAIL` form of the
   [Linear Workspace Standard](./linear-workspace-standard.md#communication-and-evidence). A PASS binds one candidate under one contract; a change to
-  either calls for a fresh review. It lives on its Review sub-ticket; a PR body carries only a
+  either calls for a fresh review. It lives on its Review ticket, beside the work it judged; a PR body carries only a
   one-line PASS naming that Review ticket (R17).
 - **Evidence** - a commit, PR, test result, review verdict, or audit artifact linked to a ticket; it
   is not another work item.
@@ -198,16 +200,21 @@ phases and the Issue-resolution plan it posted retired on 2026-09-23 (DR 046, am
 the captain's contract is the ticket's only contract text. The `Specifying` and `Hardening` statuses
 and the tightening or hardening pass retired the same day (DR 047, amended 2026-09-23): a spec review
 shows `In Review`. Wayfinding map, Waypoint, and the Frontier they defined are gone: a Project's map is its
-Linear description, and frontier now means the map tickets above. Workflow retired with the old inquisition harness. Inquisition is now a ticket Type with the
-filing outcome above; its parts and lenses, its proof-only code-writer and its separate record
+Linear description, and frontier now means the map tickets above. Workflow retired with the old inquisition harness. Hop retired on 2026-12-02 with the Implement,
+Fix, Blocker and Merge tickets (DYD-1621): a part carries its parent's Type, a review blocker is a
+`Bug`, and a change is Done only when merged. Inquisition became a ticket Type with the
+filing outcome above, and is now a Review at Inquisition scope (DYD-1621); its parts and lenses, its proof-only code-writer and its separate record
 Feature gave way to the area map, its phases and its own record (DR 059); the area map, areas and
 phases then gave way to the feature map, slices and lenses (N5). The 2026-11-19
 walkthrough renamed or retired four roles (DYD-1082 1bc04dce changes 4, 5, 7, 9): the admiral is the
 coordinator; `code-writer` and `docs-writer` are one `implementer`; the inquisitor kind is gone, its
 phases now reviewer lenses; `what-would-balazs-do` retired into the ticket captain's council-chair
-resource. None of these words creates a file, command, lifecycle, or Linear type.
+resource. The crew kinds then retired too (DYD-1558): `implementer`, `reviewer`, `research` and
+`scout` became the ticket captain's Implement, Review, Findings and Research resources, every
+agent dispatched onto a ticket is its captain, and a lookup goes to a native helper. None of these
+words creates a file, command, lifecycle, or Linear type.
 
 ## Related
 
 - [Working-Tree Standard](../guides/working-tree-standard.md) - Branches, claims, worktrees, cleanup
-- [Project Glossary](../glossary.md) - This project's domain vocabulary
+- [Project Glossary](../glossary.md) - This project's root domain glossary, listing its area glossaries

@@ -3,8 +3,6 @@ name: maintain-formal-verification-skill
 description: Bring a project's formal verification back in line with the code after the code changes. Use when merges, refactors or edits touched verified code without rechecking the model, harness or properties.
 ---
 
-<!-- Adapted from cursor/plugins pstack/maintain-formal-verification-skill at 5dba0b8d0bb778182411b2544f7a801d1529aef1 (MIT). -->
-
 # Maintain a formal verification skill
 
 A formal check proves a property of what it describes. When the code changes and the verification does not, the check can keep passing while it describes code that no longer exists. That pass is the dangerous case, because it looks like a proof. This skill is the upkeep loop for a verify skill that `create-formal-verification-skill` generated, or for any project-local skill that runs a model checker, prover, or code-level verifier against named code. The project-local skill handles a change that an agent makes while it uses that skill. This skill handles the changes that skipped it: merges, edits made without the skill, and drift that builds up across many commits.
@@ -44,7 +42,7 @@ Edit only the verification: models, harnesses, property files, and the verify sk
 
 6. **Update the verify skill.** Update the code that each check covers, the commands, the bounds, the assumptions, and the sync commit. Set the sync commit to the commit that you checked. Do not move the sync commit for a blocked check, and say so in the report. Then follow the verify skill once as the next agent would, so that you know its steps still run.
 
-For a TLA+ result, point the user to `statechart` to read the checked graph and shortest bug paths. It requires user invocation. Use the same checked model, config, bounds and sync commit; a chart of the old model is not evidence for the updated check. Refer to the skill by name and keep its launcher instructions there.
+For a TLA+ result, load `statechart` to check the graph and shortest bug paths yourself, or point the user to it to read them. Use the same checked model, config, bounds and sync commit; a chart of the old model is not evidence for the updated check. Refer to the skill by name and keep its launcher instructions there.
 
 ## Report
 

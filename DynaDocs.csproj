@@ -39,6 +39,7 @@
 
     <Import Project="Resources/Statechart/payload.items.props" />
     <ItemGroup>
+        <EmbeddedResource Include="@(StatechartPayload)" LogicalName="%(ResourceName)" />
         <EmbeddedResource Include="Resources/Statechart/payload.json" LogicalName="Statechart/manifest.json" />
         <EmbeddedResource Include="Resources/Statechart/dependency-lock.json" LogicalName="Statechart/lock.json" />
     </ItemGroup>
@@ -71,6 +72,10 @@
         <Content Remove="tools\**;claims\**" />
         <EmbeddedResource Remove="tools\**;claims\**" />
         <None Remove="tools\**;claims\**" />
+        <Compile Remove="lint\**" />
+        <Content Remove="lint\**" />
+        <EmbeddedResource Remove="lint\**" />
+        <None Remove="lint\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -94,7 +99,7 @@
 
     <ItemGroup>
         <None Include="README.md" Pack="true" PackagePath="" />
-        <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
+        <None Include="third-party-notices/*.md" Pack="true" PackagePath="third-party-notices/" />
     </ItemGroup>
 
 </Project>

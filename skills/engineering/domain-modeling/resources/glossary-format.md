@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills domain-modeling at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Glossary Format
 
 ## Structure
@@ -71,5 +69,5 @@ never inside code folders.
 - Each meaning lives in exactly one glossary.
 - A new term goes to its area's glossary. It moves to the root when a second area uses it the same way.
 - Across areas a word may mean different things, each defined in its own area glossary. It must always be obvious which area is meant: qualify the term (the Billing Account, the Ordering Account) or let the surrounding text make it plain.
-- When a term moves, from an area to the root or into a split-off area, every incoming link moves with it in the same edit. `dydo check` finds the links left broken.
+- When a term moves, from an area to the root or into a split-off area, every incoming link moves with it in the same edit. `dydo check` finds the broken links inside the docs tree only, so search the rest of the repository for links to the term before you move it.
 - An area glossary is created with its first resolved term, and its root line is added in the same edit. The root itself is scaffolded, never created lazily.

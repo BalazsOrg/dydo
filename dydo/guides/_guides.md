@@ -14,11 +14,13 @@ This folder answers "How do I DO this?" - step-by-step instructions for common t
 ## Contents
 
 - [Changelog records and gate evidence](./changelog-evidence.md) - what belongs in Git and what the evidence guard refuses.
-- **coding-standards.md** - Code conventions and style rules
 - **getting-started.md** - First-time setup walkthrough
 - **customizing-roles.md** - Creating custom roles and permission sets
 - **writing-good-briefs.md** - How to write effective dispatch briefs
 - **troubleshooting.md** - Common errors and recovery patterns
+- [Testing Strategy](./testing-strategy.md) - where each kind of proof runs, and the gates it owes
+- [Testing Facade](./testing-facade.md) - this repository's test runner, its grammar and manifest
+- [Testing Measurements](./testing-measurements.md) - what this repository's gates measure, per stack and platform
 
 ## When to Add Docs Here
 

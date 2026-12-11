@@ -19,12 +19,12 @@ contains a change nobody reviewed independently.
 second writer in a tree someone else owns.
 
 **Rule:** the coordinator sequences captains and paces their merges (H5). Every edit inside a ticket's
-owned paths belongs to its crew; its captain directs, and a fresh reviewer judges. The map holder
+owned paths belongs to its captain, which commits its native helpers' work, and a fresh reviewer judges. The map holder
 updates the map in Linear and reconciles affected ticket contracts and feature specs.
 
 ## 2. A branch cut from the wrong base
 
-**Symptom:** a crew member reports that required code or doctrine is missing, or a PR carries a diff nobody
+**Symptom:** a captain reports that required code or doctrine is missing, or a PR carries a diff nobody
 asked for.
 
 **Mechanism:** a worktree starts from a revision, not from another checkout's uncommitted state. A
@@ -32,7 +32,7 @@ branch cut from a stale base, or from the wrong branch entirely, cannot see a pr
 merged.
 
 **Rule:** cut from the ticket's base branch and post branch, base SHA and worktree path on the ticket
-before the first edit. Keep the ticket blocked in Linear until its blockers land, and integrate the later prerequisite through a Merge Ticket, preserving existing hop SHAs.
+before the first edit. Keep the ticket blocked in Linear until its blockers land, and bring the later prerequisite in by a merge commit on the ticket branch, preserving existing commit SHAs.
 
 ## 3. A whole-tree `git add`
 
@@ -50,7 +50,7 @@ someone else's commit may already hold your change.
 
 **Symptom:** a ticket's build or documentation gate fails on a sibling's incomplete change.
 
-**Mechanism:** builds, documentation validation, generated output and coverage are whole-tree gates. Two
+**Mechanism:** builds, documentation validation and generated output are whole-tree gates. Two
 Tickets can own strictly different files and still meet inside one compiled artifact, one hub, or one
 test file.
 
@@ -75,15 +75,16 @@ claimed green. The review block names the model, so who judged what stays observ
 eighth review pass.
 
 **Mechanism:** an unlabelled note is a finding nobody owns; it slips into the integrated state, where
-it costs more to find. Making every note a FAIL is the opposite failure: each nit becomes a fix hop,
+it costs more to find. Making every note a FAIL is the opposite failure: each nit becomes a fix round,
 the PR grows, and the same candidate keeps failing.
 
 **Rule:** every finding carries a severity and an answer
-([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs and goes to a fix hop; a
+([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs, and it becomes a `Bug` under the ticket judged; a
 `should` becomes its own ticket the Project's landing waits on; a `nit` is one line on the record,
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
-and FAIL, and the relief valve for a looping blocker is the cap - a fifth consecutive FAIL on one
-review loop is itself an escalation.
+and FAIL, and the relief valve for a looping blocker is the checkpoint: after a third FAIL the
+captain writes one line on the Review, one more round by default, or an escalation when the
+blocker calls for one.
 
 ## 7. Silent waiting, and its opposite
 
@@ -93,13 +94,13 @@ answers arrives at the user.
 **Mechanism:** an agent that meets fog can neither wait for an answer nor invent one. Both failures come
 from skipping the middle: discovery first, then a question that is on the record.
 
-**Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossary, the
-code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
-blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its crew
+**Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossaries
+(the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
+blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its sub-captains
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
 captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence: the user's live instruction, then the Decision Record, the pinned feature spec, the ticket contract, coding standards, existing code. The ladder is crew → its Ticket Captain → commissioning officers → user, and the user is
+precedence: the user's live instruction, then the Decision Record, the pinned feature spec, the ticket contract, the principles skills, existing code. The ladder is sub-captain → its officer → commissioning officers → user, and the user is
 reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
 the contract cannot supply.
 
@@ -112,9 +113,12 @@ worktree supplied it, or whether an edit landed afterwards.
 
 **Rule:** let the review block pin it - candidate and base SHA, and each gate result recorded against
 that candidate with its command, environment, exit and where the output can be seen - posted on the
-ticket and in the PR body. Every merge that has a Merge Ticket is followed by its own review of the
-integrated state, and the last one proves the plan's acceptance criteria. An atomic ticket's merge
-into main has none; its ticket review PASS, green CI and the user's click stand in its place.
+Review ticket; the PR body's `## Independent review` carries only the one-line PASS naming that
+ticket ([Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence)).
+A merge into the feature branch has no review of its own: the combined gates on the merge SHA and
+hosted CI prove it, and a conflict's resolution gets a new Review. The landing's review proves the
+plan's acceptance criteria. An atomic ticket's merge into main rests on its ticket review PASS and
+green CI: its officer merges a two-way one AFK, and a one-way one waits for the user's click.
 
 ## 9. A spawned agent without its methodology
 
@@ -151,7 +155,7 @@ embedded catalog to go stale.
 ## Related
 
 - [Working-Tree Standard](./working-tree-standard.md) - the procedure most of these rules point at
-- [Writing Good Briefs](./writing-good-briefs.md) - the contract a ticket or a crew member starts from
+- [Writing Good Briefs](./writing-good-briefs.md) - the contract a ticket or a native helper starts from
 - [Testing Strategy](./testing-strategy.md) - what the gates are worth
 - [DR 045 - Flow Map, Hats and Workers, Review Tiers, and the Working-Tree Contract](../project/decisions/045-flow-map-hats-review-tiers-and-working-tree-contract.md)
 - [DR 044 - Linear-Canonical PM and the dydo Knowledge Boundary](../project/decisions/044-linear-canonical-pm-and-dydo-knowledge-boundary.md)

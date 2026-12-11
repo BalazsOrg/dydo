@@ -1,5 +1,7 @@
 namespace DynaDocs.Services;
 
+using DynaDocs.Utils;
+
 internal sealed class SafeDeleteDependencies
 {
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
@@ -10,7 +12,7 @@ internal sealed class SafeDeleteDependencies
     {
         // Query the actual containing volume. An unavailable mount must fail rather than
         // silently using a ready parent volume's unrelated free-space figures.
-        var drive = DriveInfo.GetDrives().Where(drive => SafeDeletePaths.Within(path, drive.Name))
+        var drive = DriveInfo.GetDrives().Where(drive => PathContainment.Within(path, drive.Name))
             .MaxBy(drive => drive.Name.Length) ?? throw new IOException("Cannot identify allocation volume");
         return (drive.AvailableFreeSpace, drive.TotalSize);
     };

@@ -75,7 +75,6 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer",
         "ticket-captain"
       ]
     },
@@ -104,7 +103,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "reviewer"
+        "ticket-captain"
       ]
     },
     {
@@ -133,7 +132,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer"
+        "ticket-captain"
       ]
     },
     {
@@ -162,7 +161,7 @@
       "effect": null,
       "fair": false,
       "skills": [
-        "implementer"
+        "ticket-captain"
       ]
     }
   ],

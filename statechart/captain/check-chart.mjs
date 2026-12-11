@@ -8,10 +8,13 @@
 // else. Exit 0 when the view is faithful; exit 1 with every problem; exit 2 when it cannot run.
 //
 // It checks, and so assumes nothing it does not check:
-// - chart.mmd's visible words, every line Mermaid renders, are the words Balazs approved (DYD-1440):
-//   their SHA-256 must be the one pinned below, so any change to a state's or an arrow's words fails;
+// - chart.mmd's visible words, every line Mermaid renders, are the pinned words: the words Balazs
+//   approved (DYD-1440, with his nine labels of DYD-1657), and any relabel a ruling he recorded made
+//   due (W45). Their SHA-256 must be the one pinned below, so any change to a state's or an arrow's
+//   words fails until it is re-pinned;
 // - chart.mmd, read strictly (chart-words.mjs): no line it cannot read, no arrow without words, no
-//   two arrows between the same two states, and no arrow that joins two cases with "or";
+//   two arrows between the same two states, and no arrow that joins two cases with "or" but the two
+//   whose "or" he accepted;
 // - Captain.cfg says only INIT Init, NEXT Next and INVARIANT TypeOK, so TLC explores the whole model
 //   with nothing pruned and checks for deadlock;
 // - the map against the model text: every state in States is shown as a chart state, every action
@@ -43,8 +46,15 @@ import { states as shownAs, actions, standStill, mismatches, place, conditions }
 
 // The SHA-256 of chart.mmd's visible lines, trimmed and joined with "\n": the chart Balazs approved
 // at the DYD-1440 walkthrough ("Okay, I like this statechart. This looks good."), as committed at
-// 8077c474. Only he changes these words; a new pin goes with his approval of the new words.
-const approvedWords = "f5a0b99c11799be14e44542faa78c0b97201ba6162103c53861019ccb2055d64";
+// 8077c474, with the nine labels he accepted on DYD-1657 ("Chart wording: Balazs's ruling",
+// 2026-12-02: "These look good to me", "Yes, go ahead"), applied at DYD-1721. Where a ruling he has
+// recorded makes these words untrue, the agent changing the model changes only those words and
+// re-pins them here, listing each old → new wording in the PR body (W45); any other new wording is
+// his to approve, and its pin goes with his approval.
+const approvedWords = "d6b43a3ad8be64db6e95eb487e58c6723a30d29ae7c6440591ca54ee47bafdf7";
+// The arrows whose words join two cases with "or" because he accepted them so (DYD-1657, item 8):
+// each closes its ticket, or hands its change back proved. Every other arrow is one case.
+const approvedOr = new Set(["Leaf --> Done", "Waiting --> Done"]);
 
 const folder = fileURLToPath(new URL(".", import.meta.url));
 const here = (name) => fileURLToPath(new URL("./" + name, import.meta.url));
@@ -77,12 +87,14 @@ const say = (text) => problems.push(text);
 
 const words = createHash("sha256").update(chart.visible.join("\n")).digest("hex");
 if (words !== approvedWords)
-  say("chart.mmd's visible words are not the words Balazs approved (sha256 " + words + ", approved " + approvedWords +
-    "): a change to a state's or an arrow's words, or a new line, is his to approve");
+  say("chart.mmd's visible words differ from the pinned words (sha256 " + words + ", pinned " + approvedWords +
+    "): a relabel a ruling Balazs recorded makes due is re-pinned, with each old → new wording in the PR body; " +
+    "any other change to a state's or an arrow's words, or a new line, is his to approve");
 const settings = config.split("\n").map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("\\*"));
 if (settings.join("\n") !== ["INIT Init", "NEXT Next", "INVARIANT TypeOK"].join("\n"))
   say("Captain.cfg must say only INIT Init, NEXT Next and INVARIANT TypeOK, so that nothing is pruned; it says: " + settings.join("; "));
-for (const [ends, text] of Object.entries(chart.arrows)) if (/ or /.test(text)) say('an arrow joins two cases with "or": ' + ends + ": " + text);
+for (const [ends, text] of Object.entries(chart.arrows))
+  if (/ or /.test(text) && !approvedOr.has(ends)) say('an arrow joins two cases with "or": ' + ends + ": " + text);
 for (const s of modelStates) if (!(s in shownAs)) say("model state the map does not show: " + s);
 for (const [s, c] of Object.entries(shownAs)) {
   if (!modelStates.has(s)) say("map names a state the model lacks: " + s);
@@ -177,7 +189,7 @@ if (problems.length) {
 }
 const steps = graph.steps.filter(([a]) => a !== standStill).length;
 console.log(
-  "chart.mmd is a faithful view of the model, on every reachable step: its words are the approved words; " + modelStates.size +
+  "chart.mmd is a faithful view of the model, on every reachable step: its words are the pinned words; " + modelStates.size +
     " model states shown as " + chartStates.size + " chart states, " + modelActions.size + " actions under " + chartArrows.size +
     " arrows or inside a state, each arrow's condition holding on every step under it; TLC on Captain.tla as it stands, " +
     graph.summary + ", " + steps + " steps checked (" + graph.java + ", " + graph.jar + ").",

@@ -16,7 +16,7 @@ A skill is `skills/<category>/<name>/SKILL.md`, per the [agentskills.io](https:/
 standard: `name` and `description` in the
 frontmatter, the methodology in the body, and optional `references/`, `scripts/`, `assets/`, or a
 skill's own `resources/` beside it. The canonical tree sorts skills by kind: `<category>` is
-`roles/officers`, `roles/crew`, `engineering` or `productivity`. Claude frontmatter and Codex
+`roles/officers`, `engineering` or `productivity`. Claude frontmatter and Codex
 `agents/openai.yaml` stay in that one folder. `node setup-skills.mjs` walks the tree by rule - a
 folder holding `SKILL.md` is a skill, any other folder a category - and projects the whole folder flat (no category level)
 into `.claude/skills/<name>` and

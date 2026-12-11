@@ -1,15 +1,7 @@
 ---
 name: pr
 description: "Use when writing a PR body."
-metadata:
-  credits:
-    skill: show-me
-    author: Dex Horthy
-    organisation: Humanlayer
-    url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
-
-<!-- Adapted from mattpocock/skills pr at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
 
 Write the body for the PR's **merger**: whoever is meant to merge it, often not the user but a coordinator, a captain or a council. The top is theirs: what they must see to merge or refuse, and nothing else. Everything an agent checks goes below, collapsed, so a human merger never filters through it.
 
@@ -46,9 +38,7 @@ Use this template for writing the PR body:
 
 ## Independent review
 
-PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link, when one exists>
-
-**Deferred:** <should-tickets filed and nits recorded, or none>
+PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
 
 </details>
 ```
@@ -57,7 +47,7 @@ Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, 
 
 ## Sections
 
-Skip all preambles and keep prose brief. Use the user's domain language from `dydo/glossary.md`.
+Skip all preambles and keep prose brief. Use the user's domain language: from the repository root read the root glossary `dydo/glossary.md` first, then only the area glossaries the change touches, by the `domain-modeling` skill's "Which glossaries to read".
 
 ### The top
 
@@ -65,7 +55,7 @@ The door line comes first, then the sentence; nothing precedes them. A human mer
 
 - **Door.** A two-way door is one a revert walks back through; a one-way door is one a revert cannot undo. These kinds are one-way however easy their revert, and this list overrides the revert test: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard). The list's home is the Merging section of `dydo/guides/working-tree-standard.md`, from the repository root; where the two differ, that file wins. For one-way, say in plain words what a revert would not undo, and how to recover.
 - **Sentence.** One sentence on what changed, in the merger's terms.
-- **Decision context.** Add lines only for what this merger must inspect that the door and sentence do not show. Give the reader everything needed to decide, in plain words. A ticket key or Decision Record number appears only as a link beside the meaning it stands for: "the merge guard still reads the review line ([ABC-123](<ticket URL>))", never "per ABC-123 and DR 52".
+- **Decision context.** Add lines only for what this merger must inspect that the door and sentence do not show. Give the reader everything needed to decide, in plain words. A ticket key or Decision Record number appears only as a link beside the meaning it stands for: `the merge guard still reads the review line, as [ABC-123](<ticket URL>) requires`, never `per ABC-123 and ABC ADR 9`. Write the top's words by `writing-for-humans`.
 
 ### Videos
 
@@ -79,7 +69,7 @@ Link them on the line under the sentence.
 
 ### For agents
 
-The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds one PASS line in the template's form, written with the verdict, then `**Deferred:**`. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
+The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds only the one PASS line in the template's form, written with the verdict and naming its Review ticket; the shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
 
 #### Summary
 

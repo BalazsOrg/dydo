@@ -28,10 +28,10 @@ The runtime modes add, per selected host:
 
 | Host | Files | What they carry |
 |---|---|---|
-| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
+| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment nudge, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
 | `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
-| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools |
+| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment nudge |
 | `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
 | `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
@@ -62,7 +62,7 @@ Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
 
 dydo does not compile or install skills, and none ship with the package. A skill is one folder under
-`skills/<category>/<name>/`: copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` (the
+`skills/<category>/<name>/`: copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the
 MIT notices of the adapted skills travel with them) from the dydo repository into the project root,
 leaving out each skill's test tree, any `test` or `tests` folder inside a skill folder, which dydo
 keeps and runs in its repository. With the repository cloned outside the project, run from the
@@ -70,7 +70,7 @@ project root, `<tag>` being the release to install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
 
@@ -183,10 +183,13 @@ never reads it as a response file.
 In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty stdout allows the
 action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
 carries the `BLOCKED:` text, which still goes to stderr too. See [Guard System](../understand/guard-system.md)
-for why a block is not exit `2`. In diagnostic mode (the CLI-argument examples above) exit `0`
+for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. That
+call never blocks, and neither does a PostToolUse payload the guard can parse: it exits `0`, with at most one
+`additionalContext` object on stdout, the skill-comment nudge
+([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
 every operation, reads included. **Protected** paths are readable by any tool and writable by none,
-Bash included. Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
+Bash included, until the user opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
 with `"match": "new-file"` matches the project-relative path of a file that Write, Edit, NotebookEdit
@@ -202,6 +205,59 @@ changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repos
 `default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for reviewed
 feature-branch integration; the default branch remains the user's. These text checks stop
 accidents, not rogue agents.
+
+### dydo guard lift
+
+Open protected files for writing for a limited time
+([DR 075 §9](../project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)). Only
+the user runs it, from their own terminal: the guard refuses it in every agent tool call, on Claude
+and Codex shell tools and in the sub-agent lane, anywhere in a chain, pipe or subshell.
+
+```bash
+dydo guard lift 30 dydo.json   # open one path for 30 minutes
+dydo guard lift 15             # open the whole protected tier for 15 minutes
+```
+
+`<minutes>` is a positive whole number; anything else exits non-zero. The optional path is relative
+to the project root or absolute. With a path, the lift opens that one file, as the filesystem tells
+files apart: on Linux `dydo.json` does not open `DYDO.JSON`. Without one, it opens the whole
+protected tier of the repository. A path may lie outside the tier, such as a lint config: the lift
+then opens it for any hook that asks, such as DR 075 §10's lint-config check. While the lift holds,
+every write route the protected tier blocks for that path goes through: Edit, Write, NotebookEdit,
+Codex `apply_patch`, and shell writes, deletes, moves, copies and permission changes.
+
+A lift changes no tier: off-limits and protected match every path exactly as they do without one.
+It only answers, for a path the protected tier already holds, whether a lift opens it. To answer, it
+reads the path from where the call runs (Codex's `workdir`, the hook's working directory, git's
+`-C`), asks the lift of the repository holding it, and names it from that checkout's root.
+
+A lift never opens off-limits. Naming an off-limits path exits `2`, a whole lift leaves off-limits
+closed, and the lift query answers no for a path in a lift record's folder, or for one that, named
+from the root of the checkout holding it, is off-limits to the project asking, under that
+checkout's `files-off-limits.md`, or in its `dydo/_system`. A worktree nested in the main
+checkout's `dydo/_system/.local/worktrees/` is a checkout of its own, so the outer `dydo/_system`
+does not hold its files. A lift relaxes no other guard layer: dangerous commands, git safety, merge
+routes, nudges and host memory still bind. It holds from the moment the user runs it and expires on
+its own; nothing closes it.
+
+Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, with its path or
+`"whole": true`, the lift time and expiry in UTC, and the working directory. The path is named from
+the root of the checkout that holds it, so one line names the same file in every worktree; a path
+outside the repository is named absolutely. The record sits in the git common dir, so one lift
+covers the main checkout and every worktree of the repository. Outside git it sits in
+`dydo/_system/.local/guard-lift/` under the project root, whatever `structure.root` names, where the
+built-in off-limits tier holds it; a whole lift there opens the project's own folder only, told
+apart as the filesystem tells folders apart. The `dydo` folder of any git dir is off-limits to every
+agent, read from where the call runs, on every route the guard reads a path through: file tools,
+`apply_patch` and search paths, every file operation the shell analyzer reads (redirects, `tee`,
+`cp`, `mv`, `rm`, `chmod`, `ln`, …), and git's path-valued options (`-f`, `--file`, an
+`include.path=` after `-c`, and the folders of `-C`, `--git-dir` and `--work-tree`). A shell copy or
+link into a git dir itself is refused too, since it can put a forged `dydo` folder there, and so is
+a move that names one, whose source the shell analyzer does not tell from its destination. Changing
+a git dir's mode, deleting it or copying from it passes. A path the shell analyzer does not read as
+a file operation, such as a `git grep` path operand, is not caught, as for every off-limits path.
+The command prints the paths it opened, the expiry in local time and UTC, and whether the lift
+covers every worktree.
 
 ---
 

@@ -16,6 +16,8 @@ export const states = {
   Fixing: "Fixing",
   Merging: "Merging",
   Done: "Done",
+  // A proved change that goes back to its officer for its merge, the ticket left open: "Finished", not Done.
+  Returned: "Done",
   HandedBack: "HandedBack",
 };
 
@@ -36,6 +38,7 @@ export const actions = {
   AskAQuestion: ["Leaf --> Asking"],
   Answered: ["Asking --> Leaf"],
   CloseLeaf: ["Leaf --> Done"],
+  ReturnTheWork: ["Leaf --> Done"],
   HandBackTheWork: ["Leaf --> HandedBack"],
   Dispatch: ["Cutting --> Waiting"],
   HandBackTheCut: ["Cutting --> HandedBack"],
@@ -46,14 +49,20 @@ export const actions = {
   WireTheParts: ["Waiting"],
   SendTheWholeToReview: ["Waiting --> InReview"],
   CloseTheWhole: ["Waiting --> Done"],
+  ReturnTheWhole: ["Waiting --> Done"],
   SendLeafToReview: ["Leaf --> InReview"],
   TheReviewerWritesTheVerdict: ["InReview"],
   Pass: ["InReview --> Merging"],
   Fail: ["InReview --> Fixing"],
   Replan: ["InReview --> HandedBack"],
-  TheFixIsProved: ["Fixing"],
+  FixTheBugs: ["Fixing"],
+  ProveTheRepair: ["Fixing"],
+  CutTheConflict: ["Fixing"],
+  TheConflictIsBack: ["Fixing"],
   ReviewAgain: ["Fixing --> InReview"],
-  HandBackTheFix: ["Fixing --> HandedBack"],
+  HandBackTheBugs: ["Fixing --> HandedBack"],
+  HandBackTheRepair: ["Fixing --> HandedBack"],
+  TheConflictComesBackUndone: ["Fixing --> HandedBack"],
   RunTheGates: ["Merging"],
   Land: ["Merging"],
   GreenOnTheMergeSha: ["Merging --> Done"],
@@ -68,7 +77,7 @@ export const standStill = "Ended";
 // state the step reaches; its `event` is the set of events of the step.
 const has = (to, n, a) => to.event.some((e) => e.name === n) && to.event.every((e) => e.name !== n || e.by === a);
 const handsBack = (to) => has(to, "hand back", "captain");
-// The result of a ticket that does not merge is in (register FR24).
+// The result of a ticket not on its own review and merge is in (register FR24).
 const resultIn = (s) =>
   s.kind === "change" ? s.proved : s.kind === "verdict" ? ["pass", "fail"].includes(s.verdict) : s.kind === "answer" ? s.call === "settled" : s.written;
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
@@ -77,8 +86,9 @@ const untouched = (a, b) => Object.keys(a).every((k) => k === "state" || k === "
 
 // Each chart arrow's condition: what its words claim of every step under it, in plain words (claim),
 // and as a test over the step's two states (holds). Written from the words, never from the model's
-// actions. A part that changes the model keeps every condition true, or brings the arrow to him as a
-// view change.
+// actions. A part that changes the model keeps every condition true. Where a ruling he has recorded
+// makes an arrow's words untrue, the agent relabels only those words, re-pins them in check-chart.mjs
+// and lists each old → new wording in the PR body (W45); a chart change no ruling covers goes to him.
 export const conditions = {
   "Dispatched --> HandedBack": {
     claim: "the ticket is held by another agent or closed, so the captain cannot take it and hands it back untouched, with the reason on record",
@@ -112,13 +122,18 @@ export const conditions = {
     holds: (a, b) => a.asked === "open" && b.asked === "none" && has(b, "answer", "question"),
   },
   "Leaf --> InReview": {
-    claim: "a change this captain merges is proved, nothing in it waits on an answer, and a reviewer is dispatched onto a new round",
+    claim:
+      "a change whose brief sends it to its own review and merge is proved and nothing in it waits on an answer; the captain hands it back mergeable and In Review, and its officer opens a new Review ticket beside it, with one Scope, and dispatches a reviewer",
     holds: (a, b) =>
-      a.kind === "change" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" && has(b, "dispatch a reviewer", "captain"),
+      a.kind === "change" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" && b.scope !== "none" &&
+      has(b, "hand the mergeable change back In Review", "captain") && has(b, "open a new Review ticket", "officer") && has(b, "dispatch a reviewer", "officer"),
   },
   "Leaf --> Done": {
-    claim: "the captain merges nothing, its result is in, nothing waits on an answer, and it closes the ticket",
-    holds: (a, b) => !a.merges && a.asked === "none" && resultIn(a) && has(b, "close", "captain"),
+    claim:
+      "nothing of the ticket goes to its own review and merge, its result is in and nothing waits on an answer; it closes the ticket, or, when the result is a proved change wired with the whole, returns it to its officer for its merge and leaves the ticket open",
+    holds: (a, b) =>
+      !a.merges && a.asked === "none" && resultIn(a) &&
+      (a.kind === "change" ? has(b, "return the change for its merge", "captain") : has(b, "close", "captain")),
   },
   "Leaf --> HandedBack": {
     claim: "the work, its result not in, cannot be done inside this ticket, and the captain hands it back to its officer",
@@ -142,52 +157,79 @@ export const conditions = {
       a.part === "back" && a.contract === "cannot be met" && has(b, "a part shows the contract cannot be met", "captain") && handsBack(b),
   },
   "Waiting --> InReview": {
-    claim: "the parts are back with the contract met and wired into a change this captain merges, proved, nothing waits on an answer, and a reviewer is dispatched",
+    claim:
+      "the parts are back with the contract met and wired into a change whose brief sends it to its own review and merge, proved, nothing waits on an answer; the captain hands it back mergeable and In Review, and its officer opens a new Review ticket and dispatches a reviewer",
     holds: (a, b) =>
       a.part === "wired" && a.contract === "met" && a.merges && a.proved && a.asked === "none" && b.verdict === "due" &&
-      has(b, "dispatch a reviewer", "captain"),
+      b.scope !== "none" && has(b, "hand the mergeable change back In Review", "captain") && has(b, "open a new Review ticket", "officer") && has(b, "dispatch a reviewer", "officer"),
   },
   "Waiting --> Done": {
-    claim: "the parts are back, the captain has found its contract met and merges nothing, its result is in, and it closes the ticket",
+    claim:
+      "the parts are back, the captain has found its contract met, nothing of the ticket goes to its own review and merge, and nothing waits on an answer; with its result in it closes the ticket, or, when its result is a change, the parts wired into it and proved, it returns the change to its officer for its merge and leaves the ticket open",
     holds: (a, b) =>
-      a.part === "back" && a.contract === "met" && !a.merges && a.asked === "none" && (a.kind === "change" || resultIn(a)) &&
-      has(b, "close", "captain"),
+      a.contract === "met" && !a.merges && a.asked === "none" &&
+      (a.kind === "change"
+        ? a.part === "wired" && a.proved && has(b, "return the change for its merge", "captain")
+        : a.part === "back" && resultIn(a) && has(b, "close", "captain")),
   },
   "InReview --> Fixing": {
-    claim: "the verdict written is FAIL, no blocker is fundamental, and one Fix ticket takes every blocker",
+    claim:
+      "the verdict written is FAIL, no blocker is fundamental, every blocker is kept as a Bug under the ticket, and the captain sets the ticket back In Progress to have them fixed",
     holds: (a, b) =>
       a.verdict === "fail" && a.blockers.length > 0 && !a.blockers.includes("fundamental") && same(a.blockers, b.blockers) &&
-      has(b, "act on FAIL", "captain") && has(b, "open a Fix", "captain"),
+      has(b, "act on FAIL", "captain") && has(b, "set In Progress", "captain"),
   },
   "InReview --> Merging": {
-    claim: "the verdict written is PASS, and the captain acts on it",
-    holds: (a, b) => a.verdict === "pass" && a.blockers.length === 0 && has(b, "act on PASS", "captain"),
+    claim: "the verdict written is PASS, and its officer acts on it",
+    holds: (a, b) => a.verdict === "pass" && a.blockers.length === 0 && has(b, "act on PASS", "officer"),
   },
   "InReview --> HandedBack": {
     claim: "the verdict written is FAIL with a fundamental blocker, which cannot be fixed inside this ticket; the captain hands it back",
-    holds: (a, b) => a.verdict === "fail" && a.blockers.includes("fundamental") && has(b, "act on FAIL", "captain") && handsBack(b),
+    holds: (a, b) =>
+      a.verdict === "fail" && a.blockers.includes("fundamental") && has(b, "act on FAIL", "captain") && has(b, "set In Progress", "captain") &&
+      handsBack(b),
   },
   "Fixing --> InReview": {
-    claim: "the Fix is done, its head proved and nothing waiting on an answer, and a reviewer is dispatched onto a new round",
-    holds: (a, b) => a.proved && a.asked === "none" && b.verdict === "due" && has(b, "dispatch a reviewer", "captain"),
+    claim:
+      "the blocker Bugs are fixed, or the repair of the merge is done, the head proved and nothing waiting on an answer, and a reviewer is dispatched onto a new Review ticket",
+    holds: (a, b) =>
+      a.proved && a.asked === "none" && b.verdict === "due" && b.scope !== "none" && has(b, "hand the mergeable change back In Review", "captain") && has(b, "open a new Review ticket", "officer") &&
+      has(b, "dispatch a reviewer", "officer"),
   },
   "Fixing --> HandedBack": {
-    claim: "the Fix's holder hands the Fix back undone, its head not proved, and the captain hands the ticket back",
-    holds: (a, b) => !a.proved && has(b, "the Fix comes back undone", "fixer") && handsBack(b),
+    claim:
+      "a blocker Bug comes back undone, or the repair of the merge cannot be done inside this ticket, or the conflict's sub-ticket comes back unresolved, the head not proved, and the captain hands the ticket back",
+    holds: (a, b) =>
+      !a.proved && handsBack(b) &&
+      (a.blockers.length > 0
+        ? has(b, "a blocker Bug comes back undone", "bug")
+        : a.part === "out"
+          ? has(b, "the conflict sub-ticket comes back undone", "part")
+          : has(b, "the repair cannot be done inside the ticket", "captain")),
   },
   "Merging --> Done": {
     claim: "the merge is in, its gates and CI are green on the merge SHA, and the captain closes the ticket",
     holds: (a, b) => a.landed === "in" && b.landed === "in" && b.gates === "green" && b.ci === "green" && has(b, "close", "captain"),
   },
   "Merging --> Fixing": {
-    claim: "the merge is not clean and green: a CONFLICT or a real red is on record, and a Fix ticket repairs it",
-    holds: (a, b) => ["red", "conflict"].includes(a.gates) && has(b, "open a Fix", "captain"),
+    claim:
+      "the merge is not clean and green: a CONFLICT or a real red is on record, and the officer sends the merge back to the writer, this captain, to repair it",
+    holds: (a, b) => ["red", "conflict"].includes(a.gates) && has(b, "send the merge back to the writer", "officer"),
   },
 };
 
-// The model cases no chart state or arrow has words true of. The chart is his approved view, so its
-// words are not bent to fit: each case is placed where it least misleads and brought to him for a view
-// change. check-chart.mjs prints them on every run. The frame has none; the parts list theirs here.
+// The model cases whose chart change needs his approval: no chart state or arrow has words true of
+// them.
+// The chart is his approved view, so its words are not bent to fit. Where a recorded ruling makes
+// words untrue and a relabel of those words alone makes them true, the agent changing the model
+// relabels them, re-pins them in check-chart.mjs and lists each old → new wording in the PR body,
+// and the case is not listed here (W45). A case that needs a new state, a new arrow, or a word whose
+// meaning changes beyond the ruling is placed where it least misleads and brought to him for a view
+// change, even when a ruling settles the process. check-chart.mjs prints them on every run. Each
+// arrow's condition above tests what is still true of its steps; the words listed here are the part
+// that is not. DYD-1657 found nine, from his
+// rulings of 2026-12-02 on DYD-1621; he gave new words for all nine on DYD-1657 ("Chart wording:
+// Balazs's ruling", 2026-12-02), applied at DYD-1721, so none is left.
 export const mismatches = [];
 
 // The chart place of one model step: the chart state it stays inside, or the arrow it stands under.

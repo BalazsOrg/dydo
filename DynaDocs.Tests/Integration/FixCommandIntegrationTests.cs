@@ -101,6 +101,68 @@ public class FixCommandIntegrationTests : IntegrationTestBase
         Assert.DoesNotContain("_system/audit/", fixedEntries);
     }
 
+    // drafts/ is excluded from scanning, and its badly named file is the user's to keep. A
+    // dydo.json fix cannot parse must stop fix, naming dydo.json, under either root: read as
+    // absent, it dropped the exclusion and renamed the file, or found no docs folder at all.
+    [Theory]
+    [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent made dydo fix drop the project's scanExclude, or miss a custom root")]
+    [InlineData("dydo")]
+    [InlineData("docs")]
+    public async Task Fix_MalformedConfig_StopsNamingItAndChangesNothing(string root)
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = root;
+        config["scanExclude"]!.AsArray().Add("drafts/");
+        if (root != "dydo") Directory.Move(DydoDir, Path.Combine(TestDir, root));
+        WriteFile($"{root}/drafts/Bad Name.md", "# Draft\n");
+        WriteFile("dydo.json", config.ToJsonString().TrimEnd()[..^1]);
+
+        var (exitCode, _, stderr) = ConsoleCapture.All(() => FixCommand.Execute(null));
+
+        Assert.True(File.Exists(Path.Combine(TestDir, root, "drafts", "Bad Name.md")), "fix renamed an excluded file");
+        Assert.Equal(ExitCodes.ToolError, exitCode);
+        Assert.Contains("dydo.json has Invalid JSON", stderr);
+    }
+
+    // A root naming dydo/index.md instead of its folder: discovery found no folder there and fell
+    // back to a legacy docs/ folder, so fix worked on a corpus dydo.json does not name.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 a structure.root running through a file sent docs discovery to the legacy fallback instead of naming dydo.json")]
+    public async Task Fix_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+
+        var (exitCode, _, stderr) = ConsoleCapture.All(() => FixCommand.Execute(null));
+
+        Assert.Equal(ExitCodes.ToolError, exitCode);
+        Assert.Contains("dydo.json structure.root runs through a file", stderr);
+    }
+
+    // The same root through index's own folder argument, which skips docs discovery: the config
+    // load itself must reject the root, or index rewrites the file the root names.
+    [Fact]
+    [Trait("Job", "trap: DYD-1743 dydo index <path> loaded a structure.root running through a file and rewrote that file")]
+    public async Task Index_WithAFolder_RootThroughAFile_StopsNamingTheConfig()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Directory.Move(DydoDir, Path.Combine(TestDir, "docs"));
+        var config = System.Text.Json.Nodes.JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+        config["structure"]!["root"] = "docs/index.md";
+        WriteFile("dydo.json", config.ToJsonString());
+        var index = ReadFile("docs/index.md");
+
+        var result = await RunAsync(IndexCommand.Create(), "docs");
+
+        Assert.Equal(index, ReadFile("docs/index.md"));
+        Assert.True(result.ExitCode == ExitCodes.ToolError, $"exit {result.ExitCode}: {result.Stdout}");
+        Assert.Contains("dydo.json structure.root runs through a file", result.Stderr);
+    }
+
     private void RemoveScanExcludeInvariant(string configPath)
     {
         var config = new ConfigService().LoadConfigStrict(TestDir)!;
@@ -258,6 +320,128 @@ public class FixCommandIntegrationTests : IntegrationTestBase
 
         result.AssertExitCode(ExitCodes.ToolError);
         Assert.Contains($"Path is outside the docs tree: {outsideDirectory}", result.Stderr);
+    }
+
+    #endregion
+
+    #region Case-Distinct Folders
+
+    // DYD-1744: on a case-sensitive filesystem, dydo/guides and dydo/Guides are two folders,
+    // and a scope naming one must leave the other alone.
+
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_SkipsItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/twin.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        Assert.DoesNotContain("Guides", result.Stdout);
+        Assert.DoesNotContain("missing.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_LeavesItsCaseTwinUntouched()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        WriteFile("dydo/Guides/Twin File.md", "---\narea: guides\ntype: guide\n---\n\n# Twin\n");
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/Guides/Twin File.md");
+        AssertFileNotExists("dydo/Guides/twin-file.md");
+        Assert.DoesNotContain("Twin File.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitFile_SelectsItOverItsCaseTwin()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        RequireCaseTwinFolder();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Same Name\n";
+        WriteFile("dydo/guides/same-name.md", content);
+        WriteFile("dydo/Guides/same-name.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "same-name.md"));
+
+        result.AssertSuccess();
+        Assert.Contains("Fixed 0 issues automatically.", result.Stdout);
+    }
+
+    // DYD-1810: on a case-folding volume (macOS by default, Windows), a scope spelled
+    // differently from the stored folder still names that folder.
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_SpelledInAnotherCase_ChecksTheStoredFolder()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        Skip.IfNot(Directory.Exists(Path.Combine(DydoDir, "GUIDES")),
+            "The filesystem keeps case, so another spelling names no folder.");
+        WriteFile("dydo/guides/linked.md", "---\narea: guides\ntype: guide\n---\n\n# Linked\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "GUIDES"));
+
+        result.AssertExitCode(ExitCodes.ValidationErrors);
+        Assert.Contains("missing.md", result.Stdout);
+    }
+
+    [SkippableFact]
+    public async Task Fix_ExplicitFile_SpelledInAnotherCase_SelectsTheStoredFile()
+    {
+        (await InitProjectAsync()).AssertSuccess();
+        WriteFile("dydo/guides/stored.md", "---\narea: guides\ntype: guide\n---\n\n# Stored\n");
+        var otherSpelling = Path.Combine(DydoDir, "GUIDES", "STORED.md");
+        Skip.IfNot(File.Exists(otherSpelling), "The filesystem keeps case, so another spelling names no file.");
+
+        var result = await RunAsync(FixCommand.Create(), otherSpelling);
+
+        result.AssertSuccess();
+        Assert.Contains("Fixed 0 issues automatically.", result.Stdout);
+    }
+
+    // DYD-1810: a literal backslash is an ordinary name character on Linux, and a scope
+    // under such a folder still selects the docs inside it.
+    [SkippableFact]
+    public async Task Check_ExplicitDirectory_WithABackslashInItsName_ChecksItsDocs()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");
+        (await InitProjectAsync()).AssertSuccess();
+        WriteFile("dydo/guides/back\\slash/inside.md", "---\narea: guides\ntype: guide\n---\n\n# Inside\n\nSee [missing](./missing.md).\n");
+
+        var result = await CheckAsync(Path.Combine(DydoDir, "guides", "back\\slash"));
+
+        result.AssertExitCode(ExitCodes.ValidationErrors);
+        Assert.Contains("in 1 files", result.Stdout);
+    }
+
+    // DYD-1813: a folder named a\b and the nested folder a/b are two places on Linux; fix on
+    // one must rename only its own file.
+    [SkippableFact]
+    public async Task Fix_ExplicitDirectory_WithABackslashInItsName_LeavesTheNestedLookalikeAlone()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");
+        (await InitProjectAsync()).AssertSuccess();
+        var content = "---\narea: guides\ntype: guide\n---\n\n# Leaf\n";
+        WriteFile("dydo/guides/a\\b/Leaf File.md", content);
+        WriteFile("dydo/guides/a/b/Leaf File.md", content);
+
+        var result = await RunAsync(FixCommand.Create(), Path.Combine(DydoDir, "guides", "a\\b"));
+
+        result.AssertSuccess();
+        AssertFileExists("dydo/guides/a\\b/leaf-file.md");
+        AssertFileExists("dydo/guides/a/b/Leaf File.md");
+        AssertFileNotExists("dydo/guides/a/b/leaf-file.md");
+    }
+
+    private void RequireCaseTwinFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(DydoDir, "Guides"));
+        Skip.If(Directory.GetDirectories(DydoDir, "?uides").Length < 2,
+            "The filesystem folds case, so case-twin folders cannot exist.");
     }
 
     #endregion

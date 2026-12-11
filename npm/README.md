@@ -12,8 +12,7 @@ identity, delegation, scheduling, and worktree isolation.
 
 - A structured knowledge tree for architecture, decisions, guides, plans, audits, and changelog;
   FutureFeatures live in Linear.
-- One canonical `skills/<category>/<name>/` tree (`roles/officers/`, `roles/crew/`, `engineering/`,
-  `productivity/`), walked by rule rather than depth and exposed flat through host-native discovery
+- One canonical `skills/<category>/<name>/` tree (`roles/officers/`, `engineering/`, `productivity/`), walked by rule rather than depth and exposed flat through host-native discovery
   paths (no category level) by the dependency-free `setup-skills.mjs`, with no compile step. Both
   live in the dydo repository, not in this package.
 - `dydo guard` to apply off-limits paths, dangerous-command checks, and configurable nudges.
@@ -41,13 +40,13 @@ dydo fix              # repair supported documentation problems
 ```
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json`. Use `dydo init <integration> --join` when wiring
+`dydo.json`. Use `dydo init <integration> --join` when wiring
 another runtime or machine into an existing project.
 
 ## Skills
 
 The skills do not come with this package, and `dydo init` does not write them. Before the first
-agent session, copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` (the MIT notices of
+agent session, copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the MIT notices of
 the adapted skills travel with them) from the
 [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root, leaving out each
 skill's test tree: any `test` or `tests` folder inside a `skills/<category>/<name>/` folder, which
@@ -56,11 +55,11 @@ project root, `<tag>` being the release to install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
 
-A skill only the project has keeps its own tests. Commit the files, and run
+A skill only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill. Commit the files, and run
 `node setup-skills.mjs`. The script always creates both `.claude/skills/` and `.agents/skills/`, and
 `dydo init` and every `--join` add both to `.gitignore` in every mode. Edit the
 canonical `skills/<category>/<name>/` folder directly; there is no compile step or automatic

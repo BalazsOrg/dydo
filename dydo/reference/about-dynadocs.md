@@ -43,8 +43,8 @@ review, coordinate, and audit from independently reviewable contracts.
 - The coordinator decides mechanically only; every judgement goes to a fresh agent's ticket (H5).
 - A Project's map holder is its coordinator with a captain on a Wayfinding ticket, which charts it
   with `wayfinder` (S14; DYD-1195 b46e8343).
-- Crew are spawned for one bounded job, hold nothing, and return their result: implementer,
-  reviewer, research, scout (DYD-1082 1bc04dce change 3).
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
+  Review, Findings or Research resource; lookups go to native helpers, which hold no ticket.
 - Every other skill, `co-thinker` among them, is a plain skill any session loads when the work needs
   it.
 - A fresh agent independently reviews each implementation ticket before the user harmonizes it.
@@ -64,7 +64,7 @@ validation, auto-fixing, indexes, and graph tooling. This is the context that co
 ### 2. One skill, native on each host
 
 A skill is one plain `skills/<category>/<name>/` folder in the cross-vendor format, sorted by kind:
-the roles under `roles/officers/` and `roles/crew/`, every other skill under `engineering/` or
+the roles under `roles/officers/`, every other skill under `engineering/` or
 `productivity/`. `node setup-skills.mjs` walks the tree by rule (a folder holding `SKILL.md` is a
 skill, any other folder a category) and
 exposes it flat (no category level) through Claude Code and Codex discovery roots. OpenCode may read
@@ -72,7 +72,7 @@ those roots too; that is untested, and dydo has no OpenCode init mode. There is 
 generated agent definition. The host runtime owns agent identity and orchestration.
 
 Skills do not ship with the package or `dydo init`. Copy `skills/`, `setup-skills.mjs` and
-`THIRD-PARTY-NOTICES.md` (the MIT notices of the adapted skills travel with them) from the dydo
+`third-party-notices/` (the MIT notices of the adapted skills travel with them) from the dydo
 repository into the project root, leaving out each skill's test tree: any `test` or `tests` folder
 inside a `skills/<category>/<name>/` folder, which dydo keeps and runs in its repository. With the
 repository cloned outside the project, run from the project root, `<tag>` being the release to
@@ -80,7 +80,7 @@ install:
 
 ```bash
 git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
+git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
 
@@ -113,9 +113,11 @@ management, including FutureFeatures.
    small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
    delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
    should, then the Project lands.
-5. **Land and inspect** - the landing Merge obtains acceptance review, the user lands the feature,
-   then its last Milestone's Walkthrough inspects it; each earlier Milestone had its own. An empty
-   landing Walkthrough closes the Project; findings reopen the lap in the same Project.
+5. **Inspect and land** - the landing candidate, the feature branch with main merged in, gets its
+   merge review, then the user walks it in the last Milestone's Walkthrough; each earlier Milestone
+   had its own. Only once the user accepts it does it merge into main: AFK by its officer when
+   two-way, by the user's click when one-way. An empty landing Walkthrough closes the Project once it
+   lands; findings instead reopen the lap in the same Project.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved
@@ -142,7 +144,7 @@ dydo fix              # repair supported documentation issues
 ```
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json` to the project. Use `--join` when wiring another
+`dydo.json` to the project. Use `--join` when wiring another
 runtime or machine into an existing project. Install the skills as described above before the first
 agent session: the `AGENTS.md` entry point sends a thinking session to `co-thinker`.
 
@@ -161,8 +163,8 @@ project/
 |-- dydo.json                    # Integrations, scan exclusions, nudges, testing
 |-- AGENTS.md                    # Entry point for Claude Code and Codex
 |-- setup-skills.mjs             # Copied from the dydo repository; creates the host projections
-|-- skills/                      # Copied from the dydo repository; roles/officers/, roles/crew/, engineering/, productivity/
-|-- THIRD-PARTY-NOTICES.md       # Copied from the dydo repository; MIT notices of the adapted skills
+|-- skills/                      # Copied from the dydo repository; roles/officers/, engineering/, productivity/
+|-- third-party-notices/          # Copied from the dydo repository; MIT notices of the adapted skills
 |-- .claude/skills/              # Per-skill Claude projections; ignored by init in every mode
 |-- .agents/skills/              # Per-skill Codex projections; ignored by init in every mode
 `-- dydo/

@@ -1,8 +1,8 @@
 namespace DynaDocs.Tests.Integration;
 
 /// <summary>
-/// <c>dydo merge</c> in the guard's worker lane (DYD-424): doctrine gives the merge to the Merge
-/// Sub-ticket's code-writer, a sub-agent, so the lane allows it in every shell form.
+/// <c>dydo merge</c> in the guard's worker lane (DYD-424): a change's officer may run as a sub-agent
+/// when it merges, so the lane allows it in every shell form.
 /// </summary>
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-424 dydo merge runs in the worker lane")]

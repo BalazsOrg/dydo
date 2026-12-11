@@ -84,7 +84,7 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef)
     {
-        var basePath = PathUtils.FindDocsFolder(projectRoot);
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -94,9 +94,9 @@ public static class CheckCommand
         }
         if (basePath != null && reportScope != null)
         {
-            if (CheckDocValidator.IsUnderScope(basePath, reportScope))
+            if (PathContainment.ScopeWithin(basePath, reportScope))
                 reportScope = null;
-            else if (!CheckDocValidator.IsUnderScope(reportScope, basePath))
+            else if (!PathContainment.ScopeWithin(reportScope, basePath))
             {
                 ConsoleOutput.WriteError($"Path is outside the docs tree: {path}");
                 return new DocsOutcome(true, false, false);

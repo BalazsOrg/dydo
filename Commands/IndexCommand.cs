@@ -79,6 +79,6 @@ public static class IndexCommand
                 return Path.GetFullPath(path);
             return null;
         }
-        return PathUtils.FindDocsFolder(Environment.CurrentDirectory);
+        return DocsFolder.Find(Environment.CurrentDirectory);
     }
 }

@@ -241,7 +241,6 @@
       "effect": "round' = 1",
       "fair": false,
       "skills": [
-        "reviewer",
         "ticket-captain"
       ]
     },
@@ -260,7 +259,6 @@
       "fair": false,
       "skills": [
         "linear-workspace-standard",
-        "reviewer",
         "ticket-captain"
       ]
     },

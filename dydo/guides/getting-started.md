@@ -55,9 +55,9 @@ Do this before the first agent session: the scaffolded `AGENTS.md` sends a sessi
 that thinks with the user to the `co-thinker` skill, and every role is a skill. The skills do not
 come with the npm or .NET package, and `dydo init` does not write them.
 
-1. Copy `skills/`, `setup-skills.mjs` and `THIRD-PARTY-NOTICES.md` from the
+1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the
    [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root. A skill is one
-   plain `skills/<category>/<name>/` folder: the roles under `roles/officers/` and `roles/crew/`,
+   plain `skills/<category>/<name>/` folder: the roles under `roles/officers/`,
    every other skill under `engineering/` or `productivity/`. The notices carry the MIT licences of
    the adapted skills and travel with them.
 2. Commit all three. From then on they are the project's own, edited in place; there is no compile
@@ -116,7 +116,6 @@ the workspace's project settings list the six Project statuses, which no MCP too
 
 - `dydo/understand/about.md`: purpose and domain;
 - `dydo/understand/architecture.md`: components and boundaries;
-- `dydo/guides/coding-standards.md`: repository conventions;
 - `dydo.json`: the nudges and the scan exclusions;
   see [Configuration](../reference/configuration.md).
 
@@ -125,7 +124,7 @@ Done when `dydo check` no longer warns about uncustomized foundation documents.
 ## 7. Host configuration
 
 The spawn tree needs three layers below the top-level session - the user's own, or a
-coordinator's: ticket-captain, crew, and a scout under research.
+coordinator's: ticket-captain, a sub-captain, and a native helper under it.
 
 - Claude Code: `.claude/settings.json` contains `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"`.
 - Codex: the project's `.codex/config.toml` contains `[agents]` with `max_depth = 3` and
@@ -151,9 +150,9 @@ touching a status, which only a captain sets.
 
 The operating model is in the [Work Model](../understand/work-model.md): an idea goes to a
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
-captains on its ready tickets (H4, H5), captains own tickets, every merge inside a
-Project is a Merge Ticket, and the user acts at the gates,
-clicking an atomic ticket's reviewed PR into main. The
+captains on its ready tickets (H4, H5), captains own tickets, a change is Done only when its
+officer has merged it on a PASS, and the user acts at the gates,
+clicking a one-way PR into main. The
 [Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them works
 in.
 

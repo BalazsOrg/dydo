@@ -3,8 +3,6 @@ name: prototype
 description: Build a throwaway prototype to answer a design question. Use when the user wants to sanity-check whether a state model or logic feels right, or explore what a UI should look like.
 ---
 
-<!-- Adapted from mattpocock/skills prototype at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). -->
-
 # Prototype
 
 A prototype is **throwaway code that answers a question**. The question decides the shape.
@@ -23,7 +21,7 @@ asking if the user is around:
 The two branches produce very different artifacts, so getting this wrong wastes the whole prototype.
 If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch
 better matches the surrounding code (a backend module → logic; a page or component → UI) and state
-the assumption at the top of the prototype.
+the assumption at the top of the prototype's page.
 
 ## Rules that apply to both
 
@@ -48,9 +46,8 @@ the assumption at the top of the prototype.
    user's verdict, the question it settled and the winning commit. The delivery ticket that uses it
    carries a context pointer to the branch. The branch is never merged or submitted; retain it
    until that delivery ticket is `Done`, or until feature cleanup. That delivery ticket folds the
-   validated decision into the real code. Only validated logic may be lifted from the branch into
-   the real module, where it is refactored to production standards (tests, error handling, the
-   project's conventions) and passes that delivery ticket's normal review before it merges. A
-   winning UI design is rewritten properly in the real code, not copied. The HTML shell, the
-   variant switcher and the losing variants never reach production. The main branch keeps only the
-   validated decision.
+   validated decision into the real code. It may lift the validated logic or the winning UI
+   variant from the branch into the real code, where it is refactored to production standards
+   (tests, error handling, the project's conventions) and passes that delivery ticket's normal
+   review before it merges. The HTML shell, the variant switcher and the losing variants never
+   reach production. The main branch keeps only the validated decision.

@@ -1,19 +1,5 @@
 namespace DynaDocs.Models;
 
-/// <summary>
-/// How a call touches a write target: a Claude write tool's own path, or one header of a Codex
-/// apply_patch.
-/// </summary>
-public enum WriteTargetKind { ToolPath, Add, Update, Delete, MoveTo }
-
-public readonly record struct WriteTarget(string Path, WriteTargetKind Kind)
-{
-    /// <summary>Whether the write can bring a new file into being; Update and Delete never do.</summary>
-    public bool MayCreate => Kind is not (WriteTargetKind.Update or WriteTargetKind.Delete);
-
-    public bool FromPatch => Kind != WriteTargetKind.ToolPath;
-}
-
 public static class HookInputExtensions
 {
     private static readonly Dictionary<string, string> ActionMap = new(StringComparer.OrdinalIgnoreCase)

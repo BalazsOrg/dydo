@@ -1,7 +1,8 @@
 # Release checklist. Do these before pushing a `v*` tag:
 #   1. Bump every version pin: DynaDocs.csproj Version and InformationalVersion,
-#      npm/package.json version, the `refs/tags/vX.Y.Z` gates on the release, nuget
-#      and npm jobs below, the `release` field in
+#      npm/package.json version, lint/Dydo.Analyzers/Dydo.Analyzers.csproj Version,
+#      lint/eslint-plugin-dydo/package.json version, the `refs/tags/vX.Y.Z` gates on
+#      the release, nuget and npm jobs below, the `release` field in
 #      Resources/Statechart/payload.json, and the csproj PackageReleaseNotes link.
 #   2. Run `update-dydo` on a scratch copy of a real downstream project (LC) with the
 #      release-candidate CLI built from the release branch, never on the real
@@ -10,11 +11,28 @@
 #      --join and adopt on the LC fixture in DynaDocs.Tests/TestData/downstream-lc/,
 #      is green in ci.yml's `dotnet test` run.
 #   4. Run this workflow with `workflow_dispatch` on master. It runs the viewer,
-#      build and Windows `validation` jobs only. The release, nuget and npm jobs run
-#      only on a pushed tag matching their `refs/tags/v...` gate, so a dispatch
-#      publishes nothing.
-#   5. After the maintainer's go, push the tag and watch the release through NuGet
-#      and npm.
+#      build, Windows `validation` and `lint-packages` jobs only; `lint-packages`
+#      packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks their contents.
+#      The release, nuget and npm jobs run only on a pushed tag matching their
+#      `refs/tags/v...` gate, so a dispatch publishes nothing.
+#   5. Once, before the first tag that carries Dydo.Analyzers and eslint-plugin-dydo,
+#      the maintainer readies both registries; neither package exists there yet.
+#      npm: trusted publishing is set per package, and only on a package that exists.
+#        a. With npm >= 11.15.0 and account 2FA on, publish a placeholder from a
+#           scratch copy of lint/eslint-plugin-dydo:
+#           `npm version 0.0.0 --no-git-tag-version`, then `npm publish --access public`.
+#        b. `npm trust github eslint-plugin-dydo --file release.yml --repo BalazsOrg/dydo --env npm --allow-publish`,
+#           or npmjs.com > eslint-plugin-dydo > Settings > Trusted Publisher > GitHub
+#           Actions with BalazsOrg, dydo, release.yml and environment npm.
+#        c. Check that dydo's own trusted publisher names BalazsOrg/dydo too.
+#      NuGet: nuget.org > Trusted Publishing, the policy the nuget job logs in with
+#      (owner balazsbodnar). Its Repository Owner is BalazsOrg, Repository dydo,
+#      Workflow File release.yml, Environment nuget, and its scope allows pushing new
+#      packages, with a glob that matches Dydo.Analyzers. Otherwise widen it or add a
+#      policy for Dydo.Analyzers.
+#   6. After the maintainer's go, push the tag and watch the release through NuGet
+#      and npm. A failed nuget or npm job can be rerun: each push and publish skips
+#      a version already on its registry, and dydo publishes before the new packages.
 
 name: Release
 
@@ -184,10 +202,7 @@ jobs:
       - name: Install Python assurance toolchain
         run: .static-gates/python/Scripts/python.exe -m pip install -r DynaDocs.Tests/coverage/requirements.lock
 
-      - name: Restore AltCover
-        run: dotnet tool restore --tool-manifest .config/dotnet-tools.json
-
-      - name: Restore coverage metrics
+      - name: Restore static gate metrics
         run: dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
 
       - name: Install Node assurance toolchain
@@ -207,7 +222,30 @@ jobs:
         run: ./.github/workflows/provision-statechart.ps1
 
       - name: Run isolated test adapter
-        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py
+        shell: bash
+        run: >-
+          .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py --
+          --logger 'trx;LogFileName=release-tests.trx'
+          --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/release-tests'
+
+      # A skip is missing proof: each test dotnet-platforms.json declares for Windows must have run and
+      # passed in the suite above.
+      - name: Require every declared Windows .NET test to pass
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          .static-gates/python/Scripts/python.exe - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
+          from dotnet_platform import declared_passed, load_selection
+          declared = load_selection(Path('.'), 'windows')['windows_tests']['tests']
+          trx = Path('DynaDocs.Tests/TestResults/release-tests/release-tests.trx')
+          ran = declared_passed(trx.read_bytes(), declared)
+          print(f'{len(ran)} results, all passed, for the {len(declared)} declared Windows tests')
+          PY
 
       - name: Build release with warnings as errors
         run: dotnet build DynaDocs.sln -c Release --warnaserror
@@ -215,27 +253,85 @@ jobs:
       - name: Check documentation
         run: dotnet run --project DynaDocs.csproj -c Release --no-build -- check
 
-      - name: Run coverage gate
-        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py --force-run
+      # The .NET suite ran above.
+      - name: Run the Python, Node and viewer suites
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py all --stack python,node,viewer
+
+      # The selection statechart-platforms.json names, the tests that reach the statechart's
+      # Windows-native code. Each selected name must run once and pass, unskipped.
+      - name: Run the selected Windows statechart tests, checked by name
         env:
+          PYTHONDONTWRITEBYTECODE: '1'
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
 
-      # The gate's per-row reports, command logs and campaign streams, so a failed row carries its detail.
-      - name: Upload coverage evidence
+      - name: Run static gates
+        if: ${{ !cancelled() }}
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py gate static
+
+      # The facade's per-row results and command logs, so a failed row carries its detail.
+      - name: Upload validation evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: validation-coverage-evidence
+          name: validation-evidence
           path: |
             DynaDocs.Tests/coverage/results/**
             DynaDocs.Tests/TestResults/**
           if-no-files-found: warn
 
+  lint-packages:
+    needs: viewer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download viewer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-dist
+          path: viewer/dist
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+
+      - name: Pack dydo and Dydo.Analyzers
+        run: |
+          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check package contents
+        run: >-
+          bash lint/check-packages.sh
+          '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
+          '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
+          '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
   release:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation]
+    needs: [build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -264,7 +360,7 @@ jobs:
 
   nuget:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation]
+    needs: [build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -298,6 +394,12 @@ jobs:
       - name: Pack
         run: dotnet pack DynaDocs.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
 
+      - name: Pack Dydo.Analyzers
+        run: dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
+
+      - name: Check package contents
+        run: bash lint/check-packages.sh nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg
+
       - name: NuGet login (OIDC)
         uses: nuget/login@v1
         id: nuget-login
@@ -307,9 +409,12 @@ jobs:
       - name: Push to NuGet
         run: dotnet nuget push nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+      - name: Push Dydo.Analyzers to NuGet
+        run: dotnet nuget push nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   npm:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation, release]
+    needs: [build, validation, release, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -334,5 +439,30 @@ jobs:
         working-directory: npm
 
       - name: Publish to npm
-        run: npm publish --access public --provenance --tag latest
+        run: |
+          if [ "$(npm view "dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "dydo@${{ steps.version.outputs.VERSION }} is already on npm"
+          else
+            npm publish --access public --provenance --tag latest
+          fi
         working-directory: npm
+
+      - name: Update eslint-plugin-dydo version
+        run: npm version ${{ steps.version.outputs.VERSION }} --no-git-tag-version --allow-same-version
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Pack eslint-plugin-dydo
+        run: npm pack --pack-destination '${{ runner.temp }}'
+        working-directory: lint/eslint-plugin-dydo
+
+      - name: Check eslint-plugin-dydo contents
+        run: bash lint/check-packages.sh '${{ runner.temp }}/eslint-plugin-dydo-${{ steps.version.outputs.VERSION }}.tgz'
+
+      - name: Publish eslint-plugin-dydo to npm
+        run: |
+          if [ "$(npm view "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }} is already on npm"
+          else
+            npm publish --access public --provenance --tag latest
+          fi
+        working-directory: lint/eslint-plugin-dydo

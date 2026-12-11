@@ -23,7 +23,7 @@ officer never becomes another officer ([Decision 050](../project/decisions/050-o
 | Make a ticket exact | ticket-captain, through its compact acceptance contract | a just-in-time contract with no hidden implementation decisions; the route stays the writer's | none; a spec gets at most one scout pass, which returns Questions (R4) |
 | Implement | ticket-captain | a ticket branch, a PR into the feature branch, or into main for an atomic ticket, evidence on the ticket | reviewer PASS |
 | Coordinate | the coordinator, mechanically (H5) | captains in flight, dead lanes restarted, merges paced; each judgement routed to a fresh agent's ticket | each merge into the feature branch: the combined gates on the merge SHA and hosted CI, with no merge review (R18, R20) |
-| Inquisition | a ticket captain with the inquisition-captain resource, on the ticket the coordinator opens (N5, H5) | a feature map, each slice read, broken with proof tests and driven through the app, each lens by its own reviewer; Fix tickets, registered shoulds and a nit ticket; rounds from zero until clean (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
+| Inquisition | a ticket captain with the inquisition-captain resource, on the ticket the coordinator opens (N5, H5) | a feature map, each slice read, broken with proof tests and driven through the app, each lens by its own reviewer; blocker Bugs, registered shoulds and a nit ticket; rounds from zero until clean (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
 | Walkthrough | a ticket captain on the Walkthrough ticket, with the user, at each Milestone and on the landing candidate (H15, H23, N6) | the product inspected as it stands, his verdict or skip, findings as tickets in the same Project | the walking skeleton's verdict or skip holds back the next Milestone's tickets; the landing merges only once he accepts its candidate (N6) |
 | Land | the coordinator paces it (H5) | the feature branch, with master merged in, merged into main (N6) | a merge review, then his acceptance at the landing walkthrough, then an AFK merge when two-way or his click when one-way (N6, R26, R27) |
 
@@ -31,16 +31,18 @@ Some work has no stage of its own: chief-of-staff triages the user's attention a
 and any session may reach for papercut, writing-for-agents and diagnosing-bugs; retro is the user's
 harness improvement, read from the papercuts, and bro his corrective for agent-speak, at any stage.
 
-## Officers, crew, and skills
+## Officers, native helpers, and skills
 
 - **Officers** hold something and never switch: the coordinator holds a Project, the ticket-captain a
   ticket, the chief-of-staff the board (H1, H4). A session or agent has at most one officer role; the user
   holds a row on the map but no role.
 - **Envoys** are ticket captains on HITL Question, Grilling, Walkthrough, Wayfinding and Enablement
   tickets, each loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
-- **Crew** are spawned for one bounded job, hold nothing, and return their result to whoever sent
-  them. The kinds are implementer, reviewer, research and scout (DYD-1082 1bc04dce change 3).
-  Research pools and verifies, delegating single lookups to non-authoring scouts; other crew do their own bounded work.
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
+  Review, Findings or Research resource; a captain's level says how many layers of sub-captains may
+  work below it.
+- **Native helpers** are native sub-agents a captain starts for lookups and side work: they hold no
+  ticket, load no role, share the captain's checkout, and the captain commits their work.
 - **Methods** are plain skills - reference and procedure a session applies inside its own thread, never a separate
   session.
 - Some methods load only when the user asks for them; `handoff` also when an officer briefs an
@@ -86,7 +88,7 @@ No implementation begins without a contract another agent can review independent
 - The two planning resolutions, the fields a ticket must carry, and the Question Ticket that clears
   fog are in the [Linear Ticket Lifecycle](./task-lifecycle.md).
 
-Branches, worktrees, sessions, crew, commits, PRs, and review passes are execution evidence linked
+Branches, worktrees, sessions, native helpers, commits, PRs, and review passes are execution evidence linked
 to a ticket. They are not extra levels in the work graph.
 
 ## Review and inquisition
@@ -94,15 +96,16 @@ to a ticket. They are not extra levels in the work graph.
 1. **Ticket review** - a fresh reviewer with the rubric the candidate targets, code or docs, before
    merge. A plan, spec or contract gets no review loop; a spec gets at most one scout pass, which
    returns Questions, never PASS or FAIL (R4).
-2. **Merges** - a Merge hop has no review under it: it is Done when DYTEST holds a green receipt on
-   the merge tree and hosted CI is green on the merge SHA (R18, R20). A two-way PR into master
-   merges AFK, by its captain, once its evidence is complete; a one-way one waits for the user's
+2. **Merges** - no ticket stands for a merge, and a change is Done only when merged. Its officer
+   merges it on a PASS, with no review of the merge: it holds when DYTEST has a green receipt on
+   the merge tree and hosted CI is green on the merge SHA (R18). A two-way PR into master
+   merges AFK, by its officer, once its evidence is complete; a one-way one waits for the user's
    click (R26, R27).
 3. **Inquisition** - held by a ticket captain with its inquisition-captain resource, on the ticket
    the coordinator opens (N5, H5). The captain draws a feature map from the landed work, and
    reviewers run the Read, Break and Drive lenses on each slice, each lens by its own reviewer,
    Break proving with its own tests and Drive through the project's verification skill (N5;
-   DYD-1082 1bc04dce change 5). At the verdict, blockers become a Fix ticket, shoulds are
+   DYD-1082 1bc04dce change 5). At the verdict, each blocker becomes a `Bug`, shoulds are
    registered, and nits go on the round's nit ticket (S9, S11). Rounds repeat from zero until one
    finds no blocker and no should
    ([DR 059](../project/decisions/059-inquisition-rebuilt-area-map-three-phases-rounds-until-clean.md), N5).
@@ -111,7 +114,7 @@ to a ticket. They are not extra levels in the work graph.
    then the user's walkthrough acceptance, then an AFK merge when two-way or the user's click when
    one-way (R20, L16, N6).
 
-Every reviewer verdict is the same **review block**: on its Review sub-ticket, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
+Every reviewer verdict is the same **review block**: on its Review ticket, beside the work it judged, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
 [Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence). Independence here is independence of *context*: the
 reviewer arrives fresh and reads the candidate itself rather than the story told about it. Every
 finding carries a [severity](../reference/dydo-glossary.md), `blocker`, `should` or `nit`, and only
@@ -119,7 +122,7 @@ a blocker FAILs; a should becomes its own ticket the Project's landing waits on,
 on the record. Fixes are deferred, never dropped
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)).
 
-Reviewer and scout are non-authoring roles: their commissions and methods produce
+A reviewer is non-authoring: its commission and method produce
 verdicts, findings or source passages, never candidate edits. A reviewer on the Break lens commits
 only proof tests, to a proof branch that never merges. This is a methodological boundary, not
 a claim that every host enforces a read-only filesystem. The portable floor is a fresh commission,

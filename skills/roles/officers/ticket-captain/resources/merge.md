@@ -15,7 +15,7 @@ Your brief says that you merge your change, and into which branch. A merge needs
    - You wrote it: set the Fix In Progress, do it by "A fix after review" in [Implement](implement.md), and set it Done.
    - An agent you dispatched wrote it: send the Fix to that agent's thread with `t3_thread_send`, briefed by [Brief](brief.md).
    - The writer's context is full, or a blocker says the approach was wrong: dispatch a fresh agent instead.
-3. When the Fix is done, go back to "Get it reviewed". The next reviewer is a fresh agent.
+3. When the Fix is done, go back to "Get it reviewed". The next reviewer is a fresh agent, briefed for a round after a Fix by "A scoped round" in [Review](review.md): the Fix's diff and every blocker of the round before, at that round's scope and level.
 4. After a third FAIL, write one line on the Review ticket before you go on: `checkpoint: one more round, because …` or `escalated: …`.
 
 **Hand it to your officer**
@@ -39,5 +39,5 @@ A finding that has no ruling, such as a nit left on the pull request, is a revie
 
 **The merge is not clean and green**
 
-- A conflict, or a red gate before the merge: open a Fix sub-ticket for it, have it repaired on your branch as in "The verdict is FAIL", and get the repair reviewed.
+- A conflict, or a red gate before the merge: open a Fix sub-ticket for it, have it repaired on your branch as in "The verdict is FAIL", and get the repair reviewed. For a conflict, brief a fresh review scoped to the resolution's hunks, by "A scoped round" in [Review](review.md).
 - Red CI on a merge that is already in: rerun it once. If it is red again, revert the merge on the target branch, then repair it the same way.

@@ -14,6 +14,9 @@ Authority: [Spec: dydo 4.0.0](https://linear.app/bodnar-balazs/document/spec-dyd
 approved at updatedAt 2026-11-20T01:58:55.576Z, and his rulings above it. Each property has a rule ID
 and a plain-language obligation beside its definition. [obligations.md](obligations.md) records the
 spec-first requirements, including requirements the current model cannot test, and every adaptation.
+The spec's hop rules these properties verify (Implement, Review, Fix rN and Merge hops, and the master
+route's separate Merge ticket) are retired by
+the DYD-1621 rulings and wait for the spec to change in Balazs's words; obligations.md names them.
 
 ## Inputs and convention
 

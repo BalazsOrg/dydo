@@ -22,6 +22,7 @@ function maintainedTests(root) {
   const files = [
     ...discover(path.join(root, 'DynaDocs.Tests', 'coverage', 'tests')),
     ...discover(path.join(root, 'npm', 'test')),
+    ...discover(path.join(root, 'lint', 'eslint-plugin-dydo', 'test')),
   ];
   files.sort((left, right) => left.localeCompare(right, 'en'));
   return files;

@@ -14,6 +14,8 @@ weighed:
 
 > **Narrowed by [071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)** ([DYD-1177](https://linear.app/bodnar-balazs/issue/DYD-1177)): which merges need Balazs, the one-way list, release tags, pacing, every weed becomes a rule, PR watching and the quiet tick moved to 071 rules 13 to 19; sub-captain depth (decisions 2 and 15) to its rule 7; who makes a hard call (decision 7) to its rule 3. Decision 19 keeps only the landing. The opening paragraph, decisions 2, 7, 15 and 19, the Consequences and the DR 061 amendment were edited in place; that narrowed text is proposed with 071 and awaits his acceptance, so the 2026-11-17 approval below does not cover it. The rest remains in force.
 
+> **Decision 7's round after a fix amended** (Balazs, 2026-12-02, [DYD-1633 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1633#comment-59bd7159), "I like option D"): the round after a fix judges the fix's own diff with every lens of its scope, and for each blocker checks every other place in the head where the same problem can occur. It replaces "a fresh look at the level's lenses, not only at the fix". The rest of decision 7 stands.
+
 The feature is the review unit, reviewed once when it can be observed, and every review also checks
 the change against the governing spec's problem statement. A conflict-free merge into the feature
 branch is proved by deterministic gates and hosted CI, with no merge review; only the landing keeps
@@ -129,8 +131,11 @@ one run per project per machine
      blocker it can see in one pass.
    - A review phase ends on the first round with no new blocker. Shoulds go to the should collection;
      nits stay one line on the Review.
-   - A round with a blocker always gets a following round after the fix, a fresh look at the level's
-     lenses, not only at the fix.
+   - A round with a blocker always gets a following round after the fix. **As amended by DYD-1633
+     (2026-12-02):** that round judges the fix's own diff with every lens of its scope, and for each
+     blocker checks every other place in the head where the same problem can occur. It keeps the
+     scope and level of the review it follows; a level-0 re-check goes to a model family other than
+     the author's. Feature / Milestone reviews and the inquisition still judge the whole head.
    - Each blocker is routed by kind when found: broken or contradicting the spec → Fix hop, next
      round; a security hole → Fix hop, next round with the security lens first; fundamentally broken,
      or a new requirement or prerequisite → the officer above re-plans (re-cut the ticket or refine
@@ -272,5 +277,5 @@ one run per project per machine
 - [DR 064 - Claims Build the Skills](./064-claims-build-the-skills.md) - Every rule here is written once, through claims
 - [DR 066 - The Law, Councils and the Tribunal](./066-the-law-councils-and-the-tribunal.md) - Review councils and hard calls
 - [DR 071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md) - Which merges need Balazs, sub-captain depth
-- [Review Principles](../../law/dydo/review.md) - `dydo-review-high-impact`
+- `dydo-review-high-impact`, in the `dydo-principles` skill
 - [Working-Tree Standard](../../guides/working-tree-standard.md)

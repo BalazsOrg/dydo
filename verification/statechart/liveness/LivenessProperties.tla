@@ -2,6 +2,8 @@
 EXTENDS Liveness
 
 \* Hand-written from the spec; never generated from the claim model (K3).
+\* Not current workflow: the spec's "hop" here is retired by the DYD-1621 rulings (the ticket itself
+\* is watched); it changes with the spec in Balazs's words; see obligations.md.
 \* seen is a passive history observer. Every model step has exactly one extension.
 VARIABLE seen
 PropertyInit == Init /\ seen = {state}
