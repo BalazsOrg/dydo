@@ -66,14 +66,17 @@ adopted with their `agents/openai.yaml`; their files are identical at
 | `grilling` | `skills/productivity/grilling/SKILL.md`, `skills/productivity/grilling/agents/openai.yaml` |
 | `to-tickets` | `skills/productivity/to-ticket/SKILL.md` |
 
-The following skill comes from none of the commits above: it is on no upstream release or `main`,
-only on the open pull request [#1422](https://github.com/mattpocock/skills/pull/1422), adopted at its
-head, commit `71009050da79506823464512ee76d71bbc014ce1`. Its `scripts/` and `kit/` files are
-byte-identical copies; its `PROVENANCE.md` records the commit and the scripts' blob hashes.
+The following skills come from none of the commits above: they are on no upstream release or
+`main`, only on the open pull request [#1422](https://github.com/mattpocock/skills/pull/1422),
+adopted at its head, commit `71009050da79506823464512ee76d71bbc014ce1`. The animatic skill's
+`scripts/` and `kit/` files are byte-identical copies; each skill's `PROVENANCE.md` records the
+commit, and the animatic one the scripts' blob hashes. dydo's shipped animatic config is built from
+the setup-animatic seed.
 
 | Upstream portion | Adapted in |
 |---|---|
 | `skills/in-progress/animatic` | `skills/productivity/animatic/SKILL.md`, `skills/productivity/animatic/PR.md`, `skills/productivity/animatic/STYLE.md`, `skills/productivity/animatic/FRAMES.md`, `skills/productivity/animatic/OWN-MEDIA.md`, `skills/productivity/animatic/agents/openai.yaml`, `skills/productivity/animatic/kit/`, `skills/productivity/animatic/scripts/` |
+| `skills/in-progress/setup-animatic` | `skills/productivity/setup-animatic/SKILL.md`, `skills/productivity/setup-animatic/VOICE.md`, `skills/productivity/setup-animatic/RENDERER.md`, `skills/productivity/setup-animatic/animatic.md`, `skills/productivity/setup-animatic/agents/openai.yaml`, `Scaffold/dydo/reference/animatic.md`, `dydo/reference/animatic.md` |
 
 ## Credit lines moved from the skill files
 
@@ -108,6 +111,10 @@ Each adapted file carried one of these lines as an HTML comment until it moved h
 | `skills/productivity/grilling/SKILL.md` | Adapted from mattpocock/skills grilling at bbadaa631c37af594e5a05c9cefacd9956136b18 (MIT). |
 | `skills/productivity/handoff/SKILL.md` | Adapted from mattpocock/skills handoff at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). |
 | `skills/productivity/retro/SKILL.md` | Adapted from mattpocock/skills retro at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). |
+| `skills/productivity/setup-animatic/RENDERER.md` | Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). |
+| `skills/productivity/setup-animatic/SKILL.md` | Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). |
+| `skills/productivity/setup-animatic/VOICE.md` | Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). |
+| `skills/productivity/setup-animatic/animatic.md` | Adapted from mattpocock/skills setup-animatic at 71009050da79506823464512ee76d71bbc014ce1 (PR #1422) (MIT). |
 | `skills/productivity/teach/SKILL.md` | Adapted from mattpocock/skills teach at 6f7f7831a625f040a8e06a0e7954826b87ce775a (MIT). |
 | `skills/productivity/teach/resources/glossary-format.md` | Adapted from mattpocock/skills teach at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). |
 | `skills/productivity/teach/resources/learning-record-format.md` | Adapted from mattpocock/skills teach at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). |

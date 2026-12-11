@@ -8,9 +8,11 @@ text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
 `scripts/` and `kit/` are byte-identical to upstream. The Markdown files outside `kit/` carry
 light dydo tailoring: the config path `dydo/reference/animatic.md`,
-reading and posting a PR on GitHub and a ticket in Linear, the PR's merger as its viewer, and
-`setup-animatic` referenced only where a project has it installed. The upstream
-`skills/in-progress/setup-animatic/` is not adopted here.
+reading and posting a PR on GitHub and a ticket in Linear, the PR's merger as its viewer, a
+`setup` run with the user's consent before the first `say` or `build` (with Kokoro's CUDA
+download skipped on Linux x64), and `<repo>` in the config's flags for the repository root. The
+upstream `skills/in-progress/setup-animatic/` is adopted beside it, at the same commit, as
+`skills/productivity/setup-animatic/`; its own `PROVENANCE.md` records its tailoring.
 
 ## Upstream JavaScript blobs
 
