@@ -1,10 +1,12 @@
 # Productivity
 
-21 skills for thinking, writing, and moving work along with the user.
+23 skills for thinking, writing, and moving work along with the user.
 
 - **animatic** (model-invoked): Make an animatic, a narrated video of still frames. Use when the user asks for an animatic or a narrated explainer, a video for a pull request or a tour of several, or gives feedback on one they have watched.
 - **bro** (user-invoked): Stop. That last message did not land: re-pitch it.
 - **co-thinker** (model-invoked): An idea not ripe yet. Use when a thought, a doubt or a preference is still open, when a question surfaces that is not yet a ticket, or when a trade-off needs testing before intent hardens into a plan or a Decision Record.
+- **council** (model-invoked): Fresh judges from different model families each weigh one question alone, debate it and reach a verdict. Use to decide a call you doubt, prepare a call with trade-offs for the user, judge a disputed ruling, or score and hill-climb what no deterministic check can measure.
+- **gg** (user-invoked): Great session: settle this thread if we're done.
 - **grill-me** (user-invoked): A relentless interview to sharpen a plan or design.
 - **grilling** (model-invoked): Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 - **handoff** (model-invoked): Compact the current conversation into a handoff document for another agent to pick up. Load only when the user asks, or when an officer briefs an agent it dispatches.

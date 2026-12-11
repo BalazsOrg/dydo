@@ -34,7 +34,7 @@ Where the project limits the size of each file a change adds or changes (5k toke
 
 **A surviving mutant**
 
-Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute needs a council, and no agent below one rules on it. Until this skill has a council resource, write the claim, the ruling and your evidence on your ticket, and end with `handed back <KEY>: a disputed equivalent mutant needs a council`. Your officer passes the key up unanswered, as for a call for the user.
+Sharpen the test that missed it, or delete the code it shows nothing needs. Or claim it equivalent, with a reason: a fresh reviewer decides the claim, never you. A rejected claim you dispute goes to `/council`: write the claim, the ruling and your evidence on your ticket, and convene it by its Judge resource.
 
 **A fix after review**
 
