@@ -116,23 +116,27 @@ const reSharper = (comment) => {
 
 const shebang = (comment) => (comment.type === 'Shebang' ? '' : null);
 
-const tools = {
-  shebang,
-  eslint,
-  typescript: (comment, leading) => typescriptSuppression(comment) ?? typescriptPragma(comment, leading),
-  babel: babelPragma,
-  coverage: (comment) => nodeCoverage(comment) ?? coverageHint(comment),
-  annotation,
-  webpack: webpackMagic,
-  vite: viteIgnore,
-  prettier: prettierIgnore,
-  resharper: reSharper,
-};
+const always = () => true;
+
+const holds = (...words) => (value) => words.some((word) => value.includes(word));
+
+const tools = [
+  ['shebang', always, shebang],
+  ['eslint', (value) => /^\s*(?:eslint|exported|global)/.test(value), eslint],
+  ['typescript', holds('@', '<'), (comment, leading) => typescriptSuppression(comment) ?? typescriptPragma(comment, leading)],
+  ['babel', holds('@jsx'), babelPragma],
+  ['coverage', holds('ignore', 'node:coverage'), (comment) => nodeCoverage(comment) ?? coverageHint(comment)],
+  ['annotation', holds('__'), annotation],
+  ['webpack', holds('webpack'), webpackMagic],
+  ['vite', holds('@vite-ignore'), viteIgnore],
+  ['prettier', holds('prettier-ignore'), prettierIgnore],
+  ['resharper', holds('ReSharper'), reSharper],
+];
 
 // TODO(remove-when: DYD-2458 rules the tool directive's reason, and this seam checks it)
 export const toolDirective = (comment, leading) => {
-  for (const [tool, read] of Object.entries(tools)) {
-    const reason = read(comment, leading);
+  for (const [tool, mayHold, read] of tools) {
+    const reason = mayHold(comment.value) ? read(comment, leading) : null;
     if (reason !== null) {
       return { tool, reason };
     }

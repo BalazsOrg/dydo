@@ -40,11 +40,15 @@ const timeWord = new RegExp(
   'u');
 
 const bans = [
-  [fileLine, 'file-line', 'a file:line reference'],
-  [path, 'path', 'a path'],
-  [hash, 'hash', 'a commit hash'],
-  [timeWord, 'time-word', 'a time word'],
+  [/:[0-9]/, fileLine, 'file-line', 'a file:line reference'],
+  [/[/\\]|\.[a-z]/, path, 'path', 'a path'],
+  [/[0-9a-fA-F]{7}/, hash, 'hash', 'a commit hash'],
+  [/new|old|now|currently|implementation/i, timeWord, 'time-word', 'a time word'],
 ];
+
+const mayHoldUrl = /:\/\/|mailto:/i;
+
+const mayHoldUpstreamReference = /\/.*[#!][0-9]/s;
 
 const whiteSpaceRun = new RegExp(`${s}+`, 'gu');
 
@@ -83,10 +87,13 @@ const quote = (content, text, match) => {
 };
 
 export const find = (content) => {
-  const withoutUrls = blank(url, content, asCodeUnits(content));
-  const text = byScalar(blank(upstreamReference, withoutUrls, asCodeUnits(withoutUrls)));
-  for (const [regex, reason, what] of bans) {
-    const match = regex.exec(text);
+  const withoutUrls = mayHoldUrl.test(content) ? blank(url, content, asCodeUnits(content)) : content;
+  const withoutReferences = mayHoldUpstreamReference.test(withoutUrls)
+    ? blank(upstreamReference, withoutUrls, asCodeUnits(withoutUrls))
+    : withoutUrls;
+  const text = byScalar(withoutReferences);
+  for (const [mayHold, regex, reason, what] of bans) {
+    const match = mayHold.test(text) && regex.exec(text);
     if (match) {
       return violation(reason, { what, quote: quote(content, text, match) });
     }

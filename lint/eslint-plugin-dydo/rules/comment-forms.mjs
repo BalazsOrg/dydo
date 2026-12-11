@@ -8,6 +8,8 @@ import { messages, violation } from '../lib/violation.mjs';
 
 const isComment = (token) => token.type === 'Line' || token.type === 'Block';
 
+const mayBeTodoOrQuirk = (comment) => comment.value.includes('TODO(') || comment.value.includes('QUIRK(');
+
 const ledBy = (sourceCode, comment, decorators, isDeclaration) => {
   const before = sourceCode.getTokenBefore(comment);
   const token = sourceCode.getTokenAfter(comment, { includeComments: true });
@@ -58,14 +60,20 @@ export default {
           if (directive) {
             return find(directive.reason);
           }
-          const text = lines(comment);
-          if (isTodoOrQuirk(text)) {
-            return find(text.join('\n'));
+          if (mayBeTodoOrQuirk(comment)) {
+            const text = lines(comment);
+            if (isTodoOrQuirk(text)) {
+              return find(text.join('\n'));
+            }
           }
           if (!isDoc(comment)) {
             return violation('form');
           }
-          return onSurface(comment) ? find(text.join('\n')) ?? check(text) : violation('surface');
+          if (!onSurface(comment)) {
+            return violation('surface');
+          }
+          const text = lines(comment);
+          return find(text.join('\n')) ?? check(text);
         };
         for (const comment of sourceCode.getAllComments()) {
           const found = evaluate(comment);
