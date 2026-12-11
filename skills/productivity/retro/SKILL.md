@@ -40,7 +40,7 @@ Remember that all work goes through two stages: implementation and review. The i
 
 The review agent has less context pressure. It often does not need to write code or debug.
 
-This means that the review agent should be responsible for imposing the principles, not the implementation agent.
+This means that the review agent is the one to count on for imposing the principles. The implementation agent applies them too, but under that context pressure it misses some.
 
 ### Files
 
