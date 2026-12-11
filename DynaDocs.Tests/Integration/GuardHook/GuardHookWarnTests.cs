@@ -91,17 +91,59 @@ public sealed class GuardHookWarnTests : GuardHookDispatchCaseBase
         Assert.EndsWith(Warning + "\n" + WarnRetryHint, retry.AssertPreToolUseDenied());
     }
 
-    [SkippableFact]
-    [Trait("Job", "contract: DR 075 §5 the identical retry passes; one that only rewords the free-text description a host has the model write is still identical")]
-    public async Task ARetryThatOnlyRewordsItsDescription_Passes()
+    public static TheoryData<string, string, string> ShellNotes() => new()
+    {
+        { Claude, "Bash", "description" },
+        { Claude, "PowerShell", "description" },
+        { Codex, "Bash", "justification" },
+        { Codex, "shell_command", "justification" },
+    };
+
+    [SkippableTheory]
+    [Trait("Job", "contract: DR 075 §5 the identical retry passes; a shell retry that only rewords the note its host's schema defines, Claude Code's Bash and PowerShell description or Codex's shell justification, is still identical")]
+    [MemberData(nameof(ShellNotes))]
+    public async Task AShellRetryThatOnlyRewordsItsNote_Passes(string host, string tool, string note)
     {
         await InitProjectAsync("none");
         DeclareHook("careful", Answering("warn", "think twice"));
-        (await SendAsync(Hook("Bash", new { command = "ls notes", description = "List the notes" }), Claude)).AssertPreToolUseDenied();
+        (await SendAsync(Call(host, tool, note, "List the notes"), host)).AssertPreToolUseDenied();
 
-        var retry = await SendAsync(Hook("Bash", new { command = "ls notes", description = "Look at the notes again" }), Claude);
+        var retry = await SendAsync(Call(host, tool, note, "Look at the notes again"), host);
 
         retry.AssertPreToolUseAllowed();
+    }
+
+    public static TheoryData<string, string, string> FieldsThatAreInput() => new()
+    {
+        { Claude, "mcp__tracker__update_issue", "description" },
+        { Codex, "mcp__tracker__update_issue", "justification" },
+        { Claude, "Bash", "justification" },
+        { Codex, "Bash", "description" },
+    };
+
+    [SkippableTheory]
+    [Trait("Job", "trap: DYD-2417 blocker, a field named like a note is input on every tool whose host schema does not define it as one, so changing it is a first attempt")]
+    [MemberData(nameof(FieldsThatAreInput))]
+    public async Task AChangedFieldNamedLikeANote_IsAFirstAttempt_WhereItIsInput(string host, string tool, string field)
+    {
+        await InitProjectAsync("none");
+        DeclareHook("careful", Answering("warn", "think twice"));
+        (await SendAsync(Call(host, tool, field, "the first text"), host)).AssertPreToolUseDenied();
+
+        var retry = await SendAsync(Call(host, tool, field, "a revised text"), host);
+
+        Assert.True(!retry.IsPreToolUseAllowed, $"{host} {tool}: the changed {field} passed as the first call's retry");
+        Assert.Equal(Warning + "\n" + WarnRetryHint, retry.AssertPreToolUseDenied());
+    }
+
+    // A shell call runs ls notes; any other tool edits record 7. Either carries field set to text.
+    private static string Call(string host, string tool, string field, string text)
+    {
+        var input = tool.StartsWith("mcp__", StringComparison.Ordinal)
+            ? new Dictionary<string, string> { ["id"] = "7" }
+            : new Dictionary<string, string> { ["command"] = "ls notes" };
+        input[field] = text;
+        return Hook(tool, input, codex: host == Codex);
     }
 
     [SkippableFact]

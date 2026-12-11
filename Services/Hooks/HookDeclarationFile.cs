@@ -35,7 +35,9 @@ public static class HookDeclarationFile
             using var document = JsonDocument.Parse(File.ReadAllText(path));
             return new ProcessHook(name, folder, Run(document.RootElement), DeclarationOf(document.RootElement));
         }
-        catch (Exception ex) when (ex is HookFailedException or JsonException or IOException or UnauthorizedAccessException)
+        // A string the reader cannot decode, such as a lone surrogate escape, throws InvalidOperationException.
+        catch (Exception ex) when (ex is HookFailedException or JsonException or InvalidOperationException
+            or IOException or UnauthorizedAccessException)
         {
             return new UnreadableHook(name, $"{path} is not a hook declaration: {ex.Message}");
         }

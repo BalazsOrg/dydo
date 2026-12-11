@@ -13,8 +13,12 @@ public sealed class BoundedHook(IHook hook) : IHook
 
     public HookAnswer? Answer(HookPayload payload)
     {
+        var budget = hook.Declaration.Budget;
+        if (budget <= TimeSpan.Zero || budget > HookDeclaration.MaxBudget)
+            throw new HookFailedException($"its budget, {hook.Declaration.BudgetSeconds} s, is not a positive time a wait can hold");
+
         var answering = Task.Run(() => hook.Answer(payload));
-        if (answering.Wait(hook.Declaration.Budget))
+        if (answering.Wait(budget))
             return answering.Result;
 
         AbandonedHookWork.Add(answering);

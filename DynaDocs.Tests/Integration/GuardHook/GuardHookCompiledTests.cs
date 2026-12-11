@@ -68,7 +68,7 @@ public sealed class GuardHookCompiledTests : GuardHookDispatchCaseBase
         await InitProjectAsync("none");
         using var release = new ManualResetEventSlim();
         using var lastResort = new Timer(_ => release.Set(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
-        var hook = new TestHook("stalls", release);
+        var hook = new TestHook("stalls", release, budgetSeconds: 0.2);
 
         var result = await GuardWithAsync(hook, Hook("Bash", new { command = "echo hi" }), "--host", Claude);
         var leftRunning = GuardCommand.LeftWorkRunning;
@@ -102,13 +102,26 @@ public sealed class GuardHookCompiledTests : GuardHookDispatchCaseBase
         return new CommandResult(exitCode, stdout, stderr);
     }
 
-    // A hook that stalls until released, with a 0.2 s budget.
-    private sealed class TestHook(string answer, ManualResetEventSlim? stall = null) : IHook
+    [Fact]
+    [Trait("Job", "contract: DYD-2419, a compiled hook whose budget no wait can hold is broken before its work starts")]
+    public async Task ACompiledHookWithAnUnusableBudget_IsBroken_AndNeverStarts()
+    {
+        await InitProjectAsync("none");
+        var hook = new TestHook("block", budgetSeconds: 0);
+
+        var result = await GuardWithAsync(hook, Hook("Bash", new { command = "echo hi" }), "--host", Claude);
+
+        Assert.Equal("NOTICE: hook test/compiled is broken, so the guard skipped it: its budget, 0 s, is not a positive time a wait can hold",
+            Context(result, Pre));
+        Assert.Empty(hook.Payloads);
+    }
+
+    // A hook that answers, or stalls until released, under the budget it declares.
+    private sealed class TestHook(string answer, ManualResetEventSlim? stall = null, double budgetSeconds = 2) : IHook
     {
         public string Name => "test/compiled";
 
-        public HookDeclaration Declaration { get; } =
-            stall == null ? HookDeclaration.Everything : HookDeclaration.Everything with { Budget = TimeSpan.FromSeconds(0.2) };
+        public HookDeclaration Declaration { get; } = HookDeclaration.Everything with { Budget = TimeSpan.FromSeconds(budgetSeconds) };
 
         public List<HookPayload> Payloads { get; } = [];
 

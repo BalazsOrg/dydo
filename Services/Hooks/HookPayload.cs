@@ -30,8 +30,20 @@ public sealed class HookPayload(
 {
     public const int Version = 1;
 
-    // Free text a host has the model write beside a call, which it may reword on every attempt.
-    private static readonly HashSet<string> Notes = new(StringComparer.Ordinal) { "description", "justification" };
+    // The note a host's own tool schema has the model write beside a shell call, free text it may reword
+    // on any attempt: Claude Code's Bash and PowerShell description of what the command does, and the
+    // justification Codex's shell tools carry to ask for approval. On any other tool, a field of the same
+    // name is input like the rest.
+    private static readonly Dictionary<(HookHost Host, string Tool), string> Notes = new()
+    {
+        [(HookHost.Claude, "bash")] = "description",
+        [(HookHost.Claude, "powershell")] = "description",
+        [(HookHost.Codex, "bash")] = "justification",
+        [(HookHost.Codex, "shell_command")] = "justification",
+        [(HookHost.Codex, "exec")] = "justification",
+        [(HookHost.Codex, "local_shell")] = "justification",
+        [(HookHost.Codex, "unified_exec")] = "justification",
+    };
 
     private string? _json;
     private string? _identity;
@@ -62,9 +74,9 @@ public sealed class HookPayload(
 
     /// <summary>
     /// The call as the warn register tells attempts apart: this payload with its tool input canonical,
-    /// keys in order, and without the free-text notes a host lets the model reword (Claude's
-    /// <c>description</c>, Codex's <c>justification</c>). An edit, a patch or a query that changes is
-    /// another attempt; a retry that only rewords its note is the same one.
+    /// keys in order, and without the note the host's shell tool schema defines (Claude Code's Bash and
+    /// PowerShell <c>description</c>, Codex's shell <c>justification</c>). An edit, a patch or a query that
+    /// changes is another attempt; a shell retry that only rewords its note is the same one.
     /// </summary>
     public string Identity => _identity ??= Write(canonical: true);
 
@@ -105,30 +117,34 @@ public sealed class HookPayload(
 
         using var document = JsonDocument.Parse(toolInput);
         if (canonical)
-            WriteCanonical(json, document.RootElement, top: true);
+            WriteCanonical(json, document.RootElement, NoteOf(host, tool));
         else
             document.RootElement.WriteTo(json);
     }
 
-    private static void WriteCanonical(Utf8JsonWriter json, JsonElement element, bool top)
+    private static string? NoteOf(HookHost? host, string? tool) =>
+        host is { } known && tool != null && Notes.TryGetValue((known, tool), out var note) ? note : null;
+
+    // The tool input's own top-level note is left out; nothing below the top level is.
+    private static void WriteCanonical(Utf8JsonWriter json, JsonElement element, string? note)
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Object:
                 json.WriteStartObject();
                 foreach (var property in element.EnumerateObject()
-                    .Where(property => !(top && Notes.Contains(property.Name)))
+                    .Where(property => property.Name != note)
                     .OrderBy(property => property.Name, StringComparer.Ordinal))
                 {
                     json.WritePropertyName(property.Name);
-                    WriteCanonical(json, property.Value, top: false);
+                    WriteCanonical(json, property.Value, note: null);
                 }
                 json.WriteEndObject();
                 break;
             case JsonValueKind.Array:
                 json.WriteStartArray();
                 foreach (var item in element.EnumerateArray())
-                    WriteCanonical(json, item, top: false);
+                    WriteCanonical(json, item, note: null);
                 json.WriteEndArray();
                 break;
             default:
