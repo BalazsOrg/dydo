@@ -120,9 +120,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
   now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
-  the fix can wait; the captain files it as its own ticket, and a Project lands only once each is
+  the fix waits for its natural time, as the code evolves or batched with other shoulds a refactor
+  naturally picks up, never jumped on at once; the captain files it as its own ticket, and a Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
-  all; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
+  all; a case no real user would hit, and that would do little harm if one did, is a nit, and a
+  hostile user is a real user. A nit is fixed only when the fix costs next to nothing, never with a
+  refactor or new code; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
   lists each that needs no fix with its ruling, bringing the user only rulings already made (one
   ruled to need a fix becomes a `should`, listed as one); an inquisition's nits go on
   its round's nit ticket instead (DR 059). The captain fixing a finding checks its label against
