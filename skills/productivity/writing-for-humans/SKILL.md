@@ -65,8 +65,8 @@ After:
 > - The export ticket, [ACME-812](resources/example-sources.md#acme-812), asks for it on by
 >   default.
 > - Our rule for user-visible features, [ACME ADR 14](resources/example-sources.md#acme-adr-14), requires
->   a new feature to ship behind a flag that is off by default for its first release, and removes
->   the flag in the release after.
+>   a new feature to ship behind a flag that is off by default for its first release, and the
+>   flag to come out in the release after.
 > - The release ticket, [ACME-865](resources/example-sources.md#acme-865), lists the export as
 >   finished and on for every user in 2.3, and holds the release until you decide.
 >

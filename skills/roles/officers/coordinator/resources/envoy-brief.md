@@ -20,7 +20,7 @@
 
 | Job | Skill |
 |---|---|
-| Grilling | `/grilling` |
+| Grilling | `/grilling` and `/domain-modeling` |
 | Walkthrough | `/walkthrough` |
 | Wayfinding | `/wayfinder` |
 | Question at stage `research` | `/ticket-captain`, with its Research resource |
