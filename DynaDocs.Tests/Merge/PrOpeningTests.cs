@@ -1,7 +1,7 @@
-namespace DynaDocs.Tests.Integration;
+namespace DynaDocs.Tests.Merge;
 
 using DynaDocs.Commands;
-using DynaDocs.Tests.Merge;
+using DynaDocs.Tests.Integration;
 
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-2536 opening before independent review")]
