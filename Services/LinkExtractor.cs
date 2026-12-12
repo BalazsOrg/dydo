@@ -79,7 +79,7 @@ internal static partial class LinkExtractor
         {
             if (node is CodeInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
-            else if (node is LinkInline or LinkReferenceDefinition)
+            else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
         }
         return syntax;

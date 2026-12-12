@@ -193,6 +193,55 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("<a href=\"./target.md\">[array[i]] and `]]` [list[j]] after</a>", html);
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2665 an unfinished alias redirected a CommonMark autolink to a local document")]
+    [InlineData("https://example.com", "https://example.com")]
+    [InlineData("https://example.com/read?q=1#part", "https://example.com/read?q=1#part")]
+    [InlineData("urn:isbn:1234", "urn:isbn:1234")]
+    [InlineData("mailto:reader@example.com", "mailto:reader@example.com")]
+    [InlineData("reader+guide@example.com", "mailto:reader+guide@example.com")]
+    public void Fix_PreservesAutolinksInsideUnfinishedAliases(string label, string href)
+    {
+        var prefix = $"[[one|unfinished <{label}> then ]]";
+        var html = VerifyRewrite(prefix + "[[two]]", prefix + "[two](./two.md)", "./two.md");
+        Assert.Contains($"<a href=\"{href}\">{label}</a>", html);
+        Assert.Contains("<a href=\"./two.md\">two</a>", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2665 wikilink syntax inside an autolink belongs to its URI")]
+    public void Fix_LeavesTheAutolinkItselfIntactBetweenLiveNeighbors()
+    {
+        const string uri = "<https://example.com/[[one]]>";
+        var html = VerifyRewrite("[[target]]" + uri + "[[two#details|read]]",
+            "[target](./target.md)" + uri + "[read](./two.md#details)", "./target.md", "./two.md#details");
+        Assert.Contains(">https://example.com/[[one]]</a>", html);
+        Assert.Contains("<a href=\"./two.md#details\">read</a>", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2665 an unfinished target must also stop at an autolink")]
+    public void Fix_AnAutolinkCannotBecomePartOfTheWikilinkTarget()
+    {
+        const string text = "[[one <reader@example.com> then ]]";
+        var html = VerifyRewrite(text, text);
+        Assert.Contains("<a href=\"mailto:reader@example.com\">reader@example.com</a>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2665 literal URL text or angle brackets must not split an alias")]
+    [InlineData("`<https://example.com>`", @"\`\<https://example.com>\`")]
+    [InlineData("`<reader@example.com>`", @"\`\<reader@example.com>\`")]
+    [InlineData(@"\<https://example.com>", @"\\\<https://example.com>")]
+    [InlineData("<not a link>", @"\<not a link>")]
+    [InlineData("https://example.com", "https://example.com")]
+    public void Fix_KeepsLiteralAutolinkLookalikesInTheLabel(string label, string escaped)
+    {
+        var html = VerifyRewrite($"[[one|{label}]][[two]]", $"[{escaped}](./one.md)[two](./two.md)",
+            "./one.md", "./two.md");
+        Assert.Contains($"<a href=\"./one.md\">{System.Net.WebUtility.HtmlEncode(label)}</a>", html);
+    }
+
     private string VerifyRewrite(string before, string expected, params string[] destinations)
         => VerifyRewrite(before, expected, destinations.Length, destinations);
 
