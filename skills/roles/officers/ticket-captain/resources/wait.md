@@ -12,7 +12,6 @@ Your parts are out, each on its sub-ticket.
 | `done`, and its result is an answer | if the answer carries a FAIL, pass its blockers that are outside your ticket to your officer's thread with `t3_thread_send`; for those inside it, do as for a FAIL verdict on a part, and keep what waited on it waiting until the fresh review clears it; otherwise go on with what waited on it |
 | `done`, and its result is rulings on findings | if it ended with FAIL, do as for a FAIL verdict on a part, and keep what waited on them waiting until the fresh review clears it; otherwise go on with what waited on them |
 | `handed back <KEY>: needs level <m>` | raise its level to m, up to your n-1, and send it on with `t3_thread_send`; beyond your n-1, ask your own officer for more depth, as "Your level" in the `ticket-captain` skill says |
-| `handed back <KEY>: a disputed equivalent mutant needs a council` | leave the part open and keep what waits on it waiting. Pass its key to your officer's thread with `t3_thread_send`, unanswered: nobody below a council rules on it |
 | `handed back`, and it is a Question you asked | go by "The Question comes back without its answer" in [Ask](ask.md) |
 | `handed back`, and it is any other part | cut it another way, dispatch a fresh agent onto it, or hand your own ticket back |
 

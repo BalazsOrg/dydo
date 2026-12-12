@@ -14,7 +14,7 @@ Agents file papercuts; you read them and file none. A papercut's suggested fix i
 
 ## Steps
 
-1. Load `writing-for-agents` for the writing style guide.
+1. Load `writing-for-agents` for the changes you propose to skills and docs, and `writing-for-humans` for the candidates you present to the user.
 
 2. Read the primary sources for the session the user specifies. This may mean searching through session logs on this machine. If the user doesn't specify a session, default to the current one. For a ticket run across several agents, the primary sources include the ticket's comments and its commits. Read alongside it the team's `Papercuts` Linear project: its tickets and the repeat comments on them. With no such project reachable, read the `Papercut` headings in the agents' final reports available.
 
@@ -40,7 +40,7 @@ Remember that all work goes through two stages: implementation and review. The i
 
 The review agent has less context pressure. It often does not need to write code or debug.
 
-This means that the review agent should be responsible for imposing the principles, not the implementation agent.
+This means that the review agent is the one to count on for imposing the principles. The implementation agent applies them too, but under that context pressure it misses some.
 
 ### Files
 

@@ -20,10 +20,10 @@
 
 | Job | Skill |
 |---|---|
-| Grilling | `/grilling` |
+| Grilling | `/grilling` and `/domain-modeling` |
 | Walkthrough | `/walkthrough` |
 | Wayfinding | `/wayfinder` |
 | Question at stage `research` | `/ticket-captain`, with its Research resource |
-| Question at stage `council` | `/ticket-captain`, with its `council-chair` resource |
+| Question at stage `council` | `/ticket-captain`, convening `/council` |
 | Question at stage `his-call` | `/co-thinker` |
 | Enablement | `/wizard`; when it is not a setup procedure he runs (credentials, cutover), just ask |

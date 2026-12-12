@@ -40,10 +40,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   captain, a Project ticket under the coordinator. A fresh captain holds it and researches first,
   then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
   worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
-- **Council** - a Question ticket at stage `council`, with Mode AFK, chaired by a ticket captain with
-  its council-chair resource; the deliberation sits on the ticket next to the answer (L16, L23, H23;
-  DYD-1195 ea16ea28).
-- **Tribunal** - the council's Judge procedure (L18, L23). Its members are two judges from different
+- **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
+  holding no tickets, each weigh one question alone, debate it and reach a verdict. It decides a call,
+  prepares one for the user, judges a disputed ruling or scores what no check can. The captain who
+  convenes it owns the result and writes it on its own ticket. A Question at stage `council`, Mode
+  AFK, is one whose captain convenes it (L16, L23, H23; DYD-1195 ea16ea28; DYD-1649).
+- **Tribunal** - a council on a hard call, by the `council` skill's Decide and Prepare (L18, L23). Its members are two judges from different
   families, who take sealed positions on a neutral case file, then exchange once; the chairing
   captain is not a member (L18). Judges who agree on a two-way call that is not DR-grade decide it;
   otherwise the call is prepared for the user (L18, L20). A one-way or DR-grade call is always
@@ -93,7 +95,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Method** - a plain skill used inside other work, carrying no identity of its own: co-thinker,
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
-  maintain-formal-verification-skill, statechart, author-principles, tech-principles. These load only when the user asks: to-project, to-ticket,
+  maintain-formal-verification-skill, statechart, author-principles, tech-principles, council. These load only when the user asks: to-project, to-ticket,
   in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
   when an officer briefs an agent it dispatches).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
@@ -118,9 +120,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
   now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
-  the fix can wait; the captain files it as its own ticket, and a Project lands only once each is
+  the fix waits for its natural time, as the code evolves or batched with other shoulds a refactor
+  naturally picks up, never jumped on at once; the captain files it as its own ticket, and a Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
-  all; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
+  all; a case no real user would hit, and that would do little harm if one did, is a nit, and a
+  hostile user is a real user. A nit is fixed only when the fix costs next to nothing, never with a
+  refactor or new code; a reviewer rules each one, it is one line on the ticket's record, and the final walkthrough
   lists each that needs no fix with its ruling, bringing the user only rulings already made (one
   ruled to need a fix becomes a `should`, listed as one); an inquisition's nits go on
   its round's nit ticket instead (DR 059). The captain fixing a finding checks its label against
