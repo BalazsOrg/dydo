@@ -21,8 +21,11 @@ function fixture(t) {
   put("rates.json", '{"kokoro:af_heart":2.7,"kokoro:af_bella":2.5}');
   put("node_modules/playwright/index.js", `
     const fs = require("node:fs");
+    const path = require("node:path");
+    const root = process.env.PLAYWRIGHT_BROWSERS_PATH || path.resolve("browsers");
+    const missing = process.env.TEST_BROWSER && path.join(root, process.env.TEST_BROWSER, "chrome", "chrome");
     exports.chromium = {
-      executablePath: () => fs.existsSync("browser-installed") ? process.execPath : process.env.TEST_BROWSER || process.execPath,
+      executablePath: () => fs.existsSync("browser-installed") ? process.execPath : missing || process.execPath,
       async launch({executablePath}) {
         if (executablePath !== this.executablePath()) throw Error("wrong browser");
         if (process.env.BROKEN_BROWSER) throw Error("shared library missing");
@@ -39,6 +42,8 @@ function fixture(t) {
       },
     };
   `);
+  put("node_modules/playwright-core/package.json", '{"name":"playwright-core"}');
+  put("node_modules/playwright-core/browsers.json", '{"browsers":[{"name":"chromium","revision":"123"},{"name":"ffmpeg","revision":"456"}]}');
   put("node_modules/shiki/index.js", "exports.createHighlighter = () => {};");
   put("node_modules/shiki/dist/index.mjs", "export function createHighlighter() {}");
   put("node_modules/kokoro-js/package.json", '{"main":"dist/kokoro.cjs"}');
@@ -87,7 +92,11 @@ function fixture(t) {
         fs.writeFileSync("injected", "yes");
         throw Error("publish blocked");
       }
+      const live = path.resolve("${model}");
+      if (process.env.INTERRUPT === "before" && src === live) process.exit(72);
       rename(src, dest);
+      if (process.env.INTERRUPT === "moved" && src === live) process.exit(72);
+      if (process.env.INTERRUPT === "published" && dest === live) process.exit(72);
     };
     child.execFileSync = command => {
       if (command !== "ffprobe") throw Error(command);
@@ -112,7 +121,16 @@ function fixture(t) {
       return proc;
     };
     child.spawnSync = (command, args, options) => {
+      if (command === "ffprobe" && args.includes("pipe:0")) {
+        const streams = [{codec_type:"video", codec_name:"h264"}, {codec_type:"audio", codec_name:"aac"}];
+        if (process.env.EMPTY_AUDIO) streams.pop();
+        return { status: 0, stdout: JSON.stringify({streams}) };
+      }
       if (command === "ffmpeg" && args.includes("libx264")) {
+        if (args.includes("pipe:1")) {
+          const unavailable = process.env.NO_X264 || args.includes(process.env.MISSING_CODEC);
+          return { status: unavailable ? 1 : 0, stdout: Buffer.from("mp4") };
+        }
         if (args.includes("null")) return { status: process.env.NO_X264 ? 1 : 0 };
         fs.writeFileSync(args.at(-1), "video");
       }
@@ -127,6 +145,7 @@ function fixture(t) {
       if (["ffmpeg", "ffprobe", "espeak"].includes(command)) return {status:0};
       if (command === process.execPath && args.includes("chromium")) {
         fs.appendFileSync("actions", "browser ");
+        fs.writeFileSync("browser-target", options.env.PLAYWRIGHT_BROWSERS_PATH || "default");
         fs.writeFileSync("browser-installed", "yes");
         return {status:0};
       }
@@ -148,7 +167,7 @@ function fixture(t) {
     const defaults = extra.includes("--engine") ? [] : ["--engine", "kokoro", "--voice", "af_heart"];
     const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
       ...defaults, ...extra], {
-      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, ...env },
+      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, PLAYWRIGHT_BROWSERS_PATH: file("browsers"), ...env },
     });
     if (result.error) throw result.error;
     return { status: result.status, output: result.stdout + result.stderr };

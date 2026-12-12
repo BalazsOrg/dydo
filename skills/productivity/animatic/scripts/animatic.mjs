@@ -3,8 +3,8 @@
 // (the machine's built-in voice, else Kokoro), PNG + speech -> MP4 (ffmpeg,
 // constant 30fps H.264, so it plays in any player and survives upload).
 //
-//   node animatic.mjs check [--engine kokoro]
-//   node animatic.mjs setup --approved <step> [--engine kokoro]
+//   node animatic.mjs check [--stage speech|render] [--engine kokoro]
+//   node animatic.mjs setup --approved <step> [--stage speech|render] [--engine kokoro]
 //   node animatic.mjs say "<one line>" [-o sample.wav]
 //   node animatic.mjs build <storyboard.json> [-o animatic.mp4] [--target 90] [--sheet sheet.png]
 //   node animatic.mjs estimate <storyboard.json> [--target 90]
@@ -333,7 +333,7 @@ const build = async () => {
 const verbs = {
   check: async () => {
     await prepare();
-    console.log(`Ready. Dependencies are in ${HOME}.`);
+    console.log(`Ready${flags.stage ? " for " + flags.stage : ""}. Dependencies are in ${HOME}.`);
   },
   setup: async () => {
     const step = await prepare();
@@ -344,19 +344,19 @@ const verbs = {
   estimate: async () => printPlan(plan(readEntries())),
   render: async () => {
     const sb = readStoryboard();
-    await prepare({ speech: false });
+    await prepare();
     const { warnings, notes } = await render(sb);
     for (const n of notes) console.log(`fit ${n}`);
     for (const w of warnings) console.warn(`WARN ${w}`);
   },
   speak: async () => {
     const sb = readStoryboard();
-    if (sb.moments.some(m => m.say !== undefined && !m.audio)) await prepare({ frames: false });
+    if (sb.moments.some(m => m.say !== undefined && !m.audio)) await prepare();
     await speak(sb);
   },
   say: async () => {
     if (storyboardArg === undefined) die('usage: animatic.mjs say "<one line>" [-o sample.wav]');
-    await prepare({ frames: false });
+    await prepare();
     const wav = path.resolve(String(flags.o ?? "sample.wav"));
     await synthAll([{ text: storyboardArg, wav, where: "say" }]);
     const seconds = duration(wav);

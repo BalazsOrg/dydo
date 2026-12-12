@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { prepareModel } from "./model-repair.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
 // same physical path for module resolution, approval and the installer cwd.
@@ -192,14 +193,31 @@ function checkBinaries(bins) {
   if (missing.length) die(`missing ${missing.join(", ")} on PATH. Ask before installing ffmpeg.`);
 }
 
+function canMuxVideo() {
+  // Pipe a short fragmented MP4 to ffprobe. Nothing is written to disk.
+  const movie = spawnSync("ffmpeg", [
+    "-v", "error", "-f", "lavfi", "-i", "color=size=16x16:rate=30:duration=0.1",
+    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=0.1",
+    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
+  ]);
+  if (movie.status !== 0 || !movie.stdout?.length) return false;
+  const probe = spawnSync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", "pipe:0",
+  ], { input: movie.stdout, encoding: "utf8" });
+  if (probe.status !== 0) return false;
+  try {
+    const { streams } = JSON.parse(probe.stdout);
+    return streams.some(s => s.codec_type === "video" && s.codec_name === "h264")
+      && streams.some(s => s.codec_type === "audio" && s.codec_name === "aac");
+  } catch {
+    return false;
+  }
+}
+
 function checkVideoTools() {
   checkBinaries(["ffmpeg", "ffprobe"]);
-  // Exercise the stitcher's encoder with one 16x16 YUV frame entirely in memory.
-  const result = spawnSync("ffmpeg", [
-    "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "16x16", "-i", "pipe:0",
-    "-frames:v", "1", "-c:v", "libx264", "-f", "null", "-",
-  ], { input: Buffer.alloc(384) });
-  if (result.status !== 0) die("ffmpeg cannot encode video with libx264. Ask before changing ffmpeg.");
+  if (!canMuxVideo()) die("Cannot verify libx264 and AAC in MP4. Ask before changing ffmpeg.");
 }
 
 function install(cmd, args, env = process.env) {
@@ -208,17 +226,33 @@ function install(cmd, args, env = process.env) {
   if (result.status !== 0) die(`${cmd} failed in ${cwd}`);
 }
 
+function selectedStage() {
+  if (verb === "say" || verb === "speak") return "speech";
+  if (verb === "render") return "render";
+  if (verb === "check" || verb === "setup") {
+    if (flags.stage !== undefined && !["speech", "render"].includes(flags.stage)) die("use --stage speech or --stage render");
+    return flags.stage;
+  }
+}
+
+const stage = selectedStage();
+
 function requireApproval(step, problem, change, inputs = []) {
-  const id = step + "-" + sha(JSON.stringify([HOME, problem, change, inputs]));
+  const id = step + "-" + sha(JSON.stringify([HOME, stage, problem, change, inputs]));
   if (verb === "setup" && flags.approved === id && !flags.force) return;
   const instruction = verb === "check"
     ? `Ask for direct approval for this step only. After approval run setup --approved ${id} with the same flags.`
-    : "Run check and obtain approval for the reported step.";
+    : `Run check${stage ? " --stage " + stage : ""} and obtain approval for the reported step.`;
   die(`${problem}. ${change}. ${instruction}`);
 }
 
 function installPackages(wanted, missing) {
-  const inputs = ["package.json", "package-lock.json", "npm-shrinkwrap.json"].map(name => {
+  const manifests = ["package.json", "package-lock.json", "npm-shrinkwrap.json"];
+  for (const name of ["node_modules", ...manifests]) {
+    const file = path.join(HOME, name);
+    if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) die(`Redirected npm destination at ${file}`);
+  }
+  const inputs = manifests.map(name => {
     const file = path.join(HOME, name);
     return fs.existsSync(file) ? sha(fs.readFileSync(file)) : null;
   });
@@ -247,14 +281,50 @@ async function launchBrowser() {
   }
 }
 
+// Playwright puts Chromium and the supporting revisions under one registry
+// directory. Derive it from the selected executable, including local installs.
+function browserDestination(executable) {
+  if (!path.isAbsolute(executable)) throw Error("expected an absolute executable");
+  let bundle = path.dirname(executable);
+  while (!/^chromium(?:_[\w-]+)?-\d+$/.test(path.basename(bundle))) {
+    const parent = path.dirname(bundle);
+    if (parent === bundle) throw Error("unrecognized Chromium revision directory");
+    bundle = parent;
+  }
+  const registry = path.dirname(bundle);
+  const root = effectiveHome(registry);
+  const expected = path.join(root, path.relative(registry, executable));
+  if (effectiveHome(executable) !== expected) throw Error("redirected Chromium executable");
+  if (fs.existsSync(root)) {
+    const links = fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isSymbolicLink());
+    if (links.length) throw Error(`redirected browser cache entry ${links[0].name}`);
+  }
+  const core = createRequire(local("playwright")).resolve("playwright-core/package.json");
+  const metadata = fs.readFileSync(path.join(path.dirname(core), "browsers.json"));
+  const { browsers } = JSON.parse(metadata);
+  if (!Array.isArray(browsers) || !browsers.some(b => b.name === "chromium")) throw Error("missing browser revisions");
+  return { root, expected, revision: sha(metadata) };
+}
+
+function installBrowser(executable) {
+  let target;
+  try {
+    target = browserDestination(executable);
+  } catch (error) {
+    die(`Cannot establish the Chromium installation destination: ${error.message}`);
+  }
+  const { root, expected, revision } = target;
+  requireApproval("browser", `Chromium unavailable at ${expected}`,
+    `Playwright will install Chromium and its supporting binaries (including FFmpeg and the headless shell) under ${root}`, [revision]);
+  install(process.execPath, [path.join(modules, "playwright", "cli.js"), "install", "chromium"], {
+    ...process.env, PLAYWRIGHT_BROWSERS_PATH: root, PLAYWRIGHT_SKIP_BROWSER_GC: "1",
+  });
+}
+
 async function checkBrowser() {
   const executable = chromium().executablePath();
   const missing = !isFile(executable, fs.constants.X_OK);
-  if (missing) {
-    requireApproval("browser", `Chromium unavailable at ${executable}`,
-      "Playwright will install Chromium and its supporting binaries in its browser cache");
-    install(process.execPath, [path.join(modules, "playwright", "cli.js"), "install", "chromium"]);
-  }
+  if (missing) installBrowser(executable);
   if (verb === "check" || verb === "setup") {
     const browser = await launchBrowser();
     await browser.close();
@@ -283,94 +353,23 @@ async function localModel(root) {
   return model;
 }
 
-function checkDestination(destination) {
-  for (const dir of [path.dirname(destination), destination, path.join(destination, "onnx")]) {
-    const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
-    if (stat && !stat.isDirectory()) throw Error(`expected a model directory at ${dir}`);
-  }
-  for (const name of modelFiles) {
-    const file = path.join(destination, name);
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (stat && !stat.isFile()) throw Error(`expected a model file at ${file}`);
-  }
-}
-
-async function promoteModel(incoming, destination, previous) {
-  const replacing = fs.existsSync(destination);
-  if (replacing) fs.renameSync(destination, previous);
-  let published = false;
-  try {
-    fs.renameSync(incoming, destination);
-    published = true;
-    return await localModel(models);
-  } catch (error) {
-    if (published) fs.renameSync(destination, incoming);
-    if (replacing) fs.renameSync(previous, destination);
-    throw error;
-  }
-}
-
-async function replaceModel() {
-  const destination = path.join(models, KOKORO_MODEL);
-  checkDestination(destination);
-  fs.mkdirSync(path.dirname(destination), { recursive: true });
-  // mkdir is exclusive across processes. Only the owner releases the lock,
-  // after final verification, rollback and staging cleanup have settled.
-  const lock = path.join(models, ".kokoro-repair.lock");
-  try {
-    fs.mkdirSync(lock);
-  } catch (error) {
-    if (error.code === "EEXIST") throw Error(`Kokoro model repair already in progress or interrupted at ${lock}`);
-    throw error;
-  }
-  try {
-    return await stageModel(destination);
-  } finally {
-    fs.rmdirSync(lock);
-  }
-}
-
-async function stageModel(destination) {
-  const staging = fs.mkdtempSync(path.join(models, ".kokoro-"));
-  const previous = path.join(staging, "previous");
-  let verified = false;
-  try {
-    await loadModel(staging, true);
-    const incoming = path.join(staging, KOKORO_MODEL);
-    checkDestination(destination);
-    if (fs.existsSync(destination)) {
-      const managed = new Set(modelFiles.map(name => path.join(destination, name)));
-      fs.cpSync(destination, incoming, {
-        recursive: true, verbatimSymlinks: true, filter: source => !managed.has(source),
-      });
-    }
-    await localModel(staging);
-    const result = await promoteModel(incoming, destination, previous);
-    verified = true;
-    return result;
-  } finally {
-    if (verified || !fs.existsSync(previous)) fs.rmSync(staging, { recursive: true, force: true });
-    else console.error(`Previous model retained at ${previous}`);
-  }
-}
-
 let kokoro;
 async function prepareVoice() {
   try {
-    kokoro = await localModel(models);
+    const result = await prepareModel({
+      root: effectiveHome(models), id: KOKORO_MODEL, files: modelFiles, voice,
+      approve: requireApproval, verify: localModel, download: root => loadModel(root, true),
+    });
+    kokoro = result.model;
+    return result.step;
   } catch (error) {
-    requireApproval("model", `Kokoro model for ${voice} unavailable: ${error.message}`,
-      `Download and replace the q8 weights, tokenizer and configuration in ${path.join(models, KOKORO_MODEL)} (about 90 MB)`);
-    try {
-      kokoro = await replaceModel();
-      return "Kokoro";
-    } catch (failure) {
-      die(`Kokoro model repair failed: ${failure.message}`);
-    }
+    die(`Kokoro model repair failed: ${error.message}`);
   }
 }
 
-async function prepare({ frames = true, speech = true } = {}) {
+async function prepare() {
+  const frames = stage !== "speech";
+  const speech = stage !== "render";
   const wanted = [];
   if (frames) {
     if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)), fs.constants.R_OK, 0)) die(`cannot read --css ${flags.css}`);

@@ -54,7 +54,7 @@ Done when every stage has an answer the user gave or accepted.
 
 ## 3. Test each choice
 
-For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. For a missing component, get direct approval for the single step reported by `check`. Use its identifier in `setup --approved <step> <flags>`, then check again. Choosing a tool gives no permission to install or download it.
+For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. For a missing component, get direct approval for the single step reported by `check`. Use its identifier in `setup --approved <step> <flags>`, then check again. An interrupted model repair has a separate local recovery step. Get fresh approval for any subsequent download. Choosing a tool gives no permission to install or download it.
 
 A choice is saved only once it works. Collect the flags as you go: the voice flag (`--engine` and `--voice`, or `--tts-command`) and the style flag (`--css`). In a scratch folder outside the repo:
 

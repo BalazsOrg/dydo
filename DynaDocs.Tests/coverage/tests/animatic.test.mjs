@@ -35,7 +35,7 @@ test("missing Shiki stops a full build without npm, even with force", (t) => {
   }
   succeeds(run("setup", approval(run, /shiki/i)), /check/);
   assert.equal(actions(), "npm ");
-  stopped(run("render", [], { TEST_BROWSER: "missing-chromium" }), /Chromium/);
+  stopped(run("render", [], { TEST_BROWSER: "chromium-123" }), /Chromium/);
   assert.equal(actions(), "npm ");
 });
 
@@ -81,12 +81,12 @@ test("one approval covers only the reported step, even when dependencies change"
   stopped(run("setup", ["--approved"]), /approv/i);
   assert.equal(actions(), "");
   const packages = approval(run, /shiki/i);
-  const browser = { TEST_BROWSER: "missing-chromium" };
+  const browser = { TEST_BROWSER: "chromium-123" };
   succeeds(run("setup", packages, browser), /check/);
   assert.equal(actions(), "npm ");
   const installBrowser = approval(run, /Chromium/, browser);
   stopped(run("setup", packages, browser), /Chromium/);
-  stopped(run("setup", installBrowser, {TEST_BROWSER:"another-revision"}), /Chromium/);
+  stopped(run("setup", installBrowser, {TEST_BROWSER:"chromium-124"}), /Chromium/);
   stopped(run("setup", installBrowser), /model/);
   assert.equal(actions(), "npm ");
   succeeds(run("setup", installBrowser, browser), /check/);

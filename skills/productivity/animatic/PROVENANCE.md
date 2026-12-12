@@ -7,15 +7,17 @@ nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
 dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
-logic in `toolchain.mjs`, and the extracted speech and video stages in `speech.mjs` and
-`stitch.mjs`. All four enter Node measurement. Only `scripts/frames.mjs` still matches its
+logic in `toolchain.mjs`, model replacement and recovery in `model-repair.mjs`, and the
+extracted speech and video stages in `speech.mjs` and `stitch.mjs`. All five enter Node
+measurement. Only `scripts/frames.mjs` still matches its
 upstream blob. The kit contains local edits.
 
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium
-with a temporary profile and probes local video encoding and the selected SAPI voice
-when applicable. Setup pins npm to the resolved home and serializes model replacement
-through verification and rollback. Standalone rendering keeps the upstream plain-code fallback.
+with a temporary profile and probes H.264 and AAC in MP4 and the selected SAPI voice
+when applicable. Speech and rendering support separate checks. Setup binds each acquisition
+to its resolved directory and serializes model replacement through verification and rollback.
+Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
 The speech sample reports its rate. Builds time narration when the rate is unknown
 and longer builds refine estimates.
 The instructions also cover GitHub PRs, Linear tickets,

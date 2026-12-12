@@ -24,9 +24,9 @@ The project's choice of tools lives in `dydo/reference/animatic.md`: `dydo init`
 
 **The user's tools win.** Apply any override in this request before checking. See [VOICE.md](../setup-animatic/VOICE.md) for a voice and [RENDERER.md](../setup-animatic/RENDERER.md) for a renderer or style.
 
-For a standalone command, run just that stage. `say` and `speak` check speech tools. `render` needs Playwright and Chromium and shows escaped plain code when Shiki is absent. Stop on missing requirements and get direct approval before any acquisition.
+For a standalone command, run just that stage. `say` and `speak` check speech tools. `render` needs Playwright and Chromium and shows escaped plain code when Shiki is absent. If a requirement is missing, use `check --stage speech` for `say` or `speak`, or `check --stage render` for `render`. Keep that stage flag on the approved setup and the next check. A stage check covers only that stage.
 
-**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and tests ffmpeg's libx264 encoder in memory. For SAPI it checks the selected voice without speaking.
+**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and uses ffmpeg to make a short MP4 in memory. It verifies both the H.264 video from libx264 and the AAC audio with ffprobe. For SAPI it checks the selected voice without speaking.
 
 ```
 node "<skill>/scripts/animatic.mjs" check <flags>
@@ -38,7 +38,11 @@ node "<skill>/scripts/animatic.mjs" check <flags>
 - **Check again** after each step or a change during use. Each new install, update or download needs its own approval. Never save an approval in the flags. Continue only on `Ready`.
 - **Other error.** Show the cause, including any Chromium startup failure. Fix the local problem before checking again. Ask first if the fix involves installation.
 
-npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup uses the resolved local directory even if npm defaults to global installation or another prefix. If a link points elsewhere, check again and get approval for the new destination. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Only one repair can run at a time. Setup checks the replacement in place and restores the previous directory if verification fails. If setup reports a repair in progress, wait for it to finish and check again. Report an interrupted repair before changing any files.
+npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup uses the resolved local directory even if npm defaults to global installation or another prefix. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation with supporting binaries in its browser cache (about 700 MB on Linux). Check the resolved destination for every step. If a link points elsewhere, check again and get approval for the new destination.
+
+Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Only one repair can run at a time. Setup checks the replacement in place and restores the previous directory if verification fails. If setup reports a repair in progress, wait for it to finish and check again. If ownership is uncertain, stop and report the path for inspection. Leave the lock and files in place.
+
+**Interrupted repair.** Show the local recovery action from `check` and get direct approval for its separate `recover-` identifier. Use it with `setup --approved` and the same flags. Recovery restores a previous bundle only when the live bundle is missing. It keeps existing work in place and reports where it retained the other files. Check again. Any download still needs a fresh approval.
 
 Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
 
