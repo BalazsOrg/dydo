@@ -18,6 +18,9 @@ the credit line each adapted file carried before it moved here.
 | `statechart`: skill, runtime and references, plus the test corpus that stays in the dydo repository | `eb55343ae3a4756eb49fee9367d1e870992414b4` | `skills/engineering/statechart/` (local adaptations listed in `PROVENANCE.md`; full MIT license included) |
 | `poteto-mode` Principles index and the `principle-*` leaves: the index-and-leaf shape and the read-the-leaf-in-full rule | `4d765844c6c93c170ea776e338068c78f9d56030` | `skills/engineering/author-principles/SKILL.md` |
 | `create-formal-verification-skill`: statechart companion paragraph | `1ba91fc25c0977741dd0e267849e6234b037ed0a` | `skills/engineering/create-formal-verification-skill/SKILL.md` (matching local reference also in `maintain-formal-verification-skill`) |
+| `poteto-mode` Principles index and its `principle-*` leaves | `4d765844c6c93c170ea776e338068c78f9d56030` | `skills/engineering/tech-principles/SKILL.md` and its `resources/` leaves |
+| `agents/comment-sicko.md` | `faa9c56d0f8034ef75948c7f0dc411ff2d950251` | `skills/engineering/tech-principles/resources/comment-sicko.md` |
+| `benchmark-checklist` | `faa9c56d0f8034ef75948c7f0dc411ff2d950251` | `skills/engineering/tech-principles/resources/benchmark-checklist.md` |
 
 `skills/engineering/statechart/` keeps its own `LICENSE` and `PROVENANCE.md`: it is a vendored
 folder, and its license travels with it.
