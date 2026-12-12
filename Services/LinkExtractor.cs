@@ -18,11 +18,9 @@ internal static partial class LinkExtractor
         var markdown = body.Replace("\0", "%00", StringComparison.Ordinal);
         var document = Markdown.Parse(markdown, Pipeline);
         var destinations = document.Descendants<LinkInline>().ToLookup(link => link.Line);
-        // Code spans need the original character positions, even on a line containing a NUL.
-        var source = markdown == body ? document : Markdown.Parse(body, Pipeline);
-        var code = new Queue<SourceSpan>(source.Descendants<CodeInline>().Select(node => node.Span));
+        var syntax = WikilinkSyntax(body, markdown == body ? document : Markdown.Parse(body, Pipeline));
         // A fenced block's opening line is separate from its content lines.
-        var codeLines = source.Descendants<CodeBlock>()
+        var codeLines = document.Descendants<CodeBlock>()
             .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count)
                 .Select(line => line.Line).Prepend(block.Line))
             .ToHashSet();
@@ -43,8 +41,8 @@ internal static partial class LinkExtractor
 
             foreach (var link in destinations[i])
                 AddMarkdownLink(links, markdown, link, lineNumber);
-            if (!codeLines.Contains(i))
-                AddWikilinks(links, line, lineNumber, lineStart, bodyOffset, code);
+            if (syntax != null && !codeLines.Contains(i))
+                AddWikilinks(links, line, lineNumber, bodyOffset + lineStart, syntax.AsSpan(lineStart, line.Length));
         }
 
         return links;
@@ -71,24 +69,69 @@ internal static partial class LinkExtractor
         links.Add(new LinkInfo(raw, display, path, anchor, linkType, lineNumber));
     }
 
-    private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber,
-        int lineStart, int bodyOffset, Queue<SourceSpan> code)
+    // Hide delimiters inside code and existing Markdown links, including titles.
+    // Read the actual alias from the original line so embedded code stays literal.
+    private static char[]? WikilinkSyntax(string body, MarkdownDocument source)
     {
-        foreach (Match match in WikilinkRegex().Matches(line))
-        {
-            var start = lineStart + match.Index;
-            while (code.TryPeek(out var span) && span.End < start)
-                code.Dequeue();
-            if (code.TryPeek(out var next) && next.Start < start + match.Length)
-                continue;
+        if (!body.Contains("[[", StringComparison.Ordinal)) return null;
+        var syntax = body.ToCharArray();
+        foreach (var node in source.Descendants())
+            if (node is CodeInline or LinkInline or LinkReferenceDefinition)
+                syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
+        return syntax;
+    }
 
-            var path = match.Groups[1].Value;
+    private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber,
+        int lineOffset, ReadOnlySpan<char> syntax)
+    {
+        foreach (var match in WikilinkStartRegex().EnumerateMatches(syntax))
+        {
+            var start = match.Index;
+            if (IsEscaped(line, start)) continue;
+
+            var separator = start + match.Length;
+            var alias = syntax[separator] == '|';
+            var end = alias ? AliasEnd(syntax, separator + 1) : separator;
+            if (end < 0) continue;
+
+            var path = line[(start + 2)..separator];
             var (targetPath, anchor) = SplitAnchor(path);
-            var displayText = match.Groups[2].Success ? match.Groups[2].Value : path;
+            var displayText = alias ? line[(separator + 1)..end] : path;
             if (string.IsNullOrWhiteSpace(displayText)) continue;
-            links.Add(new LinkInfo(match.Value, displayText, targetPath, anchor,
-                LinkType.Wikilink, lineNumber) { WikilinkOffset = bodyOffset + start });
+            links.Add(new LinkInfo(line[start..(end + 2)], displayText, targetPath, anchor,
+                LinkType.Wikilink, lineNumber) { WikilinkOffset = lineOffset + start });
         }
+    }
+
+    private static bool IsEscaped(string line, int start)
+    {
+        int i = start;
+        while (i > 0 && line[i - 1] == '\\') i--;
+        return (start - i) % 2 != 0;
+    }
+
+    private static int AliasEnd(ReadOnlySpan<char> syntax, int start)
+    {
+        int depth = 0;
+        int fallback = -1;
+        for (int i = start; i < syntax.Length; i++)
+        {
+            // An unfinished alias cannot take the next wikilink as its label.
+            if (syntax[i..].StartsWith("[[")) break;
+            if (syntax[i] == '[') depth++;
+            if (syntax[i] != ']') continue;
+
+            if (syntax[i..].StartsWith("]]"))
+            {
+                // Allow one literal trailing ] as before. Balanced groups may
+                // close earlier in the alias, as in "list[i[j]] after".
+                if (depth == 0) return i > start && syntax[i..].StartsWith("]]]") ? i + 1 : i;
+                // If some opening brackets were literal, reserve the final pair.
+                fallback = i;
+            }
+            if (depth > 0) depth--;
+        }
+        return fallback;
     }
 
     private static (string path, string? anchor) SplitAnchor(string target)
@@ -98,9 +141,8 @@ internal static partial class LinkExtractor
         return (target[..anchorIndex], target[(anchorIndex + 1)..]);
     }
 
-    // Neither delimiter can occur inside an alias. Allow a final single ] in labels like [read].
-    [GeneratedRegex(@"\[\[([^\[\]|]+)(?:\|((?:(?!\[\[|\]\]).)+\]?))?\]\]")]
-    private static partial Regex WikilinkRegex();
+    [GeneratedRegex(@"\[\[[^\[\]|]+(?=\||\]\])")]
+    private static partial Regex WikilinkStartRegex();
 
     [GeneratedRegex(@"^\s{0,3}#\s")]
     private static partial Regex TitleLineRegex();

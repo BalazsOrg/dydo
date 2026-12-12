@@ -62,7 +62,71 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         VerifyRewrite(text, text);
     }
 
-    private void VerifyRewrite(string before, string expected, params string[] destinations)
+    [Theory]
+    [Trait("Job", "trap: DYD-2646 lost literal code or closing brackets from the clickable alias")]
+    [InlineData("Run `dydo check`", @"Run \`dydo check\`")]
+    [InlineData("list[i[j]]", @"list\[i\[j\]\]")]
+    [InlineData("list[i[j[k]]] and [more]", @"list\[i\[j\[k\]\]\] and \[more\]")]
+    [InlineData("``a ` b`` [i[j]]", @"\`\`a \` b\`\` \[i\[j\]\]")]
+    [InlineData("sample `[[two]]`", @"sample \`\[\[two\]\]\`")]
+    [InlineData("close ]", @"close \]")]
+    [InlineData("list[i[j]] after", @"list\[i\[j\]\] after")]
+    [InlineData("left [ and left [", @"left \[ and left \[")]
+    public void Fix_KeepsTheWholeAliasClickable(string alias, string escaped)
+    {
+        var html = VerifyRewrite($"[[target|{alias}]]", $"[{escaped}](./target.md)", "./target.md");
+        Assert.Contains($"<a href=\"./target.md\">{alias}</a>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2646 counted escaped examples as live occurrences")]
+    [InlineData(@"\[[target]] then [[target]]", @"\[[target]] then [target](./target.md)")]
+    [InlineData(@"\\[[target]] then \\\[[target]]", @"\\[target](./target.md) then \\\[[target]]")]
+    [InlineData(@"\\\[[target]] then \\\\[[target]]", @"\\\[[target]] then \\\\[target](./target.md)")]
+    [InlineData(@"[[one|]]\[[target]][[target]]", @"[[one|]]\[[target]][target](./target.md)")]
+    public void Fix_OnlyOddBackslashRunsEscapeAnOpener(string before, string expected)
+    {
+        var html = VerifyRewrite(before, expected, "./target.md");
+        Assert.Contains("<a href=\"./target.md\">target</a>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2646 rewrote a literal example in an existing Markdown title")]
+    [InlineData("[read](./one.md \"[[target]]\")")]
+    [InlineData("[read](./one.md '[[target]]')")]
+    [InlineData("[read](./one.md\r\n  \"[[target]]\")")]
+    [InlineData("[read](./one.md ([[target]]))")]
+    public void Fix_LeavesMarkdownTitlesIntact(string existing)
+    {
+        var html = VerifyRewrite(existing + " then [[target]]", existing + " then [target](./target.md)",
+            1, "./one.md", "./target.md");
+        Assert.Contains("<a href=\"./one.md\" title=\"[[target]]\">read</a>", html);
+        Assert.Contains("<a href=\"./target.md\">target</a>", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2646 literal Markdown titles can also appear in reference definitions")]
+    public void Fix_LeavesReferenceTitlesIntact()
+    {
+        const string definition = "[read]: ./one.md \"[[target]]\"\r\n\r\n";
+        VerifyRewrite(definition + "[[target]]", definition + "[target](./target.md)", "./target.md");
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2646 recovering from a malformed neighbor must retain alias boundaries")]
+    public void Fix_MixedLiteralAndLiveAliasesStayIndependent()
+    {
+        const string prefix = @"[[one|unfinished \[[target]] `[[target]]` [[one|]]";
+        var html = VerifyRewrite(prefix + "[[two#details|`run` [i[j]]]]" + @"\[[target]][[target]]",
+            prefix + @"[\`run\` \[i\[j\]\]](./two.md#details)\[[target]][target](./target.md)",
+            "./two.md#details", "./target.md");
+        Assert.Contains("<a href=\"./two.md#details\">`run` [i[j]]</a>", html);
+    }
+
+    private string VerifyRewrite(string before, string expected, params string[] destinations)
+        => VerifyRewrite(before, expected, destinations.Length, destinations);
+
+    private string VerifyRewrite(string before, string expected, int conversions, params string[] destinations)
     {
         foreach (var name in new[] { "one", "two", "target" })
             _project.Write($"guides/{name}.md", Header + "## Details\r\n");
@@ -75,11 +139,11 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         Assert.True(fix.Code == 0, fix.Output);
         Assert.Equal(Header + expected + "\r\n", actual);
         Assert.Equal(Encoding.UTF8.GetBytes(actual), File.ReadAllBytes(source));
-        Assert.Equal(destinations.Length, initial.Output.Split("Wikilink found:").Length - 1);
-        Assert.True(initial.Code == (destinations.Length == 0 ? 0 : 1), initial.Output);
-        Assert.Contains($"Fixed {destinations.Length} issues automatically.", fix.Output);
-        if (destinations.Length != 0)
-            Assert.Contains($"Converted {destinations.Length} wikilinks to relative paths", fix.Output);
+        Assert.Equal(conversions, initial.Output.Split("Wikilink found:").Length - 1);
+        Assert.True(initial.Code == (conversions == 0 ? 0 : 1), initial.Output);
+        Assert.Contains($"Fixed {conversions} issues automatically.", fix.Output);
+        if (conversions != 0)
+            Assert.Contains($"Converted {conversions} wikilinks to relative paths", fix.Output);
         Assert.DoesNotContain("Ambiguous wikilink", fix.Output);
         var rendered = Markdown.Parse(actual[Header.Length..]).Descendants<LinkInline>().Select(l => l.Url).ToArray();
         Assert.Equal(destinations, rendered);
@@ -102,6 +166,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         Assert.DoesNotContain("Converted", again.Output);
         Assert.DoesNotContain("Ambiguous wikilink", again.Output);
         Assert.Equal(Encoding.UTF8.GetBytes(actual), File.ReadAllBytes(source));
+        return Markdown.ToHtml(actual[Header.Length..]);
     }
 
     public void Dispose() => _project.Dispose();
