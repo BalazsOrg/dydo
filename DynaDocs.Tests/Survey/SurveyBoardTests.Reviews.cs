@@ -5,6 +5,68 @@ using static DynaDocs.Tests.Map.LinearJson;
 public sealed partial class SurveyBoardTests
 {
     [Theory]
+    [InlineData("Review round 2 following DYD-10", false, "unknown")]
+    [InlineData("Review round 2 following DYD-10", true, "unknown")]
+    [InlineData("Review DYD-1 round 2 following DYD-10", true, "FAIL DYD-5")]
+    [Trait("Job", "trap: DYD-2590 a contextual title reference displaced the linked work and revived an old PASS")]
+    public void TitleReferencesCannotReplaceTheLinkedReviewSubject(string title, bool sibling, string expected)
+    {
+        var feature = Parent("7", Labels("Feature:green"));
+        var work = Issue("1", Started, parent: feature, labels: Labels("Bug:red", "should:orange"));
+        var other = Issue("10", Started);
+        var labels = Labels("Review:blue", "Ticket review:blue");
+        var older = Issue("4", Done, parent: feature, labels: labels);
+        var previous = Node(Details(older, attachments: Reviewer, comments: SignedPass()),
+            Connection(Outgoing("a", "related", work)));
+        var newer = Issue("5", Done, parent: sibling ? feature : "null", labels: labels)
+            .Replace("Issue 5", title, StringComparison.Ordinal);
+        var round = Node(Details(newer, "2026-02-03T00:00:00Z", Reviewer, Comment($"{Failure}\n{Signature}")),
+            Connection(Outgoing("b", "related", work)));
+        _linear.Serve(_ => IssuesPage(string.Join(",", Node(Details(work)), Node(Details(other)), previous, round)));
+
+        var board = Board();
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected, board);
+        Assert.DoesNotMatch(@"DYD-10 Issue 10[^\n]*review:", board);
+    }
+
+    [Theory]
+    [InlineData("Example only: `sample\nBlocker: missing input.` (illustration only)")]
+    [InlineData("Example only: ``sample\nBlocker: missing `input`.`` (illustration only)")]
+    [InlineData("## Blocker")]
+    [InlineData("Blocker:")]
+    [InlineData("Blocker: `sample`")]
+    [InlineData("Blocker: none")]
+    [InlineData("## Blockers\n1. ...")]
+    [Trait("Job", "trap: DYD-2590 hidden text and empty blocker markers cannot supply a finding")]
+    public void FailureNeedsASubstantiveVisibleFinding(string example)
+    {
+        ServeReview(Comment($"## FAIL · Ticket review\n{example}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## PASS · Ticket review\n`example` " + Pass + "\n" + Signature)]
+    [InlineData("## FAIL\nScope: `example` Ticket review\nBlocker: missing input.\n" + Signature)]
+    [InlineData(Failure + "\n`example` t3-thread://local/reviewer")]
+    [Trait("Job", "trap: DYD-2590 removing inline code must not manufacture a PASS line, scope or signature")]
+    public void LiteralFragmentsCannotBeErasedToMakeARecord(string body)
+    {
+        ServeReview(Comment(body));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## Blocker\n1. Missing `input` in the command.")]
+    [InlineData("**Blocker:** Missing `input` in the command.")]
+    [InlineData("## Blockers\n1. **Missing** `input` in the command.")]
+    [Trait("Job", "trap: DYD-2590 visible findings survive inline examples and Markdown emphasis")]
+    public void VisibleMarkdownFindingsEstablishFailure(string finding)
+    {
+        ServeReview(Comment($"## FAIL · Ticket review\n{finding}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*FAIL DYD-2", Board());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-2568 a newer named Review without a matching edge leaves a stale PASS")]

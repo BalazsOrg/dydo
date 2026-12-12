@@ -105,18 +105,19 @@ row. A Review under another Review contributes findings only. A running root Rev
 under `now` while the last completed result remains visible.
 
 The newest completed round by creation time determines the verdict. The Review must be a
-linked sibling of the work. A ticket key in the title can distinguish one linked ticket from
-several. If the link is missing or points elsewhere, the named ticket shows `unknown`. A
-round under the wrong parent also gives `unknown` in place of any older verdict, even when
-only the link identifies the work. Ambiguous matches and ties between the newest rounds
-give `unknown` too.
+linked sibling of the work. When a title directly names the reviewed ticket, as in
+`Review DYD-1 round 2`, the board can distinguish it from other linked tickets. A reference
+such as `following DYD-10` cannot redirect the round to that ticket. If title and link evidence
+disagree, the board shows `unknown` for the linked work and any directly named subject.
+Missing links, placement under the wrong parent, ambiguous matches and ties between the
+newest rounds also give `unknown` in place of an older verdict.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
 The board looks for a single top-level record with the Review's scope and a verdict, including
 a blocker on FAIL or the full candidate and base line on PASS. The scope must appear in the
 verdict heading or on its own line, optionally prefixed with `Scope:`. A mention in discussion
-cannot establish scope. A FAIL can be a heading, and a list of findings under a Blockers
-heading counts as blocker evidence. The final line must identify the holder thread recorded
+cannot establish scope. A FAIL needs a written finding after `Blocker` or in a list under
+a `Blocker` or `Blockers` heading. The final line must identify the holder thread recorded
 on that Review at verdict time. Markdown code and block quotes can illustrate a finding
 but cannot supply verdict evidence or a holder signature. Missing or conflicting evidence
 gives `unknown`. This is a reading of the recorded evidence. It cannot

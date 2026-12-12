@@ -1,5 +1,6 @@
 namespace DynaDocs.Services.Survey;
 
+using System.Text;
 using System.Text.RegularExpressions;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
@@ -36,13 +37,16 @@ internal static partial class SurveyBoard
         if (parentLabels?.Any(l => l.Name.Equals("Review", StringComparison.OrdinalIgnoreCase)) == true)
             return [];
 
-        var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var named = keys.SelectMany(key => work[key]).ToList();
         var linked = links.Where(i => !HasLabel(i, "Review")).DistinctBy(i => i.Id).ToList();
-        var targets = named.Count > 0 ? named : linked;
-        var certain = targets.Count == 1 && targets[0].ParentId == review.ParentId &&
-            (keys.Count == 0 || (keys.Count == 1 && named.Count == 1 && linked.Contains(named[0])));
-        return targets.Select(i => new Round(i.Id, review, certain));
+        var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var subject = ReviewSubject().Match(review.Title).Groups[1].Value;
+        var named = work[subject].ToList();
+        var agreed = named.Count == 1 && linked.Contains(named[0]) && linked.Count(i => keys.Contains(i.Identifier)) == 1;
+        if (agreed)
+            return [new Round(named[0].Id, review, named[0].ParentId == review.ParentId)];
+
+        var certain = keys.Count == 0 && linked.Count == 1 && linked[0].ParentId == review.ParentId;
+        return linked.UnionBy(named, i => i.Id).Select(i => new Round(i.Id, review, certain));
     }
 
     private static string LatestVerdict(IEnumerable<Round> rounds, LinearBoardRead read)
@@ -75,17 +79,55 @@ internal static partial class SurveyBoard
     private static string[] RecordLines(string body)
     {
         var source = body.TrimEnd().ReplaceLineEndings("\n");
-        var lines = source.Split('\n', StringSplitOptions.TrimEntries);
-        var prose = Markdown.Parse(source, RecordPipeline).Descendants<LeafBlock>()
-            .Where(block => block.Inline is not null && !Quoted(block))
-            .SelectMany(block => block.Inline!.Descendants())
-            .Where(node => node is LiteralInline or AutolinkInline)
-            .Select(node => node.Line).ToHashSet();
+        var lines = new StringBuilder?[source.Count(c => c == '\n') + 1];
+        string? finalLink = null;
+        foreach (var block in Markdown.Parse(source, RecordPipeline).Descendants<LeafBlock>())
+        {
+            if (block.Inline is null || Quoted(block))
+                continue;
+            foreach (var node in block.Inline.Descendants())
+            {
+                if (node is LinkInline link && node.Line == lines.Length - 1)
+                    finalLink = link.Url;
+                AppendProse(source, lines, block, node);
+            }
+        }
 
-        // Keep the final line in place so an example cannot expose an earlier signature.
-        if (!prose.Contains(lines.Length - 1))
-            lines[^1] = "";
-        return lines.Where((_, index) => prose.Contains(index) || index == lines.Length - 1).ToArray();
+        // A signature must account for the whole final line, including the parsed link destination.
+        var last = source[(source.LastIndexOf('\n') + 1)..].Trim();
+        var visible = lines[^1]?.ToString().Trim();
+        var signature = finalLink is null ? visible : $"[{visible}]({finalLink})";
+        lines[^1] = new StringBuilder(signature == last ? signature : "");
+        return lines.OfType<StringBuilder>().Select(line => line.ToString().Trim()).ToArray();
+    }
+
+    private static void AppendProse(string source, StringBuilder?[] lines, LeafBlock block, MarkdownObject node)
+    {
+        // Keep a gap on each side of inline code so adjacent fragments cannot form a record field.
+        var text = node switch
+        {
+            LiteralInline literal => literal.Content.ToString(),
+            AutolinkInline auto => $"<{auto.Url}>",
+            CodeInline => "\uFFFC",
+            _ => null,
+        };
+        if (text is null)
+            return;
+        var line = lines[node.Line] ??= new StringBuilder(LinePrefix(block, node.Line));
+        line.Append(text);
+        if (node is CodeInline)
+        {
+            var end = node.Line + source.AsSpan(node.Span.Start, node.Span.Length).Count('\n');
+            if (end != node.Line)
+                (lines[end] ??= new StringBuilder()).Append(text);
+        }
+    }
+
+    private static string LinePrefix(LeafBlock block, int line)
+    {
+        if (block is HeadingBlock && block.Line == line)
+            return "# ";
+        return block.Parent is ListItemBlock item && item.Line == line ? "- " : "";
     }
 
     private static bool Quoted(Block block)
@@ -133,24 +175,33 @@ internal static partial class SurveyBoard
     {
         for (var i = 0; i < lines.Length; i++)
         {
-            if (Blocker().IsMatch(lines[i]))
+            if (HasFinding(Blocker().Match(lines[i])))
                 return true;
-            if (i + 1 < lines.Length && BlockersHeading().IsMatch(lines[i]) && Finding().IsMatch(lines[i + 1]))
+            if (i + 1 < lines.Length && BlockersHeading().IsMatch(lines[i]) && HasFinding(Finding().Match(lines[i + 1])))
                 return true;
         }
         return false;
     }
 
+    private static bool HasFinding(Match match)
+    {
+        var text = match.Groups[1].Value.Trim().TrimEnd('.');
+        return text.Any(char.IsLetter) && !text.Equals("none", StringComparison.OrdinalIgnoreCase);
+    }
+
     [GeneratedRegex(@"^(?:#{1,6}[ \t]+)?(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)(?:\*\*)?(?:$|[ \t]*[-–—·:,.])")]
     private static partial Regex VerdictHeading();
 
-    [GeneratedRegex(@"^(?:#{1,6}\s+)?(?:\*\*)?Blockers:?(?:\*\*)?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^|\breview\s*(?:(?:r|round\s*)\d+\s*)?(?:[:·–—-]|of\b|for\b)?\s*)\b([A-Z][A-Z0-9]*-\d+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReviewSubject();
+
+    [GeneratedRegex(@"^(?:#{1,6}\s+)?Blockers?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BlockersHeading();
 
-    [GeneratedRegex(@"^(?:\d+[.)]|[-*+])\s+\S")]
+    [GeneratedRegex(@"^[-*+]\s+(.+)$")]
     private static partial Regex Finding();
 
-    [GeneratedRegex(@"^(?:[-*#\d. \t]+)?[Bb]locker\b")]
+    [GeneratedRegex(@"^(?:[-*#\d. \t]+)?[Bb]locker\b[\s:·–—-]*(.*)$")]
     private static partial Regex Blocker();
 
     [GeneratedRegex(@"^PASS [-–—] rubric/type: (?:code|docs|merge); candidate [a-fA-F0-9]{40}; base [a-fA-F0-9]{40}$")]
