@@ -7,6 +7,48 @@ public sealed partial class SurveyBoardTests
     private const string EntitySignature = "[T3 &middot; reviewer · model](t3-thread://local/reviewer)";
     private const string WrappedFinding = "Blocker: The board&#10;omits the latest round.";
     private const string EncodedThread = "[T3 · reviewer · model](t3-thread&#58;//local/reviewer)";
+    private const string MissingIssueKey = "Blocker: No issue key is printed for a completed review.";
+
+    [Theory]
+    [InlineData(MissingIssueKey, FailHeading, "FAIL")]
+    [InlineData(MissingIssueKey, PinnedPass, "unknown")]
+    [InlineData("## Findings\nBlocker: No blocker count appears.", FailHeading, "FAIL")]
+    [InlineData("## Findings\n1. **Blocker:** No finding links to its ticket.", PinnedPass, "unknown")]
+    [InlineData("## Blockers\n- No blocking issues are displayed even when open.", FailHeading, "FAIL")]
+    [InlineData("## Blockers\n1. Zero findings appear after reload.", PinnedPass, "unknown")]
+    [InlineData("## Blockers\n- 0 issues returned for an active project.", FailHeading, "FAIL")]
+    [InlineData("Blocker: None of the reviews are shown.", PinnedPass, "unknown")]
+    [InlineData("Blocker: Nothing is printed on the board.", FailHeading, "FAIL")]
+    [InlineData("Blocker: N/A replaces the holder.", PinnedPass, "unknown")]
+    [InlineData("Blocker: Not applicable appears for every issue.", FailHeading, "FAIL")]
+    [InlineData("Blocker: TODO text leaks into the verdict.", PinnedPass, "unknown")]
+    [InlineData("Blocker: TBD — the issue key is missing.", FailHeading, "FAIL")]
+    [InlineData("Blocker: No blockers found. The latest round is missing.", PinnedPass, "unknown")]
+    [InlineData("Blocker: Nothing to report — except that the board crashes.", FailHeading, "FAIL")]
+    [InlineData("Blocker: None at this scope.&#10;The board omits the holder.", PinnedPass, "unknown")]
+    [InlineData("## Blockers\n- Nothing to report.\n- No&#10;issue key appears.", FailHeading, "FAIL")]
+    [InlineData("## Blockers\n- No blockers found.\n- None of the keys survive.", PinnedPass, "unknown")]
+    [InlineData("Blocker: No blockers found.", FailHeading, "unknown")]
+    [InlineData("Blocker: Nothing to report.", PinnedPass, "PASS")]
+    [InlineData("## Findings\nBlocker: NO blocking ISSUES were found.", PinnedPass, "PASS")]
+    [InlineData("## Blockers\n- Zero findings remain.", FailHeading, "unknown")]
+    [InlineData("## Blockers\n1. 0 blockers reported in this round.", PinnedPass, "PASS")]
+    [InlineData("Blocker: No issue was identified.", FailHeading, "unknown")]
+    [InlineData("Blocker: None&#10;reported (at this scope).", PinnedPass, "PASS")]
+    [InlineData("Blocker: (No\u00a0blocking issues — found).", FailHeading, "unknown")]
+    [InlineData("## Blockers\n- **(Nothing to report.)**", PinnedPass, "PASS")]
+    [InlineData("Blocker: None — at this scope!", FailHeading, "unknown")]
+    [InlineData("## Blockers\n- N/A.\n- TBD\n- TODO\n- Not\tapplicable.", PinnedPass, "PASS")]
+    [InlineData("## Blockers\n- None.\n\n## Shoulds\n- No issue key is printed.", FailHeading, "unknown")]
+    [InlineData("Blocker: None. " + Screenshot, PinnedPass, "PASS")]
+    [Trait("Job", "trap: DYD-2628 an absence prefix hid a written finding and left a contradictory PASS")]
+    public void CompleteAbsenceStatementsAloneAreSkipped(string body, string declaration, string expected)
+    {
+        ServeReview(Comment($"{declaration}\n\n{body}\n\n{Signature}"));
+        var board = Board();
+        Assert.True(board.Contains($"review: {expected} DYD-2", StringComparison.Ordinal),
+            $"Expected {expected} for DYD-2 in {board}");
+    }
 
     [Theory]
     [InlineData(FailHeading + "\nBlocker:\fMissing input.", "FAIL")]

@@ -248,7 +248,7 @@ internal static partial class SurveyBoard
         var match = BlockerPrefix().Match(line);
         if (!match.Success && !listItem)
             return false;
-        var text = line[match.Length..].Replace(InlineGap, ' ').Trim().TrimEnd('.');
+        var text = line[match.Length..].Replace(InlineGap, ' ');
         return text.Any(char.IsLetter) && !Absence().IsMatch(text);
     }
 
@@ -267,7 +267,17 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"^(?:shoulds?|nits?):?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherSection();
 
-    [GeneratedRegex(@"^(?:none|nothing|n/?a|not applicable|tbd|todo|(?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""
+        \A [\s\p{P}]*
+        (?:
+            n/?a | not\s+applicable | tbd | todo
+          |
+            (?: none | nothing | (?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?) )
+            (?: [\s\p{P}]+ (?: (?:(?:was|were)\s+)?(?:found|identified|reported) | to\s+report | remain(?:s|ing)? ) )?
+            (?: [\s\p{P}]+ (?:at|in|for)\s+this\s+(?:scope|round|review) )?
+        )
+        [\s\p{P}]* \z
+        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Absence();
 
     [GeneratedRegex(@"^[Bb]locker(?:[\s:·–—-]+|\z)")]

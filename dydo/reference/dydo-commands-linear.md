@@ -174,10 +174,21 @@ the line, as does a character reference for whitespace. In ordinary prose,
 
 Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
 also accept the singular. Shoulds and Nits supply no blockers. A finding must include a
-visible letter. The board skips findings starting with `none`, `nothing`, `NA`, `N/A`,
-`not applicable`, `TBD` or `TODO`. It also skips `no`, `zero` or `0` followed by an optional
-`blocking` and `blocker`, `finding` or `issue` (including plurals). These are literal checks
-on the wording.
+visible letter. After removing the optional blocker label, the board skips the following
+forms only when they account for the whole finding.
+
+- A placeholder can be `NA`, `N/A`, `not applicable`, `TBD` or `TODO`.
+- An absence statement starts with `none`, `nothing`, or a count such as `no blocking issues`.
+  The count uses `no`, `zero` or `0`, optional `blocking`, then `blocker`, `finding` or `issue`
+  in the singular or plural.
+- An absence statement may add `found`, `identified` or `reported` (optionally preceded by
+  `was` or `were`), `to report`, `remain`, `remains` or `remaining`. With or without that
+  addition, it may end with `at`, `in` or `for`, then `this scope`, `this round` or `this review`.
+
+Matching ignores case. Whitespace and punctuation may surround the text or separate
+the optional additions. The board skips `No blockers found.` and `Nothing to report.`
+It counts `No issue key is printed for a completed review.` as a finding. These checks
+use fixed wording. Other ways of saying there are no blockers can count as findings.
 
 The final line must identify the holder thread recorded on that Review at verdict time.
 The signature occupies an ordinary line. A link in a heading (including one underlined
