@@ -53,6 +53,16 @@ scope fits the rule or is named as carried by the merge; every use it keeps fits
 `update-dydo` applies them to temporary copies of base, ours and theirs before a three-way merge,
 so a renamed line does not conflict with a project's edit to it.
 
+A release that renames something a project keeps outside the files `update-dydo` merges, such as
+a Linear project, a label or a file outside dydo's control, also carries `### Manual renames`
+under its Upgrade steps: one numbered entry per rename, naming the old and new name, where it
+lives, and what the project changes with it. An agent applies one only with the user's OK. No
+merge carries these renames, so one missing here is one no project makes.
+
+A ticket whose change needs an Upgrade step writes it under `## Upgrade steps` in its own entry,
+for the release entry. Whoever writes the release entry carries it in: `update-dydo` reads release
+entries only, so a step left in a ticket's entry reaches no project.
+
 - [dydo 3.6.0 - Review severities, safe feature merges, statecharts and guard fixes](./2026/2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md)
 - [dydo 3.5.1 - Downstream update fixes](./2026/2026-10-27/dydo-3-5-1-downstream-update-fixes.md)
 - [dydo 3.5.0 - Dispatch rule, decision skill and overnight mode](./2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md)

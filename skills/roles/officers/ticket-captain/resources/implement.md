@@ -18,6 +18,7 @@ Before your first edit, check that you are in the worktree your brief names, if 
 - Tests: `/tdd` decides which tests you write and keep. The project's gates and their thresholds stay as the project sets them.
 - A skill, a skill's resource, an `AGENTS.md` or a `CLAUDE.md`: write it by `/writing-for-agents`.
 - Any other doc: state only what you checked against its source: the code, or the record that governs it. Write each meaning in one place, and link to it from everywhere else.
+- A change each project using yours must repeat by hand, such as renaming a Linear project or a label: write its upgrade step where `dydo/project/changelog/_changelog.md` says.
 - A descriptive doc, one that says what the code does: write a new one only when the user invites it. When your change touches the paths a doc's `explains:` declares, update the doc or say on your ticket that it still holds (DR 072).
 
 **A bug**
