@@ -14,6 +14,8 @@ internal static class CommentForms
 
     private const string Quotes = "'\"`";
 
+    private const string StringPrefixes = "rRbBfFuU";
+
     internal static bool IsTodoOrQuirk(IEnumerable<string> lines, out Violation? banned)
     {
         var text = lines.Where(line => line.Length > 0).ToList();
@@ -89,12 +91,27 @@ internal static class CommentForms
 
     private static int QuoteEnd(string text, int index)
     {
-        if (Quotes.IndexOf(text[index]) < 0 || char.IsLetterOrDigit(text[index - 1]))
+        if (Quotes.IndexOf(text[index]) < 0 || !OpensQuote(text, index))
         {
             return index;
         }
 
-        var end = text.IndexOf(text[index], index + 1);
-        return end > 0 ? end : index;
+        for (var end = index + 1; end < text.Length; end++)
+        {
+            if (text[end] == '\\')
+            {
+                end++;
+            }
+            else if (text[end] == text[index])
+            {
+                return end;
+            }
+        }
+
+        return index;
     }
+
+    private static bool OpensQuote(string text, int index) =>
+        !char.IsLetterOrDigit(text[index - 1])
+        || (StringPrefixes.IndexOf(text[index - 1]) >= 0 && !char.IsLetterOrDigit(text[index - 2]));
 }

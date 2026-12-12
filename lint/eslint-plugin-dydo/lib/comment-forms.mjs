@@ -11,12 +11,23 @@ const quotes = '\'"`';
 
 const letterOrDigit = /[\p{L}\p{Nd}]/u;
 
+const stringPrefixes = 'rRbBfFuU';
+
+const opensQuote = (text, index) => !letterOrDigit.test(text[index - 1])
+  || (stringPrefixes.includes(text[index - 1]) && !letterOrDigit.test(text[index - 2]));
+
 const quoteEnd = (text, index) => {
-  if (!quotes.includes(text[index]) || letterOrDigit.test(text[index - 1])) {
+  if (!quotes.includes(text[index]) || !opensQuote(text, index)) {
     return index;
   }
-  const end = text.indexOf(text[index], index + 1);
-  return end > 0 ? end : index;
+  for (let end = index + 1; end < text.length; end++) {
+    if (text[end] === '\\') {
+      end++;
+    } else if (text[end] === text[index]) {
+      return end;
+    }
+  }
+  return index;
 };
 
 const closing = (text, open) => {

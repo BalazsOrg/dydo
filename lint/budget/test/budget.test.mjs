@@ -72,6 +72,11 @@ test('dyd-2472: analyzer config: an absolute source, such as a linked Compile it
   assert.deepEqual(invocation.configs, ['/repo/.editorconfig']);
 });
 
+test('dyd-2479: analyzer config: an absolute source whose first folder holds a - or a + is a source', () => {
+  const log = '  /sdk/Roslyn/bincore/csc /noconfig /optimize+ /checked- /dotnet-src/Api.cs /data+docs/Api.cs /out:obj/x.dll\n';
+  assert.deepEqual(compilerInvocation(log, '/repo/app').sources, ['/dotnet-src/Api.cs', '/data+docs/Api.cs']);
+});
+
 test('analyzer config: an id setting beats its category, a category beats the default, the nearest file wins', () => {
   const root = parseConfig([
     'root = true', '[*.cs]',

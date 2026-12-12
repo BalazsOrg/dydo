@@ -52,15 +52,17 @@ Adopting it includes making the project pass it, in the same change.
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
     is exported by an `export` statement, by name (destructured bindings included), or at the top
     level by CommonJS: `exports.x = x`, `module.exports.x = x`, `module.exports = x` or
-    `module.exports = { x }`. Every leaf of a conditional export counts; a target with `*`, a folder
+    `module.exports = { x }`, unless a later `module.exports = …` replaces it or the file declares
+    its own `exports` or `module`. Every leaf of a conditional export counts; a target with `*`, a folder
     target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
     lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
     `@return` and `@exception` included.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
-    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs,
-    severities and global names; TypeScript `types`, `lib` and module names; JSX factory and
-    import-source names; webpack export names and patterns; and source-map URLs. So
+    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs
+    (in a disable list, or as an inline config's keys) and global names; TypeScript module names
+    and package-shaped `types` and `lib` values; JSX factory and import-source names; webpack
+    export names and `webpackInclude`/`webpackExclude` patterns; and source-map URLs. So
     `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while
     `/// <reference path="./globals.d.ts" />` reports a path. URLs (balanced parentheses
     included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are

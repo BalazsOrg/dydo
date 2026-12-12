@@ -7,7 +7,22 @@ const eslintLabels = new Set([
 
 const blankOut = (match) => ' '.repeat(match.length);
 
-const eslintIdentifier = /(?<=^|[\s,:])@?[\w$-]+(?:\/[\w$-]+)*(?=[\s,:]|$)/gu;
+const typedName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*)$/u;
+
+const ruleId = '@?[\\w$.-]+(?:\\/[\\w$.-]+)*';
+
+const eslintNames = {
+  eslint: new RegExp(`(?<=^|[\\s,{])${ruleId}(?=\\s*:)`, 'gu'),
+  global: /(?<=^|[\s,:])[\p{L}\p{N}$_]+(?=[\s,:]|$)/gu,
+  rules: new RegExp(`(?<=^|[\\s,])${ruleId}(?=[\\s,]|$)`, 'gu'),
+};
+
+const eslintNamesFor = (label) => {
+  if (label === 'eslint') {
+    return eslintNames.eslint;
+  }
+  return ['global', 'globals', 'exported'].includes(label) ? eslintNames.global : eslintNames.rules;
+};
 
 const eslint = (comment) => {
   const separator = /\s-{2,}\s/u.exec(comment.value);
@@ -20,7 +35,7 @@ const eslint = (comment) => {
     return null;
   }
   const reason = separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
-  return `${directivePart.slice(label.length).replace(eslintIdentifier, blankOut)}\n${reason}`;
+  return `${directivePart.slice(label.length).replace(eslintNamesFor(label), blankOut)}\n${reason}`;
 };
 
 const lastLineStart = (text) => Math.max(...['\n', '\r', '\u2028', '\u2029'].map((character) => text.lastIndexOf(character))) + 1;
@@ -38,24 +53,28 @@ const typescriptSuppression = (comment) => {
 };
 
 const tripleSlashPragmas = {
-  reference: ['path', 'types', 'lib', 'no-default-lib'],
-  'amd-dependency': ['path'],
-  'amd-module': ['name'],
+  reference: ([name, value]) => ['path', 'types', 'lib'].includes(name) || (name === 'no-default-lib' && value === 'true'),
+  'amd-dependency': ([name]) => name === 'path',
+  'amd-module': ([name]) => name === 'name',
 };
 
 const tripleSlashAttribute = /\s([\w-]+)\s*=\s*(?:'([^']*)'|"([^"]*)")/gu;
 
+const tripleSlashNames = new Set(['types', 'lib', 'resolution-mode', 'preserve', 'no-default-lib']);
+
+const isMasked = ([name, value]) => name === 'name' || (tripleSlashNames.has(name) && typedName.test(value));
+
 const typescriptLinePragma = (text) => {
   const tripleSlash = /^\/\/\/\s*<(\S+)\s.*?\/>/mu.exec(text);
   if (tripleSlash) {
-    const recognised = tripleSlashPragmas[tripleSlash[1].toLowerCase()] ?? [];
+    const recognised = tripleSlashPragmas[tripleSlash[1].toLowerCase()] ?? (() => false);
     const attributes = [...tripleSlash[0].matchAll(tripleSlashAttribute)]
       .map(([, name, single, double]) => [name.toLowerCase(), single ?? double]);
-    if (!attributes.some(([name]) => recognised.includes(name))) {
+    if (!attributes.some(recognised)) {
       return null;
     }
-    const paths = attributes.filter(([name]) => name === 'path').map(([, value]) => value);
-    return [...paths, text.slice(tripleSlash[0].length)].join('\n');
+    const checked = attributes.filter((attribute) => !isMasked(attribute)).map(([, value]) => value);
+    return [...checked, text.slice(tripleSlash[0].length)].join('\n');
   }
   const singleLine = /^\/\/\/?\s*@([^\s:]+)((?:[^\S\r\n]|:).*)?$/mu.exec(text);
   return ['ts-check', 'ts-nocheck'].includes(singleLine?.[1].toLowerCase()) ? singleLine[2] ?? '' : null;
@@ -63,9 +82,7 @@ const typescriptLinePragma = (text) => {
 
 const jsxPragmas = new Set(['jsx', 'jsxfrag', 'jsximportsource', 'jsxruntime']);
 
-const jsxName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*)$/u;
-
-const unlessJsxName = (argument) => (jsxName.test(argument) ? '' : argument);
+const unlessJsxName = (argument) => (typedName.test(argument) ? '' : argument);
 
 const typescriptBlockPragma = (text) => {
   let content = text.slice(2, -2);
@@ -130,12 +147,13 @@ const webpackMagic = (comment) => {
     return null;
   }
   return [...comment.value.matchAll(webpackPair)]
-    .filter(([, option, value]) => option !== 'webpackExports' && !value.startsWith('/'))
+    .filter(([, option, value]) => option !== 'webpackExports'
+      && !(['webpackInclude', 'webpackExclude'].includes(option) && value.startsWith('/')))
     .map(([, , value]) => value)
     .join('\n');
 };
 
-const sourceMap = exactly(/^[#@][ \t]+source(?:Mapping)?URL=[^\s'"]+[ \t]*$/u);
+const sourceMap = exactly(/^[#@]\s*source(?:Mapping)?URL=\S*\s*$/u);
 
 const viteIgnore = exactly(/^\s*@vite-ignore\s*$/u, ['Block']);
 

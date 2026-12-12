@@ -8,8 +8,8 @@ internal static class ContentBans
 
     private static readonly Regex Url = new(
         """
-        \b[a-z][a-z0-9+.-]*://(?:[^\s<>"'()\[\]{},]|\([^\s<>"'()\[\]{},]*\))*
-        | \bmailto:(?:[^\s<>"'()\[\]{},]|\([^\s<>"'()\[\]{},]*\))*
+        (?: \b[a-z][a-z0-9+.-]*:// | \bmailto: )
+        (?: [^\s<>"'()\[\]{},] | \( (?: [^\s<>"'()\[\]{}] | \( [^\s<>"'()\[\]{}]* \) )* \) )*
         """,
         Options | RegexOptions.IgnorePatternWhitespace);
 
@@ -17,7 +17,7 @@ internal static class ContentBans
         @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
 
     private static readonly Regex SlashWord = new(
-        @"(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]/[oO][rR]|[iI]/[oO])(?![\p{L}\p{N}_/\\-]|\.[\p{L}\p{N}])", RegexOptions.CultureInvariant);
+        @"(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]/[oO][rR]|[iI]/[oO])(?![\p{L}\p{N}_~/\\-]|\.[\p{L}\p{N}_.~/\\-])", RegexOptions.CultureInvariant);
 
     private static readonly Regex BareFileName = new(
         """
@@ -55,14 +55,16 @@ internal static class ContentBans
 
     internal static Violation? Find(string content, int upstreamStart = 0, int upstreamEnd = 0)
     {
-        var scalar = ByScalar(Blank(SlashWord, Blank(UpstreamReference, Blank(Url, content))));
-        var text = upstreamEnd > upstreamStart
-            ? scalar.Substring(0, upstreamStart)
-                + Blank(BareFileName, scalar.Substring(upstreamStart, upstreamEnd - upstreamStart))
-                + scalar.Substring(upstreamEnd)
-            : scalar;
+        var pointers = Blank(UpstreamReference, Blank(Url, content));
+        var text = ByScalar(pointers);
+        var words = ByScalar(Blank(SlashWord, pointers));
+        var pathText = upstreamEnd > upstreamStart
+            ? words.Substring(0, upstreamStart)
+                + Blank(BareFileName, words.Substring(upstreamStart, upstreamEnd - upstreamStart))
+                + words.Substring(upstreamEnd)
+            : words;
         return First(FileLine, content, text, "file-line", "a file:line reference")
-            ?? First(Path, content, text, "path", "a path")
+            ?? First(Path, content, pathText, "path", "a path")
             ?? First(Hash, content, text, "hash", "a commit hash")
             ?? First(TimeWord, content, text, "time-word", "a time word");
     }

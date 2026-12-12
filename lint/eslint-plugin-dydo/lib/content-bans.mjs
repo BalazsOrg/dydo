@@ -7,13 +7,15 @@ const w = `[${wordCharacter}.-]`;
 
 const urlCharacter = `[^${whiteSpace}<>"'()\\[\\]{},]`;
 
-const urlRest = `(?:${urlCharacter}|\\(${urlCharacter}*\\))*`;
+const urlGroupCharacter = `[^${whiteSpace}<>"'()\\[\\]{}]`;
+
+const urlRest = `(?:${urlCharacter}|\\((?:${urlGroupCharacter}|\\(${urlGroupCharacter}*\\))*\\))*`;
 
 const url = new RegExp(`${b}[a-zA-Z][a-zA-Z0-9+.-]*://${urlRest}|${b}[mM][aA][iI][lL][tT][oO]:${urlRest}`, 'gu');
 
 const upstreamReference = new RegExp(`(?<![\\p{L}\\p{N}_.~/\\\\-])[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9._-]+[#!][0-9]+${b}`, 'gu');
 
-const slashWord = /(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]\/[oO][rR]|[iI]\/[oO])(?![\p{L}\p{N}_/\\-]|\.[\p{L}\p{N}])/gu;
+const slashWord = /(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]\/[oO][rR]|[iI]\/[oO])(?![\p{L}\p{N}_~/\\-]|\.[\p{L}\p{N}_.~/\\-])/gu;
 
 const fileLine = new RegExp(`${b}${w}*[a-zA-Z]${w}*:[0-9]+${b}`, 'u');
 
@@ -111,11 +113,13 @@ export const find = (content, upstreamStart = 0, upstreamEnd = 0) => {
   const withoutSlashWords = mayHoldSlashWord.test(withoutReferences)
     ? blank(slashWord, withoutReferences, asCodeUnits(withoutReferences))
     : withoutReferences;
-  const text = withinUpstream(byScalar(withoutSlashWords), upstreamStart, upstreamEnd);
+  const text = byScalar(withoutReferences);
+  const pathText = withinUpstream(withoutSlashWords === withoutReferences ? text : byScalar(withoutSlashWords), upstreamStart, upstreamEnd);
   for (const [mayHold, regex, reason, what] of bans) {
-    const match = mayHold.test(text) && regex.exec(text);
+    const read = regex === path ? pathText : text;
+    const match = mayHold.test(read) && regex.exec(read);
     if (match) {
-      return violation(reason, { what, quote: quote(content, text, match) });
+      return violation(reason, { what, quote: quote(content, read, match) });
     }
   }
   return null;

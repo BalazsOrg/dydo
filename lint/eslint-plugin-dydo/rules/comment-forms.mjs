@@ -45,7 +45,7 @@ export default {
       Decorator: (node) => void decorators.set(node.range[0], node),
       'Program:exit': (program) => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
-        const { isDeclaration, isPublished } = surface(program);
+        const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
         let publishedFile;
         const onSurface = (comment) => {
           const declaration = ledBy(sourceCode, comment, decorators, isDeclaration);

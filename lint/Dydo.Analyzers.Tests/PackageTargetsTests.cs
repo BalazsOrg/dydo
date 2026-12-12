@@ -24,14 +24,23 @@ public sealed class PackageTargetsTests
         Assert.Equal((string.Empty, string.Empty), Evaluate(setIn: null));
     }
 
-    private static (string IsPackable, string PackageId) Evaluate(string? setIn)
+    [Fact]
+    [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that assigns CustomAfterDirectoryBuildTargets still publishes what its project sets")]
+    public void The_analyzer_reads_the_project_values_when_the_consumer_replaces_the_hook()
+    {
+        const string replaced = "<CustomAfterDirectoryBuildTargets>$(MSBuildThisFileDirectory)Other.targets</CustomAfterDirectoryBuildTargets>";
+        Assert.Equal(("true", "Acme.Widgets"), Evaluate("Consumer.csproj", replaced));
+    }
+
+    private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "")
     {
         var root = Directory.CreateTempSubdirectory("dydo-analyzers-consumer-");
         try
         {
             var shipped = Path.Combine(AppContext.BaseDirectory, "Dydo.Analyzers.targets");
+            Write(root, "Other.targets", string.Empty);
             Write(root, "Directory.Build.props", setIn == "Directory.Build.props" ? Values : string.Empty);
-            Write(root, "Directory.Build.targets", setIn == "Directory.Build.targets" ? Values : string.Empty);
+            Write(root, "Directory.Build.targets", (setIn == "Directory.Build.targets" ? Values : string.Empty) + buildTargets);
             Write(root, "Consumer.csproj", $"<TargetFramework>netstandard2.0</TargetFramework>{(setIn == "Consumer.csproj" ? Values : string.Empty)}", "Sdk=\"Microsoft.NET.Sdk\"");
             Directory.CreateDirectory(Path.Combine(root.FullName, "obj"));
             File.WriteAllText(

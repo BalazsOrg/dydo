@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <DydoAnalyzersIsPackable>$(IsPackable)</DydoAnalyzersIsPackable>
+    <DydoAnalyzersPackageId>$(PackageId)</DydoAnalyzersPackageId>
     <CustomAfterDirectoryBuildTargets>$(CustomAfterDirectoryBuildTargets);$(MSBuildThisFileDirectory)Dydo.Analyzers.PublishedSurface.targets</CustomAfterDirectoryBuildTargets>
   </PropertyGroup>
   <ItemGroup>

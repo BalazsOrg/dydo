@@ -32,9 +32,10 @@ Adopting it includes making the project pass it, in the same change.
     not a path.
   - Generated code is not checked.
 
-The package's `build/Dydo.Analyzers.targets` hooks `build/Dydo.Analyzers.PublishedSurface.targets`
-in after the project's `Directory.Build.targets`. It reads `IsPackable` and `PackageId` as the
-project sets them, before the .NET SDK fills in its defaults, and hands them to the analyzer.
+The package's `build/Dydo.Analyzers.targets` reads `IsPackable` and `PackageId` as the project sets
+them, before the .NET SDK fills in its defaults, and hands them to the analyzer. It also hooks
+`build/Dydo.Analyzers.PublishedSurface.targets` in after the project's `Directory.Build.targets`,
+which reads them again there; if the project replaces that hook, the first reading stands.
 
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/dotnet.md`.

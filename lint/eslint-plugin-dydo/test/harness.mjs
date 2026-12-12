@@ -59,7 +59,10 @@ const languageOptions = { ecmaVersion: 'latest', sourceType: 'module', parserOpt
 
 const named = { meta: { schema: false }, create: () => ({}) };
 
-const plugins = { '@typescript-eslint': { rules: { 'ban-ts-comment': named, 'no-explicit-any': named } } };
+const plugins = {
+  '@typescript-eslint': { rules: { 'ban-ts-comment': named, 'no-explicit-any': named } },
+  import: { rules: { 'extensions.js': named } },
+};
 
 const testers = {
   js: { tester: new RuleTester({ plugins, languageOptions }), published: 'index.js' },

@@ -5,7 +5,9 @@ namespace Dydo.Analyzers;
 
 internal sealed class DocElements
 {
-    private static readonly Regex Tag = new(@"<(/?)([A-Za-z_][\w.:-]*)[^<>]*?(/?)>", RegexOptions.CultureInvariant);
+    private static readonly Regex Tag = new(@"<(/?)([\p{L}_][\w.:-]*)[^<>]*?(/?)>", RegexOptions.CultureInvariant);
+
+    private static readonly Regex Unparsed = new(@"<!\[CDATA\[.*?\]\]>|<!--.*?-->", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
     private readonly List<DocElement> found = new();
 
@@ -18,7 +20,8 @@ internal sealed class DocElements
     internal static IReadOnlyList<DocElement> TopLevel(string body)
     {
         var reader = new DocElements();
-        foreach (Match tag in Tag.Matches(body))
+        var markup = Unparsed.Replace(body, section => section.Value.Replace('<', '_').Replace('>', '_'));
+        foreach (Match tag in Tag.Matches(markup))
         {
             reader.Take(tag);
         }
