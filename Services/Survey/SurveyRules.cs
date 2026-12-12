@@ -90,7 +90,7 @@ internal static class SurveyRules
 
     private static bool IsClosed(MapIssue issue) => ClosedTypes.Contains(issue.State.Type);
 
-    private static bool IsOpen(MapIssue issue) => !IsClosed(issue);
+    internal static bool IsOpen(MapIssue issue) => !IsClosed(issue);
 
     private static bool CanOffer(MapIssue issue) =>
         issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name))

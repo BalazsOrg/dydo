@@ -11,7 +11,7 @@ using DynaDocs.Services.Map.Contract;
 /// `x-complexity` header put a 20-issue page at 5,102 points and a relations page at 1,221, with the
 /// survey's priority and parent identifier (4,640 and 1,111 without them).
 /// </summary>
-internal sealed class LinearReader(LinearGraphQL linear)
+internal sealed partial class LinearReader(LinearGraphQL linear)
 {
     private const string IssueFields = """
         fragment IssueFields on Issue {
@@ -45,14 +45,15 @@ internal sealed class LinearReader(LinearGraphQL linear)
         }
         """;
 
-    private const string ProjectIssuesQuery = """
+    private static string ProjectIssuesQuery(bool board) => $$"""
         query ProjectIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
             id name url
-            issues(first: 20, after: $after) {
+            issues(first: 20, after: $after{{(board ? BoardFilter : "")}}) {
               pageInfo { hasNextPage endCursor }
               nodes {
                 ...IssueFields
+                {{(board ? BoardFields : "")}}
                 relations(first: 10) {
                   pageInfo { hasNextPage endCursor }
                   nodes { id type relatedIssue { ...IssueFields } }
@@ -123,11 +124,11 @@ internal sealed class LinearReader(LinearGraphQL linear)
     }
 
     private async Task<(MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents)> ReadGraphAsync(
-        string projectId, CancellationToken ct)
+        string projectId, CancellationToken ct, Dictionary<string, LinearBoardRead.DetailsForIssue>? board = null)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
-        await PageAsync(ProjectIssuesQuery, new() { ["projectId"] = projectId },
+        await PageAsync(ProjectIssuesQuery(board is not null), new() { ["projectId"] = projectId },
             data =>
             {
                 project = Found(data, "project", $"Linear has no project {projectId}.");
@@ -138,7 +139,11 @@ internal sealed class LinearReader(LinearGraphQL linear)
         var kept = nodes.Where(node => !IsArchived(node)).ToList();
         var sightings = new List<Sighting>();
         foreach (var node in kept)
+        {
             await CollectRelationsAsync(node, sightings, ct);
+            if (board is not null)
+                board[Text(node, "id")] = await ReadBoardIssueAsync(node, ct);
+        }
 
         return Normalize(project, kept, sightings);
     }

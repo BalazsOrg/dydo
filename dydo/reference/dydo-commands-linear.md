@@ -74,20 +74,43 @@ fake Linear, not a user setting.
 
 ### dydo survey
 
-Print a read-only digest of one Linear Project's lanes.
+Print a read-only digest or board for one Linear Project.
 
 ```bash
 dydo survey 4e6aa9da-f325-4b53-a318-deba4b1b4d26                          # by Project UUID
 dydo survey 25acbbb9a90b                                                  # by slugId
 dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by Project URL
+dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
 `dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
-the same key help as [dydo map](#dydo-map) and exits `2` before any request. It reads the Project's
-non-archived issues, the issues linked from them, their `blocks` and `related` relations, each
-issue's priority, and the Project body.
+the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+#### Board
+
+`dydo survey board <project>` groups open tickets by parent, blocking links and active Reviews.
+Groups appear oldest first. Each row gives the state, labels, age in whole days, holder and any
+running parts or Reviews. A holder is the latest T3 thread link on a started ticket, from a
+`T3 · <role> · <model>` attachment or a one-line comment. A dash means no current link is available.
+Treat the output as private because it can contain those links.
+
+The board reads completed Reviews alongside open work. It matches a Review to one sibling
+related to it or blocking it, using ticket keys in the Review title to narrow the match.
+The work row shows the newest
+completed round's key and its latest leading PASS or FAIL comment. An unreadable verdict shows
+as `unknown`. A running round appears under `now` while the last completed verdict remains visible.
+
+The board also lists open tickets labelled `should` or `nit`, even under closed parents, and GitHub
+PRs attached to open work. The [workspace standard](./linear-workspace-standard.md#tickets)
+reserves a user's click for one-way changes into master. A PR link alone cannot establish
+whether that click is due. The board marks the list unverified and never contacts GitHub.
+
+#### Digest
+
+`dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
+their `blocks` and `related` relations, each issue's priority, and the Project body.
 
 The ledger is the body section under the first `##` heading containing "ledger", in any case, up to
 the next `##` heading, read as markdown. Its rows are table rows, with or without edge pipes, and

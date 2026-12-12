@@ -7,7 +7,7 @@ using DynaDocs.Services.Survey;
 using DynaDocs.Utils;
 
 /// <summary>
-/// <c>dydo survey &lt;project&gt;</c>: read one Linear Project once, on demand, and print its lane findings.
+/// <c>dydo survey [board] &lt;project&gt;</c>: print one Project's lane findings or open work.
 /// It reads through <c>dydo map</c>'s <see cref="LinearReader"/> and writes nothing anywhere.
 /// </summary>
 public static class SurveyCommand
@@ -27,7 +27,7 @@ public static class SurveyCommand
         };
 
         var command = new Command("survey",
-            "Print a read-only digest of one Linear Project's lanes: unblocked, pickable and unlaned issues, stale ledger rows. Needs LINEAR_API_KEY.");
+            "Print one Linear Project's lane digest or use 'survey board <project>' for open work. Read-only. Needs LINEAR_API_KEY.");
         command.Arguments.Add(projectArgument);
         command.SetAction((parseResult, ct) => RunAsync(
             parseResult.GetValue(projectArgument) ?? [],
@@ -42,10 +42,12 @@ public static class SurveyCommand
     internal static async Task<int> RunAsync(
         string[] arguments, string? apiKey, string? endpoint, TimeProvider clock, CancellationToken ct)
     {
-        if (arguments is not [var argument] || ProjectReference.Parse(argument) is not { } projectId)
+        var board = arguments is ["board", ..];
+        var projects = board ? arguments[1..] : arguments;
+        if (projects is not [var argument] || ProjectReference.Parse(argument) is not { } projectId)
         {
             Console.Error.WriteLine(
-                $"dydo survey takes one Project UUID, slugId, or Linear Project URL; got: {string.Join(" ", arguments)}");
+                $"dydo survey [board] takes one Project UUID, slugId, or Linear Project URL; got: {string.Join(" ", arguments)}");
             return UsageError;
         }
 
@@ -61,6 +63,13 @@ public static class SurveyCommand
         LinearProjectRead read;
         try
         {
+            if (board)
+            {
+                var snapshot = await reader.ReadBoardAsync(projectId, ct);
+                Console.WriteLine(SurveyBoard.Render(snapshot, clock.GetUtcNow()));
+                return ExitCodes.Success;
+            }
+
             read = await reader.ReadProjectAsync(projectId, ct);
         }
         catch (MapApiException ex)
