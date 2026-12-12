@@ -86,7 +86,7 @@ export const fail = (name, code, messageIds, options = {}) => ({
 const asTest = (testCase, parser) => {
   const named = typeof testCase.filename === 'object' ? testCase.filename[parser] : testCase.filename;
   const filename = file(named ?? testers[parser].published);
-  const shape = { name: `${parser}: ${testCase.name}`, code: testCase.code, filename };
+  const shape = { name: `${parser}: ${testCase.name}`, code: testCase.code, filename, ...(testCase.options ? { options: testCase.options } : {}) };
   return testCase.expect.length === 0 ? shape : { ...shape, errors: testCase.expect };
 };
 

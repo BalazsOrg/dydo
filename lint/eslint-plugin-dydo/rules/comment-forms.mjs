@@ -3,8 +3,14 @@ import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
 import { isPublishedFile, surface } from '../lib/published-surface.mjs';
-import { isTypescriptFile, toolDirective } from '../lib/tool-directive.mjs';
+import { toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
+
+const droppedBecause = {
+  undeclared: 'no jsxEmitter is set for this file, so the rule cannot tell whether its JSX emitter keeps a pragma '
+    + 'that carries a reason; TypeScript keeps it and Babel drops it',
+  babel: 'Babel drops a JSX pragma once a reason follows it',
+};
 
 const isComment = (token) => token.type === 'Line' || token.type === 'Block';
 
@@ -32,7 +38,11 @@ export default {
   meta: {
     type: 'problem',
     docs: { description: "A comment is one of dydo DR 074's allowed forms." },
-    schema: [],
+    schema: [{
+      type: 'object',
+      properties: { jsxEmitter: { enum: ['typescript', 'babel'] } },
+      additionalProperties: false,
+    }],
     messages,
   },
   create(context) {
@@ -45,7 +55,7 @@ export default {
       Decorator: (node) => void decorators.set(node.range[0], node),
       'Program:exit': (program) => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
-        const typescriptFile = isTypescriptFile(context.filename);
+        const jsxEmitter = context.options[0]?.jsxEmitter ?? null;
         const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
         let publishedFile;
         const onSurface = (comment) => {
@@ -57,7 +67,10 @@ export default {
           return publishedFile;
         };
         const evaluate = (comment) => {
-          const directive = toolDirective(comment, comment.range[1] <= firstToken, typescriptFile);
+          const directive = toolDirective(comment, comment.range[1] <= firstToken, jsxEmitter);
+          if (directive?.dropped) {
+            return find(directive.content) ?? violation('jsx-pragma', { why: droppedBecause[directive.dropped] });
+          }
           if (directive) {
             return find(directive.content) ?? (directive.reasoned ? null : violation('reason'));
           }

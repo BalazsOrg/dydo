@@ -41,6 +41,8 @@ test('dyd-2481: an element named __proto__ is no triple-slash directive and does
   assert.deepEqual(reports(leading('/// <constructor path="x" />')), [['form', 1]]);
 });
 
+const typescriptEmitter = { options: [{ jsxEmitter: 'typescript' }] };
+
 const formFeed = String.fromCodePoint(0x0c);
 const noBreakSpace = String.fromCodePoint(0xa0);
 const byteOrderMark = String.fromCodePoint(0xfeff);
@@ -138,14 +140,14 @@ verify('contract: DR 074 §3, a TypeScript directive TypeScript honours is a too
   pass('an amd-module with a slashed module name', leading('/// <amd-module name="vendor/fixture" /> -- the loader names it')),
   pass('an amd-dependency with its path', leading("/// <amd-dependency path='legacy' /> -- the loader needs it")),
   fail('an amd-dependency with a path the content bans read', leading("/// <amd-dependency path='./src/legacy' />"), 'path', { line: 1 }),
-  pass('a jsx pragma in a doc comment', leading('/** @jsx h -- the view renders with Preact */'), { parsers: ['ts'] }),
-  pass('dyd-2308: an upper-case jsxRuntime, which TypeScript lower-cases', leading('/* @JSXRUNTIME classic -- the view renders with Preact */'), { parsers: ['ts'] }),
-  pass('a jsxImportSource pragma', leading('/** @jsxImportSource preact -- the view renders with Preact */'), { parsers: ['ts'] }),
-  pass('a scoped jsxImportSource pragma', leading('/** @jsxImportSource @emotion/react -- the view renders with Emotion */'), { parsers: ['ts'] }),
-  pass('a dotted jsx factory', leading('/** @jsx React.createElement -- the view renders with React */'), { parsers: ['ts'] }),
+  pass('a jsx pragma in a doc comment', leading('/** @jsx h -- the view renders with Preact */'), typescriptEmitter),
+  pass('dyd-2308: an upper-case jsxRuntime, which TypeScript lower-cases', leading('/* @JSXRUNTIME classic -- the view renders with Preact */'), typescriptEmitter),
+  pass('a jsxImportSource pragma', leading('/** @jsxImportSource preact -- the view renders with Preact */'), typescriptEmitter),
+  pass('a scoped jsxImportSource pragma', leading('/** @jsxImportSource @emotion/react -- the view renders with Emotion */'), typescriptEmitter),
+  pass('a dotted jsx factory', leading('/** @jsx React.createElement -- the view renders with React */'), typescriptEmitter),
   fail('dyd-2476: a relative jsxImportSource, whose path the content bans read', leading('/** @jsxImportSource ./src/jsx */'), 'path', { line: 1 }),
-  pass('a jsx pragma inside a sentence before the first token', leading('/* Built with @jsxImportSource preact -- the view renders with Preact */'), { parsers: ['ts'] }),
-  fail('a jsx pragma inside a sentence with no reason', leading('/* Built with @jsxImportSource preact here. */'), 'reason', { line: 1, parsers: ['ts'] }),
+  pass('a jsx pragma inside a sentence before the first token', leading('/* Built with @jsxImportSource preact -- the view renders with Preact */'), typescriptEmitter),
+  fail('a jsx pragma inside a sentence with no reason', leading('/* Built with @jsxImportSource preact here. */'), 'reason', { line: 1, ...typescriptEmitter }),
   pass('a ts-expect-error', above('// @ts-expect-error -- vendor types')),
   fail('a bare ts-expect-error', above('// @ts-expect-error'), 'reason'),
   pass('dyd-2310: a short reason', above('// @ts-expect-error -- IE')),

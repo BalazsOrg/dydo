@@ -132,7 +132,7 @@ const typescriptBlockPragma = (text) => {
   return tail === null ? null : read(content, tail);
 };
 
-const typescriptPragma = (comment, leading, typescriptFile) => {
+const typescriptPragma = (comment, leading, jsxEmitter) => {
   if (!leading) {
     return null;
   }
@@ -140,7 +140,8 @@ const typescriptPragma = (comment, leading, typescriptFile) => {
   if (comment.type === 'Line') {
     return typescriptLinePragma(text);
   }
-  return typescriptFile ? typescriptBlockPragma(text) : null;
+  const pragma = typescriptBlockPragma(text);
+  return pragma && jsxEmitter !== 'typescript' ? { ...pragma, dropped: jsxEmitter ?? 'undeclared' } : pragma;
 };
 
 const afterMatch = (pattern) => (comment) => {
@@ -172,9 +173,9 @@ const holds = (...words) => (value) => words.some((word) => value.includes(word)
 const tools = [
   ['shebang', always, shebang],
   ['eslint', (value) => /^\s*(?:eslint|exported|global)/.test(value), eslint],
-  ['typescript', holds('@', '<'), (comment, leading, typescriptFile) =>
+  ['typescript', holds('@', '<'), (comment, leading, jsxEmitter) =>
     (comment.value.includes('@ts-') ? typescriptSuppression(comment) : null)
-    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading, typescriptFile) : null)],
+    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading, jsxEmitter) : null)],
   ['coverage', holds('ignore'), coverageHint],
   ['annotation', holds('__'), annotation],
   ['resharper', holds('ReSharper'), reSharper],
@@ -188,16 +189,14 @@ const isReasoned = (comment, tail) => {
     && found !== null && /\p{L}/u.test(tail.slice(found.index + found[0].length));
 };
 
-export const isTypescriptFile = (filename) => /\.[cm]?tsx?$/u.test(filename);
-
-export const toolDirective = (comment, leading, typescriptFile) => {
+export const toolDirective = (comment, leading, jsxEmitter) => {
   if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
     return null;
   }
   for (const [tool, mayHold, readTool] of tools) {
-    const found = mayHold(comment.value) ? readTool(comment, leading, typescriptFile) : null;
+    const found = mayHold(comment.value) ? readTool(comment, leading, jsxEmitter) : null;
     if (found !== null) {
-      return { content: found.content, reasoned: tool === 'shebang' || isReasoned(comment, found.tail) };
+      return { content: found.content, reasoned: tool === 'shebang' || isReasoned(comment, found.tail), dropped: found.dropped };
     }
   }
   return null;
