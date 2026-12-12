@@ -11,17 +11,20 @@ public sealed class BoundedHook(IHook hook) : IHook
 
     public HookDeclaration Declaration => hook.Declaration;
 
-    public HookAnswer? Answer(HookPayload payload)
-    {
-        var budget = hook.Declaration.Budget;
-        if (budget <= TimeSpan.Zero || budget > HookDeclaration.MaxBudget)
-            throw new HookFailedException($"its budget, {hook.Declaration.BudgetSeconds} s, is not a positive time a wait can hold");
+    public HookAnswer? Answer(HookPayload payload) => Run(hook.Declaration, () => hook.Answer(payload));
 
-        var answering = Task.Run(() => hook.Answer(payload));
+    /// <summary><paramref name="answer"/>, run on a worker and awaited for at most <paramref name="declaration"/>'s budget.</summary>
+    public static HookAnswer? Run(HookDeclaration declaration, Func<HookAnswer?> answer)
+    {
+        var budget = declaration.Budget;
+        if (budget <= TimeSpan.Zero || budget > HookDeclaration.MaxBudget)
+            throw new HookFailedException($"its budget, {declaration.BudgetSeconds} s, is not a positive time a wait can hold");
+
+        var answering = Task.Run(answer);
         if (answering.Wait(budget))
             return answering.Result;
 
         AbandonedHookWork.Add(answering);
-        throw new HookFailedException($"it ran past its {hook.Declaration.BudgetSeconds} s budget, so the guard stopped waiting for it");
+        throw new HookFailedException($"it ran past its {declaration.BudgetSeconds} s budget, so the guard stopped waiting for it");
     }
 }

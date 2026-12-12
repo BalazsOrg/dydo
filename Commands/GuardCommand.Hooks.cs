@@ -65,7 +65,7 @@ public static partial class GuardCommand
     }
 
     // A call with no payload has no session to key a warn on, and no event a hook could handle. Compiled
-    // hooks run in this process, so each is held to its budget here; a process hook holds itself to its own.
+    // hooks run in this process, so each is held to its budget here; a process or C# plugin hook holds itself to its own.
     private static HookVerdict DispatchHooks(GuardContext ctx, HookEvent hookEvent, IReadOnlyList<IHook> compiled)
     {
         if (ctx.HasCliArgs || string.IsNullOrEmpty(ctx.SessionId))

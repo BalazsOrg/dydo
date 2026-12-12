@@ -2,6 +2,7 @@ namespace DynaDocs.Services.GuardDaemon;
 
 using System.Globalization;
 using DynaDocs.Services.GuardClient;
+using DynaDocs.Services.Hooks.Plugins;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -36,6 +37,11 @@ public static class GuardDaemonServer
             log.WriteLine($"dydo guard daemon: another daemon already serves {endpoint}.");
             return ExitCodes.Success;
         }
+
+        // The daemon builds its calls' C# hook libraries, in the background and never as a call's own work, so a
+        // build neither retires it nor holds off its idle exit: a build still running when it exits is stopped,
+        // before the lock goes.
+        using var builds = PluginBuilds.Enable();
 
         // Between calls the daemon sits in its own directory, never in a worktree someone may remove.
         Environment.CurrentDirectory = endpoint.Directory;

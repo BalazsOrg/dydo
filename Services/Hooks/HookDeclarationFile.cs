@@ -2,16 +2,20 @@ namespace DynaDocs.Services.Hooks;
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DynaDocs.Services.Hooks.Plugins;
 
 /// <summary>
-/// A process hook's declaration, one file per hook, <c>hooks/&lt;folder&gt;/&lt;name&gt;.hook.json</c>:
+/// A project hook's declaration, one file per hook, <c>hooks/&lt;folder&gt;/&lt;name&gt;.hook.json</c>:
 /// <code>
 /// {"run": ["sh", "check.sh"], "events": ["PreToolUse", "PostToolUse"],
 ///  "host": "claude", "matcher": "Bash|Write", "timeout": 5}
+/// {"plugin": "MyHooks.NoSecrets", "events": ["PreToolUse"]}
 /// </code>
 /// <list type="bullet">
-/// <item><c>run</c>: the program and its arguments, any of which may be empty. A word naming a file in the
+/// <item><c>run</c>: a process hook's program and its arguments, any of which may be empty. A word naming a file in the
 /// hook's folder runs as that file.</item>
+/// <item><c>plugin</c>, in place of <c>run</c>: a C# hook's class, by its full name, in the class library whose one
+/// project file is in the hook's folder (<see cref="PluginHook"/>).</item>
 /// <item><c>events</c>: <c>PreToolUse</c>, <c>PostToolUse</c> or both.</item>
 /// <item><c>host</c>, optional: <c>claude</c> or <c>codex</c>; the hook is skipped on any other call.</item>
 /// <item><c>matcher</c>, optional: a regular expression the whole tool name matches, in any case; every tool when absent.</item>
@@ -23,7 +27,7 @@ public static class HookDeclarationFile
 {
     public const string Suffix = ".hook.json";
 
-    private static readonly string[] Keys = ["run", "events", "host", "matcher", "timeout"];
+    private static readonly string[] Keys = ["run", "plugin", "events", "host", "matcher", "timeout"];
 
     /// <summary>The hook <paramref name="path"/> declares, named <c>&lt;folder&gt;/&lt;name&gt;</c>.</summary>
     public static IHook Read(string path)
@@ -33,7 +37,10 @@ public static class HookDeclarationFile
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(path));
-            return new ProcessHook(name, folder, Run(document.RootElement), DeclarationOf(document.RootElement));
+            var root = Checked(document.RootElement);
+            return root.TryGetProperty("plugin", out var plugin)
+                ? new PluginHook(name, folder, Entry(root, plugin), DeclarationOf(root))
+                : new ProcessHook(name, folder, Run(root), DeclarationOf(root));
         }
         // A string the reader cannot decode, such as a lone surrogate escape, throws InvalidOperationException.
         catch (Exception ex) when (ex is HookFailedException or JsonException or InvalidOperationException
@@ -43,16 +50,30 @@ public static class HookDeclarationFile
         }
     }
 
-    private static List<string> Run(JsonElement root)
+    private static JsonElement Checked(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
             throw new HookFailedException("it is not a JSON object");
         if (root.EnumerateObject().Select(property => property.Name).FirstOrDefault(key => !Keys.Contains(key)) is { } unknown)
             throw new HookFailedException($"'{unknown}' is no declaration key; the keys are {string.Join(", ", Keys)}");
+        return root;
+    }
+
+    private static List<string> Run(JsonElement root)
+    {
         var run = Words(root, "run");
         return run.Count > 0 && run[0].Length > 0
             ? run
             : throw new HookFailedException("'run' names no program");
+    }
+
+    private static string Entry(JsonElement root, JsonElement plugin)
+    {
+        if (root.TryGetProperty("run", out _))
+            throw new HookFailedException("'run' and 'plugin' each say what runs the hook; a declaration names one");
+        return plugin.ValueKind == JsonValueKind.String && plugin.GetString() is { } entry && !string.IsNullOrWhiteSpace(entry)
+            ? entry
+            : throw new HookFailedException("'plugin' must name the hook's class in its folder's C# library, such as \"MyHooks.NoSecrets\"");
     }
 
     private static HookDeclaration DeclarationOf(JsonElement root)

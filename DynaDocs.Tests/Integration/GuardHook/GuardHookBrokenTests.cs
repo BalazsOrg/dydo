@@ -58,7 +58,7 @@ public sealed class GuardHookBrokenTests : GuardHookDispatchCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-2396 item 3, a declaration the guard cannot read is a broken hook, with a notice on every call, whatever its event or host")]
+    [Trait("Job", "contract: DYD-2396 item 3 and DYD-2519 item 1, a declaration the guard cannot read, a process hook's or a C# plugin's, is a broken hook, with a notice on every call, whatever its event or host")]
     [InlineData("{\"run\": [\"sh\", \"x.sh\"], \"event\": [\"PreToolUse\"]}", "'event' is no declaration key")]
     [InlineData("{\"run\": [\"sh\", \"x.sh\"], \"events\": [\"Stop\"]}", "'Stop' is no event")]
     [InlineData("{\"run\": [], \"events\": [\"PreToolUse\"]}", "'run' names no program")]
@@ -68,6 +68,8 @@ public sealed class GuardHookBrokenTests : GuardHookDispatchCaseBase
     [InlineData("{\"run\": [\"\", \"x\"], \"events\": [\"PreToolUse\"]}", "'run' names no program")]
     [InlineData("{\"run\": [\"\\uD800\"], \"events\": [\"PreToolUse\"]}", "is not a hook declaration")]
     [InlineData("{\"run\": [\"x\"], \"events\": [\"PreToolUse\"], \"matcher\": \"(\"}", "'matcher' is no regular expression")]
+    [InlineData("{\"run\": [\"x\"], \"plugin\": \"Hooks.Check\", \"events\": [\"PreToolUse\"]}", "'run' and 'plugin' each say what runs the hook; a declaration names one")]
+    [InlineData("{\"plugin\": \" \", \"events\": [\"PreToolUse\"]}", "'plugin' must name the hook's class in its folder's C# library")]
     [InlineData("run = sh", "is not a hook declaration")]
     public async Task AnUnreadableDeclaration_IsABrokenHook(string declaration, string reason)
     {

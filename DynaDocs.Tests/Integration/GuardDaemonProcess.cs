@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration;
 
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Nodes;
 using DynaDocs.Services.GuardClient;
 using DynaDocs.Services.GuardDaemon;
 using DynaDocs.Utils;
@@ -18,7 +19,7 @@ public sealed class GuardDaemonProcess : IDisposable
     private readonly StringBuilder _log = new();
     private readonly TaskCompletionSource<bool> _serving = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private GuardDaemonProcess(string directory, string[] options)
+    private GuardDaemonProcess(string directory, string[] options, bool asTheTool = false)
     {
         Directory = directory;
         Endpoint = new GuardDaemonEndpoint(directory);
@@ -30,7 +31,8 @@ public sealed class GuardDaemonProcess : IDisposable
             UseShellExecute = false,
             WorkingDirectory = Path.GetTempPath(),
         };
-        foreach (var argument in (string[])[DllPath, "guard", "daemon", "--dir", directory, .. options])
+        string[] dydo = asTheTool ? ["exec", "--runtimeconfig", WriteToolRuntimeConfig(directory), DllPath] : [DllPath];
+        foreach (var argument in (string[])[.. dydo, "guard", "daemon", "--dir", directory, .. options])
             start.ArgumentList.Add(argument);
 
         Process = new Process { StartInfo = start, EnableRaisingEvents = true };
@@ -64,15 +66,34 @@ public sealed class GuardDaemonProcess : IDisposable
     public static GuardDaemonProcess Start(string directory, params string[] options) => new(directory, options);
 
     /// <summary>Starts a daemon in a new folder under <paramref name="parent"/> and waits until it serves.</summary>
-    public static GuardDaemonProcess StartServing(string parent, params string[] options)
+    public static GuardDaemonProcess StartServing(string parent, params string[] options) =>
+        Serving(new GuardDaemonProcess(NewFolder(parent), options));
+
+    /// <summary>
+    /// <see cref="StartServing"/>, with the runtime settings of the packed dydo tool, which run C# hook plugins. The
+    /// dydo built beside this assembly carries the switches its PublishAot setting adds, dynamic code off among them,
+    /// as the AOT dydo has it; the tool is packed with PublishAot off and carries none of them.
+    /// </summary>
+    public static GuardDaemonProcess StartServingAsTheTool(string parent, params string[] options) =>
+        Serving(new GuardDaemonProcess(NewFolder(parent), options, asTheTool: true));
+
+    private static GuardDaemonProcess Serving(GuardDaemonProcess daemon)
     {
-        var daemon = Start(NewFolder(parent), options);
         if (!daemon.WaitServing())
         {
             daemon.Dispose();
             throw new InvalidOperationException($"The guard daemon did not start serving:\n{daemon.Log}");
         }
         return daemon;
+    }
+
+    private static string WriteToolRuntimeConfig(string directory)
+    {
+        var config = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "dydo.runtimeconfig.json")))!;
+        config["runtimeOptions"]!.AsObject().Remove("configProperties");
+        var path = Path.Combine(directory, "dydo.tool.runtimeconfig.json");
+        File.WriteAllText(path, config.ToJsonString());
+        return path;
     }
 
     /// <summary>True once the daemon serves; false when it exited first.</summary>
