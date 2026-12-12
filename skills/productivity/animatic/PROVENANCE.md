@@ -12,7 +12,9 @@ logic in `toolchain.mjs`, and the extracted speech and video stages in `speech.m
 upstream blob. The kit contains local edits.
 
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
-use, and reserve acquisition for approved setup. They also cover GitHub PRs, Linear tickets,
+use, and reserve acquisition for one approved step at a time. The check starts Chromium
+with a temporary profile. The speech sample reports its rate and longer builds refine estimates.
+The instructions also cover GitHub PRs, Linear tickets,
 the PR's intended merger and the `<repo>` path placeholder. The
 upstream `skills/in-progress/setup-animatic/` is adopted beside it, at the same commit, as
 `skills/productivity/setup-animatic/`; its own `PROVENANCE.md` records its tailoring.

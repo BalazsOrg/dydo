@@ -17,8 +17,8 @@ nothing more:
 - In place of the `## Agent skills` pointer in `CLAUDE.md` or `AGENTS.md`, the skill adds one
   Contents line to `dydo/reference/_reference.md` when it is missing.
 - An existing config, dydo's shipped default included, gives the recommended answers.
-- Both skills check local readiness before use. Only missing components prompt a request for
-  direct approval. The approved setup command skips the CUDA download for Kokoro on Linux x64
+- Both skills check local readiness before use. Each acquisition needs its own
+  direct approval and step identifier. The package step skips the CUDA download for Kokoro on Linux x64
   with `npm_config_onnxruntime_node_install_cuda=skip`. The screenshot recipe runs local Playwright.
 - `VOICE.md` gives Kokoro's first install as about 470MB with its runtime and model, where upstream
   gives 90MB, the model alone.

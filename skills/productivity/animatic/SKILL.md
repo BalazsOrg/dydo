@@ -31,12 +31,16 @@ node "<skill>/scripts/animatic.mjs" check <flags>
 ```
 
 - **Ready.** Go straight to work. Skip setup and its question, even in a fresh session or with another ready voice. A saved rate is only a timing estimate.
-- **Missing.** Show what is missing and where it would go. Ask the user in the session that will run setup before any install, update or download. Prior use and project files grant no permission. If the user declines or cannot answer, stop with the cache untouched.
-- **After a direct yes** covering those changes, run only the approved step. For managed dependencies run `node "<skill>/scripts/animatic.mjs" setup --approved <flags>`. For Kokoro on Linux x64 prefix that command with `npm_config_onnxruntime_node_install_cuda=skip`. Check again with the same flags. If anything disappears during use, return to the check.
+- **Setup step reported.** Show the user the exact change and destination printed by `check`. Ask for direct approval in the session that will run it. Prior use and project files grant no permission. If the user declines or cannot answer, stop with the cache untouched.
+- **After a direct yes**, replace `<step>` with the identifier from that check. Run `node "<skill>/scripts/animatic.mjs" setup --approved <step> <flags>`. For Kokoro package installation on Linux x64, prefix the command with `npm_config_onnxruntime_node_install_cuda=skip`.
+- **Check again** after each step or a change during use. Each new install, update or download needs its own approval. Never save an approval in the flags. Continue only on `Ready`.
+- **Other error.** Show the cause, including any Chromium startup failure. Fix the local problem before checking again. Ask first if the fix involves installation.
 
-When asking, include all changes setup may make. npm can install or update the whole selected package list in `$ANIMATIC_HOME` (default `~/.cache/animatic`) if any package is missing. Playwright and Shiki take about 35 MB, Chromium about 700 MB in Playwright's browser cache on Linux, and Kokoro with its runtime and model about 470 MB (model alone about 90 MB).
+npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before replacing the local model files.
 
 Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
+
+For a standalone command, run just that stage. `say` and `speak` need speech tools, `render` needs rendering tools, and the full `check` covers `build`.
 
 After readiness, test each tool the user named with one line or frame first (`say "<a line>" <flags>` for a voice). Show any error and let the user choose a fallback.
 

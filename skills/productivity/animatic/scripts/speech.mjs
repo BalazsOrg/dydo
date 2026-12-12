@@ -1,6 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { die, flags, HOME, SR, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro } from "./toolchain.mjs";
 
@@ -179,7 +178,7 @@ const voiceLabel = () => {
 };
 
 // Speaking rate per voice, in words per second, so `estimate` predicts the
-// voice actually in use. setup measures it once; every stitch refines it.
+// voice actually in use. stitch learns it from longer narrations.
 const RATES = path.join(HOME, "rates.json");
 const DEFAULT_RATE = 2.3;
 const readRates = () => {
@@ -195,20 +194,6 @@ const saveRate = (key, rate) => {
   fs.writeFileSync(RATES, JSON.stringify({ ...readRates(), [key]: Number(rate.toFixed(3)) }, null, 2));
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
-
-// Short sentences, a number and a spelled-out identifier: the shape of real
-// narration, pauses included, so the rate it gives holds for real lines.
-const SAMPLE =
-  "Here's the problem: the limiter counted requests per IP address, not per customer. Behind the load balancer every customer shared one address, so one busy client could block everyone else. The fix is in rate limit dot ts, where line four now keys on the API key instead. Two lines added, one removed, and the test called counts each key separately now passes.";
-
-const calibrate = async () => {
-  const wav = path.join(os.tmpdir(), `animatic-calibrate-${process.pid}.wav`);
-  await synthAll([{ text: SAMPLE, wav, where: "calibration" }]);
-  const rate = wordCount(SAMPLE) / duration(wav);
-  fs.rmSync(wav);
-  saveRate(ttsKey(), rate);
-  return rate;
-};
 
 const speak = async ({ build, moments }) => {
   const key = ttsKey();
@@ -249,5 +234,5 @@ const duration = (file) => {
 
 export {
   voiceFile, pool, toWav, synthAll, voiceLabel, readRates, saveRate, DEFAULT_RATE,
-  wordCount, calibrate, speak, pcm, duration,
+  wordCount, speak, pcm, duration,
 };

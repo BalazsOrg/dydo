@@ -22,7 +22,7 @@ This skill needs the `animatic` skill installed beside it. Below, `<animatic>` i
 Gather the facts yourself before asking anything; the decisions are the user's, the facts are yours.
 
 - `dydo/reference/animatic.md`: does a config already exist? Then this run changes it, and its current choices are the recommended answers. `dydo init` writes dydo's shipped default there, which counts as a config.
-- Node 18+ and `ffmpeg` on `PATH`.
+- Node 18+, `ffmpeg` and `ffprobe` on `PATH`.
 - The voices this machine has: the built-in engine (`say` on macOS, SAPI on Windows or from WSL via `powershell.exe`, `espeak-ng`), and any of `edge-tts`, `piper` or `kokoro` already installed.
 - Which TTS API keys are set, by name only: `test -n "$OPENAI_API_KEY"`, `test -n "$ELEVENLABS_API_KEY"`. Never print a key's value.
 - A stylesheet, brand colours or slide template in the repo, if the user mentioned one.
@@ -54,7 +54,7 @@ Done when every stage has an answer the user gave or accepted.
 
 ## 3. Test each choice
 
-For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. Choosing a tool gives no permission to install or download it.
+For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. For a missing component, get direct approval for the single step reported by `check`. Use its identifier in `setup --approved <step> <flags>`, then check again. Choosing a tool gives no permission to install or download it.
 
 A choice is saved only once it works. Collect the flags as you go: the voice flag (`--engine` and `--voice`, or `--tts-command`) and the style flag (`--css`). In a scratch folder outside the repo:
 

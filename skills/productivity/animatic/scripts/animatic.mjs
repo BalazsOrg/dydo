@@ -4,7 +4,7 @@
 // constant 30fps H.264, so it plays in any player and survives upload).
 //
 //   node animatic.mjs check [--engine kokoro]
-//   node animatic.mjs setup --approved [--engine kokoro]
+//   node animatic.mjs setup --approved <step> [--engine kokoro]
 //   node animatic.mjs say "<one line>" [-o sample.wav]
 //   node animatic.mjs build <storyboard.json> [-o animatic.mp4] [--target 90] [--sheet sheet.png]
 //   node animatic.mjs estimate <storyboard.json> [--target 90]
@@ -16,7 +16,7 @@
 // --voice <name>, --tts-command "<cmd>". Style flag, on build and render:
 // --css <file>, a stylesheet layered over kit/house.css for generated frames.
 //
-// Check locally with the chosen flags. Only setup --approved may install or
+// Check locally with the chosen flags. Only setup --approved <step> may install or
 // download dependencies, after the user approves the changes for this run.
 //
 // `build` is the one to run. It checks the plan against --target (default
@@ -41,8 +41,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
-import { HOME, flags, verb, storyboardArg, die, sha, ttsKey, prepare, chromium } from "./toolchain.mjs";
-import { pool, wordCount, synthAll, speak, voiceLabel, duration, DEFAULT_RATE, readRates, calibrate } from "./speech.mjs";
+import { HOME, flags, verb, storyboardArg, die, sha, ttsKey, prepare, launchBrowser } from "./toolchain.mjs";
+import { pool, wordCount, synthAll, speak, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
 import { stitch, verify } from "./stitch.mjs";
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -209,7 +209,7 @@ const render = async ({ dir, build, moments }) => {
     }
     todo.push({ m, key });
   }
-  const browser = await chromium().launch({ executablePath: chromium().executablePath() });
+  const browser = await launchBrowser();
   try {
     await pool(todo, PAGES, job => shoot(browser, job, cache, warnings, notes));
     fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
@@ -287,6 +287,7 @@ const printPlan = (p) => {
 
 const build = async () => {
   const t0 = Date.now();
+  await prepare();
   const p = plan();
   // The gate: a plan over its target, or a line the voice will garble, stops
   // here, before anything is rendered or voiced. --force runs it anyway.
@@ -316,23 +317,32 @@ const build = async () => {
 // ---------------------------------------------------------------- main
 
 const verbs = {
-  check: () => console.log(`Ready. Dependencies are in ${HOME}.`),
-  setup: async () => {
-    const known = readRates()[ttsKey()];
-    const rate = known && !flags.force ? known : await calibrate();
-    console.log(`voice: ${voiceLabel()}, at ${rate.toFixed(2)} words/s`);
+  check: async () => {
+    await prepare();
     console.log(`Ready. Dependencies are in ${HOME}.`);
+  },
+  setup: async () => {
+    const step = await prepare();
+    if (!step) die("No matching setup step. Run check with the current flags.");
+    console.log(`${step} step complete. Run check again with the same flags.`);
   },
   build,
   estimate: async () => printPlan(plan()),
   render: async () => {
-    const { warnings, notes } = await render(readStoryboard());
+    const sb = readStoryboard();
+    await prepare({ speech: false, highlight: sb.moments.some(m => m.spec?.type === "code") });
+    const { warnings, notes } = await render(sb);
     for (const n of notes) console.log(`fit ${n}`);
     for (const w of warnings) console.warn(`WARN ${w}`);
   },
-  speak: async () => speak(readStoryboard()),
+  speak: async () => {
+    const sb = readStoryboard();
+    if (sb.moments.some(m => m.say !== undefined && !m.audio)) await prepare({ frames: false });
+    await speak(sb);
+  },
   say: async () => {
     if (storyboardArg === undefined) die('usage: animatic.mjs say "<one line>" [-o sample.wav]');
+    await prepare({ frames: false });
     const wav = path.resolve(String(flags.o ?? "sample.wav"));
     await synthAll([{ text: storyboardArg, wav, where: "say" }]);
     const seconds = duration(wav);
@@ -349,5 +359,4 @@ if (!Object.hasOwn(verbs, verb)) {
   console.log(fs.readFileSync(new URL(import.meta.url)).toString().split("\n").slice(1).join("\n").match(/^(\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, ""));
   process.exit(verb ? 1 : 0);
 }
-if (["check", "setup", "build", "say", "speak", "render"].includes(verb)) await prepare();
 await verbs[verb]();

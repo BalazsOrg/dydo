@@ -146,10 +146,7 @@ function checkNativeVoice(engine) {
   return spawnSync(engine, ["--stdout", "-v", name, ""], { stdio: "ignore" }).status === 0;
 }
 
-function checkSystem() {
-  const missing = ["ffmpeg", "ffprobe"].filter(bin => spawnSync(bin, ["-version"], { stdio: "ignore" }).status !== 0);
-  if (missing.length) die(`missing ${missing.join(", ")} on PATH. Ask before installing ffmpeg.`);
-  if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)))) die(`cannot read --css ${flags.css}`);
+function checkSpeech() {
   const command = flags["tts-command"];
   if (command !== undefined) return checkCommand(command);
   const engine = engineName();
@@ -159,71 +156,139 @@ function checkSystem() {
   if (flags.voice !== undefined && !checkNativeVoice(engine)) die(`voice unavailable: ${flags.voice}`);
 }
 
-function install(cmd, args) {
-  const result = spawnSync(cmd, args, { cwd: HOME, stdio: "inherit", shell: process.platform === "win32" && cmd === "npm" });
-  if (result.status !== 0) die(`${cmd} failed in ${HOME}`);
+function checkBinaries(bins) {
+  const missing = bins.filter(bin => spawnSync(bin, ["-version"], { stdio: "ignore" }).status !== 0);
+  if (missing.length) die(`missing ${missing.join(", ")} on PATH. Ask before installing ffmpeg.`);
 }
 
-async function packages(approved, force) {
-  const wanted = ["playwright", "shiki"];
-  if (useKokoro()) wanted.push("kokoro-js");
-  const missing = (await Promise.all(wanted.map(packageProblem))).filter(Boolean);
-  if (!missing.length && !force) return;
-  if (!approved) die(`Missing or unusable: ${missing.join(", ") || "forced update"}. Ask for approval before setup. npm may install or update ${wanted.join(", ")} in ${HOME}.`);
+function install(cmd, args, env = process.env) {
+  const cwd = cmd === "npm" ? HOME : process.cwd();
+  const result = spawnSync(cmd, args, { cwd, env, stdio: "inherit", shell: process.platform === "win32" && cmd === "npm" });
+  if (result.status !== 0) die(`${cmd} failed in ${cwd}`);
+}
+
+function requireApproval(step, problem, change, inputs = []) {
+  const id = step + "-" + sha(JSON.stringify([HOME, problem, change, inputs]));
+  if (verb === "setup" && flags.approved === id && !flags.force) return;
+  const instruction = verb === "check"
+    ? `Ask for direct approval for this step only. After approval run setup --approved ${id} with the same flags.`
+    : "Run check and obtain approval for the reported step.";
+  die(`${problem}. ${change}. ${instruction}`);
+}
+
+function installPackages(wanted, missing) {
+  const inputs = ["package.json", "package-lock.json", "npm-shrinkwrap.json"].map(name => {
+    const file = path.join(HOME, name);
+    return fs.existsSync(file) ? sha(fs.readFileSync(file)) : null;
+  });
+  requireApproval("packages", `Missing or unusable: ${missing.join(", ")}`,
+    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. A Playwright update may require a separate Chromium install`, inputs);
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
   if (!fs.existsSync(manifest)) fs.writeFileSync(manifest, JSON.stringify({ name: "animatic-deps", private: true }));
-  install("npm", ["install", "--no-fund", "--no-audit", ...wanted]);
-  const problems = (await Promise.all(wanted.map(packageProblem))).filter(Boolean);
-  if (problems.length) die(`Still unavailable after npm install: ${problems.join(", ")}`);
+  install("npm", ["install", "--no-fund", "--no-audit", ...wanted], { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" });
+  return "npm";
 }
 
-function browser(approved, force) {
-  const executable = chromium().executablePath();
-  if (force || !isFile(executable, fs.constants.X_OK)) {
-    if (!approved) die(`Chromium needs installation at ${executable}. Ask for approval before setup.`);
-    install(process.execPath, [path.join(modules, "playwright", "cli.js"), "install", "chromium"]);
-    if (!isFile(executable, fs.constants.X_OK)) die(`Chromium still unavailable at ${executable}`);
+async function launchBrowser() {
+  const launcher = chromium();
+  const executablePath = launcher.executablePath();
+  try {
+    return await launcher.launch({ executablePath });
+  } catch (error) {
+    die(`Chromium failed to start at ${executablePath}: ${error.message}`);
   }
 }
 
-async function loadModel(download) {
+async function checkBrowser() {
+  const executable = chromium().executablePath();
+  const missing = !isFile(executable, fs.constants.X_OK);
+  if (missing) {
+    requireApproval("browser", `Chromium unavailable at ${executable}`,
+      "Playwright will install Chromium and its supporting binaries in its browser cache");
+    install(process.execPath, [path.join(modules, "playwright", "cli.js"), "install", "chromium"]);
+  }
+  if (verb === "check" || verb === "setup") {
+    const browser = await launchBrowser();
+    await browser.close();
+  }
+  return missing;
+}
+
+const modelFiles = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
+
+async function loadModel(root, download = false) {
   const entry = local("kokoro-js");
   const { env } = createRequire(entry)("@huggingface/transformers");
-  env.cacheDir = models;
-  env.localModelPath = models;
+  env.cacheDir = root;
+  env.localModelPath = root;
   env.useFSCache = download;
   env.allowRemoteModels = download;
   const { KokoroTTS } = deps(entry);
   return KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype: "q8", device: "cpu" });
 }
 
-let kokoro;
-async function prepareVoice(approved) {
-  const files = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
-  const absent = () => files.filter(name => !isFile(path.join(models, KOKORO_MODEL, name)));
+async function localModel(root) {
+  const missing = modelFiles.filter(name => !isFile(path.join(root, KOKORO_MODEL, name)));
+  if (missing.length) throw Error(`missing ${missing.join(", ")}`);
+  const model = await loadModel(root);
+  if (!Object.hasOwn(model.voices, voice)) die(`unknown Kokoro voice "${voice}"`);
+  return model;
+}
+
+async function replaceModel() {
+  fs.mkdirSync(models, { recursive: true });
+  const staging = fs.mkdtempSync(path.join(models, ".kokoro-"));
   try {
-    if (approved && absent().length) await loadModel(true);
-    const missing = absent();
-    if (missing.length) throw Error(`missing ${missing.join(", ")}`);
-    kokoro = await loadModel(false);
-    if (!Object.hasOwn(kokoro.voices, voice)) die(`unknown Kokoro voice "${voice}"`);
-  } catch (error) {
-    die(`Kokoro model for ${voice} unavailable in ${models}: ${error.message}. Ask for approval before setup downloads or repairs the model.`);
+    await loadModel(staging, true);
+    await localModel(staging);
+    const destination = path.join(models, KOKORO_MODEL);
+    fs.mkdirSync(path.join(destination, "onnx"), { recursive: true });
+    for (const name of modelFiles) {
+      fs.renameSync(path.join(staging, KOKORO_MODEL, name), path.join(destination, name));
+    }
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
   }
 }
 
-async function prepare() {
-  const approved = verb === "setup" && flags.approved === true;
-  const force = verb === "setup" && !!flags.force;
-  checkSystem();
-  await packages(approved, force);
-  browser(approved, force);
-  if (useKokoro()) await prepareVoice(approved);
-  if (verb === "setup" && !approved) die("Run check first. Only run setup --approved with direct user approval.");
+let kokoro;
+async function prepareVoice() {
+  try {
+    kokoro = await localModel(models);
+  } catch (error) {
+    requireApproval("model", `Kokoro model for ${voice} unavailable: ${error.message}`,
+      `Download and replace the q8 weights, tokenizer and configuration in ${path.join(models, KOKORO_MODEL)} (about 90 MB)`);
+    try {
+      await replaceModel();
+      kokoro = await localModel(models);
+      return "Kokoro";
+    } catch (failure) {
+      die(`Kokoro model repair failed: ${failure.message}`);
+    }
+  }
+}
+
+async function prepare({ frames = true, speech = true, highlight = true } = {}) {
+  const wanted = [];
+  if (frames) {
+    if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)))) die(`cannot read --css ${flags.css}`);
+    wanted.push("playwright");
+    if (highlight) wanted.push("shiki");
+  }
+  if (speech) {
+    checkSpeech();
+    if (frames) checkBinaries(["ffmpeg", "ffprobe"]);
+    else if (flags["tts-command"] || engineName() !== "sapi") checkBinaries(["ffmpeg"]);
+    if (useKokoro()) wanted.push("kokoro-js");
+  }
+  const missing = (await Promise.all(wanted.map(packageProblem))).filter(Boolean);
+  if (missing.length) return installPackages(wanted, missing);
+  if (frames && await checkBrowser()) return "Chromium";
+  if (speech && useKokoro()) return prepareVoice();
 }
 
 export {
   HOME, SR, KOKORO_VOICE, die, verb, flags, storyboardArg, sha,
-  isWSL, ENGINES, engineName, ttsKey, prepare, chromium, kokoro,
+  isWSL, ENGINES, engineName, ttsKey, prepare, launchBrowser, kokoro,
 };
