@@ -35,8 +35,10 @@ Adopting it includes making the project pass it, in the same change.
 The package's `build/Dydo.Analyzers.targets` hooks `build/Dydo.Analyzers.PublishedSurface.targets`
 in after the project's `Directory.Build.targets`, which reads `IsPackable` and `PackageId` as the
 project sets them, before the .NET SDK fills in its defaults, and hands them to the analyzer. If the
-project replaces that hook, the build reads only a final `PackageId` that differs from the
-`AssemblyName` the SDK would default it to; an `IsPackable` alone then publishes nothing.
+project replaces that hook, the build falls back to the values read before `Directory.Build.targets`,
+kept only while the final ones still agree: `IsPackable=true` counts if the final `IsPackable` is
+not `false` and the `PackageId` is unchanged, and a `PackageId` counts if it is unchanged or
+differs from the `AssemblyName` the SDK would default it to.
 
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/dotnet.md`.

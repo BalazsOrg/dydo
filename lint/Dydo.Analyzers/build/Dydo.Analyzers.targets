@@ -1,14 +1,19 @@
 <Project>
   <PropertyGroup>
+    <DydoAnalyzersEarlyIsPackable>$(IsPackable)</DydoAnalyzersEarlyIsPackable>
+    <DydoAnalyzersEarlyPackageId>$(PackageId)</DydoAnalyzersEarlyPackageId>
     <CustomAfterDirectoryBuildTargets>$(CustomAfterDirectoryBuildTargets);$(MSBuildThisFileDirectory)Dydo.Analyzers.PublishedSurface.targets</CustomAfterDirectoryBuildTargets>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="DydoAnalyzersIsPackable" />
     <CompilerVisibleProperty Include="DydoAnalyzersPackageId" />
   </ItemGroup>
-  <Target Name="DydoAnalyzersReadPackageIdLate" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(DydoAnalyzersReadAfterDirectoryBuildTargets)' != 'true'">
+  <Target Name="DydoAnalyzersReadLate" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(DydoAnalyzersReadAfterDirectoryBuildTargets)' != 'true'">
     <PropertyGroup>
-      <DydoAnalyzersPackageId Condition="'$(PackageId)' != '$(AssemblyName)'">$(PackageId)</DydoAnalyzersPackageId>
+      <DydoAnalyzersUntouchedPackageId>$(DydoAnalyzersEarlyPackageId)</DydoAnalyzersUntouchedPackageId>
+      <DydoAnalyzersUntouchedPackageId Condition="'$(DydoAnalyzersEarlyPackageId)' == ''">$(AssemblyName)</DydoAnalyzersUntouchedPackageId>
+      <DydoAnalyzersIsPackable Condition="'$(DydoAnalyzersEarlyIsPackable)' == 'true' and '$(IsPackable)' != 'false' and '$(PackageId)' == '$(DydoAnalyzersUntouchedPackageId)'">true</DydoAnalyzersIsPackable>
+      <DydoAnalyzersPackageId Condition="('$(DydoAnalyzersEarlyPackageId)' != '' and '$(PackageId)' == '$(DydoAnalyzersEarlyPackageId)') or '$(PackageId)' != '$(AssemblyName)'">$(PackageId)</DydoAnalyzersPackageId>
     </PropertyGroup>
   </Target>
 </Project>

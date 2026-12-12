@@ -27,40 +27,44 @@ public sealed class PackageTargetsTests
     private const string Replaced = "<CustomAfterDirectoryBuildTargets>$(MSBuildThisFileDirectory)Other.targets</CustomAfterDirectoryBuildTargets>";
 
     [Theory]
-    [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that replaces CustomAfterDirectoryBuildTargets publishes through a PackageId it sets, wherever it sets it")]
-    [InlineData("Consumer.csproj")]
-    [InlineData("Directory.Build.targets")]
-    public void The_analyzer_reads_the_final_package_id_when_the_consumer_replaces_the_hook(string setIn)
+    [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that replaces CustomAfterDirectoryBuildTargets still publishes what it sets and keeps")]
+    [InlineData("Consumer.csproj", Values, "", "true", "Acme.Widgets")]
+    [InlineData("Directory.Build.targets", Values, "", "", "Acme.Widgets")]
+    [InlineData("Consumer.csproj", "<PackageId>Consumer</PackageId>", "", "", "Consumer")]
+    [InlineData("Consumer.csproj", Values, "<IsPackable>false</IsPackable>", "", "Acme.Widgets")]
+    public void The_analyzer_reads_what_the_consumer_keeps_when_it_replaces_the_hook(
+        string setIn, string values, string buildTargets, string isPackable, string packageId)
     {
-        Assert.Equal((string.Empty, "Acme.Widgets"), Evaluate(setIn, Replaced));
+        Assert.Equal((isPackable, packageId), Evaluate(setIn, buildTargets + Replaced, values));
     }
 
     [Theory]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - with the hook replaced, nothing the consumer cleared or never set is published")]
     [InlineData("Consumer.csproj", "<IsPackable></IsPackable><PackageId></PackageId>")]
+    [InlineData("Consumer.csproj", "<IsPackable>false</IsPackable><PackageId></PackageId>")]
     [InlineData(null, "")]
     public void The_analyzer_reads_no_sdk_default_when_the_consumer_replaces_the_hook(string? setIn, string cleared)
     {
         Assert.Equal((string.Empty, string.Empty), Evaluate(setIn, cleared + Replaced));
     }
 
-    private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "")
+    private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "", string values = Values)
     {
         var root = Directory.CreateTempSubdirectory("dydo-analyzers-consumer-");
         try
         {
             var shipped = Path.Combine(AppContext.BaseDirectory, "Dydo.Analyzers.targets");
             Write(root, "Other.targets", string.Empty);
-            Write(root, "Directory.Build.props", setIn == "Directory.Build.props" ? Values : string.Empty);
-            Write(root, "Directory.Build.targets", (setIn == "Directory.Build.targets" ? Values : string.Empty) + buildTargets);
-            Write(root, "Consumer.csproj", $"<TargetFramework>netstandard2.0</TargetFramework>{(setIn == "Consumer.csproj" ? Values : string.Empty)}", "Sdk=\"Microsoft.NET.Sdk\"");
+            Write(root, "Directory.Build.props", setIn == "Directory.Build.props" ? values : string.Empty);
+            Write(root, "Directory.Build.targets", (setIn == "Directory.Build.targets" ? values : string.Empty) + buildTargets);
+            Write(root, "Consumer.csproj", $"<TargetFramework>netstandard2.0</TargetFramework>{(setIn == "Consumer.csproj" ? values : string.Empty)}", "Sdk=\"Microsoft.NET.Sdk\"");
             Directory.CreateDirectory(Path.Combine(root.FullName, "obj"));
             File.WriteAllText(
                 Path.Combine(root.FullName, "obj", "Consumer.csproj.nuget.g.targets"),
                 $"<Project><Import Project=\"{shipped}\" /></Project>");
-            using var properties = JsonDocument.Parse(MsBuild(root, "Consumer.csproj", "-t:DydoAnalyzersReadPackageIdLate", "-getProperty:DydoAnalyzersIsPackable", "-getProperty:DydoAnalyzersPackageId"));
-            var values = properties.RootElement.GetProperty("Properties");
-            return (values.GetProperty("DydoAnalyzersIsPackable").GetString()!, values.GetProperty("DydoAnalyzersPackageId").GetString()!);
+            using var properties = JsonDocument.Parse(MsBuild(root, "Consumer.csproj", "-t:DydoAnalyzersReadLate", "-getProperty:DydoAnalyzersIsPackable", "-getProperty:DydoAnalyzersPackageId"));
+            var read = properties.RootElement.GetProperty("Properties");
+            return (read.GetProperty("DydoAnalyzersIsPackable").GetString()!, read.GetProperty("DydoAnalyzersPackageId").GetString()!);
         }
         finally
         {

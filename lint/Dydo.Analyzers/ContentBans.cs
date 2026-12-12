@@ -69,12 +69,16 @@ internal static class ContentBans
     private static string BlankUrls(string text)
     {
         var characters = text.ToCharArray();
-        for (var match = Url.Match(text); match.Success; match = Url.Match(text, match.Index + UrlLength(text, match)))
+        var match = Url.Match(text);
+        while (match.Success)
         {
-            for (var index = match.Index; index < match.Index + UrlLength(text, match); index++)
+            var end = match.Index + UrlLength(text, match);
+            for (var index = match.Index; index < end; index++)
             {
                 characters[index] = ' ';
             }
+
+            match = Url.Match(text, end);
         }
 
         return new string(characters);

@@ -62,8 +62,10 @@ Adopting it includes making the project pass it, in the same change.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
     argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs,
-    bare or quoted, that make up a whole item of a disable list or a top-level key of an inline
-    config, and global names; TypeScript module names and name-shaped attribute values other than
+    bare or quoted, that make up a whole item of a disable list or a key outside any brackets of an
+    inline config (commas optional, as ESLint reads them); global names with a setting ESLint reads
+    (`readonly`, `writable`, `off`, `true`, `false`), split on commas or whitespace as ESLint
+    splits them; TypeScript module names and name-shaped attribute values other than
     `path`; JSX factory and import-source names; webpack
     export names and `webpackInclude`/`webpackExclude` patterns; and source-map URLs. So
     `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while

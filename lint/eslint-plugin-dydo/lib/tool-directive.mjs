@@ -11,40 +11,47 @@ const typedName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(
 
 const ruleId = '(["\']?)@?[\\w$.-]+(?:\\/[\\w$.-]+)*\\1';
 
-const eslintItems = {
-  key: new RegExp(`^\\s*${ruleId}(?=\\s*:)`, 'u'),
-  global: /^\s*[\p{L}\p{N}$_]+(?:\s*:\s*\p{L}+)?\s*$/u,
+const listItem = {
   rule: new RegExp(`^\\s*${ruleId}\\s*$`, 'u'),
+  exported: /^\s*(["']?)[\p{L}\p{N}$_]+\1\s*$/u,
 };
 
-const topLevelItems = (text) => {
-  const items = [];
+const globalItem = /^[\p{L}\p{N}$_]+(?::(?:readonly|readable|writable|writeable|off|true|false))?$/u;
+
+const configKey = new RegExp(`(?<=^|[\\s,])${ruleId}(?=\\s*:)`, 'gu');
+
+const outsideBrackets = (text) => {
+  let view = '';
   let depth = 0;
   let quote = null;
-  let start = 0;
   for (let index = 0; index < text.length; index++) {
     const character = text[index];
     if (quote) {
-      index += character === '\\' ? 1 : 0;
       quote = character === quote ? null : quote;
     } else if (character === '"' || character === "'") {
       quote = character;
     } else {
       depth += '[{('.includes(character) - ']})'.includes(character);
-      if (character === ',' && depth === 0) {
-        items.push(text.slice(start, index));
-        start = index + 1;
-      }
     }
+    view += depth > 0 || '[{()}]'.includes(character) ? ' ' : character;
   }
-  return [...items, text.slice(start)];
+  return view;
 };
 
-const eslintItemFor = (label) => {
+const eslintArguments = (label, text) => {
   if (label === 'eslint') {
-    return eslintItems.key;
+    let masked = text;
+    for (const match of outsideBrackets(text).matchAll(configKey)) {
+      masked = masked.slice(0, match.index) + blankOut(match[0]) + masked.slice(match.index + match[0].length);
+    }
+    return masked;
   }
-  return ['global', 'globals', 'exported'].includes(label) ? eslintItems.global : eslintItems.rule;
+  if (label === 'global' || label === 'globals') {
+    const items = text.trim().replace(/(?<!\s)\s*([:,])\s*/gu, '$1').split(/\s|,+/u);
+    return items.filter((item) => item && !globalItem.test(item)).join(' ');
+  }
+  const item = label === 'exported' ? listItem.exported : listItem.rule;
+  return text.split(',').filter((name) => !item.test(name)).join(',');
 };
 
 const eslint = (comment) => {
@@ -58,8 +65,7 @@ const eslint = (comment) => {
     return null;
   }
   const reason = separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
-  const masked = topLevelItems(directivePart.slice(label.length)).map((item) => item.replace(eslintItemFor(label), blankOut));
-  return `${masked.join(',')}\n${reason}`;
+  return `${eslintArguments(label, directivePart.slice(label.length))}\n${reason}`;
 };
 
 const lastLineStart = (text) => Math.max(...['\n', '\r', '\u2028', '\u2029'].map((character) => text.lastIndexOf(character))) + 1;
