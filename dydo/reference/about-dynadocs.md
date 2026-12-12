@@ -40,7 +40,7 @@ explains:
   - Services/ShellScript.cs
   - Services/CommandPosition*.cs
   - Services/DydoInvocationScanner*.cs
-  - Services/PrCallScanner.cs
+  - Services/PrCallScanner*.cs
   - Services/FileOperation*.cs
   - Utils/GlobMatcher.cs
   - Models/HookInput*.cs
