@@ -132,12 +132,15 @@ const typescriptBlockPragma = (text) => {
   return tail === null ? null : read(content, tail);
 };
 
-const typescriptPragma = (comment, leading) => {
+const typescriptPragma = (comment, leading, typescriptFile) => {
   if (!leading) {
     return null;
   }
   const text = fullText(comment);
-  return comment.type === 'Line' ? typescriptLinePragma(text) : typescriptBlockPragma(text);
+  if (comment.type === 'Line') {
+    return typescriptLinePragma(text);
+  }
+  return typescriptFile ? typescriptBlockPragma(text) : null;
 };
 
 const afterMatch = (pattern) => (comment) => {
@@ -169,9 +172,9 @@ const holds = (...words) => (value) => words.some((word) => value.includes(word)
 const tools = [
   ['shebang', always, shebang],
   ['eslint', (value) => /^\s*(?:eslint|exported|global)/.test(value), eslint],
-  ['typescript', holds('@', '<'), (comment, leading) =>
+  ['typescript', holds('@', '<'), (comment, leading, typescriptFile) =>
     (comment.value.includes('@ts-') ? typescriptSuppression(comment) : null)
-    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading) : null)],
+    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading, typescriptFile) : null)],
   ['coverage', holds('ignore'), coverageHint],
   ['annotation', holds('__'), annotation],
   ['resharper', holds('ReSharper'), reSharper],
@@ -185,12 +188,14 @@ const isReasoned = (comment, tail) => {
     && found !== null && /\p{L}/u.test(tail.slice(found.index + found[0].length));
 };
 
-export const toolDirective = (comment, leading) => {
+export const isTypescriptFile = (filename) => /\.[cm]?tsx?$/u.test(filename);
+
+export const toolDirective = (comment, leading, typescriptFile) => {
   if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
     return null;
   }
   for (const [tool, mayHold, readTool] of tools) {
-    const found = mayHold(comment.value) ? readTool(comment, leading) : null;
+    const found = mayHold(comment.value) ? readTool(comment, leading, typescriptFile) : null;
     if (found !== null) {
       return { content: found.content, reasoned: tool === 'shebang' || isReasoned(comment, found.tail) };
     }

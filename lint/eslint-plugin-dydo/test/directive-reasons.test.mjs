@@ -25,8 +25,8 @@ const kinds = [
   ['a reference to a lib', (reason) => leading(`/// <reference lib="es2015.promise" />${reason}`), { line: 1 }],
   ['an amd-module', (reason) => leading(`/// <amd-module name="fixture" />${reason}`), { line: 1 }],
   ['an amd-dependency', (reason) => leading(`/// <amd-dependency path='legacy' />${reason}`), { line: 1 }],
-  ['a leading jsx pragma', (reason) => leading(`/** @jsx h${reason} */`), { line: 1 }],
-  ['a leading jsxImportSource pragma', (reason) => leading(`/** @jsxImportSource @emotion/react${reason} */`), { line: 1 }],
+  ['a leading jsx pragma', (reason) => leading(`/** @jsx h${reason} */`), { line: 1, parsers: ['ts'] }],
+  ['a leading jsxImportSource pragma', (reason) => leading(`/** @jsxImportSource @emotion/react${reason} */`), { line: 1, parsers: ['ts'] }],
   ['an istanbul ignore', (reason) => above(`/* istanbul ignore next${reason} */`)],
   ['a c8 ignore', (reason) => above(`/* c8 ignore next 3${reason} */`)],
   ['a v8 ignore start', (reason) => above(`/* v8 ignore start${reason} */`)],
@@ -54,9 +54,9 @@ verify('contract: DYD-2458, a reason is at least one word with a letter, on the 
   fail('a reason on the line above a ts-expect-error', above('/* Vendor declaration omits this property.\n * @ts-expect-error */'), 'reason'),
   fail('a reason above a ts-expect-error that carries one', above('/* the vendor typings omit this field\n * @ts-expect-error -- until the vendor ships them */'), 'reason'),
   fail('a directive whose arguments run onto another line', above('/* eslint-disable no-console,\n   no-new -- the vendor shim */'), 'reason'),
-  fail('two jsx pragmas in one comment', leading('/**\n * @jsx h -- the vendor factory\n * @jsxFrag Fragment -- the vendor fragment\n */'), 'reason', { line: 1 }),
+  fail('two jsx pragmas in one comment', leading('/**\n * @jsx h -- the vendor factory\n * @jsxFrag Fragment -- the vendor fragment\n */'), 'reason', { line: 1, parsers: ['ts'] }),
   pass('a block directive that closes on the next line', above('/* eslint-disable no-console -- the vendor shim\n */')),
-  pass('a jsx pragma alone in a doc block', leading('/**\n * @jsx h -- the vendor factory\n */'), { line: 1 }),
+  pass('a jsx pragma alone in a doc block', leading('/**\n * @jsx h -- the vendor factory\n */'), { line: 1, parsers: ['ts'] }),
 ]);
 
 verify('contract: DYD-2458 and DR 074 §7, a content ban still fails when the reason is valid', [
@@ -79,6 +79,15 @@ verify('dyd-2571: a separator counts only after the directive and its arguments'
   pass('an amd-module with a reason after the element', leading('/// <amd-module name="widget" /> -- the loader names it'), { line: 1 }),
   pass('a jsx pragma with prose before it and a reason after it', leading('/* Built with @jsx h -- the view renders with Preact */'), { line: 1, parsers: ['ts'] }),
   pass('a ts-ignore prefix with a reason', above('// @ts-ignored -- vendor types')),
+]);
+
+verify('dyd-2571: a reasoned JSX pragma is a tool directive only in a file TypeScript reads, by its extension', [
+  fail('a reasoned jsx doc pragma at the head of a .jsx file', leading('/** @jsx h -- Preact supplies the factory */'), 'tag', { line: 1, filename: 'view.jsx' }),
+  fail('a reasoned jsx block pragma at the head of a .jsx file', leading('/* @jsx h -- Preact supplies the factory */'), 'form', { line: 1, filename: 'view.jsx' }),
+  fail('a reasoned jsxImportSource pragma at the head of a .js file', leading('/* @jsxImportSource preact -- Preact supplies the runtime */'), 'form', { line: 1, filename: 'index.js' }),
+  fail('a reasoned jsxRuntime pragma at the head of a .mjs file', leading('/* @jsxRuntime classic -- Preact supplies the factory */'), 'form', { line: 1, filename: 'module.mjs', parsers: ['js'] }),
+  pass('a reasoned jsx pragma at the head of a .tsx file', leading('/** @jsx h -- Preact supplies the factory */'), { line: 1, filename: 'view.tsx', parsers: ['ts'] }),
+  pass('a reasoned jsx pragma at the head of a .ts file', leading('/* @jsx h -- Preact supplies the factory */'), { line: 1, parsers: ['ts'] }),
 ]);
 
 const unapplied = { linterOptions: { noInlineConfig: true, reportUnusedInlineConfigs: 'off' } };

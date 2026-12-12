@@ -3,7 +3,7 @@ import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
 import { isPublishedFile, surface } from '../lib/published-surface.mjs';
-import { toolDirective } from '../lib/tool-directive.mjs';
+import { isTypescriptFile, toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
 
 const isComment = (token) => token.type === 'Line' || token.type === 'Block';
@@ -45,6 +45,7 @@ export default {
       Decorator: (node) => void decorators.set(node.range[0], node),
       'Program:exit': (program) => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
+        const typescriptFile = isTypescriptFile(context.filename);
         const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
         let publishedFile;
         const onSurface = (comment) => {
@@ -56,7 +57,7 @@ export default {
           return publishedFile;
         };
         const evaluate = (comment) => {
-          const directive = toolDirective(comment, comment.range[1] <= firstToken);
+          const directive = toolDirective(comment, comment.range[1] <= firstToken, typescriptFile);
           if (directive) {
             return find(directive.content) ?? (directive.reasoned ? null : violation('reason'));
           }
