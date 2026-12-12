@@ -192,13 +192,15 @@ Stop here for that return, even if the release came before the reply.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
-Give the stage in every Question brief. For `research`, include this in each brief and wake.
+Give the stage in every Question brief. For `research` and `council`, include this in each brief and wake.
 
 > Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
 > At level 0, send any remaining call to your officer by Ask with the stage and evidence.
 > At that level open no child and dispatch nobody.
 
-On receiving that handoff, follow [Question stages](resources/questions.md) before routing it.
+Follow [Question stages](resources/questions.md) for a research handoff. On receipt, restart
+and every wake, reconcile [council returns](resources/council-return.md) before ordinary Wait
+or Ask, even when the chair has finished and no message arrives.
 
 Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
 leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch

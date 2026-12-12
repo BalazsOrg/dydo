@@ -107,7 +107,8 @@ are released, reassess from the current record.
 1. For a `his-call` Question, check that its captain explains the choice, consequences and recommendation in plain words before any identifiers.
 1. For permission, link to the action owner's request by “One dispatcher”. An envoy can show him where to act but cannot collect permission for another agent.
 1. Bundle eligible waiting needs from one origin, the ticket whose captain passed them up. Reuse its open wrapper or open one if missing, Type Question at stage `his-call` and Mode HITL. Parent its member Questions and Enablements under it and let it take their place in the queue. L13's proposals ride in a wrapper whose origin is the Project.
-1. Rank only eligible needs and members. Score each by the number of tickets waiting on it through blocking relations divided by the minutes its asker estimates for him. Sum the estimates for a bundle. Highest score first, then oldest.
+1. Rank only eligible needs. Count distinct tickets directly blocked by the need. For a bundle count each ticket directly blocked by the wrapper or any eligible member once. Omit held members' links and estimates.
+1. Divide that count by the asker's estimated minutes, summing eligible members' estimates for a bundle. Highest score first, then oldest.
 1. Ask the asker for a missing estimate; a need or bundle still missing one ranks after every estimated one, more waiting tickets first, then the oldest.
 1. Set Priority on every eligible ticket waiting on him, a Question or a HITL ticket, and re-set it as blockers change: High when clearing it lets a top-level ticket or the Project's next step run AFK, Medium when it frees a lane, Low when nothing runs AFK after it; never set Urgent, since an emergency is a judgement call; AFK tickets carry none.
 1. Only you dispatch a fresh envoy. [Reconcile the HITL turn](resources/envoy-turn.md) before selection, including for a replacement or another session on the same wrapper. Open no second wrapper.
@@ -115,7 +116,7 @@ are released, reassess from the current record.
 1. In every envoy brief and explicit wake, identify the wrapper and scope the work to outstanding member keys and needs where applicable. Require the envoy to read “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before intake or resuming.
 1. [Reserve the turn and submit](resources/envoy-turn.md) only for the eligible head ticket. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
-1. When an envoy reports back, read its result from its ticket.
+1. On report or restart, read each result from its ticket. For a choice prepared by a council, return the answer link to the chair's current officer by “One dispatcher” in `/wayfinder`, even for a bundled member.
 
 Resources:
 
@@ -136,11 +137,14 @@ Resources:
 1. Post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with current master merged in, the exact tree master would get.
 1. Open the landing merge review only once every should is closed and the mutation check on the Project's diff is clean.
-1. Only on PASS for that candidate, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy the reviewed pins at its turn.
+1. Only on PASS for that candidate, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy the reviewed SHA, tree ID and PASS link at its turn.
 1. Before dispatch and immediately before merging, verify the reviewed head is current and the proposed merge still yields the reviewed tree. On drift, stop and put the new candidate through review, Walkthrough and acceptance again.
 1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with the security lens first after a security hole; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
-1. Merge only the candidate he accepted at its pre-merge Walkthrough, AFK when two-way or on his click when one-way.
-1. Once he accepts the landing candidate, open a Wayfinding ticket to move the spec's lasting parts and delete the spec and the plan files.
+1. For landing findings, commission a captain to re-cut the feature branch from main for the fixes. Repeat the landing review and Walkthrough.
+1. On restart and immediately before merging, re-read the existing Walkthrough ticket. Require one current comment binding his explicit acceptance in his words to the exact head SHA, tree ID and matching merge-review PASS link. Verify the PASS itself.
+1. Stop on missing, ambiguous or superseded evidence. A skip, silence or no findings cannot accept a landing. Never combine an earlier verdict with later pins.
+1. Merge the accepted candidate AFK when two-way or on his click when one-way.
+1. Only after verified acceptance, open a Wayfinding ticket to move the spec's lasting parts and retire the spec and plan. For feature specs follow `dydo/reference/feature-spec-convention.md` from the repository root.
 1. The release tag is his to push.
 
 ## When things go wrong
