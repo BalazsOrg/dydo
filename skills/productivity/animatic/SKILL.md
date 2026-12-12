@@ -26,7 +26,7 @@ The project's choice of tools lives in `dydo/reference/animatic.md`: `dydo init`
 
 For a standalone command, run just that stage. `say` and `speak` check speech tools. `render` and `screenshot` need Playwright and Chromium. `render` shows escaped plain code when Shiki is absent. If a requirement is missing, use `check --stage speech` for `say` or `speak`, or `check --stage render` for `render` or `screenshot`. Keep that stage flag on the approved setup and the next check. A stage check covers only that stage.
 
-**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and runs ffmpeg on the bundled PNG sequence and WAV. It verifies faststart MP4 output, libx264 video, AAC audio, frame similarity and volume in a private temporary directory. The check cleans up the sample on success or failure. The full check converts a 44.1 kHz stereo recording to 48 kHz mono PCM WAV and verifies its format and duration, including when SAPI is selected. Standalone SAPI writes that format directly and checks the selected voice without speaking. On WSL it also checks `wslpath`. Other speech engines need conversion for fresh lines. The macOS `say` check includes AIFF input.
+**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and runs ffmpeg on the bundled PNG sequence and WAV. It verifies faststart MP4 output, libx264 video, AAC audio, frame similarity and volume in a private temporary directory. The check cleans up the sample on success or failure. The full check converts a 44.1 kHz stereo recording to 48 kHz mono PCM WAV and verifies its format and duration, including when SAPI is selected. Standalone SAPI writes that format directly and checks the selected voice without speaking. On WSL it checks `wslpath` for the temporary directory and again for the actual speech job directory. Other speech engines need conversion for fresh lines. The macOS `say` check includes AIFF input.
 
 ```
 node "<skill>/scripts/animatic.mjs" check <flags>
@@ -93,9 +93,9 @@ node "<skill>/scripts/animatic.mjs" build storyboard.json --target 90 <flags>
 
 The build writes `animatic.mp4` (constant 30fps H.264) and `sheet.png`. It verifies the streams, frame rate, length, each moment against its PNG and the audibility of the voice. Read the timeline, `fit` lines and every `WARN` in the report.
 
-Keep source files, generated frames, cached speech and final outputs at distinct paths. If the CLI reports a collision, choose another output path or move the input and update the storyboard. A build verifies its staged movie before replacing existing outputs. Warnings still deliver the movie. If a rollback fails, keep the reported backup directory for recovery.
+Keep source files, generated frames, cached speech and final outputs at distinct paths. If the CLI reports a collision, choose another output path or move the input and update the storyboard. Local files loaded by the browser count as inputs too. A build verifies its staged movie before replacing existing outputs. Speech calibration is staged with the other files. Warnings still deliver the movie. If a rollback fails, keep the reported backup directory for recovery.
 
-Frames and speech are cached, so a rebuild redoes only what changed, in seconds.
+Generated frames and speech are cached. HTML frames reload on each render so the CLI can check the local assets they use.
 
 Done when `build` ends with `no warnings`.
 

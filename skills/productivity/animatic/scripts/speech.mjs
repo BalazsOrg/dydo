@@ -63,14 +63,9 @@ const speakCommand = async (command, text, wav, base) => {
   const quoted = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
   const cmd = command.replaceAll("{out}", quoted(base)).replaceAll("{text}", quoted(text));
   const written = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
-  let failed;
-  try {
-    await run(cmd, [], { shell: true, input: text, inherit: true });
-  } catch (e) {
-    failed = e;
-  }
+  await run(cmd, [], { shell: true, input: text, inherit: true });
   const raw = written().find((f) => fs.statSync(f).size > 0);
-  if (!raw) throw new Error(failed ? failed.message : `the command wrote nothing (or an empty file) at ${base}.*`);
+  if (!raw) throw new Error(`the command wrote nothing (or an empty file) at ${base}.*`);
   await toWav(raw, wav);
 };
 
@@ -174,9 +169,9 @@ const readRates = () => {
     return {};
   }
 };
-const saveRate = (key, rate) => {
+const saveRate = (key, rate, stage) => {
   fs.mkdirSync(HOME, { recursive: true });
-  fs.writeFileSync(RATES, JSON.stringify({ ...readRates(), [key]: Number(rate.toFixed(3)) }, null, 2));
+  fs.writeFileSync(stage(RATES), JSON.stringify({ ...readRates(), [key]: Number(rate.toFixed(3)) }, null, 2));
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 

@@ -7,11 +7,12 @@ nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
 dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
-logic in `toolchain.mjs`, package checks in `packages.mjs` and `dependency-scope.mjs`,
+logic in `toolchain.mjs`, package checks in `packages.mjs`, `dependency-scope.mjs`
+and `import-boundary.mjs`,
 model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
 ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
-speech requirements. `outputs.mjs` plans and publishes files. All ten enter Node measurement.
+speech requirements. `outputs.mjs` plans and publishes files. All eleven enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
 Only `scripts/frames.mjs` still matches its
 upstream blob. The kit contains local edits.
@@ -22,20 +23,24 @@ with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 u
 the stitcher's file output. It tests conversion of recordings and fresh speech to
 48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
 Sheet HTML, speech sources, converted takes, stitch inputs and verification
-lists use private temporary directories. Commands reject aliases between declared inputs
-and outputs and stage deliverables privately. A build verifies the staged movie before
+lists use private temporary directories. Commands check declared inputs and local files
+requested by the browser for output collisions. They stage deliverables and speech
+calibration privately. A build verifies the staged movie before
 publication and rolls back earlier replacements if publication fails. Screenshots use
 the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing
 packages and dependencies in a fresh project under the resolved home. It verifies
-their required dependencies before enabling the project and again during use. On Node
-versions with synchronous module hooks, it also checks actual imports against the
-installation directory. Existing installs remain available
+their required dependencies before enabling the project and again during use.
+The CLI checks actual imports against the selected installation directory. Node
+versions without synchronous module hooks use the asynchronous ESM loader and
+a CommonJS resolution check. Before Node 18.19, the CLI starts Node with the loader
+before dispatching the command. Existing installs remain available
 for other stages. Setup binds each acquisition
 to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA downloads,
 keeps npm downloads and logs under the local home and serializes model replacement
 through verification and rollback.
 Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
+A failed custom speech command discards its audio before retrying.
 The speech sample reports its rate. Builds time narration when the rate is unknown
 and longer builds refine estimates.
 The instructions also cover GitHub PRs, Linear tickets,

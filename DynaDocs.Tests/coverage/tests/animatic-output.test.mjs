@@ -17,10 +17,17 @@ function setup(t) {
       const data = fs.readFileSync(input);
       if (data.toString("ascii", 0, 4) !== "RIFF") return convert(cmd, args, options);
       if (data.length !== 44 + 4410 * 4 || data.readUInt16LE(22) !== 2 || data.readUInt32LE(24) !== 44100 ||
-          data.readInt16LE(44) !== 4369) throw Error("wrong recording");
+          data.readInt16LE(44) !== 7000 || data.readInt16LE(46) !== -1000) throw Error("wrong recording");
       fs.writeFileSync("converted", input);
       const proc = convert(cmd, args, options);
       if (child.spawnSync(cmd, args, options).status) throw Error("recording conversion failed");
+      // Derive the 48 kHz mono samples from both source channels.
+      const converted = fs.readFileSync(args.at(-1));
+      for (let i = 0; i < 4800; i++) {
+        const offset = 44 + 4 * Math.floor(i * 44100 / 48000);
+        converted.writeInt16LE((data.readInt16LE(offset) + data.readInt16LE(offset + 2)) / 2, 44 + 2 * i);
+      }
+      fs.writeFileSync(args.at(-1), converted);
       return proc;
     };
     const simulate = child.spawnSync;
@@ -51,6 +58,11 @@ function setup(t) {
           const entries = fs.readFileSync(list, "utf8").split("\\n").filter(l => l.startsWith("file "));
           const files = entries.map(l => path.resolve(path.dirname(list), l.slice(6, -1)));
           if (files.length < 2 || files.some(file => !fs.existsSync(file))) return {status:1, stderr:"missing PNG"};
+          const pcm = fs.readFileSync(track);
+          if (fs.existsSync("converted") && (pcm.readInt16LE(44) !== 3000 ||
+              pcm.readInt16LE(44 + 2 * 2400) !== 5000 || pcm.readInt16LE(44 + 2 * 4800) !== 0)) {
+            throw Error("wrong downmix or resampled duration");
+          }
           fs.writeFileSync("encode-inputs", JSON.stringify({list, track, files}));
           if (process.env.FAIL_ENCODE) {
             fs.writeFileSync(args.at(-1), "partial");
@@ -79,6 +91,10 @@ function recording() {
   data.writeUInt16LE(16, 34);
   data.write("data", 36);
   data.writeUInt32LE(data.length - 44, 40);
+  for (let i = 0; i < 4410; i++) {
+    data.writeInt16LE(i < 2205 ? 7000 : 11000, 44 + 4 * i);
+    data.writeInt16LE(-1000, 46 + 4 * i);
+  }
   return data;
 }
 

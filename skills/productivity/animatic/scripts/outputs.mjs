@@ -2,7 +2,9 @@
 // Stages share temporary files. Only publication changes caller-visible files.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { flags, HOME, storyboardArg, ttsKey, verb } from "./toolchain.mjs";
+import { checkJobParent } from "./native-speech.mjs";
 import { speak, voiceFile } from "./speech.mjs";
 
 function effective(file) {
@@ -22,6 +24,7 @@ function keys(file) {
 class Outputs {
   constructor() {
     this.reserved = new Map();
+    this.loaded = new Set();
     this.staged = new Map();
     this.directories = new Map();
     this.retain = new Set();
@@ -40,7 +43,7 @@ class Outputs {
       }
       const stat = fs.lstatSync(file, { throwIfNoEntry: false });
       if (stat && !stat.isFile()) throw Error("Expected a regular output file at " + file);
-      this.reserved.set(file, identity);
+      if (!this.reserved.has(file)) this.reserved.set(file, identity);
     }
     for (const [file, [name]] of this.reserved) {
       for (let dir = path.dirname(name); dir !== path.dirname(dir); dir = path.dirname(dir)) {
@@ -85,11 +88,23 @@ class Outputs {
     return { file, backup, dir };
   }
 
-  publish(finalize) {
+  watch(page, moment) {
+    if (moment) moment.localAssets = false;
+    page.on("request", request => {
+      const url = request.url();
+      if (!url.startsWith("file:")) return;
+      if (moment) moment.localAssets = true;
+      this.loaded.add(fileURLToPath(url));
+    });
+  }
+
+  publish() {
+    // Navigation discovers resources that are absent from the storyboard.
+    // Reconcile those paths (including links) before replacing any outputs.
+    if (this.loaded.size) this.plan([...this.loaded], [...this.reserved.keys()]);
     const changes = [];
     try {
       for (const [file, temp] of this.staged) changes.push(this.replace(file, temp));
-      finalize?.();
     } catch (error) {
       const failures = [error];
       for (const { file, backup, dir } of changes.reverse()) {
@@ -169,6 +184,7 @@ async function voiceStage({ build, moments }) {
     if (fs.existsSync(dest)) fs.copyFileSync(dest, wav);
     m.generated = true;
   }
+  if (moments.some(m => m.generated)) checkJobParent(path.join(temp, "voice"));
   await speak({ build: temp, moments });
 }
 

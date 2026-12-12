@@ -184,6 +184,7 @@ test("local closure checks required lazy imports without scanning unrelated proj
   const f = fixture(t);
   const root = "node_modules/shiki";
   f.put(root + "/package.json", JSON.stringify({ dependencies: { bridge: "*" }, optionalDependencies: { skipped: "*" } }));
+  f.put(root + "/node_modules/bridge/index.js", "module.exports = () => require('leaf');");
   f.put(root + "/node_modules/bridge/package.json", JSON.stringify({ dependencies: { leaf: "*" } }));
   f.put(root + "/node_modules/leaf/package.json", '{"name":"leaf"}');
   f.put(root + "/node_modules/leaf/index.js", "module.exports = 1;");

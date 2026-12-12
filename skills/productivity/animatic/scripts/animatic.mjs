@@ -44,7 +44,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
 import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare as prepareTools, launchBrowser } from "./toolchain.mjs";
 import { pool, wordCount, synthAll, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
-import { checkNativeSpeech } from "./native-speech.mjs";
+import { guardImports, optionalShiki } from "./dependency-scope.mjs";
+import { checkJobParent, checkNativeSpeech } from "./native-speech.mjs";
 import { outputs, planOutputs, voiceStage } from "./outputs.mjs";
 import { withScratch } from "./media.mjs";
 import { playbackSeconds, stitch, verify } from "./stitch.mjs";
@@ -148,7 +149,9 @@ async function framePage(m, dir, css, warnings) {
     m.raw = true;
   } else if (m.spec) {
     try {
-      const { html, warns } = await frameHtml(m.spec, { dir, home: packageHome("shiki"), css });
+      const home = packageHome("shiki");
+      const highlight = verb === "render" && m.spec.type === "code" ? optionalShiki(home) : home;
+      const { html, warns } = await frameHtml(m.spec, { dir, home: highlight, css });
       m.page = html;
       for (const w of warns) warnings.push(`${m.n}: ${w}`);
     } catch (e) {
@@ -159,6 +162,7 @@ async function framePage(m, dir, css, warnings) {
 
 async function shoot(browser, { m, key }, cache, warnings, notes) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  outputs.watch(page, m);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   if (m.page) await page.setContent(m.page, { waitUntil: "load" });
@@ -167,7 +171,7 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
   if (m.raw) {
     await page.screenshot({ path: m.png });
     await page.close();
-    cache[m.finalPng] = { key, warnings: [], fixes: [] };
+    cache[m.finalPng] = { key, local: m.localAssets, warnings: [], fixes: [] };
     return;
   }
   const { fixes, warns: fitWarns } = await page.evaluate(fitInPage);
@@ -194,7 +198,7 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
   if (errors.length) warns.push(`page error: ${errors[0]}`);
   for (const c of cut) warns.push(`overflow, content cut in ${c}`);
   if (lit > 1) warns.push(`${lit} things lit; light one, or split the moment`);
-  cache[m.finalPng] = { key, warnings: warns, fixes };
+  cache[m.finalPng] = { key, local: m.localAssets, warnings: warns, fixes };
   for (const w of warns) warnings.push(`${m.n}: ${w}`);
   for (const f of fixes) notes.push(`${m.n}: ${f}`);
 }
@@ -214,7 +218,8 @@ const render = async ({ dir, build, moments }) => {
   for (const m of moments) {
     await framePage(m, dir, css, warnings);
     const key = m.page ? sha(m.page) : sha(fs.readFileSync(m.html, "utf8") + css + m.html);
-    if (cache[m.png]?.key === key && fs.existsSync(m.png)) {
+    // HTML subresources can change independently of the page's own bytes.
+    if (!m.html && cache[m.png]?.local === false && cache[m.png].key === key && fs.existsSync(m.png)) {
       for (const w of cache[m.png].warnings) warnings.push(`${m.n}: ${w}`);
       for (const f of cache[m.png].fixes) notes.push(`${m.n}: ${f}`);
       continue;
@@ -331,7 +336,7 @@ const build = async () => {
   const st = await stitch(sb);
   const v = await verify(st);
   const mb = fs.statSync(st.movie).size / 1e6;
-  outputs.publish(st.calibrate);
+  outputs.publish();
   for (const s of st.timeline) console.log(`${String(s.n).padStart(3)} ${s.cut ? "C" : " "} ${s.seconds.toFixed(1).padStart(5)}s  ${(s.say ?? "(silent)").slice(0, 90)}`);
   const cuts = st.timeline.filter((s) => s.cut).length;
   console.log(`\n${st.timeline.length} moments, ${cuts} Cuts, ${st.total.toFixed(1)}s, ${mb.toFixed(1)}MB -> ${st.out}`);
@@ -368,6 +373,7 @@ const verbs = {
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+      outputs.watch(page);
       await page.goto(storyboardArg, { waitUntil: "load" });
       await page.screenshot({ path: outputs.stage(out) });
     } finally {
@@ -396,6 +402,7 @@ const verbs = {
     const wav = path.resolve(String(flags.o ?? "sample.wav"));
     outputs.plan([], [wav]);
     const temp = outputs.stage(wav);
+    checkJobParent(path.dirname(temp));
     await synthAll([{ text: storyboardArg, wav: temp, where: "say" }]);
     const seconds = duration(temp);
     outputs.publish();
@@ -404,7 +411,7 @@ const verbs = {
   },
   stitch: async () => {
     const st = await stitch(readStoryboard());
-    outputs.publish(st.calibrate);
+    outputs.publish();
     console.log(`${st.timeline.length} moments, ${st.total.toFixed(1)}s -> ${st.out}`);
   },
 };
@@ -413,4 +420,5 @@ if (!Object.hasOwn(verbs, verb)) {
   console.log(fs.readFileSync(new URL(import.meta.url)).toString().split("\n").slice(1).join("\n").match(/^(\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, ""));
   process.exit(verb ? 1 : 0);
 }
+if (!["estimate", "stitch"].includes(verb)) guardImports(HOME);
 await verbs[verb]();

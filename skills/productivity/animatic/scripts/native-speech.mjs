@@ -23,15 +23,20 @@ function aiff() {
   return data;
 }
 
-export async function checkNativeSpeech() {
+export function checkJobParent(dir) {
   if (flags.stage === "render" || verb === "render" || verb === "screenshot" || flags["tts-command"]) return;
   const engine = ttsKey().split(":")[0];
   const wsl = process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP || /microsoft/i.test(os.release());
   if (engine === "sapi" && wsl) {
-    const result = spawnSync("wslpath", ["-w", os.tmpdir()], { encoding: "utf8" });
+    const result = spawnSync("wslpath", ["-w", dir], { encoding: "utf8" });
     if (result.status !== 0 || !result.stdout?.trim()) throw Error("SAPI needs working wslpath translation on WSL.");
   }
-  if (engine === "say") {
+}
+
+export async function checkNativeSpeech() {
+  if (flags.stage === "render" || verb === "render" || verb === "screenshot" || flags["tts-command"]) return;
+  checkJobParent(os.tmpdir());
+  if (ttsKey().startsWith("say:")) {
     await withScratch(dir => {
       const source = path.join(dir, "source.aiff");
       const wav = path.join(dir, "converted.wav");

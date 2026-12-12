@@ -98,12 +98,11 @@ const stitch = async ({ movie: out, build, moments }) => {
   // The real speaking rate of this run sharpens the next estimate.
   const spoken = timeline.filter((s) => s.say);
   const speechSeconds = spoken.reduce((sum, s) => sum + s.seconds - gap, 0);
-  function calibrate() {
-    if (speechSeconds > 20 && !moments.some(m => m.audio && !m.generated)) {
-      saveRate(key, spoken.reduce((sum, s) => sum + wordCount(s.say), 0) / speechSeconds);
-    }
+  if (speechSeconds > 20 && !moments.some(m => m.audio && !m.generated)) {
+    const words = spoken.reduce((sum, s) => sum + wordCount(s.say), 0);
+    saveRate(key, words / speechSeconds, file => outputs.stage(file));
   }
-  return { out, movie, timeline, images, total: t, frames, calibrate };
+  return { out, movie, timeline, images, total: t, frames };
 };
 
 // ---------------------------------------------------------------- verify
