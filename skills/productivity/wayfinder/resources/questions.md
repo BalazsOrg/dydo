@@ -28,8 +28,8 @@ As officer, follow [A level-0 Question](officer-answer.md) for a level-0 Ask. Ot
 ## Continue the call
 
 1. As authorised researcher or receiving officer, apply [Question returns](question-return.md)
-   first, including child keys. Stop on a pending FAIL. [Finish any resolution](finish-question.md)
-   and stop. Otherwise [open or reuse the child](child-keys.md) for the requested stage.
+   including key recovery. Check for [volunteered answers](volunteered-answer.md). Stop on pending evidence.
+   [Finish any resolution](finish-question.md) and stop. Otherwise [open or reuse the requested stage](child-keys.md).
 2. For `council` (AFK), the authorised dispatcher reuses any existing council
    or sends a fresh `/ticket-captain` to chair `/council` within the allowed depth.
 3. For `his-call` check [council readiness](council-readiness.md) before [Delivery](delivery.md).

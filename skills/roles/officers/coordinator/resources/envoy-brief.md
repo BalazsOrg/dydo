@@ -15,8 +15,9 @@
 Re-read each ticket, wrapper and member. Even for a single or reparented need,
 follow its links to the source research and any preparing council. Apply “Holds”
 in `/wayfinder` to each record. Defer a need on unclear scope or an applicable hold.
-For each `his-call` check “Council readiness” in `skills/productivity/wayfinder/resources/council-readiness.md`
-from the repository root. Skip deferred needs, held wrappers and empty bundles.
+For each ticket-linked choice check “Council readiness” in `skills/productivity/wayfinder/resources/council-readiness.md`
+from the repository root. Skip held wrappers and empty bundles. Exclude deferred needs
+from selection and presentation. For a volunteered answer follow “An early result” there.
 Continue with unrelated eligible members.
 After release check the whole path again against prior reports.
 
@@ -29,8 +30,9 @@ After release check the whole path again against prior reports.
 - Before showing a landing candidate, taking a verdict or recording it, verify the
   PASS, head SHA and proposed tree. Report drift and stop. By “Record the verdict”
   in `/walkthrough`, bind his words to those pins and the PASS link in one ticket comment.
-- Record his answer on the `his-call` Question even in a bundle. For an early answer,
-  follow “An early result” in “Council readiness” above. If a council prepared it,
+- Record his answer on the `his-call` Question even in a bundle. For volunteered
+  answers use “An early result” instead, even during preparation or without a child.
+  Leave held work untouched. Once a prepared choice and answer are verified,
   check the council ticket for holds before updating each prediction by “After the user
   answers” in `skills/productivity/council/resources/prepare.md` from the repository root.
 - Record each completed Enablement on its member ticket with evidence of the work.

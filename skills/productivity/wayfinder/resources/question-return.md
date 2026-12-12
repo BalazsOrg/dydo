@@ -10,12 +10,12 @@ Skip held work until all applicable releases. Then reconcile from current record
 
 The level-0 asker's current officer returns the Question key as soon as it exists
 by “Receipts” below. Also [recover child keys](child-keys.md) for each research handoff.
-During verification send keys only. A key alone cannot release work or authorise use of an answer.
+During verification return only keys to askers. A key alone cannot release work or authorise action.
 
 ## Before using an answer
 
-Check the Question and linked Reviews. For an answer carrying a FAIL require verified
-[Review evidence](review-evidence.md) on the Question, including the assigned level.
+Check the Question and linked Reviews. Require [verification of volunteered answers](volunteered-answer.md).
+For a FAIL require verified [Review evidence](review-evidence.md) on the Question, including the assigned level.
 If anything required is missing or disputed, **stop for this answer**, even
 if delivered. Return pending to every caller. Skip ordinary Wait and Ask,
 including fallback to a recorded answer. Neither asker nor officer may use

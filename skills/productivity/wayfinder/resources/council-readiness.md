@@ -4,7 +4,9 @@ Check each need separately, even in a wrapper or an existing session. Repeat on
 receipt, transfer, restart, resume and release. Apply “Holds” and “One dispatcher”
 in `/wayfinder` along the whole path before each action. Leave held needs untouched.
 
-1. Trace the original research, requests, council assignments and results in both
+1. Before queueing or presenting, check for answers on the original exchange,
+   research and any member. For a volunteered answer follow “An early result”.
+   Trace the original research, requests, council assignments and results in both
    directions, even after reparenting or closure. Match the need and framing.
    A missing child link or delayed reply cannot rule out a preparation. If you
    confirm no council matches, return to the usual checks for a direct call.
@@ -27,12 +29,8 @@ An answer, settlement or confirmed withdrawal ends the ask immediately.
 
 ## An early result
 
-Preserve the result and its source even while preparation is pending. Never
-ask again or create a child for this. Report any evidence gap to the current
-research officer, who follows up with the chair's current officer. Use
-[Delivery](delivery.md) for each handoff. Skip self-sends.
-
-On the chair's return, even after closure, recheck the full record and links.
-Keep completion pending until verified. The research officer resumes the missing
-steps of [Finish a Question](finish-question.md) from the recorded result,
-including any prediction updates. Preserve confirmed withdrawals.
+Stop the ask. Preserve a [volunteered answer](volunteered-answer.md) even when
+preparation alone defers the choice. Keep applicable holds in force.
+Preserve confirmed withdrawals. On the chair's return, even after closure,
+reconcile the full record and links above. The research officer resumes the
+missing steps of [Finish a Question](finish-question.md) from verified evidence.
