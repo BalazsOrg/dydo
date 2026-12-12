@@ -89,8 +89,14 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ` -- `: at least one word with a letter. A comment its tool stops reading once a reason follows,
   such as `prettier-ignore` or a webpack magic comment, is not a directive and fails. A leading
   JSX pragma is a directive only where the rule's `jsxEmitter` option names TypeScript, which keeps
-  it; Babel drops it, and with no emitter declared it fails. The package README lists the
-  directives it recognises. dydo writes a rule only for a gap no maintained rule fills, and each is on at error
+  it, and only where TypeScript applies it under the file's JSX runtime: `@jsx` and `@jsxFrag`
+  need the classic runtime, set by `@jsxRuntime classic` in the file or the rule's `jsxRuntime`
+  option, and `@jsxRuntime` takes only `classic` or `automatic`. Babel drops a reasoned pragma, and
+  with nothing declared it fails. Setting either option, or widening the files it matches, loosens
+  the lint and needs Balazs and a `dydo guard lift` the user runs (DR 075 §§9–10); for example, a
+  project that compiles `.jsx` with `allowJs` and `jsx: "react"` declares
+  `{ jsxEmitter: "typescript", jsxRuntime: "classic" }` for those files only under a lift. The
+  package README lists the directives it recognises. dydo writes a rule only for a gap no maintained rule fills, and each is on at error
   in `dydo.configs.recommended`.
 
 ## Rules

@@ -35,7 +35,8 @@ Adopting it includes making the project pass it, in the same change.
       `no-default-lib="true"` and no attribute TypeScript does not define,
       `/// <amd-module name=…/>` and `/// <amd-dependency path=…/>`; and, where the rule's
       `jsxEmitter` option is `"typescript"`, the `@jsx`, `@jsxFrag`, `@jsxImportSource` and
-      `@jsxRuntime` pragmas in a `/* */` comment before the first token, in any case.
+      `@jsxRuntime` pragmas in a `/* */` comment before the first token, in any case, that
+      TypeScript applies under the file's JSX runtime (see **JSX emitter**).
     - Coverage: `istanbul`, `c8`, `v8` and `node:coverage` `ignore if`, `else`, `next`, `file`,
       `start` and `stop`, as istanbul and c8 read them.
     - Bundlers and minifiers: `#__PURE__`, `#__NO_SIDE_EFFECTS__`, `#__INLINE__`,
@@ -60,11 +61,30 @@ Adopting it includes making the project pass it, in the same change.
     { files: ["src/**/*.tsx"], rules: { "dydo/comment-forms": ["error", { jsxEmitter: "typescript" }] } }
     ```
 
-    Under `"typescript"` the pragma is a tool directive with the usual reason and content checks.
-    Under `"babel"`, or with no `jsxEmitter`, it fails with "This JSX pragma is no tool directive
-    here", naming why: Babel drops a pragma once a reason follows it, or no emitter is declared, so
-    the rule can't tell whether the emitter keeps it. A path, `file:line`, hash or time word in the
-    pragma still reports first.
+    Under `"babel"`, or with no `jsxEmitter`, every leading JSX pragma fails. Under `"typescript"`
+    a pragma passes only where TypeScript applies it, which depends on the JSX runtime. The file
+    settles the runtime as TypeScript does: its first `@jsxRuntime`, if exactly `classic` or
+    `automatic`; otherwise any `@jsxImportSource`, which selects `automatic`. Otherwise the
+    `jsxRuntime` option names it, `"classic"` for the compiler's `jsx: "react"`, `"automatic"` for
+    `"react-jsx"` or `"react-jsxdev"`; it is accepted only beside `jsxEmitter: "typescript"`.
+
+    - `@jsx` and `@jsxFrag` pass only under `classic`, with a factory name as their argument.
+    - `@jsxImportSource` passes unless `@jsxRuntime classic` sets the runtime.
+    - `@jsxRuntime` passes only as `classic` or `automatic`; TypeScript ignores any other value.
+
+    A failing pragma reports "This JSX pragma is no tool directive here", naming why: Babel drops
+    it, no emitter is declared, the runtime is undeclared and the file doesn't settle it, the
+    runtime ignores it, or its argument is missing or one TypeScript ignores. A path, `file:line`,
+    hash or time word in the pragma, its argument included, reports first; a missing reason reports
+    after. With nothing declared the rule stays strict: it never passes a pragma the emitter might
+    ignore.
+
+    Both options loosen the rule for the files they match, so setting either, or widening the
+    `files` they match, is a change to the project's lint config that needs Balazs and a
+    `dydo guard lift` the user runs (dydo DR 075 §§9–10). A project whose tsconfig compiles
+    JavaScript with `allowJs` and `jsx: "react"`, for example, declares
+    `{ jsxEmitter: "typescript", jsxRuntime: "classic" }` for its `.jsx` files only under such a
+    lift.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
     is exported by an `export` statement, by name (destructured bindings included), or at the top
