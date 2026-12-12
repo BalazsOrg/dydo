@@ -120,8 +120,9 @@ broken this).
   until it is done. Signing up for a service so its API can be judged, provisioning access, moving
   data so its shape can be seen. This is the one Wayfinding type that _does_ rather than decides.
 
-A captain drives Enablement alone where it can (AFK); for human-only steps it uses `wizard` in
-a top-level HITL session. Prototype also has a captain. A Grilling goes to a fresh ticket captain,
+Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
+`/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
+Prototype also has a captain. A Grilling goes to a fresh ticket captain,
 and a Question to a fresh ticket captain at its stage (H15, H16, H22). A Research ticket goes to a fresh
 ticket captain that the map holder dispatches; a map holder at level 0 passes the need to its
 officer by Ask instead. Enablement is resolved when the work is done; the answer records what was done and any resulting
@@ -177,9 +178,9 @@ and on every resume, including a delayed reply or a restart.
    A failed dispatch proves neither a need for permission nor permission to retry.
 2. Check the ticket and host for active and completed work on the same Project, ticket and candidate.
    Match reviews by round and reviewer role too. A different required role is a separate dispatch.
-   If another agent owns the action, link to its work or request and stop here.
-   As owner, follow active work. Return a completed result only if still due and record delivery on the ticket.
-   Continue only for missing work.
+   If another agent owns the action, link to its work or request, or notify it of the need if neither
+   exists. Then stop here.
+   As owner, follow active work. For completed work, check delivery below. Only missing work needs dispatch.
 3. Keep a refused action stopped, even if another thread reports consent. Never switch owners to get past a refusal.
    If the host cannot use an existing approval, report only a verified step the user alone can take.
    Leave the action blocked without asking them to decide again.
@@ -189,6 +190,20 @@ and on every resume, including a delayed reply or a restart.
    and group known steps for one outcome in one scoped request, keeping separate consents where required.
    Use host approval or a direct reply the host accepts at the point of use. Others link to the request.
    Relayed consent grants nothing.
+
+**Returning a completed result**
+
+Use the result's existing reference, such as a commit or verdict comment, and its intended destination.
+Keep only non-sensitive references on the ticket. Before sending and on every resume, compare the
+ticket with the destination's receipt or history for that result.
+
+- If delivery is confirmed, record the receipt reference if missing. Do not send again.
+- Before the first send, mark that result and destination pending on the ticket.
+- After an interruption, send only if you verify the earlier attempt neither arrived nor remains
+  in flight and you still have authority. A missing receipt alone proves nothing.
+- After each send, verify delivery and record the receipt reference.
+- Whenever delivery is uncertain, keep it pending and seek confirmation from the recipient
+  without resending the result.
 
 ## Discovery before Question
 

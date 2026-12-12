@@ -28,4 +28,4 @@
 | Question at stage `research` | `/ticket-captain`, with its Research resource |
 | Question at stage `council` | `/ticket-captain`, convening `/council` |
 | Question at stage `his-call` | `/co-thinker` |
-| Enablement | `/wizard` for setup he runs. Otherwise show the verified step only he can take. |
+| Enablement | Name `/wizard` in every Enablement brief. Use it only for setup he runs. Otherwise show the verified step only he can take. |

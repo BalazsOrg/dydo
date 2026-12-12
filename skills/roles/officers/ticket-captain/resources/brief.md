@@ -35,6 +35,7 @@ A review's scope is the row of the reviewer's table that fits the candidate. Its
 
 **Dispatch**
 
+- Before asking permission or dispatching, including on a retry, follow “One dispatcher” in `/wayfinder`. Send only if you own the dispatch, have authority and the work is still missing.
 - Send the brief with `delegate_task`. Give the agent its own worktree (`isolation: "worktree"`) when it writes while others write, or when it opens its own pull request.
 - A reviewer is never an agent that wrote any part of the candidate. Prefer a model family other than the author's.
 - Pick the model and its effort from the roster:

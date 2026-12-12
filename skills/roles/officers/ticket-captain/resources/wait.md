@@ -2,6 +2,8 @@
 
 Your parts are out, each on its sub-ticket.
 
+On every resume, including a late reply or restart, and before dispatching or forwarding a result, follow “One dispatcher” in `/wayfinder`.
+
 **When a part comes back**
 
 | It ended with | Do this |
