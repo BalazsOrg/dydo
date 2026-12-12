@@ -32,27 +32,33 @@ public sealed class CommentFormAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            var compilation = start.Compilation;
-            var published = PublishedSurface.IsPublishedProject(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
-            start.RegisterSyntaxTreeAction(tree =>
+            if (PublishedSurface.IsPublishedProject(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions))
             {
-                if (!tree.IsGeneratedCode)
-                {
-                    Analyze(tree.Tree, published ? Surface(compilation, tree.Tree, tree.CancellationToken) : _ => false, tree.ReportDiagnostic, tree.CancellationToken);
-                }
-            });
+                start.RegisterSemanticModelAction(AnalyzePublished);
+            }
+            else
+            {
+                start.RegisterSyntaxTreeAction(AnalyzeUnpublished);
+            }
         });
     }
 
-    private static Func<MemberDeclarationSyntax, bool> Surface(Compilation compilation, SyntaxTree tree, CancellationToken cancellationToken)
+    private static void AnalyzePublished(SemanticModelAnalysisContext context)
     {
-        SemanticModel? model = null;
-        return member => PublishedSurface.IsExternallyVisible(model ??= SemanticModelOf(compilation, tree), member, cancellationToken);
+        if (!context.IsGeneratedCode)
+        {
+            var model = context.SemanticModel;
+            Analyze(model.SyntaxTree, member => PublishedSurface.IsExternallyVisible(model, member, context.CancellationToken), context.ReportDiagnostic, context.CancellationToken);
+        }
     }
 
-#pragma warning disable RS1030 // the driver's compilation caches its semantic models, and only a doc comment leading a member asks for one
-    private static SemanticModel SemanticModelOf(Compilation compilation, SyntaxTree tree) => compilation.GetSemanticModel(tree);
-#pragma warning restore RS1030 // the one semantic model request ends here
+    private static void AnalyzeUnpublished(SyntaxTreeAnalysisContext context)
+    {
+        if (!context.IsGeneratedCode)
+        {
+            Analyze(context.Tree, _ => false, context.ReportDiagnostic, context.CancellationToken);
+        }
+    }
 
     private static void Analyze(
         SyntaxTree tree,
