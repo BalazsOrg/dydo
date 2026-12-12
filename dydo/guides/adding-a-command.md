@@ -32,9 +32,16 @@ child carries no `agent_id`, so the guard reads it as top-level: never use one t
 or a gate or step its skill hands to a sub-agent), or it stays with the top-level session
 (`TopLevelOnlyDydoSubcommands`: setup, generation, the hook, a server). The guard compares the first word
 after `dydo`, so a command's verbs share its decision; check that every verb is one a sub-agent may run
-before allowing the command. `WorkerLaneClassificationTests` fails until the command is on exactly one
-list, and `WorkerLaneSkillLintTests` fails when an engineering skill or a sub-agent
-section tells a sub-agent to run a refused command. See [Guard System](../understand/guard-system.md).
+before allowing the command.
+
+Add the command to the `Expected` table in `WorkerLaneClassificationTests`. The test compares the
+table with the registered command names and checks the guard's sub-agent decision for each word.
+Check by hand that the command appears on exactly one guard list.
+
+Review engineering skills and officer instructions for sub-agents by hand. For each `dydo`
+command they ask a sub-agent to run, check that the guard allows it and the worker-lane journey
+covers its command word. The journey uses the `SKILL_COMMANDS` tuple in
+`skills/engineering/verify-dydo/scripts/control_dydo.py`. See [Guard System](../understand/guard-system.md).
 
 ## Product-boundary check
 
