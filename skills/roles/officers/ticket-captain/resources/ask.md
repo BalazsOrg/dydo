@@ -17,4 +17,4 @@ Its captain handed it back as a call for the user:
 
 It came back with `needs level <m>`: go by its row in [Wait](wait.md).
 
-It came back for any other reason, such as an agent that could not take the ticket: the captain that dispatched it, you or at level 0 your officer, dispatches a fresh agent onto it. Keep waiting.
+For any other return, use an answer already on the Question. Otherwise the dispatcher (at level 0, your officer) follows “One dispatcher” in `/wayfinder` and sends a replacement only if still needed and authorised. Keep waiting for the answer.

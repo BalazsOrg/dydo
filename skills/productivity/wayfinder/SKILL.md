@@ -170,40 +170,40 @@ When a need arrives and again before asking or forwarding it, check each item, e
 
 ## One dispatcher
 
-For a dispatch or a restricted action, recheck scope, ownership and work before asking, before acting
-and on every resume, including a delayed reply or a restart.
+For dispatches and restricted actions, recheck scope, ownership and work before asking, before acting
+and on every resume, including late replies and restarts. Record only non-sensitive references.
 
 1. Confirm one owner. An authorised parent keeps the dispatch unless it explicitly hands it off.
    A native child cannot use `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher.
-   A failed dispatch proves neither a need for permission nor permission to retry.
-2. Check the ticket and host for active and completed work on the same Project, ticket and candidate.
-   Match reviews by round and reviewer role too. A different required role is a separate dispatch.
-   If another agent owns the action, link to its work or request, or notify it of the need if neither
-   exists. Then stop here.
-   As owner, follow active work. For completed work, check delivery below. Only missing work needs dispatch.
-3. Keep a refused action stopped, even if another thread reports consent. Never switch owners to get past a refusal.
-   If the host cannot use an existing approval, report only a verified step the user alone can take.
-   Leave the action blocked without asking them to decide again.
-4. Verify the owner's current authority where the action will run. Reject expired or out-of-scope grants.
-   If the action is covered, proceed without asking.
-5. Only the owner requests missing permission. Reuse a pending request. Otherwise name the restriction
-   and group known steps for one outcome in one scoped request, keeping separate consents where required.
-   Use host approval or a direct reply the host accepts at the point of use. Others link to the request.
-   Relayed consent grants nothing.
+   Failure alone warrants neither a permission request nor a retry.
+2. Check the ticket and host for pending, active and completed work on this Project, ticket and candidate.
+   Match reviews by Project, ticket judged, candidate, round and reviewer role across Review tickets.
+   Each distinct required role gets its own dispatch.
+3. If another agent owns the action, link to its work or request. If neither exists, notify the owner. Stop there.
+4. As owner, follow active work and reconcile completed results below. Check each pending launch
+   with the host by its reference. Record and reuse an accepted job. If uncertain, keep the launch pending and stop.
+   Before resubmitting, verify the host never accepted it and nothing is in flight. An empty list proves neither.
+5. Before dispatch or any restricted action, check for refusal and verify current authority at the point of use.
+   Keep refusals stopped. Never change owners to evade one. Reject expired, out-of-scope or relayed consent.
+   If the host cannot use existing approval, keep the hold and report only a verified step the user alone
+   can take without asking for the same decision again.
+6. With valid authority proceed without asking. Only the owner asks for missing permission and waits for it.
+   Reuse a pending request or name the restriction and group known steps for one outcome in one scoped request.
+   Preserve separate consents where required. Use host approval or a direct reply the host accepts there.
+7. For missing work only, record the owner, scope and a unique launch reference as pending on the
+   ticket before submission. Match the host's response to that reference and record the outcome.
 
 **Returning a completed result**
 
-Use the result's existing reference, such as a commit or verdict comment, and its intended destination.
-Keep only non-sensitive references on the ticket. Before sending and on every resume, compare the
-ticket with the destination's receipt or history for that result.
+Before sending and on every resume, match the result's existing reference (commit or verdict comment)
+and destination on the ticket against the destination's receipt or history.
 
-- If delivery is confirmed, record the receipt reference if missing. Do not send again.
-- Before the first send, mark that result and destination pending on the ticket.
-- After an interruption, send only if you verify the earlier attempt neither arrived nor remains
-  in flight and you still have authority. A missing receipt alone proves nothing.
-- After each send, verify delivery and record the receipt reference.
-- Whenever delivery is uncertain, keep it pending and seek confirmation from the recipient
-  without resending the result.
+- If delivered, fill in any missing receipt reference and stop.
+- After interruption, send only after verifying the result neither arrived nor remains in flight.
+- Before every send, including the first, check refusal and current authority for this result and
+  destination by steps 5 and 6. Launch approval alone cannot authorise delivery.
+- Mark the result and destination pending on the ticket before sending. Verify receipt afterwards and record its reference.
+- If uncertain, keep delivery pending and seek confirmation without resending. A missing receipt proves nothing.
 
 ## Discovery before Question
 
