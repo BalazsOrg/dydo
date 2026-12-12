@@ -62,7 +62,7 @@ test("scoped npm repair skips occupied and incomplete destinations", t => {
 
 // Job: trap: DYD-2600, AAC output and WAV input do not establish the ability to convert a fresh line.
 for (const missing of ["encoder", "muxer", "resample", "bad rate", "short"]) {
-  test("PCM readiness checks " + missing + " only for converted speech", t => {
+  test("PCM readiness checks " + missing + " for speech and full recording support", t => {
     const { run, actions } = fixture(t);
     const env = { NO_PCM: missing };
     for (const verb of ["check", "build", "say", "speak"]) stopped(run(verb, [], env), /ffmpeg.*WAV/i);
@@ -70,7 +70,7 @@ for (const missing of ["encoder", "muxer", "resample", "bad rate", "short"]) {
       stopped(run("check", ["--stage", "speech", ...flags], env), /ffmpeg.*WAV/i);
     }
     succeeds(run("check", ["--stage", "render"], env), /Ready/);
-    succeeds(run("check", ["--engine", "sapi"], env), /Ready/);
+    stopped(run("check", ["--engine", "sapi"], env), /ffmpeg.*WAV/i);
     succeeds(run("check", ["--stage", "speech", "--engine", "sapi"], { ...env, MISSING_BIN: "ffmpeg" }), /Ready/);
     assert.equal(actions(), "");
   });

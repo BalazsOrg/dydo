@@ -28,6 +28,7 @@ function fixture(t) {
       executablePath: () => fs.existsSync("browser-installed") ? process.execPath : missing || process.execPath,
       async launch({executablePath}) {
         if (executablePath !== this.executablePath()) throw Error("wrong browser");
+        if (process.env.TRACE_BROWSER) fs.writeFileSync("browser-source", __dirname);
         if (process.env.BROKEN_BROWSER) throw Error("shared library missing");
         return {
           async newPage({viewport}) {
@@ -47,6 +48,7 @@ function fixture(t) {
       },
     };
   `);
+  put("node_modules/playwright/cli.js", "// fixture");
   put("node_modules/playwright-core/package.json", '{"name":"playwright-core"}');
   put("node_modules/playwright-core/browsers.json", '{"browsers":[{"name":"chromium","revision":"123"},{"name":"ffmpeg","revision":"456"}]}');
   put("node_modules/shiki/index.js", "exports.createHighlighter = () => {};");
@@ -169,13 +171,18 @@ function fixture(t) {
       if (command === "ffmpeg" && args.includes("pcm_s16le")) {
         const source = fs.readFileSync(args[args.indexOf("-i") + 1]);
         const out = args.at(-1);
+        const stereo = source.readUInt16LE(22) === 2;
+        if (stereo && process.env.NO_PCM === "stereo") return {status:1};
         if (!out.endsWith(".wav") || args[args.indexOf("-ac") + 1] !== "1" ||
-            args[args.indexOf("-ar") + 1] !== "48000" || source.readUInt32LE(24) !== 24000) return {status:1};
+            args[args.indexOf("-ar") + 1] !== "48000" || source.readUInt32LE(24) !== (stereo ? 44100 : 24000)) return {status:1};
         if (process.env.NO_PCM === "encoder" && args.includes("pcm_s16le")) return {status:1};
         if (process.env.NO_PCM === "muxer" && out.endsWith(".wav")) return {status:1};
         if (process.env.NO_PCM === "resample" && args.includes("-ar")) return {status:1};
+        const bytes = source.readUInt32LE(40) * 48000 / source.readUInt32LE(24) / source.readUInt16LE(22);
         if (process.env.NO_PCM !== "bad rate") source.writeUInt32LE(48000, 24);
-        const data = process.env.NO_PCM === "short" ? source.subarray(44) : Buffer.concat([source.subarray(44), source.subarray(44)]);
+        source.writeUInt16LE(1, 22);
+        source.writeUInt16LE(2, 32);
+        const data = Buffer.alloc(process.env.NO_PCM === "short" ? bytes / 2 : bytes, 17);
         source.writeUInt32LE(96000, 28);
         source.writeUInt32LE(36 + data.length, 4);
         source.writeUInt32LE(data.length, 40);
@@ -282,7 +289,7 @@ function fixture(t) {
     syncBuiltinESMExports();
   `);
   function run(verb, extra = [], env = {}) {
-    const input = { say: ["Hello"], speak: ["story.json"], build: ["story.json"], render: ["story.json"] };
+    const input = { stitch: ["story.json"], say: ["Hello"], speak: ["story.json"], build: ["story.json"], render: ["story.json"] };
     const defaults = extra.includes("--engine") ? [] : ["--engine", "kokoro", "--voice", "af_heart"];
     const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
       ...defaults, ...extra], {

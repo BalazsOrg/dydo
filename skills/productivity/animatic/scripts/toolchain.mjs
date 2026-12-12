@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { packageProjects, local, packageProblem, isFile } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion } from "./media.mjs";
 
@@ -81,73 +81,15 @@ const engineName = () => {
 const ttsKey = () => (flags["tts-command"] ? `cmd:${flags["tts-command"]}` : `${engineName()}:${flags.voice ?? ""}`);
 
 const deps = createRequire(path.join(HOME, "package.json"));
-// Each npm step owns a new project. A completed step supersedes only the
-// packages it supplied. Existing homes without these directories still work.
-function packageProjects() {
-  const roots = new Map();
-  let next = 1;
-  if (fs.existsSync(HOME)) {
-    for (const entry of fs.readdirSync(HOME, { withFileTypes: true })) {
-      const match = /^\.animatic-packages-([1-9]\d*)$/.exec(entry.name);
-      if (!match) continue;
-      const number = Number(match[1]);
-      next = Math.max(next, number + 1);
-      const dir = path.join(HOME, entry.name);
-      const marker = path.join(dir, ".complete");
-      if (!entry.isDirectory() || !fs.lstatSync(marker, { throwIfNoEntry: false })?.isFile()) continue;
-      for (const name of fs.readFileSync(marker, "utf8").split("\n")) {
-        if ((roots.get(name)?.number ?? 0) < number) roots.set(name, { number, dir });
-      }
-    }
-  }
-  return { roots, destination: path.join(HOME, ".animatic-packages-" + next) };
-}
-
-const projects = packageProjects();
+const projects = packageProjects(HOME);
 const packageHome = name => projects.roots.get(name)?.dir ?? HOME;
 const modules = name => path.join(packageHome(name), "node_modules");
 const models = path.join(HOME, "models");
 const voice = String(flags.voice ?? KOKORO_VOICE);
 const useKokoro = () => !flags["tts-command"] && engineName() === "kokoro";
 
-function isFile(file, mode = fs.constants.R_OK, minBytes = 1) {
-  try {
-    fs.accessSync(file, mode);
-    const stat = fs.statSync(file);
-    return stat.isFile() && stat.size >= minBytes;
-  } catch {
-    return false;
-  }
-}
-
-function local(name) {
-  const resolved = createRequire(path.join(packageHome(name), "package.json")).resolve(name);
-  if (!resolved.startsWith(modules(name) + path.sep)) throw Error(`missing local ${name}`);
-  return resolved;
-}
-
 function chromium() {
-  return deps(local("playwright")).chromium;
-}
-
-async function packageProblem(name) {
-  try {
-    const entry = local(name);
-    if (name === "playwright") chromium().executablePath();
-    if (name === "shiki") {
-      const shiki = await import(pathToFileURL(path.join(modules(name), name, "dist/index.mjs")));
-      if (typeof shiki.createHighlighter !== "function") return name;
-    }
-    if (name === "kokoro-js") {
-      if (!/^[a-z]{2}_[a-z0-9_]+$/.test(voice)) die(`invalid Kokoro voice "${voice}"`);
-      if (!isFile(path.resolve(path.dirname(entry), "../voices", voice + ".bin"))) {
-        return `kokoro-js voice "${voice}" (check the name or restore the package)`;
-      }
-      if (!deps(entry).KokoroTTS) return name;
-    }
-  } catch {
-    return name;
-  }
+  return deps(local("playwright", packageHome("playwright"))).chromium;
 }
 
 function firstArgument(text) {
@@ -231,7 +173,7 @@ function install(cmd, args, env = process.env) {
 
 function selectedStage() {
   if (verb === "say" || verb === "speak") return "speech";
-  if (verb === "render") return "render";
+  if (verb === "render" || verb === "screenshot") return "render";
   if (verb === "check" || verb === "setup") {
     if (flags.stage !== undefined && !["speech", "render"].includes(flags.stage)) die("use --stage speech or --stage render");
     return flags.stage;
@@ -271,7 +213,7 @@ function checkNpmCache(cache) {
 function cpuInstallEnv() {
   const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
   for (const key of Object.keys(env)) {
-    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir|ignore[-_]?scripts)$/i.test(key)
+    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir|ignore[-_]?scripts|dry[-_]?run|package[-_]?lock[-_]?only)$/i.test(key)
       || /^(npm_config_)?onnxruntime[-_]node[-_]install([-_]cuda)?$/i.test(key)) delete env[key];
   }
   env.ONNXRUNTIME_NODE_INSTALL = env.npm_config_onnxruntime_node_install = "skip";
@@ -279,7 +221,7 @@ function cpuInstallEnv() {
   return env;
 }
 
-function installPackages(wanted, missing) {
+async function installPackages(wanted, missing) {
   const cache = path.join(HOME, ".npm-cache");
   const logs = path.join(cache, "_logs");
   checkNpmCache(cache);
@@ -308,7 +250,11 @@ function installPackages(wanted, missing) {
   env.npm_config_cache = cache;
   env.npm_config_logs_dir = logs;
   install("npm", ["install", "--ignore-scripts", "--cache=../.npm-cache", "--logs-dir=../.npm-cache/_logs", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
-    "--no-fund", "--no-audit", ...wanted], env);
+    "--dry-run=false", "--package-lock-only=false", "--no-fund", "--no-audit", ...wanted], env);
+  for (const name of wanted) {
+    const problem = await packageProblem(name, destination, voice);
+    if (problem) die(`npm left a missing or unusable package in ${destination}: ${problem}. Run check again.`);
+  }
   fs.writeFileSync(path.join(destination, ".complete"), wanted.join("\n"), { flag: "wx" });
   return "npm";
 }
@@ -341,7 +287,7 @@ function browserDestination(executable) {
     const links = fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isSymbolicLink());
     if (links.length) throw Error(`redirected browser cache entry ${links[0].name}`);
   }
-  const core = createRequire(local("playwright")).resolve("playwright-core/package.json");
+  const core = createRequire(local("playwright", packageHome("playwright"))).resolve("playwright-core/package.json");
   const metadata = fs.readFileSync(path.join(path.dirname(core), "browsers.json"));
   const { browsers } = JSON.parse(metadata);
   if (!Array.isArray(browsers) || !browsers.some(b => b.name === "chromium")) throw Error("missing browser revisions");
@@ -377,7 +323,7 @@ async function checkBrowser() {
 const modelFiles = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
 
 async function loadModel(root, download = false) {
-  const entry = local("kokoro-js");
+  const entry = local("kokoro-js", packageHome("kokoro-js"));
   const { env } = createRequire(entry)("@huggingface/transformers");
   env.cacheDir = root;
   env.localModelPath = root;
@@ -411,7 +357,10 @@ async function prepareVoice() {
 
 async function checkSpeechTools(frames) {
   checkSpeech();
-  if (frames) await checkVideoTools();
+  if (frames) {
+    await checkVideoTools();
+    if (!await checkConversion(true)) die("ffmpeg cannot convert stereo recordings to a 48 kHz mono PCM s16le WAV. Ask before changing ffmpeg.");
+  }
   if (!flags["tts-command"] && engineName() === "sapi") return;
   if (!frames) checkBinaries(["ffmpeg"]);
   if (!await checkConversion()) die("ffmpeg cannot convert speech to a 48 kHz mono PCM s16le WAV. Ask before changing ffmpeg.");
@@ -428,9 +377,12 @@ async function prepare() {
   }
   if (speech) {
     await checkSpeechTools(frames);
-    if (useKokoro()) wanted.push("kokoro-js");
+    if (useKokoro()) {
+      if (!/^[a-z]{2}_[a-z0-9_]+$/.test(voice)) die(`invalid Kokoro voice "${voice}"`);
+      wanted.push("kokoro-js");
+    }
   }
-  const checked = await Promise.all(wanted.map(async name => ({ name, problem: await packageProblem(name) })));
+  const checked = await Promise.all(wanted.map(async name => ({ name, problem: await packageProblem(name, packageHome(name), voice) })));
   const missing = checked.filter(p => p.problem);
   if (missing.length) return installPackages(missing.map(p => p.name), missing.map(p => p.problem));
   if (frames && await checkBrowser()) return "Chromium";

@@ -9,6 +9,7 @@
 //   node animatic.mjs build <storyboard.json> [-o animatic.mp4] [--target 90] [--sheet sheet.png]
 //   node animatic.mjs estimate <storyboard.json> [--target 90]
 //   node animatic.mjs render <storyboard.json> [--sheet sheet.png]
+//   node animatic.mjs screenshot <url> -o frame.png
 //   node animatic.mjs speak  <storyboard.json>
 //   node animatic.mjs stitch <storyboard.json> [-o animatic.mp4] [--gap 0.3]
 //
@@ -353,6 +354,19 @@ const verbs = {
   },
   build,
   estimate: async () => printPlan(plan(readEntries())),
+  screenshot: async () => {
+    if (!storyboardArg || typeof flags.o !== "string") die("usage: animatic.mjs screenshot <url> -o frame.png");
+    await prepare();
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+      await page.goto(storyboardArg, { waitUntil: "load" });
+      await page.screenshot({ path: flags.o });
+      console.log(`screenshot -> ${flags.o}`);
+    } finally {
+      await browser.close();
+    }
+  },
   render: async () => {
     const sb = readStoryboard();
     await prepare();

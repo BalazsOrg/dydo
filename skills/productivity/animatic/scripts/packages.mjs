@@ -1,0 +1,85 @@
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+// Each npm step owns a new project. A completed step supersedes only the
+// packages it supplied. Existing homes without these directories still work.
+export function packageProjects(home) {
+  const roots = new Map();
+  let next = 1;
+  if (fs.existsSync(home)) {
+    for (const entry of fs.readdirSync(home, { withFileTypes: true })) {
+      const match = /^\.animatic-packages-([1-9]\d*)$/.exec(entry.name);
+      if (!match) continue;
+      const number = Number(match[1]);
+      next = Math.max(next, number + 1);
+      const dir = path.join(home, entry.name);
+      const marker = path.join(dir, ".complete");
+      if (!entry.isDirectory() || !fs.lstatSync(marker, { throwIfNoEntry: false })?.isFile()) continue;
+      for (const name of fs.readFileSync(marker, "utf8").split("\n")) {
+        if ((roots.get(name)?.number ?? 0) < number) roots.set(name, { number, dir });
+      }
+    }
+  }
+  return { roots, destination: path.join(home, ".animatic-packages-" + next) };
+}
+
+export function isFile(file, mode = fs.constants.R_OK, minBytes = 1) {
+  try {
+    fs.accessSync(file, mode);
+    const stat = fs.statSync(file);
+    return stat.isFile() && stat.size >= minBytes;
+  } catch {
+    return false;
+  }
+}
+
+// Node may resolve a missing dependency from a parent installation. Validate
+// the real path against the project being checked, including during setup.
+function contained(root, file) {
+  const resolved = fs.realpathSync.native(file);
+  if (!resolved.startsWith(root + path.sep)) throw Error(`package outside ${root}`);
+  return resolved;
+}
+
+export function local(name, home) {
+  const entry = createRequire(path.join(home, "package.json")).resolve(name);
+  return contained(path.join(home, "node_modules", name), entry);
+}
+
+function checkPlaywright(entry, modules) {
+  const load = createRequire(entry);
+  contained(modules, load.resolve("playwright-core/package.json"));
+  const cli = contained(path.join(modules, "playwright"), path.join(modules, "playwright", "cli.js"));
+  const { chromium } = load(entry);
+  return isFile(cli) && typeof chromium.launch === "function" && !!chromium.executablePath();
+}
+
+function checkKokoro(entry, modules, voice) {
+  const load = createRequire(entry);
+  const transformers = contained(modules, load.resolve("@huggingface/transformers"));
+  if (!load(transformers).env || typeof load(entry).KokoroTTS?.from_pretrained !== "function") return "kokoro-js";
+  const file = path.resolve(path.dirname(entry), "../voices", voice + ".bin");
+  if (!isFile(file)) return `kokoro-js voice "${voice}" (check the name or restore the package)`;
+  contained(path.join(modules, "kokoro-js"), file);
+}
+
+// Verify the same entry points before activating a project and before use.
+// Checking packages never launches Chromium or loads model weights.
+export async function packageProblem(name, home, voice) {
+  try {
+    const entry = local(name, home);
+    const modules = path.join(home, "node_modules");
+    if (name === "playwright" && !checkPlaywright(entry, modules)) return name;
+    if (name === "kokoro-js") return checkKokoro(entry, modules, voice);
+    if (name === "shiki") {
+      const root = path.join(modules, name);
+      const file = contained(root, path.join(root, "dist/index.mjs"));
+      const shiki = await import(pathToFileURL(file));
+      if (typeof shiki.createHighlighter !== "function") return name;
+    }
+  } catch {
+    return name;
+  }
+}

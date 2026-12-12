@@ -117,7 +117,7 @@ class VendoredUpstreamInventoryTests(unittest.TestCase):
         self.assertEqual([(f'{_ANIMATIC}/frames.mjs', 'vendored-upstream')],
                          [(row['path'], row['reason']) for row in report['excluded']])
         self.assertEqual([(f'{_ANIMATIC}/{name}.mjs', 'javascript', 'target')
-                          for name in ('animatic', 'media', 'model-repair', 'speech', 'stitch', 'toolchain')],
+                          for name in ('animatic', 'media', 'model-repair', 'packages', 'speech', 'stitch', 'toolchain')],
                          sorted((row['path'], row['language'], row['role']) for row in report['sources']))
 
     def test_a_changed_or_unlisted_script_beside_the_committed_record_is_measured(self):

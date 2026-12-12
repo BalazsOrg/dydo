@@ -40,19 +40,26 @@ export const pcm = (file) => {
   return null;
 };
 
-// Kokoro produces 24 kHz samples. Use the bundled PCM at that rate so
-// this exercises resampling as well as encoding and writing the WAV container.
-export async function checkConversion() {
+// Use a short segment of the bundled PCM for both a Kokoro line and
+// a stereo recording. Each sample has an exact duration at both rates.
+export async function checkConversion(recording = false) {
   return withScratch(dir => {
-    const source = fs.readFileSync(new URL("../probe/track.wav", import.meta.url));
-    source.writeUInt32LE(24000, 24);
-    source.writeUInt32LE(48000, 28);
+    const rate = recording ? 44100 : 24000;
+    const channels = recording ? 2 : 1;
+    const bytes = 2 * channels;
+    const dataSize = rate * bytes / 20;
+    const source = fs.readFileSync(new URL("../probe/track.wav", import.meta.url)).subarray(0, 44 + dataSize);
+    source.writeUInt32LE(36 + dataSize, 4);
+    source.writeUInt16LE(channels, 22);
+    source.writeUInt32LE(rate, 24);
+    source.writeUInt32LE(rate * bytes, 28);
+    source.writeUInt16LE(bytes, 32);
+    source.writeUInt32LE(dataSize, 40);
     const raw = path.join(dir, "source.wav");
     const wav = path.join(dir, "converted.wav");
     fs.writeFileSync(raw, source);
     const result = spawnSync("ffmpeg", wavArgs(raw, wav));
-    // At twice the sample rate the same duration needs twice the PCM bytes.
-    return result.status === 0 && fs.existsSync(wav) && pcm(wav)?.length === 2 * source.readUInt32LE(40);
+    return result.status === 0 && fs.existsSync(wav) && pcm(wav)?.length === 2 * SR / 20;
   });
 }
 

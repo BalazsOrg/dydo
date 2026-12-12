@@ -7,9 +7,10 @@ nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
 dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
-logic in `toolchain.mjs`, model replacement and recovery in `model-repair.mjs`, the
+logic in `toolchain.mjs`, local package discovery and verification in `packages.mjs`,
+model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
-ffmpeg commands and readiness check in `media.mjs`. All six enter Node measurement.
+ffmpeg commands and readiness check in `media.mjs`. All seven enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
 Only `scripts/frames.mjs` still matches its
 upstream blob. The kit contains local edits.
@@ -17,12 +18,15 @@ upstream blob. The kit contains local edits.
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium
 with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 using
-the stitcher's file output. It tests conversion to 48 kHz mono PCM WAV for speech
-that needs conversion and checks the selected SAPI voice when applicable.
-Sheets, speech sources and verification lists use private temporary directories.
+the stitcher's file output. It tests conversion of recordings and fresh speech to
+48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
+Sheet HTML, speech sources, converted takes, stitch inputs and verification
+lists use private temporary directories. The MP4 replaces the output on successful
+encoding. Screenshots use the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing
-packages and dependencies in a fresh project under the resolved home. Existing
-installs remain available for other stages. Setup binds each acquisition
+packages and dependencies in a fresh project under the resolved home. It verifies
+the packages there before enabling the project. Existing installs remain available
+for other stages. Setup binds each acquisition
 to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA downloads,
 keeps npm downloads and logs under the local home and serializes model replacement
 through verification and rollback.

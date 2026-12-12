@@ -2,7 +2,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { FPS, SR, pcm, withScratch, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
 import path from "node:path";
-import { die, flags, sha, ttsKey } from "./toolchain.mjs";
+import { die, flags, ttsKey } from "./toolchain.mjs";
 import { voiceFile, toWav, saveRate, wordCount } from "./speech.mjs";
 
 const wavHeader = (bytes) => {
@@ -31,9 +31,12 @@ async function samplesFor(m, build, key) {
   if (m.audio) {
     samples = pcm(m.audio);
     if (!samples) {
-      const conv = path.join(build, "voice", `in-${sha(m.audio + fs.statSync(m.audio).mtimeMs)}.wav`);
-      if (!fs.existsSync(conv)) await toWav(m.audio, conv);
-      samples = pcm(conv);
+      samples = await withScratch(async dir => {
+        const converted = path.join(dir, "recording.wav");
+        await toWav(m.audio, converted);
+        return pcm(converted);
+      });
+      if (!samples) die(`entry ${m.n}: invalid converted audio`);
     }
   }
   return samples;
@@ -68,20 +71,27 @@ const stitch = async ({ dir, build, moments }) => {
   }
   const t = frames / FPS;
   const audio = Buffer.concat(chunks);
-  const track = path.join(build, "track.wav");
-  fs.writeFileSync(track, Buffer.concat([wavHeader(audio.length), audio]));
-  const list = path.join(build, "frames.ffconcat");
-  const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
-  // Each still read at 30fps, so its timestamps land on whole frames (a PNG's
-  // default 1/25 time base would shift a Cut by a frame). The last frame
-  // again after the end, so the last moment runs its full length before
-  // -frames:v stops the video.
-  const entry = (frame, n) => `file ${q(frame)}\noption framerate ${FPS}\nduration ${(n / FPS).toFixed(6)}\n`;
-  fs.writeFileSync(list, `ffconcat version 1.0\n${timeline.map((s) => entry(s.frame, s.frames[1] - s.frames[0])).join("")}${entry(timeline.at(-1).frame, 1)}`);
-  // Straight from the PNGs: each still converted to yuv420p once, then
-  // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
-  const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
-  const r = spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, out), { encoding: "utf8" });
+  // Stage on the output filesystem so publication is a single rename. Leave
+  // the scratch scope before calling die(), which exits without unwinding.
+  const r = await withScratch(scratch => {
+    const track = path.join(scratch, "track.wav");
+    fs.writeFileSync(track, Buffer.concat([wavHeader(audio.length), audio]));
+    const list = path.join(scratch, "frames.ffconcat");
+    const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
+    // Each still read at 30fps, so its timestamps land on whole frames (a PNG's
+    // default 1/25 time base would shift a Cut by a frame). The last frame
+    // again after the end, so the last moment runs its full length before
+    // -frames:v stops the video.
+    const entry = (frame, n) => `file ${q(frame)}\noption framerate ${FPS}\nduration ${(n / FPS).toFixed(6)}\n`;
+    fs.writeFileSync(list, `ffconcat version 1.0\n${timeline.map((s) => entry(s.frame, s.frames[1] - s.frames[0])).join("")}${entry(timeline.at(-1).frame, 1)}`);
+    // Straight from the PNGs: each still converted to yuv420p once, then
+    // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
+    const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
+    const staged = path.join(scratch, "movie.mp4");
+    const encoded = spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, staged), { encoding: "utf8" });
+    if (encoded.status === 0) fs.renameSync(staged, out);
+    return encoded;
+  }, path.dirname(out));
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
   fs.writeFileSync(path.join(build, "timeline.json"), JSON.stringify(timeline, null, 2));
   // The real speaking rate of this run sharpens the next estimate.

@@ -19,7 +19,8 @@ nothing more:
 - An existing config, dydo's shipped default included, gives the recommended answers.
 - Both skills check local readiness before use. Each acquisition needs its own
   direct approval and step identifier. The CLI configures npm to skip ONNX Runtime CUDA
-  downloads during package setup. The screenshot recipe runs local Playwright.
+  downloads during package setup. The screenshot recipe uses the animatic CLI to find
+  the same local Playwright as rendering, including in numbered projects.
 - `VOICE.md` gives Kokoro's first install as about 470MB with its runtime and model, where upstream
   gives 90MB, the model alone.
 
