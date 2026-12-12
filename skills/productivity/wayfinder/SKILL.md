@@ -76,8 +76,9 @@ Open, unblocked, unassigned tickets form the **frontier**.
 
 **Holds.** At selection, immediately before claim or dispatch and on every resume, re-read the
 Linear ticket and, for reviews, the ticket judged. Skip work covered by any unreleased hold
-as defined in “One dispatcher”. Before pickup, check for unfinished recovery even in Todo.
-Leave it to the officer by “Recover a ticket” in `/coordinator`.
+as defined in “One dispatcher”. Before pickup, check for held returns by that section and
+unfinished recovery by “Recover a ticket” in `/coordinator`, even in Todo. Leave both to
+the immediate officer.
 
 Claim an eligible ticket by assignment before starting work.
 
@@ -173,46 +174,37 @@ When a need arrives and again before asking or forwarding it, check each item, e
 Apply “Holds” and recheck scope, owner and work before asking, acting or resuming, even after
 delays or restarts. Record only non-sensitive references.
 
-Copy this rule into every `/ticket-captain` brief and same-thread resume, including leaves,
-old briefs and replacements. Name both ticket keys for reviews.
+**Held returns come first.** Handle `handed back <KEY>: held` before the ordinary Wait and Ask
+branches, including an unanswered Question. Preserve the assignment and thread. Skip the held
+work without recutting, replacing, resetting or escalating it. Continue unaffected work.
 
-> Re-read your Linear ticket on every resume and before pickup, assignment, work, sends,
-> status changes or other updates.
-> Reviewers check both the Review and the ticket judged each time. Apply only holds covering
-> your work. An activation-only hold allows source review. Each applicable hold lasts until
-> its authorised owner records release there after its condition is met. While held, do no
-> work, change nothing and return `handed back <KEY>: held` to your officer.
+On each wake and before normal pickup, check the ticket, dispatch record and host returns
+for held assignments, even without a liveness finding. Match the return to the original launch
+even if the captain never claimed the ticket. A held return does not count as a stop.
+Once every applicable hold is validly released, the immediate officer reconciles the assignment
+by [Dispatch and delivery](resources/dispatch.md). Use an existing answer or result, follow
+active work or resume the same assignment by “Sender” below if still needed. Leave uncertain work pending.
+Stop here for that return, even if the release came before the reply.
 
-1. An authorised parent owns dispatch until explicit handoff. Native children cannot use
-   `delegate_task`. Report `parent_not_active` to the dispatcher. Failure alone warrants no prompt or retry.
-2. Check ticket and host for pending, active and completed work by Project, ticket and candidate.
-   Across Reviews use the judged ticket, plus round and role. Dispatch each required role once.
-3. Non-owners link to the owner's work or request, or notify the owner if neither exists, then stop.
-4. As owner, follow active work and reconcile results below. Look up pending launches by reference
-   even after lost replies. Record and reuse accepted jobs. If unsupported or uncertain, stay pending
-   and stop. Resubmit only on proof of non-acceptance and nothing in flight. An empty list proves neither.
-5. Before dispatch, resume or any restricted action, check for refusal and current authority
-   at the point of use. Never retry a refusal or switch owners to evade it. Reject expired,
-   out-of-scope or relayed consent. If the host cannot use approval, keep the hold and report
-   only a verified step the user alone can take. Never ask again for that decision.
-6. Proceed if authorised. Otherwise only the owner requests permission and waits. Reuse pending
-   requests or name the restriction and group known steps for one outcome in one scoped request.
-   Keep required consents separate. Use host approval or a direct reply accepted there.
-7. For missing work only, record owner, scope and unique pending reference on the ticket before
-   submission. Include it in the submission for host lookup where supported. Record the outcome
-   and any job ID against it.
+**Sender.** Follow [Dispatch and delivery](resources/dispatch.md) for permissions, launches,
+resumes, result delivery and each liveness handoff, including recovery after interruption.
+Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
+leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch
+reference, Project, ticket and scope. For a review name the judged ticket, candidate, round and role.
 
-**Returning a completed result**
-
-Before sending and on every resume, match the result's existing reference (commit or verdict comment)
-and destination on the ticket against the destination's receipt or history.
-
-- If delivered, fill in any missing receipt reference and stop.
-- After interruption, send only after verifying the result neither arrived nor remains in flight.
-- Before every send, including the first, check refusal and current authority for this result and
-  destination by steps 5 and 6. Launch approval alone cannot authorise delivery.
-- Mark the result and destination pending on the ticket before sending. Verify receipt afterwards and record its reference.
-- If uncertain, keep delivery pending and seek confirmation without resending. A missing receipt proves nothing.
+> Re-read your Linear ticket before pickup, on every wake (late reply, restart or level raise
+> included) and before assignment, work, sends or status and record changes.
+> Reviewers also re-read the ticket judged each time. Apply only holds covering your work.
+> An activation-only hold allows source review. Each applicable hold lasts until its authorised
+> owner records release there after its condition is met. While held, do no work, change
+> nothing and return `handed back <KEY>: held` to your officer.
+>
+> Before pickup and on every wake, verify your current ownership and scope against Linear and
+> the host. Check pending, active and completed work for this Project, ticket and candidate.
+> Across Reviews match Project, ticket judged, candidate, round and role. Identify your own
+> accepted assignment by its reference. Continue it only if still yours and needed. A different
+> required role is separate work. If superseded, already done, duplicated or uncertain, stop
+> and report to your officer without repeating work or delivery.
 
 ## Discovery before Question
 
