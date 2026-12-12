@@ -10,6 +10,64 @@ public sealed partial class SurveyBoardTests
     private const string OtherSignature = "[T3 · reviewer · model](t3-thread://local/other)";
     private const string FailHeading = "## FAIL · Ticket review";
     private const string PinnedPass = "## PASS · Ticket review\n" + Pass;
+    private const string WrongVerdict = "- The board displays the wrong verdict.";
+
+    [Theory]
+    [InlineData("## Blockers\n" + Pass + "\n" + WrongVerdict, "unknown")]
+    [InlineData("## Blockers\n" + Pass + "\n- None.", "PASS")]
+    [InlineData("## Blockers\n" + Pass + "\n" + WrittenBlocker, "unknown")]
+    [InlineData("## Shoulds\n" + Pass + "\n" + WrittenBlocker, "PASS")]
+    [InlineData("## Nits\n" + Pass + "\n- " + WrittenBlocker, "PASS")]
+    [InlineData("## Findings\n" + Pass + "\n" + WrittenBlocker, "unknown")]
+    [InlineData(Pass + "\n## Blockers\n" + WrongVerdict, "unknown")]
+    [InlineData("## Blockers\n" + WrongVerdict + "\n\n" + Pass, "unknown")]
+    [InlineData("## Blockers\n- None.\n\n## Shoulds\n" + Pass + "\n" + WrongVerdict, "PASS")]
+    [InlineData("## Blockers\n" + Pass + "\n## Nits\n" + WrongVerdict, "PASS")]
+    [Trait("Job", "trap: DYD-2610 a PASS proof line reset the section deciding which findings count")]
+    public void PassProofPreservesTheCurrentSection(string body, string expected)
+    {
+        ServeReview(Comment($"## PASS · Ticket review\n{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## Review\nScope: Ticket review\n" + Pass, "PASS")]
+    [InlineData("## Review\nScope: Ticket review\n" + Pass + "\n" + WrittenBlocker, "unknown")]
+    [InlineData(Pass + "\nTicket review\n## Blockers\n" + WrongVerdict, "unknown")]
+    [InlineData(Pass + "\nTicket review\n## Nits\n" + WrittenBlocker, "PASS")]
+    [Trait("Job", "trap: DYD-2610 a PASS line used as the declaration starts its own verdict body")]
+    public void PassProofCanOpenTheVerdict(string body, string expected)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData(OtherSignature + "\n---\n\n" + Signature, "PASS")]
+    [InlineData("[T3 · earlier review](t3-thread://local/earlier)\n---\n" + Signature, "PASS")]
+    [InlineData("t3-thread://local/earlier\n---\n\n" + Signature, "PASS")]
+    [InlineData("<t3-thread://local/earlier>\n===\n\n" + Signature, "PASS")]
+    [InlineData("## Blockers\n\n" + OtherSignature + "\n---\n\n" + WrongVerdict + "\n\n" + Signature, "PASS")]
+    [InlineData("## Blockers\n" + OtherSignature + "\n===\n" + WrongVerdict + "\n\n" + Signature, "PASS")]
+    [InlineData("## " + OtherSignature + "\n" + Signature, "PASS")]
+    [InlineData("See " + OtherSignature + ".\n" + Signature, "PASS")]
+    [InlineData("- " + OtherSignature + "\n\n" + Signature, "PASS")]
+    [InlineData("- Related review\n  " + OtherSignature + "\n\n" + Signature, "PASS")]
+    [InlineData("1. Earlier round\n" + Signature, "PASS")]
+    [InlineData("1. Earlier round\n   " + Signature, "unknown")]
+    [InlineData("- " + Signature, "unknown")]
+    [InlineData(OtherSignature + "\n\n" + Signature, "unknown")]
+    [InlineData(Signature + "\n---", "unknown")]
+    [Trait("Job", "trap: DYD-2610 heading and list links are references, only a standalone holder line signs a verdict")]
+    public void ThreadLinksRespectTheirMarkdownRole(string ending, string expected)
+    {
+        var work = Issue("1", Started);
+        var comments = Comment(AngleSignature, "2026-02-02T00:00:00Z") + "," + Comment($"{PinnedPass}\n\n{ending}");
+        _linear.Serve(_ => IssuesPage(Node(Details(work)) + "," +
+            Node(Details(Review("2"), comments: comments), Connection(Outgoing("a", "related", work)))));
+
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
 
     [Theory]
     [InlineData(FailHeading + "\nBlocker: Missing input.\n" + OtherSignature + "\n" + FailHeading)]

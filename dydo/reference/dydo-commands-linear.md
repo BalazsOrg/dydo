@@ -130,7 +130,11 @@ using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
 PASS - rubric/type: code; candidate <head SHA>; base <base SHA>
 ```
 
-This line can declare PASS itself or follow a PASS declaration as its evidence.
+This line can declare PASS itself. In that case it starts the verdict body. When it
+follows a PASS declaration, it supplies only the candidate and base. It leaves the
+current section open, so a list under `Blockers` still counts and entries under
+`Shoulds` or `Nits` remain outside the blocker findings.
+
 Any further declaration, repeated scope or extra standalone signature gives `unknown`,
 even if the verdicts agree. A second comment declaring a verdict also makes the result
 unknown, even when that record lacks evidence. The board reads ordinary prose
@@ -157,6 +161,9 @@ visible letter. The board skips findings starting with `none`, `nothing`, `NA`, 
 on the wording.
 
 The final line must identify the holder thread recorded on that Review at verdict time.
+The signature occupies an ordinary line. A link in a heading (including one underlined
+with `---` or `===`), a list item or its indented continuation cannot sign the verdict.
+An unindented signature directly after a list is accepted even without a blank line.
 The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
 in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
 occupy the whole line, with a plain label starting with `T3 · ` and no title. Both

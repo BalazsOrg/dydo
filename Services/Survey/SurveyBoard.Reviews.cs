@@ -101,12 +101,12 @@ internal static partial class SurveyBoard
         }
 
         var text = lines.Select(line => line?.ToString().Trim() ?? "").ToArray();
-        var signatures = text.Select((line, i) => SignatureUrl(source, raw[i].Trim(), line, links[i])).ToArray();
+        var signatures = text.Select((line, i) => SignatureUrl(source, raw[i], line, links[i], kinds[i])).ToArray();
         var signature = signatures.Count(url => url is not null) == 1 ? signatures[^1] : null;
         var prose = text.Select((line, i) => new RecordLine(line, kinds[i]))
             .Where((_, i) => signatures[i] is null)
             .Where(line => line.IsHeading || line.Text.Any(c => c != InlineGap && !char.IsWhiteSpace(c))).ToArray();
-        return new ReviewRecord(prose, signature, HasBlocker(prose));
+        return new ReviewRecord(prose, signature);
     }
 
     private static LineKind KindOf(LeafBlock block, int line)
@@ -127,8 +127,12 @@ internal static partial class SurveyBoard
         }
     }
 
-    private static string? SignatureUrl(string source, string raw, string visible, LinkInline? link)
+    private static string? SignatureUrl(string source, string raw, string visible, LinkInline? link, LineKind kind)
     {
+        var unindentedAfterList = kind == LineKind.Continuation && raw.Length > 0 && !char.IsWhiteSpace(raw[0]);
+        if (kind != LineKind.Paragraph && !unindentedAfterList)
+            return null;
+        raw = raw.Trim();
         if (link is null)
         {
             var plain = PlainHolder().Match(raw);
@@ -176,7 +180,8 @@ internal static partial class SurveyBoard
         var heading = VerdictHeading().Match(first.Text);
         if (!heading.Success)
             return null;
-        if (record.Lines.Skip(start + 1).Any(line => !line.IsItem && !line.IsPin && VerdictHeading().IsMatch(line.Text)))
+        var body = record.Lines.Skip(start + 1).Where(line => !line.IsPin).ToArray();
+        if (body.Any(line => !line.IsItem && VerdictHeading().IsMatch(line.Text)))
             return "unknown";
         var lines = record.Lines.Where(line => !line.IsItem).ToArray();
         var fields = first.Text[heading.Length..].Split('·', '—', '–', '-', ';', ',');
@@ -184,10 +189,11 @@ internal static partial class SurveyBoard
         if (scopes.Length != 1 || !scopes[0].Equals(scope, StringComparison.OrdinalIgnoreCase))
             return "unknown";
         var passes = lines.Count(line => line.IsPin);
+        var hasBlocker = HasBlocker(body);
         return heading.Groups[1].Value switch
         {
-            "FAIL" when record.HasBlocker && passes == 0 => "FAIL",
-            "PASS" when !record.HasBlocker && passes == 1 => "PASS",
+            "FAIL" when hasBlocker && passes == 0 => "FAIL",
+            "PASS" when !hasBlocker && passes == 1 => "PASS",
             _ => "unknown",
         };
     }
@@ -211,7 +217,7 @@ internal static partial class SurveyBoard
                 continue;
             if (!line.IsItem && BlockersHeading().IsMatch(line.Text))
                 section = RecordSection.Blockers;
-            else if (!line.IsItem && (VerdictHeading().IsMatch(line.Text) || FindingsHeading().IsMatch(line.Text)))
+            else if (!line.IsItem && FindingsHeading().IsMatch(line.Text))
                 section = RecordSection.Explicit;
             else if (section != RecordSection.Other && HasFinding(line.Text, section == RecordSection.Blockers && line.IsItem))
                 return true;
@@ -265,7 +271,7 @@ internal static partial class SurveyBoard
         public bool IsPin => Kind == LineKind.Paragraph && PassLine().IsMatch(Text);
     }
 
-    private sealed record ReviewRecord(RecordLine[] Lines, string? Signature, bool HasBlocker);
+    private sealed record ReviewRecord(RecordLine[] Lines, string? Signature);
 
     private enum RecordSection { Explicit, Blockers, Other }
 }
