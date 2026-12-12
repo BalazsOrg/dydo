@@ -8,9 +8,9 @@ Skip held work until all applicable releases. Then reconcile from current record
 
 ## Key first
 
-For direct and researched answers the level-0 asker's current officer returns the
-key as soon as it exists by “Receipts” below. Send just the key during verification
-or evidence recovery. A key alone cannot release work or authorise use of an answer.
+The level-0 asker's current officer returns the Question key as soon as it exists
+by “Receipts” below. Also [recover child keys](child-keys.md) for each research handoff.
+During verification send keys only. A key alone cannot release work or authorise use of an answer.
 
 ## Before using an answer
 

@@ -1,5 +1,7 @@
 # Ask
 
+On every wake and before using any answer, including one already on the Question, follow “One dispatcher” in `/wayfinder`. Stop for answers with unverified FAIL evidence.
+
 1. Look for the answer first, where it may already be written: the spec, the truth documents your brief names and the decision records. Search the way that fits the question. When you find the answer, take it and go on.
 2. Otherwise the call is a Question. Write it in one sentence, with the options you see and what waits on the answer.
 3. At level 1 or more: open the Question as a sub-ticket of your ticket, and dispatch a fresh captain onto it by [Brief](brief.md).
