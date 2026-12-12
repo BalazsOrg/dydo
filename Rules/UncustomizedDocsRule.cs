@@ -10,9 +10,8 @@ public class UncustomizedDocsRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
-        var normalized = PathUtils.NormalizePath(doc.RelativePath);
-
-        if (normalized.EndsWith("understand/about.md", StringComparison.OrdinalIgnoreCase))
+        var path = "/" + doc.RelativePath;
+        if (path.EndsWith("/understand/about.md", PathContainment.Comparison))
         {
             if (doc.Content.Contains("[Describe the project in 2-3 sentences]"))
             {
@@ -20,7 +19,7 @@ public class UncustomizedDocsRule : RuleBase
             }
         }
 
-        if (normalized.EndsWith("understand/architecture.md", StringComparison.OrdinalIgnoreCase))
+        if (path.EndsWith("/understand/architecture.md", PathContainment.Comparison))
         {
             if (doc.Content.Contains("**Fill this in.**"))
             {

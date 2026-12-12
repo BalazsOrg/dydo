@@ -12,13 +12,9 @@ public class LinkResolver : ILinkResolver
         if (link.Target.Length == 0)
             return ValidateAnchor(link.Anchor, sourceDoc);
 
-        var resolvedPath = PathUtils.ResolvePath(
-            Path.Combine(basePath, sourceDoc.RelativePath),
-            link.Target
-        );
-
+        var target = ResolveToRelativeKey(sourceDoc, link, basePath);
         var targetDoc = allDocs.FirstOrDefault(d =>
-            PathUtils.NormalizePath(d.FilePath).Equals(resolvedPath, StringComparison.OrdinalIgnoreCase));
+            d.RelativePath.Equals(target, PathContainment.Comparison));
 
         if (targetDoc == null) return false;
 
@@ -40,15 +36,19 @@ public class LinkResolver : ILinkResolver
             link.Target
         );
         var relative = Path.GetRelativePath(basePath, resolvedPath);
-        return PathUtils.NormalizeForKey(relative);
+        return PathUtils.DocumentPath(relative);
     }
 
     public string? FindFileByName(string fileName, List<DocFile> allDocs)
     {
+        var withExtension = fileName + ".md";
         var matches = allDocs.Where(d =>
             d.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
-            d.FileName.Equals(fileName + ".md", StringComparison.OrdinalIgnoreCase)
+            d.FileName.Equals(withExtension, StringComparison.OrdinalIgnoreCase)
         ).ToList();
+        if (matches.Count > 1)
+            matches = matches.Where(d => d.FileName.Equals(fileName, PathContainment.Comparison) ||
+                d.FileName.Equals(withExtension, PathContainment.Comparison)).ToList();
 
         return matches.Count == 1 ? matches[0].RelativePath : null;
     }

@@ -107,26 +107,16 @@ public static class GraphCommand
 
     private static string? ResolveTargetFile(string file, List<Models.DocFile> docs)
     {
-        var normalizedInput = PathUtils.NormalizeForKey(file);
+        var input = PathUtils.DocumentPath(file);
+        if (input.StartsWith("./", StringComparison.Ordinal))
+            input = input[2..];
+        if (!input.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            input += ".md";
 
-        if (!normalizedInput.EndsWith(".md"))
-            normalizedInput += ".md";
-
-        foreach (var doc in docs)
-        {
-            var normalizedDoc = PathUtils.NormalizeForKey(doc.RelativePath);
-
-            if (normalizedDoc == normalizedInput)
-                return doc.RelativePath;
-
-            if (normalizedDoc.EndsWith(normalizedInput))
-                return doc.RelativePath;
-
-            if (Path.GetFileName(normalizedDoc) == Path.GetFileName(normalizedInput))
-                return doc.RelativePath;
-        }
-
-        return null;
+        var comparison = PathContainment.Comparison;
+        return docs.FirstOrDefault(doc => doc.RelativePath.Equals(input, comparison))?.RelativePath
+            ?? docs.FirstOrDefault(doc => doc.FilePath.Equals(input, comparison)
+                || doc.FilePath.EndsWith("/" + input, comparison))?.RelativePath;
     }
 
     private static Command CreateStatsCommand()

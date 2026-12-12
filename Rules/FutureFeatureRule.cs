@@ -71,8 +71,8 @@ public sealed class FutureFeatureRule : RuleBase
     private static bool IsFutureFeature(DocFile doc)
     {
         const string folder = "project/future-features/";
-        var path = PathUtils.NormalizeForKey(PathUtils.CollapseRelativeSegments(doc.RelativePath));
-        if (!path.StartsWith(folder, StringComparison.Ordinal) || doc.FileName.StartsWith("_", StringComparison.Ordinal))
+        var path = doc.RelativePath;
+        if (!path.StartsWith(folder, PathContainment.Comparison) || doc.FileName.StartsWith("_", StringComparison.Ordinal))
             return false;
 
         return !path[folder.Length..].Contains('/');

@@ -6,9 +6,10 @@ using DynaDocs.Utils;
 public class DocGraph : IDocGraph
 {
     private readonly ILinkResolver _linkResolver;
-    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new();
-    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new();
-    private readonly HashSet<string> _allDocs = [];
+    private static readonly StringComparer Paths = StringComparer.FromComparison(PathContainment.Comparison);
+    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new(Paths);
+    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new(Paths);
+    private readonly HashSet<string> _allDocs = new(Paths);
 
     public DocGraph(ILinkResolver linkResolver)
     {
@@ -23,20 +24,18 @@ public class DocGraph : IDocGraph
 
         foreach (var doc in docs)
         {
-            var normalizedPath = PathUtils.NormalizeForKey(doc.RelativePath);
-            _allDocs.Add(normalizedPath);
-            _outgoing[normalizedPath] = [];
+            _allDocs.Add(doc.RelativePath);
+            _outgoing[doc.RelativePath] = [];
         }
 
         foreach (var doc in docs)
         {
-            var sourcePath = PathUtils.NormalizeForKey(doc.RelativePath);
+            var sourcePath = doc.RelativePath;
 
             foreach (var link in doc.Links)
             {
-                var targetPath = _linkResolver.ResolveToRelativeKey(doc, link, basePath);
-                if (targetPath == null) continue;
-                if (!_allDocs.Contains(targetPath)) continue;
+                var target = _linkResolver.ResolveToRelativeKey(doc, link, basePath);
+                if (target == null || !_allDocs.TryGetValue(target, out var targetPath)) continue;
 
                 _outgoing[sourcePath].Add((targetPath, link.LineNumber));
 
@@ -48,21 +47,19 @@ public class DocGraph : IDocGraph
 
     public List<(string Doc, int LineNumber)> GetIncoming(string docPath)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        return _incoming.GetValueOrDefault(normalized, []);
+        return _incoming.GetValueOrDefault(docPath, []);
     }
 
     public List<(string Doc, int Degree)> GetWithinDegree(string docPath, int maxDegree)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        if (!_allDocs.Contains(normalized))
+        if (!_allDocs.Contains(docPath))
             return [];
 
         var result = new List<(string, int)>();
-        var visited = new HashSet<string> { normalized };
+        var visited = new HashSet<string>(Paths) { docPath };
         var queue = new Queue<(string Doc, int Degree)>();
 
-        queue.Enqueue((normalized, 0));
+        queue.Enqueue((docPath, 0));
 
         while (queue.Count > 0)
         {
@@ -87,8 +84,7 @@ public class DocGraph : IDocGraph
 
     public bool HasDoc(string docPath)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        return _allDocs.Contains(normalized);
+        return _allDocs.Contains(docPath);
     }
 
     public List<(string Doc, int IncomingCount)> GetStats()
