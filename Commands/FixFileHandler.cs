@@ -13,9 +13,6 @@ internal static class FixFileHandler
 
         foreach (var doc in docs.ToList())
         {
-            if (IsExcludedPath(doc.RelativePath))
-                continue;
-
             if (PathUtils.IsKebabCase(doc.FileName))
                 continue;
 
@@ -87,23 +84,10 @@ internal static class FixFileHandler
 
         foreach (var doc in docs)
         {
-            if (IsExcludedPath(doc.RelativePath))
-                continue;
-
             if (!doc.HasFrontmatter)
                 manualFixNeeded.Add($"{doc.RelativePath} - Add frontmatter");
         }
 
         return manualFixNeeded;
-    }
-
-    private static bool IsExcludedPath(string relativePath)
-    {
-        var normalized = PathUtils.NormalizePath(relativePath);
-
-        if (normalized.StartsWith("agents/", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return false;
     }
 }
