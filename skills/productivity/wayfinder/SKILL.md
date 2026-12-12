@@ -98,10 +98,9 @@ broken this).
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
   it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
   review, and its merge.
-- **Research**: Reading documentation, third-party APIs, or local resources like knowledge
-  bases to surface a fact a decision waits on. Resolved by a fresh ticket captain, dispatched with
-  `/ticket-captain`, which answers it by its Research resource. Use when authoritative evidence,
-  inside or outside the repository, can settle the fact.
+- **Research**: When authoritative sources can settle a fact, the map holder sends a fresh
+  `/ticket-captain` by “One dispatcher” to answer it by its Research resource.
+  At level 0 pass the need to your officer by Ask instead.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
@@ -123,11 +122,9 @@ broken this).
 
 Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
 `/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
-Prototype also has a captain. A Grilling goes to a fresh ticket captain,
-and a Question to a fresh ticket captain at its stage (H15, H16, H22). A Research ticket goes to a fresh
-ticket captain that the map holder dispatches; a map holder at level 0 passes the need to its
-officer by Ask instead. Enablement is resolved when the work is done; the answer records what was done and any resulting
-facts (credentials location, new URLs, row counts) later tickets depend on.
+Prototype also has a captain. By “One dispatcher”, give each Grilling a fresh captain and each
+Question a fresh captain at its stage (H15, H16, H22). Enablement ends when the work is done.
+Its answer records the work and facts later tickets need (credentials location, new URLs, row counts).
 
 ## Fog of war
 
@@ -171,8 +168,14 @@ When a need arrives and again before asking or forwarding it, check each item, e
 
 ## One dispatcher
 
-For dispatches and restricted actions, recheck scope, ownership and work before asking, before acting
-and on every resume, including late replies and restarts. Apply “Holds” to each ticket. Record only non-sensitive references.
+For dispatches and restricted actions, apply “Holds” to each ticket. Recheck scope, ownership and work
+before asking, acting or resuming, including late replies and restarts. Record only non-sensitive references.
+
+Copy this into every `/ticket-captain` brief, including leaves.
+
+> Before pickup, assignment or status change and on every resume, re-read your Linear ticket.
+> Each hold lasts until its authorised owner records release there after its condition is met.
+> While held, do no work, change nothing and return `handed back <KEY>: held` to your officer.
 
 1. Confirm one owner. An authorised parent keeps the dispatch unless it explicitly hands it off.
    A native child cannot use `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher.
