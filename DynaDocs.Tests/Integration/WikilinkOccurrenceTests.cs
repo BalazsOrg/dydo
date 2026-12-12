@@ -123,6 +123,76 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         Assert.Contains("<a href=\"./two.md#details\">`run` [i[j]]</a>", html);
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2656 unfinished aliases absorbed links created by the previous fix")]
+    [InlineData("[[one|unfinished [[two]] then ]]", "[[one|unfinished [two](./two.md) then ]]")]
+    [InlineData("[[one|`[[target]]`[[two]]]]", "[[one|`[[target]]`[two](./two.md)]]")]
+    [InlineData(@"[[one|unfinished \\[[two]] then ]]", @"[[one|unfinished \\[two](./two.md) then ]]")]
+    public void Fix_ConvertedNeighborStillEndsAnUnfinishedAlias(string before, string expected)
+    {
+        var html = VerifyRewrite(before, expected, "./two.md");
+        Assert.Contains("<a href=\"./two.md\">two</a>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2656 an existing Markdown link vanished into an unfinished wikilink")]
+    [InlineData("[[one|unfinished [read](./two.md \"[[target]]\") then ]]")]
+    [InlineData("[[one|unfinished [read](./two.md) then ]]")]
+    [InlineData("[[one|`]]` [read](./two.md) then ]]")]
+    [InlineData("[[one [read](./two.md) then ]]")]
+    public void Fix_ExistingLinkCannotBecomePartOfAnUnfinishedToken(string text)
+    {
+        var html = VerifyRewrite(text, text, 0, "./two.md");
+        Assert.Contains("<a href=\"./two.md\"", html);
+        Assert.Contains(">read</a>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2656 a later bracket expression extended the clickable alias")]
+    [InlineData(" and [array[i]] then ")]
+    [InlineData("[array[i]]")]
+    [InlineData(" `[[one]]` [array[i]] and [list[j]] ")]
+    [InlineData(@" and [array[i]] \[[one]] ")]
+    public void Fix_NeighboringBracketsStayOutsideTheLink(string between)
+    {
+        var html = VerifyRewrite("[[target|open []]" + between + "[[two]]",
+            @"[open \[](./target.md)" + between + "[two](./two.md)", "./target.md", "./two.md");
+        Assert.Contains("<a href=\"./target.md\">open [</a>", html);
+        Assert.Contains("<a href=\"./two.md\">two</a>", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2656 multiple unmatched brackets must not claim a later expression")]
+    public void Fix_PreservesTheFirstClosingPairWhenNoLaterDelimiterExists()
+    {
+        var html = VerifyRewrite("[[target|left [ and left []] and [array[i]] then [[two]]",
+            @"[left \[ and left \[](./target.md) and [array[i]] then [two](./two.md)",
+            "./target.md", "./two.md");
+        Assert.Contains("<a href=\"./target.md\">left [ and left [</a> and [array[i]]", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2656 Markdown links only separate the neighboring tokens, not the whole line")]
+    public void Fix_KeepsLiveLinksOnBothSidesOfAnExistingLink()
+    {
+        const string middle = "[[one|unfinished [read](./two.md \"[[target]]\") then ]]";
+        var html = VerifyRewrite("[[target]]" + middle + "[[two#details|`run`]]",
+            "[target](./target.md)" + middle + @"[\`run\`](./two.md#details)",
+            2, "./target.md", "./two.md", "./two.md#details");
+        Assert.Contains("<a href=\"./two.md\" title=\"[[target]]\">read</a>", html);
+        Assert.Contains("<a href=\"./two.md#details\">`run`</a>", html);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2656 closing an alias too early cuts balanced groups and literal code short")]
+    public void Fix_BalancedGroupsCanContinuePastClosingPairs()
+    {
+        var html = VerifyRewrite("[[target|[array[i]] and `]]` [list[j]] after]][[two]]",
+            @"[\[array\[i\]\] and \`\]\]\` \[list\[j\]\] after](./target.md)[two](./two.md)",
+            "./target.md", "./two.md");
+        Assert.Contains("<a href=\"./target.md\">[array[i]] and `]]` [list[j]] after</a>", html);
+    }
+
     private string VerifyRewrite(string before, string expected, params string[] destinations)
         => VerifyRewrite(before, expected, destinations.Length, destinations);
 
@@ -134,11 +204,18 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         var initial = DydoCli.RunCombined("check", source);
         var fix = DydoCli.RunCombined("fix", source);
         var actual = File.ReadAllText(source);
+        var firstBytes = File.ReadAllBytes(source);
+        var check = DydoCli.RunCombined("check", source);
+        var stats = DydoCli.RunCombined("graph", "stats");
+        var again = DydoCli.RunCombined("fix", source);
+        var finalStats = DydoCli.RunCombined("graph", "stats");
         output.WriteLine(initial.Output + fix.Output);
         output.WriteLine("Rewritten Markdown: " + actual[Header.Length..].TrimEnd().Replace("\r\n", "\\r\\n"));
+        output.WriteLine(check.Output + stats.Output + again.Output + finalStats.Output);
+        output.WriteLine("Second pass: " + File.ReadAllText(source)[Header.Length..].TrimEnd().Replace("\r\n", "\\r\\n"));
         Assert.True(fix.Code == 0, fix.Output);
         Assert.Equal(Header + expected + "\r\n", actual);
-        Assert.Equal(Encoding.UTF8.GetBytes(actual), File.ReadAllBytes(source));
+        Assert.Equal(Encoding.UTF8.GetBytes(actual), firstBytes);
         Assert.Equal(conversions, initial.Output.Split("Wikilink found:").Length - 1);
         Assert.True(initial.Code == (conversions == 0 ? 0 : 1), initial.Output);
         Assert.Contains($"Fixed {conversions} issues automatically.", fix.Output);
@@ -148,11 +225,11 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
         var rendered = Markdown.Parse(actual[Header.Length..]).Descendants<LinkInline>().Select(l => l.Url).ToArray();
         Assert.Equal(destinations, rendered);
 
-        var check = DydoCli.RunCombined("check", source);
         Assert.True(check.Code == 0, check.Output);
-        var stats = DydoCli.RunCombined("graph", "stats");
         Assert.True(stats.Code == 0, stats.Output);
         Assert.Contains($", {destinations.Length} internal links", stats.Output);
+        Assert.True(finalStats.Code == 0, finalStats.Output);
+        Assert.Equal(stats.Output, finalStats.Output);
         foreach (var destination in destinations.GroupBy(url => url.Split('#')[0][2..]))
         {
             var graph = DydoCli.RunCombined("graph", $"guides/{destination.Key}", "--incoming");
@@ -160,7 +237,6 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
             Assert.Equal(destination.Count(), graph.Output.Split("guides/source.md:").Length - 1);
         }
 
-        var again = DydoCli.RunCombined("fix", source);
         Assert.True(again.Code == 0, again.Output);
         Assert.Contains("Fixed 0 issues automatically.", again.Output);
         Assert.DoesNotContain("Converted", again.Output);

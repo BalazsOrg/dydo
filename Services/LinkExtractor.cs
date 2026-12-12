@@ -69,15 +69,19 @@ internal static partial class LinkExtractor
         links.Add(new LinkInfo(raw, display, path, anchor, linkType, lineNumber));
     }
 
-    // Hide delimiters inside code and existing Markdown links, including titles.
-    // Read the actual alias from the original line so embedded code stays literal.
+    // Code can be literal alias text. A Markdown link, including its title, is
+    // a separate token. Mark it as a line break that no wikilink can cross.
     private static char[]? WikilinkSyntax(string body, MarkdownDocument source)
     {
         if (!body.Contains("[[", StringComparison.Ordinal)) return null;
         var syntax = body.ToCharArray();
         foreach (var node in source.Descendants())
-            if (node is CodeInline or LinkInline or LinkReferenceDefinition)
+        {
+            if (node is CodeInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
+            else if (node is LinkInline or LinkReferenceDefinition)
+                syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
+        }
         return syntax;
     }
 
@@ -116,20 +120,21 @@ internal static partial class LinkExtractor
         int fallback = -1;
         for (int i = start; i < syntax.Length; i++)
         {
-            // An unfinished alias cannot take the next wikilink as its label.
-            if (syntax[i..].StartsWith("[[")) break;
+            if (syntax[i] == '\n' || syntax[i..].StartsWith("[[")) break;
             if (syntax[i] == '[') depth++;
             if (syntax[i] != ']') continue;
 
-            if (syntax[i..].StartsWith("]]"))
-            {
-                // Allow one literal trailing ] as before. Balanced groups may
-                // close earlier in the alias, as in "list[i[j]] after".
-                if (depth == 0) return i > start && syntax[i..].StartsWith("]]]") ? i + 1 : i;
-                // If some opening brackets were literal, reserve the final pair.
-                fallback = i;
-            }
-            if (depth > 0) depth--;
+            var run = syntax[i..].Length - syntax[i..].TrimStart(']').Length;
+            // If the groups cannot consume the whole run, reserve the delimiter.
+            // A nonempty label may also include one literal trailing bracket.
+            if (run >= 2 && run > depth)
+                return i + Math.Min(run - 2, depth + (i > start ? 1 : 0));
+
+            // A balanced group like list[i[j]] can continue. Keep the first
+            // possible end if there is no separate delimiter before the next link.
+            if (run >= 2 && fallback < 0) fallback = i + run - 2;
+            depth = Math.Max(0, depth - run);
+            i += run - 1;
         }
         return fallback;
     }
@@ -141,7 +146,7 @@ internal static partial class LinkExtractor
         return (target[..anchorIndex], target[(anchorIndex + 1)..]);
     }
 
-    [GeneratedRegex(@"\[\[[^\[\]|]+(?=\||\]\])")]
+    [GeneratedRegex(@"\[\[[^\[\]|\n]+(?=\||\]\])")]
     private static partial Regex WikilinkStartRegex();
 
     [GeneratedRegex(@"^\s{0,3}#\s")]
