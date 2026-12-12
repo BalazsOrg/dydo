@@ -245,10 +245,10 @@ internal static partial class SurveyBoard
 
     private static bool HasFinding(string line, bool listItem)
     {
-        var match = Blocker().Match(line);
+        var match = BlockerPrefix().Match(line);
         if (!match.Success && !listItem)
             return false;
-        var text = (match.Success ? match.Groups[1].Value : line).Replace(InlineGap, ' ').Trim().TrimEnd('.');
+        var text = line[match.Length..].Replace(InlineGap, ' ').Trim().TrimEnd('.');
         return text.Any(char.IsLetter) && !Absence().IsMatch(text);
     }
 
@@ -270,8 +270,8 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"^(?:none|nothing|n/?a|not applicable|tbd|todo|(?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Absence();
 
-    [GeneratedRegex(@"^[Bb]locker(?:[\s:·–—-]+(.*))?$")]
-    private static partial Regex Blocker();
+    [GeneratedRegex(@"^[Bb]locker(?:[\s:·–—-]+|\z)")]
+    private static partial Regex BlockerPrefix();
 
     [GeneratedRegex(@"^PASS [-–—] rubric/type: (?:code|docs|merge); candidate [a-fA-F0-9]{40}; base [a-fA-F0-9]{40}$")]
     private static partial Regex PassLine();

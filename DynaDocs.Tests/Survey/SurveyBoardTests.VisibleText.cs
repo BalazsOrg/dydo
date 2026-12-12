@@ -5,6 +5,58 @@ using static DynaDocs.Tests.Map.LinearJson;
 public sealed partial class SurveyBoardTests
 {
     private const string EntitySignature = "[T3 &middot; reviewer · model](t3-thread://local/reviewer)";
+    private const string WrappedFinding = "Blocker: The board&#10;omits the latest round.";
+
+    [Theory]
+    [InlineData(FailHeading, WrappedFinding, "FAIL")]
+    [InlineData(PinnedPass, WrappedFinding, "unknown")]
+    [InlineData(FailHeading, "## Findings\n" + WrappedFinding, "FAIL")]
+    [InlineData(PinnedPass, "## Findings\n" + WrappedFinding, "unknown")]
+    [InlineData(FailHeading, "Blocker: A&#xA;B", "FAIL")]
+    [InlineData(FailHeading, "Blocker: A&NewLine;B", "FAIL")]
+    [InlineData(FailHeading, "Blocker: A&#13;B", "FAIL")]
+    [InlineData(FailHeading, "Blocker: A&#9;B", "FAIL")]
+    [InlineData(FailHeading, "Blocker: A&#32;B", "FAIL")]
+    [InlineData(FailHeading, "## Findings\n1. **Blocker:** Missing&#10;input.", "FAIL")]
+    [InlineData(PinnedPass, "## Findings\n- [Blocker: Missing&#10;input.](https://example.invalid)", "unknown")]
+    [InlineData(FailHeading, "Blocker: [Missing&#10;input.](https://example.invalid)", "FAIL")]
+    [InlineData(FailHeading, "## " + WrappedFinding, "FAIL")]
+    [InlineData(FailHeading, WrappedFinding + "\n---", "FAIL")]
+    [InlineData(FailHeading, "## Blockers\n- Blocker: No&#10;blocking issues.", "unknown")]
+    [InlineData(PinnedPass, "## Blockers\n- Blocker: None&#10;reported.", "PASS")]
+    [InlineData(FailHeading, "Blocker: ...&#10;Missing input.", "FAIL")]
+    [InlineData(FailHeading, "Blocker: ...\nMissing input.", "unknown")]
+    [InlineData(FailHeading, "Blocker: ...&#10;?!", "unknown")]
+    [InlineData(FailHeading, "Blocker: ...&#10;" + Screenshot, "unknown")]
+    [InlineData(FailHeading, "## Findings\n- Example\n  " + WrappedFinding, "unknown")]
+    [InlineData(PinnedPass, "> " + WrappedFinding + "\n\n`" + WrappedFinding + "`", "PASS")]
+    [InlineData(PinnedPass, "Notes&#10;Blocker: Missing input.", "PASS")]
+    [InlineData(PinnedPass, "Notes\nBlocker: Missing input.", "unknown")]
+    [InlineData(PinnedPass, "Notes&#10;FAIL · Ticket review", "PASS")]
+    [InlineData(PinnedPass, "Notes&#10;" + OtherSignature, "PASS")]
+    [InlineData("## PASS · Ticket review", "Notes&#10;" + Pass, "unknown")]
+    [InlineData(FailHeading, "Block&#10;er: Missing input.", "unknown")]
+    [Trait("Job", "trap: DYD-2621 encoded whitespace inside a finding hid a blocker or left a contradictory PASS")]
+    public void EncodedWhitespaceStaysInsideTheFinding(string declaration, string body, string expected)
+    {
+        ServeReview(Comment($"{declaration}\n\n{body}\n\n{Signature}"));
+        var board = Board();
+        Assert.True(board.Contains($"review: {expected} DYD-2", StringComparison.Ordinal),
+            $"Expected {expected} for DYD-2 in {board}");
+    }
+
+    [Theory]
+    [InlineData("&#10;", " ", "unknown")]
+    [InlineData(" ", "&#10;", "unknown")]
+    [InlineData("&#32;", "&#32;", "PASS")]
+    [Trait("Job", "trap: DYD-2621 handling whitespace in findings must preserve exact proof and signature separators")]
+    public void EncodedWhitespaceCannotRelaxTheProofOrSignature(string proofSpace, string labelSpace, string expected)
+    {
+        var proof = Pass.Replace(" candidate ", $" candidate{proofSpace}", StringComparison.Ordinal);
+        var signature = Signature.Replace("T3 ", "T3" + labelSpace, StringComparison.Ordinal);
+        ServeReview(Comment($"## PASS · Ticket review\n{proof}\n\n{signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
 
     [Theory]
     [InlineData("## PASS\nTicket\n&#120;review\n---\n\n" + Pass, "unknown")]

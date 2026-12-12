@@ -166,6 +166,10 @@ A written blocker is required for FAIL and contradicts PASS. Either verdict beco
   the section, even when empty or containing only code or an image. A heading inside a
   quote or code block leaves the section open.
 
+In ordinary prose and list items, a character reference for whitespace stays on its
+source line. For example, `Blocker: Missing&#10;input.` supplies one finding, while
+`Notes&#10;Blocker: Missing input.` does not start a labelled finding.
+
 Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
 also accept the singular. Shoulds and Nits supply no blockers. A finding must include a
 visible letter. The board skips findings starting with `none`, `nothing`, `NA`, `N/A`,
