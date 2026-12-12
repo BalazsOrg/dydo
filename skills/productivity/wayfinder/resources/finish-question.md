@@ -32,8 +32,6 @@ Match the result comment and destination. Skip self-delivery.
    confirmed reason and sets it Canceled. Leave a wrapper open for outstanding needs.
    For a member never started separately, have its authorised holder reconcile the
    recorded outcome. Bundling alone gives nobody authority to close another's work.
-7. Trace [waiting work](waiting-work.md) through the research and every linked stage.
-   Deliver the recorded resolution to each current waiting owner. Reconcile receipts
-   and clear satisfied dependencies by that same evidence, even after prior delivery.
-8. Check Linear again. Resume only work with no open blockers or applicable holds.
-   A receipt proves delivery alone. After interruption complete just the missing steps.
+7. Preserve any FAIL and its blockers in the answer. Follow [Waiting work](waiting-work.md)
+   through the research and every linked stage for delivery, blocker handling and
+   readiness, even after prior delivery. Closing a Question alone releases no work.

@@ -8,14 +8,14 @@ Council chairs go to “As council chair”.
 
 As officer, on receipt, restart, wake and release trace each need from its research
 through linked Questions and wrappers, even after closure or reparenting. For a settled
-answer, user decision or confirmed withdrawal, [finish the Question](finish-question.md)
-and stop for that result. For other council returns follow [Council returns](council-return.md).
+answer (including a FAIL), user decision or confirmed withdrawal, [finish the Question](finish-question.md).
+Stop there for that result. For other council returns follow [Council returns](council-return.md).
 
 ## Research
 
 1. Reuse answers and active work. For a new need the authorised officer opens a
    `research` Question (AFK) and sends a fresh `/ticket-captain` with its Research resource.
-2. As researcher, also on resume, record a settled answer with sources and reasons. Set it Done.
+2. As researcher, record a settled answer with reasons, sources and any FAIL with its blockers. Set it Done.
    On confirmed withdrawal record why and set it Canceled. Return either result
    to your officer by [Delivery](delivery.md) for “Before Wait or Ask” and stop.
 3. Otherwise keep it open. Record the need, stage, sources, options, recommendation

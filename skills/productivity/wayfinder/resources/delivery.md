@@ -8,7 +8,7 @@ scope, ownership and current authority. Keep only non-sensitive references.
 
 1. Before sending and on every resume, match the item, sending role and destination to
    the durable sending record and destination receipts or history.
-   - Match a commit, verdict or Question resolution comment to its destination on the ticket.
+   - Match a commit, verdict, blocker or resolution comment to its destination on the ticket.
    - For a finding, use the same finding identity across handoffs. Keep each destination's
      delivery separate in an authorised ticket or host record both officers and their
      successors can find.

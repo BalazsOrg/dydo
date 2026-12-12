@@ -30,6 +30,7 @@ After release check the whole path again against prior reports.
 - Record his answer on the `his-call` Question even in a bundle. If a council prepared it,
   check the council ticket for holds before updating each prediction by “After the user
   answers” in `skills/productivity/council/resources/prepare.md` from the repository root.
+- Record each completed Enablement on its member ticket with evidence of the work.
 - Report the outcome by member and need. Leave deferred members and their wrapper open.
 - Changes during the session reach you as dispatcher updates; never ask him to repeat them.
 - Explain each item in plain words before any identifier. Give the consequences of each credible choice and recommend one with a reason.

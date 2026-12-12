@@ -73,14 +73,13 @@ Captain owns each one end to end. Wayfinding Tickets clear the fog around that r
 
 Each ticket has a name, Linear key and URL. Its body gives one session's outcome
 and a level by “Your level” in `/ticket-captain`.
-Use Linear's native dependencies. A ticket is **unblocked** when all its blockers are closed.
-Open, unblocked, unassigned tickets form the **frontier**.
+Use Linear's native dependencies. The **frontier** is open, unassigned work ready to start.
 
 **Holds.** At selection, immediately before claim or dispatch and on every resume, re-read the
-Linear ticket and, for reviews, the ticket judged. Skip work covered by any unreleased hold
-as defined in “One dispatcher”. Before pickup, check for held returns by that section and
-unfinished recovery by “Recover a ticket” in `/coordinator`, even in Todo. Leave both to
-the immediate officer.
+Linear ticket and, for reviews, the ticket judged. Skip work under any applicable hold by “One dispatcher”.
+Check readiness by [Waiting work](resources/waiting-work.md), even for `pickable` tickets.
+Before pickup check for held returns and unfinished recovery, even in Todo. Leave both to the immediate officer by
+“One dispatcher” and “Recover a ticket” in `/coordinator`.
 
 Claim an eligible ticket by assignment before starting work.
 
@@ -112,15 +111,13 @@ Only a live exchange resolves HITL work. Never answer for the user.
 - **Question**: one call. Label its stage `research` or `council` (AFK), or `his-call` (HITL).
   Follow [Question stages](resources/questions.md) when opening, researching or receiving
   a Question, including a level-0 handoff.
-- **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
-  as the standard defines it: nothing to decide, prototype, or research, but the work is blocked
-  until it is done. Signing up for a service so its API can be judged, provisioning access, moving
-  data so its shape can be seen. This is the one Wayfinding type that _does_ rather than decides.
+- **Enablement** (HITL or AFK): supply the access, environment, credentials or material
+  other work needs. The work waits until the need is met.
 
 Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
 `/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
-Prototype also has a captain. Enablement ends when the work is done.
-Its answer records the work and facts later tickets need (credentials location, new URLs, row counts).
+Prototype also has a captain. Record completed Enablement work on its ticket with the facts
+later tickets need, such as credentials location, new URLs and row counts.
 
 Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
 
@@ -186,12 +183,13 @@ On each wake and before normal pickup, check the ticket, dispatch record and hos
 for held assignments, even without a liveness finding. Match the return to the original launch
 even if the captain never claimed the ticket. A held return does not count as a stop.
 Once every applicable hold is validly released, the immediate officer reconciles the assignment
-by [Dispatch](resources/dispatch.md). Route Question results below. Use other results, follow
+by [Dispatch](resources/dispatch.md). Use existing results by the rules below, follow
 active work or resume the same assignment by “Sender” below if still needed. Leave uncertain work pending.
 Stop here for that return, even if the release came before the reply.
 
-On receipt, release, restart and every wake, reconcile [Question stages](resources/questions.md)
-before ordinary Wait or Ask. Include closed tickets and unfinished returns even without a message.
+Before Wait or Ask on receipt, release, restart and every wake, reconcile
+[Questions](resources/questions.md) and [Enablements](resources/waiting-work.md).
+Check each member by its type, even in a closed wrapper or without a new message.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
@@ -219,7 +217,9 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > accepted assignment by its reference. Continue it only if still yours and needed. A different
 > required role is separate work. If superseded, already done, duplicated or uncertain, stop
 > and report to your officer without repeating work or delivery.
-> If you oversee parts, reconcile wakes, findings and Question results by “One dispatcher”
+> Check the Waiting work resource of `/wayfinder` before pickup, on each wake and
+> before continuing after Wait or Ask, including for an answer carrying a FAIL.
+> If you oversee parts, reconcile wakes, findings and results by “One dispatcher”
 > in `/wayfinder` on receipt, startup and every wake before Wait, Ask or resuming parts.
 
 ## Discovery before Question
@@ -301,8 +301,8 @@ Charting starts from a Linear Project and a loose destination.
 
 1. Start with the **map** of the Project or parent delivery ticket.
 2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
-   With no ticket named, take the first pickable `Todo` frontier ticket in scope. Skip held tickets and
-   continue down the queue, even if a hold appears after selection. Stop if none qualify.
+   With none named, take the first eligible, pickable `Todo` frontier ticket in scope.
+   Skip ineligible tickets even after selection. Stop if none qualify.
    At level 0, pass dispatch needs to your officer by Ask. Otherwise route envoy jobs by
    “HITL queue”. After either handoff, stop for a named job or continue in scope.
    For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.

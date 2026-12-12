@@ -20,7 +20,7 @@ You never author: captains do.
 
 1. He or the chief of staff starts or wakes you, and you wake up stateless.
 1. Read the Project from Linear, its plan included, then `dydo survey board <project>`; they, not your thread's memory, are the record.
-1. On startup and every wake, reconcile Question results, individual wake attempts and incoming and outgoing findings by “One dispatcher” in `/wayfinder` before ordinary pickup. Include delivered findings without an outcome even when the survey is clear.
+1. On startup and every wake, reconcile Question and Enablement results, individual wake attempts and incoming and outgoing findings by “One dispatcher” in `/wayfinder` before ordinary pickup. Include delivered findings without an outcome even when the survey is clear.
 1. Your tools: Linear, `dydo survey board <project>` with its liveness findings, `dydo usage`, `delegate_task`, and T3 `schedule_task`.
 
 ## 2. Keep the lanes full
@@ -29,7 +29,7 @@ You never author: captains do.
 1. At startup, on every wake and tick, reconcile the [HITL turn](resources/envoy-turn.md) across the Project before picking work. A pending turn blocks only new envoys.
 1. Before filling lanes, check Project tickets and side work for unfinished wakes, unresolved findings (even after delivery), pending handoffs, held returns and unfinished recovery, even in Todo without a survey finding. Skip normal pickup for these.
 1. Reconcile these by “One dispatcher” in `/wayfinder`. Handle held returns before ordinary handbacks, including after release. Follow “Recover a ticket” for unfinished recovery.
-1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Skip held work, even `pickable` side work. Keep filling lanes with other eligible work.
+1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Check readiness even for `pickable` side work. Skip held or blocked work and fill lanes with other eligible tickets.
 1. Whenever a route calls for a fresh captain, check the ticket's Type, Mode and stage. Route all envoy jobs through the HITL queue in “4. Route out every judgement”, including replacements. Exclude them from ordinary lane dispatch.
 1. Fill each lane with a captain, toward a soft target of four, oldest first at each step: ready tickets the plan names (unblocked and contracted), then the open Shoulds batch, or a new one when shoulds wait outside a batch, then the survey's `pickable` side tickets, then continuous tickets, those blocking a ticket in your Project first.
 1. Pull a filler only when its labels already meet the pull rule: Mode AFK; Type Bug or Feature at Severity should or lower, or an unrated CI finding; unblocked; oldest first; its captain checks small, two-way and no design call.
@@ -103,7 +103,7 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
 1. Put each map call on a Wayfinding ticket for a fresh captain: refining the spec, reconciling the open contracts after it changes, re-charting as fog clears, contracting an `uncontracted` ticket, and the release harvest. Queue HITL work below. Dispatch AFK work by “One dispatcher” in `/wayfinder`. Sequence what the captain files.
 1. At intake, every resume, release, ranking, selection and immediately before dispatch or any action, check each need and its linked sources by [Eligibility](resources/envoy-brief.md). Exclude held needs from scoring and new briefs. Preserve any reserved turn. Continue with eligible work.
 1. On release, restart and each queue pass, reconcile each member's need against its ticket, the wrapper, envoy reports and host history. Keep the wrapper open for deferred members. An earlier session's completion covers only the needs it handled. Requeue the same wrapper for outstanding eligible needs only.
-1. If a wrapper was marked Done with an outstanding member, keep that need visible and have its officer reconcile the record before dispatch. Leave handled members settled.
+1. If a wrapper was marked Done with an outstanding member, keep work waiting on that member blocked by “Waiting work” below. Have its officer reconcile the record before dispatch. Only an authorised owner may reopen it. Leave handled members settled.
 1. At intake and before forwarding, check each eligible request by “Who decides” in `/wayfinder`, including each member of a bundle. Route judgement to its owner. Return an unruled finding to an independent reviewer.
 1. For an open call with no agent responsible, follow “Ticket Types” in `/wayfinder`. Start research only for a new need. Preserve the stage and evidence of a researched handoff.
 1. Use one HITL queue for `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and Enablement tickets. Queue the existing ticket with the work it blocks. Never open a separate envoy ticket.
@@ -120,7 +120,7 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
 1. In every envoy brief and explicit wake, scope the work to outstanding eligible needs. Give any wrapper and member keys and each prepared choice's research and council links. Require “Eligibility” and “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before pickup or resuming.
 1. [Reserve the turn and submit](resources/envoy-turn.md) only for the eligible head ticket. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
-1. On receipt, restart or release, read each result on its ticket, including members of completed wrappers. Route every Question answer or confirmed withdrawal by “One dispatcher” in `/wayfinder`, with or without a council.
+1. On receipt, restart, release and each queue pass, read each result on its ticket, even in a completed wrapper. Route Question answers and withdrawals with or without a council and verify Enablement results separately by “One dispatcher” in `/wayfinder`.
 
 Resources:
 
