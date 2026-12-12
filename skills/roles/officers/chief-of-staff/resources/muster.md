@@ -5,7 +5,8 @@ Hold this checklist with him present, after `overnight-mode`'s transition prefli
 - Ask each live coordinator for its muster report, with the request below. Check each need by “Who decides” in `/wayfinder` on receipt and before putting it to him.
 - Resolve operational blockers while he is present and verify each fix with evidence.
 - Exercise each permission the night's work needs through a safe, authorised operation where one exists, such as contacting the coordinator, each session's Linear writes and feature-branch merges, and record the real result; an unprotected branch proves no merge permission, and a dummy merge is never run.
-- Record any untested permission or unresolved item as a gap. Keep dependent work on hold. Where the owner has authority to defer it, have the owner document the hold and exclude that work from the night's plan.
+- Record any untested permission or unresolved item as a gap. Keep dependent work on hold and exclude it from the night's plan.
+- Have the owner record each hold within its authority on every affected Linear ticket. Name the owner and the release condition. Only an authorised owner may record release there once the condition is met.
 - Get his explicit disposition for every remaining gap that needs his authority. Keep all permission checks in force.
 - A stop line he wants goes in the Project plan, which its coordinator reads.
 - Get each included coordinator's confirmation that its agreed work is runnable without the held work.

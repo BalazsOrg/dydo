@@ -25,6 +25,7 @@ You never author: captains do.
 ## 2. Keep the lanes full
 
 1. Open `feature/<project-slug>` from main before the first ticket branch.
+1. On each tick, after a restart and before any dispatch or resume, check each candidate's Linear ticket for holds. Skip held work, even `pickable` side work, until the authorised owner records each hold's release there. Keep filling lanes with other eligible work.
 1. Fill each lane with a captain, toward a soft target of four, oldest first at each step: ready tickets the plan names (unblocked and contracted), then the open Shoulds batch, or a new one when shoulds wait outside a batch, then the survey's `pickable` side tickets, then continuous tickets, those blocking a ticket in your Project first.
 1. Pull a filler only when its labels already meet the pull rule: Mode AFK; Type Bug or Feature at Severity should or lower, or an unrated CI finding; unblocked; oldest first; its captain checks small, two-way and no design call.
 1. A continuous ticket you pull follows your chain from then on.

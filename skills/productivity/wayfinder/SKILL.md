@@ -180,8 +180,9 @@ and on every resume, including late replies and restarts. Record only non-sensit
    Match reviews by Project, ticket judged, candidate, round and reviewer role across Review tickets.
    Each distinct required role gets its own dispatch.
 3. If another agent owns the action, link to its work or request. If neither exists, notify the owner. Stop there.
-4. As owner, follow active work and reconcile completed results below. Check each pending launch
-   with the host by its reference. Record and reuse an accepted job. If uncertain, keep the launch pending and stop.
+4. As owner, follow active work and reconcile completed results below. Look up a pending launch by its
+   reference even if the reply never arrived. Record and reuse an accepted job. If the host lacks
+   that lookup or the outcome is uncertain, keep the launch pending and stop.
    Before resubmitting, verify the host never accepted it and nothing is in flight. An empty list proves neither.
 5. Before dispatch or any restricted action, check for refusal and verify current authority at the point of use.
    Keep refusals stopped. Never change owners to evade one. Reject expired, out-of-scope or relayed consent.
@@ -191,7 +192,8 @@ and on every resume, including late replies and restarts. Record only non-sensit
    Reuse a pending request or name the restriction and group known steps for one outcome in one scoped request.
    Preserve separate consents where required. Use host approval or a direct reply the host accepts there.
 7. For missing work only, record the owner, scope and a unique launch reference as pending on the
-   ticket before submission. Match the host's response to that reference and record the outcome.
+   ticket before submission. Where supported, include that reference in the submission so the host
+   can find the job by it. Record the outcome and any job ID against the reference.
 
 **Returning a completed result**
 
