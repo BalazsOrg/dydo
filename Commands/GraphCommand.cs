@@ -110,11 +110,15 @@ public static class GraphCommand
         if (docs.HasDocsPrefix(root, projectPath, prefix))
             return docs.Find(projectPath[prefix.Length..])?.RelativePath;
 
-        // A project-qualified path that left the docs folder must not get a second origin.
-        var name = input;
-        while (name.StartsWith("./", StringComparison.Ordinal))
-            name = name[2..];
-        if (docs.HasDocsPrefix(root, name, prefix)) return null;
+        // Check the origin before each parent traversal can erase the docs prefix.
+        for (var up = input.IndexOf("/../", StringComparison.Ordinal); up >= 0;
+             up = input.IndexOf("/../", up + 3, StringComparison.Ordinal))
+        {
+            if (up == 0) continue;
+            var before = Path.GetFullPath(input[..up], root);
+            var folder = PathUtils.DocumentPath(Path.GetRelativePath(root, before)) + "/";
+            if (docs.HasDocsPrefix(root, folder, prefix)) return null;
+        }
 
         var relative = PathUtils.DocumentPath(Path.GetRelativePath(docs.BasePath, Path.GetFullPath(input, docs.BasePath)));
         var match = docs.Find(relative);
@@ -179,10 +183,8 @@ public static class GraphCommand
             return null;
         }
 
-        var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath)
-            .Where(d => !PathUtils.NormalizePath(d.RelativePath)
-                .StartsWith("agents/", StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        // The scanner already applies the project's agent workspace exclusion.
+        var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath);
         var graph = new DocGraph(new LinkResolver());
         graph.Build(docs, basePath);
         return graph;

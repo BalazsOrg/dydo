@@ -13,50 +13,31 @@ internal static partial class LinkExtractor
     public static List<LinkInfo> Extract(string content)
     {
         var links = new List<LinkInfo>();
+        var body = FrontmatterExtractor.MarkdownBody(content);
         // Markdig replaces NUL. Keep the invalid path for the broken-link diagnostic.
-        var markdown = content.Replace("\0", "%00", StringComparison.Ordinal);
-        var destinations = Markdown.Parse(markdown, Pipeline).Descendants<LinkInline>().ToLookup(link => link.Line);
-        var lines = content.Split('\n');
-        var inCodeBlock = false;
-        var inFrontmatter = false;
+        var markdown = body.Replace("\0", "%00", StringComparison.Ordinal);
+        var document = Markdown.Parse(markdown, Pipeline);
+        var destinations = document.Descendants<LinkInline>().ToLookup(link => link.Line);
+        var codeLines = document.Descendants<CodeBlock>()
+            .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count))
+            .Select(line => line.Line).ToHashSet();
+        var lines = body.Split('\n');
 
         for (int i = 0; i < lines.Length; i++)
         {
             var line = lines[i];
             var lineNumber = i + 1;
 
-            if (ShouldSkipLine(line, i, ref inFrontmatter, ref inCodeBlock))
-                continue;
+            // The H1 is the title, where link-shaped text is quoted verbatim.
+            if (TitleLineRegex().IsMatch(line)) continue;
 
             foreach (var link in destinations[i])
                 AddMarkdownLink(links, markdown, link, lineNumber);
-            AddWikilinks(links, line, lineNumber);
+            if (!codeLines.Contains(i))
+                AddWikilinks(links, line, lineNumber);
         }
 
         return links;
-    }
-
-    private static bool ShouldSkipLine(string line, int index,
-        ref bool inFrontmatter, ref bool inCodeBlock)
-    {
-        // Frontmatter is YAML metadata, not markdown; a link-shaped title: value is not a link
-        if (line.TrimEnd('\r') == "---" && (index == 0 || inFrontmatter))
-        {
-            inFrontmatter = index == 0;
-            return true;
-        }
-
-        if (inFrontmatter)
-            return true;
-
-        if (line.TrimStart().StartsWith("```"))
-        {
-            inCodeBlock = !inCodeBlock;
-            return true;
-        }
-
-        // The H1 IS the doc title; link-shaped text in it is quoted verbatim, not navigable
-        return inCodeBlock || TitleLineRegex().IsMatch(line);
     }
 
     private static void AddMarkdownLink(List<LinkInfo> links, string markdown, LinkInline link, int lineNumber)
@@ -113,7 +94,7 @@ internal static partial class LinkExtractor
         return backtickCount % 2 == 1;
     }
 
-    [GeneratedRegex(@"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")]
+    [GeneratedRegex(@"\[\[([^\]|]+)(?:\|(.+?))?\]\](?!\])")]
     private static partial Regex WikilinkRegex();
 
     [GeneratedRegex(@"^\s{0,3}#\s")]

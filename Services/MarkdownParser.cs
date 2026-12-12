@@ -81,7 +81,8 @@ public partial class MarkdownParser : IMarkdownParser
         return summaryLines.Count > 0 ? string.Join(" ", summaryLines) : null;
     }
 
-    public List<string> ExtractAnchors(string content) => AnchorExtractor.Extract(content, _pipeline);
+    public List<string> ExtractAnchors(string content) =>
+        AnchorExtractor.Extract(FrontmatterExtractor.MarkdownBody(content), _pipeline);
 
     [GeneratedRegex(@"^#\s+(.+)$", RegexOptions.Multiline)]
     private static partial Regex TitleRegex();
