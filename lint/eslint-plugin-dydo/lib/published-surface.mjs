@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const exportStatements = new Set(['ExportNamedDeclaration', 'ExportDefaultDeclaration', 'TSExportAssignment']);
@@ -39,7 +39,7 @@ const concreteTargets = (target, found) => {
   return found;
 };
 
-const nearestManifest = (folder) => {
+const findManifest = (folder) => {
   for (let current = folder; ; current = dirname(current)) {
     const manifest = join(current, 'package.json');
     if (existsSync(manifest)) {
@@ -51,32 +51,36 @@ const nearestManifest = (folder) => {
   }
 };
 
-const manifests = new Map();
-
-const publishedTargets = (manifest) => {
+const readTargets = (manifest) => {
   try {
-    const { mtimeMs, size } = statSync(manifest);
-    const known = manifests.get(manifest);
-    if (known?.mtimeMs === mtimeMs && known.size === size) {
-      return known.targets;
-    }
     const { exports } = JSON.parse(readFileSync(manifest, 'utf8'));
-    const targets = concreteTargets(exports, []).map((target) => resolve(dirname(manifest), target));
-    manifests.set(manifest, { mtimeMs, size, targets });
-    return targets;
+    return concreteTargets(exports, []).map((target) => resolve(dirname(manifest), target));
   } catch {
-    manifests.delete(manifest);
     return [];
   }
 };
 
+export const fileSystemLifetimeMs = 5000;
+
+const remembered = (cache, key, read) => {
+  const now = Date.now();
+  const known = cache.get(key);
+  if (known && now - known.at < fileSystemLifetimeMs) {
+    return known.value;
+  }
+  const value = read(key);
+  cache.set(key, { value, at: now });
+  return value;
+};
+
+const manifestOfFolder = new Map();
+
+const targetsOfManifest = new Map();
+
 export const isPublishedFile = (filename) => {
   const file = resolve(filename);
-  const manifest = nearestManifest(dirname(file));
-  if (!manifest) {
-    return false;
-  }
-  return publishedTargets(manifest).includes(file);
+  const manifest = remembered(manifestOfFolder, dirname(file), findManifest);
+  return manifest !== null && remembered(targetsOfManifest, manifest, readTargets).includes(file);
 };
 
 const identifierName = (node) => (node?.type === 'Identifier' ? [node.name] : []);
