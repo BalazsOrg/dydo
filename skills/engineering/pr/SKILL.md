@@ -38,12 +38,17 @@ Use this template for writing the PR body:
 
 ## Independent review
 
-PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
+Pending independent review.
 
 </details>
 ```
 
-Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --body <that file>` as its own command before opening or readying the PR, and fix what it reports. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
+Name the ticket in the body. Save it to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo.
+
+- **Opening before review.** Use this sequence only when your officer has activated it. Check `dydo pr-ready --help` first. If the installed CLI lacks `--opening`, stop and tell your officer. Keep the pending line exactly as shown. Run `dydo pr-ready --opening --body <that file>` on its own and check that it reports pending review.
+- **Opening after review or readying the PR.** Use the body with the reviewer's PASS. Run `dydo pr-ready --body <that file>` on its own.
+
+Fix any findings and repeat the check until it passes. To open, run `gh pr create --body-file <that file>` alone, with no chain, pipe or redirection, so the guard can read the file. Your officer commissions independent review after you open a pending PR.
 
 ## Sections
 
@@ -69,7 +74,13 @@ Link them on the line under the sentence.
 
 ### For agents
 
-The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds only the one PASS line in the template's form, written with the verdict and naming its Review ticket; the shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
+Keep the template's headings and order inside `<details>`. Leave a blank line after `<summary>` and before `</details>` so the Markdown renders.
+
+Keep `## Independent review` last, with just one line. Only the reviewer replaces the pending line on PASS, when writing the verdict on the Review ticket. The shoulds and nits stay on that ticket. The reviewer's line has this form.
+
+```text
+PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
+```
 
 #### Summary
 

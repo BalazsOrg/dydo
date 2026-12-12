@@ -16,7 +16,8 @@ so uncommitted or unpushed work is not in it.
 ```bash
 dydo pr-ready                          # check the current directory's tree
 dydo pr-ready <path>                   # check another tree
-dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR body
+dydo pr-ready --opening --body dydo/agents/workspace/pr-body-<KEY>.md   # open before review
+dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md             # check a reviewed body
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
@@ -26,7 +27,26 @@ fetched. Warnings name the doc and paths and do not affect readiness.
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
-and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) and hold a
+and the guard can read it from inside the tree. Both body checks require a ticket key such as `DYD-123`.
+
+**Opening before review.** When this sequence is active, check the installed `dydo pr-ready --help`
+for `--opening`. Stop if it is unavailable. The flag requires `--body <file>` in the `/pr` template.
+Keep the door line, the details block with its summary tag and all four sections in order.
+The last section must end the body exactly as shown.
+
+```markdown
+## Independent review
+
+Pending independent review.
+
+</details>
+```
+
+Success prints `ready to open:` and reports pending independent review. This body cannot pass
+plain `--body` or merge. Only the independent reviewer replaces the pending line on PASS,
+including the Review ticket link as shown in `/pr`.
+
+**Opening after review or readying a PR.** Plain `--body` requires a
 `## Independent review` section with a parsable reviewer block, fenced or not:
 `PASS - rubric/type: code; candidate <SHA>; base <SHA>`. The rubric must be `code`, `docs` or
 `merge`; the candidate SHA must contain 7–40 hexadecimal digits and may be backticked. Fields start
@@ -38,7 +58,8 @@ invalidate the PASS. A parsed base uses the same SHA form. This uses the merge p
 resolve review SHAs, match the candidate to HEAD or check base ancestry. Merge still applies
 its own review, pin, ancestry and check policy.
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
-work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. When all hold, it prints one `ready:` line and exits `0`. The guard
+work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. Success exits `0`
+and prints one `ready:` line unless `--opening` was used. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms
 ([Guard System](../understand/guard-system.md)).
 
