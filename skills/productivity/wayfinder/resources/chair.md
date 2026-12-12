@@ -15,17 +15,22 @@ council ticket and dispatch no chair.
    Never start a second council. Match attempts in ticket and host history by owning
    ticket, need, case version, round and seat. Keep uncertain attempts pending.
 
-   Seat only missing judges by “The judges” in `/council`. Use two fresh, read-only,
-   ticketless judges from different model families under that skill's rules. Check actual
-   launch authority even at level 0. Ticketless seats use no subcaptain level.
-   Record attempts and results on your ticket. A host refusal stays stopped.
+   Seat only missing judges. Follow “The judges” in `/council` for composition
+   and flags, including `single-family`. Check authority before each launch,
+   even at level 0. Ticketless seats use no subcaptain level.
+   Record attempts and results on your ticket. Never use a fallback to bypass a host refusal.
    Handle a seated judge's response by `/council`.
 3. If you cannot seat the required judges, keep the council open. Record the missing
    seats, existing attempts and reason, then return `handed back <KEY>: cannot seat judges`.
    Stop there. Never retry a refused launch or infer permission from a handoff.
-4. Record “Your result” from `/council` on your ticket. A legacy chair returns its
-   record to its officer by [Delivery](delivery.md) for [Council returns](council-return.md)
-   and stops. Never queue an AFK key.
+4. Record “Your result” from `/council` on your ticket. Never queue an AFK key.
+
+   **Legacy AFK council only.** Recheck holds, ownership and authority before each action.
+   After interruption, transfer or release reconcile closure and delivery separately,
+   even if the ticket is Done. Only the authorised starter sets the legacy ticket
+   Done as soon as its own contract is met. Preparation alone leaves research and
+   the user's decision open. Return the key and result to the current officer by
+   [Delivery](delivery.md) for [Council returns](council-return.md) and stop here.
 5. Return rejected framing to the originator and wait. Outside research return
    the result by the route that called you. On a research Question finish a
    decision by [Research](questions.md) step 2. For a prepared user choice
