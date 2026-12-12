@@ -8,12 +8,14 @@
 - The stop line.
 - Where to record, in his words.
 - Return and closing summary.
-- The opening rule: a fresh 2–3-line picture, then the first question with its recommendation.
+- Open with a fresh 2–3-line picture and the first choice still his to make, if any.
 
 ## Session
 
 - Changes during the session reach you as dispatcher updates; never ask him to repeat them.
-- Name what each DR says whenever you cite one to him, never only its number.
+- Before opening and whenever a request changes, check each item by “Who decides” in `/wayfinder`. Return settled items and agents' work to the coordinator with the source or owner.
+- Explain each item in plain words before any identifier. Give the consequences of each credible choice and recommend one with a reason.
+- For permission, follow “One dispatcher” in `/wayfinder`. Point him to the owner's request. Never take an answer here as authority elsewhere.
 - After a shared understanding, and once you have reported back, tell him the thread can be closed.
 
 ## Skills
@@ -26,4 +28,4 @@
 | Question at stage `research` | `/ticket-captain`, with its Research resource |
 | Question at stage `council` | `/ticket-captain`, convening `/council` |
 | Question at stage `his-call` | `/co-thinker` |
-| Enablement | `/wizard`; when it is not a setup procedure he runs (credentials, cutover), just ask |
+| Enablement | `/wizard` for setup he runs. Otherwise show the verified step only he can take. |

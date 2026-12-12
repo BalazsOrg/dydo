@@ -114,8 +114,7 @@ broken this).
   - After the research, its captain answers it, or opens a child Question (L18):
     - a `council` child, an AFK Question whose captain convenes `/council` to decide the call or
       prepare it for the user (L23);
-    - a `his-call` child, which joins the coordinator's HITL queue, only when the call is worth the
-      user's time (H16, H18).
+    - a `his-call` child for the coordinator's HITL queue only if “Who decides” leaves the call to the user.
 - **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
   as the standard defines it: nothing to decide, prototype, or research, but the work is blocked
   until it is done. Signing up for a service so its API can be judged, provisioning access, moving
@@ -152,16 +151,52 @@ answer it now.
 **Not yet specified** excludes what is already resolved (Resolutions so far), what is already a live
 ticket, and what is out of scope.
 
-### Discovery before Question
+## Who decides
 
-Search the governing Decision Records, Project plan, specifications, documentation, standards, code,
-tests, and prior answers first. Use Research, Prototype, Grilling, or Enablement where they can clear
-the fog.
+When a need arrives and again before asking or forwarding it, check each item, even a prepared Question.
 
-- Decide an obvious, reversible call where it arises; it never becomes a ticket (H16).
-- Decide a call a Decision Record clearly settles, citing the record (L18).
-- Open a Question at stage `research` for any other call (L18, H23). A captain at level 0 opens
-  none: it sends the call to its officer by Ask, in the `ticket-captain` skill.
+1. Look up the answer in order. Check the user's latest recorded words, the truth documents in the brief,
+   the statechart, the spec and the decision records. Apply the first answer that settles the call and cite it.
+2. Route another agent's work to that agent. Settle routine, reversible choices within your authority.
+   An independent reviewer rules on findings, including nits. If a finding needs a ruling and has no
+   reviewer, ask the officer to arrange a review of that finding alone.
+3. If the call stays open and no agent owns it, finish this sentence privately before asking the user.
+   “Only the user can decide this because…”
+   Name the consequence only they can accept or the authority reserved to them.
+   If you cannot, keep the work with the agents. For permissions, follow “One dispatcher”.
+4. Say what each item means in plain words before its identifier. For a choice, explain what
+   changes, the credible alternatives and their costs, and which you recommend and why.
+
+## One dispatcher
+
+For a dispatch or a restricted action, recheck scope, ownership and work before asking, before acting
+and on every resume, including a delayed reply or a restart.
+
+1. Confirm one owner. An authorised parent keeps the dispatch unless it explicitly hands it off.
+   A native child cannot use `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher.
+   A failed dispatch proves neither a need for permission nor permission to retry.
+2. Check the ticket and host for active and completed work on the same Project, ticket and candidate.
+   Match reviews by round and reviewer role too. A different required role is a separate dispatch.
+   If another agent owns the action, link to its work or request and stop here.
+   As owner, follow active work. Return a completed result only if still due and record delivery on the ticket.
+   Continue only for missing work.
+3. Keep a refused action stopped, even if another thread reports consent. Never switch owners to get past a refusal.
+   If the host cannot use an existing approval, report only a verified step the user alone can take.
+   Leave the action blocked without asking them to decide again.
+4. Verify the owner's current authority where the action will run. Reject expired or out-of-scope grants.
+   If the action is covered, proceed without asking.
+5. Only the owner requests missing permission. Reuse a pending request. Otherwise name the restriction
+   and group known steps for one outcome in one scoped request, keeping separate consents where required.
+   Use host approval or a direct reply the host accepts at the point of use. Others link to the request.
+   Relayed consent grants nothing.
+
+## Discovery before Question
+
+Apply “Who decides” first. Check the plan, documentation, standards, code, tests and prior answers.
+Use Research, Prototype, Grilling, or Enablement where they can clear the fog.
+
+Open a Question at stage `research` for a remaining call (L18, H23). A captain at level 0 sends
+the call to its officer by Ask in `/ticket-captain`.
 
 Fog can surface through several hands:
 
@@ -228,7 +263,7 @@ Charting starts from a Linear Project and a loose destination.
    walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
    it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
    map to the Question key its officer sends back, staffed or already answered.
-5. **Dispatch the Research captains.** For each Research Ticket just created that is unassigned, in
+5. **Dispatch the Research captains.** Apply “One dispatcher”. For each Research Ticket just created that is unassigned, in
    `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
    `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.

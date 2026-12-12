@@ -31,7 +31,7 @@ You never author: captains do.
 1. Brief each captain from the ticket-captain dispatch template and name every skill its role requires with a slash: the template carries the default set, and you add the ticket's own skills.
 1. A Linear unit goes out by `delegate_task`; a native sub-agent never gets one, shares your checkout, and you commit its work.
 1. Use a native foreground sub-agent only for a result you wait on within your turn, and stay in your turn until it arrives; start no native background sub-agent.
-1. On a captain's `parent_not_active`, dispatch for it the agent it could not.
+1. Before dispatch and on every resume, apply “One dispatcher” in `/wayfinder`. On a captain's `parent_not_active`, dispatch for it only if you own the action, have authority and the work is still missing.
 1. A brief that sends out Codex agents names a cap: about 8 at once, toward 16 only while runs stay clean, fewer on `429 turn_rate_limit_exceeded`, which means retry in a few minutes, never a blocker.
 1. The model roster is his to write; his text goes here.
 1. Staff every seat by one fixed rule, never by judgement: from the roster's models in its tier whose vendor still has quota in `dydo usage`, skipping a vendor below 20% unless every vendor is, take the vendor that resets soonest, then more remaining quota, then roster order.
@@ -58,15 +58,18 @@ Resources:
 ## 4. Route out every judgement
 
 1. Send every map call to a fresh captain on a Wayfinding ticket: refining the spec, reconciling the open contracts after it changes, re-charting as fog clears, contracting an `uncontracted` ticket, and the release harvest; open the ticket, wake its captain, and sequence what it files.
-1. A need passed up to you becomes a Question ticket at stage `research`: open it, put a fresh captain on it, and wait; that captain answers the need, sends it to a council, or puts a `his-call` Question on your HITL queue.
-1. A need for him arrives on your HITL queue as its own HITL ticket, a `his-call` Question, a Grilling, Walkthrough or Wayfinding, or an Enablement for what only he can do, a token or an authorisation; each carries the blocking relations of the work that waits on it.
+1. At intake and before forwarding, check each request by “Who decides” in `/wayfinder`, including each member of a bundle. Route judgement to its owner. Return an unruled finding to an independent reviewer.
+1. For a call still open with no agent responsible, open a `research` Question and put a fresh captain on it. Wait while it answers, sends the call to a council or prepares a `his-call` Question.
+1. Queue each need for him on its own HITL ticket with the work it blocks. It can be a `his-call` Question, Grilling, Walkthrough, Wayfinding or Enablement.
+1. For a `his-call` Question, check that its captain explains the choice, consequences and recommendation in plain words before any identifiers.
+1. For permission, link to the action owner's request by “One dispatcher”. An envoy can show him where to act but cannot collect permission for another agent.
 1. Bundle every waiting need from one origin, the ticket whose captain passed them up: open a wrapper ticket, Type Question at stage `his-call` and Mode HITL, parent its member Questions and Enablements under it, and let it take their place in the queue; L13's proposals ride in a wrapper whose origin is the Project.
 1. Send next the need or bundle that unlocks the most autonomous agent work, weighed against his time: the tickets waiting on it through blocking relations, divided by the minutes its asker estimates for him, a bundle summing its estimates; a tie goes to the oldest, and a wrong pick is cheap.
 1. Ask the asker for a missing estimate; a need or bundle still missing one ranks after every estimated one, more waiting tickets first, then the oldest.
 1. Set Priority on every ticket waiting on him, a Question or a HITL ticket, and re-set it as blockers change: High when clearing it lets a top-level ticket or the Project's next step run AFK, Medium when it frees a lane, Low when nothing runs AFK after it; never set Urgent, since an emergency is a judgement call; AFK tickets carry none.
 1. Send the next envoy only once the last has reported and he has closed its thread.
 1. Dispatch each envoy onto the ticket at the head of the queue, opening no other: a fresh ticket captain from the ticket-captain brief, naming every job skill from [the envoy brief](resources/envoy-brief.md)'s table that its ticket or a wrapper's members need.
-1. Everything that needs him goes out through your own envoy, never through the chief of staff.
+1. Send each queued need through your own envoy. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
 1. When an envoy reports back, read its result from its ticket.
 
