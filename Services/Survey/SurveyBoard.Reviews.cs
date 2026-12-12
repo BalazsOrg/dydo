@@ -146,8 +146,8 @@ internal static partial class SurveyBoard
         }
 
         if (link.IsImage || !string.IsNullOrEmpty(link.Title) || link.Url is null ||
-            link.FirstChild is not LiteralInline label || label != link.LastChild ||
-            !visible.StartsWith("T3 · ", StringComparison.Ordinal) || visible != label.Content.ToString() ||
+            !visible.StartsWith("T3 · ", StringComparison.Ordinal) ||
+            RecordInlines(link).Any(node => node is not (LiteralInline or HtmlEntityInline)) ||
             !ThreadUrl().IsMatch(link.Url) || source.Substring(link.Span.Start, link.Span.Length) != raw)
             return null;
         return link.Url;
@@ -165,6 +165,7 @@ internal static partial class SurveyBoard
     private static string? InlineText(Inline node) => node switch
     {
         LiteralInline literal => literal.Content.ToString(),
+        HtmlEntityInline entity => entity.Transcoded.ToString(),
         AutolinkInline auto => $"<{auto.Url}>",
         CodeInline or HtmlInline or LinkInline { IsImage: true } => InlineGap.ToString(),
         _ => null,
@@ -215,7 +216,7 @@ internal static partial class SurveyBoard
 
     private static string? DeclaredScope(string line)
     {
-        var text = line.TrimStart('#').Replace("**", "", StringComparison.Ordinal).Trim();
+        var text = line.Trim();
         if (text.StartsWith("Scope:", StringComparison.OrdinalIgnoreCase))
             return text["Scope:".Length..].Trim();
         if (text.StartsWith("Independent ", StringComparison.OrdinalIgnoreCase))
@@ -251,13 +252,13 @@ internal static partial class SurveyBoard
         return text.Any(char.IsLetter) && !Absence().IsMatch(text);
     }
 
-    [GeneratedRegex(@"^(?:#{1,6}[ \t]+)?(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)(?:\*\*)?(?:$|[ \t]*[-–—·:,.])")]
+    [GeneratedRegex(@"^(?:Verdict:[ \t]*)?(PASS|FAIL)(?:$|[ \t]*[-–—·:,.])")]
     private static partial Regex VerdictHeading();
 
     [GeneratedRegex(@"^\s*(?:review\b\s*(?:(?:r|round\s+)\d+\s*)?(?:[:·–—-]|of\b|for\b)?\s*)?\b([A-Z][A-Z0-9]*-\d+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ReviewSubject();
 
-    [GeneratedRegex(@"^(?:#{1,6}\s+)?Blockers?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^Blockers?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BlockersHeading();
 
     [GeneratedRegex(@"^(?:(?:round|review)\s+)?findings?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -269,7 +270,7 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"^(?:none|nothing|n/?a|not applicable|tbd|todo|(?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Absence();
 
-    [GeneratedRegex(@"^(?:[-*#\d. \t]+)?[Bb]locker\b[\s:·–—-]*(.*)$")]
+    [GeneratedRegex(@"^[Bb]locker(?:[\s:·–—-]+(.*))?$")]
     private static partial Regex Blocker();
 
     [GeneratedRegex(@"^PASS [-–—] rubric/type: (?:code|docs|merge); candidate [a-fA-F0-9]{40}; base [a-fA-F0-9]{40}$")]

@@ -129,6 +129,12 @@ therefore name the scope. A heading that reads `Previous round Ticket review` ca
 Likewise, `Notes from earlier Blockers` ends the previous section without opening a
 `Blockers` section. Emphasis and link labels follow the same rule.
 
+The board matches the text Markdown displays. It decodes character references once,
+so `Block&#101;rs` reads as `Blockers` and `Block&#120;ers` reads as `Blockxers`.
+Heading markers, list markers and emphasis delimiters are part of Markdown structure.
+Visible punctuation stays in the text. For example, `**FAIL**` declares a verdict,
+while `\# FAIL` and `\*\*FAIL\*\*` do not.
+
 A PASS needs exactly one ordinary line outside headings and list items in this form,
 using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
 
@@ -151,7 +157,8 @@ surrounding fragments separate.
 A written blocker is required for FAIL and contradicts PASS. Either verdict becomes
 `unknown` when the evidence conflicts. The board recognizes two forms.
 
-- A line starting with `Blocker` followed by a finding counts in the verdict body or under
+- A line starting with `Blocker` or `blocker`, separated from the finding by whitespace,
+  a colon, a middle dot or a dash, counts in the verdict body or under
   `Findings`, `Review findings`, `Round findings` or `Blockers`. This includes labelled
   opening lines of top-level list items.
 - Only under `Blocker` or `Blockers` can an unlabelled finding count. The board checks
@@ -172,7 +179,9 @@ with `---` or `===`), a list item or its indented continuation cannot sign the v
 An unindented signature directly after a list is accepted even without a blank line.
 The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
 in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
-occupy the whole line, with a plain label starting with `T3 · ` and no title. Both
+occupy the whole line, with a plain label starting with `T3 · ` and no title. The label
+can include character references such as `&middot;`. Formatting inside it disqualifies
+the signature. The parsed destination must match the recorded thread. Both
 `[T3 · reviewer · model](t3-thread://local/reviewer)` and
 `[T3 · reviewer · model](<t3-thread://local/reviewer>)` identify the same destination.
 Missing or conflicting evidence gives `unknown`. The board cannot authenticate the
