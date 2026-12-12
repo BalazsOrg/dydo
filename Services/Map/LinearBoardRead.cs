@@ -7,12 +7,13 @@ internal sealed record LinearBoardRead(MapGraph Graph, IReadOnlyDictionary<strin
     internal sealed record DetailsForIssue(
         DateTimeOffset Created,
         IReadOnlyList<Attachment> Attachments,
-        IReadOnlyList<Comment> Comments)
+        IReadOnlyList<Comment> Comments,
+        IReadOnlyList<MapLabel> ExtraLabels)
     {
         public int AgeInDays(DateTimeOffset now) => Math.Max(0, (now - Created).Days);
     }
 
     internal sealed record Attachment(DateTimeOffset Created, string Title, string Url);
 
-    internal sealed record Comment(DateTimeOffset Created, string Body);
+    internal sealed record Comment(DateTimeOffset Created, string Body, bool IsReply);
 }

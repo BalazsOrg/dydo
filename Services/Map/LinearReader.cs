@@ -134,22 +134,22 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
                 project = Found(data, "project", $"Linear has no project {projectId}.");
                 return project.GetProperty("issues");
             },
-            nodes.Add, ct);
+            nodes.Add, ct, board is null ? null : []);
 
         var kept = nodes.Where(node => !IsArchived(node)).ToList();
         var sightings = new List<Sighting>();
         foreach (var node in kept)
         {
-            await CollectRelationsAsync(node, sightings, ct);
+            await CollectRelationsAsync(node, sightings, ct, board is not null);
             if (board is not null)
                 board[Text(node, "id")] = await ReadBoardIssueAsync(node, ct);
         }
 
-        return Normalize(project, kept, sightings);
+        return Normalize(project, kept, sightings, board is not null);
     }
 
     private static (MapGraph, Dictionary<string, double>, Dictionary<string, string>) Normalize(
-        JsonElement project, List<JsonElement> nodes, List<Sighting> sightings)
+        JsonElement project, List<JsonElement> nodes, List<Sighting> sightings, bool board)
     {
         var issues = nodes.Select(ToIssue).ToList();
         var priorities = new Dictionary<string, double>();
@@ -166,9 +166,7 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
 
         foreach (var (id, type, from, to, farEnd) in sightings)
         {
-            // An archived far end drops the relation with it; the same-Project relation is seen from
-            // both ends, so the relation id decides.
-            if (type is not ("blocks" or "related") || IsArchived(farEnd) || !seen.Add(id))
+            if (type is not ("blocks" or "related") || (!board && IsArchived(farEnd)) || !seen.Add(id))
                 continue;
 
             var far = ToIssue(farEnd);
@@ -182,7 +180,7 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
             issues, external, relations), priorities, parents);
     }
 
-    private async Task CollectRelationsAsync(JsonElement node, List<Sighting> sightings, CancellationToken ct)
+    private async Task CollectRelationsAsync(JsonElement node, List<Sighting> sightings, CancellationToken ct, bool board)
     {
         var issueId = Text(node, "id");
         var outgoing = node.GetProperty("relations");
@@ -190,8 +188,10 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         AddOutgoing(issueId, outgoing, sightings);
         AddIncoming(issueId, incoming, sightings);
 
-        var (moreOut, outCursor) = PageState(outgoing);
-        var (moreIn, inCursor) = PageState(incoming);
+        HashSet<string>? seenOut = board ? [] : null;
+        HashSet<string>? seenIn = board ? [] : null;
+        var (moreOut, outCursor) = PageState(outgoing, seenOut);
+        var (moreIn, inCursor) = PageState(incoming, seenIn);
         while (moreOut || moreIn)
         {
             var issue = Found(
@@ -204,14 +204,14 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
             {
                 outgoing = issue.GetProperty("relations");
                 AddOutgoing(issueId, outgoing, sightings);
-                (moreOut, outCursor) = PageState(outgoing);
+                (moreOut, outCursor) = PageState(outgoing, seenOut);
             }
 
             if (moreIn)
             {
                 incoming = issue.GetProperty("inverseRelations");
                 AddIncoming(issueId, incoming, sightings);
-                (moreIn, inCursor) = PageState(incoming);
+                (moreIn, inCursor) = PageState(incoming, seenIn);
             }
         }
     }
@@ -241,7 +241,8 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         Dictionary<string, string?> variables,
         Func<JsonElement, JsonElement> connectionOf,
         Action<JsonElement> onNode,
-        CancellationToken ct)
+        CancellationToken ct,
+        HashSet<string>? cursors = null)
     {
         var more = true;
         while (more)
@@ -249,14 +250,18 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
             var connection = connectionOf(await linear.QueryAsync(query, variables, ct));
             foreach (var node in connection.GetProperty("nodes").EnumerateArray())
                 onNode(node);
-            (more, variables["after"]) = PageState(connection);
+            (more, variables["after"]) = PageState(connection, cursors);
         }
     }
 
-    private static (bool More, string? Cursor) PageState(JsonElement connection)
+    private static (bool More, string? Cursor) PageState(JsonElement connection, HashSet<string>? cursors)
     {
         var pageInfo = connection.GetProperty("pageInfo");
-        return (pageInfo.GetProperty("hasNextPage").GetBoolean(), OptionalText(pageInfo, "endCursor"));
+        var more = pageInfo.GetProperty("hasNextPage").GetBoolean();
+        var cursor = OptionalText(pageInfo, "endCursor");
+        if (more && cursors is not null && (string.IsNullOrWhiteSpace(cursor) || !cursors.Add(cursor)))
+            throw new InvalidOperationException("Missing or repeated continuation cursor.");
+        return (more, cursor);
     }
 
     private static JsonElement Found(JsonElement data, string field, string notFound) =>

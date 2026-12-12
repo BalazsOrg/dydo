@@ -14,7 +14,7 @@ internal static partial class SurveyBoard
         var open = graph.Issues.Where(SurveyRules.IsOpen)
             .OrderBy(issue => read.Details[issue.Id].Created)
             .ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToList();
-        var reviews = ReviewsByWork(read, open);
+        var (reviews, verdicts) = ReviewsByWork(read);
         var children = open.Where(issue => issue.State.Type == "started").ToLookup(issue => issue.ParentId);
         var time = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         var output = new StringBuilder($"dydo survey board {graph.Project.Name} {time}: {open.Count} open");
@@ -26,13 +26,13 @@ internal static partial class SurveyBoard
                 var details = read.Details[issue.Id];
                 var labels = string.Join(", ", issue.Labels.Select(label => label.Name));
                 var age = details.AgeInDays(now);
-                var holder = issue.State.Type == "started" ? Holder(details) : null;
-                output.AppendLine().Append($"  {issue.Identifier} {issue.Title} | {issue.State.Name} [{labels}] | {age}d | holder: {holder ?? "—"}");
+                var holder = issue.State.Type == "started" ? RecordedHolder(details)?.Url : null;
+                output.AppendLine().Append($"  {issue.Identifier} {issue.Title} | {issue.State.Name} [{labels}] | {age}d | recorded holder: {holder ?? "—"}");
                 var active = children[issue.Id].Concat(reviews[issue.Id].Where(r => r.State.Type == "started"));
                 foreach (var part in active)
                     output.Append($" | now: {part.Identifier} {part.Title}");
-                if (reviews[issue.Id].FirstOrDefault(r => r.State.Type == "completed") is { } latest)
-                    output.Append($" | review: {Verdict(read.Details[latest.Id])} {latest.Identifier}");
+                if (verdicts.TryGetValue(issue.Id, out var verdict))
+                    output.Append($" | review: {verdict}");
             }
         }
 
@@ -62,7 +62,7 @@ internal static partial class SurveyBoard
         var edges = relations.Where(r => r.Type == "blocks" && ids.Contains(r.From) && ids.Contains(r.To))
             .Select(r => (r.From, r.To))
             .Concat(open.Where(i => i.ParentId is not null).Select(i => (i.ParentId!, i.Id)))
-            .Concat(reviews.SelectMany(g => g.Where(SurveyRules.IsOpen).Select(r => (g.Key, r.Id))));
+            .Concat(reviews.SelectMany(g => g.Select(r => (g.Key, r.Id))));
         var links = edges.SelectMany(pair => new[] { pair, (pair.Item2, pair.Item1) }).ToLookup(p => p.Item1, p => p.Item2);
         var groups = new Dictionary<string, string>();
         foreach (var issue in open)
@@ -81,39 +81,16 @@ internal static partial class SurveyBoard
         return open.GroupBy(issue => groups[issue.Id]);
     }
 
-    private static ILookup<string, MapIssue> ReviewsByWork(LinearBoardRead read, List<MapIssue> open)
-    {
-        var work = open.Where(i => !HasLabel(i, "Review")).ToDictionary(i => i.Id);
-        var links = read.Graph.Relations.Select(r => (Review: r.To, Work: r.From))
-            .Concat(read.Graph.Relations.Where(r => r.Type == "related").Select(r => (Review: r.From, Work: r.To)))
-            .Where(pair => work.ContainsKey(pair.Work)).ToLookup(pair => pair.Review, pair => work[pair.Work]);
-        var rounds = read.Graph.Issues.Where(i => HasLabel(i, "Review"))
-            .OrderByDescending(i => read.Details[i.Id].Created);
-        return rounds.Select(review => (Review: review, Work: ReviewedTicket(review, links[review.Id])))
-            .Where(pair => pair.Work is not null).ToLookup(pair => pair.Work!.Id, pair => pair.Review);
-    }
-
-    private static MapIssue? ReviewedTicket(MapIssue review, IEnumerable<MapIssue> links)
-    {
-        var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var siblings = links.Where(issue => issue.ParentId == review.ParentId)
-            .Where(issue => keys.Count == 0 || keys.Contains(issue.Identifier)).DistinctBy(issue => issue.Id).Take(2).ToList();
-        return siblings.Count == 1 ? siblings[0] : null;
-    }
-
-    private static string Verdict(LinearBoardRead.DetailsForIssue review) =>
-        review.Comments.OrderByDescending(c => c.Created)
-            .Select(c => VerdictLine().Match(c.Body.TrimStart()))
-            .FirstOrDefault(match => match.Success)?.Groups[1].Value ?? "unknown";
-
-    private static string? Holder(LinearBoardRead.DetailsForIssue issue)
+    private static Holder? RecordedHolder(LinearBoardRead.DetailsForIssue issue)
     {
         var attachments = issue.Attachments.Where(a => a.Title.StartsWith("T3 · ", StringComparison.Ordinal)
                 && a.Url.StartsWith("t3-thread://", StringComparison.Ordinal))
-            .Select(a => (a.Created, Url: a.Url));
-        var comments = issue.Comments.Select(c => (c.Created, Url: HolderComment().Match(c.Body.Trim()).Groups[1].Value));
-        return attachments.Concat(comments).OrderByDescending(link => link.Created)
-            .Select(link => link.Url).FirstOrDefault(url => url.Length > 0);
+            .Select(a => new Holder(a.Created, a.Url));
+        var comments = issue.Comments.Where(c => !c.IsReply)
+            .Select(c => new Holder(c.Created, HolderComment().Match(c.Body.Trim()).Groups[1].Value));
+        var latest = attachments.Concat(comments).Where(link => link.Url.Length > 0)
+            .Distinct().OrderByDescending(link => link.Created).Take(2).ToList();
+        return latest.Count == 2 && latest[0].Created == latest[1].Created ? null : latest.FirstOrDefault();
     }
 
     private static bool HasLabel(MapIssue issue, string name) =>
@@ -122,12 +99,11 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]*-\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TicketKey();
 
-    [GeneratedRegex(@"^(?:#+[ \t]+)?(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)\b(?! or\b)")]
-    private static partial Regex VerdictLine();
-
     [GeneratedRegex(@"^(?:T3 · [^\r\n]+?[ \t]+|\[T3 · [^\r\n\]]+\]\()?<?(t3-thread://[^\s<>()\[\]]+)[>)]?$")]
     private static partial Regex HolderComment();
 
     [GeneratedRegex(@"^https://github\.com/[^/\s]+/[^/\s]+/pull/\d+/?$")]
     private static partial Regex PullRequest();
+
+    private sealed record Holder(DateTimeOffset Created, string Url);
 }

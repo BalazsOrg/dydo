@@ -91,16 +91,26 @@ the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 #### Board
 
 `dydo survey board <project>` groups open tickets by parent, blocking links and active Reviews.
-Groups appear oldest first. Each row gives the state, labels, age in whole days, holder and any
-running parts or Reviews. A holder is the latest T3 thread link on a started ticket, from a
-`T3 · <role> · <model>` attachment or a one-line comment. A dash means no current link is available.
-Treat the output as private because it can contain those links.
+Groups appear oldest first. Each row gives the state, labels, age in whole days, recorded holder
+and any running parts or Reviews. On a started ticket, the board shows the latest recorded T3
+thread link from a `T3 · <role> · <model>` attachment or a one-line top-level comment.
+A dash means there is no unique link to show. The board cannot verify who still holds the ticket.
+Treat the output as private because it can contain those links. The board follows additional
+pages of labels, attachments and comments. A missing or repeated continuation cursor fails the
+read before any board is printed.
 
-The board reads completed Reviews alongside open work. It matches a Review to one sibling
-related to it or blocking it, using ticket keys in the Review title to narrow the match.
-The work row shows the newest
-completed round's key and its latest leading PASS or FAIL comment. An unreadable verdict shows
-as `unknown`. A running round appears under `now` while the last completed verdict remains visible.
+The board considers siblings related to or blocking a Review, including closed tickets and
+links outside the Project. Ticket keys in the Review title narrow the match. The newest
+completed round by creation time determines the verdict. If that round could belong to several
+siblings or the newest rounds tie, the board shows `unknown`. A running round appears under
+`now` while the last completed result remains visible.
+
+Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
+The board looks for a single top-level record with the Review's scope and a verdict, including
+a blocker on FAIL or the full candidate and base line on PASS. It can attribute a record when
+its final line identifies the same T3 thread already recorded on that Review. Missing or
+conflicting evidence gives `unknown`. This is a reading of the recorded evidence. It cannot
+authenticate the commenter or authorize a merge.
 
 The board also lists open tickets labelled `should` or `nit`, even under closed parents, and GitHub
 PRs attached to open work. The [workspace standard](./linear-workspace-standard.md#tickets)

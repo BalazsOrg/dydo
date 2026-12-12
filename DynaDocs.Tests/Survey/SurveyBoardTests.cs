@@ -9,6 +9,10 @@ public sealed class SurveyBoardTests : IDisposable
     private const string Started = """{"name":"In Progress","type":"started","color":"#fff"}""";
     private const string Done = """{"name":"Done","type":"completed","color":"#fff"}""";
     private const string Project = "25acbbb9a90b";
+    private const string Reviewer = """{"title":"T3 · reviewer · model","url":"t3-thread://local/reviewer","createdAt":"2026-02-03T12:00:00Z"}""";
+    private const string Signature = "[T3 · reviewer · model](t3-thread://local/reviewer)";
+    private const string Pass = "PASS - rubric/type: code; candidate aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; base bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    private const string Failure = "**FAIL** — Ticket review\nBlocker: missing input.";
     private readonly FakeLinear _linear = new();
     private readonly FakeLinearServer _server;
     private readonly string? _key = Environment.GetEnvironmentVariable("LINEAR_API_KEY");
@@ -89,13 +93,13 @@ public sealed class SurveyBoardTests : IDisposable
     {
         var work = Issue("1", Started, labels: Labels("Feature:red"));
         var other = Issue("10", Started, labels: Labels("Feature:red"));
-        var newer = Issue("7", Done, labels: Labels("Review:blue")).Replace("Issue 7", "Review r2: DYD-1", StringComparison.Ordinal);
-        var older = Issue("9", Done, labels: Labels("Review:blue"));
+        var newer = Review("7").Replace("Issue 7", "Review r2: DYD-1", StringComparison.Ordinal);
+        var older = Review("9");
         var active = Issue("11", Started, labels: Labels("Review:blue"));
         _linear.Serve(_ => IssuesPage(string.Join(",",
-            Node(Details(newer, "2026-02-03T00:00:00Z", comments: Comment("**FAIL** — blockers")),
+            Node(Details(newer, "2026-02-03T00:00:00Z", Reviewer, Comment($"{Failure}\n{Signature}")),
                 relations: Connection(Outgoing("a", "related", work) + "," + Outgoing("b", "related", other))),
-            Node(Details(older, comments: Comment("PASS - rubric/type: code")),
+            Node(Details(older, attachments: Reviewer, comments: SignedPass()),
                 inverseRelations: Connection(Incoming("c", "related", work))),
             Node(Details(active, "2026-02-05T00:00:00Z", comments: Comment("t3-thread://local/reviewer")),
                 inverseRelations: Connection(Incoming("d", "related", work))),
@@ -115,11 +119,11 @@ public sealed class SurveyBoardTests : IDisposable
     public void VerdictOnALaterPageIsReadOnceAndAnIncompleteReadPrintsNoBoard()
     {
         var work = Issue("1", Started);
-        var review = Issue("2", Done, labels: Labels("Review:red"));
+        var review = Review("2");
         var comments = Connection(Comment("See the previous PASS"), more: true, cursor: "more");
-        var details = Details(review).Replace($"\"comments\":{Connection("")}", $"\"comments\":{comments}", StringComparison.Ordinal);
+        var details = Details(review, attachments: Reviewer).Replace($"\"comments\":{Connection("")}", $"\"comments\":{comments}", StringComparison.Ordinal);
         var page = IssuesPage(Node(details, inverseRelations: Connection(Incoming("r", "related", work))));
-        var verdicts = Connection(Comment("PASS - rubric/type: code"));
+        var verdicts = Connection(SignedPass());
         var answer = $$"""{"data":{"issue":{"comments":{{verdicts}} } } }""";
         _linear.Serve(call => call.Var("after") switch
         {
@@ -138,6 +142,119 @@ public sealed class SurveyBoardTests : IDisposable
         Assert.Contains("ticket 2", stderr);
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2557 filtering work before resolving Review links misattributes verdicts or revives an older PASS")]
+    [InlineData("closed")]
+    [InlineData("external")]
+    [InlineData("open")]
+    public void AmbiguousRoundCannotGiveASiblingAVerdictOrLeaveAnOlderPassCurrent(string endpoint)
+    {
+        var work = Issue("1", Started);
+        var second = endpoint switch
+        {
+            "closed" => Issue("2", Done),
+            "external" => Issue("2", Started, project: InOther),
+            _ => Issue("2", Started),
+        };
+        var older = Node(Details(Review("4"), attachments: Reviewer, comments: SignedPass()),
+            relations: Connection(Outgoing("a", "related", work)));
+        var newer = Node(Details(Review("5"), "2026-02-03T00:00:00Z", Reviewer, Comment($"{Failure}\n{Signature}")),
+            relations: Connection(Outgoing("b", "related", work) + "," + Outgoing("c", "related", second)));
+        var sibling = endpoint == "open" ? "," + Node(Details(second)) : "";
+        _linear.Serve(_ => IssuesPage(string.Join(",", Node(Details(work)), older, newer) + sibling));
+
+        var board = Board();
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown", board);
+        Assert.DoesNotContain("FAIL", board);
+        Assert.DoesNotContain("PASS", board);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2557 later discussion overwrote a root verdict below a heading")]
+    public void LaterDiscussionCannotReplaceTheRootVerdict()
+    {
+        var verdict = Comment($"## Round findings\n\n{Failure}\n{Signature}");
+        var discussion = Comment("PASS would require another round", "2026-02-05T00:00:00Z");
+        var reply = SignedPass().Replace("\"parent\":null", "\"parent\":{\"id\":\"earlier\"}", StringComparison.Ordinal);
+        ServeReview($"{discussion},{verdict},{reply}");
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*FAIL DYD-2", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: R17 and FR31, a round has one root verdict")]
+    public void ConflictingRootRecordsAreUnknown()
+    {
+        ServeReview(SignedPass() + "," + Comment($"{Failure}\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: R17 and Review resource, a scoped PASS names both full commits")]
+    public void ScopedPassUnderAHeading()
+    {
+        ServeReview(Comment($"## Review\nScope: Ticket review\n\n{Pass}\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: PASS DYD-2", Board());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: R17, FR26 and FR31, only the root captain gives a verdict")]
+    [InlineData(Pass + "\nTicket review")]
+    [InlineData(Failure + "\n[T3 · reviewer · model](t3-thread://local/seat)")]
+    [InlineData("PASS would require another round\nTicket review\n" + Signature)]
+    public void UnattributedStatementsAndDiscussionAreUnknown(string body)
+    {
+        ServeReview(Comment(body));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2557 a should beyond the first ten labels disappears from the board")]
+    public void BoardReadsOverflowLabels()
+    {
+        var ten = string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"name":"tag{{n}}","color":"red"}"""));
+        var issue = Issue("1", labels: Connection(ten, more: true, cursor: "labels"));
+        var rest = Connection("""{"name":"should","color":"orange"}""");
+        _linear.Serve(call => call.Var("after") == "labels"
+            ? $$"""{"data":{"issue":{"labels":{{rest}} } } }"""
+            : IssuesPage(Node(Details(issue))));
+        Assert.Contains("should DYD-1", Board());
+        Assert.Equal(2, _linear.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stuck")]
+    [Trait("Job", "trap: DYD-2557 a missing or repeated continuation cursor causes repeated requests")]
+    public void BrokenCommentContinuationFailsBeforeRepeatingTheRequest(string? cursor)
+    {
+        var comments = Connection("", more: true, cursor: cursor);
+        var details = Details(Issue("1")).Replace($"\"comments\":{Connection("")}", $"\"comments\":{comments}", StringComparison.Ordinal);
+        _linear.Serve(_ => _linear.Calls.Count switch
+        {
+            1 => IssuesPage(Node(details)),
+            2 => $$"""{"data":{"issue":{"comments":{{comments}} } } }""",
+            _ => """{"data":{"issue":null}}""",
+        });
+
+        var (code, stdout, stderr) = DydoCli.Run("survey", "board", Project);
+        Assert.Equal(2, code);
+        Assert.Empty(stdout);
+        Assert.Contains("cursor", stderr);
+        Assert.Equal(cursor is null ? 1 : 2, _linear.Calls.Count);
+    }
+
+    private void ServeReview(string comments)
+    {
+        var work = Issue("1", Started);
+        _linear.Serve(_ => IssuesPage(Node(Details(work)) + "," +
+            Node(Details(Review("2"), attachments: Reviewer, comments: comments),
+                relations: Connection(Outgoing("r", "related", work)))));
+    }
+
+    private static string Review(string id) => Issue(id, Done, labels: Labels("Review:red", "Ticket review:blue"));
+
+    private static string SignedPass() => Comment($"{Pass}\nTicket review\n{Signature}");
+
     private static string Board()
     {
         var (code, stdout, stderr) = DydoCli.Run("survey", "board", Project);
@@ -150,5 +267,6 @@ public sealed class SurveyBoardTests : IDisposable
     private static string Details(string issue, string created = "2026-02-01T00:00:00Z", string attachments = "", string comments = "") =>
         $$"""{{issue}},"createdAt":"{{created}}","attachments":{{Connection(attachments)}},"comments":{{Connection(comments)}}""";
 
-    private static string Comment(string body) => $$"""{"body":"{{body}}","createdAt":"2026-02-04T00:00:00Z"}""";
+    private static string Comment(string body, string created = "2026-02-04T00:00:00Z") =>
+        $$"""{"body":{{System.Text.Json.JsonSerializer.Serialize(body)}},"createdAt":"{{created}}","parent":null}""";
 }
