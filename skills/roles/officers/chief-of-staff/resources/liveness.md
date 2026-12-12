@@ -13,8 +13,9 @@ recovers the ticket.
 
 ## Save, resume and end
 
-- On each tick and restart, reconcile pending handoffs by the same delivery procedure,
-  even if the finding has left the survey. Check the officer's `liveness <UTC time>: <outcome>`
+- On startup, every wake and each tick, check incoming findings and pending handoffs by
+  “One dispatcher” in `/wayfinder`, even if the survey is clear. A receipt at the coordinator
+  leaves the next step with it. Check the immediate officer's `liveness <UTC time>: <outcome>`
   comment and subsequent progress. A reset to Todo alone leaves recovery unfinished.
 - End resolved once the ticket is alive, up to date or restarted. Escalate a call only he can
   make through the coordinator's own envoy.

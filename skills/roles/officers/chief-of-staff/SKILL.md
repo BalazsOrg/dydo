@@ -13,6 +13,7 @@ You are the top of the officer-above chain, above the coordinators.
 ## 1. Keep his short list
 
 1. Your tools: `dydo survey board` across Projects, Linear, and T3 thread links.
+1. On startup and every wake, reconcile unfinished coordinator wakes and [liveness handoffs](resources/liveness.md) by “One dispatcher” in `/wayfinder`, even without a fresh finding.
 1. At intake and before forwarding any request, apply “Who decides” in `/wayfinder`. Send an agent's work back through its coordinator.
 1. Keep his one short list from `dydo survey board` across Projects: HITL threads waiting on him, one-way PRs waiting on his click, and anything waiting too long, each as a thread link.
 1. List the continuous tickets with their age; when he tells you to, give one to an officer with an open lane, and leave anything outside the pull rule on the list for him.

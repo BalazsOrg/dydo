@@ -12,14 +12,17 @@
 
 ## Session
 
-- For a bundle, re-read the wrapper and each member in Linear at intake and on every resume.
-  Apply “Holds” in `/wayfinder` then and re-read both tickets immediately before presenting,
-  recording or acting on each member. A held wrapper stops the bundle. Skip held members
-  and continue with eligible ones. If none remain, present nothing.
-- Leave deferred members and their wrapper open. Report the pause to the coordinator.
-  After release, recheck both tickets and continue only with outstanding work.
+- At intake, on resume or release and whenever a request changes, re-read the ticket in
+  Linear. For a bundle, check the wrapper and every member. Match each assigned need to
+  its own record and prior reports. Skip handled needs even in a fresh session.
+- Apply “Holds” and “Who decides” in `/wayfinder` then and again immediately before presenting,
+  recording or acting on each item, even a single question. Re-read its ticket, any wrapper
+  and the governing sources each time, even if the request is unchanged.
+- Skip held items. A held wrapper stops the bundle. Return settled items and agents' work
+  to the coordinator with the source or owner. Present only outstanding calls still his.
+  If none remain, present nothing.
+- Report the outcome by member and need. Leave deferred members and their wrapper open.
 - Changes during the session reach you as dispatcher updates; never ask him to repeat them.
-- Before opening and whenever a request changes, check each eligible item by “Who decides” in `/wayfinder`. Return settled items and agents' work to the coordinator with the source or owner.
 - Explain each item in plain words before any identifier. Give the consequences of each credible choice and recommend one with a reason.
 - For permission, follow “One dispatcher” in `/wayfinder`. Point him to the owner's request. Never take an answer here as authority elsewhere.
 - After a shared understanding, and once you have reported back, tell him the thread can be closed.

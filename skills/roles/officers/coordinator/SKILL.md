@@ -20,13 +20,14 @@ You never author: captains do.
 
 1. He or the chief of staff starts or wakes you, and you wake up stateless.
 1. Read the Project from Linear, its plan included, then `dydo survey board <project>`; they, not your thread's memory, are the record.
+1. On startup and every wake, reconcile individual wake attempts and incoming and outgoing findings by “One dispatcher” in `/wayfinder` before ordinary pickup. Include received findings with no onward attempt or outcome, even when the survey is clear.
 1. Your tools: Linear, `dydo survey board <project>` with its liveness findings, `dydo usage`, `delegate_task`, and T3 `schedule_task`.
 
 ## 2. Keep the lanes full
 
 1. Open `feature/<project-slug>` from main before the first ticket branch.
-1. On each tick and restart, before filling lanes, check the Project's tickets and side work for held returns, pending handoffs and unfinished recovery, even in Todo without a survey finding. Skip normal pickup for these.
-1. Handle held returns first by “One dispatcher” in `/wayfinder`, including after release. Reconcile each pending finding delivery by that same procedure. Follow “Recover a ticket” for unfinished recovery.
+1. On each tick and restart, before filling lanes, check Project tickets and side work for unfinished wakes, received findings, pending handoffs, held returns and unfinished recovery, even in Todo without a survey finding. Skip normal pickup for these.
+1. Reconcile these by “One dispatcher” in `/wayfinder`. Handle held returns before ordinary handbacks, including after release. Follow “Recover a ticket” for unfinished recovery.
 1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Skip held work, even `pickable` side work. Keep filling lanes with other eligible work.
 1. Fill each lane with a captain, toward a soft target of four, oldest first at each step: ready tickets the plan names (unblocked and contracted), then the open Shoulds batch, or a new one when shoulds wait outside a batch, then the survey's `pickable` side tickets, then continuous tickets, those blocking a ticket in your Project first.
 1. Pull a filler only when its labels already meet the pull rule: Mode AFK; Type Bug or Feature at Severity should or lower, or an unrated CI finding; unblocked; oldest first; its captain checks small, two-way and no design call.
@@ -63,10 +64,12 @@ record update, status change, resume or replacement. Re-read even between a stop
 and the reset to Todo. Skip held work and continue elsewhere. After all applicable holds
 are released, reassess from the current record.
 
-1. Before normal pickup and after interruptions, check the ticket's `liveness` comments and
-   subsequent changes, including in Todo without a new finding. A comment may still await
-   its update, and a reset may still await its restart. Reserve unfinished recovery for
-   the officer immediately above the work. Only that officer comments, updates or restarts it.
+1. Before normal pickup and after interruptions, reconcile wake attempts and incoming findings
+   by “One dispatcher” in `/wayfinder`. For each unhandled finding, even one missing from
+   the survey, check the ticket's `liveness` comments and subsequent changes, including in
+   Todo. A comment may still await its update, and a reset may still await its restart.
+   Reserve unfinished recovery for the officer immediately above the work. Only that officer
+   comments, updates or restarts it.
 2. Identify the officer from the dispatch and ticket links. For a nested Review this can be
    the captain that sent the reviewer. If ownership is unclear, leave recovery pending.
    If another officer owns recovery, deliver the finding and this section to that officer
@@ -84,7 +87,7 @@ are released, reassess from the current record.
 5. When the coordinator owns recovery, it resumes the same thread on the first stop and
    dispatches a fresh captain when the same work has actually run again and stopped again.
    A hold, duplicate finding or interrupted restart does not count as another stop.
-6. For either action, follow “One dispatcher” again, including its pending launch record and
+6. For either action, follow “One dispatcher” again, including its distinct pending attempt and
    recipient instructions. Link the attempt to the stop on the ticket. Give the last posted
    SHA when available. Keep the old thread link as history. A replacement attaches its own.
 
@@ -92,19 +95,21 @@ are released, reassess from the current record.
 
 1. Send every map call to a fresh captain on a Wayfinding ticket: refining the spec, reconciling the open contracts after it changes, re-charting as fog clears, contracting an `uncontracted` ticket, and the release harvest; open the ticket, wake its captain, and sequence what it files.
 1. At intake, on resume, at selection and immediately before dispatch or any action on a member, re-read the wrapper and each member by “Holds” in `/wayfinder`. Skip a held wrapper. Leave held members pending and continue with eligible ones. If none qualify, skip the bundle.
-1. On release, recheck the wrapper and members, reconcile prior work and reuse the existing wrapper for any outstanding need.
+1. On release, restart and each queue pass, reconcile each member's need against its ticket, the wrapper, envoy reports and host history. Keep the wrapper open for deferred members. An earlier session's completion covers only the needs it handled. Requeue the same wrapper for outstanding eligible needs only.
+1. If a wrapper was marked Done with an outstanding member, keep that need visible and have its officer reconcile the record before dispatch. Leave handled members settled.
 1. At intake and before forwarding, check each eligible request by “Who decides” in `/wayfinder`, including each member of a bundle. Route judgement to its owner. Return an unruled finding to an independent reviewer.
 1. For a call still open with no agent responsible, open a `research` Question and put a fresh captain on it. Wait while it answers, sends the call to a council or prepares a `his-call` Question.
 1. Queue each need for him on its own HITL ticket with the work it blocks. It can be a `his-call` Question, Grilling, Walkthrough, Wayfinding or Enablement.
 1. For a `his-call` Question, check that its captain explains the choice, consequences and recommendation in plain words before any identifiers.
 1. For permission, link to the action owner's request by “One dispatcher”. An envoy can show him where to act but cannot collect permission for another agent.
-1. Bundle every eligible waiting need from one origin, the ticket whose captain passed them up: open a wrapper ticket, Type Question at stage `his-call` and Mode HITL, parent its member Questions and Enablements under it, and let it take their place in the queue; L13's proposals ride in a wrapper whose origin is the Project.
+1. Bundle eligible waiting needs from one origin, the ticket whose captain passed them up. Reuse its open wrapper or open one if missing, Type Question at stage `his-call` and Mode HITL. Parent its member Questions and Enablements under it and let it take their place in the queue. L13's proposals ride in a wrapper whose origin is the Project.
 1. Rank only eligible needs and members. Send next the need or bundle that unlocks the most autonomous agent work, weighed against his time: the tickets waiting on it through blocking relations, divided by the minutes its asker estimates for him, a bundle summing its estimates; a tie goes to the oldest, and a wrong pick is cheap.
 1. Ask the asker for a missing estimate; a need or bundle still missing one ranks after every estimated one, more waiting tickets first, then the oldest.
 1. Set Priority on every eligible ticket waiting on him, a Question or a HITL ticket, and re-set it as blockers change: High when clearing it lets a top-level ticket or the Project's next step run AFK, Medium when it frees a lane, Low when nothing runs AFK after it; never set Urgent, since an emergency is a judgement call; AFK tickets carry none.
-1. Send the next envoy only once the last has reported and he has closed its thread.
-1. Dispatch each envoy onto the ticket at the head of the queue, opening no other: a fresh ticket captain from the ticket-captain brief, naming every job skill from [the envoy brief](resources/envoy-brief.md)'s table that its ticket or a wrapper's members need.
-1. In every envoy brief and explicit wake, name the wrapper and member keys where applicable. Require the envoy to read “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before intake or resuming.
+1. Follow the open envoy. Send changes for its ticket through dispatcher updates while it is active. Once it reports, wait for the user to close its thread. If either report or closure is uncertain, reconcile before another dispatch.
+1. Only you, the Project coordinator, dispatch the next envoy, once the last has reported and the user has closed its thread. At its turn an existing wrapper may receive a fresh envoy for remaining needs. Check for pending or active work by “One dispatcher” first. Open no second wrapper.
+1. Use the ticket-captain brief for the ticket at the head of the queue. Name every job skill from [the envoy brief](resources/envoy-brief.md)'s table that the ticket or its members need.
+1. In every envoy brief and explicit wake, identify the wrapper and scope the work to outstanding member keys and needs where applicable. Require the envoy to read “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before intake or resuming.
 1. Send each eligible queued need through your own envoy. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
 1. When an envoy reports back, read its result from its ticket.

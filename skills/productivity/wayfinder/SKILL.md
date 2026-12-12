@@ -174,6 +174,10 @@ When a need arrives and again before asking or forwarding it, check each item, e
 Apply “Holds” and recheck scope, owner and work before asking, acting or resuming, even after
 delays or restarts. Record only non-sensitive references.
 
+On startup and every wake, before ordinary pickup, follow [Dispatch and delivery](resources/dispatch.md).
+Reconcile pending launches and individual wake attempts first. Check for unhandled incoming
+findings and unfinished handoffs, even with no new survey finding or message.
+
 **Held returns come first.** Handle `handed back <KEY>: held` before the ordinary Wait and Ask
 branches, including an unanswered Question. Preserve the assignment and thread. Skip the held
 work without recutting, replacing, resetting or escalating it. Continue unaffected work.
@@ -201,10 +205,13 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 >
 > Before pickup and on every wake, verify your current ownership and scope against Linear and
 > the host. Check pending, active and completed work for this Project, ticket and candidate.
+> For a wrapper, match each assigned member and need. Prior reports cover only handled needs.
 > Across Reviews match Project, ticket judged, candidate, round and role. Identify your own
 > accepted assignment by its reference. Continue it only if still yours and needed. A different
 > required role is separate work. If superseded, already done, duplicated or uncertain, stop
 > and report to your officer without repeating work or delivery.
+> If you oversee parts, check for unfinished wakes and incoming findings by “One dispatcher”
+> in `/wayfinder` on startup and every wake before resuming those parts.
 
 ## Discovery before Question
 
