@@ -22,7 +22,8 @@ Adopting it includes making the project pass it, in the same change.
   parser exposes is `TODO(remove-when: <condition>)` on one line, `QUIRK(<upstream>): <reason>` on
   one line, a tool directive, or a JSDoc comment on the published surface. Anything else fails.
   It gives the same verdict as `Dydo.Analyzers`' DYDA001 on the cases both languages share.
-  - **Tool directives:** a comment the tool reads, in the tool's own spelling and case.
+  - **Tool directives:** a comment the tool reads, in the tool's own spelling and case, that the
+    tool still honours with a reason after it.
     - ESLint: `eslint`, `eslint-enable`, `eslint-disable`, `eslint-disable-next-line`, `global`,
       `globals` and `exported` in a `/* */` comment; `eslint-disable-line` in a `/* */` comment on
       one line; and `eslint-disable-next-line` and `eslint-disable-line` in a `//` comment. Any
@@ -34,22 +35,19 @@ Adopting it includes making the project pass it, in the same change.
       `no-default-lib="true"` and no attribute TypeScript does not define,
       `/// <amd-module name=…/>`, `/// <amd-dependency path=…/>` and the `@jsx`, `@jsxFrag`,
       `@jsxImportSource` and `@jsxRuntime` pragmas, in any case.
-    - Babel: a line of a comment holding only `@jsx`, `@jsxFrag`, `@jsxImportSource` or
-      `@jsxRuntime` and its value, anywhere in the file.
     - Coverage: `istanbul`, `c8`, `v8` and `node:coverage` `ignore if`, `else`, `next`, `file`,
-      `start` and `stop`, and `/* node:coverage enable */` and `/* node:coverage disable */`.
+      `start` and `stop`, as istanbul and c8 read them.
     - Bundlers and minifiers: `#__PURE__`, `#__NO_SIDE_EFFECTS__`, `#__INLINE__`,
-      `#__NOINLINE__`, `#__KEY__` and `#__MANGLE_PROP__`, with `#` or `@`, opening the comment;
-      a comment of webpack magic comments only, each one of webpack's options (`webpackChunkName`,
-      `webpackMode`, `webpackPrefetch`, `webpackPreload`, `webpackIgnore`, `webpackInclude`,
-      `webpackExclude`, `webpackExports` and `webpackFetchPriority`), with a regex for
-      `webpackInclude` and `webpackExclude` and no regex for any other; and `/* @vite-ignore */`.
-    - Source maps: `# sourceMappingURL=<url>` or `# sourceURL=<url>`, with `#` or `@`, filling the
-      comment.
-    - Prettier: `prettier-ignore`. ReSharper: `// ReSharper disable …` and `// ReSharper restore …`.
-    - A shebang.
+      `#__NOINLINE__`, `#__KEY__` and `#__MANGLE_PROP__`, with `#` or `@`, opening the comment.
+    - ReSharper: `// ReSharper disable …` and `// ReSharper restore …`.
+    - A shebang, which carries no reason.
 
-    The directive's reason is not checked yet.
+    Every directive but the shebang carries a reason on its own line, after ` -- `: at least one
+    word with a letter, as in `// eslint-disable-next-line no-console -- the vendor shim logs`. A
+    `/* */` directive whose text runs onto a second line fails. Comments whose tool drops them once
+    a reason follows are not tool directives: Babel's JSX pragmas after the file's first token,
+    webpack magic comments, `@vite-ignore`, source-map URLs, `prettier-ignore` and Node's
+    `node:coverage enable` and `disable`.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
     is exported by an `export` statement, by name (destructured bindings included), or at the top
@@ -66,8 +64,7 @@ Adopting it includes making the project pass it, in the same change.
     inline config (commas optional, as ESLint reads them); global names with a setting ESLint reads
     (`readonly`, `writable`, `off`, `true`, `false`), split on commas or whitespace as ESLint
     splits them; TypeScript module names and name-shaped attribute values other than
-    `path`; JSX factory and import-source names; webpack
-    export names and `webpackInclude`/`webpackExclude` patterns; and source-map URLs. So
+    `path`; and JSX factory and import-source names. The reason is read too. So
     `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while
     `/// <reference path="./globals.d.ts" />` reports a path. URLs (balanced parentheses
     included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are

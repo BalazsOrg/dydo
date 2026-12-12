@@ -15,7 +15,7 @@ public sealed class PlacementTests
     [InlineData("class C { }\n// end of file", 2)]
     [InlineData("#if DEBUG // directive\n#endif\nclass C { }", 1)]
     [InlineData("#region Section\n// inside a region\nclass C { }\n#endregion", 2)]
-    [InlineData("// Vendor shim needs this.\n#pragma warning disable CS0618\nclass C { }", 1)]
+    [InlineData("// Vendor shim needs this.\n#pragma warning disable CS0618 // Vendor shim.\nclass C { }", 1)]
     public async Task A_comment_outside_the_forms_fails_wherever_it_sits(string source, int line)
     {
         await Analysis.AssertFails(source, "form", line);

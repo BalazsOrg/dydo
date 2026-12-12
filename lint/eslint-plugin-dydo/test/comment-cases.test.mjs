@@ -7,7 +7,7 @@ const table = JSON.parse(readFileSync(new URL('../../comment-cases.json', import
 
 const keys = ['from', 'comment', 'expect', 'only', 'regraded'];
 
-const expectations = ['pass', 'form', 'surface', 'summary-lines', 'tag-lines', 'tag', 'path', 'file-line', 'hash', 'time-word'];
+const expectations = ['pass', 'form', 'reason','surface', 'summary-lines', 'tag-lines', 'tag', 'path', 'file-line', 'hash', 'time-word'];
 
 const rows = table.cases.filter((row) => row.only === undefined || row.only === 'ts');
 

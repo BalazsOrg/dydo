@@ -58,7 +58,7 @@ export default {
         const evaluate = (comment) => {
           const directive = toolDirective(comment, comment.range[1] <= firstToken);
           if (directive) {
-            return find(directive.content);
+            return find(directive.content) ?? (directive.reasoned ? null : violation('reason'));
           }
           const form = mayBeTodoOrQuirk(comment) ? todoOrQuirk(lines(comment)) : null;
           if (form) {

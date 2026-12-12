@@ -6,6 +6,7 @@ const holds = "This comment holds {{what}} ('{{quote}}')";
 
 const fragments = {
   form: 'This comment is not an allowed form',
+  reason: "This tool directive needs a one-line reason after its ' -- ' separator, with at least one word",
   surface: 'This doc comment is off the published surface: an exported declaration in a file '
     + "that the nearest package.json's exports map names",
   'summary-lines': "This doc comment's summary runs past 2 lines",

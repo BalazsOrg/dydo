@@ -16,8 +16,10 @@ Adopting it includes making the project pass it, in the same change.
 - **DYDA001: a comment is one of dydo DR 074's allowed forms.** Every comment in the code is
   `TODO(remove-when: <condition>)` on one line, `QUIRK(<upstream>): <reason>` on one line, a tool
   directive, or a doc comment on the published surface. Anything else fails the build.
-  - **Tool directives:** the comment on a `#pragma warning disable` or `#pragma warning restore`
-    line, and a `// ReSharper disable …` or `// ReSharper restore …` comment.
+  - **Tool directives:** a `#pragma warning disable` or `#pragma warning restore` line, with its
+    reason in a trailing `//` comment, as in `#pragma warning disable CS0618 // Vendor shim.`; and
+    a `// ReSharper disable …` or `// ReSharper restore …` comment, with its reason after ` -- `.
+    The reason is at least one word with a letter. A `#pragma warning` with no `//` reason fails.
   - **Published surface:** an externally visible member of a project whose `IsPackable` is `true` or
     whose `PackageId` is set in the project. The doc comment holds at most 2 summary lines, plus one
     line per `<param>`, `<returns>` and `<exception>`. Inside any of them, and in the summary text,

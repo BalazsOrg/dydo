@@ -1,4 +1,4 @@
-import { fullText } from './comment-text.mjs';
+import { fullText, lines } from './comment-text.mjs';
 import { whiteSpace } from './dotnet-text.mjs';
 
 const eslintLabels = new Set([
@@ -137,61 +137,14 @@ const typescriptPragma = (comment, leading) => {
   return comment.type === 'Line' ? typescriptLinePragma(text) : typescriptBlockPragma(text);
 };
 
-const babelPragmas = ['jsxImportSource', 'jsxRuntime', 'jsx', 'jsxFrag'].map((name) => new RegExp(`^\\s*(?:\\*\\s*)?@${name}\\s+(\\S+)\\s*$`, 'mu'));
-
-const babelPragma = (comment) => {
-  const match = babelPragmas.map((pragma) => pragma.exec(comment.value)).find(Boolean);
-  return match
-    ? `${comment.value.slice(0, match.index)}${unlessJsxName(match[1])}${comment.value.slice(match.index + match[0].length)}`
-    : null;
-};
-
 const afterMatch = (pattern) => (comment) => {
   const match = pattern.exec(comment.value);
   return match ? comment.value.slice(match[0].length) : null;
 };
 
-const exactly = (pattern, types = ['Line', 'Block']) => (comment) =>
-  (types.includes(comment.type) && pattern.test(comment.value) ? '' : null);
-
 const coverageHint = afterMatch(/^\*?\s*(?:istanbul|[cv]8|node:coverage)\s+ignore\s+(?:if|else|next|file|start|stop)(?=\W|$)/u);
 
-const nodeCoverage = exactly(/^ node:coverage (?:ignore next (?:\d+ )?|(?:enable|disable) )$/u, ['Block']);
-
 const annotation = afterMatch(/^\s*[#@]__(?:PURE|NO_SIDE_EFFECTS|INLINE|NOINLINE|KEY|MANGLE_PROP)__(?=\s|$)/u);
-
-const quoted = '(?:"(?:[^"\\\\\\n\\r]|\\\\.)*"|\'(?:[^\'\\\\\\n\\r]|\\\\.)*\')';
-
-const magicValue = `(?:${quoted}|-?\\d+(?:\\.\\d+)?|true|false|null|/(?:[^/\\\\\\n\\r]|\\\\.)+/[a-z]*`
-  + `|\\[\\s*(?:${quoted}(?:\\s*,\\s*${quoted})*)?\\s*,?\\s*\\])`;
-
-const webpackOptions = 'webpackChunkName|webpackMode|webpackPrefetch|webpackPreload|webpackIgnore|webpackInclude|webpackExclude'
-  + '|webpackExports|webpackFetchPriority';
-
-const webpackPatterns = ['webpackInclude', 'webpackExclude'];
-
-const magicPair = `(?:${webpackOptions})\\s*:\\s*${magicValue}`;
-
-const webpackComment = new RegExp(`^\\s*${magicPair}(?:\\s*,\\s*${magicPair})*\\s*,?\\s*$`, 'u');
-
-const webpackPair = new RegExp(`(${webpackOptions})\\s*:\\s*(${magicValue})`, 'gu');
-
-const webpackMagic = (comment) => {
-  if (!webpackComment.test(comment.value)) {
-    return null;
-  }
-  const pairs = [...comment.value.matchAll(webpackPair)].map(([, option, value]) => [webpackPatterns.includes(option), option, value]);
-  if (pairs.some(([pattern, , value]) => pattern !== value.startsWith('/'))) {
-    return null;
-  }
-  return pairs.filter(([pattern, option]) => !pattern && option !== 'webpackExports').map(([, , value]) => value).join('\n');
-};
-
-const sourceMap = exactly(/^[#@]\s*source(?:Mapping)?URL=\S*\s*$/u);
-
-const viteIgnore = exactly(/^\s*@vite-ignore\s*$/u, ['Block']);
-
-const prettierIgnore = (comment) => (comment.value.trim() === 'prettier-ignore' ? '' : null);
 
 const reSharperSuppression = new RegExp(`^//[${whiteSpace}]*ReSharper[${whiteSpace}]+(?:disable|restore)(?:[${whiteSpace}]|$)`, 'u');
 
@@ -206,7 +159,7 @@ const always = () => true;
 
 const mayBePragma = /@ts-|@jsx|</i;
 
-const mayBeDirective = /[@<_]|eslint|exported|global|ignore|node:coverage|webpack|ReSharper|sourceURL|sourceMappingURL/;
+const mayBeDirective = /[@<_]|eslint|exported|global|ignore|ReSharper/;
 
 const holds = (...words) => (value) => words.some((word) => value.includes(word));
 
@@ -216,17 +169,19 @@ const tools = [
   ['typescript', holds('@', '<'), (comment, leading) =>
     (comment.value.includes('@ts-') ? typescriptSuppression(comment) : null)
     ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading) : null)],
-  ['babel', holds('@jsx'), babelPragma],
-  ['coverage', holds('ignore', 'node:coverage'), (comment) => nodeCoverage(comment) ?? coverageHint(comment)],
+  ['coverage', holds('ignore'), coverageHint],
   ['annotation', holds('__'), annotation],
-  ['webpack', holds('webpack'), webpackMagic],
-  ['source-map', holds('sourceURL', 'sourceMappingURL'), sourceMap],
-  ['vite', holds('@vite-ignore'), viteIgnore],
-  ['prettier', holds('prettier-ignore'), prettierIgnore],
   ['resharper', holds('ReSharper'), reSharper],
 ];
 
-// TODO(remove-when: DYD-2458 rules the tool directive's reason, and this seam checks it)
+const separator = /\s-{2,}\s/u;
+
+const isReasoned = (comment) => {
+  const text = lines(comment).filter((line) => line !== '');
+  const found = text.length === 1 ? separator.exec(text[0]) : null;
+  return found !== null && /\p{L}/u.test(text[0].slice(found.index + found[0].length));
+};
+
 export const toolDirective = (comment, leading) => {
   if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
     return null;
@@ -234,7 +189,7 @@ export const toolDirective = (comment, leading) => {
   for (const [tool, mayHold, read] of tools) {
     const content = mayHold(comment.value) ? read(comment, leading) : null;
     if (content !== null) {
-      return { tool, content };
+      return { content, reasoned: tool === 'shebang' || isReasoned(comment) };
     }
   }
   return null;

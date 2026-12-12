@@ -7,7 +7,7 @@ public sealed class CommentCaseTableTests
     private static readonly string[] Keys = ["from", "comment", "expect", "only", "regraded"];
 
     private static readonly string[] Expectations =
-        ["pass", "form", "surface", "summary-lines", "tag-lines", "tag", "path", "file-line", "hash", "time-word"];
+        ["pass", "form", "reason","surface", "summary-lines", "tag-lines", "tag", "path", "file-line", "hash", "time-word"];
 
     public static TheoryData<string, string, string> Cases()
     {

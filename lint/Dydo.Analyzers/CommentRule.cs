@@ -9,7 +9,7 @@ internal static class CommentRule
     {
         if (ToolDirective.Is(block))
         {
-            return ContentBans.Find(Content(block));
+            return ContentBans.Find(Content(block)) ?? (ToolDirective.IsReasoned(block) ? null : Violation.NoReason);
         }
 
         if (CommentForms.IsTodoOrQuirk(block.Lines, out var banned))

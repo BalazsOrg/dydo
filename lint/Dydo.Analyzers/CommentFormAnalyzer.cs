@@ -52,7 +52,7 @@ public sealed class CommentFormAnalyzer : DiagnosticAnalyzer
 
 #pragma warning disable RS1030 // the driver's compilation caches its semantic models, and only a doc comment leading a member asks for one
     private static SemanticModel SemanticModelOf(Compilation compilation, SyntaxTree tree) => compilation.GetSemanticModel(tree);
-#pragma warning restore RS1030
+#pragma warning restore RS1030 // the one semantic model request ends here
 
     private static void Analyze(
         SyntaxTree tree,
@@ -66,6 +66,11 @@ public sealed class CommentFormAnalyzer : DiagnosticAnalyzer
             {
                 report(Diagnostic.Create(Rule, Location.Create(tree, block.Span), violation.Properties, violation.Fragment));
             }
+        }
+
+        foreach (var pragma in ToolDirective.PragmasWithoutComment(tree.GetRoot(cancellationToken)))
+        {
+            report(Diagnostic.Create(Rule, Location.Create(tree, pragma.Span), Violation.NoReason.Properties, Violation.NoReason.Fragment));
         }
     }
 }

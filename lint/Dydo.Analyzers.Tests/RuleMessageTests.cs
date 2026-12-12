@@ -16,6 +16,7 @@ public sealed class RuleMessageTests
     [Theory]
     [Trait("Job", "contract: DYD-1609 acceptance 5 - the message says where the prose belongs, names what failed and cites dydo DR 074")]
     [InlineData("// Why.\nclass C { }", "This comment is not an allowed form.")]
+    [InlineData("#pragma warning disable CS0618\nclass C { }", "This tool directive needs a one-line reason after its separator (' -- ', or '//' after a #pragma warning), with at least one word.")]
     [InlineData("/// <summary>Why.</summary>\nclass C { }", "This doc comment is off the published surface")]
     [InlineData("// QUIRK(Vendor): Lives in src/app beside it.\nclass C { }", "This comment holds a path ('src/app').")]
     [InlineData("// QUIRK(Vendor): Read at Name.cs:42 first.\nclass C { }", "This comment holds a file:line reference ('Name.cs:42').")]
