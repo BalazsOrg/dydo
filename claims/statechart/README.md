@@ -14,8 +14,11 @@ and [the captain's chart](../../statechart/captain/README.md) (DYD-1437).
 
 ## Charts, in the overview's order
 
-The TLC column records the run on the claim model at
-`81ea4f84ecec92fc69a9d74792e26fc4d6f45fe9` (DYD-1327). All 31 machines passed `NoDeadlock` then.
+The claim model comes from `81ea4f84ecec92fc69a9d74792e26fc4d6f45fe9`.
+The [DYD-1327 TLC run](https://linear.app/bodnar-balazs/issue/DYD-1327#comment-0c3a8f05-50fe-4196-bff0-663af0c4ba02)
+used `06b4567902321ef2e6d72688c550b17cc71e233d`, which corrected the Tribunal property
+`L18_ExchangeBeforeRuling`. All 31 machines passed the baseline `NoDeadlock` check.
+
 A chart draws fewer arrows than its transitions where several share both ends: their labels are joined with "or"
 on one arrow, and a self-loop (a counter step) is not drawn. The states column counts the
 machine's own states, not the `GAP` end a chart adds.
@@ -86,8 +89,9 @@ His walkthrough closed all ten in round 5 (DYD-1082 555a8300), and envoy 5 settl
 
 ## What to check today
 
-- **Envoy job skills (H23).** The coordinator uses the [envoy brief's table](../../skills/roles/officers/coordinator/resources/envoy-brief.md#skills) to pick skills by ticket Type and, for Questions, by stage. Check the rows and their skill and resource names by hand. The coordinator waits for the last envoy to report and for Balazs to close its thread before sending the next. No build checks the table or the closing instructions.
-- **Model properties (K3, K20).** `verification/statechart/run.py` runs TLC against [hand-written properties](../../verification/statechart/README.md), including one for each closed GAP. In `envoy`, `H23_ChildAfterResearch` checks that research precedes a council child or a queued call. The model has no job skill table.
+- **Envoy job skills (H23).** Check the [envoy brief's table](../../skills/roles/officers/coordinator/resources/envoy-brief.md#skills) by hand for each ticket Type and Question stage. [W43](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-bc27c6ec-c4b5-4e71-9c9e-02c99b28bf15) supersedes the `council` row. There is no separate council stage or chair ticket. The convening captain runs `/council` with fresh judges who hold no tickets. It owns the result and records it on its own ticket.
+- **Envoy handoff.** The coordinator waits for the last envoy to report and for Balazs to close its thread before sending the next. No build checks the table or the closing instructions.
+- **Model properties (K3, K20).** `verification/statechart/run.py` runs TLC against [hand-written properties](../../verification/statechart/README.md), including one for each closed GAP. In `envoy`, `H23_ChildAfterResearch` checks only that `Research` precedes `Queued` or the historical `Council` state. The model has no job skill table.
 - **File size (T15).** `bash tools/changed-file-sizes.sh` checks added and changed files against the merge base with `origin/feature/dydo-4-0-0` by default. It skips listed exceptions, prints the five largest files checked and fails above 20,000 bytes (5k tokens).
 
 ## Omissions
