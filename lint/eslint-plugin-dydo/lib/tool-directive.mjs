@@ -5,6 +5,10 @@ const eslintLabels = new Set([
   'eslint', 'eslint-enable', 'eslint-disable', 'eslint-disable-line', 'eslint-disable-next-line', 'exported', 'global', 'globals',
 ]);
 
+const blankOut = (match) => ' '.repeat(match.length);
+
+const eslintIdentifier = /(?<=^|[\s,:])@?[\w$-]+(?:\/[\w$-]+)*(?=[\s,:]|$)/gu;
+
 const eslint = (comment) => {
   const separator = /\s-{2,}\s/u.exec(comment.value);
   const directivePart = (separator ? comment.value.slice(0, separator.index) : comment.value).trim();
@@ -15,7 +19,8 @@ const eslint = (comment) => {
   if (!honoured) {
     return null;
   }
-  return separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
+  const reason = separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
+  return `${directivePart.slice(label.length).replace(eslintIdentifier, blankOut)}\n${reason}`;
 };
 
 const lastLineStart = (text) => Math.max(...['\n', '\r', '\u2028', '\u2029'].map((character) => text.lastIndexOf(character))) + 1;
@@ -33,18 +38,24 @@ const typescriptSuppression = (comment) => {
 };
 
 const tripleSlashPragmas = {
-  reference: [],
+  reference: ['path', 'types', 'lib', 'no-default-lib'],
   'amd-dependency': ['path'],
   'amd-module': ['name'],
 };
 
-const hasArgument = (text, name) => new RegExp(`(\\s${name}\\s*=\\s*)(?:(?:'([^']*)')|(?:"([^"]*)"))`, 'imu').test(text);
+const tripleSlashAttribute = /\s([\w-]+)\s*=\s*(?:'([^']*)'|"([^"]*)")/gu;
 
 const typescriptLinePragma = (text) => {
   const tripleSlash = /^\/\/\/\s*<(\S+)\s.*?\/>/mu.exec(text);
   if (tripleSlash) {
-    const required = tripleSlashPragmas[tripleSlash[1].toLowerCase()];
-    return required?.every((name) => hasArgument(text, name)) ? text.slice(tripleSlash[0].length) : null;
+    const recognised = tripleSlashPragmas[tripleSlash[1].toLowerCase()] ?? [];
+    const attributes = [...tripleSlash[0].matchAll(tripleSlashAttribute)]
+      .map(([, name, single, double]) => [name.toLowerCase(), single ?? double]);
+    if (!attributes.some(([name]) => recognised.includes(name))) {
+      return null;
+    }
+    const paths = attributes.filter(([name]) => name === 'path').map(([, value]) => value);
+    return [...paths, text.slice(tripleSlash[0].length)].join('\n');
   }
   const singleLine = /^\/\/\/?\s*@([^\s:]+)((?:[^\S\r\n]|:).*)?$/mu.exec(text);
   return ['ts-check', 'ts-nocheck'].includes(singleLine?.[1].toLowerCase()) ? singleLine[2] ?? '' : null;
@@ -52,17 +63,21 @@ const typescriptLinePragma = (text) => {
 
 const jsxPragmas = new Set(['jsx', 'jsxfrag', 'jsximportsource', 'jsxruntime']);
 
+const jsxName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*)$/u;
+
+const unlessJsxName = (argument) => (jsxName.test(argument) ? '' : argument);
+
 const typescriptBlockPragma = (text) => {
-  let reason = text.slice(2, -2);
+  let content = text.slice(2, -2);
   let found = false;
   for (const match of text.matchAll(/@(\S+)(\s+(?:\S.*)?)?$/gmu)) {
     const argument = match[2] === undefined || match[2].trim() !== '';
     if (jsxPragmas.has(match[1].toLowerCase()) && argument) {
       found = true;
-      reason = reason.replace(new RegExp(`@${match[1]}\\s*\\S*`, 'u'), '');
+      content = content.replace(new RegExp(`@${match[1]}\\s*(\\S*)`, 'u'), (_, value) => unlessJsxName(value));
     }
   }
-  return found ? reason : null;
+  return found ? content : null;
 };
 
 const typescriptPragma = (comment, leading) => {
@@ -77,7 +92,9 @@ const babelPragmas = ['jsxImportSource', 'jsxRuntime', 'jsx', 'jsxFrag'].map((na
 
 const babelPragma = (comment) => {
   const match = babelPragmas.map((pragma) => pragma.exec(comment.value)).find(Boolean);
-  return match ? comment.value.slice(0, match.index) + comment.value.slice(match.index + match[0].length) : null;
+  return match
+    ? `${comment.value.slice(0, match.index)}${unlessJsxName(match[1])}${comment.value.slice(match.index + match[0].length)}`
+    : null;
 };
 
 const afterMatch = (pattern) => (comment) => {
@@ -99,9 +116,26 @@ const quoted = '(?:"(?:[^"\\\\\\n\\r]|\\\\.)*"|\'(?:[^\'\\\\\\n\\r]|\\\\.)*\')';
 const magicValue = `(?:${quoted}|-?\\d+(?:\\.\\d+)?|true|false|null|/(?:[^/\\\\\\n\\r]|\\\\.)+/[a-z]*`
   + `|\\[\\s*(?:${quoted}(?:\\s*,\\s*${quoted})*)?\\s*,?\\s*\\])`;
 
-const magicPair = `webpack[A-Z][A-Za-z]+\\s*:\\s*${magicValue}`;
+const webpackOptions = 'webpackChunkName|webpackMode|webpackPrefetch|webpackPreload|webpackIgnore|webpackInclude|webpackExclude'
+  + '|webpackExports|webpackFetchPriority';
 
-const webpackMagic = exactly(new RegExp(`^\\s*${magicPair}(?:\\s*,\\s*${magicPair})*\\s*,?\\s*$`, 'u'));
+const magicPair = `(?:${webpackOptions})\\s*:\\s*${magicValue}`;
+
+const webpackComment = new RegExp(`^\\s*${magicPair}(?:\\s*,\\s*${magicPair})*\\s*,?\\s*$`, 'u');
+
+const webpackPair = new RegExp(`(${webpackOptions})\\s*:\\s*(${magicValue})`, 'gu');
+
+const webpackMagic = (comment) => {
+  if (!webpackComment.test(comment.value)) {
+    return null;
+  }
+  return [...comment.value.matchAll(webpackPair)]
+    .filter(([, option, value]) => option !== 'webpackExports' && !value.startsWith('/'))
+    .map(([, , value]) => value)
+    .join('\n');
+};
+
+const sourceMap = exactly(/^[#@][ \t]+source(?:Mapping)?URL=[^\s'"]+[ \t]*$/u);
 
 const viteIgnore = exactly(/^\s*@vite-ignore\s*$/u, ['Block']);
 
@@ -120,7 +154,7 @@ const always = () => true;
 
 const mayBePragma = /@ts-|@jsx|</i;
 
-const mayBeDirective = /[@<_]|eslint|exported|global|ignore|node:coverage|webpack|ReSharper/;
+const mayBeDirective = /[@<_]|eslint|exported|global|ignore|node:coverage|webpack|ReSharper|sourceURL|sourceMappingURL/;
 
 const holds = (...words) => (value) => words.some((word) => value.includes(word));
 
@@ -134,6 +168,7 @@ const tools = [
   ['coverage', holds('ignore', 'node:coverage'), (comment) => nodeCoverage(comment) ?? coverageHint(comment)],
   ['annotation', holds('__'), annotation],
   ['webpack', holds('webpack'), webpackMagic],
+  ['source-map', holds('sourceURL', 'sourceMappingURL'), sourceMap],
   ['vite', holds('@vite-ignore'), viteIgnore],
   ['prettier', holds('prettier-ignore'), prettierIgnore],
   ['resharper', holds('ReSharper'), reSharper],
@@ -145,9 +180,9 @@ export const toolDirective = (comment, leading) => {
     return null;
   }
   for (const [tool, mayHold, read] of tools) {
-    const reason = mayHold(comment.value) ? read(comment, leading) : null;
-    if (reason !== null) {
-      return { tool, reason };
+    const content = mayHold(comment.value) ? read(comment, leading) : null;
+    if (content !== null) {
+      return { tool, content };
     }
   }
   return null;

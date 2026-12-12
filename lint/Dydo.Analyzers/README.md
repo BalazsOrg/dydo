@@ -20,15 +20,21 @@ Adopting it includes making the project pass it, in the same change.
     line, and a `// ReSharper disable …` or `// ReSharper restore …` comment.
   - **Published surface:** an externally visible member of a project whose `IsPackable` is `true` or
     whose `PackageId` is set in the project. The doc comment holds at most 2 summary lines, plus one
-    line per `<param>`, `<returns>` and `<exception>`; inline tags inside them are fine, and no other
-    tag is allowed.
+    line per `<param>`, `<returns>` and `<exception>`. Inside any of them, and in the summary text,
+    only the inline tags `<see>`, `<paramref>`, `<typeparamref>` and `<c>` may appear; no other tag
+    is allowed, at any depth.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
-    currently and "in a real implementation" fail inside every form. URLs and `mailto:` addresses
-    are not paths.
+    currently and "in a real implementation" fail inside every form. A path is a slash or backslash
+    between path characters, a drive or UNC prefix, a file name with a known extension, or a
+    conventional extensionless file name such as `Dockerfile` or `Makefile`. URLs (balanced
+    parentheses included), `mailto:` addresses, `owner/repo#N` references and the words `and/or`
+    and `I/O` are not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but
+    not a path.
   - Generated code is not checked.
 
-The package's `build/Dydo.Analyzers.targets` reads `IsPackable` and `PackageId` as the project sets
-them, before the .NET SDK fills in its defaults, and hands them to the analyzer.
+The package's `build/Dydo.Analyzers.targets` hooks `build/Dydo.Analyzers.PublishedSurface.targets`
+in after the project's `Directory.Build.targets`. It reads `IsPackable` and `PackageId` as the
+project sets them, before the .NET SDK fills in its defaults, and hands them to the analyzer.
 
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/dotnet.md`.

@@ -39,6 +39,7 @@ check_analyzers() {
   expect_entries "$1" "Dydo.Analyzers.nuspec
 README.md
 analyzers/dotnet/cs/Dydo.Analyzers.dll
+build/Dydo.Analyzers.PublishedSurface.targets
 build/Dydo.Analyzers.targets"
   nuspec="$(manifest "$1" Dydo.Analyzers.nuspec)" || exit 1
   grep -q '<developmentDependency>true</developmentDependency>' <<<"$nuspec" || fail "$1 is not a development dependency"

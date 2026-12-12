@@ -34,8 +34,9 @@ export const compilerInvocation = (log, projectDirectory) => {
   const args = splitCommandLine(line.slice(line.search(/\/noconfig\b/)));
   const option = (name) => args.filter((arg) => arg.startsWith(`/${name}:`)).map((arg) => arg.slice(name.length + 2));
   const at = (path) => (isAbsolute(path) ? path : resolve(projectDirectory, path));
+  const isOption = (arg) => /^\/[a-z][a-z0-9]*(?:[:+-]|$)/i.test(arg);
   return {
-    sources: args.filter((arg) => !arg.startsWith('/') && arg.endsWith('.cs')).map(at),
+    sources: args.filter((arg) => !isOption(arg) && arg.endsWith('.cs')).map(at),
     configs: option('analyzerconfig').map(at),
     noWarn: new Set(option('nowarn').flatMap((list) => list.split(/[,;]/)).map((id) => id.trim()).filter(Boolean)),
   };

@@ -1,6 +1,6 @@
 import { violation } from './violation.mjs';
 
-const oneLineTags = new Set(['param', 'returns', 'return', 'throws', 'exception']);
+const oneLineTags = new Set(['param', 'returns', 'throws']);
 
 const blockTag = /^@([^\s{]+)/u;
 

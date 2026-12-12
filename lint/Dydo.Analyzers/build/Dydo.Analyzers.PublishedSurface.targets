@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <DydoAnalyzersIsPackable>$(IsPackable)</DydoAnalyzersIsPackable>
+    <DydoAnalyzersPackageId>$(PackageId)</DydoAnalyzersPackageId>
+  </PropertyGroup>
+</Project>

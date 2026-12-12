@@ -15,11 +15,16 @@ internal static class DocShape
     {
         var summaryLines = new HashSet<int>();
         var cursor = 0;
-        foreach (var element in DocElements.TopLevel(body).Where(element => !InlineTags.Contains(element.Name)))
+        foreach (var element in DocElements.TopLevel(body))
         {
-            if (element.Name != Summary && !OneLineTags.Contains(element.Name))
+            if (Disallowed(element) is { } tag)
             {
-                return Violation.Tag(element.Name);
+                return Violation.Tag(tag);
+            }
+
+            if (InlineTags.Contains(element.Name))
+            {
+                continue;
             }
 
             summaryLines.UnionWith(ContentLines(body, cursor, element.Start));
@@ -38,6 +43,11 @@ internal static class DocShape
         summaryLines.UnionWith(ContentLines(body, cursor, body.Length));
         return summaryLines.Count > 2 ? Violation.SummaryLines() : null;
     }
+
+    private static string? Disallowed(DocElement element) =>
+        element.Name == Summary || OneLineTags.Contains(element.Name) || InlineTags.Contains(element.Name)
+            ? element.Nested.FirstOrDefault(name => !InlineTags.Contains(name))
+            : element.Name;
 
     private static IEnumerable<int> ContentLines(string body, int from, int to)
     {

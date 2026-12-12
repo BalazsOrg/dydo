@@ -1,3 +1,4 @@
+import { find } from './content-bans.mjs';
 import { isBlank } from './dotnet-text.mjs';
 
 const todoOpening = 'TODO(';
@@ -6,6 +7,18 @@ const todoKey = 'remove-when:';
 
 const quirkOpening = 'QUIRK(';
 
+const quotes = '\'"`';
+
+const letterOrDigit = /[\p{L}\p{Nd}]/u;
+
+const quoteEnd = (text, index) => {
+  if (!quotes.includes(text[index]) || letterOrDigit.test(text[index - 1])) {
+    return index;
+  }
+  const end = text.indexOf(text[index], index + 1);
+  return end > 0 ? end : index;
+};
+
 const closing = (text, open) => {
   let depth = 0;
   for (let index = open; index < text.length; index++) {
@@ -13,6 +26,8 @@ const closing = (text, open) => {
       depth++;
     } else if (text[index] === ')' && --depth === 0) {
       return index;
+    } else {
+      index = quoteEnd(text, index);
     }
   }
   return -1;
@@ -37,7 +52,14 @@ const isQuirk = (line) => {
     && !isBlank(line.slice(close + 2));
 };
 
-export const isTodoOrQuirk = (lines) => {
+export const todoOrQuirk = (lines) => {
   const text = lines.filter((line) => line.length > 0);
-  return text.length === 1 && (isTodo(text[0]) || isQuirk(text[0]));
+  if (text.length !== 1) {
+    return null;
+  }
+  const [line] = text;
+  if (isTodo(line)) {
+    return { banned: find(line) };
+  }
+  return isQuirk(line) ? { banned: find(line, quirkOpening.length, closing(line, quirkOpening.length - 1)) } : null;
 };

@@ -1,4 +1,4 @@
-import { isTodoOrQuirk } from '../lib/comment-forms.mjs';
+import { todoOrQuirk } from '../lib/comment-forms.mjs';
 import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
@@ -58,13 +58,11 @@ export default {
         const evaluate = (comment) => {
           const directive = toolDirective(comment, comment.range[1] <= firstToken);
           if (directive) {
-            return find(directive.reason);
+            return find(directive.content);
           }
-          if (mayBeTodoOrQuirk(comment)) {
-            const text = lines(comment);
-            if (isTodoOrQuirk(text)) {
-              return find(text.join('\n'));
-            }
+          const form = mayBeTodoOrQuirk(comment) ? todoOrQuirk(lines(comment)) : null;
+          if (form) {
+            return form.banned;
           }
           if (!isDoc(comment)) {
             return violation('form');

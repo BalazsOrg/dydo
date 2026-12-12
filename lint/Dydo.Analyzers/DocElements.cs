@@ -11,6 +11,8 @@ internal sealed class DocElements
 
     private readonly Stack<string> open = new();
 
+    private List<string> nested = new();
+
     private Match? start;
 
     internal static IReadOnlyList<DocElement> TopLevel(string body)
@@ -44,9 +46,13 @@ internal sealed class DocElements
         {
             Close(tag, name);
         }
-        else if (!selfClosing)
+        else
         {
-            open.Push(name);
+            nested.Add(name);
+            if (!selfClosing)
+            {
+                open.Push(name);
+            }
         }
     }
 
@@ -59,11 +65,12 @@ internal sealed class DocElements
 
         if (selfClosing)
         {
-            found.Add(new DocElement(name, tag.Index, EndOf(tag), EndOf(tag), EndOf(tag)));
+            found.Add(new DocElement(name, tag.Index, EndOf(tag), EndOf(tag), EndOf(tag), new List<string>()));
             return;
         }
 
         start = tag;
+        nested = new List<string>();
         open.Push(name);
     }
 
@@ -87,6 +94,6 @@ internal sealed class DocElements
     private void Add(int innerEnd, int end)
     {
         var opening = start!;
-        found.Add(new DocElement(opening.Groups[2].Value, opening.Index, EndOf(opening), innerEnd, end));
+        found.Add(new DocElement(opening.Groups[2].Value, opening.Index, EndOf(opening), innerEnd, end, nested));
     }
 }

@@ -36,8 +36,9 @@ internal sealed class BuildProperties
     private static Dictionary<string, string> ReadShippedTargets()
     {
         var targets = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Dydo.Analyzers.targets"));
+        var capture = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Dydo.Analyzers.PublishedSurface.targets"));
         var visible = targets.Descendants("CompilerVisibleProperty").Select(item => (string)item.Attribute("Include")!).ToHashSet();
-        return targets.Descendants("PropertyGroup").Elements()
+        return capture.Descendants("PropertyGroup").Elements()
             .Where(property => visible.Contains(property.Name.LocalName))
             .ToDictionary(property => property.Value.Trim().TrimStart('$', '(').TrimEnd(')'), property => property.Name.LocalName);
     }

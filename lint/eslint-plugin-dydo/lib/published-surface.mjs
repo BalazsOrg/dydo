@@ -79,22 +79,60 @@ export const isPublishedFile = (filename) => {
   return publishedTargets(manifest).includes(file);
 };
 
-const exportedNames = (program) => {
-  const names = new Set();
-  for (const statement of program.body) {
-    if (statement.type === 'ExportNamedDeclaration' && !statement.declaration && !statement.source) {
-      statement.specifiers.forEach((specifier) => names.add(specifier.local.name));
-    } else if (statement.type === 'ExportDefaultDeclaration' && statement.declaration.type === 'Identifier') {
-      names.add(statement.declaration.name);
-    } else if (statement.type === 'TSExportAssignment' && statement.expression.type === 'Identifier') {
-      names.add(statement.expression.name);
-    }
+const identifierName = (node) => (node?.type === 'Identifier' ? [node.name] : []);
+
+const isModuleExports = (node) => node.type === 'MemberExpression' && !node.computed
+  && node.object.type === 'Identifier' && node.object.name === 'module' && node.property.name === 'exports';
+
+const isExportsObject = (node) => (node.type === 'Identifier' && node.name === 'exports') || isModuleExports(node);
+
+const commonJsNames = ({ left, right }) => {
+  if (isModuleExports(left)) {
+    return right.type === 'ObjectExpression'
+      ? right.properties.flatMap((property) => (property.type === 'Property' ? identifierName(property.value) : []))
+      : identifierName(right);
   }
-  return names;
+  return left.type === 'MemberExpression' && isExportsObject(left.object) ? identifierName(right) : [];
+};
+
+const namesExportedBy = (statement) => {
+  switch (statement.type) {
+    case 'ExportNamedDeclaration':
+      return statement.declaration || statement.source ? [] : statement.specifiers.map((specifier) => specifier.local.name);
+    case 'ExportDefaultDeclaration':
+      return identifierName(statement.declaration);
+    case 'TSExportAssignment':
+      return identifierName(statement.expression);
+    case 'ExpressionStatement':
+      return statement.expression.type === 'AssignmentExpression' && statement.expression.operator === '='
+        ? commonJsNames(statement.expression)
+        : [];
+    default:
+      return [];
+  }
+};
+
+const exportedNames = (program) => new Set(program.body.flatMap(namesExportedBy));
+
+const bindingNames = (pattern) => {
+  switch (pattern?.type) {
+    case 'Identifier':
+      return [pattern.name];
+    case 'ObjectPattern':
+      return pattern.properties.flatMap((property) => bindingNames(property.type === 'RestElement' ? property : property.value));
+    case 'ArrayPattern':
+      return pattern.elements.flatMap(bindingNames);
+    case 'AssignmentPattern':
+      return bindingNames(pattern.left);
+    case 'RestElement':
+      return bindingNames(pattern.argument);
+    default:
+      return [];
+  }
 };
 
 const declaredNames = (node) => (node.type === 'VariableDeclaration'
-  ? node.declarations.map((declarator) => declarator.id.name)
+  ? node.declarations.flatMap((declarator) => bindingNames(declarator.id))
   : [node.id?.name]);
 
 const isPrivate = (node) => node.accessibility === 'private' || node.key?.type === 'PrivateIdentifier';
@@ -147,7 +185,7 @@ export const surface = (program) => {
       return !isPrivate(node) && declaration !== null && isPublished(declaration);
     }
     if (node.type === 'VariableDeclarator') {
-      return inScope(node.parent, [node.id.name]);
+      return inScope(node.parent, bindingNames(node.id));
     }
     return inScope(node, declaredNames(node));
   };

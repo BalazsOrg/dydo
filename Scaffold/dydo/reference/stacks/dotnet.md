@@ -60,8 +60,8 @@ says how an entry is written.
   `QUIRK(<upstream>): …` on one line, a tool directive (`#pragma warning disable|restore` with its
   comment, or `// ReSharper disable|restore …`), or a doc comment on the published surface. The
   published surface is an externally visible member of a project whose `IsPackable` is `true` or
-  whose `PackageId` is set in the project; the package's `build/Dydo.Analyzers.targets` reads both
-  before the .NET SDK fills in its defaults. Paths, `file:line`, commit hashes and time words fail
+  whose `PackageId` is set in the project; the package's `build/` targets read both after the
+  project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths, `file:line`, commit hashes and time words fail
   inside every form. dydo writes a rule only for a gap no maintained rule fills.
 
 ## Rules

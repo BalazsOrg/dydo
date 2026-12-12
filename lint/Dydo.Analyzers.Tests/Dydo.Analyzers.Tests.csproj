@@ -27,7 +27,7 @@
 
   <ItemGroup>
     <None Include="../comment-cases.json" Link="comment-cases.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../Dydo.Analyzers/build/Dydo.Analyzers.targets" Link="Dydo.Analyzers.targets" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Dydo.Analyzers/build/*.targets" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

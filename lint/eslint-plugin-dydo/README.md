@@ -30,29 +30,41 @@ Adopting it includes making the project pass it, in the same change.
       reports it as unsupported.
     - TypeScript: `@ts-expect-error` and `@ts-ignore` at the start of a `//` comment or of a `/* */`
       comment's last line, in lowercase; and before the file's first token, `// @ts-check`,
-      `// @ts-nocheck`, `/// <reference …/>`, `/// <amd-module …/>`, `/// <amd-dependency …/>`
-      and the `@jsx`, `@jsxFrag`, `@jsxImportSource` and `@jsxRuntime` pragmas, in any case.
+      `// @ts-nocheck`, `/// <reference …/>` with a `path`, `types`, `lib` or `no-default-lib`,
+      `/// <amd-module name=…/>`, `/// <amd-dependency path=…/>` and the `@jsx`, `@jsxFrag`,
+      `@jsxImportSource` and `@jsxRuntime` pragmas, in any case.
     - Babel: a line of a comment holding only `@jsx`, `@jsxFrag`, `@jsxImportSource` or
       `@jsxRuntime` and its value, anywhere in the file.
     - Coverage: `istanbul`, `c8`, `v8` and `node:coverage` `ignore if`, `else`, `next`, `file`,
       `start` and `stop`, and `/* node:coverage enable */` and `/* node:coverage disable */`.
     - Bundlers and minifiers: `#__PURE__`, `#__NO_SIDE_EFFECTS__`, `#__INLINE__`,
       `#__NOINLINE__`, `#__KEY__` and `#__MANGLE_PROP__`, with `#` or `@`, opening the comment;
-      a comment of webpack magic comments only (`webpackChunkName: "name"` and its siblings); and
-      `/* @vite-ignore */`.
+      a comment of webpack magic comments only, each one of webpack's options (`webpackChunkName`,
+      `webpackMode`, `webpackPrefetch`, `webpackPreload`, `webpackIgnore`, `webpackInclude`,
+      `webpackExclude`, `webpackExports` and `webpackFetchPriority`); and `/* @vite-ignore */`.
+    - Source maps: `# sourceMappingURL=<url>` or `# sourceURL=<url>`, with `#` or `@`, filling the
+      comment.
     - Prettier: `prettier-ignore`. ReSharper: `// ReSharper disable …` and `// ReSharper restore …`.
     - A shebang.
 
     The directive's reason is not checked yet.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
-    file that the nearest `package.json`'s `exports` map names as a concrete target. Every leaf of
-    a conditional export counts; a target with `*`, a folder target and a target without `./`
-    publish nothing. The JSDoc comment holds at most 2 summary lines, plus one line per `@param`,
-    `@returns` (`@return`) and `@throws` (`@exception`); no other block tag is allowed.
+    file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
+    is exported by an `export` statement, by name (destructured bindings included), or at the top
+    level by CommonJS: `exports.x = x`, `module.exports.x = x`, `module.exports = x` or
+    `module.exports = { x }`. Every leaf of a conditional export counts; a target with `*`, a folder
+    target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
+    lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
+    `@return` and `@exception` included.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
-    currently and "in a real implementation" fail inside every form. In a tool directive only its
-    reason is read, so a rule name such as `@typescript-eslint/no-explicit-any` or `no-new` is
-    not prose. URLs, `mailto:` addresses and `owner/repo#N` references are not paths.
+    currently and "in a real implementation" fail inside every form. In a tool directive every
+    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs,
+    severities and global names; TypeScript `types`, `lib` and module names; JSX factory and
+    import-source names; webpack export names and patterns; and source-map URLs. So
+    `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while
+    `/// <reference path="./globals.d.ts" />` reports a path. URLs (balanced parentheses
+    included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are
+    not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but not a path.
 
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/typescript.md`.

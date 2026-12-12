@@ -65,6 +65,13 @@ test('analyzer config: the compiler command line names the sources, configs and 
   assert.deepEqual([...invocation.noWarn], ['S100', 'DYDA001', '1701']);
 });
 
+test('dyd-2472: analyzer config: an absolute source, such as a linked Compile item, is a source and not an option', () => {
+  const log = '  /sdk/Roslyn/bincore/csc /noconfig /warnaserror+ /debug- /nowarn:CS1 /analyzerconfig:/repo/.editorconfig /shared/Api.cs "/shared/A B.cs" /out:obj/x.dll Program.cs\n';
+  const invocation = compilerInvocation(log, '/repo/app');
+  assert.deepEqual(invocation.sources, ['/shared/Api.cs', '/shared/A B.cs', '/repo/app/Program.cs']);
+  assert.deepEqual(invocation.configs, ['/repo/.editorconfig']);
+});
+
 test('analyzer config: an id setting beats its category, a category beats the default, the nearest file wins', () => {
   const root = parseConfig([
     'root = true', '[*.cs]',

@@ -7,9 +7,14 @@ internal static class CommentRule
 {
     internal static Violation? Evaluate(CommentBlock block, Func<MemberDeclarationSyntax, bool> isPublished)
     {
-        if (ToolDirective.Is(block) || CommentForms.IsTodoOrQuirk(block.Lines))
+        if (ToolDirective.Is(block))
         {
             return ContentBans.Find(Content(block));
+        }
+
+        if (CommentForms.IsTodoOrQuirk(block.Lines, out var banned))
+        {
+            return banned;
         }
 
         if (!block.IsDoc)

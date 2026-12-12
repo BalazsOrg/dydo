@@ -12,10 +12,31 @@ internal static class CommentForms
 
     private const string QuirkOpening = "QUIRK(";
 
-    internal static bool IsTodoOrQuirk(IEnumerable<string> lines)
+    private const string Quotes = "'\"`";
+
+    internal static bool IsTodoOrQuirk(IEnumerable<string> lines, out Violation? banned)
     {
         var text = lines.Where(line => line.Length > 0).ToList();
-        return text.Count == 1 && (IsTodo(text[0]) || IsQuirk(text[0]));
+        banned = null;
+        if (text.Count != 1)
+        {
+            return false;
+        }
+
+        var line = text[0];
+        if (IsTodo(line))
+        {
+            banned = ContentBans.Find(line);
+            return true;
+        }
+
+        if (IsQuirk(line))
+        {
+            banned = ContentBans.Find(line, QuirkOpening.Length, Closing(line, QuirkOpening.Length - 1));
+            return true;
+        }
+
+        return false;
     }
 
     private static bool IsTodo(string line)
@@ -57,8 +78,23 @@ internal static class CommentForms
             {
                 return index;
             }
+            else
+            {
+                index = QuoteEnd(text, index);
+            }
         }
 
         return -1;
+    }
+
+    private static int QuoteEnd(string text, int index)
+    {
+        if (Quotes.IndexOf(text[index]) < 0 || char.IsLetterOrDigit(text[index - 1]))
+        {
+            return index;
+        }
+
+        var end = text.IndexOf(text[index], index + 1);
+        return end > 0 ? end : index;
     }
 }

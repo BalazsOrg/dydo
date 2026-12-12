@@ -7,10 +7,27 @@ internal static class ContentBans
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     private static readonly Regex Url = new(
-        @"\b[a-z][a-z0-9+.-]*://[^\s<>""'()\[\]{},]*|\bmailto:[^\s<>""'()\[\]{},]*", Options);
+        """
+        \b[a-z][a-z0-9+.-]*://(?:[^\s<>"'()\[\]{},]|\([^\s<>"'()\[\]{},]*\))*
+        | \bmailto:(?:[^\s<>"'()\[\]{},]|\([^\s<>"'()\[\]{},]*\))*
+        """,
+        Options | RegexOptions.IgnorePatternWhitespace);
 
     private static readonly Regex UpstreamReference = new(
         @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
+
+    private static readonly Regex SlashWord = new(
+        @"(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]/[oO][rR]|[iI]/[oO])(?![\p{L}\p{N}_/\\-]|\.[\p{L}\p{N}])", RegexOptions.CultureInvariant);
+
+    private static readonly Regex BareFileName = new(
+        """
+        (?<![/\\])
+        (?: \b[\w.-]+\.(?:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
+            |ya?ml|xml|html|css|scss|toml|props|targets)\b
+          | \b(?:Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Gemfile|Rakefile|Procfile|Brewfile|Justfile)\b )
+        (?![/\\])
+        """,
+        RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace);
 
     private static readonly Regex FileLine = new(@"\b[\w.-]*[a-z][\w.-]*:[0-9]+\b", Options);
 
@@ -21,11 +38,12 @@ internal static class ContentBans
         | \p{N}/[\p{L}_.-]
         | (?<=^|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}`'"<>])/(?!(?-i:summary|remarks|returns|param|typeparam|value|example|exception|see
             |seealso|c|code|para|list|item|term|description|paramref|typeparamref|inheritdoc|include)>)[\p{L}\p{N}_.-]
-        | [\p{L}\p{N}]\\[\p{L}\p{N}]
+        | [\p{L}\p{N}]\\[\p{L}\p{N}_]
         | \\\\[\p{L}\p{N}_.$-]
         | \b[a-z]:[\\/]
         | \b[\w.-]+\.(?-i:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
             |ya?ml|xml|html|css|scss|toml|props|targets)\b
+        | \b(?-i:Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Gemfile|Rakefile|Procfile|Brewfile|Justfile)\b
         """,
         Options | RegexOptions.IgnorePatternWhitespace);
 
@@ -35,9 +53,14 @@ internal static class ContentBans
 
     private static readonly Regex WhiteSpace = new(@"\s+", RegexOptions.CultureInvariant);
 
-    internal static Violation? Find(string content)
+    internal static Violation? Find(string content, int upstreamStart = 0, int upstreamEnd = 0)
     {
-        var text = ByScalar(Blank(UpstreamReference, Blank(Url, content)));
+        var scalar = ByScalar(Blank(SlashWord, Blank(UpstreamReference, Blank(Url, content))));
+        var text = upstreamEnd > upstreamStart
+            ? scalar.Substring(0, upstreamStart)
+                + Blank(BareFileName, scalar.Substring(upstreamStart, upstreamEnd - upstreamStart))
+                + scalar.Substring(upstreamEnd)
+            : scalar;
         return First(FileLine, content, text, "file-line", "a file:line reference")
             ?? First(Path, content, text, "path", "a path")
             ?? First(Hash, content, text, "hash", "a commit hash")
