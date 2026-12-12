@@ -17,7 +17,7 @@ for every need by “Results” below. Check even before a Fix or Review exists.
 On receipt, wake, restart and release reconcile each need separately. Before each
 action apply “One dispatcher” in `/wayfinder`. Leave held needs untouched.
 
-1. The research officer uses the resolution from [Finish a Question](finish-question.md).
+1. The answering officer or researcher's officer verifies the recorded Question result.
    The Enablement's officer (coordinator for a bundle) verifies recorded work against
    its contract. Approval alone cannot prove setup. Completion grants no permission.
 2. That officer uses [Delivery](delivery.md) once per waiting owner (officer if unassigned).

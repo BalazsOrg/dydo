@@ -6,6 +6,10 @@ in `/wayfinder`. Leave held needs untouched. Continue from the first missing ste
 Use [Delivery](delivery.md) at every hop, including a wake carrying the result.
 Match the result comment and destination. Skip self-delivery.
 
+For a FAIL check [Review evidence](review-evidence.md), even on silent return.
+For a direct [officer answer](officer-answer.md) finish there and stop.
+For a Question assigned to a researcher continue below.
+
 1. Require a settled decision, actual user answer or confirmed withdrawal. Keep the
    research Question and waiting work open on preparation or a proposed reframe alone.
 2. Match the result to the original research by need and source links, even after
@@ -32,6 +36,5 @@ Match the result comment and destination. Skip self-delivery.
    confirmed reason and sets it Canceled. Leave a wrapper open for outstanding needs.
    For a member never started separately, have its authorised holder reconcile the
    recorded outcome. Bundling alone gives nobody authority to close another's work.
-7. Preserve any FAIL and its blockers in the answer. Follow [Waiting work](waiting-work.md)
-   through the research and every linked stage for delivery, blocker handling and
-   readiness, even after prior delivery. Closing a Question alone releases no work.
+7. Follow [Waiting work](waiting-work.md) through every linked stage for delivery,
+   blocker handling and readiness, even after prior delivery.

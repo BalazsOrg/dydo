@@ -27,12 +27,13 @@ of use. Leave held work untouched. Record only non-sensitive references.
 - Before a launch or same-thread wake, look up the triggering event in the existing records.
   Match the existing assignment, thread and specific release, stop, level raise or other event.
   Repeated observation of one event is the same request. A later event needs its own check.
-- Before submission, record a unique pending attempt with the owner, scope and event on the
-  ticket. For a wake, link it to the original assignment. Keep the two references distinct.
-  For a ticketless coordinator wake use the existing authorised Project or host record.
-  If you cannot record the attempt durably, stop before submission.
-- Include the attempt reference in the submission for host lookup where supported. Record
-  the outcome and any host ID against that attempt.
+- Before submission record a unique pending attempt with owner, scope and event on the
+  ticket. Link each wake to its original assignment with a distinct attempt reference.
+  For Reviews retain judged work, candidate, round, role, scope and assigned level
+  from the brief with each attempt, including authorised changes.
+  For a ticketless coordinator wake use an authorised Project or host record.
+- Without a durable record stop. Submit the reference for host lookup where supported.
+  Record the outcome and any host ID against that attempt.
 - On restart, repeated event or lost reply, reconcile the exact attempt first. Acceptance of the assignment
   or a previous wake proves nothing about this wake. Reuse an accepted attempt and check its
   progress. If lookup is unsupported or uncertain, leave it pending and stop for that work.
