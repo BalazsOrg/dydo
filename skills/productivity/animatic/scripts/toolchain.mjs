@@ -196,9 +196,8 @@ function checkBinaries(bins) {
 function canMuxVideo() {
   // Pipe a short fragmented MP4 to ffprobe. Nothing is written to disk.
   const movie = spawnSync("ffmpeg", [
-    "-v", "error", "-f", "lavfi", "-i", "color=size=16x16:rate=30:duration=0.1",
-    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=0.1",
-    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    "-v", "error", "-filter_complex", "color=size=16x16:rate=30:duration=0.1[v];anullsrc=r=48000:cl=mono:d=0.1[a]",
+    "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
   ]);
   if (movie.status !== 0 || !movie.stdout?.length) return false;
@@ -246,7 +245,27 @@ function requireApproval(step, problem, change, inputs = []) {
   die(`${problem}. ${change}. ${instruction}`);
 }
 
+// npm writes nested content, index and log paths. Stop before setup if any
+// part of this dedicated cache redirects those writes outside the project.
+function checkNpmCache(cache) {
+  const stat = fs.lstatSync(cache, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (!stat.isDirectory()) die(`Invalid npm cache destination at ${cache}`);
+  const pending = [cache];
+  while (pending.length) {
+    const dir = pending.pop();
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) die(`Redirected npm cache destination at ${file}`);
+      if (entry.isDirectory()) pending.push(file);
+    }
+  }
+}
+
 function installPackages(wanted, missing) {
+  const cache = path.join(HOME, ".npm-cache");
+  const logs = path.join(cache, "_logs");
+  checkNpmCache(cache);
   const manifests = ["package.json", "package-lock.json", "npm-shrinkwrap.json"];
   for (const name of ["node_modules", ...manifests]) {
     const file = path.join(HOME, name);
@@ -257,16 +276,20 @@ function installPackages(wanted, missing) {
     return fs.existsSync(file) ? sha(fs.readFileSync(file)) : null;
   });
   requireApproval("packages", `Missing or unusable: ${missing.join(", ")}`,
-    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. A Playwright update may require a separate Chromium install`, inputs);
+    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
   if (effectiveHome(HOME) !== HOME) die("npm destination changed. Run check again.");
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
   if (!fs.existsSync(manifest)) fs.writeFileSync(manifest, JSON.stringify({ name: "animatic-deps", private: true }));
   const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
   for (const key of Object.keys(env)) {
-    if (/^npm_config_(global|prefix|location|workspaces?)$/i.test(key)) delete env[key];
+    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir)$/i.test(key)) delete env[key];
   }
-  install("npm", ["install", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
+  // Pin the child's defaults too. CLI options take precedence over npmrc
+  // and resolve from HOME without interpolating paths into a Windows shell.
+  env.npm_config_cache = cache;
+  env.npm_config_logs_dir = logs;
+  install("npm", ["install", "--cache=./.npm-cache", "--logs-dir=./.npm-cache/_logs", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
     "--no-fund", "--no-audit", ...wanted], env);
   return "npm";
 }

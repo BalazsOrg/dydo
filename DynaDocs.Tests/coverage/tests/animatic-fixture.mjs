@@ -155,6 +155,15 @@ function fixture(t) {
         const global = !args.includes("--global=false") && (options.env.NPM_CONFIG_GLOBAL === "true" || process.env.TEST_GLOBAL);
         const prefix = args.find(arg => arg.startsWith("--prefix="))?.slice(9) || options.env.npm_config_prefix || process.env.TEST_PREFIX || ".";
         fs.writeFileSync("npm-target", path.resolve(options.cwd, prefix, global ? "lib/node_modules" : "node_modules"));
+        const config = (key, fallback) => {
+          const cli = args.find(arg => arg.startsWith("--" + key + "="))?.slice(key.length + 3);
+          const names = Object.keys(options.env).filter(name => name.toLowerCase().replaceAll("_", "-") === "npm-config-" + key);
+          const inherited = names.map(name => path.resolve(options.cwd, options.env[name]));
+          return { target: path.resolve(options.cwd, cli || inherited[0] || fallback), inherited };
+        };
+        const cache = config("cache", "configured-cache");
+        const logs = config("logs-dir", "configured-logs");
+        fs.writeFileSync("npm-storage", JSON.stringify({ cache, logs }));
         fs.renameSync("node_modules/shiki.absent", "node_modules/shiki");
         return {status:0};
       }

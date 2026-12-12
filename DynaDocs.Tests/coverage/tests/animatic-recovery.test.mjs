@@ -174,3 +174,81 @@ test("npm stops before writing through a redirected node_modules", t => {
   assert.equal(actions(), "");
   assert.ok(!fs.existsSync(file("package.json")));
 });
+
+// Job: trap: DYD-2582, npm inherited cache and log paths outside the disclosed project.
+for (const source of ["environment", "configuration"]) {
+  test("npm cache and logs stay local despite changed " + source, t => {
+    const { run, hide, file, read, actions } = fixture(t);
+    hide("node_modules/shiki");
+    const approved = approval(run, /shiki/);
+    const cache = file(".npm-cache");
+    const logs = path.join(cache, "_logs");
+    const report = run("check");
+    stopped(report, /shiki/);
+    assert.ok(report.output.includes(cache) && report.output.includes(logs), report.output);
+    assert.ok(!fs.existsSync(cache));
+    const env = source === "environment" ? {
+      npm_config_cache: file("outside-cache"), NPM_CONFIG_CACHE: file("upper-cache"),
+      NPM_CONFIG_LOGS_DIR: file("outside-logs"), "npm_config_logs-dir": file("other-logs"),
+    } : {};
+    succeeds(run("setup", approved, env), /check/);
+    const storage = JSON.parse(read("npm-storage"));
+    assert.equal(storage.cache.target, cache);
+    assert.equal(storage.logs.target, logs);
+    assert.ok(storage.cache.inherited.every(value => value === cache));
+    assert.ok(storage.logs.inherited.every(value => value === logs));
+    assert.equal(actions(), "npm ");
+  });
+}
+
+// Job: trap: DYD-2582, the approved directory itself or a nested npm path can redirect writes.
+for (const redirect of [".npm-cache", ".npm-cache/_logs", ".npm-cache/_cacache/content-v2"]) {
+  test("npm cache rejects a redirect at " + redirect + " before writes", t => {
+    const { run, hide, file, actions } = fixture(t);
+    hide("node_modules/shiki");
+    const approved = approval(run, /shiki/);
+    fs.mkdirSync(file("external"));
+    fs.mkdirSync(path.dirname(file(redirect)), { recursive: true });
+    link(file, "external", redirect);
+    stopped(run("setup", approved), /npm.*destination/i);
+    assert.equal(actions(), "");
+    assert.ok(!fs.existsSync(file("package.json")));
+  });
+}
+
+// Job: trap: DYD-2582, the previous bundle survived but its empty parent had disappeared.
+test("model parent is recreated only during approved local recovery", t => {
+  const { run, hide, file, read, approved, actions } = interrupt(t, "moved");
+  const parent = path.dirname(model);
+  hide(parent);
+  const recovery = approval(run, /recover/i);
+  stopped(run("setup", approved), /recover/i);
+  assert.ok(!fs.existsSync(file(parent)));
+  assert.equal(read(lock + "/previous/notes"), "unrelated");
+  succeeds(run("setup", recovery), /check/);
+  assert.equal(read(weights), "corrupt");
+  assert.equal(read(model + "/notes"), "unrelated");
+  assert.ok(!fs.existsSync(file(lock)));
+  assert.equal(actions(), "download ");
+});
+
+// Job: trap: DYD-2582, accepting a new symlink while restoring redirects the saved bundle.
+test("model parent recovery refuses a new redirect and keeps its backup", t => {
+  const { run, hide, file, read, actions } = interrupt(t, "moved");
+  const parent = path.dirname(model);
+  hide(parent);
+  const recovery = approval(run, /recover/i);
+  fs.mkdirSync(file("unrelated"));
+  link(file, "unrelated", parent);
+  stopped(run("setup", recovery), /model directory/);
+  assert.equal(read(lock + "/previous/notes"), "unrelated");
+  assert.deepEqual(fs.readdirSync(file("unrelated")), []);
+  assert.equal(actions(), "download ");
+});
+
+// Job: trap: DYD-2582, a build-capable ffmpeg may omit the lavfi input device.
+test("full readiness does not require the lavfi input device", t => {
+  const { run, actions } = fixture(t);
+  succeeds(run("check", [], { MISSING_CODEC: "lavfi" }), /Ready/);
+  assert.equal(actions(), "");
+});

@@ -54,16 +54,20 @@ function checkDestination(destination, files) {
 function recover({ root, lock, destination, approve }) {
   const owner = interruptedOwner(lock, root);
   const previous = path.join(lock, "previous");
-  checkDirectory(path.dirname(destination));
+  const parent = path.dirname(destination);
+  checkDirectory(parent);
   const live = checkDirectory(destination);
   const restore = checkDirectory(previous) && !live;
   const retained = path.join(root, archivePrefix + owner.slice(-36));
   if (entry(retained)) throw Error(`Recovery destination occupied. Inspect ${retained}`);
-  const action = restore ? "Restore the previous bundle" : "Preserve the current state";
+  const action = restore ? "Recreate the parent if missing and restore the previous bundle" : "Preserve the current state";
   approve("recover", `Interrupted Kokoro repair at ${lock}`,
     `${action} at ${destination} and retain recovery files at ${retained} without downloading`, [owner, live]);
   fs.renameSync(path.join(lock, owner), path.join(lock, ownerName(root)));
-  if (restore && !entry(destination)) fs.renameSync(previous, destination);
+  if (restore) {
+    if (!checkDirectory(parent)) fs.mkdirSync(parent);
+    if (!entry(destination)) fs.renameSync(previous, destination);
+  }
   fs.renameSync(lock, retained);
   return `Local recovery (retained files at ${retained})`;
 }

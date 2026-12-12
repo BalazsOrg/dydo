@@ -16,7 +16,8 @@ The instructions read flags from `dydo/reference/animatic.md`, check local readi
 use, and reserve acquisition for one approved step at a time. The check starts Chromium
 with a temporary profile and probes H.264 and AAC in MP4 and the selected SAPI voice
 when applicable. Speech and rendering support separate checks. Setup binds each acquisition
-to its resolved directory and serializes model replacement through verification and rollback.
+to its resolved directory, keeps npm downloads and logs under the local home and serializes
+model replacement through verification and rollback.
 Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
 The speech sample reports its rate. Builds time narration when the rate is unknown
 and longer builds refine estimates.
