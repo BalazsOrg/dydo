@@ -33,11 +33,9 @@ Adopting it includes making the project pass it, in the same change.
       comment's last line, in lowercase; and before the file's first token, `// @ts-check`,
       `// @ts-nocheck`, `/// <reference …/>` with a `path`, `types`, `lib` or
       `no-default-lib="true"` and no attribute TypeScript does not define,
-      `/// <amd-module name=…/>` and `/// <amd-dependency path=…/>`; and in a `/* */` comment
-      before the first token of a `.ts`, `.tsx`, `.mts` or `.cts` file, the `@jsx`, `@jsxFrag`,
-      `@jsxImportSource` and `@jsxRuntime` pragmas, in any case. TypeScript reads a JavaScript
-      file only under `allowJs`, and Babel drops a JSX pragma once a reason follows it, so in a
-      JavaScript file these pragmas are not tool directives.
+      `/// <amd-module name=…/>` and `/// <amd-dependency path=…/>`; and, where the rule's
+      `jsxEmitter` option is `"typescript"`, the `@jsx`, `@jsxFrag`, `@jsxImportSource` and
+      `@jsxRuntime` pragmas in a `/* */` comment before the first token, in any case.
     - Coverage: `istanbul`, `c8`, `v8` and `node:coverage` `ignore if`, `else`, `next`, `file`,
       `start` and `stop`, as istanbul and c8 read them.
     - Bundlers and minifiers: `#__PURE__`, `#__NO_SIDE_EFFECTS__`, `#__INLINE__`,
@@ -48,11 +46,25 @@ Adopting it includes making the project pass it, in the same change.
     Every directive but the shebang carries a reason on its own line, after the directive, its
     arguments and ` -- `: at least one word with a letter, as in
     `// eslint-disable-next-line no-console -- the vendor shim logs`. A ` -- ` inside an argument
-    value or before the directive is not a separator. A `/* */` directive whose text runs onto a
-    second line fails. Comments whose tool drops them once a reason follows are not tool
-    directives: Babel's JSX pragmas in a JavaScript file or after the file's first token,
-    webpack magic comments, `@vite-ignore`, source-map URLs, `prettier-ignore` and Node's
-    `node:coverage enable` and `disable`.
+    value or before the directive is not a separator, except in an ESLint directive, which keeps
+    ESLint's own split at its first ` -- `. A `/* */` directive whose text runs onto a second line
+    fails. Comments whose tool drops them once a reason follows are not tool directives: JSX
+    pragmas after the file's first token, webpack magic comments, `@vite-ignore`, source-map URLs,
+    `prettier-ignore` and Node's `node:coverage enable` and `disable`.
+  - **JSX emitter:** whether a leading JSX pragma with a reason is kept depends on the tool that
+    emits the file's JSX, which neither its name nor its parser shows: TypeScript keeps the pragma,
+    Babel drops it and falls back to its default. The `jsxEmitter` option declares it for the
+    files a config entry names, and accepts only `"typescript"` or `"babel"`:
+
+    ```js
+    { files: ["src/**/*.tsx"], rules: { "dydo/comment-forms": ["error", { jsxEmitter: "typescript" }] } }
+    ```
+
+    Under `"typescript"` the pragma is a tool directive with the usual reason and content checks.
+    Under `"babel"`, or with no `jsxEmitter`, it fails with "This JSX pragma is no tool directive
+    here", naming why: Babel drops a pragma once a reason follows it, or no emitter is declared, so
+    the rule can't tell whether the emitter keeps it. A path, `file:line`, hash or time word in the
+    pragma still reports first.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
     is exported by an `export` statement, by name (destructured bindings included), or at the top

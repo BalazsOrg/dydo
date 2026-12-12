@@ -87,9 +87,10 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   time word. Every directive but a shebang, re-enables and opt-ins such as `eslint-enable` and
   `@ts-check` included, carries a reason on its own line after the directive, its arguments and
   ` -- `: at least one word with a letter. A comment its tool stops reading once a reason follows,
-  such as `prettier-ignore`, a webpack magic comment or a JSX pragma in a JavaScript file, is not
-  a directive and fails. The package README lists the directives it
-  recognises. dydo writes a rule only for a gap no maintained rule fills, and each is on at error
+  such as `prettier-ignore` or a webpack magic comment, is not a directive and fails. A leading
+  JSX pragma is a directive only where the rule's `jsxEmitter` option names TypeScript, which keeps
+  it; Babel drops it, and with no emitter declared it fails. The package README lists the
+  directives it recognises. dydo writes a rule only for a gap no maintained rule fills, and each is on at error
   in `dydo.configs.recommended`.
 
 ## Rules
