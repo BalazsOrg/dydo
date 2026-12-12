@@ -3,10 +3,14 @@ namespace DynaDocs.Services.Survey;
 using System.Text.RegularExpressions;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
+using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 internal static partial class SurveyBoard
 {
     private static readonly string[] ReviewScopes = ["Leaf evidence check", "Ticket review", "Feature / Milestone", "Inquisition"];
+    private static readonly MarkdownPipeline RecordPipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
 
     private static (ILookup<string, MapIssue> Open, Dictionary<string, string> Verdicts) ReviewsByWork(LinearBoardRead read)
     {
@@ -34,11 +38,10 @@ internal static partial class SurveyBoard
 
         var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var named = keys.SelectMany(key => work[key]).ToList();
-        var siblings = links.Where(i => i.ParentId == review.ParentId && !HasLabel(i, "Review"))
-            .DistinctBy(i => i.Id).ToList();
-        var targets = named.Count > 0 ? named : siblings;
-        var certain = targets.Count == 1 && (keys.Count == 0 ||
-            (keys.Count == 1 && named.Count == 1 && siblings.Contains(named[0])));
+        var linked = links.Where(i => !HasLabel(i, "Review")).DistinctBy(i => i.Id).ToList();
+        var targets = named.Count > 0 ? named : linked;
+        var certain = targets.Count == 1 && targets[0].ParentId == review.ParentId &&
+            (keys.Count == 0 || (keys.Count == 1 && named.Count == 1 && linked.Contains(named[0])));
         return targets.Select(i => new Round(i.Id, review, certain));
     }
 
@@ -58,7 +61,7 @@ internal static partial class SurveyBoard
     private static string RootVerdict(LinearBoardRead.DetailsForIssue review, string scope)
     {
         var records = review.Comments.Where(c => !c.IsReply)
-            .Select(c => (c.Created, Lines: c.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+            .Select(c => (c.Created, Lines: RecordLines(c.Body)))
             .Select(c => (c.Created, c.Lines, Verdict: StructuredVerdict(c.Lines, scope)))
             .Where(record => record.Verdict is not null).Take(2).ToList();
         if (records.Count != 1)
@@ -67,6 +70,30 @@ internal static partial class SurveyBoard
         var holder = RecordedHolder(review, record.Created);
         return holder is not null && HolderComment().Match(record.Lines[^1]).Groups[1].Value == holder.Url
             ? record.Verdict! : "unknown";
+    }
+
+    private static string[] RecordLines(string body)
+    {
+        var source = body.TrimEnd().ReplaceLineEndings("\n");
+        var lines = source.Split('\n', StringSplitOptions.TrimEntries);
+        var prose = Markdown.Parse(source, RecordPipeline).Descendants<LeafBlock>()
+            .Where(block => block.Inline is not null && !Quoted(block))
+            .SelectMany(block => block.Inline!.Descendants())
+            .Where(node => node is LiteralInline or AutolinkInline)
+            .Select(node => node.Line).ToHashSet();
+
+        // Keep the final line in place so an example cannot expose an earlier signature.
+        if (!prose.Contains(lines.Length - 1))
+            lines[^1] = "";
+        return lines.Where((_, index) => prose.Contains(index) || index == lines.Length - 1).ToArray();
+    }
+
+    private static bool Quoted(Block block)
+    {
+        for (var parent = block.Parent; parent is not null; parent = parent.Parent)
+            if (parent is QuoteBlock)
+                return true;
+        return false;
     }
 
     private static string? StructuredVerdict(string[] lines, string scope)

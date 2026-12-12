@@ -54,11 +54,14 @@ public sealed partial class SurveyBoardTests
     }
 
     [Theory]
-    [InlineData("project", "unknown")]
-    [InlineData("sibling", "FAIL DYD-5")]
-    [InlineData("seat", "PASS DYD-4")]
-    [Trait("Job", "trap: DYD-2578 a misplaced root Review left an older PASS current, while seats give no verdict")]
-    public void NamedRoundRequiresSiblingPlacementAndSeatsDoNotDecide(string placement, string expected)
+    [InlineData("project", true, "unknown")]
+    [InlineData("sibling", true, "FAIL DYD-5")]
+    [InlineData("seat", true, "PASS DYD-4")]
+    [InlineData("project", false, "unknown")]
+    [InlineData("sibling", false, "FAIL DYD-5")]
+    [InlineData("seat", false, "PASS DYD-4")]
+    [Trait("Job", "trap: DYD-2578 and DYD-2584 a misplaced root Review left an older PASS current, while seats give no verdict")]
+    public void RoundRequiresSiblingPlacementAndSeatsDoNotDecide(string placement, bool named, string expected)
     {
         var feature = Parent("7", Labels("Feature:green"));
         var work = Issue("1", Started, parent: feature, labels: Labels("Bug:red", "should:orange"));
@@ -73,15 +76,62 @@ public sealed partial class SurveyBoardTests
             "seat" => Parent("6", Labels("Review:blue")),
             _ => "null",
         };
-        var newer = Issue("5", Done, parent: parent, labels: labels)
-            .Replace("Issue 5", "Review DYD-1 round 2", StringComparison.Ordinal);
+        var newer = Issue("5", Done, parent: parent, labels: labels);
+        var links = Outgoing("b", "related", work);
+        if (named)
+        {
+            newer = newer.Replace("Issue 5", "Review DYD-1 round 2", StringComparison.Ordinal);
+            links += "," + Outgoing("c", "related", other);
+        }
         var round = Node(Details(newer, "2026-02-03T00:00:00Z", Reviewer, Comment($"{Failure}\n{Signature}")),
-            Connection(Outgoing("b", "related", work) + "," + Outgoing("c", "related", other)));
+            Connection(links));
         _linear.Serve(_ => IssuesPage(string.Join(",", Node(Details(work)), Node(Details(other)), previous, round)));
 
         var board = Board();
         Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected, board);
         Assert.DoesNotMatch(@"DYD-10 Issue 10[^\n]*review:", board);
+    }
+
+    [Theory]
+    [InlineData("## FAIL\n```markdown\nScope: Ticket review\n## Blockers\n1. Missing input.\n```\n" + Signature)]
+    [InlineData("## FAIL · Ticket review\n~~~~ text\nBlocker: only an example.\n~~~~\n" + Signature)]
+    [InlineData("## FAIL · Ticket review\n\n    Blocker: only an example.\n\n" + Signature)]
+    [InlineData("## FAIL\n> Example\nScope: Ticket review\n\n## Blockers\n1. Missing input.\n" + Signature)]
+    [InlineData("## PASS · Ticket review\n````\n" + Pass + "\n````\n" + Signature)]
+    [InlineData("## PASS · Ticket review\nExample `sample\n" + Pass + "\nend`\n" + Signature)]
+    [InlineData(Failure + "\n\n    " + Signature)]
+    [InlineData(Failure + "\n\n> Example\n" + Signature)]
+    [InlineData(Failure + "\n\n```\n" + Signature)]
+    [InlineData("## FAIL · Ticket review\n## Blockers\n1. > Example only.\n\n" + Signature)]
+    [InlineData("    ## FAIL · Ticket review\n\nBlocker: missing input.\n" + Signature)]
+    [Trait("Job", "trap: DYD-2584 code and quoted examples supplied parts of a signed verdict")]
+    public void MarkdownExamplesCannotSupplyVerdictEvidence(string body)
+    {
+        ServeReview(Comment(body));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2584 a literal signature cannot establish the Review holder")]
+    public void IndentedHolderExampleCannotAttributeAVerdict()
+    {
+        var work = Issue("1", Started);
+        var comments = Comment("    " + Signature, "2026-02-02T00:00:00Z") + "," + SignedPass();
+        _linear.Serve(_ => IssuesPage(Node(Details(work)) + "," +
+            Node(Details(Review("2"), comments: comments), Connection(Outgoing("a", "related", work)))));
+
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## FAIL\nScope: Ticket review\n\n> Previous result\n\n```text\n" + Pass +
+        "\n```\n\n## Blockers\n1. Missing `input` in the command.", "FAIL")]
+    [InlineData("## PASS · Ticket review\n\n~~~text\nBlocker: example only.\n~~~\n\n" + Pass, "PASS")]
+    [Trait("Job", "trap: DYD-2584 literal examples masked genuine root records in the same comment")]
+    public void VerdictCanExplainItsFindingsWithExamples(string body, string expected)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
     }
 
     [Theory]
