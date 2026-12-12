@@ -71,12 +71,63 @@ public sealed class GuardHookPluginTests : GuardHookPluginCaseBase
         using var daemon = StartDaemon();
 
         var first = await SendAsync(daemon, "say notice");
-        DeclarePlugin("speaks", "Fixture.Speaks", timeout: BuildBudget);
-        var next = await AskAsync(daemon, "say notice");
-
         Assert.Equal(Waiting("common/speaks"), Context(Answer(first), Pre));
         Assert.False(first.Retiring, "a build retired the daemon");
-        Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(next, Pre));
+        DeclarePlugin("speaks", "Fixture.Speaks", timeout: BuildBudget);
+
+        Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskAsync(daemon, "say notice"), Pre));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-2551, an edit to a Directory.Build.props that the SDK imports from above the hook folder, up to the project root, is built and loaded on a later call")]
+    public async Task AnEditedDirectoryBuildPropsAboveTheLibrary_IsBuiltAndLoaded()
+    {
+        await InitProjectAsync("none");
+        WriteFile("Directory.Build.props", DefiningAtTheRoot("FROM_THE_ROOT_A"));
+        WriteLibrary(Rooted);
+        DeclarePlugin("rooted", "Fixture.Rooted");
+        using var daemon = StartDaemon();
+
+        Assert.Equal("NOTICE: the root says A", Context(await AskAsync(daemon, "echo hi"), Pre));
+        EditFile("Directory.Build.props", DefiningAtTheRoot("FROM_THE_ROOT_B"));
+
+        Assert.Equal("NOTICE: the root says B", Context(await AskAsync(daemon, "echo hi"), Pre));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-2551, a failed build is built again on a later call, so a cause outside the library's inputs that clears needs no edit")]
+    public async Task AFailedBuild_IsBuiltAgainOnALaterCall_SoACauseThatClearsNeedsNoEdit()
+    {
+        await InitProjectAsync("none");
+        WriteLibrary(Speaks, project: """  <ItemGroup><EmbeddedResource Include="greeting.txt" /></ItemGroup>""");
+        DeclarePlugin("speaks", "Fixture.Speaks");
+        using var daemon = StartDaemon();
+
+        var missing = Context(await AskAsync(daemon, "say notice"), Pre);
+        // A text file is no input of the library's fingerprint: its sources stay as they were.
+        WriteFile("hooks/common/greeting.txt", "hello");
+
+        Assert.StartsWith("NOTICE: hook common/speaks is broken, so the guard skipped it: its C# library hooks/common/Hooks.csproj failed to build: ", missing);
+        Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskAsync(daemon, "say notice"), Pre));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2548, a library with an ordinary ProjectReference, whose referenced project builds into the same output, loads its own assembly, and the referenced one beside it")]
+    public async Task ALibraryReferencingAnotherProject_LoadsItsOwnAssembly()
+    {
+        await InitProjectAsync("none");
+        WriteLibrary(Helped, project: """
+              <ItemGroup>
+                <Compile Remove="Helper/**" />
+                <ProjectReference Include="Helper/Helper.csproj" />
+              </ItemGroup>
+            """);
+        WriteFile("hooks/common/Helper/Helper.csproj", ProjectFile());
+        WriteFile("hooks/common/Helper/Help.cs", "namespace Helper;\n\npublic static class Help\n{\n    public static string Say() => \"helped\";\n}\n");
+        DeclarePlugin("helped", "Fixture.Helped");
+        using var daemon = StartDaemon();
+
+        Assert.Equal("NOTICE: helped by the referenced project", Context(await AskAsync(daemon, "echo hi"), Pre));
     }
 
     [Fact]
@@ -135,6 +186,37 @@ public sealed class GuardHookPluginTests : GuardHookPluginCaseBase
         Assert.True(most == 1, $"{most} builds of one library ran at once");
         Assert.True(SpinWait.SpinUntil(() => Lingering(marker).Count == 0, TimeSpan.FromSeconds(10)), "the build outlived the daemon");
     }
+
+    // A hook class that answers which constant the Directory.Build.props at the project root defines.
+    private const string Rooted = """
+        namespace Fixture;
+
+        public sealed class Rooted
+        {
+        #if FROM_THE_ROOT_A
+            private const string Root = "A";
+        #elif FROM_THE_ROOT_B
+            private const string Root = "B";
+        #else
+            private const string Root = "nothing";
+        #endif
+
+            public static string Answer(string payload) => "{\"severity\":\"notice\",\"message\":\"the root says " + Root + "\"}";
+        }
+        """;
+
+    // A hook class that answers with what a class of the project it references says.
+    private const string Helped = """
+        namespace Fixture;
+
+        public sealed class Helped
+        {
+            public static string Answer(string payload) => "{\"severity\":\"notice\",\"message\":\"" + Helper.Help.Say() + " by the referenced project\"}";
+        }
+        """;
+
+    private static string DefiningAtTheRoot(string constant) =>
+        $"<Project><PropertyGroup><DefineConstants>$(DefineConstants);{constant}</DefineConstants></PropertyGroup></Project>";
 
     private static string Waiting(string hook) =>
         $"NOTICE: hook {hook} is waiting for its C# library hooks/common/Hooks.csproj to build, so the guard skipped it; it runs from the first call after the build";

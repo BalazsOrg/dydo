@@ -2,6 +2,7 @@ namespace DynaDocs.Commands;
 
 using DynaDocs.Services;
 using DynaDocs.Services.Hooks;
+using DynaDocs.Services.Hooks.Plugins;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -36,7 +37,8 @@ public static partial class GuardCommand
         }
         finally
         {
-            Console.SetError(stderr);
+            // Gated once a C# plugin has run (PluginConsole), so work it left running writes nothing into the answer.
+            Console.SetError(PluginConsole.Guard(stderr));
             stderr.Write(transcript.ToString());
         }
 

@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 /// parameterless constructor makes: the method reads the call's normalized JSON (<see cref="HookPayload.Json"/>) and
 /// returns <c>{"severity", "message"}</c> JSON (<see cref="HookAnswer.Parse"/>), or null or empty when it does not bite.
 /// It runs in the guard's process under its budget, in the call's directory and environment, as a process hook would,
-/// with the console taken from it, so nothing it prints reaches the host.
+/// with the console taken from it, so nothing it prints reaches the host, and what it changes is put back after it.
 /// <para>
 /// While its library builds, where it has no build to load, and where this dydo cannot load code, the hook is skipped
 /// with a notice. A failed build, a build that does not load, a missing entry, a throw or a run past its budget make it
@@ -38,19 +38,26 @@ public sealed class PluginHook(string name, string folder, string entry, HookDec
     [UnconditionalSuppressMessage("AOT", "IL3050", Justification = OnlyWithDynamicCode)]
     private HookAnswer? AnswerLoaded(HookPayload payload)
     {
+        // Before any plugin code of the call runs, a reload's included.
+        var call = HookCall.Of(payload);
         var (plugin, waiting) = PluginLibrary.For(folder).Ready(payload, declaration.Budget);
         if (plugin == null)
             return Skipped(waiting);
-        return InTheCallsPlace(payload.Cwd, () => BoundedHook.Run(declaration, () => plugin.Answer(entry, payload.Json)));
+        return InTheCallsPlace(call, payload.Cwd,
+            () => BoundedHook.Run(declaration, () => PluginConsole.AsPlugin(() => plugin.Answer(entry, payload.Json))));
     }
 
     private HookAnswer Skipped(string why) => new(HookSeverity.Notice, $"hook {name} {why}");
 
-    // The call's environment is the process's already. Everything is restored before the call goes on, so a hook past
-    // its budget, which the daemon retires over, meets the guard's own console and directory afterwards.
-    private static HookAnswer? InTheCallsPlace(string cwd, Func<HookAnswer?> run)
+    // As a process hook runs: from the call's own environment (HookCall), in the payload's working directory, with a
+    // console that takes nothing in and lets nothing out (PluginConsole). All of it is put back before the call goes on,
+    // after a timeout too, and the console stays gated, so neither the plugin nor work it left running past its budget,
+    // which the daemon retires over, reaches a later hook or the answer.
+    private static HookAnswer? InTheCallsPlace(HookCall call, string cwd, Func<HookAnswer?> run)
     {
-        var (directory, stdout, stderr) = (Environment.CurrentDirectory, Console.Out, Console.Error);
+        var (stdout, stderr) = PluginConsole.Gate();
+        var stdin = Console.In;
+        call.Restore();
         try
         {
             Environment.CurrentDirectory = cwd;
@@ -60,17 +67,17 @@ public sealed class PluginHook(string name, string folder, string entry, HookDec
             throw new HookFailedException($"it cannot run in the call's directory {cwd}: {ex.Message}");
         }
 
-        Console.SetOut(TextWriter.Null);
-        Console.SetError(TextWriter.Null);
+        Console.SetIn(TextReader.Null);
         try
         {
             return run();
         }
         finally
         {
+            Console.SetIn(stdin);
             Console.SetOut(stdout);
             Console.SetError(stderr);
-            Environment.CurrentDirectory = directory;
+            call.Restore();
         }
     }
 }

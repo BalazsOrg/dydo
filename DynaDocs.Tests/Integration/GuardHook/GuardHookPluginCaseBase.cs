@@ -55,30 +55,39 @@ public abstract class GuardHookPluginCaseBase : GuardHookDispatchCaseBase
     /// <summary>The library in <c>hooks/&lt;folder&gt;/</c>: its project, with <paramref name="project"/> added to it, and <paramref name="code"/>.</summary>
     protected void WriteLibrary(string code, string folder = "common", string project = "")
     {
-        WriteFile($"hooks/{folder}/Hooks.csproj", $"""
-            <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup>
-                <TargetFramework>{TargetFramework}</TargetFramework>
-                <Nullable>enable</Nullable>
-                <ImplicitUsings>enable</ImplicitUsings>
-              </PropertyGroup>
-            {project}
-            </Project>
-            """);
+        WriteFile($"hooks/{folder}/Hooks.csproj", ProjectFile(project));
         WriteFile($"hooks/{folder}/nuget.config", new XElement("configuration",
             new XElement("packageSources", new XElement("clear")),
             new XElement("config", new XElement("add", new XAttribute("key", "globalPackagesFolder"), new XAttribute("value", _packages)))).ToString());
         WriteFile($"hooks/{folder}/Hooks.cs", code);
     }
 
+    /// <summary>A class library's project file for this runtime, with <paramref name="project"/> added to it.</summary>
+    protected static string ProjectFile(string project = "") => $"""
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup>
+            <TargetFramework>{TargetFramework}</TargetFramework>
+            <Nullable>enable</Nullable>
+            <ImplicitUsings>enable</ImplicitUsings>
+          </PropertyGroup>
+        {project}
+        </Project>
+        """;
+
     /// <summary>An edit of the library's code: written after every build so far, so its last write is newer than theirs.</summary>
-    protected void EditLibrary(string code, string folder = "common")
+    protected void EditLibrary(string code, string folder = "common") => EditFile($"hooks/{folder}/Hooks.cs", code);
+
+    /// <summary>An edit of a file the project already holds, its last write newer than before.</summary>
+    protected void EditFile(string relativePath, string content)
     {
-        var path = Path.Combine(TestDir, "hooks", folder, "Hooks.cs");
+        var path = Path.Combine(TestDir, relativePath);
         var before = File.GetLastWriteTimeUtc(path);
-        File.WriteAllText(path, code);
+        File.WriteAllText(path, content);
         File.SetLastWriteTimeUtc(path, before.AddSeconds(2) > DateTime.UtcNow ? before.AddSeconds(2) : DateTime.UtcNow);
     }
+
+    /// <summary>Sets <c>DYDO_PLUGIN_PROBE</c> in the environment the guard calls carry, until disposed.</summary>
+    protected static IDisposable WithProbe(string value) => new Probe(value);
 
     /// <summary>Declares <c>hooks/&lt;folder&gt;/&lt;name&gt;</c>, run by the class <paramref name="entry"/> of the folder's library.</summary>
     protected void DeclarePlugin(string name, string entry, string events = Pre, double timeout = BuildBudget, string folder = "common")
@@ -113,4 +122,14 @@ public abstract class GuardHookPluginCaseBase : GuardHookDispatchCaseBase
     /// <summary>The same call answered by the guard in this process, as a plain <c>dydo guard</c> and the client's fallback answer it.</summary>
     protected Task<CommandResult> AskWithoutTheDaemonAsync(string command) =>
         GuardInProcessAsync(Hook("Bash", new { command }), "--host", Claude);
+
+    private sealed class Probe : IDisposable
+    {
+        private const string Name = "DYDO_PLUGIN_PROBE";
+        private readonly string? _before = Environment.GetEnvironmentVariable(Name);
+
+        public Probe(string value) => Environment.SetEnvironmentVariable(Name, value);
+
+        public void Dispose() => Environment.SetEnvironmentVariable(Name, _before);
+    }
 }

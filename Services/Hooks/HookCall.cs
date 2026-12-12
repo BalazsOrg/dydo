@@ -1,0 +1,55 @@
+namespace DynaDocs.Services.Hooks;
+
+using System.Collections;
+using System.Runtime.CompilerServices;
+
+/// <summary>
+/// A guard call's own environment and working directory, taken before the first hook that runs inside the guard's
+/// process, a project's C# plugin, can change them (DR 075 §7). Each such hook starts from them and is put back to them,
+/// a process hook started after one is given the call's environment, and the dispatch puts them back before it decides.
+/// So no plugin's change, not even one made after its budget ran out, reaches another hook's input or the answer. A call
+/// in which no plugin runs never takes one, and its hooks meet the process as it is.
+/// </summary>
+public sealed class HookCall
+{
+    // A call is its payload, which every hook of the call reads.
+    private static readonly ConditionalWeakTable<HookPayload, HookCall> Calls = new();
+
+    private static readonly StringComparer NameComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private readonly Dictionary<string, string> _environment = Snapshot();
+
+    public string Directory { get; } = System.Environment.CurrentDirectory;
+
+    public IReadOnlyDictionary<string, string> Environment => _environment;
+
+    /// <summary>The state of the call <paramref name="payload"/> belongs to, taken now if no hook has taken it yet.</summary>
+    public static HookCall Of(HookPayload payload) => Calls.GetValue(payload, _ => new HookCall());
+
+    /// <summary>The state of the call <paramref name="payload"/> belongs to; null when no hook took it.</summary>
+    public static HookCall? Taken(HookPayload payload) => Calls.TryGetValue(payload, out var call) ? call : null;
+
+    /// <summary>Puts the process's environment and working directory back to the call's.</summary>
+    public void Restore()
+    {
+        var now = Snapshot();
+        foreach (var name in now.Keys.Where(name => !_environment.ContainsKey(name)))
+            System.Environment.SetEnvironmentVariable(name, null);
+        foreach (var (name, value) in _environment)
+        {
+            if (!now.TryGetValue(name, out var current) || current != value)
+                System.Environment.SetEnvironmentVariable(name, value);
+        }
+
+        if (System.Environment.CurrentDirectory != Directory)
+            System.Environment.CurrentDirectory = Directory;
+    }
+
+    private static Dictionary<string, string> Snapshot()
+    {
+        var environment = new Dictionary<string, string>(NameComparer);
+        foreach (DictionaryEntry entry in System.Environment.GetEnvironmentVariables())
+            environment[(string)entry.Key] = (string?)entry.Value ?? "";
+        return environment;
+    }
+}

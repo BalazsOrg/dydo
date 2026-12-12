@@ -84,6 +84,23 @@ public sealed class GuardHookBrokenTests : GuardHookDispatchCaseBase
         }
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2547, a process hook's declaration that names an unknown key is told the process hook's keys, its whole answer byte for byte as before C# plugins; a plugin's is told its own")]
+    [InlineData("{\"run\": [\"sh\", \"x.sh\"], \"event\": [\"PreToolUse\"]}", "run, events, host, matcher, timeout")]
+    [InlineData("{\"plugin\": \"Hooks.Check\", \"event\": [\"PreToolUse\"]}", "plugin, events, host, matcher, timeout")]
+    public async Task AnUnknownDeclarationKey_IsAnsweredWithTheKeysOfItsKind(string declaration, string keys)
+    {
+        await InitProjectAsync("none");
+        WriteFile("hooks/common/flaky.hook.json", declaration);
+        var notice = Skipped + $"{Path.Combine(TestDir, "hooks", "common", "flaky.hook.json")} is not a hook declaration: "
+            + $"'event' is no declaration key; the keys are {keys}";
+
+        var result = await CallAsync(Claude);
+
+        Assert.Equal(notice, Context(result, Pre));
+        Assert.Equal(notice + Environment.NewLine, result.Stderr);
+    }
+
     // The killed child is reaped by whoever adopted it, a moment after the kill.
     private static bool Terminates(int pid)
     {

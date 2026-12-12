@@ -1,9 +1,10 @@
 namespace DynaDocs.Services.Hooks.Plugins;
 
 /// <summary>
-/// A library's last good build: the fingerprint of the sources it was built from (<see cref="PluginSources"/>), the
-/// output folder it was built into, and its assembly there. Written once the build succeeds, in place of the one before,
-/// so a guard that only loads finds it, and replaced whole, so a reader never meets half of one.
+/// A library's last good build: the fingerprint of the inputs it was built from (<see cref="PluginSources"/>), the
+/// output folder it was built into, and its assembly there. Written once the daemon has built and loaded it, in place of
+/// the one before, so a guard that only loads finds a build that loads, and replaced whole, so a reader never meets half
+/// of one.
 /// </summary>
 internal sealed record GoodBuild(string Fingerprint, string Build, string Assembly)
 {

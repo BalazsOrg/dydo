@@ -25,7 +25,7 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
 
     public HookAnswer? Answer(HookPayload payload)
     {
-        using var process = Start(payload.Cwd);
+        using var process = Start(payload);
         using var running = HookProcesses.Track(process);
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
@@ -50,11 +50,11 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
         return HookAnswer.Parse(stdout.Result);
     }
 
-    private Process Start(string cwd)
+    private Process Start(HookPayload payload)
     {
         var start = new ProcessStartInfo(Resolve(run[0]))
         {
-            WorkingDirectory = cwd,
+            WorkingDirectory = payload.Cwd,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -66,6 +66,14 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
         };
         foreach (var word in run.Skip(1))
             start.ArgumentList.Add(Resolve(word));
+
+        // After a C# plugin ran in the call, the call's own environment, whatever the plugin left in the process's.
+        if (HookCall.Taken(payload) is { } call)
+        {
+            start.Environment.Clear();
+            foreach (var (variable, value) in call.Environment)
+                start.Environment[variable] = value;
+        }
 
         try
         {

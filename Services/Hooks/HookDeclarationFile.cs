@@ -27,7 +27,9 @@ public static class HookDeclarationFile
 {
     public const string Suffix = ".hook.json";
 
-    private static readonly string[] Keys = ["run", "plugin", "events", "host", "matcher", "timeout"];
+    // Each kind of declaration is told its own keys, so a process hook's diagnostics read as they did before plugins.
+    private static readonly string[] ProcessKeys = ["run", "events", "host", "matcher", "timeout"];
+    private static readonly string[] PluginKeys = ["plugin", "events", "host", "matcher", "timeout"];
 
     /// <summary>The hook <paramref name="path"/> declares, named <c>&lt;folder&gt;/&lt;name&gt;</c>.</summary>
     public static IHook Read(string path)
@@ -54,8 +56,13 @@ public static class HookDeclarationFile
     {
         if (root.ValueKind != JsonValueKind.Object)
             throw new HookFailedException("it is not a JSON object");
-        if (root.EnumerateObject().Select(property => property.Name).FirstOrDefault(key => !Keys.Contains(key)) is { } unknown)
-            throw new HookFailedException($"'{unknown}' is no declaration key; the keys are {string.Join(", ", Keys)}");
+        var names = root.EnumerateObject().Select(property => property.Name).ToList();
+        if (names.FirstOrDefault(key => !ProcessKeys.Contains(key) && !PluginKeys.Contains(key)) is { } unknown)
+        {
+            var keys = names.Contains("plugin") ? PluginKeys : ProcessKeys;
+            throw new HookFailedException($"'{unknown}' is no declaration key; the keys are {string.Join(", ", keys)}");
+        }
+
         return root;
     }
 

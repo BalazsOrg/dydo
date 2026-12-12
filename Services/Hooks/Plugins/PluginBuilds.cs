@@ -3,6 +3,7 @@ namespace DynaDocs.Services.Hooks.Plugins;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 
 /// <summary>
 /// The C# library builds of this process (DR 075 §8). Only a guard daemon builds, for as long as it serves
@@ -31,12 +32,18 @@ internal static class PluginBuilds
     /// <summary>The output folder of <paramref name="build"/>, under the library's <paramref name="state"/>.</summary>
     public static string OutputOf(string state, string build) => Path.Combine(state, "builds", build);
 
-    /// <summary>Starts a build of <paramref name="sources"/> in the background.</summary>
+    /// <summary>
+    /// Starts a build of <paramref name="sources"/> in the background. A good build is not yet the library's: the library
+    /// records it as its good build once it has loaded it.
+    /// </summary>
     public static PluginBuild Start(PluginSources sources, string state)
     {
         var build = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8];
         return new PluginBuild(sources.Fingerprint, Task.Run(() => Run(sources, state, build)));
     }
+
+    /// <summary>Removes the output of <paramref name="build"/>, one that did not load.</summary>
+    public static void Remove(string state, string build) => TryRemove(OutputOf(state, build));
 
     /// <summary>Removes every build output but <paramref name="build"/>'s; one still loaded elsewhere stays until a later try.</summary>
     public static void RemoveAllBut(string state, string build)
@@ -54,29 +61,27 @@ internal static class PluginBuilds
     }
 
     // Never throws: whatever stops a build is what went wrong with it.
-    private static string? Run(PluginSources sources, string state, string build)
+    private static PluginBuildResult Run(PluginSources sources, string state, string build)
     {
         var output = OutputOf(state, build);
         try
         {
             Directory.CreateDirectory(state);
-            if (Dotnet(sources, state, output) is { } error)
-            {
-                TryRemove(output);
-                return error;
-            }
-
-            new GoodBuild(sources.Fingerprint, build, AssemblyIn(output)).Write(state);
-            return null;
+            var (assembly, error) = Dotnet(sources, state, output);
+            if (assembly != null)
+                return new(new GoodBuild(sources.Fingerprint, build, assembly), null);
+            TryRemove(output);
+            return new(null, error);
         }
         catch (Exception ex)
         {
             TryRemove(output);
-            return ex.Message;
+            return new(null, ex.Message);
         }
     }
 
-    private static string? Dotnet(PluginSources sources, string state, string output)
+    // The library's assembly in the output folder, or what went wrong.
+    private static (string? Assembly, string? Error) Dotnet(PluginSources sources, string state, string output)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -88,7 +93,7 @@ internal static class PluginBuilds
         };
         foreach (var argument in (string[])["build", sources.Project, "--configuration", "Release", "--output", output,
             "--artifacts-path", Path.Combine(state, "artifacts"), "--disable-build-servers", "-p:EnableDynamicLoading=true",
-            "-nologo", "-tl:off", "-v:q", "-clp:NoSummary"])
+            "-nologo", "-tl:off", "-v:q", "-clp:NoSummary", "-getTargetResult:Build"])
             start.ArgumentList.Add(argument);
 
         Process process;
@@ -98,7 +103,7 @@ internal static class PluginBuilds
         }
         catch (Win32Exception ex)
         {
-            return $"dotnet build could not start, and a C# hook needs the .NET SDK: {ex.Message}";
+            return (null, $"dotnet build could not start, and a C# hook needs the .NET SDK: {ex.Message}");
         }
 
         using (process)
@@ -109,13 +114,14 @@ internal static class PluginBuilds
             if (!process.WaitForExit(Deadline))
             {
                 Stop(process);
-                return $"the build ran past {Deadline.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s, so it was stopped";
+                return (null, $"the build ran past {Deadline.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s, so it was stopped");
             }
 
+            var read = Task.WaitAll([stdout, stderr], OutputGrace);
             if (process.ExitCode == 0)
-                return null;
-            var text = Task.WaitAll([stdout, stderr], OutputGrace) ? stdout.Result + "\n" + stderr.Result : "";
-            return FirstError(text, sources) ?? $"dotnet build exited {process.ExitCode.ToString(CultureInfo.InvariantCulture)}";
+                return (AssemblyIn(read ? stdout.Result : "", output), null);
+            var text = read ? stdout.Result + "\n" + stderr.Result : "";
+            return (null, FirstError(text, sources) ?? $"dotnet build exited {process.ExitCode.ToString(CultureInfo.InvariantCulture)}");
         }
     }
 
@@ -135,17 +141,25 @@ internal static class PluginBuilds
         return line[..at].Replace(root, "", StringComparison.Ordinal).Replace('\\', '/') + line[at..];
     }
 
-    // The assembly whose dependency file the build wrote; a library's dependencies are copied beside it.
-    private static string AssemblyIn(string output)
+    // The declared project's own target path, as its Build target names it (-getTargetResult). The projects it references
+    // build into the same output, and its dependencies are copied there too.
+    private static string AssemblyIn(string result, string output)
     {
-        const string DependencyFile = ".deps.json";
-        var assemblies = Directory.GetFiles(output, "*" + DependencyFile)
-            .Select(file => Path.GetFileName(file)[..^DependencyFile.Length] + ".dll")
-            .Where(assembly => File.Exists(Path.Combine(output, assembly)))
-            .ToList();
-        return assemblies.Count == 1
-            ? assemblies[0]
-            : throw new HookFailedException($"its build left {assemblies.Count} assemblies with a dependency file in its output, where one was due");
+        string? path = null;
+        try
+        {
+            using var json = JsonDocument.Parse(result);
+            path = json.RootElement.GetProperty("TargetResults").GetProperty("Build").GetProperty("Items")
+                .EnumerateArray().Select(item => item.GetProperty("FullPath").GetString()).FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            // Not the result -getTargetResult writes: no assembly is named.
+        }
+
+        return path != null && Path.GetDirectoryName(path) == output && File.Exists(path)
+            ? Path.GetFileName(path)
+            : throw new HookFailedException($"dotnet build named no assembly of the library in its output folder {output}");
     }
 
     private static IDisposable Track(Process process)

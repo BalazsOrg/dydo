@@ -15,6 +15,13 @@ public sealed class GuardHookPluginFaultTests : GuardHookPluginCaseBase
 {
     private const string Broken = "NOTICE: hook {0} is broken, so the guard skipped it: ";
 
+    // A build step that leaves no assembly where the library's should be: a build that succeeds and does not load.
+    private const string Garbled = """
+          <Target Name="Garble" AfterTargets="Build">
+            <WriteLinesToFile File="$(OutDir)$(TargetFileName)" Lines="not an assembly" Overwrite="true" />
+          </Target>
+        """;
+
     private const string Faults = """
         namespace Fixture;
 
@@ -65,12 +72,7 @@ public sealed class GuardHookPluginFaultTests : GuardHookPluginCaseBase
         DeclarePlugin("d-unmakeable", "Fixture.Unmakeable");
         DeclarePlugin("e-garbled", "Fixture.Garbled");
         DeclarePlugin("f-fine", "Fixture.Fine");
-        // A build step that leaves no assembly where the library's should be.
-        WriteLibrary(Faults, "unloadable", """
-              <Target Name="Garble" AfterTargets="Build">
-                <WriteLinesToFile File="$(OutDir)$(TargetFileName)" Lines="not an assembly" Overwrite="true" />
-              </Target>
-            """);
+        WriteLibrary(Faults, "unloadable", Garbled);
         DeclarePlugin("fine", "Fixture.Fine", folder: "unloadable");
         using var daemon = StartDaemon();
 
@@ -108,17 +110,25 @@ public sealed class GuardHookPluginFaultTests : GuardHookPluginCaseBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2519 item 6, the guard without its daemon, as a plain dydo guard and the client's fallback run it, loads the last good build and never builds, even once the sources are newer")]
-    public async Task TheGuardWithoutItsDaemon_LoadsTheLastGoodBuild_AndNeverBuilds()
+    [Trait("Job", "contract: DYD-2519 item 6 and DYD-2550, the guard without its daemon, as a plain dydo guard and the client's fallback run it, loads the last build that loaded, never a later one that did not, and never builds, whatever the sources are now, even gone")]
+    public async Task TheGuardWithoutItsDaemon_LoadsTheLastBuildThatLoaded_AndNeverBuilds()
     {
         await InitProjectAsync("none");
         WriteLibrary(Speaks);
         DeclarePlugin("speaks", "Fixture.Speaks");
         using (var daemon = StartDaemon())
+        {
             Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskAsync(daemon, "say notice"), Pre));
-        EditLibrary(Speaks.Replace("plugin says", "the edit says"));
+            EditFile("hooks/common/Hooks.csproj", ProjectFile(Garbled));
+            Assert.StartsWith(string.Format(Broken, "common/speaks") + "the build of its C# library hooks/common/Hooks.csproj could not be loaded: ",
+                Context(await AskAsync(daemon, "say notice"), Pre));
+        }
 
+        EditLibrary(Speaks.Replace("plugin says", "the edit says"));
         Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskWithoutTheDaemonAsync("say notice"), Pre));
+        Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskWithoutTheDaemonAsync("say notice"), Pre));
+        File.Delete(Path.Combine(TestDir, "hooks", "common", "Hooks.csproj"));
+
         Assert.Equal("NOTICE: plugin says notice on PreToolUse", Context(await AskWithoutTheDaemonAsync("say notice"), Pre));
     }
 

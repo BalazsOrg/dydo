@@ -17,6 +17,9 @@ public static class HookDispatcher
                 answers.Add((hook.Name, answer));
         }
 
+        // What a plugin's work left running did to the process since, undone before the dispatch decides.
+        HookCall.Taken(payload)?.Restore();
+
         if (answers.Count == 0)
             return HookVerdict.Silent;
 
