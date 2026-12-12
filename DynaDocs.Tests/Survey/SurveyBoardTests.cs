@@ -42,8 +42,8 @@ public sealed partial class SurveyBoardTests : IDisposable
     public void BoardGroupsOpenWorkAndReadsItAfreshWithoutWriting()
     {
         var work = Issue("1", Started, assignee: """{"name":"Assignee"}""", labels: Labels("Feature:red", "HITL:blue"));
-        var part = Issue("2", Started, parent: """{"id":"1","identifier":"DYD-1"}""", labels: Labels("Bug:red", "blocker:red"));
-        var should = Issue("3", parent: """{"id":"8","identifier":"DYD-8"}""", labels: Labels("Bug:red", "should:orange"));
+        var part = Issue("2", Started, parent: Parent("1", Labels("Feature:red", "HITL:blue")), labels: Labels("Bug:red", "blocker:red"));
+        var should = Issue("3", parent: Parent("8", Labels("should:red")), labels: Labels("Bug:red", "should:orange"));
         var nit = Issue("4", labels: Labels("nit:grey"));
         var holder = """{"title":"T3 · writer · model","url":"t3-thread://local/current","createdAt":"2026-02-02T00:00:00Z"}""";
         var previous = """{"title":"T3 · writer · model","url":"t3-thread://local/old","createdAt":"2026-02-01T00:00:00Z"}""";
@@ -250,6 +250,19 @@ public sealed partial class SurveyBoardTests : IDisposable
             Node(Details(Review("2"), attachments: Reviewer, comments: comments),
                 relations: Connection(Outgoing("r", "related", work)))));
     }
+
+    private static string Issue(string id, string? state = null, string project = InMap,
+        string assignee = "null", string parent = "null", string? labels = null) =>
+        state is null
+            ? LinearJson.Issue(id, project: project, assignee: assignee, parent: parent, labels: labels ?? Connection(""))
+            : LinearJson.Issue(id, state, project, assignee, parent, labels: labels ?? Connection(""));
+
+    private static string Labels(params string[] labels) =>
+        Connection(string.Join(",", labels.Select(label => label.Split(':'))
+            .Select(pair => $$"""{"name":"{{pair[0]}}","color":"{{pair[1]}}"}""")));
+
+    private static string Parent(string id, string labels) =>
+        $$"""{"id":"{{id}}","identifier":"DYD-{{id}}","labels":{{labels}} }""";
 
     private static string Review(string id) => Issue(id, Done, labels: Labels("Review:red", "Ticket review:blue"));
 

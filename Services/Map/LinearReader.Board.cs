@@ -41,8 +41,7 @@ internal sealed partial class LinearReader
         foreach (var node in nodes)
         {
             List<MapLabel>? parentLabels = null;
-            if (Optional(node, "parent") is { } parent && !labels.TryGetValue(Text(parent, "id"), out parentLabels)
-                && Optional(parent, "labels") is not null)
+            if (Optional(node, "parent") is { } parent && !labels.TryGetValue(Text(parent, "id"), out parentLabels))
             {
                 parentLabels = Labels(parent);
                 await CompleteLabelsAsync(parent, parentLabels, ct);
@@ -54,9 +53,10 @@ internal sealed partial class LinearReader
 
     private async Task CompleteLabelsAsync(JsonElement issue, List<MapLabel> labels, CancellationToken ct)
     {
-        if (Optional(issue, "labels") is { } page && page.TryGetProperty("pageInfo", out _))
-            await CollectAsync(issue, "labels", "name color",
-                node => labels.Add(new(Text(node, "name"), Text(node, "color"))), ct);
+        if (Optional(issue, "labels") is not { } page || Optional(page, "pageInfo") is null)
+            throw new InvalidOperationException("Linear sent incomplete labels.");
+        await CollectAsync(issue, "labels", "name color",
+            node => labels.Add(new(Text(node, "name"), Text(node, "color"))), ct);
     }
 
     private async Task<DetailsForIssue> ReadBoardIssueAsync(

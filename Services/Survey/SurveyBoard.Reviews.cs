@@ -6,6 +6,8 @@ using DynaDocs.Services.Map.Contract;
 
 internal static partial class SurveyBoard
 {
+    private static readonly string[] ReviewScopes = ["Leaf evidence check", "Ticket review", "Feature / Milestone", "Inquisition"];
+
     private static (ILookup<string, MapIssue> Open, Dictionary<string, string> Verdicts) ReviewsByWork(LinearBoardRead read)
     {
         var graph = read.Graph;
@@ -27,15 +29,16 @@ internal static partial class SurveyBoard
     private static IEnumerable<Round> Candidates(
         MapIssue review, IEnumerable<MapIssue> links, ILookup<string, MapIssue> work, IReadOnlyList<MapLabel>? parentLabels)
     {
+        if (parentLabels?.Any(l => l.Name.Equals("Review", StringComparison.OrdinalIgnoreCase)) == true)
+            return [];
+
+        var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var named = keys.SelectMany(key => work[key]).ToList();
         var siblings = links.Where(i => i.ParentId == review.ParentId && !HasLabel(i, "Review"))
             .DistinctBy(i => i.Id).ToList();
-        var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var named = keys.SelectMany(key => work[key]).Where(i => i.ParentId == review.ParentId).ToList();
         var targets = named.Count > 0 ? named : siblings;
-        var root = review.ParentId is null ||
-            (parentLabels is not null && !parentLabels.Any(l => l.Name.Equals("Review", StringComparison.OrdinalIgnoreCase)));
-        var agreed = keys.Count == 0 || (keys.Count == 1 && named.Count == 1 && siblings.Contains(named[0]));
-        var certain = root && targets.Count == 1 && agreed;
+        var certain = targets.Count == 1 && (keys.Count == 0 ||
+            (keys.Count == 1 && named.Count == 1 && siblings.Contains(named[0])));
         return targets.Select(i => new Round(i.Id, review, certain));
     }
 
@@ -47,8 +50,7 @@ internal static partial class SurveyBoard
         if (!latest[0].Certain || (latest.Count == 2 && read.Details[latest[1].Review.Id].Created == details.Created))
             return "unknown (ambiguous round)";
 
-        var scopes = review.Labels.Select(l => l.Name)
-            .Where(s => s is "Leaf evidence check" or "Ticket review" or "Feature / Milestone" or "Inquisition").ToList();
+        var scopes = review.Labels.Select(l => l.Name).Where(ReviewScopes.Contains).ToList();
         var verdict = scopes.Count == 1 ? RootVerdict(details, scopes[0]) : "unknown";
         return $"{verdict} {review.Identifier}";
     }
@@ -70,17 +72,34 @@ internal static partial class SurveyBoard
     private static string? StructuredVerdict(string[] lines, string scope)
     {
         var first = lines.FirstOrDefault(line => (!line.StartsWith('#') || VerdictHeading().IsMatch(line))
-            && !line.Equals($"Scope: {scope}", StringComparison.OrdinalIgnoreCase));
-        if (first is null || !lines.Any(line => line.Contains(scope, StringComparison.OrdinalIgnoreCase)))
+            && DeclaredScope(line) is null);
+        if (first is null)
+            return null;
+        var heading = VerdictHeading().Match(first);
+        if (!heading.Success)
+            return null;
+        var fields = first[heading.Length..].Split('·', '—', '–', '-', ';', ',');
+        var scopes = lines.Concat(fields).Select(DeclaredScope).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!scopes.SetEquals([scope]))
             return null;
         var blocker = HasBlocker(lines);
         var passes = lines.Count(line => PassLine().IsMatch(line));
-        return VerdictHeading().Match(first).Groups[1].Value switch
+        return heading.Groups[1].Value switch
         {
             "FAIL" when blocker && passes == 0 => "FAIL",
             "PASS" when !blocker && passes == 1 => "PASS",
             _ => null,
         };
+    }
+
+    private static string? DeclaredScope(string line)
+    {
+        var text = line.TrimStart('#').Replace("**", "", StringComparison.Ordinal).Trim();
+        if (text.StartsWith("Scope:", StringComparison.OrdinalIgnoreCase))
+            return text["Scope:".Length..].Trim();
+        if (text.StartsWith("Independent ", StringComparison.OrdinalIgnoreCase))
+            text = text["Independent ".Length..].TrimStart();
+        return ReviewScopes.FirstOrDefault(name => text.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool HasBlocker(string[] lines)

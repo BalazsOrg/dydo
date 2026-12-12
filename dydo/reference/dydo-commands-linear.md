@@ -96,8 +96,8 @@ and any running parts or Reviews. On a started ticket, the board shows the lates
 thread link from a `T3 · <role> · <model>` attachment or a one-line top-level comment.
 A dash means there is no unique link to show. The board cannot verify who still holds the ticket.
 Treat the output as private because it can contain those links. The board follows additional
-pages of labels, attachments and comments. A missing or repeated continuation cursor fails the
-read before any board is printed.
+pages of labels, attachments and comments. The read fails before printing the board if labels
+or pagination metadata are incomplete or a continuation cursor is missing or repeated.
 
 The board considers siblings related to or blocking a Review, including closed tickets and
 links outside the Project. It reads parent labels even when the parent has closed and has no
@@ -105,15 +105,18 @@ row. A Review under another Review contributes findings only. A running root Rev
 under `now` while the last completed result remains visible.
 
 The newest completed round by creation time determines the verdict. A ticket key in the
-Review title can distinguish one linked sibling from several. If a round names a sibling
-but the link is missing or points elsewhere, that sibling shows `unknown` in place of any
-older verdict. An ambiguous match or a tie between the newest rounds also gives `unknown`.
+Review title can distinguish one linked sibling from several. If a root Review names a ticket
+but sits under a different parent, lacks the link or links elsewhere, the named ticket shows
+`unknown` in place of any older verdict. An ambiguous match or a tie between the newest rounds
+also gives `unknown`.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
 The board looks for a single top-level record with the Review's scope and a verdict, including
-a blocker on FAIL or the full candidate and base line on PASS. A FAIL can be a heading,
-and a list of findings under a Blockers heading counts as blocker evidence. The final line
-must identify the holder thread recorded on that Review at verdict time. Missing or
+a blocker on FAIL or the full candidate and base line on PASS. The scope must appear in the
+verdict heading or on its own line, optionally prefixed with `Scope:`. A mention in discussion
+cannot establish scope. A FAIL can be a heading, and a list of findings under a Blockers
+heading counts as blocker evidence. The final line must identify the holder thread recorded
+on that Review at verdict time. Missing or
 conflicting evidence gives `unknown`. This is a reading of the recorded evidence. It cannot
 authenticate the commenter or authorize a merge.
 
