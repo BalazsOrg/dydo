@@ -27,13 +27,13 @@ Never infer a level change or relay permission. Refused actions stay stopped. En
 
 ## Route a prepared call
 
-1. As authorised officer, reuse the matching HITL `his-call` Question or open it once
-   under the research Question. Link the research and AFK council record at creation.
-   Preserve the sources, options, trade-offs, recommendations, dissent and predictions.
-   Link the waiting tickets as blocked by this need.
-2. Send only the `his-call` key up to the coordinator's “HITL queue” in `/wayfinder`.
-   Follow existing work. When the answer arrives, continue below. A completed
-   council or an envoy report alone cannot answer a prepared choice.
+1. Match the prepared choice to the research Question and any `his-call` requests.
+   Keep the council record with its sources, options, trade-offs, recommendations,
+   dissent and predictions. Check the record even if the researcher asked first.
+2. Follow “Continue the call” in [Question stages](questions.md) for `his-call`,
+   including [child key recovery](child-keys.md) and the separate queue handoff.
+   When the answer arrives, continue below. A completed council or an envoy
+   report alone cannot answer a prepared choice.
 
 ## Return the answer
 
