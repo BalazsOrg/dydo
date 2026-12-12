@@ -31,8 +31,15 @@ public sealed class CompletionsCommandTests
         Assert.Equal("", stdout);
     }
 
-    // Completion does not offer every registered command yet (`mode` and `statechart` are missing;
-    // reported on DYD-1199), so the first word is checked against the documented core commands.
+    [Theory]
+    [Trait("Job", "trap: DYD-1227 top-level completion omitted mode and statechart")]
+    [InlineData("mode")]
+    [InlineData("statechart")]
+    public void Complete_FirstWord_OffersCommand(string command)
+    {
+        Assert.Contains(command, Candidates("1", "dydo"));
+    }
+
     [Theory]
     [InlineData("1", "dydo", "init", "check", "fix", "graph", "validate", "clean", "completions")]
     [InlineData("2", "init", "claude", "codex", "all", "none")]
