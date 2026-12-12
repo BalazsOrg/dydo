@@ -2,12 +2,20 @@
 
 ## A liveness finding
 
-Exits:
+Re-read the Linear ticket and apply “Holds” in `/wayfinder` on every resume and immediately
+before passing the finding to the Project coordinator. If held at any step, skip the rest
+of recovery and continue with other tickets.
+Once every hold is validly released, reassess the finding against the current record.
 
-- A liveness finding on a ticket that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
-- A liveness finding on a ticket whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, a blocker Bug, …).
-- A liveness finding on a stopped ticket: comment `liveness <UTC time>: stopped`, set the ticket back to Todo, then resume the thread or dispatch a fresh agent; the old thread link stays as history.
+The coordinator owns recovery by “3. Watch” in `/coordinator`. It re-reads the Linear ticket
+for holds immediately before each comment, record update, status change, resume or replacement,
+even between a stopped comment and the reset to Todo.
 
 ## Save, resume and end
 
-- Save each finding as its `liveness <UTC time>: <outcome>` comment and resume the ticket from its last posted SHA; end resolved once the ticket is alive, up to date or restarted, or escalated, when it needs him, through its coordinator's own envoy, never through you.
+- Use the coordinator's `liveness <UTC time>: <outcome>` comment as the record of the finding.
+- Before each resume or replacement, the coordinator follows “One dispatcher” in `/wayfinder`
+  and reuses existing work. A resume starts from the ticket's last posted SHA.
+  If a replacement is needed, its captain's brief includes the hold instructions.
+- End resolved once the ticket is alive, up to date or restarted. Escalate a call only he can
+  make through the coordinator's own envoy.
