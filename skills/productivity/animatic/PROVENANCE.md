@@ -7,10 +7,11 @@ nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
 dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
-logic in `toolchain.mjs`, local package discovery and verification in `packages.mjs`,
+logic in `toolchain.mjs`, package checks in `packages.mjs` and `dependency-scope.mjs`,
 model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
-ffmpeg commands and readiness check in `media.mjs`. All seven enter Node measurement.
+ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
+speech requirements. `outputs.mjs` plans and publishes files. All ten enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
 Only `scripts/frames.mjs` still matches its
 upstream blob. The kit contains local edits.
@@ -21,11 +22,15 @@ with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 u
 the stitcher's file output. It tests conversion of recordings and fresh speech to
 48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
 Sheet HTML, speech sources, converted takes, stitch inputs and verification
-lists use private temporary directories. The MP4 replaces the output on successful
-encoding. Screenshots use the same Playwright discovery as rendering.
+lists use private temporary directories. Commands reject aliases between declared inputs
+and outputs and stage deliverables privately. A build verifies the staged movie before
+publication and rolls back earlier replacements if publication fails. Screenshots use
+the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing
 packages and dependencies in a fresh project under the resolved home. It verifies
-the packages there before enabling the project. Existing installs remain available
+their required dependencies before enabling the project and again during use. On Node
+versions with synchronous module hooks, it also checks actual imports against the
+installation directory. Existing installs remain available
 for other stages. Setup binds each acquisition
 to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA downloads,
 keeps npm downloads and logs under the local home and serializes model replacement

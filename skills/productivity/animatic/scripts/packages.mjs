@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
+import { checkDependencies } from "./dependency-scope.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -68,6 +69,11 @@ function checkKokoro(entry, modules, voice) {
 // Verify the same entry points before activating a project and before use.
 // Checking packages never launches Chromium or loads model weights.
 export async function packageProblem(name, home, voice) {
+  try {
+    checkDependencies(name, home);
+  } catch (error) {
+    return error.message;
+  }
   try {
     const entry = local(name, home);
     const modules = path.join(home, "node_modules");

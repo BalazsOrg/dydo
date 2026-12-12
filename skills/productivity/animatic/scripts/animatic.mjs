@@ -42,8 +42,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
-import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare, launchBrowser } from "./toolchain.mjs";
-import { pool, wordCount, synthAll, speak, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
+import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare as prepareTools, launchBrowser } from "./toolchain.mjs";
+import { pool, wordCount, synthAll, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
+import { checkNativeSpeech } from "./native-speech.mjs";
+import { outputs, planOutputs, voiceStage } from "./outputs.mjs";
 import { withScratch } from "./media.mjs";
 import { playbackSeconds, stitch, verify } from "./stitch.mjs";
 
@@ -51,6 +53,11 @@ const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const PAGES = 4;
+
+async function prepare() {
+  await checkNativeSpeech();
+  return prepareTools();
+}
 
 // ---------------------------------------------------------------- storyboard
 
@@ -74,7 +81,6 @@ const readEntries = () => {
 const readStoryboard = (entries = readEntries()) => {
   const dir = path.dirname(path.resolve(storyboardArg));
   const build = path.join(dir, "build");
-  fs.mkdirSync(path.join(build, "voice"), { recursive: true });
   const at = (p) => (p === undefined ? undefined : path.resolve(dir, p));
   let prev;
   const moments = entries.map((e, i) => {
@@ -106,7 +112,9 @@ const readStoryboard = (entries = readEntries()) => {
     prev = m;
     return m;
   });
-  return { dir, build, moments };
+  const sb = { dir, build, moments };
+  planOutputs(sb, path.join(SKILL, "kit", "house.css"));
+  return sb;
 };
 
 // ---------------------------------------------------------------- lines
@@ -159,7 +167,7 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
   if (m.raw) {
     await page.screenshot({ path: m.png });
     await page.close();
-    cache[m.png] = { key, warnings: [], fixes: [] };
+    cache[m.finalPng] = { key, warnings: [], fixes: [] };
     return;
   }
   const { fixes, warns: fitWarns } = await page.evaluate(fitInPage);
@@ -186,7 +194,7 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
   if (errors.length) warns.push(`page error: ${errors[0]}`);
   for (const c of cut) warns.push(`overflow, content cut in ${c}`);
   if (lit > 1) warns.push(`${lit} things lit; light one, or split the moment`);
-  cache[m.png] = { key, warnings: warns, fixes };
+  cache[m.finalPng] = { key, warnings: warns, fixes };
   for (const w of warns) warnings.push(`${m.n}: ${w}`);
   for (const f of fixes) notes.push(`${m.n}: ${f}`);
 }
@@ -202,14 +210,6 @@ const render = async ({ dir, build, moments }) => {
   try {
     cache = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
   } catch {}
-  // PNGs left from a longer storyboard would mislead a look at build/.
-  for (const f of fs.readdirSync(build)) {
-    const file = path.join(build, f);
-    if (/^\d+\.png$/.test(f) && Number(f.slice(0, -4)) > moments.length && Object.hasOwn(cache, file)) {
-      fs.rmSync(file);
-      delete cache[file];
-    }
-  }
   const todo = [];
   for (const m of moments) {
     await framePage(m, dir, css, warnings);
@@ -219,13 +219,15 @@ const render = async ({ dir, build, moments }) => {
       for (const f of cache[m.png].fixes) notes.push(`${m.n}: ${f}`);
       continue;
     }
+    m.finalPng = m.png;
+    m.png = outputs.stage(m.png);
     todo.push({ m, key });
   }
   const browser = await launchBrowser();
   try {
     await pool(todo, PAGES, job => shoot(browser, job, cache, warnings, notes));
-    fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
-    if (flags.sheet) await sheet(browser, moments, path.resolve(String(flags.sheet)));
+    fs.writeFileSync(outputs.stage(cacheFile), JSON.stringify(cache, null, 2));
+    if (flags.sheet) await sheet(browser, moments, outputs.stage(path.resolve(String(flags.sheet))));
   } finally {
     await browser.close();
   }
@@ -308,10 +310,11 @@ async function planBuild(entries) {
   }
   const sb = readStoryboard(entries);
   if (!flags.force && !p.measured && p.target > 0) {
-    await speak(sb);
+    await voiceStage(sb);
     p = plan(entries, sb.moments);
     if (p.over) {
       printPlan(p);
+      outputs.publish();
       die("shorten the plan before rendering. Narration is cached", 2);
     }
   }
@@ -322,11 +325,13 @@ const build = async () => {
   const t0 = Date.now();
   await prepare();
   const { sb, p } = await planBuild(readEntries());
-  flags.sheet ??= path.join(sb.dir, "sheet.png");
-  const [{ warnings, notes }] = await Promise.all([render(sb), p.timed ? undefined : speak(sb)]);
+  const stages = await Promise.allSettled([render(sb), p.timed ? undefined : voiceStage(sb)]);
+  for (const stage of stages) if (stage.status === "rejected") throw stage.reason;
+  const { warnings, notes } = stages[0].value;
   const st = await stitch(sb);
   const v = await verify(st);
-  const mb = fs.statSync(st.out).size / 1e6;
+  const mb = fs.statSync(st.movie).size / 1e6;
+  outputs.publish(st.calibrate);
   for (const s of st.timeline) console.log(`${String(s.n).padStart(3)} ${s.cut ? "C" : " "} ${s.seconds.toFixed(1).padStart(5)}s  ${(s.say ?? "(silent)").slice(0, 90)}`);
   const cuts = st.timeline.filter((s) => s.cut).length;
   console.log(`\n${st.timeline.length} moments, ${cuts} Cuts, ${st.total.toFixed(1)}s, ${mb.toFixed(1)}MB -> ${st.out}`);
@@ -356,40 +361,50 @@ const verbs = {
   estimate: async () => printPlan(plan(readEntries())),
   screenshot: async () => {
     if (!storyboardArg || typeof flags.o !== "string") die("usage: animatic.mjs screenshot <url> -o frame.png");
+    const url = new URL(storyboardArg);
+    const out = path.resolve(flags.o);
+    outputs.plan(url.protocol === "file:" ? [fileURLToPath(url)] : [], [out]);
     await prepare();
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
       await page.goto(storyboardArg, { waitUntil: "load" });
-      await page.screenshot({ path: flags.o });
-      console.log(`screenshot -> ${flags.o}`);
+      await page.screenshot({ path: outputs.stage(out) });
     } finally {
       await browser.close();
     }
+    outputs.publish();
+    console.log(`screenshot -> ${flags.o}`);
   },
   render: async () => {
     const sb = readStoryboard();
     await prepare();
     const { warnings, notes } = await render(sb);
+    outputs.publish();
     for (const n of notes) console.log(`fit ${n}`);
     for (const w of warnings) console.warn(`WARN ${w}`);
   },
   speak: async () => {
     const sb = readStoryboard();
     if (sb.moments.some(m => m.say !== undefined && !m.audio)) await prepare();
-    await speak(sb);
+    await voiceStage(sb);
+    outputs.publish();
   },
   say: async () => {
     if (storyboardArg === undefined) die('usage: animatic.mjs say "<one line>" [-o sample.wav]');
     await prepare();
     const wav = path.resolve(String(flags.o ?? "sample.wav"));
-    await synthAll([{ text: storyboardArg, wav, where: "say" }]);
-    const seconds = duration(wav);
+    outputs.plan([], [wav]);
+    const temp = outputs.stage(wav);
+    await synthAll([{ text: storyboardArg, wav: temp, where: "say" }]);
+    const seconds = duration(temp);
+    outputs.publish();
     const words = wordCount(storyboardArg);
     console.log(`voice: ${voiceLabel()}\n${words} words, ${seconds.toFixed(2)}s (${(words / seconds).toFixed(2)} words/s) -> ${wav}`);
   },
   stitch: async () => {
     const st = await stitch(readStoryboard());
+    outputs.publish(st.calibrate);
     console.log(`${st.timeline.length} moments, ${st.total.toFixed(1)}s -> ${st.out}`);
   },
 };

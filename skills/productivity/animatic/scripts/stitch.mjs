@@ -2,6 +2,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { FPS, SR, pcm, withScratch, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
 import path from "node:path";
+import { outputs } from "./outputs.mjs";
 import { die, flags, ttsKey } from "./toolchain.mjs";
 import { voiceFile, toWav, saveRate, wordCount } from "./speech.mjs";
 
@@ -25,7 +26,10 @@ const wavHeader = (bytes) => {
 
 async function samplesFor(m, build, key) {
   if (!fs.existsSync(m.png)) die(`entry ${m.n}: no frame at ${m.png}. Run render first.`);
-  if (m.say !== undefined && !m.audio) m.audio = voiceFile(build, m, key);
+  if (m.say !== undefined && !m.audio) {
+    m.audio = voiceFile(build, m, key);
+    m.generated = true;
+  }
   if (m.audio && !fs.existsSync(m.audio)) die(`entry ${m.n}: no speech yet. Run speak first.`);
   let samples = Buffer.alloc(0);
   if (m.audio) {
@@ -49,14 +53,16 @@ async function samplesFor(m, build, key) {
 // the sample. x264 is fast here: a held still is all skipped blocks.
 const frameCount = seconds => Math.max(2, Math.round(seconds * FPS));
 const playbackSeconds = seconds => frameCount(seconds) / FPS;
-const stitch = async ({ dir, build, moments }) => {
+const stitch = async ({ movie: out, build, moments }) => {
   const gap = Number(flags.gap ?? 0.3);
-  const out = path.resolve(String(flags.o ?? flags.out ?? path.join(dir, "animatic.mp4")));
+  const movie = outputs.stage(out);
   const key = ttsKey();
   const chunks = [];
   const timeline = [];
   let frames = 0;
+  const images = new Map();
   for (const m of moments) {
+    images.set(m.finalPng ?? m.png, m.png);
     const samples = await samplesFor(m, build, key);
     const speech = samples.length / 2 / SR;
     let sum = 0;
@@ -66,13 +72,11 @@ const stitch = async ({ dir, build, moments }) => {
     const buf = Buffer.alloc(((count * SR) / FPS) * 2);
     samples.copy(buf, 0, 0, Math.min(samples.length, buf.length));
     chunks.push(buf);
-    timeline.push({ n: m.n, cut: m.cut, start: Number((frames / FPS).toFixed(3)), seconds: Number((count / FPS).toFixed(3)), frames: [frames, frames + count], say: m.say ?? null, frame: m.png, db: db === null ? null : Number(db.toFixed(1)) });
+    timeline.push({ n: m.n, cut: m.cut, start: Number((frames / FPS).toFixed(3)), seconds: Number((count / FPS).toFixed(3)), frames: [frames, frames + count], say: m.say ?? null, frame: m.finalPng ?? m.png, db: db === null ? null : Number(db.toFixed(1)) });
     frames += count;
   }
   const t = frames / FPS;
   const audio = Buffer.concat(chunks);
-  // Stage on the output filesystem so publication is a single rename. Leave
-  // the scratch scope before calling die(), which exits without unwinding.
   const r = await withScratch(scratch => {
     const track = path.join(scratch, "track.wav");
     fs.writeFileSync(track, Buffer.concat([wavHeader(audio.length), audio]));
@@ -82,25 +86,24 @@ const stitch = async ({ dir, build, moments }) => {
     // default 1/25 time base would shift a Cut by a frame). The last frame
     // again after the end, so the last moment runs its full length before
     // -frames:v stops the video.
-    const entry = (frame, n) => `file ${q(frame)}\noption framerate ${FPS}\nduration ${(n / FPS).toFixed(6)}\n`;
+    const entry = (frame, n) => `file ${q(images.get(frame))}\noption framerate ${FPS}\nduration ${(n / FPS).toFixed(6)}\n`;
     fs.writeFileSync(list, `ffconcat version 1.0\n${timeline.map((s) => entry(s.frame, s.frames[1] - s.frames[0])).join("")}${entry(timeline.at(-1).frame, 1)}`);
     // Straight from the PNGs: each still converted to yuv420p once, then
     // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
     const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
-    const staged = path.join(scratch, "movie.mp4");
-    const encoded = spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, staged), { encoding: "utf8" });
-    if (encoded.status === 0) fs.renameSync(staged, out);
-    return encoded;
+    return spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, movie), { encoding: "utf8" });
   }, path.dirname(out));
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
-  fs.writeFileSync(path.join(build, "timeline.json"), JSON.stringify(timeline, null, 2));
+  fs.writeFileSync(outputs.stage(path.join(build, "timeline.json")), JSON.stringify(timeline, null, 2));
   // The real speaking rate of this run sharpens the next estimate.
   const spoken = timeline.filter((s) => s.say);
   const speechSeconds = spoken.reduce((sum, s) => sum + s.seconds - gap, 0);
-  if (speechSeconds > 20 && !moments.some((m) => m.audio && !m.audio.startsWith(path.join(build, "voice")))) {
-    saveRate(key, spoken.reduce((sum, s) => sum + wordCount(s.say), 0) / speechSeconds);
+  function calibrate() {
+    if (speechSeconds > 20 && !moments.some(m => m.audio && !m.generated)) {
+      saveRate(key, spoken.reduce((sum, s) => sum + wordCount(s.say), 0) / speechSeconds);
+    }
   }
-  return { out, timeline, total: t, frames };
+  return { out, movie, timeline, images, total: t, frames, calibrate };
 };
 
 // ---------------------------------------------------------------- verify
@@ -112,14 +115,14 @@ const ff = (args) =>
     p.stdout.on("data", (d) => (text += d));
     p.stderr.on("data", (d) => (text += d));
     p.on("error", reject);
-    p.on("close", () => resolve(text));
+    p.on("close", code => code === 0 ? resolve(text) : reject(Error("ffmpeg verification failed: " + text)));
   });
 
 // The checks a person would make on the MP4, made here on every moment: the
 // streams, rate and length; each moment's first, middle and last video frame
 // matching its PNG, so it is on screen from its start to its end; and the
 // voice audible.
-const verify = async ({ out, timeline, total, frames }) => {
+const verify = async ({ movie: out, timeline, images, total, frames }) => {
   const problems = [];
   const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,avg_frame_rate,nb_frames,pix_fmt", "-of", "json", out]).toString());
   const types = info.streams.map((s) => s.codec_type).sort().join(",");
@@ -143,12 +146,14 @@ const verify = async ({ out, timeline, total, frames }) => {
   const [ssimLog, vol] = await withScratch(async dir => {
     const refs = path.join(dir, "refs.ffconcat");
     const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
-    fs.writeFileSync(refs, `ffconcat version 1.0\n${samples.map((x) => `file ${q(x.s.frame)}\nduration 1\n`).join("")}`);
+    fs.writeFileSync(refs, `ffconcat version 1.0\n${samples.map((x) => `file ${q(images.get(x.s.frame))}\nduration 1\n`).join("")}`);
     const pick = samples.map((x) => `eq(n\\,${x.n})`).join("+");
-    return Promise.all([
+    const checks = await Promise.allSettled([
       ff(comparisonArgs(out, refs, pick)),
       ff(volumeArgs(out)),
     ]);
+    for (const check of checks) if (check.status === "rejected") throw check.reason;
+    return checks.map(check => check.value);
   });
   const ssims = [...ssimLog.matchAll(/All:([\d.]+)/g)].map((m) => Number(m[1]));
   const bad = new Set();

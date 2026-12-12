@@ -10,6 +10,19 @@ const project = n => ".animatic-packages-" + n;
 function setup(t) {
   const f = fixture(t);
   f.put("tools.mjs", f.read("tools.mjs") + `
+    const convert = child.spawn;
+    child.spawn = (cmd, args, options) => {
+      if (cmd !== "ffmpeg" || !args.includes("pcm_s16le")) return convert(cmd, args, options);
+      const input = args[args.indexOf("-i") + 1];
+      const data = fs.readFileSync(input);
+      if (data.toString("ascii", 0, 4) !== "RIFF") return convert(cmd, args, options);
+      if (data.length !== 44 + 4410 * 4 || data.readUInt16LE(22) !== 2 || data.readUInt32LE(24) !== 44100 ||
+          data.readInt16LE(44) !== 4369) throw Error("wrong recording");
+      fs.writeFileSync("converted", input);
+      const proc = convert(cmd, args, options);
+      if (child.spawnSync(cmd, args, options).status) throw Error("recording conversion failed");
+      return proc;
+    };
     const simulate = child.spawnSync;
     child.spawnSync = (command, args, options) => {
       if (command === "npm") {
@@ -98,7 +111,11 @@ for (const verb of ["stitch", "build"]) {
       assert.equal(f.read("build/frames.ffconcat"), "existing list");
       assert.equal(f.read("result.mp4"), fail ? "previous movie" : "video");
       const { list, track, files } = JSON.parse(f.read("encode-inputs"));
-      assert.deepEqual(files, [f.file("build/01.png"), f.file("build/01.png")]);
+      assert.equal(f.read("converted"), f.file(audio));
+      assert.equal(files[0], files[1]);
+      assert.equal(path.basename(files[0]), "01.png");
+      if (verb === "stitch") assert.equal(files[0], f.file("build/01.png"));
+      else assert.equal(fs.existsSync(files[0]), false);
       for (const input of [list, track]) assert.ok(!fs.existsSync(path.dirname(input)));
       assert.deepEqual(fs.readdirSync(scratch), []);
       assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
@@ -181,5 +198,19 @@ for (const home of ["legacy", "numbered", "missing"]) {
       assert.equal(f.read("browser-source"), f.file((home === "numbered" ? project(1) + "/" : "") + "node_modules/playwright"));
     }
     assert.equal(f.actions(), home === "numbered" ? "npm " : "");
+  });
+}
+
+// Job: trap: a supported source recording may already occupy the default MP4 path.
+for (const verb of ["stitch", "build"]) {
+  test("recording collision at the default movie path for " + verb, t => {
+    const f = setup(t);
+    recordedStory(f, "animatic.mp4");
+    const result = f.run(verb, [...sapi, "--target", "0"], { EXPECT_FRAMES: "30" });
+    assert.ok(fs.readFileSync(f.file("animatic.mp4")).equals(recording()), "lost input recording");
+    stopped(result, /collision/i);
+    assert.ok(!fs.existsSync(f.file("converted")));
+    assert.equal(f.read("build/01.png"), "frame");
+    assert.equal(f.actions(), "");
   });
 }
