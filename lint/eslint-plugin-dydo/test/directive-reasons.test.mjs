@@ -70,6 +70,17 @@ verify('contract: DYD-2458 and DR 074 §7, a content ban still fails when the re
   fail('a time word in an inline config option', above('/* eslint no-restricted-syntax: [2, "new"] -- the vendor selector */'), 'time-word'),
 ]);
 
+verify('dyd-2571: a separator counts only after the directive and its arguments', [
+  fail('a separator inside an amd-module name', leading('/// <amd-module name="widget -- compatibility" />'), 'reason', { line: 1 }),
+  fail('a separator inside a reference to types', leading('/// <reference types="node -- vendor" />'), 'reason', { line: 1 }),
+  fail('a separator in prose before a jsx pragma', leading('/* Vendor note -- retained @jsx h */'), 'reason', { line: 1, parsers: ['ts'] }),
+  fail('a separator in prose before a jsxImportSource pragma', leading('/** Vendor note -- retained @jsxImportSource preact */'), 'reason', { line: 1, parsers: ['ts'] }),
+  fail('a path inside an amd-dependency path that holds a separator', leading('/// <amd-dependency path="src/legacy -- vendor" />'), 'path', { line: 1 }),
+  pass('an amd-module with a reason after the element', leading('/// <amd-module name="widget" /> -- the loader names it'), { line: 1 }),
+  pass('a jsx pragma with prose before it and a reason after it', leading('/* Built with @jsx h -- the view renders with Preact */'), { line: 1, parsers: ['ts'] }),
+  pass('a ts-ignore prefix with a reason', above('// @ts-ignored -- vendor types')),
+]);
+
 const unapplied = { linterOptions: { noInlineConfig: true, reportUnusedInlineConfigs: 'off' } };
 
 const reports = (code) => lint(code, 'index.js', unapplied)

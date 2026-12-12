@@ -7,6 +7,8 @@ const eslintLabels = new Set([
 
 const blankOut = (match) => ' '.repeat(match.length);
 
+const read = (content, tail = content) => ({ content, tail });
+
 const typedName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*)$/u;
 
 const ruleId = '(["\']?)@?[\\w$.-]+(?:\\/[\\w$.-]+)*\\1';
@@ -67,7 +69,7 @@ const eslint = (comment) => {
     return null;
   }
   const reason = separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
-  return `${eslintArguments(label, directivePart.slice(label.length))}\n${reason}`;
+  return read(`${eslintArguments(label, directivePart.slice(label.length))}\n${reason}`, separator ? comment.value.slice(separator.index) : '');
 };
 
 const lastLineStart = (text) => Math.max(...['\n', '\r', '\u2028', '\u2029'].map((character) => text.lastIndexOf(character))) + 1;
@@ -76,12 +78,12 @@ const typescriptSuppression = (comment) => {
   const text = fullText(comment);
   if (comment.type === 'Line') {
     const match = /^\/\/\/?\s*@(?:ts-expect-error|ts-ignore)/u.exec(text);
-    return match ? text.slice(match[0].length) : null;
+    return match ? read(text.slice(match[0].length)) : null;
   }
   const start = lastLineStart(text);
   const last = text.slice(start).trimStart();
   const match = /^(?:\/|\*)*\s*@(?:ts-expect-error|ts-ignore)/u.exec(last);
-  return match ? `${text.slice(2, start)}${last.slice(match[0].length, -2)}` : null;
+  return match ? read(`${text.slice(2, start)}${last.slice(match[0].length, -2)}`, last.slice(match[0].length, -2)) : null;
 };
 
 const tripleSlashPragmas = new Map([
@@ -106,10 +108,11 @@ const typescriptLinePragma = (text) => {
       return null;
     }
     const checked = attributes.filter((attribute) => !isMasked(attribute)).map(([, value]) => value);
-    return [...checked, text.slice(tripleSlash[0].length)].join('\n');
+    const tail = text.slice(tripleSlash[0].length);
+    return read([...checked, tail].join('\n'), tail);
   }
   const singleLine = /^\/\/\/?\s*@([^\s:]+)((?:[^\S\r\n]|:).*)?$/mu.exec(text);
-  return ['ts-check', 'ts-nocheck'].includes(singleLine?.[1].toLowerCase()) ? singleLine[2] ?? '' : null;
+  return ['ts-check', 'ts-nocheck'].includes(singleLine?.[1].toLowerCase()) ? read(singleLine[2] ?? '') : null;
 };
 
 const jsxPragmas = new Set(['jsx', 'jsxfrag', 'jsximportsource', 'jsxruntime']);
@@ -118,15 +121,15 @@ const unlessJsxName = (argument) => (typedName.test(argument) ? '' : argument);
 
 const typescriptBlockPragma = (text) => {
   let content = text.slice(2, -2);
-  let found = false;
+  let tail = null;
   for (const match of text.matchAll(/@(\S+)(\s+(?:\S.*)?)?$/gmu)) {
     const argument = match[2] === undefined || match[2].trim() !== '';
     if (jsxPragmas.has(match[1].toLowerCase()) && argument) {
-      found = true;
+      tail = (match[2] ?? '').replace(/\*\/$/u, '').replace(/^\s*\S*/u, '');
       content = content.replace(new RegExp(`@${match[1]}\\s*(\\S*)`, 'u'), (_, value) => unlessJsxName(value));
     }
   }
-  return found ? content : null;
+  return tail === null ? null : read(content, tail);
 };
 
 const typescriptPragma = (comment, leading) => {
@@ -139,7 +142,7 @@ const typescriptPragma = (comment, leading) => {
 
 const afterMatch = (pattern) => (comment) => {
   const match = pattern.exec(comment.value);
-  return match ? comment.value.slice(match[0].length) : null;
+  return match ? read(comment.value.slice(match[0].length)) : null;
 };
 
 const coverageHint = afterMatch(/^\*?\s*(?:istanbul|[cv]8|node:coverage)\s+ignore\s+(?:if|else|next|file|start|stop)(?=\W|$)/u);
@@ -150,10 +153,10 @@ const reSharperSuppression = new RegExp(`^//[${whiteSpace}]*ReSharper[${whiteSpa
 
 const reSharper = (comment) => {
   const match = comment.type === 'Line' ? reSharperSuppression.exec(fullText(comment)) : null;
-  return match ? fullText(comment).slice(match[0].length) : null;
+  return match ? read(fullText(comment).slice(match[0].length)) : null;
 };
 
-const shebang = (comment) => (comment.type === 'Shebang' ? '' : null);
+const shebang = (comment) => (comment.type === 'Shebang' ? read('') : null);
 
 const always = () => true;
 
@@ -176,20 +179,20 @@ const tools = [
 
 const separator = /\s-{2,}\s/u;
 
-const isReasoned = (comment) => {
-  const text = lines(comment).filter((line) => line !== '');
-  const found = text.length === 1 ? separator.exec(text[0]) : null;
-  return found !== null && /\p{L}/u.test(text[0].slice(found.index + found[0].length));
+const isReasoned = (comment, tail) => {
+  const found = separator.exec(tail);
+  return lines(comment).filter((line) => line !== '').length === 1
+    && found !== null && /\p{L}/u.test(tail.slice(found.index + found[0].length));
 };
 
 export const toolDirective = (comment, leading) => {
   if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
     return null;
   }
-  for (const [tool, mayHold, read] of tools) {
-    const content = mayHold(comment.value) ? read(comment, leading) : null;
-    if (content !== null) {
-      return { content, reasoned: tool === 'shebang' || isReasoned(comment) };
+  for (const [tool, mayHold, readTool] of tools) {
+    const found = mayHold(comment.value) ? readTool(comment, leading) : null;
+    if (found !== null) {
+      return { content: found.content, reasoned: tool === 'shebang' || isReasoned(comment, found.tail) };
     }
   }
   return null;
