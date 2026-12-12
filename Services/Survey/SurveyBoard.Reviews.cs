@@ -87,9 +87,15 @@ internal static partial class SurveyBoard
         var links = new LinkInline?[lines.Length];
         foreach (var block in document.Descendants<LeafBlock>())
         {
-            if (block is HeadingBlock { Parent: MarkdownDocument })
-                kinds[block.Line] = LineKind.Heading;
-            if (block.Inline is null || block.Parent is not (MarkdownDocument or ListItemBlock { Parent.Parent: MarkdownDocument }))
+            if (block.Parent is not (MarkdownDocument or ListItemBlock { Parent.Parent: MarkdownDocument }))
+                continue;
+            if (block is HeadingBlock)
+            {
+                kinds[block.Line] = KindOf(block, block.Line);
+                lines[block.Line] = HeadingText(block.Inline);
+                continue;
+            }
+            if (block.Inline is null)
                 continue;
             foreach (var node in RecordInlines(block.Inline))
             {
@@ -147,22 +153,31 @@ internal static partial class SurveyBoard
         return link.Url;
     }
 
+    private static StringBuilder HeadingText(ContainerInline? content)
+    {
+        var heading = new StringBuilder();
+        if (content is not null)
+            foreach (var node in RecordInlines(content))
+                heading.Append(node is LineBreakInline ? " " : InlineText(node));
+        return heading.Replace('\n', ' ');
+    }
+
+    private static string? InlineText(Inline node) => node switch
+    {
+        LiteralInline literal => literal.Content.ToString(),
+        AutolinkInline auto => $"<{auto.Url}>",
+        CodeInline or HtmlInline or LinkInline { IsImage: true } => InlineGap.ToString(),
+        _ => null,
+    };
+
     private static void AppendProse(string source, StringBuilder?[] lines, Inline node)
     {
-        // A hidden span must not join its neighbours into a record field.
-        var gap = node is CodeInline or HtmlInline or LinkInline { IsImage: true };
-        var text = node switch
-        {
-            LiteralInline literal => literal.Content.ToString(),
-            AutolinkInline auto => $"<{auto.Url}>",
-            _ when gap => InlineGap.ToString(),
-            _ => null,
-        };
+        var text = InlineText(node);
         if (text is null)
             return;
         var line = lines[node.Line] ??= new StringBuilder();
         line.Append(text);
-        if (gap)
+        if (text is [InlineGap])
         {
             var end = node.Line + source.AsSpan(node.Span.Start, node.Span.Length).Count('\n');
             if (end != node.Line)

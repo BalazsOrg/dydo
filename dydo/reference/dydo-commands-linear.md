@@ -123,6 +123,12 @@ Only headings and scope lines may precede the declaration. The Review's scope mu
 once, as a field in the declaration (for example `## FAIL · Ticket review`) or on its own
 line, optionally prefixed with `Scope:`. A mention in discussion cannot establish scope.
 
+The board reads each Markdown heading as one unit. In a heading underlined with
+`---` or `===` (Setext), line breaks become spaces. A wrapped `Ticket review` can
+therefore name the scope. A heading that reads `Previous round Ticket review` cannot.
+Likewise, `Notes from earlier Blockers` ends the previous section without opening a
+`Blockers` section. Emphasis and link labels follow the same rule.
+
 A PASS needs exactly one ordinary line outside headings and list items in this form,
 using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
 

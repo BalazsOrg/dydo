@@ -13,6 +13,40 @@ public sealed partial class SurveyBoardTests
     private const string WrongVerdict = "- The board displays the wrong verdict.";
 
     [Theory]
+    [InlineData(FailHeading + "\nNotes from earlier\nBlockers\n--------\n\n" + WrongVerdict, "unknown")]
+    [InlineData("## PASS\nPrevious round\nTicket review\n--------\n\n" + Pass, "unknown")]
+    [InlineData(FailHeading + "\n\nNotes from earlier\nBlockers\n--------\n\n" + WrongVerdict, "unknown")]
+    [InlineData("## PASS\n" + Pass + "\n\nPrevious round\nTicket review\n--------", "unknown")]
+    [InlineData("Previous round\nTicket review\n--------\n\n## PASS\n" + Pass, "unknown")]
+    [InlineData("## PASS\nPrevious round\n**Ticket review**\n---\n\n" + Pass, "unknown")]
+    [InlineData("## PASS\nTicket\nreview\n===\n\n" + Pass, "PASS")]
+    [InlineData("Earlier\n**FAIL** · Ticket review\n---\n\n" + WrittenBlocker, "unknown")]
+    [InlineData(FailHeading + "\nEarlier\n**Blocker:** Missing input.\n---", "unknown")]
+    [InlineData(FailHeading + "\nNotes\n**Blockers**\n===\n\n" + WrongVerdict, "unknown")]
+    [InlineData(FailHeading + "\nNotes\n" + WrittenBlocker + "\n---", "unknown")]
+    [InlineData("Previous round\nFAIL · Ticket review\n===\n\n" + WrittenBlocker, "unknown")]
+    [InlineData("## PASS\nTicket review\nfrom earlier\n===\n\n" + Pass, "unknown")]
+    [InlineData("## PASS\nTicket\n`example`\nreview\n---\n\n" + Pass, "unknown")]
+    [InlineData("## PASS · Ticket review\nNotes\n" + Pass + "\n---", "unknown")]
+    [InlineData("## PASS\nTicket\n**review**\n---\n\n" + Pass, "PASS")]
+    [InlineData("**PASS** · Ticket\nreview\n===\n\n" + Pass, "PASS")]
+    [InlineData(PinnedPass + "\n\nPrevious result\nFAIL\n---", "PASS")]
+    [InlineData(PinnedPass + "\n\nPrevious review\n" + OtherSignature + "\n===", "PASS")]
+    [InlineData(FailHeading + "\n**Blockers**\n---\n\n" + WrongVerdict, "FAIL")]
+    [InlineData(FailHeading + "\n[Review](https://example.invalid)\nfindings\n===\n\n" + WrittenBlocker, "FAIL")]
+    [InlineData(FailHeading + "\n## Blockers\nEarlier\nnotes\n---\n\n" + WrongVerdict, "unknown")]
+    [InlineData(FailHeading + "\n## Blockers\n> Earlier\n> notes\n> ---\n\n" + WrongVerdict, "FAIL")]
+    [InlineData(PinnedPass + "\n\n~~~\nPrevious round\nFAIL\n===\n~~~", "PASS")]
+    [Trait("Job", "trap: DYD-2613 a line inside a Setext heading supplied an independent verdict field")]
+    public void SetextHeadingsContributeOneField(string body, string expected)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        var board = Board();
+        Assert.True(board.Contains($"review: {expected} DYD-2", StringComparison.Ordinal),
+            $"Expected {expected} for DYD-2 in {board}");
+    }
+
+    [Theory]
     [InlineData("## Blockers\n" + Pass + "\n" + WrongVerdict, "unknown")]
     [InlineData("## Blockers\n" + Pass + "\n- None.", "PASS")]
     [InlineData("## Blockers\n" + Pass + "\n" + WrittenBlocker, "unknown")]
