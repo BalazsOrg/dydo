@@ -13,8 +13,13 @@ const letterOrDigit = /[\p{L}\p{Nd}]/u;
 
 const stringPrefixes = 'rRbBfFuU';
 
-const opensQuote = (text, index) => !letterOrDigit.test(text[index - 1])
-  || (stringPrefixes.includes(text[index - 1]) && !letterOrDigit.test(text[index - 2]));
+const opensQuote = (text, index) => {
+  let before = index - 1;
+  while (before > index - 3 && stringPrefixes.includes(text[before])) {
+    before--;
+  }
+  return !letterOrDigit.test(text[before]);
+};
 
 const quoteEnd = (text, index) => {
   if (!quotes.includes(text[index]) || !opensQuote(text, index)) {

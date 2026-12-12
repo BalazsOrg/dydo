@@ -1,11 +1,14 @@
 <Project>
   <PropertyGroup>
-    <DydoAnalyzersIsPackable>$(IsPackable)</DydoAnalyzersIsPackable>
-    <DydoAnalyzersPackageId>$(PackageId)</DydoAnalyzersPackageId>
     <CustomAfterDirectoryBuildTargets>$(CustomAfterDirectoryBuildTargets);$(MSBuildThisFileDirectory)Dydo.Analyzers.PublishedSurface.targets</CustomAfterDirectoryBuildTargets>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="DydoAnalyzersIsPackable" />
     <CompilerVisibleProperty Include="DydoAnalyzersPackageId" />
   </ItemGroup>
+  <Target Name="DydoAnalyzersReadPackageIdLate" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(DydoAnalyzersReadAfterDirectoryBuildTargets)' != 'true'">
+    <PropertyGroup>
+      <DydoAnalyzersPackageId Condition="'$(PackageId)' != '$(AssemblyName)'">$(PackageId)</DydoAnalyzersPackageId>
+    </PropertyGroup>
+  </Target>
 </Project>

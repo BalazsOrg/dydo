@@ -5,13 +5,7 @@ const s = `[${whiteSpace}]`;
 
 const w = `[${wordCharacter}.-]`;
 
-const urlCharacter = `[^${whiteSpace}<>"'()\\[\\]{},]`;
-
-const urlGroupCharacter = `[^${whiteSpace}<>"'()\\[\\]{}]`;
-
-const urlRest = `(?:${urlCharacter}|\\((?:${urlGroupCharacter}|\\(${urlGroupCharacter}*\\))*\\))*`;
-
-const url = new RegExp(`${b}[a-zA-Z][a-zA-Z0-9+.-]*://${urlRest}|${b}[mM][aA][iI][lL][tT][oO]:${urlRest}`, 'gu');
+const url = new RegExp(`(?:${b}[a-zA-Z][a-zA-Z0-9+.-]*://|${b}[mM][aA][iI][lL][tT][oO]:)[^${whiteSpace}<>"'\\[\\]{}]*`, 'gu');
 
 const upstreamReference = new RegExp(`(?<![\\p{L}\\p{N}_.~/\\\\-])[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9._-]+[#!][0-9]+${b}`, 'gu');
 
@@ -69,6 +63,33 @@ const whiteSpaceRun = new RegExp(`${s}+`, 'gu');
 
 const surrogatePair = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
 
+const urlLength = ([found]) => {
+  let depth = 0;
+  let open = 0;
+  for (let index = 0; index < found.length; index++) {
+    if (found[index] === '(' && depth++ === 0) {
+      open = index;
+    } else if ((found[index] === ')' || found[index] === ',') && depth === 0) {
+      return index;
+    } else if (found[index] === ')') {
+      depth--;
+    }
+  }
+  return depth > 0 ? open : found.length;
+};
+
+const blankUrls = (text) => {
+  const view = asCodeUnits(text);
+  let blanked = text;
+  url.lastIndex = 0;
+  for (let match = url.exec(view); match; match = url.exec(view)) {
+    const length = urlLength(match);
+    blanked = blanked.slice(0, match.index) + ' '.repeat(length) + blanked.slice(match.index + length);
+    url.lastIndex = match.index + length;
+  }
+  return blanked;
+};
+
 const blank = (regex, text, view) => {
   let blanked = text;
   for (const match of view.matchAll(regex)) {
@@ -106,7 +127,7 @@ const withinUpstream = (text, start, end) => (end > start
   : text);
 
 export const find = (content, upstreamStart = 0, upstreamEnd = 0) => {
-  const withoutUrls = mayHoldUrl.test(content) ? blank(url, content, asCodeUnits(content)) : content;
+  const withoutUrls = mayHoldUrl.test(content) ? blankUrls(content) : content;
   const withoutReferences = mayHoldUpstreamReference.test(withoutUrls)
     ? blank(upstreamReference, withoutUrls, asCodeUnits(withoutUrls))
     : withoutUrls;

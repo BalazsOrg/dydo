@@ -93,31 +93,30 @@ const moduleNames = (right) => (right.type === 'ObjectExpression'
   ? right.properties.flatMap((property) => (property.type === 'Property' ? identifierName(property.value) : []))
   : identifierName(right));
 
-const commonJs = (declared) => {
-  const names = new Set();
-  let attached = true;
+const commonJsNames = (program) => {
+  const objects = [new Set()];
+  const binding = { module: 0, exports: 0 };
+  const objectOf = (node) => {
+    if (isModuleExports(node)) {
+      return binding.module;
+    }
+    return isNamed(node, 'exports') ? binding.exports : null;
+  };
   const assign = ({ left, right }) => {
-    if (isModuleExports(left)) {
-      names.clear();
-      moduleNames(right).forEach((name) => names.add(name));
-      attached = false;
-    } else if (isNamed(left, 'exports')) {
-      if (isAssignment(right)) {
-        assign(right);
-      }
-      attached = isAssignment(right) && isModuleExports(right.left);
-    } else if (left.type === 'MemberExpression' && (isModuleExports(left.object) || (attached && isNamed(left.object, 'exports')))) {
-      identifierName(right).forEach((name) => names.add(name));
+    if (isAssignment(right)) {
+      assign(right);
+    }
+    const value = objectOf(isAssignment(right) ? right.left : right) ?? objects.push(new Set(moduleNames(right))) - 1;
+    if (isModuleExports(left) || isNamed(left, 'exports')) {
+      binding[isNamed(left, 'exports') ? 'exports' : 'module'] = value;
+    } else if (left.type === 'MemberExpression' && objectOf(left.object) !== null) {
+      identifierName(right).forEach((name) => objects[objectOf(left.object)].add(name));
     }
   };
-  return {
-    names,
-    take: (statement) => {
-      if (!declared('module') && !declared('exports') && statement.type === 'ExpressionStatement' && isAssignment(statement.expression)) {
-        assign(statement.expression);
-      }
-    },
-  };
+  program.body
+    .filter((statement) => statement.type === 'ExpressionStatement' && isAssignment(statement.expression))
+    .forEach((statement) => assign(statement.expression));
+  return objects[binding.module];
 };
 
 const namesExportedBy = (statement) => {
@@ -133,11 +132,10 @@ const namesExportedBy = (statement) => {
   }
 };
 
-const exportedNames = (program, declared) => {
-  const cjs = commonJs(declared);
-  program.body.forEach(cjs.take);
-  return new Set([...program.body.flatMap(namesExportedBy), ...cjs.names]);
-};
+const exportedNames = (program, declared) => new Set([
+  ...program.body.flatMap(namesExportedBy),
+  ...(declared('module') || declared('exports') ? [] : commonJsNames(program)),
+]);
 
 const bindingNames = (pattern) => {
   switch (pattern?.type) {

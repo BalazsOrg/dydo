@@ -9,19 +9,42 @@ const blankOut = (match) => ' '.repeat(match.length);
 
 const typedName = /^(?:[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*|(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*)$/u;
 
-const ruleId = '@?[\\w$.-]+(?:\\/[\\w$.-]+)*';
+const ruleId = '(["\']?)@?[\\w$.-]+(?:\\/[\\w$.-]+)*\\1';
 
-const eslintNames = {
-  eslint: new RegExp(`(?<=^|[\\s,{])${ruleId}(?=\\s*:)`, 'gu'),
-  global: /(?<=^|[\s,:])[\p{L}\p{N}$_]+(?=[\s,:]|$)/gu,
-  rules: new RegExp(`(?<=^|[\\s,])${ruleId}(?=[\\s,]|$)`, 'gu'),
+const eslintItems = {
+  key: new RegExp(`^\\s*${ruleId}(?=\\s*:)`, 'u'),
+  global: /^\s*[\p{L}\p{N}$_]+(?:\s*:\s*\p{L}+)?\s*$/u,
+  rule: new RegExp(`^\\s*${ruleId}\\s*$`, 'u'),
 };
 
-const eslintNamesFor = (label) => {
-  if (label === 'eslint') {
-    return eslintNames.eslint;
+const topLevelItems = (text) => {
+  const items = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (quote) {
+      index += character === '\\' ? 1 : 0;
+      quote = character === quote ? null : quote;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else {
+      depth += '[{('.includes(character) - ']})'.includes(character);
+      if (character === ',' && depth === 0) {
+        items.push(text.slice(start, index));
+        start = index + 1;
+      }
+    }
   }
-  return ['global', 'globals', 'exported'].includes(label) ? eslintNames.global : eslintNames.rules;
+  return [...items, text.slice(start)];
+};
+
+const eslintItemFor = (label) => {
+  if (label === 'eslint') {
+    return eslintItems.key;
+  }
+  return ['global', 'globals', 'exported'].includes(label) ? eslintItems.global : eslintItems.rule;
 };
 
 const eslint = (comment) => {
@@ -35,7 +58,8 @@ const eslint = (comment) => {
     return null;
   }
   const reason = separator ? comment.value.slice(separator.index + separator[0].length).trim() : '';
-  return `${directivePart.slice(label.length).replace(eslintNamesFor(label), blankOut)}\n${reason}`;
+  const masked = topLevelItems(directivePart.slice(label.length)).map((item) => item.replace(eslintItemFor(label), blankOut));
+  return `${masked.join(',')}\n${reason}`;
 };
 
 const lastLineStart = (text) => Math.max(...['\n', '\r', '\u2028', '\u2029'].map((character) => text.lastIndexOf(character))) + 1;
@@ -52,25 +76,25 @@ const typescriptSuppression = (comment) => {
   return match ? `${text.slice(2, start)}${last.slice(match[0].length, -2)}` : null;
 };
 
-const tripleSlashPragmas = {
-  reference: ([name, value]) => ['path', 'types', 'lib'].includes(name) || (name === 'no-default-lib' && value === 'true'),
-  'amd-dependency': ([name]) => name === 'path',
-  'amd-module': ([name]) => name === 'name',
-};
+const tripleSlashPragmas = new Map([
+  ['reference', [['path', 'types', 'lib', 'no-default-lib', 'resolution-mode', 'preserve'],
+    ([name, value]) => ['path', 'types', 'lib'].includes(name) || (name === 'no-default-lib' && value === 'true')]],
+  ['amd-dependency', [['path', 'name'], ([name]) => name === 'path']],
+  ['amd-module', [['name'], ([name]) => name === 'name']],
+]);
 
 const tripleSlashAttribute = /\s([\w-]+)\s*=\s*(?:'([^']*)'|"([^"]*)")/gu;
 
-const tripleSlashNames = new Set(['types', 'lib', 'resolution-mode', 'preserve', 'no-default-lib']);
-
-const isMasked = ([name, value]) => name === 'name' || (tripleSlashNames.has(name) && typedName.test(value));
+const isMasked = ([name, value]) => name === 'name' || (name !== 'path' && typedName.test(value));
 
 const typescriptLinePragma = (text) => {
   const tripleSlash = /^\/\/\/\s*<(\S+)\s.*?\/>/mu.exec(text);
   if (tripleSlash) {
-    const recognised = tripleSlashPragmas[tripleSlash[1].toLowerCase()] ?? (() => false);
+    const [allowed, recognised] = tripleSlashPragmas.get(tripleSlash[1].toLowerCase()) ?? [[], () => false];
     const attributes = [...tripleSlash[0].matchAll(tripleSlashAttribute)]
       .map(([, name, single, double]) => [name.toLowerCase(), single ?? double]);
-    if (!attributes.some(recognised)) {
+    const bare = /^\/\/\/\s*<\S+\s*\/>$/u.test(tripleSlash[0].replace(tripleSlashAttribute, ''));
+    if (!bare || !attributes.every(([name]) => allowed.includes(name)) || !attributes.some(recognised)) {
       return null;
     }
     const checked = attributes.filter((attribute) => !isMasked(attribute)).map(([, value]) => value);
@@ -136,6 +160,8 @@ const magicValue = `(?:${quoted}|-?\\d+(?:\\.\\d+)?|true|false|null|/(?:[^/\\\\\
 const webpackOptions = 'webpackChunkName|webpackMode|webpackPrefetch|webpackPreload|webpackIgnore|webpackInclude|webpackExclude'
   + '|webpackExports|webpackFetchPriority';
 
+const webpackPatterns = ['webpackInclude', 'webpackExclude'];
+
 const magicPair = `(?:${webpackOptions})\\s*:\\s*${magicValue}`;
 
 const webpackComment = new RegExp(`^\\s*${magicPair}(?:\\s*,\\s*${magicPair})*\\s*,?\\s*$`, 'u');
@@ -146,11 +172,11 @@ const webpackMagic = (comment) => {
   if (!webpackComment.test(comment.value)) {
     return null;
   }
-  return [...comment.value.matchAll(webpackPair)]
-    .filter(([, option, value]) => option !== 'webpackExports'
-      && !(['webpackInclude', 'webpackExclude'].includes(option) && value.startsWith('/')))
-    .map(([, , value]) => value)
-    .join('\n');
+  const pairs = [...comment.value.matchAll(webpackPair)].map(([, option, value]) => [webpackPatterns.includes(option), option, value]);
+  if (pairs.some(([pattern, , value]) => pattern !== value.startsWith('/'))) {
+    return null;
+  }
+  return pairs.filter(([pattern, option]) => !pattern && option !== 'webpackExports').map(([, , value]) => value).join('\n');
 };
 
 const sourceMap = exactly(/^[#@]\s*source(?:Mapping)?URL=\S*\s*$/u);

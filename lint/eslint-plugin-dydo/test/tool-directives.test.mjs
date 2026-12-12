@@ -28,6 +28,15 @@ test('contract: DR 074 §7, a path in a bare block disable reason fails, read wi
   assert.deepEqual(reports(above('/* eslint-disable -- see src/a.ts */')), [['path', 2]]);
 });
 
+test('dyd-2481: a path as a nested option key of an inline config fails, read with inline config off', () => {
+  assert.deepEqual(reports(above('/* eslint no-restricted-imports: [2, {src/app: true}] */')), [['path', 2]]);
+});
+
+test('dyd-2481: an element named __proto__ is no triple-slash directive and does not crash the rule', () => {
+  assert.deepEqual(reports(leading('/// <__proto__ />')), [['form', 1]]);
+  assert.deepEqual(reports(leading('/// <constructor path="x" />')), [['form', 1]]);
+});
+
 const formFeed = String.fromCodePoint(0x0c);
 const noBreakSpace = String.fromCodePoint(0xa0);
 const byteOrderMark = String.fromCodePoint(0xfeff);
@@ -64,6 +73,8 @@ verify('contract: DR 074 §3, an ESLint directive ESLint honours is a tool direc
   fail('dyd-2476: a file name in an exported list', above('/* exported Example, src/a.ts */'), 'path'),
   fail('dyd-2476: a path in an inline config option', above('/* eslint no-restricted-imports: ["error", "src/app"] */'), 'path'),
   pass('dyd-2479: a disable of a registered dotted rule', above('/* eslint-disable import/extensions.js */')),
+  pass('dyd-2481: a disable of a quoted dotted rule', above('/* eslint-disable "import/extensions.js" */')),
+  pass('dyd-2481: an inline config of a quoted dotted rule', above('/* eslint "import/extensions.js": off */')),
   pass('an inline config of a registered dotted rule', above('/* eslint import/extensions.js: off */')),
   fail('dyd-2479: an unquoted path in an inline config option', above('/* eslint no-restricted-imports: [2, src/app , "vendor"] */'), 'path'),
   fail('dyd-2476: a path in a global list', above('/* global ./src/app */'), 'path'),
@@ -97,7 +108,9 @@ verify('contract: DR 074 §3, a TypeScript directive TypeScript honours is a too
   fail('a reference with an attribute TypeScript does not read, which only espree parses', leading('/// <reference src="x" />'), 'form', { line: 1, parsers: ['js'] }),
   fail('dyd-2479: a no-default-lib reference that is not true, which only espree parses', leading('/// <reference no-default-lib="false" />'), 'form', { line: 1, parsers: ['js'] }),
   fail('dyd-2479: a reference to types by a relative path', leading('/// <reference types="./src/types" />'), 'path', { line: 1 }),
-  fail('dyd-2479: a path in an extra reference attribute', leading('/// <reference types="node" memo="src/app" />'), 'path', { line: 1 }),
+  fail('dyd-2479: an extra reference attribute TypeScript does not define', leading('/// <reference types="node" memo="src/app" />'), 'form', { line: 1 }),
+  fail('dyd-2481: a name attribute on a reference', leading('/// <reference types="node" name="src/app" />'), 'form', { line: 1 }),
+  pass('a reference to types with a resolution mode', leading('/// <reference types="node" resolution-mode="import" />')),
   pass('an amd-module with its name', leading('/// <amd-module name="fixture" />')),
   pass('an amd-module with a slashed module name', leading('/// <amd-module name="vendor/fixture" />')),
   pass('an amd-dependency with its path', leading("/// <amd-dependency path='legacy' />")),
@@ -184,7 +197,9 @@ verify('contract: DR 074 §3, a bundler, minifier or formatter annotation the to
   pass('a legacy source map URL', '//@ sourceMappingURL=index.js.map\n', { line: 1 }),
   pass('a source URL', above('//# sourceURL=webpack://app/src/a.js')),
   pass('a source map URL in a block comment', '/*# sourceMappingURL=index.js.map */\n', { line: 1 }),
-  fail('dyd-2479: a webpack mode given a regex, which webpack ignores', "export const first = () => import(/* webpackMode: /src\\/app/ */ './x.js');\n", 'path', { line: 1 }),
+  fail('dyd-2479: a webpack mode given a regex, which webpack ignores', "export const first = () => import(/* webpackMode: /src\\/app/ */ './x.js');\n", 'form', { line: 1 }),
+  fail('dyd-2481: a webpack mode given a character-class regex', "export const first = () => import(/* webpackMode: /[ab]/ */ './x.js');\n", 'form', { line: 1 }),
+  fail('a webpack include given a string, which webpack ignores', "export const first = () => import(/* webpackInclude: \"src/app\" */ './x.js');\n", 'form', { line: 1 }),
   pass('dyd-2479: a source map URL with no space', '//#sourceMappingURL=index.js.map\n'),
   pass('dyd-2479: a source map URL after a no-break space', '//# sourceMappingURL=index.js.map\n'),
   pass('a source map URL with trailing whitespace', '//# sourceMappingURL=index.js.map \n'),

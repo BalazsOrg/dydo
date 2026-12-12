@@ -111,7 +111,14 @@ internal static class CommentForms
         return index;
     }
 
-    private static bool OpensQuote(string text, int index) =>
-        !char.IsLetterOrDigit(text[index - 1])
-        || (StringPrefixes.IndexOf(text[index - 1]) >= 0 && !char.IsLetterOrDigit(text[index - 2]));
+    private static bool OpensQuote(string text, int index)
+    {
+        var before = index - 1;
+        while (before > index - 3 && StringPrefixes.IndexOf(text[before]) >= 0)
+        {
+            before--;
+        }
+
+        return !char.IsLetterOrDigit(text[before]);
+    }
 }

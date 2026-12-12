@@ -6,12 +6,7 @@ internal static class ContentBans
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    private static readonly Regex Url = new(
-        """
-        (?: \b[a-z][a-z0-9+.-]*:// | \bmailto: )
-        (?: [^\s<>"'()\[\]{},] | \( (?: [^\s<>"'()\[\]{}] | \( [^\s<>"'()\[\]{}]* \) )* \) )*
-        """,
-        Options | RegexOptions.IgnorePatternWhitespace);
+    private static readonly Regex Url = new(@"(?:\b[a-z][a-z0-9+.-]*://|\bmailto:)[^\s<>""'\[\]{}]*", Options);
 
     private static readonly Regex UpstreamReference = new(
         @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
@@ -55,7 +50,7 @@ internal static class ContentBans
 
     internal static Violation? Find(string content, int upstreamStart = 0, int upstreamEnd = 0)
     {
-        var pointers = Blank(UpstreamReference, Blank(Url, content));
+        var pointers = Blank(UpstreamReference, BlankUrls(content));
         var text = ByScalar(pointers);
         var words = ByScalar(Blank(SlashWord, pointers));
         var pathText = upstreamEnd > upstreamStart
@@ -70,6 +65,43 @@ internal static class ContentBans
     }
 
     private static string Blank(Regex regex, string text) => regex.Replace(text, match => new string(' ', match.Length));
+
+    private static string BlankUrls(string text)
+    {
+        var characters = text.ToCharArray();
+        for (var match = Url.Match(text); match.Success; match = Url.Match(text, match.Index + UrlLength(text, match)))
+        {
+            for (var index = match.Index; index < match.Index + UrlLength(text, match); index++)
+            {
+                characters[index] = ' ';
+            }
+        }
+
+        return new string(characters);
+    }
+
+    private static int UrlLength(string text, Match match)
+    {
+        var depth = 0;
+        var open = 0;
+        for (var index = match.Index; index < match.Index + match.Length; index++)
+        {
+            if (text[index] == '(' && depth++ == 0)
+            {
+                open = index;
+            }
+            else if (text[index] is ')' or ',' && depth == 0)
+            {
+                return index - match.Index;
+            }
+            else if (text[index] == ')')
+            {
+                depth--;
+            }
+        }
+
+        return (depth > 0 ? open : match.Index + match.Length) - match.Index;
+    }
 
     private static Violation? First(Regex regex, string content, string text, string reason, string what)
     {

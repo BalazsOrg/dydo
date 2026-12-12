@@ -5,9 +5,12 @@ namespace Dydo.Analyzers;
 
 internal sealed class DocElements
 {
-    private static readonly Regex Tag = new(@"<(/?)([\p{L}_][\w.:-]*)[^<>]*?(/?)>", RegexOptions.CultureInvariant);
+    private static readonly Regex Tag = new(
+        @"<(/?)([:A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯"
+            + @"、-퟿豈-﷏ﷰ-�\uD800-\uDB7F][^\s/<>=]*)[^<>]*?(/?)>",
+        RegexOptions.CultureInvariant);
 
-    private static readonly Regex Unparsed = new(@"<!\[CDATA\[.*?\]\]>|<!--.*?-->", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex Unparsed = new(@"<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?\?>", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
     private readonly List<DocElement> found = new();
 

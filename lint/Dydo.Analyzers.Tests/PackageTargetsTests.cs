@@ -24,12 +24,24 @@ public sealed class PackageTargetsTests
         Assert.Equal((string.Empty, string.Empty), Evaluate(setIn: null));
     }
 
-    [Fact]
-    [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that assigns CustomAfterDirectoryBuildTargets still publishes what its project sets")]
-    public void The_analyzer_reads_the_project_values_when_the_consumer_replaces_the_hook()
+    private const string Replaced = "<CustomAfterDirectoryBuildTargets>$(MSBuildThisFileDirectory)Other.targets</CustomAfterDirectoryBuildTargets>";
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that replaces CustomAfterDirectoryBuildTargets publishes through a PackageId it sets, wherever it sets it")]
+    [InlineData("Consumer.csproj")]
+    [InlineData("Directory.Build.targets")]
+    public void The_analyzer_reads_the_final_package_id_when_the_consumer_replaces_the_hook(string setIn)
     {
-        const string replaced = "<CustomAfterDirectoryBuildTargets>$(MSBuildThisFileDirectory)Other.targets</CustomAfterDirectoryBuildTargets>";
-        Assert.Equal(("true", "Acme.Widgets"), Evaluate("Consumer.csproj", replaced));
+        Assert.Equal((string.Empty, "Acme.Widgets"), Evaluate(setIn, Replaced));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-1609 acceptance 3 - with the hook replaced, nothing the consumer cleared or never set is published")]
+    [InlineData("Consumer.csproj", "<IsPackable></IsPackable><PackageId></PackageId>")]
+    [InlineData(null, "")]
+    public void The_analyzer_reads_no_sdk_default_when_the_consumer_replaces_the_hook(string? setIn, string cleared)
+    {
+        Assert.Equal((string.Empty, string.Empty), Evaluate(setIn, cleared + Replaced));
     }
 
     private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "")
@@ -46,7 +58,7 @@ public sealed class PackageTargetsTests
             File.WriteAllText(
                 Path.Combine(root.FullName, "obj", "Consumer.csproj.nuget.g.targets"),
                 $"<Project><Import Project=\"{shipped}\" /></Project>");
-            using var properties = JsonDocument.Parse(MsBuild(root, "Consumer.csproj", "-getProperty:DydoAnalyzersIsPackable", "-getProperty:DydoAnalyzersPackageId"));
+            using var properties = JsonDocument.Parse(MsBuild(root, "Consumer.csproj", "-t:DydoAnalyzersReadPackageIdLate", "-getProperty:DydoAnalyzersIsPackable", "-getProperty:DydoAnalyzersPackageId"));
             var values = properties.RootElement.GetProperty("Properties");
             return (values.GetProperty("DydoAnalyzersIsPackable").GetString()!, values.GetProperty("DydoAnalyzersPackageId").GetString()!);
         }

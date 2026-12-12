@@ -30,7 +30,8 @@ Adopting it includes making the project pass it, in the same change.
       reports it as unsupported.
     - TypeScript: `@ts-expect-error` and `@ts-ignore` at the start of a `//` comment or of a `/* */`
       comment's last line, in lowercase; and before the file's first token, `// @ts-check`,
-      `// @ts-nocheck`, `/// <reference …/>` with a `path`, `types`, `lib` or `no-default-lib`,
+      `// @ts-nocheck`, `/// <reference …/>` with a `path`, `types`, `lib` or
+      `no-default-lib="true"` and no attribute TypeScript does not define,
       `/// <amd-module name=…/>`, `/// <amd-dependency path=…/>` and the `@jsx`, `@jsxFrag`,
       `@jsxImportSource` and `@jsxRuntime` pragmas, in any case.
     - Babel: a line of a comment holding only `@jsx`, `@jsxFrag`, `@jsxImportSource` or
@@ -41,7 +42,8 @@ Adopting it includes making the project pass it, in the same change.
       `#__NOINLINE__`, `#__KEY__` and `#__MANGLE_PROP__`, with `#` or `@`, opening the comment;
       a comment of webpack magic comments only, each one of webpack's options (`webpackChunkName`,
       `webpackMode`, `webpackPrefetch`, `webpackPreload`, `webpackIgnore`, `webpackInclude`,
-      `webpackExclude`, `webpackExports` and `webpackFetchPriority`); and `/* @vite-ignore */`.
+      `webpackExclude`, `webpackExports` and `webpackFetchPriority`), with a regex for
+      `webpackInclude` and `webpackExclude` and no regex for any other; and `/* @vite-ignore */`.
     - Source maps: `# sourceMappingURL=<url>` or `# sourceURL=<url>`, with `#` or `@`, filling the
       comment.
     - Prettier: `prettier-ignore`. ReSharper: `// ReSharper disable …` and `// ReSharper restore …`.
@@ -59,9 +61,10 @@ Adopting it includes making the project pass it, in the same change.
     `@return` and `@exception` included.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
-    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs
-    (in a disable list, or as an inline config's keys) and global names; TypeScript module names
-    and package-shaped `types` and `lib` values; JSX factory and import-source names; webpack
+    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs,
+    bare or quoted, that make up a whole item of a disable list or a top-level key of an inline
+    config, and global names; TypeScript module names and name-shaped attribute values other than
+    `path`; JSX factory and import-source names; webpack
     export names and `webpackInclude`/`webpackExclude` patterns; and source-map URLs. So
     `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while
     `/// <reference path="./globals.d.ts" />` reports a path. URLs (balanced parentheses
