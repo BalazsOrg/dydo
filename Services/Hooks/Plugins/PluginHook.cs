@@ -12,9 +12,9 @@ using System.Runtime.CompilerServices;
 /// It runs in the guard's process under its budget, in the call's directory and environment, as a process hook would,
 /// with the console taken from it, so nothing it prints reaches the host, and what it changes is put back after it.
 /// <para>
-/// While its library builds, where it has no build to load, and where this dydo cannot load code, the hook is skipped
-/// with a notice. A failed build, a build that does not load, a missing entry, a throw or a run past its budget make it
-/// broken (DR 075 §7).
+/// While its library builds, where it has no build to load, where this dydo cannot load code, and after another plugin of
+/// the call ran past its budget, the hook is skipped with a notice. A failed build, a build that does not load, a missing
+/// entry, a throw or a run past its budget make it broken (DR 075 §7).
 /// </para>
 /// </summary>
 public sealed class PluginHook(string name, string folder, string entry, HookDeclaration declaration) : IHook
@@ -40,11 +40,13 @@ public sealed class PluginHook(string name, string folder, string entry, HookDec
     {
         // Before any plugin code of the call runs, a reload's included.
         var call = HookCall.Of(payload);
+        if (call.PluginsStoppedBy is { } stopper)
+            return Skipped($"was skipped: C# plugin {stopper} ran past its budget in this call and may still be running, so no other plugin runs beside it");
         var (plugin, waiting) = PluginLibrary.For(folder).Ready(payload, declaration.Budget);
         if (plugin == null)
             return Skipped(waiting);
-        return InTheCallsPlace(call, payload.Cwd,
-            () => BoundedHook.Run(declaration, () => PluginConsole.AsPlugin(() => plugin.Answer(entry, payload.Json))));
+        return InTheCallsPlace(call, payload.Cwd, () => BoundedHook.Run(declaration,
+            () => PluginConsole.AsPlugin(() => plugin.Answer(entry, payload.Json)), () => call.StopPlugins(name)));
     }
 
     private HookAnswer Skipped(string why) => new(HookSeverity.Notice, $"hook {name} {why}");

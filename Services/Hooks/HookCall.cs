@@ -6,9 +6,11 @@ using System.Runtime.CompilerServices;
 /// <summary>
 /// A guard call's own environment and working directory, taken before the first hook that runs inside the guard's
 /// process, a project's C# plugin, can change them (DR 075 §7). Each such hook starts from them and is put back to them,
-/// a process hook started after one is given the call's environment, and the dispatch puts them back before it decides.
-/// So no plugin's change, not even one made after its budget ran out, reaches another hook's input or the answer. A call
-/// in which no plugin runs never takes one, and its hooks meet the process as it is.
+/// a process hook started after one is given the call's environment and resolves its program on the call's PATH, and
+/// the dispatch puts them back before it decides. Once a plugin runs past its budget, its work may still run beside
+/// whatever runs next in the process, so no other plugin of the call runs (<see cref="PluginsStoppedBy"/>). So no
+/// plugin's change, not even one made after its budget ran out, reaches another hook's input or the answer. A call in
+/// which no plugin runs never takes one, and its hooks meet the process as it is.
 /// </summary>
 public sealed class HookCall
 {
@@ -22,6 +24,32 @@ public sealed class HookCall
     public string Directory { get; } = System.Environment.CurrentDirectory;
 
     public IReadOnlyDictionary<string, string> Environment => _environment;
+
+    /// <summary>The plugin of this call that ran past its budget, the first one; null while none has.</summary>
+    public string? PluginsStoppedBy { get; private set; }
+
+    /// <summary>Records that <paramref name="hook"/> ran past its budget: no plugin runs in this call after it.</summary>
+    public void StopPlugins(string hook) => PluginsStoppedBy ??= hook;
+
+    /// <summary>
+    /// <paramref name="program"/> as the call's PATH finds it, when it is a bare name and the PATH holds it; as it is
+    /// otherwise, for the process start to resolve.
+    /// </summary>
+    public string Resolve(string program)
+    {
+        if (program.Length == 0 || program.Contains(Path.DirectorySeparatorChar) || program.Contains(Path.AltDirectorySeparatorChar)
+            || !_environment.TryGetValue("PATH", out var path))
+            return program;
+        string[] names = OperatingSystem.IsWindows() && !Path.HasExtension(program) ? [program, program + ".exe"] : [program];
+        return path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(directory => names.Select(name => Path.Combine(directory, name)))
+            .FirstOrDefault(Runnable) ?? program;
+    }
+
+    private static bool Runnable(string file) =>
+        File.Exists(file)
+        && (OperatingSystem.IsWindows()
+            || (File.GetUnixFileMode(file) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0);
 
     /// <summary>The state of the call <paramref name="payload"/> belongs to, taken now if no hook has taken it yet.</summary>
     public static HookCall Of(HookPayload payload) => Calls.GetValue(payload, _ => new HookCall());

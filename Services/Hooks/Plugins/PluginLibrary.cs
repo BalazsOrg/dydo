@@ -7,14 +7,15 @@ using System.Runtime.CompilerServices;
 
 /// <summary>
 /// The C# class library of one hook folder, in this process (DR 075 §8). The guard daemon builds it when its build's
-/// inputs differ from its last build's (<see cref="PluginSources"/>), one build at a time. It loads each good build once
-/// its inputs match, and only then records it as the library's good build, unloading the one before. A call waits for
-/// builds at most one hook's budget in all, however many of its hooks wait; until a build is done, or once it has failed,
-/// the library's hooks are skipped. A failed build, or one that did not load, is built again on a later call, at once
-/// and then after a backoff that doubles from 15 s to 5 minutes, so a cause outside its inputs, such as a
-/// restore outage, clears without an edit. Any other guard loads the recorded good build, whatever the sources are
-/// now, and never builds. A build's state lives outside the source tree, in the project's
-/// <c>&lt;dydo root&gt;/_system/.local/hook-builds/&lt;folder&gt;/</c>.
+/// inputs differ from its last build's (<see cref="PluginSources"/>), one build at a time, on a worker of its own. The
+/// worker loads a good build, which proves it loads, and records it as the library's good build at once, so a daemon
+/// that exits before a call takes the build leaves it to the next. A call takes a finished build once its inputs match,
+/// unloading the one before. A call waits for builds at most one hook's budget in all, however many of its hooks wait;
+/// until a build is done, or once it has failed, the library's hooks are skipped. A failed build, or one that did not
+/// load, is built again on a later call, at once and then after a backoff that doubles from 15 s to 5 minutes, so a
+/// cause outside its inputs, such as a restore outage, clears without an edit. Any other guard loads the recorded good
+/// build, whatever the sources are now, and never builds. A build's state lives outside the source tree, in the
+/// project's <c>&lt;dydo root&gt;/_system/.local/hook-builds/&lt;folder&gt;/</c>.
 /// </summary>
 [RequiresUnreferencedCode(PluginHook.LoadsCode)]
 [RequiresDynamicCode(PluginHook.LoadsCode)]
@@ -37,7 +38,8 @@ internal sealed class PluginLibrary
     {
         _folder = folder;
         _projectRoot = Path.GetDirectoryName(Path.GetDirectoryName(folder)!)!;
-        _state = Path.Combine(new ConfigService().GetDydoRoot(_projectRoot), "_system", ".local", "hook-builds", Path.GetFileName(folder));
+        // Normalized, so the build's own paths compare with it whatever the dydo root is written as, ./dydo included.
+        _state = Path.GetFullPath(Path.Combine(new ConfigService().GetDydoRoot(_projectRoot), "_system", ".local", "hook-builds", Path.GetFileName(folder)));
     }
 
     /// <param name="folder">The hook folder, <c>&lt;project&gt;/hooks/&lt;folder&gt;</c>.</param>
@@ -63,25 +65,25 @@ internal sealed class PluginLibrary
                 if (!Finished(building, call, budget))
                     return (null, $"is waiting for its C# library {sources.Library} to build, so the guard skipped it; it runs from the first call after the build");
                 _building = null;
-                var result = building.Result.Result;
-                if (result.Built is { } built)
-                    Load(built, sources.Library, call, recorded: false);
+                var (plugin, failure) = building.Done.Result;
+                if (plugin != null)
+                    Take(plugin);
                 else
-                    Fail(building.Fingerprint, $"its C# library {sources.Library} failed to build: {result.Error}", call);
+                    Fail(building.Fingerprint, failure!, call);
             }
             else if (_failed is { } failed && failed.Fingerprint == sources.Fingerprint)
             {
                 if (!failed.DueAgain(call))
                     throw new HookFailedException(failed.Reason);
-                _building = PluginBuilds.Start(sources, _state);
+                _building = Start(sources);
             }
             else if (GoodBuild.Read(_state) is { } good && good.Fingerprint == sources.Fingerprint)
             {
-                Load(good, sources.Library, call, recorded: true);
+                LoadRecorded(good, sources.Library, call);
             }
             else
             {
-                _building = PluginBuilds.Start(sources, _state);
+                _building = Start(sources);
             }
         }
 
@@ -93,11 +95,11 @@ internal sealed class PluginLibrary
     {
         var left = budget - call.Value;
         if (left <= TimeSpan.Zero)
-            return building.Result.IsCompleted;
+            return building.Done.IsCompleted;
         var waiting = Stopwatch.StartNew();
         try
         {
-            return building.Result.Wait(left);
+            return building.Done.Wait(left);
         }
         finally
         {
@@ -105,40 +107,59 @@ internal sealed class PluginLibrary
         }
     }
 
-    // A build that loads becomes the library's, and the good build a guard without its daemon loads. One that does not is
-    // a failure, and the recorded good build stays.
-    private void Load(GoodBuild build, string library, StrongBox<TimeSpan> call, bool recorded)
+    private PluginBuild Start(PluginSources sources) => new(sources.Fingerprint, Task.Run(() => BuildAndRecord(sources)));
+
+    // The build worker: a good build is loaded here, which proves it loads, and recorded at once. One that does not load is
+    // removed, and the recorded good build stays.
+    private (LoadedPlugin? Plugin, string? Failure) BuildAndRecord(PluginSources sources)
     {
-        LoadedPlugin loaded;
+        var result = PluginBuilds.Build(sources, _state);
+        if (result.Built is not { } built)
+            return (null, $"its C# library {sources.Library} failed to build: {result.Error}");
         try
         {
-            loaded = LoadedPlugin.Load(build, PluginBuilds.OutputOf(_state, build.Build), library);
+            var plugin = LoadedPlugin.Load(built, PluginBuilds.OutputOf(_state, built.Build), sources.Library);
+            Record(built);
+            return (plugin, null);
         }
         catch (HookFailedException ex)
         {
-            if (!recorded)
-                PluginBuilds.Remove(_state, build.Build);
-            Fail(build.Fingerprint, ex.Message, call);
-            return;
+            PluginBuilds.Remove(_state, built.Build);
+            return (null, ex.Message);
         }
+    }
 
-        Replace(loaded);
+    // A good build recorded earlier, by this daemon or one before it.
+    private void LoadRecorded(GoodBuild good, string library, StrongBox<TimeSpan> call)
+    {
+        try
+        {
+            Take(LoadedPlugin.Load(good, PluginBuilds.OutputOf(_state, good.Build), library));
+        }
+        catch (HookFailedException ex)
+        {
+            Fail(good.Fingerprint, ex.Message, call);
+        }
+    }
+
+    private void Take(LoadedPlugin plugin)
+    {
+        Replace(plugin);
         _failed = null;
-        if (recorded || Record(build))
-            PluginBuilds.RemoveAllBut(_state, build.Build);
+        if (GoodBuild.Read(_state)?.Build == plugin.Build)
+            PluginBuilds.RemoveAllBut(_state, plugin.Build);
     }
 
     // A build not recorded leaves the one before recorded, and its output kept, for a guard without its daemon.
-    private bool Record(GoodBuild build)
+    private void Record(GoodBuild build)
     {
         try
         {
             build.Write(_state);
-            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            // The build is still used; the record before it stays.
         }
     }
 

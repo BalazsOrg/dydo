@@ -33,13 +33,13 @@ internal static class PluginBuilds
     public static string OutputOf(string state, string build) => Path.Combine(state, "builds", build);
 
     /// <summary>
-    /// Starts a build of <paramref name="sources"/> in the background. A good build is not yet the library's: the library
-    /// records it as its good build once it has loaded it.
+    /// Builds <paramref name="sources"/>, on the caller's thread: the library's build worker. A good build is not yet the
+    /// library's: the library records it as its good build once it has loaded it.
     /// </summary>
-    public static PluginBuild Start(PluginSources sources, string state)
+    public static PluginBuildResult Build(PluginSources sources, string state)
     {
         var build = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8];
-        return new PluginBuild(sources.Fingerprint, Task.Run(() => Run(sources, state, build)));
+        return Run(sources, state, build);
     }
 
     /// <summary>Removes the output of <paramref name="build"/>, one that did not load.</summary>
@@ -157,10 +157,15 @@ internal static class PluginBuilds
             // Not the result -getTargetResult writes: no assembly is named.
         }
 
-        return path != null && Path.GetDirectoryName(path) == output && File.Exists(path)
+        // Both sides as the SDK normalizes them, a root such as ./dydo included.
+        return path != null && SamePath(Path.GetDirectoryName(Path.GetFullPath(path))!, output) && File.Exists(path)
             ? Path.GetFileName(path)
             : throw new HookFailedException($"dotnet build named no assembly of the library in its output folder {output}");
     }
+
+    private static bool SamePath(string first, string second) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private static IDisposable Track(Process process)
     {

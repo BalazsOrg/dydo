@@ -97,9 +97,16 @@ public sealed class GuardHookBrokenTests : GuardHookDispatchCaseBase
 
         var result = await CallAsync(Claude);
 
-        Assert.Equal(notice, Context(result, Pre));
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"" + JsonText(notice) + "\"}}"
+            + Environment.NewLine, result.Stdout);
         Assert.Equal(notice + Environment.NewLine, result.Stderr);
     }
+
+    // A string as a JSON string's body, by RFC 8259 with the HTML-safe escapes the guard's writer uses: quotes, the
+    // backslash and the apostrophe escaped, as the base wrote them.
+    private static string JsonText(string text) =>
+        text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("'", "\\u0027", StringComparison.Ordinal);
 
     // The killed child is reaped by whoever adopted it, a moment after the kill.
     private static bool Terminates(int pid)

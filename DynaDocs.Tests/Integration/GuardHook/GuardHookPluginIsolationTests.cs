@@ -3,8 +3,10 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 /// <summary>
 /// A C# plugin runs inside the guard's process, and what it does to that process stays its own (DR 075 §7, DYD-2549):
 /// the hooks after it, plugins and process hooks alike, meet the call's own environment and directory, and the host's
-/// answer carries nothing the plugin wrote. That holds for a plugin that throws, and for one that spoils the process
-/// after running past its budget, which also retires the daemon. The process hooks here are POSIX sh scripts.
+/// answer carries nothing the plugin wrote. That holds for a plugin that throws. One that runs past its budget may still
+/// spoil the process while later hooks run, so no other plugin of the call runs after it, each skipped with a notice;
+/// the process hooks after it still run, from the call's own environment and PATH, and the daemon retires. The process
+/// hooks here are POSIX sh scripts.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookPluginIsolationTests : GuardHookPluginCaseBase
@@ -12,8 +14,9 @@ public sealed class GuardHookPluginIsolationTests : GuardHookPluginCaseBase
     private const string CallsOwn = "this call's environment";
     private const string Broken = "NOTICE: hook {0} is broken, so the guard skipped it: ";
 
-    // Hook classes that spoil the process: its environment, its directory and its console. SpoilsLate does so only once a
-    // later hook has started, after its budget ran out, and then signals that it has.
+    // Hook classes that spoil the process: its environment, PATH included, its directory and its console. SpoilsLate does so
+    // only once a later hook has started, after its budget ran out, and then signals that it has. ReadsAfterSpoil starts it
+    // and reads the process only once it is spoiled: a plugin whose run the late spoil overlaps.
     private const string Spoilers = """
         namespace Fixture;
 
@@ -45,10 +48,24 @@ public sealed class GuardHookPluginIsolationTests : GuardHookPluginCaseBase
             }
         }
 
+        public sealed class ReadsAfterSpoil
+        {
+            public string? Answer(string payload)
+            {
+                var here = Environment.CurrentDirectory;
+                File.WriteAllText(Path.Combine(here, "go"), "");
+                while (!File.Exists(Path.Combine(here, "spoiled")))
+                    Thread.Sleep(10);
+                return "{\"severity\":\"notice\",\"message\":\"read in " + Environment.CurrentDirectory + " for "
+                    + Environment.GetEnvironmentVariable("DYDO_PLUGIN_PROBE") + "\"}";
+            }
+        }
+
         internal static class Spoiler
         {
             public static void Spoil()
             {
+                Environment.SetEnvironmentVariable("PATH", "/nonexistent");
                 Environment.SetEnvironmentVariable("DYDO_PLUGIN_PROBE", "a plugin's spoil");
                 Environment.CurrentDirectory = Path.GetTempPath();
                 Console.Write("spoiled stdout");
@@ -82,16 +99,16 @@ public sealed class GuardHookPluginIsolationTests : GuardHookPluginCaseBase
     }
 
     [SkippableFact]
-    [Trait("Job", "trap: DYD-2549, a plugin that runs past its budget and then spoils the process reaches no later hook, plugin or process, and not the host's answer; its work counts as left running, so the daemon retires")]
-    public async Task APluginThatSpoilsTheProcessPastItsBudget_ReachesNoLaterHook_NorTheAnswer()
+    [Trait("Job", "trap: DYD-2549 and DYD-2574, a plugin that runs past its budget and then spoils the process, its PATH included, while a later plugin would run reaches no later hook: no other plugin of the call runs, each skipped with a notice, the process hooks after it run from the call's own environment and PATH, and the answer is intact; its work counts as left running, so the daemon retires")]
+    public async Task APluginThatSpoilsTheProcessPastItsBudget_StopsTheCallsOtherPlugins_AndReachesNoProcessHookNorTheAnswer()
     {
         await InitProjectAsync("none");
         var elsewhere = Spoilable();
         DeclarePlugin("0-ready", "Fixture.Ready");
         DeclarePlugin("a-late", "Fixture.SpoilsLate", timeout: 0.5);
-        DeclareHook("b-trigger", "touch go\nwhile [ ! -f spoiled ]; do sleep 0.01; done", timeout: 10);
-        DeclareHook("c-process", ReportsItsPlace);
-        DeclarePlugin("d-speaks", "Fixture.Speaks");
+        DeclarePlugin("b-reads", "Fixture.ReadsAfterSpoil", timeout: 10);
+        DeclareHook("c-trigger", "touch go\nwhile [ ! -f spoiled ]; do sleep 0.01; done", timeout: 10);
+        DeclareHook("d-process", ReportsItsPlace);
         using var daemon = StartDaemon();
         using var probe = WithProbe(CallsOwn);
 
@@ -100,8 +117,8 @@ public sealed class GuardHookPluginIsolationTests : GuardHookPluginCaseBase
         AssertAnswer(Answer(reply),
             "NOTICE: ready",
             string.Format(Broken, "common/a-late") + "it ran past its 0.5 s budget, so the guard stopped waiting for it",
-            $"NOTICE: process hook in {elsewhere} for {CallsOwn}",
-            $"NOTICE: PreToolUse in {elsewhere} for {CallsOwn}");
+            "NOTICE: hook common/b-reads was skipped: C# plugin common/a-late ran past its budget in this call and may still be running, so no other plugin runs beside it",
+            $"NOTICE: process hook in {elsewhere} for {CallsOwn}");
         Assert.True(File.Exists(Path.Combine(elsewhere, "spoiled")), "the late plugin never spoiled the process, so the case proved nothing");
         Assert.True(reply.Retiring, "the daemon kept serving beside a plugin still running");
     }

@@ -13,8 +13,11 @@ public sealed class BoundedHook(IHook hook) : IHook
 
     public HookAnswer? Answer(HookPayload payload) => Run(hook.Declaration, () => hook.Answer(payload));
 
-    /// <summary><paramref name="answer"/>, run on a worker and awaited for at most <paramref name="declaration"/>'s budget.</summary>
-    public static HookAnswer? Run(HookDeclaration declaration, Func<HookAnswer?> answer)
+    /// <summary>
+    /// <paramref name="answer"/>, run on a worker and awaited for at most <paramref name="declaration"/>'s budget.
+    /// <paramref name="abandoning"/> runs when the guard stops waiting, before the hook's failure is thrown.
+    /// </summary>
+    public static HookAnswer? Run(HookDeclaration declaration, Func<HookAnswer?> answer, Action? abandoning = null)
     {
         var budget = declaration.Budget;
         if (budget <= TimeSpan.Zero || budget > HookDeclaration.MaxBudget)
@@ -25,6 +28,7 @@ public sealed class BoundedHook(IHook hook) : IHook
             return answering.Result;
 
         AbandonedHookWork.Add(answering);
+        abandoning?.Invoke();
         throw new HookFailedException($"it ran past its {declaration.BudgetSeconds} s budget, so the guard stopped waiting for it");
     }
 }
