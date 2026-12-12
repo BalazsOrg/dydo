@@ -159,7 +159,7 @@ test("npm uses the disclosed local destination despite a changed global prefix",
     NPM_CONFIG_GLOBAL: "true", npm_config_prefix: file("elsewhere"),
     TEST_GLOBAL: "true", TEST_PREFIX: file("configured-prefix"),
   }), /check/);
-  assert.equal(read("npm-target"), file("node_modules"));
+  assert.equal(read("npm-target"), file(".animatic-packages-1/node_modules"));
 });
 
 // Job: trap: DYD-2539, the last blocked file used to leave three new files installed.
@@ -246,7 +246,7 @@ test("a symlinked home reuses the installed packages and voice", t => {
   assert.equal(actions(), "");
   hide("node_modules/shiki");
   succeeds(run("setup", approval(run, /shiki/, env), env), /check/);
-  assert.equal(read("npm-target"), file("node_modules"));
+  assert.equal(read("npm-target"), file(".animatic-packages-1/node_modules"));
 });
 
 // Job: trap: DYD-2566, the same lexical path and manifest authorized a different npm destination.

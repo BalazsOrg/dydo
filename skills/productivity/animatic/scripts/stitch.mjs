@@ -1,9 +1,9 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { FPS, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
+import { FPS, SR, pcm, withScratch, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
 import path from "node:path";
-import { SR, die, flags, sha, ttsKey } from "./toolchain.mjs";
-import { voiceFile, pcm, toWav, saveRate, wordCount } from "./speech.mjs";
+import { die, flags, sha, ttsKey } from "./toolchain.mjs";
+import { voiceFile, toWav, saveRate, wordCount } from "./speech.mjs";
 
 const wavHeader = (bytes) => {
   const h = Buffer.alloc(44);
@@ -96,11 +96,12 @@ const stitch = async ({ dir, build, moments }) => {
 // ---------------------------------------------------------------- verify
 
 const ff = (args) =>
-  new Promise((resolve) => {
+  new Promise((resolve, reject) => {
     const p = spawn("ffmpeg", ["-hide_banner", "-nostats", ...args], { stdio: ["ignore", "pipe", "pipe"] });
     let text = "";
     p.stdout.on("data", (d) => (text += d));
     p.stderr.on("data", (d) => (text += d));
+    p.on("error", reject);
     p.on("close", () => resolve(text));
   });
 
@@ -129,15 +130,16 @@ const verify = async ({ out, timeline, total, frames }) => {
     const seen = new Set();
     for (const [where, n] of Object.entries(at)) if (!seen.has(n)) seen.add(n) && samples.push({ s, n, where });
   }
-  const refs = path.join(path.dirname(out), `.verify-${process.pid}.ffconcat`);
-  const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
-  fs.writeFileSync(refs, `ffconcat version 1.0\n${samples.map((x) => `file ${q(x.s.frame)}\nduration 1\n`).join("")}`);
-  const pick = samples.map((x) => `eq(n\\,${x.n})`).join("+");
-  const [ssimLog, vol] = await Promise.all([
-    ff(comparisonArgs(out, refs, pick)),
-    ff(volumeArgs(out)),
-  ]);
-  fs.rmSync(refs, { force: true });
+  const [ssimLog, vol] = await withScratch(async dir => {
+    const refs = path.join(dir, "refs.ffconcat");
+    const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
+    fs.writeFileSync(refs, `ffconcat version 1.0\n${samples.map((x) => `file ${q(x.s.frame)}\nduration 1\n`).join("")}`);
+    const pick = samples.map((x) => `eq(n\\,${x.n})`).join("+");
+    return Promise.all([
+      ff(comparisonArgs(out, refs, pick)),
+      ff(volumeArgs(out)),
+    ]);
+  });
   const ssims = [...ssimLog.matchAll(/All:([\d.]+)/g)].map((m) => Number(m[1]));
   const bad = new Set();
   samples.forEach((x, i) => {

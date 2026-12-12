@@ -5,6 +5,56 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FPS = 30;
+export const SR = 48000;
+
+// Keep intermediate files private even when the caller chooses an output
+// beside existing files. WSL speech jobs can request a Windows-visible parent.
+export async function withScratch(work, parent = os.tmpdir()) {
+  const dir = fs.mkdtempSync(path.join(parent, "animatic-"));
+  try {
+    return await work(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function wavArgs(raw, wav) {
+  return ["-y", "-v", "error", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav];
+}
+
+// A 48kHz mono 16-bit WAV's samples, or null for anything else.
+export const pcm = (file) => {
+  const b = fs.readFileSync(file);
+  if (b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return null;
+  let fmt;
+  for (let off = 12; off + 8 <= b.length; ) {
+    const id = b.toString("ascii", off, off + 4);
+    const size = b.readUInt32LE(off + 4);
+    if (id === "fmt ") fmt = { tag: b.readUInt16LE(off + 8), ch: b.readUInt16LE(off + 10), rate: b.readUInt32LE(off + 12), bits: b.readUInt16LE(off + 22) };
+    if (id === "data") {
+      if (!fmt || fmt.tag !== 1 || fmt.ch !== 1 || fmt.rate !== SR || fmt.bits !== 16) return null;
+      return b.subarray(off + 8, Math.min(b.length, off + 8 + size));
+    }
+    off += 8 + size + (size % 2);
+  }
+  return null;
+};
+
+// Kokoro produces 24 kHz samples. Use the bundled PCM at that rate so
+// this exercises resampling as well as encoding and writing the WAV container.
+export async function checkConversion() {
+  return withScratch(dir => {
+    const source = fs.readFileSync(new URL("../probe/track.wav", import.meta.url));
+    source.writeUInt32LE(24000, 24);
+    source.writeUInt32LE(48000, 28);
+    const raw = path.join(dir, "source.wav");
+    const wav = path.join(dir, "converted.wav");
+    fs.writeFileSync(raw, source);
+    const result = spawnSync("ffmpeg", wavArgs(raw, wav));
+    // At twice the sample rate the same duration needs twice the PCM bytes.
+    return result.status === 0 && fs.existsSync(wav) && pcm(wav)?.length === 2 * source.readUInt32LE(40);
+  });
+}
 
 export function encodeArgs(list, track, frames, keys, out) {
   return ["-y", "-hide_banner", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", track,
@@ -48,9 +98,8 @@ function canVerify(args, expected) {
 export function checkMedia() {
   const list = fileURLToPath(new URL("../probe/frames.ffconcat", import.meta.url));
   const wav = fileURLToPath(new URL("../probe/track.wav", import.meta.url));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "animatic-media-"));
-  const movie = path.join(dir, "sample.mp4");
-  try {
+  return withScratch(dir => {
+    const movie = path.join(dir, "sample.mp4");
     const encoded = spawnSync("ffmpeg", encodeArgs(list, wav, 3, "0.0000", movie));
     if (encoded.status !== 0 || !hasStreams(movie)) {
       return "Cannot verify PNG concat, WAV, libx264 and AAC in a faststart MP4";
@@ -61,8 +110,5 @@ export function checkMedia() {
     if (!canVerify(volumeArgs(movie), /mean_volume:/)) {
       return "Cannot measure the audio with volumedetect";
     }
-  } finally {
-    fs.rmSync(movie, { force: true });
-    fs.rmdirSync(dir);
-  }
+  });
 }

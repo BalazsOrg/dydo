@@ -1,7 +1,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { die, flags, HOME, SR, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro } from "./toolchain.mjs";
+import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
+import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro } from "./toolchain.mjs";
 
 // Speech is cached by line + voice (or command), so a revision re-voices only
 // the lines it changed.
@@ -24,13 +25,13 @@ const pool = async (items, size, fn) => {
   }));
 };
 
-const toWav = (raw, wav) => run("ffmpeg", ["-y", "-v", "error", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav]);
+const toWav = (raw, wav) => run("ffmpeg", wavArgs(raw, wav));
 
 // Windows' voice: every line in one PowerShell, straight to 48kHz mono WAV.
 // Starting PowerShell costs more than speaking a line, so it starts once.
-const speakSapi = async (jobs) => {
+const speakSapi = async (jobs, dir) => {
   const win = (p) => (isWSL() ? execFileSync("wslpath", ["-w", p]).toString().trim() : p);
-  const list = path.join(path.dirname(jobs[0].wav), `.sapi-${process.pid}.json`);
+  const list = path.join(dir, "jobs.json");
   fs.writeFileSync(list, JSON.stringify(jobs.map((j) => ({ text: j.text, out: win(j.wav) }))));
   const q = (s) => `'${s.replace(/'/g, "''")}'`;
   const script = [
@@ -41,35 +42,24 @@ const speakSapi = async (jobs) => {
     `foreach ($j in ([IO.File]::ReadAllText(${q(win(list))}, [Text.Encoding]::UTF8) | ConvertFrom-Json)) { $s.SetOutputToWaveFile($j.out, $f); $s.Speak($j.text) }`,
     "$s.Dispose()",
   ].filter(Boolean).join("; ");
-  try {
-    await run(process.platform === "win32" ? "powershell" : "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
-  } finally {
-    fs.rmSync(list, { force: true });
-  }
+  await run(process.platform === "win32" ? "powershell" : "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
 };
 
 // One line through say or espeak: text in a file, audio out, then WAV.
-const speakOne = async (engine, text, wav) => {
+const speakOne = async (engine, text, wav, base) => {
   const voice = flags.voice === undefined ? [] : ["-v", String(flags.voice)];
-  const base = wav.replace(/\.wav$/, ".src");
   const txt = `${base}.txt`;
   fs.writeFileSync(txt, text);
   const raw = engine === "say" ? `${base}.aiff` : `${base}.wav`;
-  try {
-    if (engine === "say") await run("say", [...voice, "-o", raw, "-f", txt]);
-    else await run(engine, [...voice, "-w", raw, "-f", txt]);
-    await toWav(raw, wav);
-  } finally {
-    fs.rmSync(txt, { force: true });
-    fs.rmSync(raw, { force: true });
-  }
+  if (engine === "say") await run("say", [...voice, "-o", raw, "-f", txt]);
+  else await run(engine, [...voice, "-w", raw, "-f", txt]);
+  await toWav(raw, wav);
 };
 
 // Any engine: the line arrives on stdin and as {text}. {out} is a path with
 // no extension: the command writes {out}.wav, {out}.mp3, whatever its tool
 // produces, and it is converted to WAV here.
-const speakCommand = async (command, text, wav) => {
-  const base = wav.replace(/\.wav$/, ".src");
+const speakCommand = async (command, text, wav, base) => {
   const quoted = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
   const cmd = command.replaceAll("{out}", quoted(base)).replaceAll("{text}", quoted(text));
   const written = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
@@ -80,23 +70,15 @@ const speakCommand = async (command, text, wav) => {
     failed = e;
   }
   const raw = written().find((f) => fs.statSync(f).size > 0);
-  try {
-    if (!raw) throw new Error(failed ? failed.message : `the command wrote nothing (or an empty file) at ${base}.*`);
-    await toWav(raw, wav);
-  } finally {
-    for (const f of written()) fs.rmSync(f, { force: true });
-  }
+  if (!raw) throw new Error(failed ? failed.message : `the command wrote nothing (or an empty file) at ${base}.*`);
+  await toWav(raw, wav);
 };
 
-const speakKokoro = async (text, wav) => {
+const speakKokoro = async (text, wav, base) => {
   const audio = await kokoro.generate(text, { voice: String(flags.voice ?? KOKORO_VOICE) });
-  const tmp = wav.replace(/\.wav$/, ".src.wav");
-  try {
-    await audio.save(tmp);
-    await toWav(tmp, wav);
-  } finally {
-    fs.rmSync(tmp, { force: true });
-  }
+  const tmp = base + ".wav";
+  await audio.save(tmp);
+  await toWav(tmp, wav);
 };
 
 // A WAV with speech in it. An empty or broken one is a failed line, never a
@@ -115,16 +97,19 @@ async function synthBatch(todo, errors) {
   const engine = command ? null : engineName();
   const attempt = async (j) => {
     try {
-      if (command) await speakCommand(command, j.text, j.wav);
-      else if (engine === "kokoro") await speakKokoro(j.text, j.wav);
-      else await speakOne(engine, j.text, j.wav);
+      await withScratch(async dir => {
+        const base = path.join(dir, "source");
+        if (command) await speakCommand(command, j.text, j.wav, base);
+        else if (engine === "kokoro") await speakKokoro(j.text, j.wav, base);
+        else await speakOne(engine, j.text, j.wav, base);
+      }, path.dirname(j.wav));
     } catch (e) {
       errors.set(j, e.message);
     }
   };
   if (!command && engine === "sapi") {
     try {
-      await speakSapi(todo);
+      await withScratch(dir => speakSapi(todo, dir), path.dirname(todo[0].wav));
     } catch (e) {
       for (const j of todo) errors.set(j, e.message);
     }
@@ -207,24 +192,6 @@ const speak = async ({ build, moments }) => {
   console.log(`voiced ${jobs.length} line${jobs.length === 1 ? "" : "s"} (${moments.filter((m) => m.say !== undefined).length - jobs.length} cached)`);
 };
 
-// A 48kHz mono 16-bit WAV's samples, or null for anything else.
-const pcm = (file) => {
-  const b = fs.readFileSync(file);
-  if (b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return null;
-  let fmt;
-  for (let off = 12; off + 8 <= b.length; ) {
-    const id = b.toString("ascii", off, off + 4);
-    const size = b.readUInt32LE(off + 4);
-    if (id === "fmt ") fmt = { tag: b.readUInt16LE(off + 8), ch: b.readUInt16LE(off + 10), rate: b.readUInt32LE(off + 12), bits: b.readUInt16LE(off + 22) };
-    if (id === "data") {
-      if (!fmt || fmt.tag !== 1 || fmt.ch !== 1 || fmt.rate !== SR || fmt.bits !== 16) return null;
-      return b.subarray(off + 8, Math.min(b.length, off + 8 + size));
-    }
-    off += 8 + size + (size % 2);
-  }
-  return null;
-};
-
 const duration = (file) => {
   const p = pcm(file);
   if (p) return p.length / 2 / SR;
@@ -234,5 +201,5 @@ const duration = (file) => {
 
 export {
   voiceFile, pool, toWav, synthAll, voiceLabel, readRates, saveRate, DEFAULT_RATE,
-  wordCount, speak, pcm, duration,
+  wordCount, speak, duration,
 };

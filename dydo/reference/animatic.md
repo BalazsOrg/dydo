@@ -7,7 +7,7 @@ type: reference
 
 # Animatic
 
-The `animatic` skill's toolchain for this repo. This is dydo's shipped default, not yet tested on this machine: run `setup-animatic` to test it or change a tool, or edit it by hand.
+These are dydo's default `animatic` tools for this repo. Run `check` with the flags below first. If the tools are ready, use them immediately. Run `setup-animatic` only to choose or change tools.
 
 ## Flags
 

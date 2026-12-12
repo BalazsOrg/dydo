@@ -17,8 +17,12 @@ upstream blob. The kit contains local edits.
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium
 with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 using
-the stitcher's file output and checks the selected SAPI voice when applicable.
-Speech and rendering support separate checks. Setup binds each acquisition
+the stitcher's file output. It tests conversion to 48 kHz mono PCM WAV for speech
+that needs conversion and checks the selected SAPI voice when applicable.
+Sheets, speech sources and verification lists use private temporary directories.
+Speech and rendering support separate checks. Each npm step installs its missing
+packages and dependencies in a fresh project under the resolved home. Existing
+installs remain available for other stages. Setup binds each acquisition
 to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA downloads,
 keeps npm downloads and logs under the local home and serializes model replacement
 through verification and rollback.

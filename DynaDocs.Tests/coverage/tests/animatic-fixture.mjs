@@ -30,11 +30,16 @@ function fixture(t) {
         if (executablePath !== this.executablePath()) throw Error("wrong browser");
         if (process.env.BROKEN_BROWSER) throw Error("shared library missing");
         return {
-          async newPage() {
+          async newPage({viewport}) {
+            const sheet = viewport.height === 400;
+            function fail(at) {
+              if (sheet && process.env.SHEET_FAIL === at) throw Error("sheet failed " + at);
+            }
+            fail("create");
             return {
-              on() {}, async setContent(html) { fs.writeFileSync("page.html", html); }, async goto() {}, async close() {},
+              on() {}, async setContent(html) { fs.writeFileSync("page.html", html); }, async goto() { fail("navigate"); }, async close() {},
               async evaluate() { return { fixes: [], warns: [], cut: [], lit: 0 }; },
-              async screenshot({path}) { fs.writeFileSync(path, "frame"); },
+              async screenshot({path}) { fail("capture"); fs.writeFileSync(path, "frame"); },
             };
           },
           async close() {},
@@ -77,7 +82,10 @@ function fixture(t) {
       if (current === "corrupt" || (process.env.RIVAL && current === "restored")) {
         throw Error("invalid ONNX");
       }
-      return { voices: {af_heart:{}, af_bella:{}}, generate() { process.exit(88); } };
+      return { voices: {af_heart:{}, af_bella:{}}, generate() {
+        if (!process.env.SYNTH_OK) process.exit(88);
+        return { save(file) { fs.writeFileSync(file, "kokoro"); } };
+      } };
     }};
   `);
   put("tools.mjs", `
@@ -86,6 +94,11 @@ function fixture(t) {
     import { syncBuiltinESMExports } from "node:module";
     import { EventEmitter } from "node:events";
     import path from "node:path";
+    if (process.env.SENTINELS) {
+      for (const name of [".verify-" + process.pid + ".ffconcat", ".sapi-" + process.pid + ".json"]) {
+        fs.writeFileSync(name, "existing");
+      }
+    }
     const rename = fs.renameSync;
     fs.renameSync = (src, dest) => {
       if (process.env.FAIL_PUBLISH && (dest === path.resolve("${weights}") || dest === path.resolve("${model}")) && !fs.existsSync("injected")) {
@@ -104,6 +117,17 @@ function fixture(t) {
       return JSON.stringify({format:{duration:expected/30},streams:[{codec_type:"video",avg_frame_rate:"30/1",nb_frames:expected,pix_fmt:"yuv420p"},{codec_type:"audio"}]});
     };
     child.spawn = (command, args) => {
+      if (command.startsWith("powershell")) {
+        const list = args.at(-1).match(/ReadAllText\\('([^']+)'/)[1];
+        const [job] = JSON.parse(fs.readFileSync(list));
+        args = ["-w", job.out];
+        command = "espeak";
+      }
+      if (command.startsWith("synthesize ")) {
+        const base = command.split("'")[1];
+        args = ["-w", base + ".wav"];
+        command = "espeak";
+      }
       if (!["ffmpeg", "espeak"].includes(command)) throw Error(command);
       const proc = new EventEmitter();
       proc.stdin = { end() {} };
@@ -142,6 +166,22 @@ function fixture(t) {
     }
     child.spawnSync = (command, args, options) => {
       if (["ffmpeg", "ffprobe"].includes(command) && missingMedia(args)) return {status:1};
+      if (command === "ffmpeg" && args.includes("pcm_s16le")) {
+        const source = fs.readFileSync(args[args.indexOf("-i") + 1]);
+        const out = args.at(-1);
+        if (!out.endsWith(".wav") || args[args.indexOf("-ac") + 1] !== "1" ||
+            args[args.indexOf("-ar") + 1] !== "48000" || source.readUInt32LE(24) !== 24000) return {status:1};
+        if (process.env.NO_PCM === "encoder" && args.includes("pcm_s16le")) return {status:1};
+        if (process.env.NO_PCM === "muxer" && out.endsWith(".wav")) return {status:1};
+        if (process.env.NO_PCM === "resample" && args.includes("-ar")) return {status:1};
+        if (process.env.NO_PCM !== "bad rate") source.writeUInt32LE(48000, 24);
+        const data = process.env.NO_PCM === "short" ? source.subarray(44) : Buffer.concat([source.subarray(44), source.subarray(44)]);
+        source.writeUInt32LE(96000, 28);
+        source.writeUInt32LE(36 + data.length, 4);
+        source.writeUInt32LE(data.length, 40);
+        fs.writeFileSync(out, Buffer.concat([source.subarray(0, 44), data]));
+        return {status:0};
+      }
       if (command === "ffmpeg" && args.includes("null")) {
         const source = args[args.indexOf("-i") + 1];
         if (source !== "pipe:0" && fs.readFileSync(source, "utf8") !== "video") return {status:1};
@@ -187,8 +227,17 @@ function fixture(t) {
       }
       if (["sh", "where"].includes(command)) return {status:0};
       fs.appendFileSync("actions", command + " ");
-      if (command === "npm" && fs.existsSync("node_modules/shiki.absent")) {
-        const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+      if (command === "npm") {
+        const manifest = JSON.parse(fs.readFileSync(path.join(options.cwd, "package.json"), "utf8"));
+        const sections = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+        for (const section of sections) {
+          if (manifest[section]?.puppeteer && !fs.existsSync(path.join(options.cwd, "node_modules/puppeteer"))) {
+            fs.appendFileSync("actions", "puppeteer ");
+          }
+        }
+        if (manifest.overrides || manifest.workspaces) fs.appendFileSync("actions", "foreign graph ");
+        if (!args.includes("--ignore-scripts")) fs.appendFileSync("actions", "scripts ");
+        fs.writeFileSync("npm-args", JSON.stringify(args));
         const disabled = args.includes("--ignore-scripts") || args.includes("--ignore-scripts=true");
         if (manifest.dependencies?.puppeteer && !disabled && options.env.npm_config_ignore_scripts !== "true") {
           fs.appendFileSync("actions", "Puppeteer browser ");
@@ -214,7 +263,18 @@ function fixture(t) {
         const cache = config("cache", "configured-cache");
         const logs = config("logs-dir", "configured-logs");
         fs.writeFileSync("npm-storage", JSON.stringify({ cache, logs }));
-        fs.renameSync("node_modules/shiki.absent", "node_modules/shiki");
+        const dest = fs.readFileSync("npm-target", "utf8");
+        for (const name of ["playwright", "shiki", "kokoro-js"]) {
+          if (!args.includes(name)) continue;
+          const source = ["node_modules/" + name + ".absent", "node_modules.absent/" + name, "node_modules/" + name].find(p => fs.existsSync(p));
+          if (!fs.existsSync(path.join(dest, name))) fs.cpSync(source, path.join(dest, name), {recursive:true});
+        }
+        for (const [name, dependency] of [["playwright", "playwright-core"], ["kokoro-js", "@huggingface"]]) {
+          if (!args.includes(name)) continue;
+          const source = ["node_modules.absent/", "node_modules/"].map(dir => dir + dependency).find(p => fs.existsSync(p));
+          if (source && !fs.existsSync(path.join(dest, dependency))) fs.cpSync(source, path.join(dest, dependency), {recursive:true});
+        }
+        if (process.env.NPM_FAIL) return {status:1};
         return {status:0};
       }
       return {status:1};

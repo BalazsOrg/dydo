@@ -41,8 +41,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
-import { HOME, flags, verb, storyboardArg, die, sha, ttsKey, prepare, launchBrowser } from "./toolchain.mjs";
+import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare, launchBrowser } from "./toolchain.mjs";
 import { pool, wordCount, synthAll, speak, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
+import { withScratch } from "./media.mjs";
 import { playbackSeconds, stitch, verify } from "./stitch.mjs";
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -138,7 +139,7 @@ async function framePage(m, dir, css, warnings) {
     m.raw = true;
   } else if (m.spec) {
     try {
-      const { html, warns } = await frameHtml(m.spec, { dir, home: HOME, css });
+      const { html, warns } = await frameHtml(m.spec, { dir, home: packageHome("shiki"), css });
       m.page = html;
       for (const w of warns) warnings.push(`${m.n}: ${w}`);
     } catch (e) {
@@ -201,7 +202,13 @@ const render = async ({ dir, build, moments }) => {
     cache = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
   } catch {}
   // PNGs left from a longer storyboard would mislead a look at build/.
-  for (const f of fs.readdirSync(build)) if (/^\d+\.png$/.test(f) && Number(f.slice(0, -4)) > moments.length) fs.rmSync(path.join(build, f));
+  for (const f of fs.readdirSync(build)) {
+    const file = path.join(build, f);
+    if (/^\d+\.png$/.test(f) && Number(f.slice(0, -4)) > moments.length && Object.hasOwn(cache, file)) {
+      fs.rmSync(file);
+      delete cache[file];
+    }
+  }
   const todo = [];
   for (const m of moments) {
     await framePage(m, dir, css, warnings);
@@ -242,13 +249,17 @@ const sheet = async (browser, moments, out) => {
     img{width:480px;height:270px;display:block;background:#000;object-fit:contain}
     figcaption{padding:6px 2px;height:3.9em;overflow:hidden} b{color:#fbbf24;margin-right:6px}
   </style><main>${tiles}</main>`;
-  const tmp = path.join(path.dirname(out), ".sheet.html");
-  fs.writeFileSync(tmp, html);
-  const page = await browser.newPage({ viewport: { width: 4 * 480 + 5 * 16, height: 400 } });
-  await page.goto(pathToFileURL(tmp).href, { waitUntil: "load" });
-  await page.screenshot({ path: out, fullPage: true });
-  await page.close();
-  fs.rmSync(tmp);
+  await withScratch(async dir => {
+    const tmp = path.join(dir, "sheet.html");
+    fs.writeFileSync(tmp, html);
+    const page = await browser.newPage({ viewport: { width: 4 * 480 + 5 * 16, height: 400 } });
+    try {
+      await page.goto(pathToFileURL(tmp).href, { waitUntil: "load" });
+      await page.screenshot({ path: out, fullPage: true });
+    } finally {
+      await page.close();
+    }
+  });
 };
 
 // ---------------------------------------------------------------- estimate

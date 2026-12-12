@@ -268,7 +268,7 @@ for (const inherited of ["missing", "overridden"]) {
     succeeds(run("setup", approved, env), /check/);
     assert.equal(actions(), "npm ");
     assert.deepEqual(JSON.parse(read("ort-settings")), { direct: "skip", fromNpm: "skip" });
-    hide("node_modules/shiki");
+    hide(".animatic-packages-1/node_modules/shiki");
     stopped(run("check", [], env), /CPU.*skip.*CUDA/i);
     assert.equal(actions(), "npm ");
   });
@@ -293,7 +293,10 @@ for (const missing of ["concat", "png", "wav", "setsar", "format=yuv420p", "fps=
     const env = { MISSING_MEDIA: missing };
     for (const verb of ["check", "build"]) stopped(run(verb, [], env), /ffmpeg/i);
     succeeds(run("check", ["--stage", "render"], env), /Ready for render/);
-    succeeds(run("check", ["--stage", "speech"], env), /Ready for speech/);
+    if (missing === "wav") {
+      stopped(run("check", ["--stage", "speech"], env), /ffmpeg.*WAV/i);
+      succeeds(run("check", ["--stage", "speech", "--engine", "sapi"], env), /Ready for speech/);
+    } else succeeds(run("check", ["--stage", "speech"], env), /Ready for speech/);
     assert.equal(actions(), "");
   });
 }
@@ -322,7 +325,7 @@ test("package repair disables lifecycle downloads despite changed npm settings",
   assert.deepEqual(JSON.parse(read("ort-settings")), { direct: "skip", fromNpm: "skip" });
   succeeds(run("check", [], env), /Ready/);
   succeeds(run("render", [], env), /rendered/);
-  hide("node_modules/shiki");
+  hide(".animatic-packages-1/node_modules/shiki");
   stopped(run("check", [], env), /lifecycle scripts are disabled/i);
   assert.equal(actions(), "npm ");
 });
