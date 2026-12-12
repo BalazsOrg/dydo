@@ -18,15 +18,25 @@ internal static partial class LinkExtractor
         var markdown = body.Replace("\0", "%00", StringComparison.Ordinal);
         var document = Markdown.Parse(markdown, Pipeline);
         var destinations = document.Descendants<LinkInline>().ToLookup(link => link.Line);
-        var codeLines = document.Descendants<CodeBlock>()
-            .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count))
-            .Select(line => line.Line).ToHashSet();
+        // Code spans need the original character positions, even on a line containing a NUL.
+        var source = markdown == body ? document : Markdown.Parse(body, Pipeline);
+        var code = new Queue<SourceSpan>(source.Descendants<CodeInline>().Select(node => node.Span));
+        // A fenced block's opening line is separate from its content lines.
+        var codeLines = source.Descendants<CodeBlock>()
+            .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count)
+                .Select(line => line.Line).Prepend(block.Line))
+            .ToHashSet();
         var lines = body.Split('\n');
+        // MarkdownBody replaces the header with just its line breaks.
+        var bodyOffset = content.Length - body.Length;
+        var nextLineStart = 0;
 
         for (int i = 0; i < lines.Length; i++)
         {
             var line = lines[i];
             var lineNumber = i + 1;
+            var lineStart = nextLineStart;
+            nextLineStart += line.Length + 1;
 
             // The H1 is the title, where link-shaped text is quoted verbatim.
             if (TitleLineRegex().IsMatch(line)) continue;
@@ -34,7 +44,7 @@ internal static partial class LinkExtractor
             foreach (var link in destinations[i])
                 AddMarkdownLink(links, markdown, link, lineNumber);
             if (!codeLines.Contains(i))
-                AddWikilinks(links, line, lineNumber);
+                AddWikilinks(links, line, lineNumber, lineStart, bodyOffset, code);
         }
 
         return links;
@@ -61,18 +71,23 @@ internal static partial class LinkExtractor
         links.Add(new LinkInfo(raw, display, path, anchor, linkType, lineNumber));
     }
 
-    private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber)
+    private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber,
+        int lineStart, int bodyOffset, Queue<SourceSpan> code)
     {
         foreach (Match match in WikilinkRegex().Matches(line))
         {
-            if (IsInsideInlineCode(line, match.Index))
+            var start = lineStart + match.Index;
+            while (code.TryPeek(out var span) && span.End < start)
+                code.Dequeue();
+            if (code.TryPeek(out var next) && next.Start < start + match.Length)
                 continue;
 
             var path = match.Groups[1].Value;
             var (targetPath, anchor) = SplitAnchor(path);
             var displayText = match.Groups[2].Success ? match.Groups[2].Value : path;
+            if (string.IsNullOrWhiteSpace(displayText)) continue;
             links.Add(new LinkInfo(match.Value, displayText, targetPath, anchor,
-                LinkType.Wikilink, lineNumber));
+                LinkType.Wikilink, lineNumber) { WikilinkOffset = bodyOffset + start });
         }
     }
 
@@ -83,18 +98,8 @@ internal static partial class LinkExtractor
         return (target[..anchorIndex], target[(anchorIndex + 1)..]);
     }
 
-    private static bool IsInsideInlineCode(string line, int position)
-    {
-        var backtickCount = 0;
-        for (int i = 0; i < position && i < line.Length; i++)
-        {
-            if (line[i] == '`')
-                backtickCount++;
-        }
-        return backtickCount % 2 == 1;
-    }
-
-    [GeneratedRegex(@"\[\[([^\]|]+)(?:\|(.+?))?\]\](?!\])")]
+    // Neither delimiter can occur inside an alias. Allow a final single ] in labels like [read].
+    [GeneratedRegex(@"\[\[([^\[\]|]+)(?:\|((?:(?!\[\[|\]\]).)+\]?))?\]\]")]
     private static partial Regex WikilinkRegex();
 
     [GeneratedRegex(@"^\s{0,3}#\s")]

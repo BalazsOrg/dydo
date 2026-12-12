@@ -54,7 +54,8 @@ internal static class FixFileHandler
             var wikilinks = doc.Links.Where(l => l.Type == LinkType.Wikilink).ToList();
             if (wikilinks.Count == 0) continue;
 
-            var lines = doc.Content.Split('\n');
+            var rewritten = new System.Text.StringBuilder(doc.Content.Length);
+            var unchangedStart = 0;
 
             foreach (var link in wikilinks)
             {
@@ -67,9 +68,9 @@ internal static class FixFileHandler
                         destination += "#" + Uri.EscapeDataString(link.Anchor);
                     var label = string.Concat(link.DisplayText.Select(c =>
                         @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
-                    var newLink = $"[{label}]({destination})";
-                    var index = link.LineNumber - 1;
-                    lines[index] = lines[index].Replace(link.RawText, newLink);
+                    rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
+                    rewritten.Append($"[{label}]({destination})");
+                    unchangedStart = link.WikilinkOffset + link.RawText.Length;
                     linksConverted++;
                 }
                 else
@@ -78,10 +79,10 @@ internal static class FixFileHandler
                 }
             }
 
-            var content = string.Join('\n', lines);
-            if (content != doc.Content)
+            if (unchangedStart > 0)
             {
-                File.WriteAllText(doc.FilePath, content);
+                rewritten.Append(doc.Content.AsSpan(unchangedStart));
+                File.WriteAllText(doc.FilePath, rewritten.ToString());
             }
         }
 
