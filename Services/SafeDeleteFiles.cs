@@ -92,6 +92,8 @@ internal static class SafeDeleteFiles
         {
             if (!names.Add(entry.Name)) throw new InvalidDataException("Case-colliding files are unsupported");
             if (SkipGit(entry, directory.FullName, root)) continue;
+            if (entry.Name.Contains('\\'))
+                throw new InvalidDataException($"Cannot archive a worktree name containing a literal backslash: {Path.GetRelativePath(root, entry.FullName)}");
             var path = Path.GetRelativePath(root, entry.FullName).Replace('\\', '/');
             SafeDeletePaths.Child(root, path);
             var attributes = entry.Attributes;
