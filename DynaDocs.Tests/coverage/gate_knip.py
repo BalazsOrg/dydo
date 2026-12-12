@@ -16,7 +16,8 @@ CORPUS_VIEWS = {f'skills/engineering/statechart/scripts/test/corpus/{name}/view.
     'CounterView', 'Login', 'LoginGuarded', 'LoginParallel', 'MediaPlayer', 'MediaPlayerFixed',
     'MediaPlayerProps', 'TwoPhase', 'TwoPhaseFixed')}
 HOST_ENTRIES = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_discovery.cjs',
-                'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs', 'setup-skills.mjs', *CORPUS_VIEWS}
+                'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs', 'setup-skills.mjs',
+                'skills/productivity/animatic/scripts/animatic.mjs', *CORPUS_VIEWS}
 # The statechart launchers run statechart.ts, dydo runs native-entry.ts, statechart.ts and windows.ts
 # spawn worker.ts and windows-cleanup.ts by path, and the replay tests name test/java.ts as JAVA.
 STATECHART_ENTRIES = {'statechart.ts', 'native-entry.ts', 'worker.ts', 'windows-cleanup.ts', 'test/java.ts'}

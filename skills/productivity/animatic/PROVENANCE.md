@@ -6,11 +6,14 @@ commit `71009050da79506823464512ee76d71bbc014ce1`, the head of the open pull req
 nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock; the license
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
-`scripts/` and `kit/` are byte-identical to upstream. The Markdown files outside `kit/` carry
-light dydo tailoring: the config path `dydo/reference/animatic.md`,
-reading and posting a PR on GitHub and a ticket in Linear, the PR's merger as its viewer, a
-`setup` run with the user's consent before the first `say` or `build` (with Kokoro's CUDA
-download skipped on Linux x64), and `<repo>` in the config's flags for the repository root. The
+dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
+logic in `toolchain.mjs`, and the extracted speech and video stages in `speech.mjs` and
+`stitch.mjs`. All four enter Node measurement. Only `scripts/frames.mjs` still matches its
+upstream blob. The kit contains local edits.
+
+The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
+use, and reserve acquisition for approved setup. They also cover GitHub PRs, Linear tickets,
+the PR's intended merger and the `<repo>` path placeholder. The
 upstream `skills/in-progress/setup-animatic/` is adopted beside it, at the same commit, as
 `skills/productivity/setup-animatic/`; its own `PROVENANCE.md` records its tailoring.
 

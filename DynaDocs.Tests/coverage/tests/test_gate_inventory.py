@@ -105,24 +105,25 @@ class VendoredUpstreamInventoryTests(unittest.TestCase):
                                           'blob': _blob(upstream['ir.ts'])}}}],
                          report['excluded'])
 
-    def test_the_scripts_the_committed_record_lists_are_excluded_while_byte_identical(self):
-        """Job: contract: skills/productivity/animatic/PROVENANCE.md, every script the record lists
-        is checked out byte-identical to its blob and excluded; any other script is not vendored"""
-        listed = _listed(_REPOSITORY)
+    def test_only_the_unmodified_frame_generator_is_vendored(self):
+        """Job: contract: DR 048 and animatic/PROVENANCE.md, the adapted CLI and local modules
+        must enter JavaScript measurement even though the original CLI blob stays on record."""
+        self.assertEqual([f'{_ANIMATIC}/animatic.mjs', f'{_ANIMATIC}/frames.mjs'], _listed(_REPOSITORY))
         on_disk = _scripts(_REPOSITORY)
 
         report = assemble_inventory(_REPOSITORY, on_disk, [], [])
 
-        self.assertTrue(listed)
         self.assertEqual([], report['errors'])
-        self.assertEqual(listed, sorted(row['path'] for row in report['excluded']
-                                        if row['reason'] == 'vendored-upstream'))
+        self.assertEqual([(f'{_ANIMATIC}/frames.mjs', 'vendored-upstream')],
+                         [(row['path'], row['reason']) for row in report['excluded']])
+        self.assertEqual([(f'{_ANIMATIC}/{name}.mjs', 'javascript', 'target')
+                          for name in ('animatic', 'speech', 'stitch', 'toolchain')],
+                         sorted((row['path'], row['language'], row['role']) for row in report['sources']))
 
     def test_a_changed_or_unlisted_script_beside_the_committed_record_is_measured(self):
         """Job: trap: skills/productivity/animatic/PROVENANCE.md, the committed record excludes no
         script it does not list and none whose bytes left its blob"""
-        listed = _listed(_REPOSITORY)
-        changed, unlisted = listed[0], f'{_ANIMATIC}/dydo-local.mjs'
+        changed, unlisted = f'{_ANIMATIC}/frames.mjs', f'{_ANIMATIC}/dydo-local.mjs'
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             for relative in [*_scripts(_REPOSITORY), _ANIMATIC_RECORD]:
@@ -139,7 +140,7 @@ class VendoredUpstreamInventoryTests(unittest.TestCase):
         self.assertEqual([], report['errors'])
         self.assertIn(changed, measured)
         self.assertIn(unlisted, measured)
-        self.assertEqual(sorted(set(listed) - {changed}), sorted(excluded))
+        self.assertEqual([], excluded)
 
 
 def _listed(root):

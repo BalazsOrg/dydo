@@ -1,6 +1,6 @@
 # The voice
 
-A voice is one flag on every `animatic.mjs` command: `--engine` (with `--voice`) for an engine the script drives itself, or `--tts-command` for anything else. Test a candidate with `say` (SKILL.md step 3) before recommending it to the user by name.
+A voice is one flag on every `animatic.mjs` command: `--engine` (with `--voice`) for an engine the script drives itself, or `--tts-command` for anything else. Check readiness, then test a candidate with `say` (SKILL.md step 3) before recommending it to the user by name.
 
 ## The engines the script drives
 
@@ -16,7 +16,7 @@ kokoro     none of the above         --voice af_heart (default), af_bella, am_mi
                                       bf_emma, bm_george ...
 ```
 
-The built-in voices are free and instant, and sound robotic. Kokoro-82M is a local model run on the CPU: free, no key, faster than real time, and the best-sounding of the five; `setup --engine kokoro` installs it on first use (about 470MB with its runtime and model; the model alone is about 90MB). `--engine` picks any engine in the table by name; `spd-say` cannot write a file, so it is not one.
+The built-in voices are free and instant, and sound robotic. Kokoro-82M is a local model run on the CPU: free, no key, faster than real time, and the best-sounding of the five; `setup --approved --engine kokoro` installs missing components after approval (about 470MB with its runtime and model; the model alone is about 90MB). `--engine` picks any engine in the table by name; `spd-say` cannot write a file, so it is not one.
 
 ## Any other engine: `--tts-command`
 
@@ -26,6 +26,8 @@ The script runs the command once per line through the shell:
 - `{out}` is a path **with no extension**. The command writes `{out}.wav`, `{out}.mp3`, `{out}.aiff` or whatever its tool produces; the script converts it.
 - Speech is cached per line and per command string, so changing the command re-voices everything.
 - A line whose command fails, writes nothing or writes an empty file (edge-tts's "No audio received") is retried 3 times with a short backoff, then the run stops and names the line. An empty file is never cached. The same holds for every engine.
+
+Use an installed executable. For Piper, pass the path to a downloaded model. Check the remaining tools in any pipeline yourself before running it.
 
 For an engine with flags not shown below, read its `--help` and build the command the same way: text in, one audio file at `{out}.<ext>` out.
 

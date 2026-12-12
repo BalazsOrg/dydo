@@ -68,9 +68,9 @@ adopted with their `agents/openai.yaml`; their files are identical at
 
 The following skills come from none of the commits above: they are on no upstream release or
 `main`, only on the open pull request [#1422](https://github.com/mattpocock/skills/pull/1422),
-adopted at its head, commit `71009050da79506823464512ee76d71bbc014ce1`. The animatic skill's
-`scripts/` and `kit/` files are byte-identical copies; each skill's `PROVENANCE.md` records the
-commit, and the animatic one the scripts' blob hashes. dydo's shipped animatic config is built from
+adopted at its head, commit `71009050da79506823464512ee76d71bbc014ce1`. dydo adapts the animatic CLI,
+speech and stitching stages and kit. Each skill's `PROVENANCE.md` records the commit.
+The animatic record also pins the original script blobs, including the unchanged `frames.mjs`. dydo's shipped animatic config is built from
 the setup-animatic seed.
 
 | Upstream portion | Adapted in |

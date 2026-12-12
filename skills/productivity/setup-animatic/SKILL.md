@@ -54,27 +54,27 @@ Done when every stage has an answer the user gave or accepted.
 
 ## 3. Test each choice
 
-A step that installs a tool (`setup`, a first `build`, an install line from VOICE.md or RENDERER.md) asks the user first: name what it installs and where, and run it once they agree. On Linux x64, Kokoro's install fails on a CUDA download that returns 404: run `setup` with `npm_config_onnxruntime_node_install_cuda=skip` in its environment.
+For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. Choosing a tool gives no permission to install or download it.
 
 A choice is saved only once it works. Collect the flags as you go: the voice flag (`--engine` and `--voice`, or `--tts-command`) and the style flag (`--css`). In a scratch folder outside the repo:
 
 - **Voice**: voice one line, and give the user the file to play:
   ```
-  node <animatic>/scripts/animatic.mjs say "Here's the change, and why it matters." -o voice-test.wav <flags>
+  node "<animatic>/scripts/animatic.mjs" say "Here's the change, and why it matters." -o voice-test.wav <flags>
   ```
-  It prints the voice by name and its words per second. Then `node <animatic>/scripts/animatic.mjs setup <flags>` installs the dependencies and stores that rate for the plan gate. Kokoro speaks only once `setup` has installed it, so for Kokoro run `setup` first.
+  It prints the voice by name and its words per second.
 - **Renderer, style and stitcher together**: build a one-moment storyboard with every flag, and read the PNG:
   ```json
   [{ "say": "This is a test of the animatic toolchain.", "frame": { "type": "title", "kicker": "Setup", "headline": "Toolchain test" } }]
   ```
   ```
-  node <animatic>/scripts/animatic.mjs build storyboard.json --target 0 <flags>
+  node "<animatic>/scripts/animatic.mjs" build storyboard.json --target 0 <flags>
   ```
   For another renderer, render one frame with its recipe and build with it as an `"image"` entry instead.
 
 A failing test is shown to the user with its error. Fix it, or put the choice back to them; picking a fallback is their call.
 
-Done when `say` wrote a file in the chosen voice, `setup` printed `Ready`, and the test `build` ended with `no warnings` and a PNG in the chosen style.
+Done when `say` wrote a file in the chosen voice, `check` printed `Ready`, and the test `build` ended with `no warnings` and a PNG in the chosen style.
 
 ## 4. Write the config
 

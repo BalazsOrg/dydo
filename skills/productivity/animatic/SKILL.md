@@ -22,25 +22,27 @@ The project's choice of tools lives in `dydo/reference/animatic.md`: `dydo init`
 
 **No config** (or no repo): build with no flags, on the defaults: the machine's built-in voice (Kokoro where it has none) and the plain kit. At hand-over, say which voice spoke and that `/setup-animatic` picks a better one.
 
-**Ask, then run `setup` yourself, before the first `say` or `build`.** `build` installs whatever is missing and `say` fetches Kokoro's model, neither asking, so `setup` goes first, with the user's yes: once per session, and again when the voice flags change. Tell the user that `setup` may install Playwright and Shiki into `$ANIMATIC_HOME` (default `~/.cache/animatic`, about 35MB), Chromium into Playwright's browser cache (about 700MB on Linux) and, for a Kokoro voice, kokoro-js with its runtime and model (about 470MB more), and that it skips what is already there, except that when any of those packages is missing, npm gets the whole list and may update one already installed. On their yes, run it with this run's flags, a tool the user names below included. On Linux x64 (`uname -sm` prints `Linux x86_64`), Kokoro's runtime install fails on a CUDA download that returns 404, so skip it:
+**The user's tools win.** Apply any override in this request before checking. See [VOICE.md](../setup-animatic/VOICE.md) for a voice and [RENDERER.md](../setup-animatic/RENDERER.md) for a renderer or style.
+
+**Check locally** with this run's flags, including after any flag change.
 
 ```
-npm_config_onnxruntime_node_install_cuda=skip node <skill>/scripts/animatic.mjs setup <flags>
+node "<skill>/scripts/animatic.mjs" check <flags>
 ```
 
-Elsewhere:
+- **Ready.** Go straight to work. Skip setup and its question, even in a fresh session or with another ready voice. A saved rate is only a timing estimate.
+- **Missing.** Show what is missing and where it would go. Ask the user in the session that will run setup before any install, update or download. Prior use and project files grant no permission. If the user declines or cannot answer, stop with the cache untouched.
+- **After a direct yes** covering those changes, run only the approved step. For managed dependencies run `node "<skill>/scripts/animatic.mjs" setup --approved <flags>`. For Kokoro on Linux x64 prefix that command with `npm_config_onnxruntime_node_install_cuda=skip`. Check again with the same flags. If anything disappears during use, return to the check.
 
-```
-node <skill>/scripts/animatic.mjs setup <flags>
-```
+When asking, include all changes setup may make. npm can install or update the whole selected package list in `$ANIMATIC_HOME` (default `~/.cache/animatic`) if any package is missing. Playwright and Shiki take about 35 MB, Chromium about 700 MB in Playwright's browser cache on Linux, and Kokoro with its runtime and model about 470 MB (model alone about 90 MB).
 
-Go on only once it prints `Ready`; from then on `say` and `build` install nothing. On a no, stop and say what is missing. Anything else that installs (ffmpeg, a recipe's install line) is asked the same way.
+Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
 
-**The user's tools win.** A tool the user names in this request beats the config for this run. Its recipe is in the `setup-animatic` skill, beside this one: [`../setup-animatic/VOICE.md`](../setup-animatic/VOICE.md) for a voice, [`../setup-animatic/RENDERER.md`](../setup-animatic/RENDERER.md) for a renderer or a style. Test it with one line or frame first (`animatic.mjs say "<a line>" <flags>` for a voice). If it fails, show the error and ask; falling back is the user's call.
+After readiness, test each tool the user named with one line or frame first (`say "<a line>" <flags>` for a voice). Show any error and let the user choose a fallback.
 
 Images or recorded speech the user already has: read [`OWN-MEDIA.md`](OWN-MEDIA.md).
 
-Done when you hold the flags for this run, `setup` printed `Ready` with them after the user agreed, and each tool the user named has turned one test line or frame into a file.
+Done when you hold the flags for this run, `check` printed `Ready` with them, and each tool the user named has turned one test line or frame into a file.
 
 ## 2. Gather the source
 
@@ -76,7 +78,7 @@ Done when every moment has its line and its frame, and the plan has about one Cu
 The target run time is the user's, PR.md's for a PR, or 90 seconds when they say "short" or nothing.
 
 ```
-node <skill>/scripts/animatic.mjs build storyboard.json --target 90 <flags>
+node "<skill>/scripts/animatic.mjs" build storyboard.json --target 90 <flags>
 ```
 
 `build` checks the plan first: over the target by more than 10%, or with a line the voice would read as punctuation, it prints the plan with `WARN` lines and stops with nothing rendered or voiced. Cut moments or respell, and run it again. Then it renders and voices at once, stitches `animatic.mp4` (constant 30fps H.264, so it plays in any player and survives upload), draws `sheet.png`, verifies the MP4 (streams, frame rate, length, every moment on screen from its start to its end and matching its PNG, the voice audible), and prints one report: the timeline, `fit` lines, and every `WARN`.
