@@ -43,10 +43,27 @@ the commands as text. Even `dydo merge` with both `--match-head-commit` and
    missing invocations as written in the skills. The journey does not read skill prose.
 3. Check that the driver defines `SKILL_COMMANDS` once as a tuple of plain strings and that
    `worker_lane` loops over it directly, passing each entry to `guard`.
-4. Compare `worker-lane-verdicts.json` and the `guard-*.json` receipts with the expected calls
-   above. Check each `stdin` command and caller. Only the sub-agent events carry
-   `agent_id` and `agent_type`. Exit 0 alone is inconclusive. The driver expects empty
-   `stdout` for an allow and a JSON decision of `deny` for a refusal.
+4. Use a fresh `RUN` for exactly one drive, `worker-lane`. Require a successful drive and use
+   only its `RUN/evidence`. Other journeys share the `guard-*.json` prefix. A repeat drive can
+   overwrite `worker-lane-verdicts.json` while keeping old receipts. The summary has no session ID.
+5. Parse each `guard-<uuid>.json` receipt, then decode its `stdin` string as JSON. Require one
+   shared `session_id`. Find exactly one receipt per call below by `tool_input.command` and
+   caller. Each sub-agent event has a nonempty `agent_id` and sets `agent_type` to `code-writer`.
+   The top-level event carries neither field.
+   - Expect a denial naming `dydo init` for the sub-agent's `dydo init claude`. Compare the
+     refusal's subcommand lists with `allowed` and `top_level_only` in the summary. This
+     opening call has no `verdicts` entry.
+   - Expect an allow for each sub-agent call in `SKILL_COMMANDS`.
+   - For each top-level-only word, expect a sub-agent call to `dydo <word>` and a denial
+     naming that command.
+   - Expect an allow for top-level `dydo init claude`, recorded in `verdicts` as
+     `dydo init claude (top-level session)`.
+6. Require `exit` 0 on every guard receipt. For an allow, `stdout` must be blank. For a denial,
+   decode `stdout` as JSON and check `hookSpecificOutput` for `permissionDecision` set to
+   `deny` and the refusal text in `permissionDecisionReason`.
+   Match all decisions after the opening refusal to the summary's `verdicts`. Report the drive
+   as unverified if the summary or guard receipts are missing, incomplete or inconsistent,
+   or if any guard receipt or verdict is unexpected.
 
 Follow the skill's Windows launch instructions. Synthetic events cannot prove that a live host
 sends `agent_id` for every sub-agent.
