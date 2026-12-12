@@ -7,9 +7,11 @@ description: Show me the product as it stands - what changed since the last walk
 
 Give the user the tour of the whole product as it stands, so it makes sense to him when not close in.
 
-A Project has one Walkthrough ticket per Milestone, the landing's last. At an ordinary
-Milestone, walk the feature SHA its last merge left. A skip lets that Milestone proceed.
-For a separate feature tour, use its requested pin. Neither tour accepts a landing.
+A Project has one Walkthrough ticket per Milestone, the landing's last. The coordinator
+queues each for a fresh envoy. For ordinary tours, prefer master when its tree matches
+the intended tree. Otherwise use the intended SHA, the last feature merge for a Milestone.
+Honour a requested feature pin even if master matches. An ordinary Milestone skip lets
+that Milestone proceed. Neither a Milestone nor a separate feature tour accepts a landing.
 At landing, walk the reviewed feature branch with master merged in before it merges.
 Verify the merge-review PASS covers that exact head SHA and the tree master would get.
 The argument names what to walk - a Milestone, a Project's landing, a feature branch, a ticket, a

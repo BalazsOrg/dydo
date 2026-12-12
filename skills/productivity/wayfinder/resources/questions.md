@@ -4,7 +4,7 @@ Before opening or forwarding a Question, apply “Who decides”, “Holds” an
 in `/wayfinder`. Check the original ticket and its children. Use an existing answer or
 follow work already underway. Keep the work waiting on the answer linked throughout.
 
-At level 0, open no tickets and dispatch nobody. Send needs to your officer by Ask
+At level 0, open no tickets and dispatch no subcaptains. Send needs to your officer by Ask
 in `/ticket-captain`. If you chair a council, go to “As council chair”.
 For a council or subsequent user result, including one already on the ticket, the
 officer follows [Council returns](council-return.md) before ordinary handbacks.
@@ -13,8 +13,10 @@ officer follows [Council returns](council-return.md) before ordinary handbacks.
 
 1. For a new unresolved need, the authorised officer opens a `research` Question
    (AFK) and dispatches a fresh `/ticket-captain` with its Research resource.
-2. As researcher, answer on that Question when you can. Otherwise keep it open.
-   Record the need, next stage, sources, options, recommendation and waiting work.
+2. As researcher, also on resume, record a settled answer there with reasons and
+   sources and set it Done. On confirmed withdrawal record why and set it Canceled.
+   Stop on either outcome. Otherwise keep it open and record the need, next stage,
+   sources, options, recommendation and waiting work.
    Choose `council` for a council to decide or prepare the call. Choose `his-call`
    only when “Who decides” leaves it to the user.
 3. At level 0, give your officer the Question key and that record by Ask. For a user
@@ -24,7 +26,7 @@ officer follows [Council returns](council-return.md) before ordinary handbacks.
 ## Continue the call
 
 1. As the officer receiving a researched handoff or the researcher with authority,
-   recheck for an answer or existing child. Return an answer to waiting work and stop.
+   recheck for an answer or existing child. If answered, [finish it](finish-question.md) and stop.
    Reuse a child matching the need and stage, even after a delayed handoff.
    Open only a missing child under the research Question at the recorded stage.
    Link the research and waiting work. Return the key to the asker. Preserve completed research.
@@ -35,6 +37,4 @@ officer follows [Council returns](council-return.md) before ordinary handbacks.
 
 ## As council chair
 
-Follow Decide or Prepare in `/council`. Keep the deliberation and result on the AFK
-Question. Return its key and result to the convening officer. At level 0 use Ask for
-any remaining call. A prepared call still needs an answer. Never queue the AFK key.
+Follow [Chair a council](chair.md) for the seats, handback and result.

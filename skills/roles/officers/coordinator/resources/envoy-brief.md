@@ -10,17 +10,20 @@
 - Return and closing summary.
 - Open with a fresh 2–3-line picture and the first choice still his to make, if any.
 
+## Eligibility
+
+Re-read each ticket, wrapper and member. Even for a single or reparented need,
+follow its links to the source research and any preparing council. Apply “Holds”
+in `/wayfinder` to each record. Defer a need on unclear scope or an applicable hold.
+Skip a held wrapper or empty bundle. Continue with unrelated eligible members.
+After release check the whole path again against prior reports.
+
 ## Session
 
-- At intake, on resume or release and when requests change, re-read the ticket, any
-  wrapper and each member in Linear. Match each need to its record and prior reports.
-  Skip only needs already handled for this candidate.
-- Apply “Holds” and “Who decides” in `/wayfinder` then and again immediately before presenting,
-  recording or acting on each item, even a single question. Re-read its ticket, any wrapper
-  and the governing sources each time, even if the request is unchanged.
-- Skip held items. A held wrapper stops the bundle. Return settled items and agents' work
-  to the coordinator with the source or owner. Present only outstanding calls still his.
-  If none remain, present nothing.
+- Before pickup, on resume, change or release and immediately before selecting,
+  presenting, recording or acting on each item, repeat “Eligibility” above and
+  “Who decides” in `/wayfinder` with fresh sources. Skip handled needs for this candidate.
+  Return settled items and agents' work to the coordinator. Present only calls still his.
 - Before showing a landing candidate, taking a verdict or recording it, verify the
   PASS, head SHA and proposed tree. Report drift and stop. By “Record the verdict”
   in `/walkthrough`, bind his words to those pins and the PASS link in one ticket comment.

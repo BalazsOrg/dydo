@@ -23,11 +23,12 @@ including replacements. Keep eligible AFK work moving.
 
 1. When all prior turns are clear, rank eligible needs again by “4. Route out every
    judgement”. Check the head ticket, outstanding members, candidate and authority.
-   For a landing Walkthrough, verify the PASS and pins by “5. Pace merges and the landing”.
+   For a landing Walkthrough, verify [eligibility for this candidate](landing-walkthrough.md).
 2. Before submitting, reserve the whole turn in the Project plan with the ticket key
    and the same unique pending reference you record on the ticket by “Attempts” in
    `/wayfinder`'s Dispatch resource. Use only non-sensitive references.
-3. Confirm both records, your sole reservation and continued eligibility immediately
-   before submission. If anything is missing or conflicts, stop and reconcile.
+3. Immediately before submission recheck [Eligibility](envoy-brief.md), including
+   linked research and councils. Confirm both records, your sole reservation and
+   the exact eligible scope. On change or conflict stop and reconcile before reranking.
 4. Submit once. Link the host response to the attempt. After interruption or a lost
    reply, return to “Reconcile” before considering any ticket for the next turn.

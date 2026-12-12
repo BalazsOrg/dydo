@@ -63,8 +63,8 @@ At delivery scale, the parent Task is the local map. Record local fog and its re
 on a direct Wayfinding Sub-ticket. Escalate effects on other tickets, shared contracts
 or the Project map to the Project's map holder.
 
-**Level 0.** Throughout this map, create no tickets and dispatch nobody. Pass needs to
-your officer by Ask in `/ticket-captain`. Link the keys your officer returns.
+**Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
+by Ask in `/ticket-captain`. Link the keys your officer returns.
 
 ## Tickets
 
@@ -192,11 +192,11 @@ Stop here for that return, even if the release came before the reply.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
-Give the stage in every Question brief. For `research` and `council`, include this in each brief and wake.
+Name each Question's stage. In `research` and `council` briefs and wakes include this block.
 
 > Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
-> At level 0, send any remaining call to your officer by Ask with the stage and evidence.
-> At that level open no child and dispatch nobody.
+> Level 0 opens no tickets and sends no subcaptains. Pass remaining calls, stage and
+> evidence to your officer by Ask. For authorised ticketless judges see “As council chair”.
 
 Follow [Question stages](resources/questions.md) for a research handoff. On receipt, restart
 and every wake, reconcile [council returns](resources/council-return.md) before ordinary Wait
@@ -220,7 +220,7 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > accepted assignment by its reference. Continue it only if still yours and needed. A different
 > required role is separate work. If superseded, already done, duplicated or uncertain, stop
 > and report to your officer without repeating work or delivery.
-> If you oversee parts, check for unfinished wakes and incoming findings by “One dispatcher”
+> If you oversee parts, reconcile wakes, findings and council returns by “One dispatcher”
 > in `/wayfinder` on startup and every wake before resuming those parts.
 
 ## Discovery before Question

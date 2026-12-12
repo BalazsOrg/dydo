@@ -13,6 +13,10 @@ At level 0 pass any remaining call and its record up by Ask in `/ticket-captain`
 
 ## Read the result
 
+For `cannot seat judges`, keep the assignment pending. Skip ordinary replacement.
+Reconcile the seats. Resume the chair only when authorised and the obstacle is resolved.
+Never infer a level change or relay permission. Refused actions stay stopped. End here.
+
 1. If the record settles the call, including a decision under Decide or Prepare
    in `/council`, go straight to “Return the answer”. Predictions cannot settle it.
 2. If the judges reject the question or its framing, return their reasons to the
@@ -33,8 +37,4 @@ At level 0 pass any remaining call and its record up by Ask in `/ticket-captain`
 
 ## Return the answer
 
-Have the research Question's owner record the answer and reasons there with the
-source or user's words. If the user answered, verify “After the user answers” in
-`/council`'s Prepare resource for every prediction. Recover gaps from the recorded answer.
-Use [Delivery](delivery.md) for each handoff by result comment and destination.
-Pass the answer to each waiting owner. Resume only work whose blockers are cleared.
+Follow [Finish a Question](finish-question.md) through delivery and closure.

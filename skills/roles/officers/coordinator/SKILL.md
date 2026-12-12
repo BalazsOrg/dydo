@@ -98,7 +98,7 @@ are released, reassess from the current record.
 ## 4. Route out every judgement
 
 1. Put each map call on a Wayfinding ticket for a fresh captain: refining the spec, reconciling the open contracts after it changes, re-charting as fog clears, contracting an `uncontracted` ticket, and the release harvest. Queue HITL work below. Dispatch AFK work by “One dispatcher” in `/wayfinder`. Sequence what the captain files.
-1. At intake, on resume, at selection and immediately before dispatch or any action on a member, re-read the wrapper and each member by “Holds” in `/wayfinder`. Skip a held wrapper. Leave held members pending and continue with eligible ones. If none qualify, skip the bundle.
+1. At intake, every resume, release, ranking, selection and immediately before dispatch or any action, check each need and its linked sources by [Eligibility](resources/envoy-brief.md). Exclude held needs from scoring and new briefs. Preserve any reserved turn. Continue with eligible work.
 1. On release, restart and each queue pass, reconcile each member's need against its ticket, the wrapper, envoy reports and host history. Keep the wrapper open for deferred members. An earlier session's completion covers only the needs it handled. Requeue the same wrapper for outstanding eligible needs only.
 1. If a wrapper was marked Done with an outstanding member, keep that need visible and have its officer reconcile the record before dispatch. Leave handled members settled.
 1. At intake and before forwarding, check each eligible request by “Who decides” in `/wayfinder`, including each member of a bundle. Route judgement to its owner. Return an unruled finding to an independent reviewer.
@@ -113,7 +113,7 @@ are released, reassess from the current record.
 1. Set Priority on every eligible ticket waiting on him, a Question or a HITL ticket, and re-set it as blockers change: High when clearing it lets a top-level ticket or the Project's next step run AFK, Medium when it frees a lane, Low when nothing runs AFK after it; never set Urgent, since an emergency is a judgement call; AFK tickets carry none.
 1. Only you dispatch a fresh envoy. [Reconcile the HITL turn](resources/envoy-turn.md) before selection, including for a replacement or another session on the same wrapper. Open no second wrapper.
 1. Use the ticket-captain brief for the ticket at the head of the queue. Name every job skill from [the envoy brief](resources/envoy-brief.md)'s table that the ticket or its members need.
-1. In every envoy brief and explicit wake, identify the wrapper and scope the work to outstanding member keys and needs where applicable. Require the envoy to read “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before intake or resuming.
+1. In every envoy brief and explicit wake, scope the work to outstanding eligible needs. Give any wrapper and member keys and each prepared choice's research and council links. Require “Eligibility” and “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before pickup or resuming.
 1. [Reserve the turn and submit](resources/envoy-turn.md) only for the eligible head ticket. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
 1. On report or restart, read each result from its ticket. For a choice prepared by a council, return the answer link to the chair's current officer by “One dispatcher” in `/wayfinder`, even for a bundled member.
@@ -126,7 +126,7 @@ Resources:
 
 1. Merges into your feature branch need no approval but yours.
 1. When he decides a guard-path addition or removal, open a ticket carrying his decision for a captain to edit `dydo.json`; its PR is one-way.
-1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket at that feature SHA by “4. Route out every judgement”. A skip lets that Milestone proceed.
+1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer master when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
 1. Open a ticket for each mistake found after landing and put a captain on it.
 1. Collect shoulds into a `Shoulds batch N` root ticket (Type `Feature` by default) cut for one captain when a lane is free, before an inquisition round, or at the landing.
 1. At the landing, check each should's state: Done, Canceled with a reason, or moved out on his call; put any still open in a Shoulds batch.
@@ -137,7 +137,7 @@ Resources:
 1. Post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with current master merged in, the exact tree master would get.
 1. Open the landing merge review only once every should is closed and the mutation check on the Project's diff is clean.
-1. Only on PASS for that candidate, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy the reviewed SHA, tree ID and PASS link at its turn.
+1. Only after PASS for that candidate, [prepare the existing landing Walkthrough](resources/landing-walkthrough.md), even on restart or when a previous candidate's ticket is Done. Queue it by “4. Route out every judgement”.
 1. Before dispatch and immediately before merging, verify the reviewed head is current and the proposed merge still yields the reviewed tree. On drift, stop and put the new candidate through review, Walkthrough and acceptance again.
 1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with the security lens first after a security hole; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
 1. For landing findings, commission a captain to re-cut the feature branch from main for the fixes. Repeat the landing review and Walkthrough.
