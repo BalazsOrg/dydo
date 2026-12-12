@@ -15,7 +15,8 @@ Hold this checklist with him present, after `overnight-mode`'s transition prefli
 **Questions for him**
 
 - Apply “Who decides” in `/wayfinder` to each need. For every ticket-linked choice, even a bundle member or revised option, check “Council readiness” in `skills/productivity/wayfinder/resources/council-readiness.md` from the repository root.
-- Skip held, deferred and answered choices. Continue with unrelated eligible needs. For a volunteered answer follow “An early result” there.
+- Skip held, deferred and answered choices. Continue with unrelated eligible needs.
+- For each ticket-linked decision, including narrowed choices, follow “At muster” in `skills/productivity/wayfinder/resources/volunteered-answer.md` from the repository root before asking. On any reply, solicited or volunteered, follow “Preserve” there. On resume or release reconcile the exchange through verified delivery.
 - For a missing permission, use “One dispatcher” in `/wayfinder`. Link to the owner's request where he can act. Keep permission out of the decision blocks.
 - Give each decision left to him one block in the `grilling` skill's format below.
 - Give in the block everything he needs to answer and has not seen, even what a coordinator's report already says: he answers from the block alone, without opening a thread.

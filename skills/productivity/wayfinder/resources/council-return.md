@@ -1,13 +1,14 @@
 # Council returns
 
-As the chair's current officer, check the research Question, council record and
+As the convening captain's current officer, check its ticket, research and
 waiting tickets on receipt, restart, wake and release. Follow their links through
 any `his-call` Question and wrapper, even after reparenting or a completed session.
 Before each action apply “Holds”, “Who decides” and “One dispatcher” in `/wayfinder`.
 Recheck governing sources, current ownership, authority and work already underway.
 Leave held work untouched. Reconcile uncertain work before proceeding.
 
-Match the original need and stage across ticket and host history. Continue only the
+The convening captain is the chair, including on an older separate assignment.
+Match the need and stage across ticket and host history. Continue only the
 first missing step. A delayed result never starts fresh research or a second council.
 At level 0 pass any remaining call and its record up by Ask in `/ticket-captain` and stop.
 
@@ -27,9 +28,8 @@ Never infer a level change or relay permission. Refused actions stay stopped. En
 
 ## Route a prepared call
 
-1. Match the prepared choice to the research Question and any `his-call` requests.
-   Keep the council record with its sources, options, trade-offs, recommendations,
-   dissent and predictions. Check the record even if the researcher asked first.
+1. Match the record on the convening captain's ticket to research and any `his-call`
+   requests. Check [council readiness](council-readiness.md) in either arrival order.
 2. Follow “Continue the call” in [Question stages](questions.md) for `his-call`,
    including [child key recovery](child-keys.md) and the separate queue handoff.
    When the answer arrives, continue below. A completed council or an envoy

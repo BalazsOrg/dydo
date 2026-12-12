@@ -14,7 +14,7 @@ During verification return only keys to askers. A key alone cannot release work 
 
 ## Before using an answer
 
-Check the Question and linked Reviews. Require [verification of volunteered answers](volunteered-answer.md).
+Check the Question and linked Reviews. Require [verified muster and volunteered answers](volunteered-answer.md).
 For a FAIL require verified [Review evidence](review-evidence.md) on the Question, including the assigned level.
 If anything required is missing or disputed, **stop for this answer**, even
 if delivered. Return pending to every caller. Skip ordinary Wait and Ask,

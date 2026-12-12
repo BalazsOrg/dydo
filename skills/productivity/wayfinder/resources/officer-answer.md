@@ -10,7 +10,7 @@ former officer stops. Verify the handoff and closure authority of the starter
 or authorised successor. Without clear authority keep the work pending.
 
 1. Match the asker, need and waiting work to existing Questions, answers and
-   assignments. For a chair's Ask about a prepared choice, link that request and
+   assignments. For a convening captain's Ask about a prepared choice, link its request and
    assignment on research, follow [Council returns](council-return.md) and stop here.
    For a researched handoff follow “Continue the call” in
    [Question stages](questions.md) and stop here. For an original Ask, open only a missing

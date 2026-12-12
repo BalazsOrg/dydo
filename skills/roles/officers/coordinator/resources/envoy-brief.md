@@ -33,7 +33,7 @@ After release check the whole path again against prior reports.
 - Record his answer on the `his-call` Question even in a bundle. For volunteered
   answers use “An early result” instead, even during preparation or without a child.
   Leave held work untouched. Once a prepared choice and answer are verified,
-  check the council ticket for holds before updating each prediction by “After the user
+  check the ticket holding the council record for holds before updating each prediction by “After the user
   answers” in `skills/productivity/council/resources/prepare.md` from the repository root.
 - Record each completed Enablement on its member ticket with evidence of the work.
 - Report the outcome by member and need. Leave deferred members and their wrapper open.
@@ -50,6 +50,6 @@ After release check the whole path again against prior reports.
 | Walkthrough | `/walkthrough` |
 | Wayfinding | `/wayfinder` |
 | Question at stage `research` | `/ticket-captain`, with its Research resource |
-| Question at stage `council` | `/ticket-captain`, convening `/council` |
+| Choice needing preparation | Defer to the convening captain on its own ticket by `/council`. No separate dispatch. |
 | Question at stage `his-call` | `/co-thinker` |
 | Enablement | Name `/wizard` in every Enablement brief. Use it only for setup he runs. Otherwise show the verified step only he can take. |

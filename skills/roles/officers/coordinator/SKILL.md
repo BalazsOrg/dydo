@@ -120,7 +120,7 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
 1. In every envoy brief and explicit wake, scope the work to outstanding eligible needs. Give any wrapper and member keys and each prepared choice's research and council links. Require “Eligibility” and “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before pickup or resuming.
 1. [Reserve the turn and submit](resources/envoy-turn.md) only for the eligible head ticket. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
-1. On receipt, restart, release and each queue pass, read each result on its ticket, even in a completed wrapper. Route Question answers and withdrawals with or without a council and verify Enablement results separately by “One dispatcher” in `/wayfinder`.
+1. On receipt, restart, transfer, release and each queue pass, check results even in a completed wrapper. Reconcile muster exchanges through “Preserve” and “Verify” in `skills/productivity/wayfinder/resources/volunteered-answer.md` from the repository root, even before an envoy starts. Route Question answers and withdrawals with or without a council and verify Enablements separately by “One dispatcher” in `/wayfinder`.
 
 Resources:
 

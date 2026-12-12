@@ -108,9 +108,8 @@ Only a live exchange resolves HITL work. Never answer for the user.
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
   question.
 - **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
-- **Question**: one call. Label its stage `research` or `council` (AFK), or `his-call` (HITL).
-  Follow [Question stages](resources/questions.md) when opening, researching or receiving
-  a Question, including a level-0 handoff.
+- **Question**: one call. Label it `research` (AFK) or `his-call` (HITL). Follow [Question stages](resources/questions.md)
+  at opening, research and handoff, including level 0. Old `council` tickets are for recovery only.
 - **Enablement** (HITL or AFK): supply the access, environment, credentials or material
   other work needs. The work waits until the need is met.
 
@@ -153,14 +152,15 @@ ticket, and what is out of scope.
 
 ## Who decides
 
-When a need arrives and again before asking or forwarding it, check each item, even a prepared Question.
+Check each item at intake and before asking or forwarding, even after preparation.
 
-1. Look up the answer in order. Check the user's latest recorded words, the truth documents in the brief,
-   the statechart, the spec and the decision records. Check Question answers by “One dispatcher”
-   before use. Apply the first answer that settles the call and cite it.
-2. Route another agent's work to that agent. Settle routine, reversible choices within your authority.
-   An independent reviewer rules on findings, including nits. If a finding needs a ruling and has no
-   reviewer, ask the officer to arrange a review of that finding alone.
+1. Check the user's latest recorded words, the brief's truth documents, statechart, spec and
+   decision records in order. Verify Question answers by “One dispatcher”. Apply and cite the first
+   answer that settles the call.
+2. Route another agent's work to that agent. Within your authority settle reversible calls with one clear answer.
+   For competing options with trade-offs require [preparation](resources/chair.md) before asking.
+   Independent reviewers rule on findings, including nits. If none owns an unruled finding,
+   ask the officer for a review of that finding alone.
 3. If the call stays open and no agent owns it, finish this sentence privately before asking the user.
    “Only the user can decide this because…”
    Name the consequence only they can accept or the authority reserved to them.
@@ -194,11 +194,11 @@ even in closed wrappers or without a message.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
-Name each Question's stage. In `research` and `council` briefs and wakes include this block.
+Name each Question's stage. Include this in research briefs and wakes, even old council resumes.
 
 > Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
-> Level 0 opens no tickets and sends no subcaptains. Pass remaining calls, stage and
-> evidence to your officer by Ask. For authorised ticketless judges see “As council chair”.
+> Prepare trade-offs by “As council chair”. At level 0 open no tickets, send no subcaptains
+> and pass remaining calls and evidence to your officer by Ask.
 
 Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
 leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch

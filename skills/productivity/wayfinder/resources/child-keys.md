@@ -23,8 +23,9 @@ research Question, even after closure or reparenting. Before each action apply
 
 ## Open or reuse
 
-1. For a still-needed stage in [Continue the call](questions.md), check the research
-   Question for both the chair's return and requests, whichever arrives first.
+1. Open only an eligible `his-call` child by [Continue the call](questions.md).
+   Check research for both the convening captain's record and requests in either order.
+   Recover legacy council keys above. Never create a ticket for a council.
    Retain each distinct request reference and asking assignment across replays.
    With only a prepared call use its council result reference without inventing an asker.
 2. One authorised owner above level 0 handles both routes. Other officers pass
@@ -35,6 +36,5 @@ research Question, even after closure or reparenting. Before each action apply
    on research first. Open under research with its key, attempt and request references.
    For a prepared `his-call`, link the full council record at creation or on reuse.
 4. Link each matching request to the child. Mark [waiting work](waiting-work.md)
-   blocked by this need. Recover keys as above immediately, even during preparation.
-   Return to [Continue the call](questions.md) for dispatch or queue checks by child.
-   Skip self-sends and follow existing work.
+   blocked by this need. Recover keys immediately. Skip self-sends and follow existing work.
+   Return to [Continue the call](questions.md) for queue checks.

@@ -18,16 +18,16 @@ For a Question assigned to a researcher continue below.
    Check [council evidence](council-readiness.md). Stop on unclear ownership or pending evidence.
 3. The research captain's current officer owns completion. Route research results,
    council decisions and withdrawals there. The coordinator sends direct user answers
-   there too. For a council-prepared choice the coordinator sends the answer link
-   to the chair's current officer, who passes it to the research officer.
+   there too. For a prepared choice route the answer link via the convening
+   captain's current officer. If the officers coincide, deliver just once.
    Senders follow progress and leave the remaining steps to the research officer.
 4. Trace each unfinished step to its starter by thread link and send missing evidence.
    If the researcher handed back or stopped, follow the original assignment. Resume
    its holder for the missing record or closure only by “One dispatcher”. If unavailable,
    follow “Recover a ticket” in `/coordinator` where applicable. Keep closure pending
    if ownership or authority is unclear. Never take over just because the answer arrived.
-5. Without a council skip the chair and predictions. Otherwise check the chair's
-   result. If the user answered a council-prepared choice, check each prediction
+5. Check any council record on the convening captain's ticket. If the user
+   answered a prepared choice, have whoever took the answer update each prediction
    by “After the user answers” in the Prepare resource of `/council`. Recover
    gaps from the recorded answer without asking again.
 6. The research captain records the final answer and reasons with the source or
