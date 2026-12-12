@@ -607,15 +607,6 @@ def _vitest_suite(report):
     return (1 if failed or not ran else 0), names
 
 
-def _closed_suite(suite, child, no_report=()):
-    """The suite verdict, failing closed toward failed tests: a runner that exits failing, other than
-    with its campaign's own `no_report` exits, without a readable suite record may have failed tests
-    it could not record, so it counts as failed (DYD-2498)."""
-    if suite is None and child not in (0, *no_report):
-        return 1
-    return suite
-
-
 def _walked_targets(root, raw, inventory, targets):
     """The static row's own walker, run over the coverage targets."""
     from gate_collect import Collectors
@@ -716,7 +707,6 @@ def collect_viewer_coverage(root, raw, inventory, verdict=None):
     started = time.monotonic()
     child = run_coverage_command(argv, root)
     suite, failing = _vitest_suite(report)
-    suite = _closed_suite(suite, child)
     return _typescript_coverage(root, raw, inventory, {
         "runner": "vitest", "stack": "viewer", "base": root / "viewer", "lcov": lcov, "failing": failing,
         "facts": {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)},
@@ -757,8 +747,6 @@ def collect_statechart_coverage(root, raw, inventory, verdict=None):
     started = time.monotonic()
     child = run_coverage_command(argv, package)
     suite, failing, skipped = _node_test_suite(report)
-    # Exit 2 is javascript_coverage.cjs's own: no report, after tests that passed or never ran.
-    suite = _closed_suite(suite, child, no_report=(2,))
     return _typescript_coverage(root, raw, inventory, {
         "runner": "node --test", "stack": "statechart", "base": package, "lcov": lcov, "failing": failing,
         "platform": platform, "selection": selection,

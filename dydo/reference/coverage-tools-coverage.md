@@ -41,9 +41,10 @@ test loads, is no target and is not read. The suite verdict is `suite_exit`,
 taken from vitest's JSON report rather than the process exit; `viewer/vite.config.ts` sets no
 coverage thresholds. The statechart row takes it from the TAP
 summary: a failed or cancelled test, or no test at all, fails the suite, and the row records the
-skipped count beside it. A nonzero process exit while the recorded suite passed is a gap. Without a
-readable record, a failing runner exit fails closed as failed tests, exit 1; only the statechart
-campaign's own exit 2 stays no report (DYD-2498).
+skipped count beside it. A nonzero process exit while the recorded suite passed is a gap. Only the
+runner's own record decides failed tests: without a readable record the row produces no report,
+exit 2, whatever the runner exited, since vitest also exits 1 when its JSON reporter cannot write
+after passing tests (DYD-2501).
 
 Each row above is the stack's single suite execution under `--force-run`: the declaring stack's test
 row is derived from it and launches nothing of its own. The C# campaign is Windows-only, so a Linux

@@ -1013,42 +1013,46 @@ class UnrecordedFailureTests(unittest.TestCase):
         import python_suite
         self.assertEqual(UNRECORDED_FAILURE, getattr(python_suite, 'UNRECORDED_FAILURE', None))
 
-    def test_each_collector_reports_an_unrecorded_failure_as_failed_tests(self):
-        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, for every collector a suite that failed without a
-        readable record of it exits 1 with the functional finding, never 2"""
+    def test_python_and_dotnet_report_a_failure_carried_on_the_exit_as_failed_tests(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, a Python or .NET suite that failed and exited
+        UNRECORDED_FAILURE without a readable record exits 1 with the functional finding, never 2"""
         import gate_adapter
 
         def dotnet(argv, _cwd):
             (_argument(argv, '--assurance-output') / 'raw').mkdir(parents=True)
             return UNRECORDED_FAILURE
 
-        statechart = [mock.patch('statechart_platform.native_platform', return_value='linux'),
-                      mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION)]
         patches = {
             'python': [mock.patch('python_platform.load_selection', return_value={}),
                        mock.patch('python_coverage._run_reported', side_effect=_reported(None, UNRECORDED_FAILURE))],
             'dotnet': [mock.patch('dotnet_platform.native_platform', return_value='linux'),
                        mock.patch('dotnet_platform.load_selection', return_value={}),
-                       mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=dotnet)],
-            'viewer': [mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)],
-            'statechart': [*statechart, mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)]}
+                       mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=dotnet)]}
         for stack, stack_patches in patches.items():
             with self.subTest(stack=stack), tempfile.TemporaryDirectory() as folder:
                 exit_code, payload = MeasurementCrashTests.collected(stack, folder, stack_patches)
                 self.assertEqual(1, exit_code, payload)
                 self.assertEqual(['functional'], [finding['gate'] for finding in payload['findings']])
 
-    def test_a_statechart_campaign_without_a_report_still_exits_2(self):
-        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, the statechart campaign's own exit 2 without a TAP
-        record stays no report, never failed tests"""
+    def test_viewer_and_statechart_rows_take_failed_tests_only_from_their_runners_record(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2501, a viewer or statechart runner that exits nonzero
+        without a readable record, as vitest does when its JSON reporter cannot write after passing tests,
+        produces no report, exit 2; a readable record of failed tests is exit 1"""
         import gate_adapter
-        patches = [mock.patch('statechart_platform.native_platform', return_value='linux'),
-                   mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION),
-                   mock.patch.object(gate_adapter, 'run_coverage_command', return_value=2)]
-        with tempfile.TemporaryDirectory() as folder:
-            exit_code, payload = MeasurementCrashTests.collected('statechart', folder, patches)
-        self.assertEqual(2, exit_code, payload)
-        self.assertEqual([], payload['findings'])
+        statechart = [mock.patch('statechart_platform.native_platform', return_value='linux'),
+                      mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION)]
+        cases = [('viewer', [], mock.Mock(return_value=1), 2),
+                 ('statechart', statechart, mock.Mock(return_value=1), 2),
+                 ('statechart', statechart, mock.Mock(return_value=2), 2),
+                 ('viewer', [], mock.Mock(side_effect=MeasurementCrashTests.vitest_failed), 1),
+                 ('statechart', statechart, mock.Mock(side_effect=MeasurementCrashTests.tap_failed), 1)]
+        for stack, patches, runner, expected in cases:
+            with self.subTest(stack=stack, runner=runner), tempfile.TemporaryDirectory() as folder:
+                exit_code, payload = MeasurementCrashTests.collected(
+                    stack, folder, [*patches, mock.patch.object(gate_adapter, 'run_coverage_command', runner)])
+                self.assertEqual(expected, exit_code, payload)
+                self.assertEqual(['functional'] if expected == 1 else [],
+                                 [finding['gate'] for finding in payload['findings']])
 
     def test_a_c8_test_command_that_cannot_record_its_failure_exits_1(self):
         """Job: contract: DR 068 G1, DYD-2355, DYD-2498, a c8 test command that failed and whose verdict
