@@ -28,6 +28,9 @@ public sealed class DirectiveReasonTests
     [InlineData("// ReSharper disable All -- .\nclass C { }")]
     [InlineData("// ReSharper disable All // Vendor shim.\nclass C { }")]
     [InlineData("// ReSharper disable All Vendor shim.\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // \U0001F600\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // \U0001D7D8\nclass C { }")]
+    [InlineData("// ReSharper disable All -- \U0001F600\nclass C { }")]
     public async Task A_reason_that_is_not_a_word_after_the_separator_fails(string source)
     {
         await Analysis.AssertFails(source, "reason");
@@ -42,6 +45,8 @@ public sealed class DirectiveReasonTests
     [InlineData("// ReSharper disable once UnusedMember.Local -- the vendor shim reads it\nclass C { }")]
     [InlineData("// ReSharper restore All -- the vendor shim ends\nclass C { }")]
     [InlineData("// ReSharper disable All --- IE\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // \U00020BB7\nclass C { }")]
+    [InlineData("// ReSharper disable All -- \U00020BB7\nclass C { }")]
     public async Task A_directive_with_a_reason_passes(string source)
     {
         await Analysis.AssertPasses(source);

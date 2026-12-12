@@ -34,7 +34,7 @@ internal static class ToolDirective
             text = separator.Success ? text.Substring(separator.Index + separator.Length) : string.Empty;
         }
 
-        return text.Any(char.IsLetter);
+        return Enumerable.Range(0, text.Length).Any(index => char.IsLetter(text, index));
     }
 
     internal static IEnumerable<DirectiveTriviaSyntax> PragmasWithoutComment(SyntaxNode root)
