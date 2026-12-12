@@ -59,18 +59,20 @@ Open tickets are found through Linear queries.
 <work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-At delivery scale, the parent Task is the local map; the Project's map holder should already have
-cleared most of its fog. If delivery reveals more, the Captain creates a direct Wayfinding Sub-ticket
-and records its resolution on it. Anything that could affect another ticket, a shared
-contract, or the Project map is escalated to the Project's map holder instead.
+At delivery scale, the parent Task is the local map. Record local fog and its resolution
+on a direct Wayfinding Sub-ticket. Escalate effects on other tickets, shared contracts
+or the Project map to the Project's map holder.
+
+**Level 0.** Throughout this map, create no tickets and dispatch nobody. Pass needs to
+your officer by Ask in `/ticket-captain`. Link the keys your officer returns.
 
 ## Tickets
 
 The map contains both Tasks and Wayfinding Tickets. Tasks are the route someone builds; a Ticket
 Captain owns each one end to end. Wayfinding Tickets clear the fog around that route.
 
-Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session, and its level, as "Your level" in the
-`ticket-captain` skill defines it.
+Each ticket has a name, Linear key and URL. Its body gives one session's outcome
+and a level by “Your level” in `/ticket-captain`.
 Use Linear's native dependencies. A ticket is **unblocked** when all its blockers are closed.
 Open, unblocked, unassigned tickets form the **frontier**.
 
@@ -107,12 +109,9 @@ Only a live exchange resolves HITL work. Never answer for the user.
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
   question.
 - **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
-- **Question** (Mode set by its stage): one open call. Whoever opens it sets its stage label:
-  `research` or `council` (AFK), or `his-call` (HITL) (H23).
-  - A need passed up starts at `research`. A fresh `/ticket-captain` uses its Research resource.
-  - After the research, its captain answers it, or opens a child Question (L18):
-    - a `council` child whose fresh captain convenes `/council` to decide or prepare the call (L23).
-    - a `his-call` child for the coordinator's HITL queue only if “Who decides” leaves the call to the user.
+- **Question**: one call. Label its stage `research` or `council` (AFK), or `his-call` (HITL).
+  Follow [Question stages](resources/questions.md) when opening, researching or receiving
+  a Question, including a level-0 handoff.
 - **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
   as the standard defines it: nothing to decide, prototype, or research, but the work is blocked
   until it is done. Signing up for a service so its API can be judged, provisioning access, moving
@@ -123,13 +122,12 @@ Name `/wizard` in every Enablement brief. The captain works alone where it can (
 Prototype also has a captain. Enablement ends when the work is done.
 Its answer records the work and facts later tickets need (credentials location, new URLs, row counts).
 
-Dispatch AFK captains by “One dispatcher”.
+Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
 
 **HITL queue.** Pass existing `his-call` Questions, Grillings, Walkthroughs and HITL
 Wayfinding and Enablement tickets to the Project coordinator's queue. Only the coordinator
-dispatches a fresh envoy at the ticket's turn, after any prior envoy reports and the user
-closes its thread. Follow “4. Route out every judgement” in `/coordinator` for the job skills,
-including `/co-thinker` for `his-call`.
+reserves the queue's one turn and dispatches a fresh envoy by “4. Route out every judgement”
+in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
 
@@ -194,6 +192,14 @@ Stop here for that return, even if the release came before the reply.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
+Give the stage in every Question brief. For `research`, include this in each brief and wake.
+
+> Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
+> At level 0, send any remaining call to your officer by Ask with the stage and evidence.
+> At that level open no child and dispatch nobody.
+
+On receiving that handoff, follow [Question stages](resources/questions.md) before routing it.
+
 Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
 leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch
 reference, Project, ticket and scope. For a review name the judged ticket, candidate, round and role.
@@ -220,8 +226,7 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 Apply “Who decides” first. Check the plan, documentation, standards, code, tests and prior answers.
 Use Research, Prototype, Grilling, or Enablement where they can clear the fog.
 
-Open a Question at stage `research` for a remaining call (L18, H23). A captain at level 0 sends
-the call to its officer by Ask in `/ticket-captain`.
+Route remaining calls by “Ticket Types”. At level 0 use Ask.
 
 Fog can surface through several hands:
 
@@ -229,7 +234,7 @@ Fog can surface through several hands:
 |---|---|
 | Project's map holder | create and wire it while charting, or as delivery clears Project fog |
 | A native helper | return it to the captain that started it |
-| Ticket Captain | create a local Sub-ticket, or pass a Project-level need up to the coordinator, which opens it as a `research` Question (H16); at level 0, send it to its officer by Ask instead |
+| Ticket Captain | at level 0 use Ask, otherwise create a local Sub-ticket or pass Project needs up to the coordinator by “Ticket Types” |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -280,15 +285,13 @@ Charting starts from a Linear Project and a loose destination.
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
-4. **Create the tickets you can specify now**, both Tasks and Wayfinding Tickets, then wire blocking
+4. **Create the tickets you can specify now** (at level 0 use Ask), then wire blocking
    edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
    Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
    them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
    Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
-   walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
-   it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
-   map to the Question key its officer sends back, staffed or already answered.
-5. **Dispatch the Research captains.** Apply “One dispatcher” to each new `Todo` Research Ticket
+   walking skeleton first, the landing last.
+5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
@@ -299,7 +302,8 @@ Charting starts from a Linear Project and a loose destination.
 2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
    With no ticket named, take the first pickable `Todo` frontier ticket in scope. Skip held tickets and
    continue down the queue, even if a hold appears after selection. Stop if none qualify.
-   Route envoy jobs by “HITL queue”. Stop for a named job, otherwise continue in scope.
+   At level 0, pass dispatch needs to your officer by Ask. Otherwise route envoy jobs by
+   “HITL queue”. After either handoff, stop for a named job or continue in scope.
    For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
@@ -307,7 +311,8 @@ Charting starts from a Linear Project and a loose destination.
    comment**, mark the ticket `Done`, and
    append a context pointer to the map's Resolutions so far. For local fog, link the resolution from
    the parent delivery ticket instead; the record is the whole report.
-5. Add newly surfaced tickets (create then wire, a Project's Task into its Milestone); graduate any fog the answer has made specifiable,
+5. Add newly surfaced tickets. At level 0 use Ask. Otherwise create then wire them,
+   putting each Project Task in its Milestone. Graduate any fog the answer has made specifiable,
    clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the
    answer reveals that a ticket sits beyond the destination, rule it out of scope. If the resolution
    invalidates other parts of the map, update or cancel those tickets.

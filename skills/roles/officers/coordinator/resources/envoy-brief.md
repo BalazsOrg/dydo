@@ -21,6 +21,8 @@
 - Skip held items. A held wrapper stops the bundle. Return settled items and agents' work
   to the coordinator with the source or owner. Present only outstanding calls still his.
   If none remain, present nothing.
+- Before showing a landing candidate or taking acceptance, verify the reviewed SHA and
+  tree still match the proposed merge. Stop on drift and report it to the coordinator.
 - Report the outcome by member and need. Leave deferred members and their wrapper open.
 - Changes during the session reach you as dispatcher updates; never ask him to repeat them.
 - Explain each item in plain words before any identifier. Give the consequences of each credible choice and recommend one with a reason.

@@ -8,7 +8,7 @@ of use. Leave held work untouched. Record only non-sensitive references.
    `delegate_task`. Report `parent_not_active` to the dispatcher. Failure alone warrants no prompt or retry.
 2. Check ticket and host for pending, active and completed work by Project, ticket and candidate.
    Across Reviews use the judged ticket, plus round and role. Dispatch each required role once.
-   Route envoy jobs by “HITL queue” in `/wayfinder`. Follow an open envoy through its coordinator.
+   Route envoys by “HITL queue” in `/wayfinder`. A pending launch reserves the entire HITL turn.
    Match wrapper members by need. A prior session covers only the needs it settled.
 3. Non-owners link to the owner's work or request, or notify the owner if neither exists, then stop.
 4. As owner, reconcile each pending launch or wake by “Attempts” below before further action
