@@ -79,15 +79,16 @@ public sealed class GuardHookPluginTests : GuardHookPluginCaseBase
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-2551, an edit to a Directory.Build.props that the SDK imports from above the hook folder, up to the project root, is built and loaded on a later call")]
-    public async Task AnEditedDirectoryBuildPropsAboveTheLibrary_IsBuiltAndLoaded()
+    [Trait("Job", "contract: DYD-2551, a Directory.Build.props that the SDK imports from above the hook folder, created where no build read one or edited after, is built and loaded on a later call")]
+    public async Task ADirectoryBuildPropsAboveTheLibrary_CreatedOrEdited_IsBuiltAndLoaded()
     {
         await InitProjectAsync("none");
-        WriteFile("Directory.Build.props", DefiningAtTheRoot("FROM_THE_ROOT_A"));
         WriteLibrary(Rooted);
         DeclarePlugin("rooted", "Fixture.Rooted");
         using var daemon = StartDaemon();
 
+        Assert.Equal("NOTICE: the root says nothing", Context(await AskAsync(daemon, "echo hi"), Pre));
+        WriteFile("Directory.Build.props", DefiningAtTheRoot("FROM_THE_ROOT_A"));
         Assert.Equal("NOTICE: the root says A", Context(await AskAsync(daemon, "echo hi"), Pre));
         EditFile("Directory.Build.props", DefiningAtTheRoot("FROM_THE_ROOT_B"));
 

@@ -3,9 +3,9 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using System.Text.Json.Nodes;
 
 /// <summary>
-/// What a C# library's build takes in and where it lands (DR 075 §8, DYD-2519 items 2 and 3): a project it references
-/// outside the hook folder is one of its inputs, a dydo root written <c>./dydo</c> holds its builds, and a build that
-/// finishes after its call has gone stays recorded for the next daemon.
+/// What a C# library's build takes in and where it lands (DR 075 §8, DYD-2519 items 2 and 3): every file MSBuild read
+/// for it is one of its inputs, wherever it lies and in whatever language, a dydo root written <c>./dydo</c> holds its
+/// builds, and a build that finishes after its call has gone stays recorded for the next daemon.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookPluginBuildTests : GuardHookPluginCaseBase
@@ -21,20 +21,59 @@ public sealed class GuardHookPluginBuildTests : GuardHookPluginCaseBase
         """;
 
     [Fact]
-    [Trait("Job", "contract: DYD-2519 item 2 and DYD-2551, an edit to a project the library references from outside the hook folder is built and loaded on a later call")]
-    public async Task AnEditedProjectReferencedFromOutsideTheHookFolder_IsBuiltAndLoaded()
+    [Trait("Job", "contract: DYD-2519 item 2 and DYD-2591 B5, the library's inputs are the files MSBuild read for its build: an edit to a project referenced through a property from a props file in the hook folder, to the props a transitive VB dependency outside the guarded root inherits, or to that dependency's VB source, and a new source beside the referenced project's, is built and loaded on a later call")]
+    public async Task AnEditToAnyFileItsBuildRead_OrANewSourceBesideOne_IsBuiltAndLoaded()
     {
         await InitProjectAsync("none");
-        WriteFile("shared/SharedCode.csproj", ProjectFile());
+        var outside = Path.Combine(HostScratch, "outside");
+        WriteFile(Path.Combine(outside, "Directory.Build.props"), Versioned(1));
+        WriteFile(Path.Combine(outside, "basic", "Basic.vbproj"),
+            $"""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>{TargetFramework}</TargetFramework><RootNamespace>Basic</RootNamespace></PropertyGroup></Project>""");
+        WriteFile(Path.Combine(outside, "basic", "Speaker.vb"), Speaker("vb"));
+        WriteFile("shared/SharedCode.csproj", ProjectFile($"""  <ItemGroup><ProjectReference Include="{outside}/basic/Basic.vbproj" /></ItemGroup>"""));
         WriteFile("shared/Says.cs", Says("A"));
-        WriteLibrary(Shared, project: """  <ItemGroup><ProjectReference Include="../../shared/SharedCode.csproj" /></ItemGroup>""");
+        WriteFile("hooks/common/Directory.Build.props",
+            """<Project><ItemGroup><ProjectReference Include="$(MSBuildThisFileDirectory)../../shared/SharedCode.csproj" /></ItemGroup></Project>""");
+        WriteLibrary(Shared);
         DeclarePlugin("shared", "Fixture.Shared");
         using var daemon = StartDaemon();
 
-        Assert.Equal("NOTICE: the shared project says A", Context(await AskAsync(daemon, "echo hi"), Pre));
+        Assert.Equal("NOTICE: the shared project says A, vb 1", Context(await AskAsync(daemon, "echo hi"), Pre));
         EditFile("shared/Says.cs", Says("B"));
+        Assert.Equal("NOTICE: the shared project says B, vb 1", Context(await AskAsync(daemon, "echo hi"), Pre));
+        EditFile(Path.Combine(outside, "Directory.Build.props"), Versioned(2));
+        Assert.Equal("NOTICE: the shared project says B, vb 2", Context(await AskAsync(daemon, "echo hi"), Pre));
+        EditFile(Path.Combine(outside, "basic", "Speaker.vb"), Speaker("basic"));
+        Assert.Equal("NOTICE: the shared project says B, basic 2", Context(await AskAsync(daemon, "echo hi"), Pre));
+        WriteFile("shared/Extra.cs", "namespace SharedCode;\n\ninternal sealed class ExtraOne\n{\n}\n");
 
-        Assert.Equal("NOTICE: the shared project says B", Context(await AskAsync(daemon, "echo hi"), Pre));
+        Assert.Equal("NOTICE: the shared project says B, basic 2, ExtraOne", Context(await AskAsync(daemon, "echo hi"), Pre));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-2591 B5, a file edited while a build runs, after the build read it, is built again before the library answers, whether the build was the first to read it or it had been read before")]
+    public async Task AFileEditedWhileItsLibraryBuilds_IsBuiltAgainBeforeTheLibraryAnswers()
+    {
+        Skip.IfNot(OperatingSystem.IsLinux(), "the build is held by a POSIX sh step");
+        await InitProjectAsync("none");
+        WriteFile("shared/SharedCode.csproj", ProjectFile());
+        WriteFile("shared/Says.cs", Plain("A"));
+        // Once the library is compiled, a build started while the project holds a file named hold waits for one named go.
+        WriteLibrary(Shared, project: """
+              <ItemGroup><ProjectReference Include="../../shared/SharedCode.csproj" /></ItemGroup>
+              <Target Name="Hold" AfterTargets="CoreCompile" Condition="Exists('../../hold')">
+                <Exec Command="rm ../../hold &amp;&amp; touch ../../held &amp;&amp; while [ ! -f ../../go ]; do sleep 0.05; done &amp;&amp; rm ../../go ../../held" />
+              </Target>
+            """);
+        DeclarePlugin("shared", "Fixture.Shared");
+        using var daemon = StartDaemon();
+
+        // The first build is the first to read shared/Says.cs.
+        Assert.Equal("NOTICE: the shared project says B", await AskWhileHeldAsync(daemon, () => EditFile("shared/Says.cs", Plain("B"))));
+        EditFile("shared/Says.cs", Plain("C"));
+
+        // This build read it before.
+        Assert.Equal("NOTICE: the shared project says D", await AskWhileHeldAsync(daemon, () => EditFile("shared/Says.cs", Plain("D"))));
     }
 
     [Fact]
@@ -79,6 +118,39 @@ public sealed class GuardHookPluginBuildTests : GuardHookPluginCaseBase
         Assert.False(File.Exists(built), "the next daemon built the library again");
     }
 
-    private static string Says(string what) =>
+    // A call made while the first build it starts is held once its library is compiled; edit runs while it is held.
+    private async Task<string?> AskWhileHeldAsync(GuardDaemonProcess daemon, Action edit)
+    {
+        WriteFile("hold", "");
+        var asking = AskAsync(daemon, "echo hi");
+        Assert.True(SpinWait.SpinUntil(() => File.Exists(Path.Combine(TestDir, "held")), TimeSpan.FromSeconds(60)), "the build never reached its hold");
+        edit();
+        WriteFile("go", "");
+        return Context(await asking, Pre);
+    }
+
+    private static string Plain(string what) =>
         $"namespace SharedCode;\n\npublic static class Says\n{{\n    public static string What() => \"{what}\";\n}}\n";
+
+    // A class that says what, what the VB project it references says, and the name of each Extra class beside it.
+    private static string Says(string what) => $$"""
+        namespace SharedCode;
+
+        public static class Says
+        {
+            public static string What() => string.Join(", ", new[] { "{{what}}", Basic.Speaker.What() }
+                .Concat(typeof(Says).Assembly.GetTypes().Select(type => type.Name).Where(name => name.StartsWith("Extra")).Order()));
+        }
+        """;
+
+    // A VB module that says what, with its assembly's major version.
+    private static string Speaker(string what) => $"""
+        Public Module Speaker
+            Public Function What() As String
+                Return "{what} " & System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.Major.ToString()
+            End Function
+        End Module
+        """;
+
+    private static string Versioned(int major) => $"<Project><PropertyGroup><Version>{major}.0.0</Version></PropertyGroup></Project>";
 }

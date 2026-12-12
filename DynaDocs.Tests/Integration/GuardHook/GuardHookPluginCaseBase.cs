@@ -87,7 +87,10 @@ public abstract class GuardHookPluginCaseBase : GuardHookDispatchCaseBase
     }
 
     /// <summary>Sets <c>DYDO_PLUGIN_PROBE</c> in the environment the guard calls carry, until disposed.</summary>
-    protected static IDisposable WithProbe(string value) => new Probe(value);
+    protected static IDisposable WithProbe(string value) => WithVariable("DYDO_PLUGIN_PROBE", value);
+
+    /// <summary>Sets <paramref name="name"/> in the environment the guard calls carry, and this process's, until disposed.</summary>
+    protected static IDisposable WithVariable(string name, string value) => new Variable(name, value);
 
     /// <summary>Declares <c>hooks/&lt;folder&gt;/&lt;name&gt;</c>, run by the class <paramref name="entry"/> of the folder's library.</summary>
     protected void DeclarePlugin(string name, string entry, string events = Pre, double timeout = BuildBudget, string folder = "common")
@@ -123,13 +126,18 @@ public abstract class GuardHookPluginCaseBase : GuardHookDispatchCaseBase
     protected Task<CommandResult> AskWithoutTheDaemonAsync(string command) =>
         GuardInProcessAsync(Hook("Bash", new { command }), "--host", Claude);
 
-    private sealed class Probe : IDisposable
+    private sealed class Variable : IDisposable
     {
-        private const string Name = "DYDO_PLUGIN_PROBE";
-        private readonly string? _before = Environment.GetEnvironmentVariable(Name);
+        private readonly string _name;
+        private readonly string? _before;
 
-        public Probe(string value) => Environment.SetEnvironmentVariable(Name, value);
+        public Variable(string name, string value)
+        {
+            _name = name;
+            _before = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
 
-        public void Dispose() => Environment.SetEnvironmentVariable(Name, _before);
+        public void Dispose() => Environment.SetEnvironmentVariable(_name, _before);
     }
 }

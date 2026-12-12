@@ -1,8 +1,9 @@
 namespace DynaDocs.Services.Hooks.Plugins;
 
 /// <summary>
-/// A build of a library's sources as <see cref="Fingerprint"/> found them, on the library's build worker.
-/// <see cref="Done"/> completes when it ends: with the build loaded, and already recorded as the library's good build,
-/// or with why it failed, worded for the agent.
+/// A finished build of a library, on the library's build worker: <see cref="Plugin"/>, the build loaded and already
+/// recorded as the library's good build, or <see cref="Failure"/>, why it failed, worded for the agent. Either way
+/// <see cref="Inputs"/> are the files MSBuild read for it, and <see cref="Fingerprint"/> the fingerprint of the sources it
+/// was built from, <see cref="PluginSources.Unsettled"/> when they changed while it ran.
 /// </summary>
-internal sealed record PluginBuild(string Fingerprint, Task<(LoadedPlugin? Plugin, string? Failure)> Done);
+internal sealed record PluginBuild(LoadedPlugin? Plugin, string? Failure, string Fingerprint, IReadOnlyList<string> Inputs);

@@ -6,16 +6,17 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 /// <summary>
-/// The C# class library of one hook folder, in this process (DR 075 §8). The guard daemon builds it when its build's
-/// inputs differ from its last build's (<see cref="PluginSources"/>), one build at a time, on a worker of its own. The
-/// worker loads a good build, which proves it loads, and records it as the library's good build at once, so a daemon
-/// that exits before a call takes the build leaves it to the next. A call takes a finished build once its inputs match,
-/// unloading the one before. A call waits for builds at most one hook's budget in all, however many of its hooks wait;
-/// until a build is done, or once it has failed, the library's hooks are skipped. A failed build, or one that did not
-/// load, is built again on a later call, at once and then after a backoff that doubles from 15 s to 5 minutes, so a
-/// cause outside its inputs, such as a restore outage, clears without an edit. Any other guard loads the recorded good
-/// build, whatever the sources are now, and never builds. A build's state lives outside the source tree, in the
-/// project's <c>&lt;dydo root&gt;/_system/.local/hook-builds/&lt;folder&gt;/</c>.
+/// The C# class library of one hook folder, in this process (DR 075 §8). The guard daemon builds it when its sources
+/// differ from its last build's (<see cref="PluginSources"/>, over the files MSBuild read for that build), one build at a
+/// time, on a worker of its own. The worker checks that the sources are still those the build read, so one they changed
+/// under is built again, loads a good build, which proves it loads, and records it as the library's good build at once, with the files
+/// it read, so a daemon that exits before a call takes the build leaves it to the next. A call takes a finished build,
+/// unloading the one before, and uses it while the sources match it. A call waits for builds at most one hook's budget
+/// in all, however many of its hooks wait; until a build is done, or once it has failed, the library's hooks are
+/// skipped. A failed build, or one that did not load, is built again on a later call, at once and then after a backoff
+/// that doubles from 15 s to 5 minutes, so a cause outside its inputs, such as a restore outage, clears without an edit.
+/// Any other guard loads the recorded good build, whatever the sources are now, and never builds. A build's state lives
+/// outside the source tree, in the project's <c>&lt;dydo root&gt;/_system/.local/hook-builds/&lt;folder&gt;/</c>.
 /// </summary>
 [RequiresUnreferencedCode(PluginHook.LoadsCode)]
 [RequiresDynamicCode(PluginHook.LoadsCode)]
@@ -30,8 +31,9 @@ internal sealed class PluginLibrary
     private readonly string _folder;
     private readonly string _projectRoot;
     private readonly string _state;
+    private IReadOnlyList<string>? _inputs;
     private LoadedPlugin? _loaded;
-    private PluginBuild? _building;
+    private Task<PluginBuild>? _building;
     private Failure? _failed;
 
     private PluginLibrary(string folder)
@@ -53,23 +55,24 @@ internal sealed class PluginLibrary
     public (LoadedPlugin? Plugin, string Waiting) Ready(HookPayload call, TimeSpan budget)
     {
         lock (_gate)
-            return PluginBuilds.Enabled ? Current(PluginSources.Read(_folder, _projectRoot), Calls.GetOrCreateValue(call), budget) : LastGood();
+            return PluginBuilds.Enabled ? Current(Calls.GetOrCreateValue(call), budget) : LastGood();
     }
 
-    private (LoadedPlugin? Plugin, string Waiting) Current(PluginSources sources, StrongBox<TimeSpan> call, TimeSpan budget)
+    // The sources are read again after each step, for a build that finishes records what it read.
+    private (LoadedPlugin? Plugin, string Waiting) Current(StrongBox<TimeSpan> call, TimeSpan budget)
     {
-        while (_loaded?.Fingerprint != sources.Fingerprint)
+        while (true)
         {
+            _inputs ??= GoodBuild.Read(_state)?.Inputs ?? [];
+            var sources = PluginSources.Read(_folder, _projectRoot, _inputs);
+            if (_loaded?.Fingerprint == sources.Fingerprint)
+                return (_loaded, "");
             if (_building is { } building)
             {
                 if (!Finished(building, call, budget))
-                    return (null, $"is waiting for its C# library {sources.Library} to build, so the guard skipped it; it runs from the first call after the build");
+                    return (null, Waiting(sources));
                 _building = null;
-                var (plugin, failure) = building.Done.Result;
-                if (plugin != null)
-                    Take(plugin);
-                else
-                    Fail(building.Fingerprint, failure!, call);
+                Take(building.Result, call);
             }
             else if (_failed is { } failed && failed.Fingerprint == sources.Fingerprint)
             {
@@ -86,20 +89,21 @@ internal sealed class PluginLibrary
                 _building = Start(sources);
             }
         }
-
-        return (_loaded, "");
     }
 
+    private static string Waiting(PluginSources sources) =>
+        $"is waiting for its C# library {sources.Library} to build, so the guard skipped it; it runs from the first call after the build";
+
     // Waits for the build within what is left of the call's wait for builds.
-    private static bool Finished(PluginBuild building, StrongBox<TimeSpan> call, TimeSpan budget)
+    private static bool Finished(Task<PluginBuild> building, StrongBox<TimeSpan> call, TimeSpan budget)
     {
         var left = budget - call.Value;
         if (left <= TimeSpan.Zero)
-            return building.Done.IsCompleted;
+            return building.IsCompleted;
         var waiting = Stopwatch.StartNew();
         try
         {
-            return building.Done.Wait(left);
+            return building.Wait(left);
         }
         finally
         {
@@ -107,25 +111,42 @@ internal sealed class PluginLibrary
         }
     }
 
-    private PluginBuild Start(PluginSources sources) => new(sources.Fingerprint, Task.Run(() => BuildAndRecord(sources)));
+    private Task<PluginBuild> Start(PluginSources sources) => Task.Run(() => BuildAndRecord(sources));
 
-    // The build worker: a good build is loaded here, which proves it loads, and recorded at once. One that does not load is
-    // removed, and the recorded good build stays.
-    private (LoadedPlugin? Plugin, string? Failure) BuildAndRecord(PluginSources sources)
+    // The build worker: a good build is loaded here, which proves it loads, and recorded at once with what it read. One
+    // that does not load is removed, and the recorded good build stays.
+    private PluginBuild BuildAndRecord(PluginSources before)
     {
-        var result = PluginBuilds.Build(sources, _state);
-        if (result.Built is not { } built)
-            return (null, $"its C# library {sources.Library} failed to build: {result.Error}");
+        var result = PluginBuilds.Build(before, _state);
+        IReadOnlyList<string> inputs = result.Read is { } read ? [.. read.Keys.Order(StringComparer.Ordinal)] : before.Inputs;
+        var fingerprint = Settled(before, inputs, result.Read ?? new Dictionary<string, string>());
+        if (result.Assembly is not { } assembly)
+            return new(null, $"its C# library {before.Library} failed to build: {result.Error}", fingerprint, inputs);
+        var built = new GoodBuild(fingerprint, result.Build, assembly, inputs);
         try
         {
-            var plugin = LoadedPlugin.Load(built, PluginBuilds.OutputOf(_state, built.Build), sources.Library);
+            var plugin = LoadedPlugin.Load(built, PluginBuilds.OutputOf(_state, built.Build), before.Library);
             Record(built);
-            return (plugin, null);
+            return new(plugin, null, fingerprint, inputs);
         }
         catch (HookFailedException ex)
         {
             PluginBuilds.Remove(_state, built.Build);
-            return (null, ex.Message);
+            return new(null, ex.Message, fingerprint, inputs);
+        }
+    }
+
+    // The fingerprint of the sources the build read, when they are still those it read.
+    private string Settled(PluginSources before, IReadOnlyList<string> inputs, IReadOnlyDictionary<string, string> read)
+    {
+        try
+        {
+            var after = PluginSources.Read(_folder, _projectRoot, inputs);
+            return after.BuiltFrom(before, read) ? after.Fingerprint : PluginSources.Unsettled;
+        }
+        catch (HookFailedException)
+        {
+            return PluginSources.Unsettled;
         }
     }
 
@@ -134,7 +155,7 @@ internal sealed class PluginLibrary
     {
         try
         {
-            Take(LoadedPlugin.Load(good, PluginBuilds.OutputOf(_state, good.Build), library));
+            Use(LoadedPlugin.Load(good, PluginBuilds.OutputOf(_state, good.Build), library));
         }
         catch (HookFailedException ex)
         {
@@ -142,7 +163,17 @@ internal sealed class PluginLibrary
         }
     }
 
-    private void Take(LoadedPlugin plugin)
+    // A finished build, from now on compared with the sources over the files it read.
+    private void Take(PluginBuild build, StrongBox<TimeSpan> call)
+    {
+        _inputs = build.Inputs;
+        if (build.Plugin is { } plugin)
+            Use(plugin);
+        else
+            Fail(build.Fingerprint, build.Failure!, call);
+    }
+
+    private void Use(LoadedPlugin plugin)
     {
         Replace(plugin);
         _failed = null;

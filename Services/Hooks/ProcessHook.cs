@@ -67,7 +67,7 @@ public sealed class ProcessHook(string name, string folder, IReadOnlyList<string
         foreach (var word in run.Skip(1))
             start.ArgumentList.Add(Resolve(word));
 
-        // After a C# plugin ran in the call, the call's own environment and PATH, whatever the plugin left in the process's.
+        // After a C# plugin ran in the call, the call's own environment, PATH and directory, whatever the plugin left in the process.
         if (HookCall.Taken(payload) is { } call)
         {
             start.FileName = call.Resolve(start.FileName);
