@@ -25,7 +25,8 @@ You never author: captains do.
 ## 2. Keep the lanes full
 
 1. Open `feature/<project-slug>` from main before the first ticket branch.
-1. On each tick, after a restart and before any dispatch or resume, check each candidate's Linear ticket for holds. Skip held work, even `pickable` side work, until the authorised owner records each hold's release there. Keep filling lanes with other eligible work.
+1. On each tick and restart, before filling lanes, check the Project's tickets and any side work for unfinished recovery, even in Todo without a survey finding. Follow “Recover a ticket” for these and skip normal pickup.
+1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Skip held work, even `pickable` side work. Keep filling lanes with other eligible work.
 1. Fill each lane with a captain, toward a soft target of four, oldest first at each step: ready tickets the plan names (unblocked and contracted), then the open Shoulds batch, or a new one when shoulds wait outside a batch, then the survey's `pickable` side tickets, then continuous tickets, those blocking a ticket in your Project first.
 1. Pull a filler only when its labels already meet the pull rule: Mode AFK; Type Bug or Feature at Severity should or lower, or an unrated CI finding; unblocked; oldest first; its captain checks small, two-way and no design call.
 1. A continuous ticket you pull follows your chain from then on.
@@ -52,10 +53,37 @@ Resources:
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
-1. Re-read the Linear ticket immediately before each liveness comment, record update, status change, resume or dispatch, even between a stopped comment and the reset to Todo. Apply “Holds” in `/wayfinder` each time. If held, skip the rest of its recovery and continue with other tickets. Once all holds are released, reassess the finding against the current record.
-1. A liveness finding on a ticket that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
-1. A liveness finding on a ticket whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, a blocker Bug, …).
-1. A liveness finding on a stopped ticket: comment `liveness <UTC time>: stopped` and set the ticket back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same ticket stops again; the old thread link stays as history.
+1. For each finding, including one from the chief of staff, follow “Recover a ticket”.
+
+### Recover a ticket
+
+Apply “Holds” in `/wayfinder` on every resume and immediately before each handoff, comment,
+record update, status change, resume or replacement. Re-read even between a stopped comment
+and the reset to Todo. Skip held work and continue elsewhere. After all applicable holds
+are released, reassess from the current record.
+
+1. Before normal pickup and after interruptions, check the ticket's `liveness` comments and
+   subsequent changes, including in Todo without a new finding. A comment may still await
+   its update, and a reset may still await its restart. Reserve unfinished recovery for
+   the officer immediately above the work. Only that officer comments, updates or restarts it.
+2. Identify the officer from the dispatch and ticket links. For a nested Review this can be
+   the captain that sent the reviewer. If another officer owns recovery, route the finding
+   and this section to that officer once and stop. If ownership is unclear, leave recovery pending.
+3. As owner, match the ticket, existing thread link and last posted SHA if available against
+   host history. Reconcile pending, active and completed work by “One dispatcher” in `/wayfinder`.
+   Follow active work and reconcile finished results without restarting either. If uncertain,
+   keep recovery pending and stop. Continue only at the first missing step. A reset without
+   a restart still needs the original recovery action, even after a hold or officer restart.
+4. For a new finding, comment `liveness <UTC time>: <outcome>` once on the ticket.
+   - `alive` snoozes the finding one window.
+   - `record behind` requires the missing record update (Done, a blocker Bug, …).
+   - `stopped` requires a reset to Todo, then a resume or a fresh captain.
+5. When the coordinator owns recovery, it resumes the same thread on the first stop and
+   dispatches a fresh captain when the same work has actually run again and stopped again.
+   A hold, duplicate finding or interrupted restart does not count as another stop.
+6. For either action, follow “One dispatcher” again, including its pending launch record and
+   recipient instructions. Link the attempt to the stop on the ticket. Give the last posted
+   SHA when available. Keep the old thread link as history. A replacement attaches its own.
 
 ## 4. Route out every judgement
 

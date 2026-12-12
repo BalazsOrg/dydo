@@ -74,8 +74,10 @@ Each ticket has a name, Linear key, and URL. Its body carries one outcome sized 
 Use Linear's native dependencies. A ticket is **unblocked** when all its blockers are closed.
 Open, unblocked, unassigned tickets form the **frontier**.
 
-**Holds.** Re-read the Linear ticket at selection, immediately before claim or dispatch and on every resume.
-Skip held work until the authorised owner of each hold records its release there after its condition is met.
+**Holds.** At selection, immediately before claim or dispatch and on every resume, re-read the
+Linear ticket and, for reviews, the ticket judged. Skip work covered by any unreleased hold
+as defined in “One dispatcher”. Before pickup, check for unfinished recovery even in Todo.
+Leave it to the officer by “Recover a ticket” in `/coordinator`.
 
 Claim an eligible ticket by assignment before starting work.
 
@@ -168,36 +170,37 @@ When a need arrives and again before asking or forwarding it, check each item, e
 
 ## One dispatcher
 
-For dispatches and restricted actions, apply “Holds” to each ticket. Recheck scope, ownership and work
-before asking, acting or resuming, including late replies and restarts. Record only non-sensitive references.
+Apply “Holds” and recheck scope, owner and work before asking, acting or resuming, even after
+delays or restarts. Record only non-sensitive references.
 
-Copy this into every `/ticket-captain` brief, including leaves.
+Copy this rule into every `/ticket-captain` brief and same-thread resume, including leaves,
+old briefs and replacements. Name both ticket keys for reviews.
 
-> Before pickup, assignment or status change and on every resume, re-read your Linear ticket.
-> Each hold lasts until its authorised owner records release there after its condition is met.
-> While held, do no work, change nothing and return `handed back <KEY>: held` to your officer.
+> Re-read your Linear ticket on every resume and before pickup, assignment, work, sends,
+> status changes or other updates.
+> Reviewers check both the Review and the ticket judged each time. Apply only holds covering
+> your work. An activation-only hold allows source review. Each applicable hold lasts until
+> its authorised owner records release there after its condition is met. While held, do no
+> work, change nothing and return `handed back <KEY>: held` to your officer.
 
-1. Confirm one owner. An authorised parent keeps the dispatch unless it explicitly hands it off.
-   A native child cannot use `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher.
-   Failure alone warrants neither a permission request nor a retry.
-2. Check the ticket and host for pending, active and completed work on this Project, ticket and candidate.
-   Match reviews by Project, ticket judged, candidate, round and reviewer role across Review tickets.
-   Each distinct required role gets its own dispatch.
-3. If another agent owns the action, link to its work or request. If neither exists, notify the owner. Stop there.
-4. As owner, follow active work and reconcile completed results below. Look up a pending launch by its
-   reference even if the reply never arrived. Record and reuse an accepted job. If the host lacks
-   that lookup or the outcome is uncertain, keep the launch pending and stop.
-   Before resubmitting, verify the host never accepted it and nothing is in flight. An empty list proves neither.
-5. Before dispatch or any restricted action, check for refusal and verify current authority at the point of use.
-   Keep refusals stopped. Never change owners to evade one. Reject expired, out-of-scope or relayed consent.
-   If the host cannot use existing approval, keep the hold and report only a verified step the user alone
-   can take without asking for the same decision again.
-6. With valid authority proceed without asking. Only the owner asks for missing permission and waits for it.
-   Reuse a pending request or name the restriction and group known steps for one outcome in one scoped request.
-   Preserve separate consents where required. Use host approval or a direct reply the host accepts there.
-7. For missing work only, record the owner, scope and a unique launch reference as pending on the
-   ticket before submission. Where supported, include that reference in the submission so the host
-   can find the job by it. Record the outcome and any job ID against the reference.
+1. An authorised parent owns dispatch until explicit handoff. Native children cannot use
+   `delegate_task`. Report `parent_not_active` to the dispatcher. Failure alone warrants no prompt or retry.
+2. Check ticket and host for pending, active and completed work by Project, ticket and candidate.
+   Across Reviews use the judged ticket, plus round and role. Dispatch each required role once.
+3. Non-owners link to the owner's work or request, or notify the owner if neither exists, then stop.
+4. As owner, follow active work and reconcile results below. Look up pending launches by reference
+   even after lost replies. Record and reuse accepted jobs. If unsupported or uncertain, stay pending
+   and stop. Resubmit only on proof of non-acceptance and nothing in flight. An empty list proves neither.
+5. Before dispatch, resume or any restricted action, check for refusal and current authority
+   at the point of use. Never retry a refusal or switch owners to evade it. Reject expired,
+   out-of-scope or relayed consent. If the host cannot use approval, keep the hold and report
+   only a verified step the user alone can take. Never ask again for that decision.
+6. Proceed if authorised. Otherwise only the owner requests permission and waits. Reuse pending
+   requests or name the restriction and group known steps for one outcome in one scoped request.
+   Keep required consents separate. Use host approval or a direct reply accepted there.
+7. For missing work only, record owner, scope and unique pending reference on the ticket before
+   submission. Include it in the submission for host lookup where supported. Record the outcome
+   and any job ID against it.
 
 **Returning a completed result**
 
