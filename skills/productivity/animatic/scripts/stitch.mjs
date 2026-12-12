@@ -60,11 +60,18 @@ const stitch = async ({ movie: out, build, moments }) => {
   const chunks = [];
   const timeline = [];
   let frames = 0;
+  let spokenWords = 0;
+  let spokenSamples = 0;
   const images = new Map();
   for (const m of moments) {
     images.set(m.finalPng ?? m.png, m.png);
     const samples = await samplesFor(m, build, key);
     const speech = samples.length / 2 / SR;
+    // The full take measures the voice even when playback trims or holds it.
+    if (m.generated && m.say && samples.length) {
+      spokenSamples += samples.length / 2;
+      spokenWords += wordCount(m.say);
+    }
     let sum = 0;
     for (let k = 0; k + 1 < samples.length; k += 2) sum += samples.readInt16LE(k) ** 2;
     const db = samples.length ? 10 * Math.log10(sum / (samples.length / 2) / 32768 ** 2 + 1e-12) : null;
@@ -95,12 +102,8 @@ const stitch = async ({ movie: out, build, moments }) => {
   }, path.dirname(out));
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
   fs.writeFileSync(outputs.stage(path.join(build, "timeline.json")), JSON.stringify(timeline, null, 2));
-  // The real speaking rate of this run sharpens the next estimate.
-  const spoken = timeline.filter((s) => s.say);
-  const speechSeconds = spoken.reduce((sum, s) => sum + s.seconds - gap, 0);
-  if (speechSeconds > 20 && !moments.some(m => m.audio && !m.generated)) {
-    const words = spoken.reduce((sum, s) => sum + wordCount(s.say), 0);
-    saveRate(key, words / speechSeconds, file => outputs.stage(file));
+  if (spokenSamples > 20 * SR && spokenWords > 0) {
+    saveRate(key, spokenWords * SR / spokenSamples, file => outputs.stage(file));
   }
   return { out, movie, timeline, images, total: t, frames };
 };

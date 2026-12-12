@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import Module from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { assertLocal, initialize, resolve } from "./import-boundary.mjs";
 
@@ -49,38 +50,53 @@ function dependencyDir(root, from, name) {
   throw Error("Missing local dependency: " + name);
 }
 
-function targets(entry) {
-  if (typeof entry === "string") return [entry];
-  if (Array.isArray(entry)) return entry.flatMap(targets);
-  if (!entry || typeof entry !== "object") return [];
-  return ["node", "import", "require", "default"].flatMap(key => targets(entry[key]));
+// Node tests conditions in object order. A later branch cannot rescue a
+// selected file that is missing on disk.
+function selected(entry, conditions) {
+  if (typeof entry === "string" || entry === null) return entry;
+  for (const [condition, value] of Object.entries(entry)) {
+    if (!Array.isArray(entry) && !conditions.has(condition)) continue;
+    const target = selected(value, conditions);
+    if (target !== undefined) return target;
+  }
 }
 
-function checkEntry(dir, pkg) {
-  // Subpath-only exports and declarations have no required JS root entry.
-  const entry = pkg.exports?.["."] ?? pkg.exports;
-  if (entry && Object.keys(entry).some(k => k.startsWith("./")) && !pkg.exports["."]) return;
-  if (!entry && !pkg.main && (pkg.types || pkg.typings || pkg.bin)) return;
-  const candidates = entry ? targets(entry) : [pkg.main || "index"];
-  for (const target of candidates) {
-    const file = path.resolve(dir, target);
-    const suffixes = entry ? [""] : ["", ".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
-    if (suffixes.some(suffix => fs.statSync(file + suffix, { throwIfNoEntry: false })?.isFile()
-        && inside(dir, fs.realpathSync.native(file + suffix)))) return;
+function checkFile(dir, target, suffixes) {
+  const file = path.resolve(dir, target);
+  if (!suffixes.some(suffix => fs.statSync(file + suffix, { throwIfNoEntry: false })?.isFile()
+      && inside(dir, fs.realpathSync.native(file + suffix)))) {
+    throw Error("Missing local package entry: " + file);
   }
-  throw Error("Missing local package entry: " + dir);
+}
+
+function checkEntry(dir, pkg, conditions) {
+  if (!pkg.exports) {
+    if (!pkg.main && (pkg.types || pkg.typings || pkg.bin)) return;
+    checkFile(dir, pkg.main || "index", ["", ".js", ".json", ".node", "/index.js", "/index.json", "/index.node"]);
+    return;
+  }
+  const entries = Object.entries(pkg.exports).filter(([key]) => key.startsWith("./") && !key.includes("*"));
+  const root = pkg.exports["."] ?? pkg.exports;
+  // Wildcards and dynamic language paths are exercised by the renderer probe.
+  const paths = root === pkg.exports && entries.length ? entries.map(([, value]) => value) : [root];
+  for (const entry of paths) {
+    const target = selected(entry, conditions);
+    if (target) checkFile(dir, target, [""]);
+  }
 }
 
 export function checkDependencies(name, home) {
   const root = path.join(home, "node_modules");
   if (!fs.existsSync(path.join(root, name))) return; // Normal missing-package diagnostic.
   const seen = new Set();
+  const conditions = new Set(["node", "node-addons", "default", name === "shiki" ? "import" : "require"]);
+  if (process.features.require_module) conditions.add("module-sync");
   function visit(dir) {
     if (seen.has(dir)) return;
     seen.add(dir);
     const file = path.join(dir, "package.json");
     const pkg = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-    if (dir !== path.join(root, name)) checkEntry(dir, pkg);
+    if (dir !== path.join(root, name)) checkEntry(dir, pkg, conditions);
     const required = new Set(Object.keys(pkg.dependencies ?? {}));
     for (const peer of Object.keys(pkg.peerDependencies ?? {})) {
       if (!pkg.peerDependenciesMeta?.[peer]?.optional) required.add(peer);
@@ -91,12 +107,44 @@ export function checkDependencies(name, home) {
   visit(dependencyDir(root, root, name));
 }
 
-export function optionalShiki(home) {
+// Match the pinned frame generator's theme, extension aliases and load path.
+const aliases = { yml: "yaml", mjs: "js", cjs: "js", mts: "ts", cts: "ts", md: "markdown", sh: "bash", zsh: "bash", py: "python", rb: "ruby", rs: "rust" };
+const theme = "vitesse-dark";
+const checked = new Set();
+
+export async function verifyShiki(home, lang = "js") {
+  const entry = path.join(home, "node_modules", "shiki", "dist", "index.mjs");
+  const key = JSON.stringify([entry, lang]);
+  if (checked.has(key)) return;
+  const shiki = await import(pathToFileURL(entry).href);
+  const highlighter = await shiki.createHighlighter({ themes: [theme], langs: [] });
   try {
-    checkDependencies("shiki", home);
+    if (lang !== "text") await highlighter.loadLanguage(lang);
+    const { tokens } = highlighter.codeToTokens("x", { lang, theme });
+    if (tokens?.[0]?.[0]?.content !== "x") throw Error("Shiki returned no highlighted text");
+    checked.add(key);
+  } finally {
+    await highlighter?.dispose?.();
+  }
+}
+
+export async function codeHome(home, spec, optional, warnings) {
+  if (spec.type !== "code") return home;
+  const ext = path.extname(spec.path ?? "").slice(1).toLowerCase();
+  const lang = spec.lang ?? aliases[ext] ?? (ext || "text");
+  try {
+    if (optional) {
+      if (!fs.existsSync(path.join(home, "node_modules", "shiki"))) return undefined;
+      checkDependencies("shiki", home);
+      await verifyShiki(home);
+    }
+    await verifyShiki(home, lang);
     return home;
-  } catch {
-    // The standalone renderer already supports escaped plain code.
+  } catch (error) {
+    const message = "Shiki cannot highlight " + lang + " with " + theme + ": " + error.message;
+    if (!optional) throw Error(message);
+    if (warnings) warnings.push(message + ". Rendering escaped plain code.");
+    else console.warn("WARN " + message + ". Standalone render can use escaped plain code.");
     return undefined;
   }
 }

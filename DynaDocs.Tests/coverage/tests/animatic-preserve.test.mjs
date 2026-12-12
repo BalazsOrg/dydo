@@ -296,7 +296,7 @@ test("preserve calibrated rate after a late publication failure", t => {
   const f = scene(t);
   f.put("story.json", JSON.stringify([{ say: "Hello", image: "art.png", seconds: 22 }]));
   const old = f.read("rates.json");
-  stopped(f.run("build", ["--target", "0"], { SYNTH_OK: "1", WPS: "20", BLOCK_MOVE: "build/timeline.json" }), /blocked publication/);
+  stopped(f.run("build", ["--target", "0"], { SYNTH_OK: "1", WPS: String(20 / 22), BLOCK_MOVE: "build/timeline.json" }), /blocked publication/);
   assert.equal(f.read("rates.json"), old);
   preserved(f);
 });

@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
-import { checkDependencies } from "./dependency-scope.mjs";
+import { checkDependencies, verifyShiki } from "./dependency-scope.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -71,6 +71,7 @@ function checkKokoro(entry, modules, voice) {
 export async function packageProblem(name, home, voice) {
   try {
     checkDependencies(name, home);
+    if (name === "shiki") await verifyShiki(home);
   } catch (error) {
     return error.message;
   }

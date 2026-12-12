@@ -52,7 +52,17 @@ function fixture(t) {
   put("node_modules/playwright-core/package.json", '{"name":"playwright-core"}');
   put("node_modules/playwright-core/browsers.json", '{"browsers":[{"name":"chromium","revision":"123"},{"name":"ffmpeg","revision":"456"}]}');
   put("node_modules/shiki/index.js", "exports.createHighlighter = () => {};");
-  put("node_modules/shiki/dist/index.mjs", "export function createHighlighter() {}");
+  put("node_modules/shiki/dist/index.mjs", `
+    export async function createHighlighter({ themes }) {
+      if (!themes.includes("vitesse-dark")) throw Error("missing renderer theme");
+      return {
+        async loadLanguage() {},
+        codeToTokens(source) {
+          return { tokens: source.split("\\n").map(content => [{ content, color: "#abc123" }]) };
+        },
+      };
+    }
+  `);
   put("node_modules/kokoro-js/package.json", '{"main":"dist/kokoro.cjs"}');
   put("node_modules/kokoro-js/voices/af_heart.bin", "heart");
   put("node_modules/kokoro-js/voices/af_bella.bin", "bella");

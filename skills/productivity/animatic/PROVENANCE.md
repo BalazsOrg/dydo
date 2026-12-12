@@ -31,7 +31,8 @@ the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing
 packages and dependencies in a fresh project under the resolved home. It verifies
 their required dependencies before enabling the project and again during use.
-The CLI checks actual imports against the selected installation directory. Node
+The CLI checks selected exports and actual imports against the installation directory.
+It exercises Shiki’s theme, language loading and tokenization before use. Node
 versions without synchronous module hooks use the asynchronous ESM loader and
 a CommonJS resolution check. Before Node 18.19, the CLI starts Node with the loader
 before dispatching the command. Existing installs remain available
@@ -42,7 +43,8 @@ through verification and rollback.
 Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
 A failed custom speech command discards its audio before retrying.
 The speech sample reports its rate. Builds time narration when the rate is unknown
-and longer builds refine estimates.
+and builds with over 20 seconds of generated speech refine estimates from the full
+PCM samples before playback trimming, gaps and holds.
 The instructions also cover GitHub PRs, Linear tickets,
 the PR's intended merger and the `<repo>` path placeholder. The
 upstream `skills/in-progress/setup-animatic/` is adopted beside it, at the same commit, as

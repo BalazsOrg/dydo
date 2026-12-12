@@ -89,7 +89,7 @@ for (const verb of ["build", "stitch"]) {
       const old = ["animatic.mp4", "sheet.png", "build/01.png", "build/timeline.json"];
       for (const name of old) f.put(name, "old " + name);
       f.put("story.json", JSON.stringify([{ image: "art.png", say: "A line", seconds: 22 }]));
-      const env = { SYNTH_OK: "1", WPS: "20", EXPECT_FRAMES: "660" };
+      const env = { SYNTH_OK: "1", WPS: String(20 / 22), EXPECT_FRAMES: "660" };
       const args = ["--target", "0"];
       if (verb === "stitch") succeeds(f.run("speak", args, env), /voiced/);
       const before = f.read("rates.json");
@@ -154,7 +154,7 @@ for (const mode of ["failure", "empty", "success"]) {
 const numbered = ".animatic-packages-1/";
 function nested(t, esm) {
   const f = isolated(t, 'import Module from "node:module"; if (process.env.NO_SYNC) Module.registerHooks = undefined;');
-  f.put("node_modules/shiki/dist/index.mjs", 'import "bridge"; export function createHighlighter() {}');
+  f.put("node_modules/shiki/dist/index.mjs", 'import "bridge";' + f.read("node_modules/shiki/dist/index.mjs"));
   const bridge = "node_modules/shiki/node_modules/bridge/";
   if (esm) {
     f.put(bridge + "package.json", '{"main":"index.mjs"}');

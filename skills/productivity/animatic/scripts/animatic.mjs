@@ -44,7 +44,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
 import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare as prepareTools, launchBrowser } from "./toolchain.mjs";
 import { pool, wordCount, synthAll, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
-import { guardImports, optionalShiki } from "./dependency-scope.mjs";
+import { guardImports, codeHome } from "./dependency-scope.mjs";
 import { checkJobParent, checkNativeSpeech } from "./native-speech.mjs";
 import { outputs, planOutputs, voiceStage } from "./outputs.mjs";
 import { withScratch } from "./media.mjs";
@@ -150,7 +150,7 @@ async function framePage(m, dir, css, warnings) {
   } else if (m.spec) {
     try {
       const home = packageHome("shiki");
-      const highlight = verb === "render" && m.spec.type === "code" ? optionalShiki(home) : home;
+      const highlight = await codeHome(home, m.spec, verb === "render", warnings);
       const { html, warns } = await frameHtml(m.spec, { dir, home: highlight, css });
       m.page = html;
       for (const w of warns) warnings.push(`${m.n}: ${w}`);
@@ -355,6 +355,7 @@ const build = async () => {
 const verbs = {
   check: async () => {
     await prepare();
+    if (flags.stage === "render") await codeHome(packageHome("shiki"), { type: "code", lang: "js" }, true);
     console.log(`Ready${flags.stage ? " for " + flags.stage : ""}. Dependencies are in ${HOME}.`);
   },
   setup: async () => {
