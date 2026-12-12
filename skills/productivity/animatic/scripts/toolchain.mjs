@@ -186,7 +186,12 @@ function installPackages(wanted, missing) {
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
   if (!fs.existsSync(manifest)) fs.writeFileSync(manifest, JSON.stringify({ name: "animatic-deps", private: true }));
-  install("npm", ["install", "--no-fund", "--no-audit", ...wanted], { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" });
+  const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
+  for (const key of Object.keys(env)) {
+    if (/^npm_config_(global|prefix|location|workspaces?)$/i.test(key)) delete env[key];
+  }
+  install("npm", ["install", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
+    "--no-fund", "--no-audit", ...wanted], env);
   return "npm";
 }
 
@@ -232,23 +237,61 @@ async function localModel(root) {
   const missing = modelFiles.filter(name => !isFile(path.join(root, KOKORO_MODEL, name)));
   if (missing.length) throw Error(`missing ${missing.join(", ")}`);
   const model = await loadModel(root);
-  if (!Object.hasOwn(model.voices, voice)) die(`unknown Kokoro voice "${voice}"`);
+  if (!Object.hasOwn(model.voices, voice)) throw Error(`unknown Kokoro voice "${voice}"`);
   return model;
 }
 
+function checkDestination(destination) {
+  for (const dir of [path.dirname(destination), destination, path.join(destination, "onnx")]) {
+    const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) throw Error(`expected a model directory at ${dir}`);
+  }
+  for (const name of modelFiles) {
+    const file = path.join(destination, name);
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (stat && !stat.isFile()) throw Error(`expected a model file at ${file}`);
+  }
+}
+
+async function promoteModel(incoming, destination, previous) {
+  const replacing = fs.existsSync(destination);
+  if (replacing) fs.renameSync(destination, previous);
+  let published = false;
+  try {
+    fs.renameSync(incoming, destination);
+    published = true;
+    return await localModel(models);
+  } catch (error) {
+    if (published) fs.renameSync(destination, incoming);
+    if (replacing) fs.renameSync(previous, destination);
+    throw error;
+  }
+}
+
 async function replaceModel() {
-  fs.mkdirSync(models, { recursive: true });
+  const destination = path.join(models, KOKORO_MODEL);
+  checkDestination(destination);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
   const staging = fs.mkdtempSync(path.join(models, ".kokoro-"));
+  const previous = path.join(staging, "previous");
+  let verified = false;
   try {
     await loadModel(staging, true);
-    await localModel(staging);
-    const destination = path.join(models, KOKORO_MODEL);
-    fs.mkdirSync(path.join(destination, "onnx"), { recursive: true });
-    for (const name of modelFiles) {
-      fs.renameSync(path.join(staging, KOKORO_MODEL, name), path.join(destination, name));
+    const incoming = path.join(staging, KOKORO_MODEL);
+    checkDestination(destination);
+    if (fs.existsSync(destination)) {
+      const managed = new Set(modelFiles.map(name => path.join(destination, name)));
+      fs.cpSync(destination, incoming, {
+        recursive: true, verbatimSymlinks: true, filter: source => !managed.has(source),
+      });
     }
+    await localModel(staging);
+    const result = await promoteModel(incoming, destination, previous);
+    verified = true;
+    return result;
   } finally {
-    fs.rmSync(staging, { recursive: true, force: true });
+    if (verified || !fs.existsSync(previous)) fs.rmSync(staging, { recursive: true, force: true });
+    else console.error(`Previous model retained at ${previous}`);
   }
 }
 
@@ -260,8 +303,7 @@ async function prepareVoice() {
     requireApproval("model", `Kokoro model for ${voice} unavailable: ${error.message}`,
       `Download and replace the q8 weights, tokenizer and configuration in ${path.join(models, KOKORO_MODEL)} (about 90 MB)`);
     try {
-      await replaceModel();
-      kokoro = await localModel(models);
+      kokoro = await replaceModel();
       return "Kokoro";
     } catch (failure) {
       die(`Kokoro model repair failed: ${failure.message}`);
@@ -269,12 +311,12 @@ async function prepareVoice() {
   }
 }
 
-async function prepare({ frames = true, speech = true, highlight = true } = {}) {
+async function prepare({ frames = true, speech = true } = {}) {
   const wanted = [];
   if (frames) {
     if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)))) die(`cannot read --css ${flags.css}`);
     wanted.push("playwright");
-    if (highlight) wanted.push("shiki");
+    if (speech) wanted.push("shiki");
   }
   if (speech) {
     checkSpeech();

@@ -44,6 +44,8 @@ async function samplesFor(m, build, key) {
 // whole number of frames, so the audio, the timeline and the video agree to
 // the sample. x264 is fast here: a held still is all skipped blocks.
 const FPS = 30;
+const frameCount = seconds => Math.max(2, Math.round(seconds * FPS));
+const playbackSeconds = seconds => frameCount(seconds) / FPS;
 const stitch = async ({ dir, build, moments }) => {
   const gap = Number(flags.gap ?? 0.3);
   const out = path.resolve(String(flags.o ?? flags.out ?? path.join(dir, "animatic.mp4")));
@@ -57,7 +59,7 @@ const stitch = async ({ dir, build, moments }) => {
     let sum = 0;
     for (let k = 0; k + 1 < samples.length; k += 2) sum += samples.readInt16LE(k) ** 2;
     const db = samples.length ? 10 * Math.log10(sum / (samples.length / 2) / 32768 ** 2 + 1e-12) : null;
-    const count = Math.max(2, Math.round((m.seconds ?? speech + gap) * FPS));
+    const count = frameCount(m.seconds ?? speech + gap);
     const buf = Buffer.alloc(((count * SR) / FPS) * 2);
     samples.copy(buf, 0, 0, Math.min(samples.length, buf.length));
     chunks.push(buf);
@@ -154,4 +156,4 @@ const verify = async ({ out, timeline, total, frames }) => {
   return { problems, summary };
 };
 
-export { stitch, verify };
+export { playbackSeconds, stitch, verify };

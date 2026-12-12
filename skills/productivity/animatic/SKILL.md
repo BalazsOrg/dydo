@@ -36,11 +36,11 @@ node "<skill>/scripts/animatic.mjs" check <flags>
 - **Check again** after each step or a change during use. Each new install, update or download needs its own approval. Never save an approval in the flags. Continue only on `Ready`.
 - **Other error.** Show the cause, including any Chromium startup failure. Fix the local problem before checking again. Ask first if the fix involves installation.
 
-npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before replacing the local model files.
+npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup pins npm to that local directory even if npm defaults to global installation or another prefix. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Setup checks the replacement in place and restores the previous directory if verification fails.
 
 Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
 
-For a standalone command, run just that stage. `say` and `speak` need speech tools, `render` needs rendering tools, and the full `check` covers `build`.
+For a standalone command, run just that stage. `say` and `speak` need speech tools, `render` needs Playwright and Chromium, and the full `check` covers `build`. Without Shiki, standalone `render` shows escaped plain code. Full builds still require Shiki.
 
 After readiness, test each tool the user named with one line or frame first (`say "<a line>" <flags>` for a voice). Show any error and let the user choose a fallback.
 
@@ -85,7 +85,9 @@ The target run time is the user's, PR.md's for a PR, or 90 seconds when they say
 node "<skill>/scripts/animatic.mjs" build storyboard.json --target 90 <flags>
 ```
 
-`build` checks the plan first: over the target by more than 10%, or with a line the voice would read as punctuation, it prints the plan with `WARN` lines and stops with nothing rendered or voiced. Cut moments or respell, and run it again. Then it renders and voices at once, stitches `animatic.mp4` (constant 30fps H.264, so it plays in any player and survives upload), draws `sheet.png`, verifies the MP4 (streams, frame rate, length, every moment on screen from its start to its end and matching its PNG, the voice audible), and prints one report: the timeline, `fit` lines, and every `WARN`.
+`build` stops before voicing a line that would read punctuation aloud. It also stops before rendering if the plan exceeds the target by more than 10%. With a saved speaking rate it checks the estimate first and can render and voice in parallel. Without one it times the requested narration, including gaps and holds, and reuses that audio for the video. Read the `WARN` lines, cut moments or respell, and run it again.
+
+The build writes `animatic.mp4` (constant 30fps H.264) and `sheet.png`. It verifies the streams, frame rate, length, each moment against its PNG and the audibility of the voice. Read the timeline, `fit` lines and every `WARN` in the report.
 
 Frames and speech are cached, so a rebuild redoes only what changed, in seconds.
 

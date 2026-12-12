@@ -30,7 +30,7 @@ function fixture(t) {
         return {
           async newPage() {
             return {
-              on() {}, async setContent() {}, async close() {},
+              on() {}, async setContent(html) { fs.writeFileSync("page.html", html); }, async goto() {}, async close() {},
               async evaluate() { return { fixes: [], warns: [], cut: [], lit: 0 }; },
               async screenshot({path}) { fs.writeFileSync(path, "frame"); },
             };
@@ -63,6 +63,7 @@ function fixture(t) {
         for (const name of ["config", "tokenizer", "tokenizer_config"]) fs.writeFileSync(path.join(dir, name + ".json"), "{}");
         fs.writeFileSync(file, process.env.BAD_DOWNLOAD ? "corrupt" : "restored");
       }
+      if (process.env.FAIL_VERIFY && env.cacheDir === process.cwd() + path.sep + "models" && fs.readFileSync(file, "utf8") === "restored") throw Error("failed final verification");
       if (fs.readFileSync(file, "utf8") === "corrupt") {
         throw Error("invalid ONNX");
       }
@@ -74,19 +75,39 @@ function fixture(t) {
     import fs from "node:fs";
     import { syncBuiltinESMExports } from "node:module";
     import { EventEmitter } from "node:events";
+    import path from "node:path";
+    const rename = fs.renameSync;
+    fs.renameSync = (src, dest) => {
+      if (process.env.FAIL_PUBLISH && (dest === path.resolve("${weights}") || dest === path.resolve("${model}")) && !fs.existsSync("injected")) {
+        fs.writeFileSync("injected", "yes");
+        throw Error("publish blocked");
+      }
+      rename(src, dest);
+    };
+    child.execFileSync = command => {
+      if (command !== "ffprobe") throw Error(command);
+      return JSON.stringify({format:{duration:30},streams:[{codec_type:"video",avg_frame_rate:"30/1",nb_frames:900,pix_fmt:"yuv420p"},{codec_type:"audio"}]});
+    };
     child.spawn = (command, args) => {
       if (!["ffmpeg", "espeak"].includes(command)) throw Error(command);
       const proc = new EventEmitter();
       proc.stdin = { end() {} };
-      const wav = Buffer.alloc(46);
+      setImmediate(() => proc.emit("close", 0));
+      if (args.includes("-nostats")) {
+        proc.stdout = proc.stderr = new EventEmitter();
+        process.nextTick(() => proc.stdout.emit("data", "All:1 ".repeat(15) + "mean_volume: -20"));
+        return proc;
+      }
+      const bytes = process.env.WPS ? 2 * Math.round(48000 * 20 / Number(process.env.WPS)) : 2;
+      const wav = Buffer.alloc(44 + bytes, 24);
       wav.write("RIFF"); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
       wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24);
-      wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(2, 40);
+      wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(bytes, 40);
       fs.writeFileSync(command === "ffmpeg" ? args.at(-1) : args[args.indexOf("-w") + 1], wav);
-      queueMicrotask(() => proc.emit("close", 0));
       return proc;
     };
-    child.spawnSync = (command, args) => {
+    child.spawnSync = (command, args, options) => {
+      if (command === "ffmpeg" && args.includes("libx264")) fs.writeFileSync(args.at(-1), "video");
       if (command === process.env.MISSING_BIN) return {status:1};
       if (["ffmpeg", "ffprobe", "espeak"].includes(command)) return {status:0};
       if (command === process.execPath && args.includes("chromium")) {
@@ -97,6 +118,9 @@ function fixture(t) {
       if (["sh", "where"].includes(command)) return {status:0};
       fs.appendFileSync("actions", command + " ");
       if (command === "npm" && fs.existsSync("node_modules/shiki.absent")) {
+        const global = !args.includes("--global=false") && (options.env.NPM_CONFIG_GLOBAL === "true" || process.env.TEST_GLOBAL);
+        const prefix = args.find(arg => arg.startsWith("--prefix="))?.slice(9) || options.env.npm_config_prefix || process.env.TEST_PREFIX || ".";
+        fs.writeFileSync("npm-target", path.resolve(options.cwd, prefix, global ? "lib/node_modules" : "node_modules"));
         fs.renameSync("node_modules/shiki.absent", "node_modules/shiki");
         return {status:0};
       }
@@ -114,7 +138,7 @@ function fixture(t) {
     return { status: result.status, output: result.stdout + result.stderr };
   }
   return {
-    run, put, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
+    run, put, file, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
     actions: () => fs.existsSync(file("actions")) ? fs.readFileSync(file("actions"), "utf8") : "",
   };
 }
@@ -158,11 +182,11 @@ test("only approved setup can recover missing weights despite a saved rate", (t)
 });
 
 // Job: trap: DYD-2524, build ran setup when a package disappeared.
-test("missing Shiki stops code rendering and building without npm, even with force", (t) => {
+test("missing Shiki stops a full build without npm, even with force", (t) => {
   const { run, hide, put, actions } = fixture(t);
   put("story.json", '[{"say":"Hello","frame":{"type":"code","path":"example.js"}}]');
   hide("node_modules/shiki");
-  for (const verb of ["build", "render", "check", "setup"]) {
+  for (const verb of ["build", "check", "setup"]) {
     const result = run(verb, ["--force"]);
     assert.equal(actions(), "", result.output);
     stopped(result, /shiki/i);
@@ -282,4 +306,88 @@ test("model approval stages and verifies a replacement before repairing rejected
   assert.equal(read(weights), "restored");
   succeeds(run("check"), /Ready\./);
   assert.equal(actions(), "download download ");
+});
+
+// Job: trap: DYD-2539, inherited npm settings redirect an approved local install.
+test("npm uses the disclosed local destination despite a changed global prefix", t => {
+  const { run, hide, file, read } = fixture(t);
+  hide("node_modules/shiki");
+  const approved = approval(run, /shiki/i);
+  succeeds(run("setup", approved, {
+    NPM_CONFIG_GLOBAL: "true", npm_config_prefix: file("elsewhere"),
+    TEST_GLOBAL: "true", TEST_PREFIX: file("configured-prefix"),
+  }), /check/);
+  assert.equal(read("npm-target"), file("node_modules"));
+});
+
+// Job: trap: DYD-2539, the last blocked file used to leave three new files installed.
+for (const failure of ["directory", "FAIL_PUBLISH", "FAIL_VERIFY"]) {
+  test("model repair preserves the old bundle on " + failure, t => {
+    const { run, put, read, hide, file } = fixture(t);
+    const configs = ["config", "tokenizer", "tokenizer_config"].map(name => model + "/" + name + ".json");
+    put(model + "/notes", "unrelated");
+    for (const name of configs) put(name, "old " + name);
+    put(weights, "corrupt");
+    if (failure === "directory") {
+      hide(weights);
+      fs.mkdirSync(file(weights));
+    }
+    const approved = approval(run, /model/i);
+    const result = run("setup", approved, { [failure]: "1" });
+    stopped(result, /repair failed/);
+    const reason = { directory: /expected a model file/, FAIL_PUBLISH: /publish blocked/, FAIL_VERIFY: /failed final verification/ };
+    assert.match(result.output, reason[failure]);
+    for (const name of configs) assert.equal(read(name), "old " + name);
+    if (failure === "directory") {
+      assert.ok(fs.statSync(file(weights)).isDirectory());
+      fs.renameSync(file(weights), file("obstruction"));
+    } else {
+      assert.equal(read(weights), "corrupt");
+    }
+    succeeds(run("setup", approval(run, /model/i)), /check/);
+    succeeds(run("check"), /Ready/);
+    assert.equal(read(weights), "restored");
+    assert.equal(read(model + "/notes"), "unrelated");
+  });
+}
+
+// Job: trap: DYD-2539, the fallback rate rejected a fitting 100-word plan.
+for (const speed of [3.5, 2.5]) {
+  test("uncalibrated speech respects the target at " + speed + " words per second", t => {
+    const { put, run, read, actions, file } = fixture(t);
+    const flags = ["--engine", "espeak", "--voice", "en", "--target", "30"];
+    put("story.json", JSON.stringify([1, 2, 3, 4, 5].map(i => ({
+      say: "word ".repeat(19) + i, frame: { type: "title", headline: "Moment " + i },
+    }))));
+    const rates = read("rates.json");
+    succeeds(run("check", flags), /Ready/);
+    assert.equal(read("rates.json"), rates);
+    const result = run("build", flags, { WPS: String(speed) });
+    if (speed === 3.5) {
+      succeeds(result, /no warnings/);
+      assert.match(result.output, /voiced 5 lines/);
+      assert.equal((result.output.match(/voiced /g) ?? []).length, 1);
+      assert.ok(JSON.parse(read("rates.json"))["espeak:en"] > 3);
+      assert.equal(read("animatic.mp4"), "video");
+    } else {
+      assert.equal(result.status, 2, result.output);
+      assert.match(result.output, /over the 30s target by about 12s/);
+      assert.ok(!fs.existsSync(file("build/01.png")));
+      assert.ok(!fs.existsSync(file("animatic.mp4")));
+    }
+    assert.equal(actions(), "");
+  });
+}
+
+// Job: trap: DYD-2539, standalone render lost the escaped plain-code fallback.
+test("render escapes plain code when Shiki is absent", t => {
+  const { hide, put, run, read, actions } = fixture(t);
+  hide("node_modules/shiki");
+  put("sample.js", "<tag> & value");
+  put("story.json", '[{"seconds":2,"frame":{"type":"code","path":"sample.js","src":"sample.js"}}]');
+  succeeds(run("render"), /rendered 1 frame/);
+  assert.match(read("page.html"), /&lt;tag&gt; &amp; value/);
+  assert.doesNotMatch(read("page.html"), /<tag>/);
+  assert.equal(read("build/01.png"), "frame");
+  assert.equal(actions(), "");
 });

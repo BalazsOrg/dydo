@@ -20,7 +20,7 @@
 // download dependencies, after the user approves the changes for this run.
 //
 // `build` is the one to run. It checks the plan against --target (default
-// 90s; --target 0 skips it), renders and voices at once, stitches, verifies
+// 90s; --target 0 skips it), renders and voices, stitches, verifies
 // the MP4 and prints one report. The other verbs are its stages.
 //
 // A storyboard is a JSON array, one entry per moment, in playback order.
@@ -43,7 +43,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
 import { HOME, flags, verb, storyboardArg, die, sha, ttsKey, prepare, launchBrowser } from "./toolchain.mjs";
 import { pool, wordCount, synthAll, speak, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
-import { stitch, verify } from "./stitch.mjs";
+import { playbackSeconds, stitch, verify } from "./stitch.mjs";
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1920;
@@ -56,7 +56,7 @@ const FRAME_KEYS = ["lit", "show"];
 
 // An entry with no frame of its own is a Reveal: it holds the frame before,
 // with its own "lit" and "show". An entry with a frame is a Cut.
-const readStoryboard = () => {
+const readEntries = () => {
   if (!storyboardArg) die(`usage: animatic.mjs ${verb} <storyboard.json>`);
   const file = path.resolve(storyboardArg);
   let entries;
@@ -66,7 +66,11 @@ const readStoryboard = () => {
     die(`cannot read ${file}: ${e.message}`);
   }
   if (!Array.isArray(entries) || entries.length === 0) die("the storyboard must be a non-empty JSON array");
-  const dir = path.dirname(file);
+  return entries;
+};
+
+const readStoryboard = (entries = readEntries()) => {
+  const dir = path.dirname(path.resolve(storyboardArg));
   const build = path.join(dir, "build");
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
   const at = (p) => (p === undefined ? undefined : path.resolve(dir, p));
@@ -249,21 +253,19 @@ const sheet = async (browser, moments, out) => {
 
 // ---------------------------------------------------------------- estimate
 
-// The run time a storyboard's lines will take, before anything is rendered
-// or voiced: words at the voice's measured rate, plus the gap per moment.
-const plan = () => {
-  if (!storyboardArg) die(`usage: animatic.mjs ${verb} <storyboard.json> [--target <seconds>]`);
-  let entries;
-  try {
-    entries = JSON.parse(fs.readFileSync(path.resolve(storyboardArg), "utf8"));
-  } catch (e) {
-    die(`cannot read ${storyboardArg}: ${e.message}`);
-  }
+// Use the requested takes when the voice has no measured rate yet.
+const plan = (entries, takes) => {
   const measured = readRates()[ttsKey()];
   const rate = measured ?? DEFAULT_RATE;
   const gap = Number(flags.gap ?? 0.3);
   const target = flags.target === undefined ? 90 : Number(flags.target);
-  const rows = entries.map((e, i) => ({ n: i + 1, cut: !!(e.frame || e.html || e.image), say: e.say ?? e.note, seconds: e.seconds ?? wordCount(e.say ?? e.note) / rate + gap }));
+  const rows = entries.map((e, i) => {
+    const say = e.say ?? e.note;
+    const seconds = takes
+      ? playbackSeconds(e.seconds ?? duration(takes[i].audio) + gap)
+      : e.seconds ?? wordCount(say) / rate + gap;
+    return { n: i + 1, cut: !!(e.frame || e.html || e.image), say, seconds };
+  });
   const total = rows.reduce((s, r) => s + r.seconds, 0);
   const warnings = [];
   for (const r of rows) if (r.seconds > 15.5) warnings.push(`${r.n}: ~${r.seconds.toFixed(1)}s on one frame; split it`);
@@ -274,30 +276,42 @@ const plan = () => {
   // Within 10% of the target is a fair plan; past it, the overrun is real.
   const over = target > 0 && total > target * 1.1;
   if (over) warnings.push(`over the ${target}s target by about ${Math.round(total - target)}s: cut moments`);
-  return { rows, total, rate, measured, target, over, warnings };
+  return { rows, total, rate, measured, target, over, warnings, timed: !!takes };
 };
 
 const printPlan = (p) => {
   for (const r of p.rows) console.log(`${String(r.n).padStart(3)} ${r.cut ? "C" : " "} ~${r.seconds.toFixed(1).padStart(4)}s  ${(r.say ?? "(silent)").slice(0, 80)}`);
-  console.log(`\n${p.rows.length} moments, ${p.rows.filter((r) => r.cut).length} Cuts, about ${Math.round(p.total)}s at ${p.rate.toFixed(2)} words/s (${p.measured ? "measured for this voice" : "estimated for this voice"})${p.target > 0 && !p.over ? `, within the ${p.target}s target` : ""}`);
+  const timing = p.timed ? "from the recorded audio" : `at ${p.rate.toFixed(2)} words/s (${p.measured ? "measured for this voice" : "estimated for this voice"})`;
+  console.log(`\n${p.rows.length} moments, ${p.rows.filter((r) => r.cut).length} Cuts, about ${Math.round(p.total)}s ${timing}${p.target > 0 && !p.over ? `, within the ${p.target}s target` : ""}`);
   for (const w of p.warnings) console.warn(`WARN ${w}`);
 };
 
 // ---------------------------------------------------------------- build
 
+async function planBuild(entries) {
+  let p = plan(entries);
+  if (!flags.force && (p.warnings.some(w => /literally/.test(w)) || (p.measured && p.over))) {
+    printPlan(p);
+    die("fix the plan first (the WARN lines above). Nothing was rendered or voiced", 2);
+  }
+  const sb = readStoryboard(entries);
+  if (!flags.force && !p.measured && p.target > 0) {
+    await speak(sb);
+    p = plan(entries, sb.moments);
+    if (p.over) {
+      printPlan(p);
+      die("shorten the plan before rendering. Narration is cached", 2);
+    }
+  }
+  return { sb, p };
+}
+
 const build = async () => {
   const t0 = Date.now();
   await prepare();
-  const p = plan();
-  // The gate: a plan over its target, or a line the voice will garble, stops
-  // here, before anything is rendered or voiced. --force runs it anyway.
-  if ((p.over || p.warnings.some((w) => /literally/.test(w))) && !flags.force) {
-    printPlan(p);
-    die("fix the plan first (the WARN lines above); nothing was rendered or voiced", 2);
-  }
-  const sb = readStoryboard();
+  const { sb, p } = await planBuild(readEntries());
   flags.sheet ??= path.join(sb.dir, "sheet.png");
-  const [{ warnings, notes }] = await Promise.all([render(sb), speak(sb)]);
+  const [{ warnings, notes }] = await Promise.all([render(sb), p.timed ? undefined : speak(sb)]);
   const st = await stitch(sb);
   const v = await verify(st);
   const mb = fs.statSync(st.out).size / 1e6;
@@ -327,10 +341,10 @@ const verbs = {
     console.log(`${step} step complete. Run check again with the same flags.`);
   },
   build,
-  estimate: async () => printPlan(plan()),
+  estimate: async () => printPlan(plan(readEntries())),
   render: async () => {
     const sb = readStoryboard();
-    await prepare({ speech: false, highlight: sb.moments.some(m => m.spec?.type === "code") });
+    await prepare({ speech: false });
     const { warnings, notes } = await render(sb);
     for (const n of notes) console.log(`fit ${n}`);
     for (const w of warnings) console.warn(`WARN ${w}`);
