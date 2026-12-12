@@ -1,7 +1,46 @@
 ---
 area: reference
 type: reference
-explains: ["Commands/**", "Services/**", "Models/**", "Rules/**", "setup-skills.mjs"]
+explains:
+  - Program.cs
+  - Commands/DydoRootCommand.cs
+  - Commands/Check*.cs
+  - Commands/Fix*.cs
+  - Commands/Index*.cs
+  - Commands/Graph*.cs
+  - Services/Doc*.cs
+  - Services/MarkdownParser*.cs
+  - Services/LinkExtractor*.cs
+  - Services/LinkResolver*.cs
+  - Services/IndexGenerator*.cs
+  - Services/Explains*.cs
+  - Rules/**
+  - Commands/InitCommand*.cs
+  - Commands/ReleasedEntryPoints.cs
+  - Services/FolderScaffolder*.cs
+  - Services/ScaffoldTree*.cs
+  - Services/ClaudeGuardWiring.cs
+  - Commands/GuardCommand*.cs
+  - Services/OffLimitsService*.cs
+  - Services/BashCommandAnalyzer*.cs
+  - Utils/GlobMatcher.cs
+  - Models/HookInput*.cs
+  - Models/ToolInputData.cs
+  - Models/WriteTarget*.cs
+  - Commands/ValidateCommand*.cs
+  - Services/ValidationService*.cs
+  - Services/Config*.cs
+  - Models/DydoConfig.cs
+  - Models/StructureConfig.cs
+  - Models/NudgeConfig.cs
+  - Models/TestingConfig.cs
+  - Commands/MapCommand*.cs
+  - Commands/SurveyCommand*.cs
+  - Services/Map/**
+  - Services/Survey/**
+  - DynaDocs.csproj
+  - npm/package.json
+  - setup-skills.mjs
 ---
 
 # DynaDocs (dydo)

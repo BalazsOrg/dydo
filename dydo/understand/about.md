@@ -1,7 +1,37 @@
 ---
 area: understand
 type: context
-explains: ["Commands/**", "Services/**", "setup-skills.mjs"]
+explains:
+  - Program.cs
+  - Commands/DydoRootCommand.cs
+  - DynaDocs.csproj
+  - Serialization/*JsonContext.cs
+  - Services/MarkdownParser*.cs
+  - setup-skills.mjs
+  - Commands/InitCommand*.cs
+  - Services/FolderScaffolder*.cs
+  - Services/ScaffoldTree*.cs
+  - Commands/GuardCommand*.cs
+  - Services/OffLimitsService*.cs
+  - Services/BashCommandAnalyzer*.cs
+  - Utils/GlobMatcher.cs
+  - Services/Config*.cs
+  - Models/DydoConfig.cs
+  - Models/NudgeConfig.cs
+  - Commands/Check*.cs
+  - Commands/Fix*.cs
+  - Commands/Index*.cs
+  - Commands/Graph*.cs
+  - Services/Doc*.cs
+  - Services/LinkExtractor*.cs
+  - Services/LinkResolver*.cs
+  - Services/IndexGenerator*.cs
+  - Services/Explains*.cs
+  - Rules/**
+  - Commands/MapCommand*.cs
+  - Commands/SurveyCommand*.cs
+  - Services/Map/**
+  - Services/Survey/**
 ---
 
 # About This Project
