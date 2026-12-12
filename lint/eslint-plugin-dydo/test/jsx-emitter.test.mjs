@@ -44,10 +44,17 @@ const extensions = [['view.jsx', 'jsx'], ['view.tsx', 'tsx']];
 
 const emitters = [['typescript', []], ['babel', ['jsx-pragma']], ['an undeclared emitter', ['jsx-pragma']]];
 
-const verdict = (code, filename, emitter) => lint(code, filename,
+const declaration = (emitter, runtime) => {
+  if (emitter === 'an undeclared emitter') {
+    return 'error';
+  }
+  return ['error', emitter === 'typescript' ? { jsxEmitter: emitter, jsxRuntime: runtime } : { jsxEmitter: emitter }];
+};
+
+const verdict = (code, filename, emitter, runtime) => lint(code, filename,
   { files: ['**/*.tsx'], languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } } },
   { files: ['**/*.jsx'], languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } } },
-  { files: ['**/*.jsx', '**/*.tsx'], rules: { 'dydo/comment-forms': emitter === 'an undeclared emitter' ? 'error' : ['error', { jsxEmitter: emitter }] } })
+  { files: ['**/*.jsx', '**/*.tsx'], rules: { 'dydo/comment-forms': declaration(emitter, runtime) } })
   .filter((message) => message.ruleId === 'dydo/comment-forms' || message.fatal)
   .map((message) => message.messageId ?? message.message);
 
@@ -66,8 +73,8 @@ describe('contract: DYD-2583, a leading reasoned JSX pragma passes only under th
     for (const [filename] of extensions) {
       const source = `${fixture.comment}\n${fixture.body}\n`;
       for (const [emitter, expected] of emitters) {
-        test(`@${fixture.pragma} in ${filename} under ${emitter}`, () => {
-          assert.deepEqual(verdict(source, filename, emitter), expected);
+        test(`@${fixture.pragma} in ${filename} under ${emitter}, the ${fixture.runtime} runtime declared where it applies`, () => {
+          assert.deepEqual(verdict(source, filename, emitter, fixture.runtime), expected);
         });
       }
       test(`@${fixture.pragma} in ${filename}: TypeScript emits with the pragma's value, and without the pragma it falls back`, () => {
@@ -106,6 +113,10 @@ describe('contract: DYD-2583, Babel drops each reasoned JSX pragma, so it fails 
     for (const [filename] of extensions) {
       test(`@${fixture.pragma} in ${filename}: Babel emits the fallback despite the pragma`, () => {
         assert.match(babelEmit(`${fixture.comment}\n${fixture.body}\n`, filename, fixture.runtime), fixture.dropped);
+      });
+      test(`@${fixture.pragma} in ${filename}: Babel applies the same pragma bare`, () => {
+        const bare = fixture.comment.replace(/ -- .*\*\/$/u, ' */');
+        assert.match(babelEmit(`${bare}\n${fixture.body}\n`, filename, fixture.runtime), fixture.kept);
       });
     }
   }

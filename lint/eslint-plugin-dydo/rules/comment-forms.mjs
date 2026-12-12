@@ -3,13 +3,19 @@ import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
 import { isPublishedFile, surface } from '../lib/published-surface.mjs';
-import { toolDirective } from '../lib/tool-directive.mjs';
+import { fileJsxRuntime, toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
 
 const droppedBecause = {
   undeclared: 'no jsxEmitter is set for this file, so the rule cannot tell whether its JSX emitter keeps a pragma '
     + 'that carries a reason; TypeScript keeps it and Babel drops it',
   babel: 'Babel drops a JSX pragma once a reason follows it',
+  automatic: 'TypeScript ignores @jsx and @jsxFrag under the automatic JSX runtime',
+  'runtime-undeclared': 'no jsxRuntime is set for this file and no @jsxRuntime or @jsxImportSource settles it, so the '
+    + 'rule cannot tell whether TypeScript applies @jsx or @jsxFrag; it applies them only under the classic runtime',
+  'classic-import-source': 'TypeScript ignores @jsxImportSource under the classic JSX runtime that @jsxRuntime classic sets',
+  'runtime-value': 'TypeScript reads @jsxRuntime only as classic or automatic',
+  'no-argument': 'the pragma has no argument TypeScript can apply',
 };
 
 const isComment = (token) => token.type === 'Line' || token.type === 'Block';
@@ -40,7 +46,8 @@ export default {
     docs: { description: "A comment is one of dydo DR 074's allowed forms." },
     schema: [{
       type: 'object',
-      properties: { jsxEmitter: { enum: ['typescript', 'babel'] } },
+      properties: { jsxEmitter: { enum: ['typescript', 'babel'] }, jsxRuntime: { enum: ['classic', 'automatic'] } },
+      dependencies: { jsxRuntime: { properties: { jsxEmitter: { enum: ['typescript'] } }, required: ['jsxEmitter'] } },
       additionalProperties: false,
     }],
     messages,
@@ -55,7 +62,11 @@ export default {
       Decorator: (node) => void decorators.set(node.range[0], node),
       'Program:exit': (program) => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
-        const jsxEmitter = context.options[0]?.jsxEmitter ?? null;
+        const { jsxEmitter = null, jsxRuntime = null } = context.options[0] ?? {};
+        const jsx = {
+          emitter: jsxEmitter,
+          runtime: jsxEmitter === 'typescript' ? fileJsxRuntime(sourceCode.getAllComments(), firstToken, jsxRuntime) : null,
+        };
         const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
         let publishedFile;
         const onSurface = (comment) => {
@@ -67,7 +78,7 @@ export default {
           return publishedFile;
         };
         const evaluate = (comment) => {
-          const directive = toolDirective(comment, comment.range[1] <= firstToken, jsxEmitter);
+          const directive = toolDirective(comment, comment.range[1] <= firstToken, jsx);
           if (directive?.dropped) {
             return find(directive.content) ?? violation('jsx-pragma', { why: droppedBecause[directive.dropped] });
           }

@@ -41,7 +41,7 @@ test('dyd-2481: an element named __proto__ is no triple-slash directive and does
   assert.deepEqual(reports(leading('/// <constructor path="x" />')), [['form', 1]]);
 });
 
-const typescriptEmitter = { options: [{ jsxEmitter: 'typescript' }] };
+const typescriptEmitter = { options: [{ jsxEmitter: 'typescript', jsxRuntime: 'classic' }] };
 
 const formFeed = String.fromCodePoint(0x0c);
 const noBreakSpace = String.fromCodePoint(0xa0);

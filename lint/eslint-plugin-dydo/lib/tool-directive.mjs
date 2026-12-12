@@ -117,31 +117,74 @@ const typescriptLinePragma = (text) => {
 
 const jsxPragmas = new Set(['jsx', 'jsxfrag', 'jsximportsource', 'jsxruntime']);
 
-const unlessJsxName = (argument) => (typedName.test(argument) ? '' : argument);
+const jsxRuntimes = new Set(['classic', 'automatic']);
 
-const typescriptBlockPragma = (text) => {
-  let content = text.slice(2, -2);
-  let tail = null;
-  for (const match of text.matchAll(/@(\S+)(\s+(?:\S.*)?)?$/gmu)) {
-    const argument = match[2] === undefined || match[2].trim() !== '';
-    if (jsxPragmas.has(match[1].toLowerCase()) && argument) {
-      tail = (match[2] ?? '').replace(/\*\/$/u, '').replace(/^\s*\S*/u, '');
-      content = content.replace(new RegExp(`@${match[1]}\\s*(\\S*)`, 'u'), (_, value) => unlessJsxName(value));
-    }
+const entityName = /^[\p{L}$_][\p{L}\p{N}$_]*(?:\.[\p{L}$_][\p{L}\p{N}$_]*)*$/u;
+
+const jsxPragmasOf = (text) => [...text.matchAll(/@(\S+)(\s+(?:\S.*)?)?$/gmu)]
+  .filter((match) => jsxPragmas.has(match[1].toLowerCase()) && (match[2] === undefined || match[2].trim() !== ''))
+  .map((match) => {
+    const argument = (match[2] ?? '').replace(/\*\/$/u, '');
+    const value = /^\s*(\S*)/u.exec(argument)[1];
+    return { name: match[1], kind: match[1].toLowerCase(), value, tail: argument.slice(argument.indexOf(value) + value.length) };
+  });
+
+const isTypedJsxArgument = ({ kind, value }) => {
+  if (kind === 'jsxruntime') {
+    return false;
   }
-  return tail === null ? null : read(content, tail);
+  return kind === 'jsximportsource' ? typedName.test(value) : entityName.test(value);
 };
 
-const typescriptPragma = (comment, leading, jsxEmitter) => {
+const ignoredBy = ({ kind, value }, runtime) => {
+  if (kind === 'jsxruntime') {
+    return jsxRuntimes.has(value) ? null : 'runtime-value';
+  }
+  if (kind === 'jsximportsource') {
+    if (/^(?:-{2,})?$/u.test(value)) {
+      return 'no-argument';
+    }
+    return runtime === 'classic' ? 'classic-import-source' : null;
+  }
+  if (!entityName.test(value)) {
+    return 'no-argument';
+  }
+  return runtime === 'classic' ? null : runtime ?? 'runtime-undeclared';
+};
+
+export const fileJsxRuntime = (comments, firstToken, declared) => {
+  const pragmas = comments.filter((comment) => comment.type === 'Block' && comment.range[1] <= firstToken)
+    .flatMap((comment) => jsxPragmasOf(fullText(comment)));
+  const runtime = pragmas.find((pragma) => pragma.kind === 'jsxruntime');
+  if (jsxRuntimes.has(runtime?.value)) {
+    return runtime.value;
+  }
+  return pragmas.some((pragma) => pragma.kind === 'jsximportsource') ? 'automatic' : declared;
+};
+
+const typescriptBlockPragma = (text, jsx) => {
+  const pragmas = jsxPragmasOf(text);
+  if (pragmas.length === 0) {
+    return null;
+  }
+  let content = text.slice(2, -2);
+  for (const pragma of pragmas) {
+    content = content.replace(new RegExp(`@${pragma.name}\\s*(\\S*)`, 'u'), (_, value) => (isTypedJsxArgument(pragma) ? '' : value));
+  }
+  const found = read(content, pragmas.at(-1).tail);
+  if (jsx.emitter !== 'typescript') {
+    return { ...found, dropped: jsx.emitter ?? 'undeclared' };
+  }
+  const dropped = pragmas.map((pragma) => ignoredBy(pragma, jsx.runtime)).find(Boolean);
+  return dropped ? { ...found, dropped } : found;
+};
+
+const typescriptPragma = (comment, leading, jsx) => {
   if (!leading) {
     return null;
   }
   const text = fullText(comment);
-  if (comment.type === 'Line') {
-    return typescriptLinePragma(text);
-  }
-  const pragma = typescriptBlockPragma(text);
-  return pragma && jsxEmitter !== 'typescript' ? { ...pragma, dropped: jsxEmitter ?? 'undeclared' } : pragma;
+  return comment.type === 'Line' ? typescriptLinePragma(text) : typescriptBlockPragma(text, jsx);
 };
 
 const afterMatch = (pattern) => (comment) => {
@@ -173,9 +216,9 @@ const holds = (...words) => (value) => words.some((word) => value.includes(word)
 const tools = [
   ['shebang', always, shebang],
   ['eslint', (value) => /^\s*(?:eslint|exported|global)/.test(value), eslint],
-  ['typescript', holds('@', '<'), (comment, leading, jsxEmitter) =>
+  ['typescript', holds('@', '<'), (comment, leading, jsx) =>
     (comment.value.includes('@ts-') ? typescriptSuppression(comment) : null)
-    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading, jsxEmitter) : null)],
+    ?? (mayBePragma.test(comment.value) ? typescriptPragma(comment, leading, jsx) : null)],
   ['coverage', holds('ignore'), coverageHint],
   ['annotation', holds('__'), annotation],
   ['resharper', holds('ReSharper'), reSharper],
@@ -189,12 +232,12 @@ const isReasoned = (comment, tail) => {
     && found !== null && /\p{L}/u.test(tail.slice(found.index + found[0].length));
 };
 
-export const toolDirective = (comment, leading, jsxEmitter) => {
+export const toolDirective = (comment, leading, jsx) => {
   if (comment.type !== 'Shebang' && !mayBeDirective.test(comment.value)) {
     return null;
   }
   for (const [tool, mayHold, readTool] of tools) {
-    const found = mayHold(comment.value) ? readTool(comment, leading, jsxEmitter) : null;
+    const found = mayHold(comment.value) ? readTool(comment, leading, jsx) : null;
     if (found !== null) {
       return { content: found.content, reasoned: tool === 'shebang' || isReasoned(comment, found.tail), dropped: found.dropped };
     }

@@ -5,7 +5,7 @@ import { above, fail, leading, lint, pass, verify } from './harness.mjs';
 
 const why = ' -- the vendor shim needs it';
 
-const typescriptEmitter = { options: [{ jsxEmitter: 'typescript' }] };
+const typescriptEmitter = { options: [{ jsxEmitter: 'typescript', jsxRuntime: 'classic' }] };
 
 const kinds = [
   ['an eslint-disable', (reason) => above(`/* eslint-disable no-console${reason} */`)],
