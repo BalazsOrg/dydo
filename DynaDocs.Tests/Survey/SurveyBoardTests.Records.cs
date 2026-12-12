@@ -5,6 +5,86 @@ using static DynaDocs.Tests.Map.LinearJson;
 public sealed partial class SurveyBoardTests
 {
     private const string AngleSignature = "[T3 · reviewer · model](<t3-thread://local/reviewer>)";
+    private const string Screenshot = "![Example screenshot](https://example.invalid/screenshot.png)";
+    private const string WrittenBlocker = "Blocker: The board omits the latest completed round.";
+
+    [Theory]
+    [InlineData("FAIL", "## Findings\n" + WrittenBlocker, "FAIL")]
+    [InlineData("PASS", "## Findings\n" + WrittenBlocker, "unknown")]
+    [InlineData("FAIL", "## Findings\n- **Blocker:** Missing input.", "FAIL")]
+    [InlineData("PASS", "## Findings\n- **Blocker:** Missing input.", "unknown")]
+    [InlineData("FAIL", "## Findings\n- Missing input.", "unknown")]
+    [InlineData("PASS", "## Findings\n- Missing input.", "PASS")]
+    [InlineData("FAIL", "## Blockers\n## " + Screenshot + "\n- Unrelated note.", "unknown")]
+    [InlineData("FAIL", "## Blockers\n## `Example`\n- Unrelated note.", "unknown")]
+    [InlineData("FAIL", "## Blockers\n- Missing input.", "FAIL")]
+    [InlineData("PASS", "## Blockers\n- Missing input.", "unknown")]
+    [InlineData("FAIL", "## Nits\n- " + WrittenBlocker, "unknown")]
+    [InlineData("PASS", "## Nits\n- " + WrittenBlocker, "PASS")]
+    [InlineData("FAIL", "## Findings\n> " + WrittenBlocker, "unknown")]
+    [InlineData("PASS", "## Findings\n> " + WrittenBlocker, "PASS")]
+    [Trait("Job", "trap: DYD-2601 a written blocker under Findings must establish FAIL and contradict PASS")]
+    public void TheSameFindingDecidesFailureAndContradictsPass(string verdict, string findings, string expected)
+    {
+        var pins = verdict == "PASS" ? Pass : "";
+        ServeReview(Comment($"## {verdict} · Ticket review\n\n{pins}\n\n{findings}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("- `Example only`")]
+    [InlineData("1. `one` and `two`", "unknown")]
+    [InlineData("- " + Screenshot)]
+    [InlineData("## ![PASS](https://example.invalid/pass.png)")]
+    [InlineData(Screenshot)]
+    [InlineData("- Real discussion before a verdict", "unknown")]
+    [Trait("Job", "trap: DYD-2601 markup alone cannot turn an example into introductory prose")]
+    public void OnlyVisibleProseCanPrecedeAndDisqualifyARecord(string introduction, string expected = "FAIL")
+    {
+        ServeReview(Comment($"{introduction}\n\n{Failure}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## Blockers\n- " + Screenshot, "unknown")]
+    [InlineData("## Blockers\n- " + Screenshot + " None at this scope.", "unknown")]
+    [InlineData("## Blockers\n1. ![**Missing** input](https://example.invalid/x)", "unknown")]
+    [InlineData("## Blockers\n- [" + Screenshot + "](https://example.invalid/report)", "unknown")]
+    [InlineData("Blocker: " + Screenshot, "unknown")]
+    [InlineData("Blo![ck](https://example.invalid/x)er: Missing input.", "unknown")]
+    [InlineData("Blo" + Screenshot + "cker: Missing input.", "unknown")]
+    [InlineData("Blo<img src='example.png'>cker: Missing input.", "unknown")]
+    [InlineData("## Blockers\n- " + Screenshot + "\n- Missing `input`.", "FAIL")]
+    [InlineData("Blocker: Missing input. " + Screenshot, "FAIL")]
+    [InlineData("## Blockers\n- [Missing input](https://example.invalid/report)", "FAIL")]
+    [Trait("Job", "trap: DYD-2601 image descriptions cannot supply findings or join separate text fragments")]
+    public void OnlyWrittenFindingsCountBesideImages(string findings, string expected)
+    {
+        ServeReview(Comment($"## FAIL · Ticket review\n\n{findings}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## ![FAIL](https://example.invalid/x) · Ticket review\n" + WrittenBlocker)]
+    [InlineData("## FAIL · ![Ticket review](https://example.invalid/x)\n" + WrittenBlocker)]
+    [InlineData("## PASS · Ticket review\n![" + Pass + "](https://example.invalid/x)")]
+    [Trait("Job", "trap: DYD-2601 image text cannot name the verdict, declare scope or pin a candidate")]
+    public void ImagesCannotSupplyOtherRecordFields(string body)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## ")]
+    [InlineData("- ")]
+    [InlineData("- Example only\n  ")]
+    [Trait("Job", "trap: DYD-2601 retaining visible prose must preserve the standalone PASS line requirement")]
+    public void NeitherAHeadingNorAListItemCanPinAPass(string marker)
+    {
+        ServeReview(Comment($"## PASS · Ticket review\n\n{marker}{Pass}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
 
     [Theory]
     [InlineData("Review round 6 following review for DYD-10", false)]

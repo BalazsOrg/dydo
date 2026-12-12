@@ -10,6 +10,7 @@ using Markdig.Syntax.Inlines;
 
 internal static partial class SurveyBoard
 {
+    private const char InlineGap = '\uFFFC';
     private static readonly string[] ReviewScopes = ["Leaf evidence check", "Ticket review", "Feature / Milestone", "Inquisition"];
     private static readonly MarkdownPipeline RecordPipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
 
@@ -80,17 +81,19 @@ internal static partial class SurveyBoard
     {
         var source = body.TrimEnd().ReplaceLineEndings("\n");
         var lines = new StringBuilder?[source.Count(c => c == '\n') + 1];
+        var kinds = new LineKind[lines.Length];
         var document = Markdown.Parse(source, RecordPipeline);
         LinkInline? finalLink = null;
         foreach (var block in document.Descendants<LeafBlock>())
         {
             if (block.Inline is null || block.Parent is not (MarkdownDocument or ListItemBlock { Parent.Parent: MarkdownDocument }))
                 continue;
-            foreach (var node in block.Inline.Descendants())
+            foreach (var node in RecordInlines(block.Inline))
             {
+                kinds[node.Line] = KindOf(block, node.Line);
                 if (node is LinkInline link && node.Line == lines.Length - 1)
                     finalLink = link;
-                AppendProse(source, lines, block, node);
+                AppendProse(source, lines, node);
             }
         }
 
@@ -98,10 +101,27 @@ internal static partial class SurveyBoard
         var signature = SignatureUrl(source, text[^1], finalLink);
         if (signature is not null)
             text[^1] = "";
-        var items = document.OfType<ListBlock>().SelectMany(list => list.OfType<ListItemBlock>())
-            .Select(item => item.Line).ToHashSet();
-        var prose = text.Where(line => line.Any(c => c != '\uFFFC' && !char.IsWhiteSpace(c))).ToArray();
-        return new ReviewRecord(prose, signature, HasBlocker(text, items));
+        var prose = text.Select((line, i) => new RecordLine(line, kinds[i]))
+            .Where(line => line.IsHeading || line.Text.Any(c => c != InlineGap && !char.IsWhiteSpace(c))).ToArray();
+        return new ReviewRecord(prose, signature, HasBlocker(prose));
+    }
+
+    private static LineKind KindOf(LeafBlock block, int line)
+    {
+        if (block.Parent is ListItemBlock item)
+            return item.Line == line ? LineKind.Item : LineKind.Continuation;
+        return block is HeadingBlock ? LineKind.Heading : LineKind.Paragraph;
+    }
+
+    private static IEnumerable<Inline> RecordInlines(ContainerInline container)
+    {
+        for (var node = container.FirstChild; node is not null; node = node.NextSibling)
+        {
+            yield return node;
+            if (node is ContainerInline child and not LinkInline { IsImage: true })
+                foreach (var inner in RecordInlines(child))
+                    yield return inner;
+        }
     }
 
     private static string? SignatureUrl(string source, string visible, LinkInline? link)
@@ -121,21 +141,22 @@ internal static partial class SurveyBoard
         return link.Url;
     }
 
-    private static void AppendProse(string source, StringBuilder?[] lines, LeafBlock block, MarkdownObject node)
+    private static void AppendProse(string source, StringBuilder?[] lines, Inline node)
     {
-        // Keep a gap on each side of inline code so adjacent fragments cannot form a record field.
+        // A hidden span must not join its neighbours into a record field.
+        var gap = node is CodeInline or HtmlInline or LinkInline { IsImage: true };
         var text = node switch
         {
             LiteralInline literal => literal.Content.ToString(),
             AutolinkInline auto => $"<{auto.Url}>",
-            CodeInline => "\uFFFC",
+            _ when gap => InlineGap.ToString(),
             _ => null,
         };
         if (text is null)
             return;
-        var line = lines[node.Line] ??= new StringBuilder(LinePrefix(block, node.Line));
+        var line = lines[node.Line] ??= new StringBuilder();
         line.Append(text);
-        if (node is CodeInline)
+        if (gap)
         {
             var end = node.Line + source.AsSpan(node.Span.Start, node.Span.Length).Count('\n');
             if (end != node.Line)
@@ -143,28 +164,21 @@ internal static partial class SurveyBoard
         }
     }
 
-    private static string LinePrefix(LeafBlock block, int line)
-    {
-        if (block is HeadingBlock && block.Line == line)
-            return "# ";
-        return block.Parent is ListItemBlock item && item.Line == line ? "- " : "";
-    }
-
     private static string? StructuredVerdict(ReviewRecord record, string scope)
     {
-        var lines = record.Lines;
-        var first = lines.FirstOrDefault(line => (!line.StartsWith('#') || VerdictHeading().IsMatch(line))
-            && DeclaredScope(line) is null);
-        if (first is null)
+        var first = record.Lines.FirstOrDefault(line => line.IsItem ||
+            ((!line.IsHeading || VerdictHeading().IsMatch(line.Text)) && DeclaredScope(line.Text) is null));
+        if (first is null || first.IsItem)
             return null;
-        var heading = VerdictHeading().Match(first);
+        var heading = VerdictHeading().Match(first.Text);
         if (!heading.Success)
             return null;
-        var fields = first[heading.Length..].Split('·', '—', '–', '-', ';', ',');
+        var lines = record.Lines.Where(line => !line.IsItem).Select(line => line.Text);
+        var fields = first.Text[heading.Length..].Split('·', '—', '–', '-', ';', ',');
         var scopes = lines.Concat(fields).Select(DeclaredScope).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!scopes.SetEquals([scope]))
             return null;
-        var passes = lines.Count(line => PassLine().IsMatch(line));
+        var passes = record.Lines.Count(line => line.Kind == LineKind.Paragraph && PassLine().IsMatch(line.Text));
         return heading.Groups[1].Value switch
         {
             "FAIL" when record.HasBlocker && passes == 0 => "FAIL",
@@ -183,19 +197,20 @@ internal static partial class SurveyBoard
         return ReviewScopes.FirstOrDefault(name => text.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool HasBlocker(string[] lines, HashSet<int> items)
+    private static bool HasBlocker(RecordLine[] lines)
     {
-        var section = RecordSection.Verdict;
-        for (var i = 0; i < lines.Length; i++)
+        var section = RecordSection.Explicit;
+        foreach (var line in lines)
         {
-            var line = lines[i];
-            if (BlockersHeading().IsMatch(line))
+            if (line.Kind == LineKind.Continuation)
+                continue;
+            if (!line.IsItem && BlockersHeading().IsMatch(line.Text))
                 section = RecordSection.Blockers;
-            else if (VerdictHeading().IsMatch(line))
-                section = RecordSection.Verdict;
-            else if (section != RecordSection.Other && HasFinding(line, section == RecordSection.Blockers && items.Contains(i)))
+            else if (!line.IsItem && (VerdictHeading().IsMatch(line.Text) || FindingsHeading().IsMatch(line.Text)))
+                section = RecordSection.Explicit;
+            else if (section != RecordSection.Other && HasFinding(line.Text, section == RecordSection.Blockers && line.IsItem))
                 return true;
-            else if (line.StartsWith('#') || OtherSection().IsMatch(line))
+            else if (line.IsHeading || (!line.IsItem && OtherSection().IsMatch(line.Text)))
                 section = RecordSection.Other;
         }
         return false;
@@ -204,9 +219,9 @@ internal static partial class SurveyBoard
     private static bool HasFinding(string line, bool listItem)
     {
         var match = Blocker().Match(line);
-        if (!match.Success && listItem)
-            match = Finding().Match(line);
-        var text = match.Groups[1].Value.Trim().TrimEnd('.');
+        if (!match.Success && !listItem)
+            return false;
+        var text = (match.Success ? match.Groups[1].Value : line).Replace(InlineGap, ' ').Trim().TrimEnd('.');
         return text.Any(char.IsLetter) && !Absence().IsMatch(text);
     }
 
@@ -219,14 +234,14 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"^(?:#{1,6}\s+)?Blockers?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BlockersHeading();
 
+    [GeneratedRegex(@"^(?:(?:round|review)\s+)?findings?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FindingsHeading();
+
     [GeneratedRegex(@"^(?:shoulds?|nits?):?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherSection();
 
     [GeneratedRegex(@"^(?:none|nothing|n/?a|not applicable|tbd|todo|(?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Absence();
-
-    [GeneratedRegex(@"^[-*+]\s+(.+)$")]
-    private static partial Regex Finding();
 
     [GeneratedRegex(@"^(?:[-*#\d. \t]+)?[Bb]locker\b[\s:·–—-]*(.*)$")]
     private static partial Regex Blocker();
@@ -236,7 +251,15 @@ internal static partial class SurveyBoard
 
     private sealed record Round(string WorkId, MapIssue Review, bool Certain);
 
-    private sealed record ReviewRecord(string[] Lines, string? Signature, bool HasBlocker);
+    private enum LineKind { Paragraph, Heading, Item, Continuation }
 
-    private enum RecordSection { Verdict, Blockers, Other }
+    private sealed record RecordLine(string Text, LineKind Kind)
+    {
+        public bool IsHeading => Kind == LineKind.Heading;
+        public bool IsItem => Kind is LineKind.Item or LineKind.Continuation;
+    }
+
+    private sealed record ReviewRecord(RecordLine[] Lines, string? Signature, bool HasBlocker);
+
+    private enum RecordSection { Explicit, Blockers, Other }
 }

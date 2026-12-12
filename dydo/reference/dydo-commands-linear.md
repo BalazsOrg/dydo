@@ -116,18 +116,30 @@ named subject. Missing links, placement under the wrong parent, ambiguous matche
 between the newest rounds also give `unknown` in place of an older verdict.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
-The board looks for a single top-level record with the Review's scope and a verdict, including
-a blocker on FAIL or the full candidate and base line on PASS. The scope must appear in the
-verdict heading or on its own line, optionally prefixed with `Scope:`. A mention in discussion
-cannot establish scope. The board ignores quotes, nested lists and lines consisting only
-of code. Inline code keeps the surrounding text separate.
+The board looks for a single top-level record with the Review's scope and a verdict. A PASS
+requires the full candidate and base line as ordinary text outside headings and list items.
+The scope must appear in the verdict heading or on its own line, optionally prefixed with
+`Scope:`. A mention in discussion cannot establish scope. The board reads ordinary prose
+and link labels. It ignores quotes, nested lists, code and images, including image descriptions.
+List markers alone supply no text. Inline code, images and inline HTML tags keep the
+surrounding fragments separate.
 
-A FAIL needs a written finding after `Blocker` or in a top-level Markdown list under
-`Blocker` or `Blockers`. The board checks the opening line of each item until another
-heading or a Shoulds or Nits label. A finding must include a visible letter. The board skips
-items starting with `none`, `nothing`, `NA`, `N/A`, `not applicable`, `TBD` or `TODO`.
-It also skips `no`, `zero` or `0` followed by an optional `blocking` and `blocker`,
-`finding` or `issue` (including plurals). These are literal checks on the wording.
+A written blocker is required for FAIL and contradicts PASS. Either verdict becomes
+`unknown` when the evidence conflicts. The board recognizes two forms.
+
+- A line starting with `Blocker` followed by a finding counts in the verdict body or under
+  `Findings`, `Review findings`, `Round findings` or `Blockers`. This includes labelled
+  opening lines of top-level list items.
+- Only under `Blocker` or `Blockers` can an unlabelled finding count. The board checks
+  the opening line of each top-level Markdown list item. Another heading ends the section,
+  even if the heading contains only code or an image.
+
+Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
+also accept the singular. Shoulds and Nits supply no blockers. A finding must include a
+visible letter. The board skips findings starting with `none`, `nothing`, `NA`, `N/A`,
+`not applicable`, `TBD` or `TODO`. It also skips `no`, `zero` or `0` followed by an optional
+`blocking` and `blocker`, `finding` or `issue` (including plurals). These are literal checks
+on the wording.
 
 The final line must identify the holder thread recorded on that Review at verdict time.
 The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
