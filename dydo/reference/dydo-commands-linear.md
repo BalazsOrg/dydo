@@ -100,15 +100,20 @@ pages of labels, attachments and comments. A missing or repeated continuation cu
 read before any board is printed.
 
 The board considers siblings related to or blocking a Review, including closed tickets and
-links outside the Project. Ticket keys in the Review title narrow the match. The newest
-completed round by creation time determines the verdict. If that round could belong to several
-siblings or the newest rounds tie, the board shows `unknown`. A running round appears under
-`now` while the last completed result remains visible.
+links outside the Project. It reads parent labels even when the parent has closed and has no
+row. A Review under another Review contributes findings only. A running root Review appears
+under `now` while the last completed result remains visible.
+
+The newest completed round by creation time determines the verdict. A ticket key in the
+Review title can distinguish one linked sibling from several. If a round names a sibling
+but the link is missing or points elsewhere, that sibling shows `unknown` in place of any
+older verdict. An ambiguous match or a tie between the newest rounds also gives `unknown`.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
 The board looks for a single top-level record with the Review's scope and a verdict, including
-a blocker on FAIL or the full candidate and base line on PASS. It can attribute a record when
-its final line identifies the same T3 thread already recorded on that Review. Missing or
+a blocker on FAIL or the full candidate and base line on PASS. A FAIL can be a heading,
+and a list of findings under a Blockers heading counts as blocker evidence. The final line
+must identify the holder thread recorded on that Review at verdict time. Missing or
 conflicting evidence gives `unknown`. This is a reading of the recorded evidence. It cannot
 authenticate the commenter or authorize a merge.
 

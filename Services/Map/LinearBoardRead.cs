@@ -8,7 +8,7 @@ internal sealed record LinearBoardRead(MapGraph Graph, IReadOnlyDictionary<strin
         DateTimeOffset Created,
         IReadOnlyList<Attachment> Attachments,
         IReadOnlyList<Comment> Comments,
-        IReadOnlyList<MapLabel> ExtraLabels)
+        IReadOnlyList<MapLabel>? ParentLabels)
     {
         public int AgeInDays(DateTimeOffset now) => Math.Max(0, (now - Created).Days);
     }

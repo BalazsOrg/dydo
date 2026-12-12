@@ -81,14 +81,14 @@ internal static partial class SurveyBoard
         return open.GroupBy(issue => groups[issue.Id]);
     }
 
-    private static Holder? RecordedHolder(LinearBoardRead.DetailsForIssue issue)
+    private static Holder? RecordedHolder(LinearBoardRead.DetailsForIssue issue, DateTimeOffset? asOf = null)
     {
         var attachments = issue.Attachments.Where(a => a.Title.StartsWith("T3 · ", StringComparison.Ordinal)
                 && a.Url.StartsWith("t3-thread://", StringComparison.Ordinal))
             .Select(a => new Holder(a.Created, a.Url));
         var comments = issue.Comments.Where(c => !c.IsReply)
             .Select(c => new Holder(c.Created, HolderComment().Match(c.Body.Trim()).Groups[1].Value));
-        var latest = attachments.Concat(comments).Where(link => link.Url.Length > 0)
+        var latest = attachments.Concat(comments).Where(link => link.Url.Length > 0 && (asOf is null || link.Created <= asOf))
             .Distinct().OrderByDescending(link => link.Created).Take(2).ToList();
         return latest.Count == 2 && latest[0].Created == latest[1].Created ? null : latest.FirstOrDefault();
     }

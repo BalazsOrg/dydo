@@ -10,11 +10,13 @@ internal static partial class SurveyBoard
     {
         var graph = read.Graph;
         var issues = graph.Issues.Concat(graph.External).ToDictionary(i => i.Id);
+        var work = issues.Values.Where(i => !HasLabel(i, "Review"))
+            .ToLookup(i => i.Identifier, StringComparer.OrdinalIgnoreCase);
         var links = graph.Relations.Select(r => (Review: r.To, Work: r.From))
             .Concat(graph.Relations.Where(r => r.Type == "related").Select(r => (Review: r.From, Work: r.To)))
             .ToLookup(pair => pair.Review, pair => issues[pair.Work]);
         var rounds = graph.Issues.Where(i => HasLabel(i, "Review"))
-            .SelectMany(review => Candidates(review, links[review.Id], issues)).ToList();
+            .SelectMany(review => Candidates(review, links[review.Id], work, read.Details[review.Id].ParentLabels)).ToList();
         var open = rounds.Where(r => r.Certain && SurveyRules.IsOpen(r.Review))
             .ToLookup(r => r.WorkId, r => r.Review);
         var verdicts = rounds.Where(r => r.Review.State.Type == "completed")
@@ -23,16 +25,17 @@ internal static partial class SurveyBoard
     }
 
     private static IEnumerable<Round> Candidates(
-        MapIssue review, IEnumerable<MapIssue> links, Dictionary<string, MapIssue> issues)
+        MapIssue review, IEnumerable<MapIssue> links, ILookup<string, MapIssue> work, IReadOnlyList<MapLabel>? parentLabels)
     {
         var siblings = links.Where(i => i.ParentId == review.ParentId && !HasLabel(i, "Review"))
             .DistinctBy(i => i.Id).ToList();
         var keys = TicketKey().Matches(review.Title).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var named = siblings.Where(i => keys.Contains(i.Identifier)).ToList();
+        var named = keys.SelectMany(key => work[key]).Where(i => i.ParentId == review.ParentId).ToList();
         var targets = named.Count > 0 ? named : siblings;
         var root = review.ParentId is null ||
-            (issues.TryGetValue(review.ParentId, out var parent) && !HasLabel(parent, "Review"));
-        var certain = root && targets.Count == 1 && (keys.Count == 0 || named.Count == 1);
+            (parentLabels is not null && !parentLabels.Any(l => l.Name.Equals("Review", StringComparison.OrdinalIgnoreCase)));
+        var agreed = keys.Count == 0 || (keys.Count == 1 && named.Count == 1 && siblings.Contains(named[0]));
+        var certain = root && targets.Count == 1 && agreed;
         return targets.Select(i => new Round(i.Id, review, certain));
     }
 
@@ -52,26 +55,25 @@ internal static partial class SurveyBoard
 
     private static string RootVerdict(LinearBoardRead.DetailsForIssue review, string scope)
     {
-        var holder = RecordedHolder(review);
-        if (holder is null)
-            return "unknown";
-
-        var records = review.Comments.Where(c => !c.IsReply && c.Created >= holder.Created)
-            .Select(c => c.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Select(lines => (Lines: lines, Verdict: StructuredVerdict(lines, scope)))
+        var records = review.Comments.Where(c => !c.IsReply)
+            .Select(c => (c.Created, Lines: c.Body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+            .Select(c => (c.Created, c.Lines, Verdict: StructuredVerdict(c.Lines, scope)))
             .Where(record => record.Verdict is not null).Take(2).ToList();
-        if (records.Count != 1 || HolderComment().Match(records[0].Lines[^1]).Groups[1].Value != holder.Url)
+        if (records.Count != 1)
             return "unknown";
-        return records[0].Verdict!;
+        var record = records[0];
+        var holder = RecordedHolder(review, record.Created);
+        return holder is not null && HolderComment().Match(record.Lines[^1]).Groups[1].Value == holder.Url
+            ? record.Verdict! : "unknown";
     }
 
     private static string? StructuredVerdict(string[] lines, string scope)
     {
-        var first = lines.FirstOrDefault(line => !line.StartsWith('#')
+        var first = lines.FirstOrDefault(line => (!line.StartsWith('#') || VerdictHeading().IsMatch(line))
             && !line.Equals($"Scope: {scope}", StringComparison.OrdinalIgnoreCase));
         if (first is null || !lines.Any(line => line.Contains(scope, StringComparison.OrdinalIgnoreCase)))
             return null;
-        var blocker = lines.Any(line => Blocker().IsMatch(line));
+        var blocker = HasBlocker(lines);
         var passes = lines.Count(line => PassLine().IsMatch(line));
         return VerdictHeading().Match(first).Groups[1].Value switch
         {
@@ -81,8 +83,26 @@ internal static partial class SurveyBoard
         };
     }
 
-    [GeneratedRegex(@"^(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)(?:\*\*)?(?:$|[ \t]*[-–—:,.])")]
+    private static bool HasBlocker(string[] lines)
+    {
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (Blocker().IsMatch(lines[i]))
+                return true;
+            if (i + 1 < lines.Length && BlockersHeading().IsMatch(lines[i]) && Finding().IsMatch(lines[i + 1]))
+                return true;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"^(?:#{1,6}[ \t]+)?(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)(?:\*\*)?(?:$|[ \t]*[-–—·:,.])")]
     private static partial Regex VerdictHeading();
+
+    [GeneratedRegex(@"^(?:#{1,6}\s+)?(?:\*\*)?Blockers:?(?:\*\*)?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BlockersHeading();
+
+    [GeneratedRegex(@"^(?:\d+[.)]|[-*+])\s+\S")]
+    private static partial Regex Finding();
 
     [GeneratedRegex(@"^(?:[-*#\d. \t]+)?[Bb]locker\b")]
     private static partial Regex Blocker();

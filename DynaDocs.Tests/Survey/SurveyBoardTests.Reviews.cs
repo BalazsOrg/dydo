@@ -1,0 +1,103 @@
+namespace DynaDocs.Tests.Survey;
+
+using static DynaDocs.Tests.Map.LinearJson;
+
+public sealed partial class SurveyBoardTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-2568 a newer named Review without a matching edge leaves a stale PASS")]
+    public void MissingOrInconsistentReviewLinkMakesTheNamedWorksVerdictUnknown(bool wrongSibling)
+    {
+        var work = Issue("1", Started);
+        var other = Issue("10", Started);
+        var older = Node(Details(Review("4"), attachments: Reviewer, comments: SignedPass()),
+            relations: Connection(Outgoing("a", "related", work)));
+        var newer = Review("5").Replace("Issue 5", "Review DYD-1 round 2", StringComparison.Ordinal);
+        var round = Node(Details(newer, "2026-02-03T00:00:00Z", Reviewer, Comment($"{Failure}\n{Signature}")),
+            inverseRelations: wrongSibling ? Connection(Incoming("b", "blocks", other)) : null);
+        _linear.Serve(_ => IssuesPage(string.Join(",", Node(Details(work)), Node(Details(other)), older, round)));
+
+        var board = Board();
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown", board);
+        Assert.DoesNotContain("PASS", board);
+        Assert.DoesNotContain("FAIL", board);
+    }
+
+    [Theory]
+    [InlineData("Feature")]
+    [InlineData("Review")]
+    [Trait("Job", "contract: R17, FR31 and S17, only a root Review beside a should can give its verdict")]
+    public void ParentTypeDistinguishesRootRoundsFromSeatsEvenOutsideBoardRows(string type)
+    {
+        var parent = $$"""{"id":"7","identifier":"DYD-7","labels":{{Labels(type + ":green")}} }""";
+        var work = Issue("1", Started, parent: parent, labels: Labels("Bug:red", "should:orange"));
+        var done = Issue("2", Done, parent: parent, labels: Labels("Review:blue", "Ticket review:blue"));
+        var active = Issue("3", Started, parent: parent, labels: Labels("Review:blue", "Ticket review:blue"));
+        _linear.Serve(_ => IssuesPage(string.Join(",", Node(Details(work)),
+            Node(Details(done, attachments: Reviewer, comments: SignedPass()), Connection(Outgoing("a", "related", work))),
+            Node(Details(active), Connection(Outgoing("b", "related", work))))));
+
+        var board = Board();
+        Assert.DoesNotContain("DYD-7", board);
+        if (type == "Feature")
+        {
+            Assert.Matches(@"DYD-1 Issue 1[^\n]*now: DYD-3 Issue 3[^\n]*PASS DYD-2", board);
+        }
+        else
+        {
+            Assert.DoesNotContain("PASS", board);
+            Assert.DoesNotContain("now: DYD-3", board);
+        }
+        Assert.Matches(@"parent\s*\{[^{}]*\blabels\s*\(", Assert.Single(_linear.Calls).Query);
+    }
+
+    [Theory]
+    [InlineData("## FAIL\nScope: Ticket review\nBlocker: missing input.")]
+    [InlineData("FAIL · Independent Ticket review\nBlocker: missing input.")]
+    [InlineData("FAIL — Ticket review\n\n## Blockers\n\n1. Missing input.\n2. Wrong output.")]
+    [Trait("Job", "trap: DYD-2568 Markdown verdict headings and numbered blockers were missed in root FAIL records")]
+    public void StructuredFailureLayoutsShowTheRootVerdict(string body)
+    {
+        ServeReview(Comment($"{body}\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*FAIL DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData("## FAIL\n## Blockers\n1. Missing scope.")]
+    [InlineData("FAIL · Independent Ticket review\n## Blockers\n## Shoulds\n1. Minor issue.")]
+    [InlineData("## FAIL would require evidence\nScope: Ticket review\n## Blockers\n1. For example.")]
+    [Trait("Job", "contract: R17 and Review resource, FAIL needs scope, verdict and a blocker")]
+    public void AHeadingAloneCannotEstablishAFailure(string body)
+    {
+        ServeReview(Comment($"{body}\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2568 recording the same holder again erased a signed verdict")]
+    public void LaterHolderRecordDoesNotEraseTheVerdict()
+    {
+        ServeReview(SignedPass() + "," + Comment(Signature, "2026-02-05T00:00:00Z"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*PASS DYD-2", Board());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2568 a linked Review with a late Type label looked like a second work ticket")]
+    public void LinkedOnlyReviewIsClassifiedAcrossLabelPages()
+    {
+        var work = Issue("1", Started);
+        var ten = string.Join(",", Enumerable.Range(1, 10).Select(n => $$"""{"name":"tag{{n}}","color":"red"}"""));
+        var other = Issue("3", Done, project: InOther, labels: Connection(ten, more: true, cursor: "next"));
+        var round = Node(Details(Review("2"), attachments: Reviewer, comments: SignedPass()),
+            Connection(Outgoing("a", "related", work) + "," + Outgoing("b", "related", other)));
+        var rest = Connection("""{"name":"Review","color":"blue"}""");
+        _linear.Serve(call => call.Var("after") == "next" && call.Var("id") == "3"
+            ? $$"""{"data":{"issue":{"labels":{{rest}} } } }"""
+            : IssuesPage(Node(Details(work)) + "," + round));
+
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*PASS DYD-2", Board());
+        Assert.Equal(2, _linear.Calls.Count);
+    }
+}

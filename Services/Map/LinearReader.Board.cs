@@ -15,7 +15,7 @@ internal sealed partial class LinearReader
 
     private const string BoardFields = """
         createdAt
-        labels(first: 10) { pageInfo { hasNextPage endCursor } }
+        parent { labels(first: 10) { nodes { name color } pageInfo { hasNextPage endCursor } } }
         attachments(first: 10) { nodes { createdAt title url } pageInfo { hasNextPage endCursor } }
         comments(first: 10) { nodes { createdAt body parent { id } } pageInfo { hasNextPage endCursor } }
         """;
@@ -24,50 +24,77 @@ internal sealed partial class LinearReader
     {
         var details = new Dictionary<string, DetailsForIssue>();
         var (graph, _, _) = await ReadGraphAsync(projectId, ct, details);
-        foreach (var issue in graph.Issues)
-            issue.Labels.AddRange(details[issue.Id].ExtraLabels);
         return new LinearBoardRead(graph, details);
     }
 
-    private async Task<DetailsForIssue> ReadBoardIssueAsync(JsonElement issue, CancellationToken ct)
+    private async Task ReadBoardDetailsAsync(MapGraph graph, List<JsonElement> nodes, List<Sighting> sightings,
+        Dictionary<string, DetailsForIssue> details, CancellationToken ct)
+    {
+        var labels = graph.Issues.Concat(graph.External).ToDictionary(i => i.Id, i => i.Labels);
+        var endpoints = nodes.Concat(sightings.Select(s => s.FarEnd)).DistinctBy(n => Text(n, "id"));
+        foreach (var endpoint in endpoints)
+        {
+            if (labels.TryGetValue(Text(endpoint, "id"), out var list))
+                await CompleteLabelsAsync(endpoint, list, ct);
+        }
+
+        foreach (var node in nodes)
+        {
+            List<MapLabel>? parentLabels = null;
+            if (Optional(node, "parent") is { } parent && !labels.TryGetValue(Text(parent, "id"), out parentLabels)
+                && Optional(parent, "labels") is not null)
+            {
+                parentLabels = Labels(parent);
+                await CompleteLabelsAsync(parent, parentLabels, ct);
+                labels.Add(Text(parent, "id"), parentLabels);
+            }
+            details[Text(node, "id")] = await ReadBoardIssueAsync(node, parentLabels, ct);
+        }
+    }
+
+    private async Task CompleteLabelsAsync(JsonElement issue, List<MapLabel> labels, CancellationToken ct)
+    {
+        if (Optional(issue, "labels") is { } page && page.TryGetProperty("pageInfo", out _))
+            await CollectAsync(issue, "labels", "name color",
+                node => labels.Add(new(Text(node, "name"), Text(node, "color"))), ct);
+    }
+
+    private async Task<DetailsForIssue> ReadBoardIssueAsync(
+        JsonElement issue, IReadOnlyList<MapLabel>? parentLabels, CancellationToken ct)
     {
         var attachments = new List<Attachment>();
         var comments = new List<Comment>();
-        var extraLabels = new List<MapLabel>();
-        await CollectAsync("attachments", "createdAt title url",
-            node => attachments.Add(new(Created(node), Text(node, "title"), Text(node, "url"))));
-        await CollectAsync("comments", "createdAt body parent { id }",
-            node => comments.Add(new(Created(node), Text(node, "body"), Optional(node, "parent") is not null)));
-        if (Optional(issue, "labels") is { } labels && labels.TryGetProperty("pageInfo", out _))
-            await CollectAsync("labels", "name color",
-                node => extraLabels.Add(new(Text(node, "name"), Text(node, "color"))));
-        return new DetailsForIssue(Created(issue), attachments, comments, extraLabels);
+        await CollectAsync(issue, "attachments", "createdAt title url",
+            node => attachments.Add(new(Created(node), Text(node, "title"), Text(node, "url"))), ct);
+        await CollectAsync(issue, "comments", "createdAt body parent { id }",
+            node => comments.Add(new(Created(node), Text(node, "body"), Optional(node, "parent") is not null)), ct);
+        return new DetailsForIssue(Created(issue), attachments, comments, parentLabels);
+    }
 
-        async Task CollectAsync(string name, string fields, Action<JsonElement> add)
-        {
-            var connection = issue.GetProperty(name);
-            if (name != "labels")
-                foreach (var node in connection.GetProperty("nodes").EnumerateArray())
-                    add(node);
-            var cursors = new HashSet<string>();
-            var (more, cursor) = PageState(connection, cursors);
-            if (!more)
-                return;
+    private async Task CollectAsync(JsonElement issue, string name, string fields, Action<JsonElement> add, CancellationToken ct)
+    {
+        var connection = issue.GetProperty(name);
+        if (name != "labels")
+            foreach (var node in connection.GetProperty("nodes").EnumerateArray())
+                add(node);
+        var cursors = new HashSet<string>();
+        var (more, cursor) = PageState(connection, cursors);
+        if (!more)
+            return;
 
-            var id = Text(issue, "id");
-            var query = $$"""
-                query BoardIssuePage($id: String!, $after: String) {
-                  issue(id: $id) {
-                    {{name}}(first: 50, after: $after) {
-                      nodes { {{fields}} }
-                      pageInfo { hasNextPage endCursor }
-                    }
-                  }
+        var id = Text(issue, "id");
+        var query = $$"""
+            query BoardIssuePage($id: String!, $after: String) {
+              issue(id: $id) {
+                {{name}}(first: 50, after: $after) {
+                  nodes { {{fields}} }
+                  pageInfo { hasNextPage endCursor }
                 }
-                """;
-            await PageAsync(query, new() { ["id"] = id, ["after"] = cursor },
-                data => Found(data, "issue", $"Linear has no ticket {id}.").GetProperty(name), add, ct, cursors);
-        }
+              }
+            }
+            """;
+        await PageAsync(query, new() { ["id"] = id, ["after"] = cursor },
+            data => Found(data, "issue", $"Linear has no ticket {id}.").GetProperty(name), add, ct, cursors);
     }
 
     private static DateTimeOffset Created(JsonElement node) =>

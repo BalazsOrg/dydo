@@ -4,7 +4,7 @@ using DynaDocs.Tests.Map;
 using static DynaDocs.Tests.Map.LinearJson;
 
 [Collection("Integration")]
-public sealed class SurveyBoardTests : IDisposable
+public sealed partial class SurveyBoardTests : IDisposable
 {
     private const string Started = """{"name":"In Progress","type":"started","color":"#fff"}""";
     private const string Done = """{"name":"Done","type":"completed","color":"#fff"}""";
