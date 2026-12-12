@@ -249,7 +249,7 @@ function checkNpmCache(cache) {
 function cpuInstallEnv() {
   const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
   for (const key of Object.keys(env)) {
-    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir)$/i.test(key)
+    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir|ignore[-_]?scripts)$/i.test(key)
       || /^(npm_config_)?onnxruntime[-_]node[-_]install([-_]cuda)?$/i.test(key)) delete env[key];
   }
   env.ONNXRUNTIME_NODE_INSTALL = env.npm_config_onnxruntime_node_install = "skip";
@@ -271,7 +271,7 @@ function installPackages(wanted, missing) {
     return fs.existsSync(file) ? sha(fs.readFileSync(file)) : null;
   });
   requireApproval("packages", `Missing or unusable: ${missing.join(", ")}`,
-    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. CPU setup will skip ONNX Runtime CUDA downloads. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
+    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. Package lifecycle scripts are disabled. CPU setup will skip ONNX Runtime CUDA downloads. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
   if (effectiveHome(HOME) !== HOME) die("npm destination changed. Run check again.");
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
@@ -279,9 +279,12 @@ function installPackages(wanted, missing) {
   const env = cpuInstallEnv();
   // Pin the child's defaults too. CLI options take precedence over npmrc
   // and resolve from HOME without interpolating paths into a Windows shell.
+  // A pre-existing dependency or the root manifest can have its own downloader.
+  // Never run lifecycle hooks, including those outside the selected package list.
+  env.npm_config_ignore_scripts = "true";
   env.npm_config_cache = cache;
   env.npm_config_logs_dir = logs;
-  install("npm", ["install", "--cache=./.npm-cache", "--logs-dir=./.npm-cache/_logs", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
+  install("npm", ["install", "--ignore-scripts", "--cache=./.npm-cache", "--logs-dir=./.npm-cache/_logs", "--prefix=.", "--global=false", "--location=project", "--workspaces=false",
     "--no-fund", "--no-audit", ...wanted], env);
   return "npm";
 }

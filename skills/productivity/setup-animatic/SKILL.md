@@ -1,6 +1,6 @@
 ---
 name: setup-animatic
-description: "Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Run once before the first animatic, or to change a tool."
+description: "Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Skip this skill when the configured tools are ready, even for the first animatic. Run it to choose or change tools."
 disable-model-invocation: true
 ---
 

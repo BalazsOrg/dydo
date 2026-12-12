@@ -297,3 +297,78 @@ for (const missing of ["concat", "png", "wav", "setsar", "format=yuv420p", "fps=
     assert.equal(actions(), "");
   });
 }
+
+// Job: trap: DYD-2593, npm can run unrelated install scripts from an existing manifest.
+test("package repair disables lifecycle downloads despite changed npm settings", t => {
+  const { run, hide, put, actions, read, file } = fixture(t);
+  const manifest = JSON.stringify({
+    dependencies: { puppeteer: "24.0.0" },
+    scripts: { postinstall: "fetch-extra-tools" },
+  });
+  put("package.json", manifest);
+  put("node_modules/puppeteer/index.js", "existing unrelated package");
+  hide("node_modules/shiki");
+  const approved = approval(run, /shiki/, { npm_config_ignore_scripts: "true" });
+  assert.equal(actions(), "");
+  put(".npmrc", "ignore-scripts=false\n");
+  const env = {
+    npm_config_ignore_scripts: "false", NPM_CONFIG_IGNORE_SCRIPTS: "false",
+    PUPPETEER_CACHE_DIR: file("other-browser-cache"), TEST_ORT: "12",
+  };
+  succeeds(run("setup", approved, env), /check/);
+  assert.equal(actions(), "npm ");
+  assert.equal(read("node_modules/puppeteer/index.js"), "existing unrelated package");
+  assert.ok(!fs.existsSync(env.PUPPETEER_CACHE_DIR));
+  assert.deepEqual(JSON.parse(read("ort-settings")), { direct: "skip", fromNpm: "skip" });
+  succeeds(run("check", [], env), /Ready/);
+  succeeds(run("render", [], env), /rendered/);
+  hide("node_modules/shiki");
+  stopped(run("check", [], env), /lifecycle scripts are disabled/i);
+  assert.equal(actions(), "npm ");
+});
+
+// Job: trap: DYD-2593, seekable faststart works without pipe or fragmented MP4 support.
+for (const missing of ["pipe:", "frag_keyframe", "empty_moov", "+faststart"]) {
+  test("seekable media readiness with no " + missing, t => {
+    const { run, file, actions, read } = fixture(t);
+    const scratch = file("scratch");
+    fs.mkdirSync(scratch);
+    const env = {
+      MISSING_MEDIA: missing, TMPDIR: scratch, TMP: scratch, TEMP: scratch, PROBE_ROOT: scratch,
+      WPS: "20", EXPECT_FRAMES: "39", // 1 second of speech and a 0.3 second gap at 30 fps.
+    };
+    const flags = ["--engine", "espeak", "--target", "0"];
+    const before = fs.readdirSync(file("."));
+    const check = run("check", flags, env);
+    assert.deepEqual(fs.readdirSync(file(".")), before);
+    assert.deepEqual(fs.readdirSync(scratch), []);
+    if (missing === "+faststart") {
+      stopped(check, /ffmpeg/);
+      stopped(run("build", flags, env), /ffmpeg/);
+      succeeds(run("check", ["--stage", "speech"], env), /Ready for speech/);
+      assert.ok(!fs.existsSync(file("animatic.mp4")));
+    } else {
+      succeeds(check, /Ready/);
+      const built = run("build", flags, env);
+      succeeds(built, /verified:/);
+      assert.match(built.output, /no warnings/);
+      assert.equal(read("animatic.mp4"), "video");
+    }
+    assert.deepEqual(fs.readdirSync(scratch), []);
+    assert.equal(actions(), "");
+  });
+}
+
+// Job: edge: a failed encoder can leave a partial MP4, or verification can fail after encoding.
+test("seekable probe cleans up partial and rejected media without touching other files", t => {
+  const { run, put, file, read, actions } = fixture(t);
+  const scratch = file("scratch");
+  put("scratch/sample.mp4", "unrelated");
+  for (const failure of [{ NO_X264: "1" }, { EMPTY_AUDIO: "1" }, { MISSING_MEDIA: "volumedetect" }]) {
+    const env = { TMPDIR: scratch, TMP: scratch, TEMP: scratch, PROBE_ROOT: scratch, ...failure };
+    stopped(run("check", [], env), /ffmpeg/);
+    assert.deepEqual(fs.readdirSync(scratch), ["sample.mp4"]);
+    assert.equal(read("scratch/sample.mp4"), "unrelated");
+  }
+  assert.equal(actions(), "");
+});

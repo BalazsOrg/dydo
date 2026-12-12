@@ -100,7 +100,8 @@ function fixture(t) {
     };
     child.execFileSync = command => {
       if (command !== "ffprobe") throw Error(command);
-      return JSON.stringify({format:{duration:30},streams:[{codec_type:"video",avg_frame_rate:"30/1",nb_frames:900,pix_fmt:"yuv420p"},{codec_type:"audio"}]});
+      const expected = Number(process.env.EXPECT_FRAMES || 900);
+      return JSON.stringify({format:{duration:expected/30},streams:[{codec_type:"video",avg_frame_rate:"30/1",nb_frames:expected,pix_fmt:"yuv420p"},{codec_type:"audio"}]});
     };
     child.spawn = (command, args) => {
       if (!["ffmpeg", "espeak"].includes(command)) throw Error(command);
@@ -140,11 +141,14 @@ function fixture(t) {
       return missing && args.some(arg => arg.includes(missing));
     }
     child.spawnSync = (command, args, options) => {
-      if (command === "ffmpeg" && args.includes("pipe:0") && args.includes("null")) {
-        if (missingMedia(args) || !options.input?.length) return {status:1};
+      if (["ffmpeg", "ffprobe"].includes(command) && missingMedia(args)) return {status:1};
+      if (command === "ffmpeg" && args.includes("null")) {
+        const source = args[args.indexOf("-i") + 1];
+        if (source !== "pipe:0" && fs.readFileSync(source, "utf8") !== "video") return {status:1};
         return {status:0, stdout:"All:1", stderr:"mean_volume: -20 dB"};
       }
-      if (command === "ffprobe" && args.includes("pipe:0")) {
+      if (command === "ffprobe" && args.includes("-show_entries")) {
+        if (args.at(-1) !== "pipe:0" && fs.readFileSync(args.at(-1), "utf8") !== "video") return {status:1};
         const streams = [{codec_type:"video", codec_name:"h264"}, {codec_type:"audio", codec_name:"aac"}];
         if (process.env.EMPTY_AUDIO) streams.pop();
         return { status: 0, stdout: JSON.stringify({streams}) };
@@ -152,12 +156,19 @@ function fixture(t) {
       if (command === "ffmpeg" && args.includes("libx264")) {
         if (args.includes("pipe:1")) {
           if (args.at(-3) !== "-f" || args.at(-2) !== "mp4") return { status: 1 };
-          if (args.includes("concat")) checkProbeInputs(args);
-          const unavailable = process.env.NO_X264 || args.includes(process.env.MISSING_CODEC) || missingMedia(args);
+          checkProbeInputs(args);
+          const unavailable = process.env.NO_X264 || args.includes(process.env.MISSING_CODEC);
           return { status: unavailable ? 1 : 0, stdout: Buffer.from("mp4") };
         }
-        if (args.includes("null")) return { status: process.env.NO_X264 ? 1 : 0 };
-        fs.writeFileSync(args.at(-1), "video");
+        const out = args.at(-1);
+        const list = args[args.indexOf("-i") + 1];
+        if (path.basename(path.dirname(list)) === "probe") {
+          checkProbeInputs(args);
+          if (process.env.PROBE_ROOT && path.dirname(path.dirname(out)) !== process.env.PROBE_ROOT) throw Error("not private");
+        }
+        if (!args.includes("+faststart") || !out.endsWith(".mp4")) return {status:1};
+        fs.writeFileSync(out, "video");
+        if (process.env.NO_X264 || args.includes(process.env.MISSING_CODEC) || process.env.MISSING_CODEC === "mp4") return {status:1};
       }
       if (command.startsWith("powershell")) {
         const script = args.at(-1);
@@ -177,6 +188,12 @@ function fixture(t) {
       if (["sh", "where"].includes(command)) return {status:0};
       fs.appendFileSync("actions", command + " ");
       if (command === "npm" && fs.existsSync("node_modules/shiki.absent")) {
+        const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+        const disabled = args.includes("--ignore-scripts") || args.includes("--ignore-scripts=true");
+        if (manifest.dependencies?.puppeteer && !disabled && options.env.npm_config_ignore_scripts !== "true") {
+          fs.appendFileSync("actions", "Puppeteer browser ");
+        }
+        if (manifest.scripts?.postinstall && !disabled) fs.appendFileSync("actions", "postinstall ");
         if (process.env.TEST_ORT) {
           const settings = Object.entries(options.env).filter(([key]) =>
             /^(npm_config_)?onnxruntime[-_]node[-_]install([-_]cuda)?$/i.test(key));
