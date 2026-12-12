@@ -18,8 +18,11 @@ Before your first edit, check that you are in the worktree your brief names, if 
 - Tests: `/tdd` decides which tests you write and keep. The project's gates and their thresholds stay as the project sets them.
 - A skill, a skill's resource, an `AGENTS.md` or a `CLAUDE.md`: write it by `/writing-for-agents`.
 - Any other doc: state only what you checked against its source: the code, or the record that governs it. Write each meaning in one place, and link to it from everywhere else.
-- A change each project using yours must repeat by hand, such as renaming a Linear project or a label: write its upgrade step where `dydo/project/changelog/_changelog.md` says.
 - A descriptive doc, one that says what the code does: write a new one only when the user invites it. When your change touches the paths a doc's `explains:` declares, update the doc or say on your ticket that it still holds (DR 072).
+
+**A rename other projects repeat by hand**
+
+Your change renames something each project using yours keeps outside the files its updates merge: a Linear project, a label, a file outside your repository. Record it in your ticket's changelog entry, named and formatted by your changelog's own rules, under `## Upgrade steps` and then `### Manual renames`, marked for the release entry. Write one numbered step per rename that works read alone: the old and new name, where it lives, what changes with it, and that each change waits for the user's OK, listed for the user as pending without it. Whoever writes the release entry copies these steps into its Upgrade steps; until then, no project reads them.
 
 **A bug**
 
