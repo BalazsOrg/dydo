@@ -24,10 +24,12 @@ const outsideBrackets = (text) => {
   let view = '';
   let depth = 0;
   let quote = null;
+  let escaped = false;
   for (let index = 0; index < text.length; index++) {
     const character = text[index];
     if (quote) {
-      quote = character === quote ? null : quote;
+      quote = character === quote && !escaped ? null : quote;
+      escaped = !escaped && character === '\\';
     } else if (character === '"' || character === "'") {
       quote = character;
     } else {
