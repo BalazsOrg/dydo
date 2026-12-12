@@ -4,7 +4,7 @@ You write or rewrite one skill file so that the agent who loads it can act on ev
 
 Your reader is an agent holding a ticket in a project you have never seen. It has this file, the skill that links to it, and its brief. It has none of your context.
 
-Your brief names the sources and gives you one sentence saying who reads the file and for which job.
+Your brief names the sources and gives you one sentence saying who reads the file, in which situation and for which job.
 
 ## Method
 
@@ -14,7 +14,7 @@ Your brief names the sources and gives you one sentence saying who reads the fil
    - The linking skill does not already say it.
    - It holds in a project other than the one it was written in.
    - A source says it, and no source higher in [The truth](skill-process.md#the-truth) says otherwise. A rule in the old file is not a source.
-   - If the project has a statechart, the chart gives this text to the file's reader. Otherwise, the reader needs this text for the job in the brief's sentence.
+   - If the project has a statechart, the chart gives this text to the file's reader. Otherwise, the reader needs this text to do the job in the situation the file's sentence describes.
 3. Rewrite each line that stays as an action the reader can take.
 4. Read the result as the reader. For each line ask "what exactly do I do now?" If you have to guess, rewrite the line or delete it.
 5. When you find one fault, look for the same fault in every other line.
@@ -31,7 +31,7 @@ Your brief names the sources and gives you one sentence saying who reads the fil
 
 ## Rules for the file
 
-- It serves one reader doing one job. If you find a second reader or a second job while you write, stop and return the file to be split.
+- It serves one reader doing one job in the situation the file's sentence describes. If you find a second reader or a second job while you write, stop and return the file to be split.
 - It fits on one screen, about forty lines. If it does not, you have not deleted enough.
 - A lookup table counts as one line when the reader takes one row from it. A table the reader must read whole counts line by line.
 - Group lines under the moment they apply: before you start, while you work, a named special case, finishing.
