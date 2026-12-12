@@ -24,7 +24,9 @@ The project's choice of tools lives in `dydo/reference/animatic.md`: `dydo init`
 
 **The user's tools win.** Apply any override in this request before checking. See [VOICE.md](../setup-animatic/VOICE.md) for a voice and [RENDERER.md](../setup-animatic/RENDERER.md) for a renderer or style.
 
-**Check locally** with this run's flags, including after any flag change.
+For a standalone command, run just that stage. `say` and `speak` check speech tools. `render` needs Playwright and Chromium and shows escaped plain code when Shiki is absent. Stop on missing requirements and get direct approval before any acquisition.
+
+**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and tests ffmpeg's libx264 encoder in memory. For SAPI it checks the selected voice without speaking.
 
 ```
 node "<skill>/scripts/animatic.mjs" check <flags>
@@ -36,17 +38,15 @@ node "<skill>/scripts/animatic.mjs" check <flags>
 - **Check again** after each step or a change during use. Each new install, update or download needs its own approval. Never save an approval in the flags. Continue only on `Ready`.
 - **Other error.** Show the cause, including any Chromium startup failure. Fix the local problem before checking again. Ask first if the fix involves installation.
 
-npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup pins npm to that local directory even if npm defaults to global installation or another prefix. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Setup checks the replacement in place and restores the previous directory if verification fails.
+npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup uses the resolved local directory even if npm defaults to global installation or another prefix. If a link points elsewhere, check again and get approval for the new destination. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation in its browser cache (about 700 MB on Linux). Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Only one repair can run at a time. Setup checks the replacement in place and restores the previous directory if verification fails. If setup reports a repair in progress, wait for it to finish and check again. Report an interrupted repair before changing any files.
 
 Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
-
-For a standalone command, run just that stage. `say` and `speak` need speech tools, `render` needs Playwright and Chromium, and the full `check` covers `build`. Without Shiki, standalone `render` shows escaped plain code. Full builds still require Shiki.
 
 After readiness, test each tool the user named with one line or frame first (`say "<a line>" <flags>` for a voice). Show any error and let the user choose a fallback.
 
 Images or recorded speech the user already has: read [`OWN-MEDIA.md`](OWN-MEDIA.md).
 
-Done when you hold the flags for this run, `check` printed `Ready` with them, and each tool the user named has turned one test line or frame into a file.
+Done when you hold the flags for this run and each tool the user named has turned one test line or frame into a file. For a full build, `check` must also print `Ready` with those flags.
 
 ## 2. Gather the source
 

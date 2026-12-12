@@ -1,166 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-
-const script = fileURLToPath(new URL("../../../skills/productivity/animatic/scripts/animatic.mjs", import.meta.url));
-const model = "models/onnx-community/Kokoro-82M-v1.0-ONNX";
-const weights = model + "/onnx/model_quantized.onnx";
-
-function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "animatic test "));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const file = (name) => path.join(root, name);
-  function put(name, data) {
-    fs.mkdirSync(path.dirname(file(name)), { recursive: true });
-    fs.writeFileSync(file(name), data);
-  }
-  put("story.json", '[{"say":"Hello","frame":{"type":"title","headline":"Test"}}]');
-  put("rates.json", '{"kokoro:af_heart":2.7,"kokoro:af_bella":2.5}');
-  put("node_modules/playwright/index.js", `
-    const fs = require("node:fs");
-    exports.chromium = {
-      executablePath: () => fs.existsSync("browser-installed") ? process.execPath : process.env.TEST_BROWSER || process.execPath,
-      async launch({executablePath}) {
-        if (executablePath !== this.executablePath()) throw Error("wrong browser");
-        if (process.env.BROKEN_BROWSER) throw Error("shared library missing");
-        return {
-          async newPage() {
-            return {
-              on() {}, async setContent(html) { fs.writeFileSync("page.html", html); }, async goto() {}, async close() {},
-              async evaluate() { return { fixes: [], warns: [], cut: [], lit: 0 }; },
-              async screenshot({path}) { fs.writeFileSync(path, "frame"); },
-            };
-          },
-          async close() {},
-        };
-      },
-    };
-  `);
-  put("node_modules/shiki/index.js", "exports.createHighlighter = () => {};");
-  put("node_modules/shiki/dist/index.mjs", "export function createHighlighter() {}");
-  put("node_modules/kokoro-js/package.json", '{"main":"dist/kokoro.cjs"}');
-  put("node_modules/kokoro-js/voices/af_heart.bin", "heart");
-  put("node_modules/kokoro-js/voices/af_bella.bin", "bella");
-  put("node_modules/@huggingface/transformers/index.js", "exports.env = { allowRemoteModels: true };");
-  for (const name of ["config", "tokenizer", "tokenizer_config"]) put(model + "/" + name + ".json", "{}");
-  put(weights, "weights");
-  put("node_modules/kokoro-js/dist/kokoro.cjs", `
-    const fs = require("node:fs");
-    const path = require("node:path");
-    const { env } = require("@huggingface/transformers");
-    exports.KokoroTTS = { async from_pretrained(id) {
-      const dir = path.join(env.cacheDir, id);
-      const file = path.join(dir, "onnx/model_quantized.onnx");
-      if (process.env.LOSE_WEIGHTS && fs.existsSync(file)) fs.renameSync(file, "lost");
-      if (!fs.existsSync(file)) {
-        if (!env.allowRemoteModels) throw Error("missing offline model");
-        fs.appendFileSync("actions", "download ");
-        fs.mkdirSync(path.dirname(file), {recursive:true});
-        for (const name of ["config", "tokenizer", "tokenizer_config"]) fs.writeFileSync(path.join(dir, name + ".json"), "{}");
-        fs.writeFileSync(file, process.env.BAD_DOWNLOAD ? "corrupt" : "restored");
-      }
-      if (process.env.FAIL_VERIFY && env.cacheDir === process.cwd() + path.sep + "models" && fs.readFileSync(file, "utf8") === "restored") throw Error("failed final verification");
-      if (fs.readFileSync(file, "utf8") === "corrupt") {
-        throw Error("invalid ONNX");
-      }
-      return { voices: {af_heart:{}, af_bella:{}}, generate() { process.exit(88); } };
-    }};
-  `);
-  put("tools.mjs", `
-    import child from "node:child_process";
-    import fs from "node:fs";
-    import { syncBuiltinESMExports } from "node:module";
-    import { EventEmitter } from "node:events";
-    import path from "node:path";
-    const rename = fs.renameSync;
-    fs.renameSync = (src, dest) => {
-      if (process.env.FAIL_PUBLISH && (dest === path.resolve("${weights}") || dest === path.resolve("${model}")) && !fs.existsSync("injected")) {
-        fs.writeFileSync("injected", "yes");
-        throw Error("publish blocked");
-      }
-      rename(src, dest);
-    };
-    child.execFileSync = command => {
-      if (command !== "ffprobe") throw Error(command);
-      return JSON.stringify({format:{duration:30},streams:[{codec_type:"video",avg_frame_rate:"30/1",nb_frames:900,pix_fmt:"yuv420p"},{codec_type:"audio"}]});
-    };
-    child.spawn = (command, args) => {
-      if (!["ffmpeg", "espeak"].includes(command)) throw Error(command);
-      const proc = new EventEmitter();
-      proc.stdin = { end() {} };
-      setImmediate(() => proc.emit("close", 0));
-      if (args.includes("-nostats")) {
-        proc.stdout = proc.stderr = new EventEmitter();
-        process.nextTick(() => proc.stdout.emit("data", "All:1 ".repeat(15) + "mean_volume: -20"));
-        return proc;
-      }
-      const bytes = process.env.WPS ? 2 * Math.round(48000 * 20 / Number(process.env.WPS)) : 2;
-      const wav = Buffer.alloc(44 + bytes, 24);
-      wav.write("RIFF"); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
-      wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24);
-      wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(bytes, 40);
-      fs.writeFileSync(command === "ffmpeg" ? args.at(-1) : args[args.indexOf("-w") + 1], wav);
-      return proc;
-    };
-    child.spawnSync = (command, args, options) => {
-      if (command === "ffmpeg" && args.includes("libx264")) fs.writeFileSync(args.at(-1), "video");
-      if (command === process.env.MISSING_BIN) return {status:1};
-      if (["ffmpeg", "ffprobe", "espeak"].includes(command)) return {status:0};
-      if (command === process.execPath && args.includes("chromium")) {
-        fs.appendFileSync("actions", "browser ");
-        fs.writeFileSync("browser-installed", "yes");
-        return {status:0};
-      }
-      if (["sh", "where"].includes(command)) return {status:0};
-      fs.appendFileSync("actions", command + " ");
-      if (command === "npm" && fs.existsSync("node_modules/shiki.absent")) {
-        const global = !args.includes("--global=false") && (options.env.NPM_CONFIG_GLOBAL === "true" || process.env.TEST_GLOBAL);
-        const prefix = args.find(arg => arg.startsWith("--prefix="))?.slice(9) || options.env.npm_config_prefix || process.env.TEST_PREFIX || ".";
-        fs.writeFileSync("npm-target", path.resolve(options.cwd, prefix, global ? "lib/node_modules" : "node_modules"));
-        fs.renameSync("node_modules/shiki.absent", "node_modules/shiki");
-        return {status:0};
-      }
-      return {status:1};
-    };
-    syncBuiltinESMExports();
-  `);
-  function run(verb, extra = [], env = {}) {
-    const input = { say: ["Hello"], speak: ["story.json"], build: ["story.json"], render: ["story.json"] };
-    const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
-      "--engine", "kokoro", "--voice", "af_heart", ...extra], {
-      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, ...env },
-    });
-    if (result.error) throw result.error;
-    return { status: result.status, output: result.stdout + result.stderr };
-  }
-  return {
-    run, put, file, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
-    actions: () => fs.existsSync(file("actions")) ? fs.readFileSync(file("actions"), "utf8") : "",
-  };
-}
-
-function stopped(result, problem) {
-  assert.equal(result.status, 1, result.output);
-  assert.match(result.output, problem);
-  assert.doesNotMatch(result.output, /Ready\./);
-}
-
-function approval(run, problem, env = {}) {
-  const result = run("check", [], env);
-  stopped(result, problem);
-  const match = result.output.match(/setup --approved ([\w-]+)/);
-  assert.ok(match, result.output);
-  return ["--approved", match[1]];
-}
-
-function succeeds(result, expected) {
-  assert.equal(result.status, 0, result.output);
-  assert.match(result.output, expected);
-}
+import { approval, fixture, model, stopped, succeeds, weights } from "./animatic-fixture.mjs";
 
 // Job: trap: DYD-2463, a cached speech rate outlives the model.
 test("only approved setup can recover missing weights despite a saved rate", (t) => {
@@ -390,4 +232,103 @@ test("render escapes plain code when Shiki is absent", t => {
   assert.doesNotMatch(read("page.html"), /<tag>/);
   assert.equal(read("build/01.png"), "frame");
   assert.equal(actions(), "");
+});
+
+// Job: trap: DYD-2566, canonical package paths were compared with an alias.
+test("a symlinked home reuses the installed packages and voice", t => {
+  const { file, run, read, hide, actions } = fixture(t);
+  const target = fs.realpathSync.native(file("."));
+  fs.symlinkSync(target, file("alias"), "junction");
+  const env = { ANIMATIC_HOME: file("alias") };
+  const result = run("check", [], env);
+  succeeds(result, /Ready/);
+  assert.ok(result.output.includes(target), result.output);
+  assert.equal(actions(), "");
+  hide("node_modules/shiki");
+  succeeds(run("setup", approval(run, /shiki/, env), env), /check/);
+  assert.equal(read("npm-target"), file("node_modules"));
+});
+
+// Job: trap: DYD-2566, the same lexical path and manifest authorized a different npm destination.
+test("package approval cannot follow a retargeted home with identical manifests", t => {
+  const { file, run, put, hide, actions } = fixture(t);
+  for (const dir of ["first", "second"]) put(dir + "/package.json", '{"private":true}');
+  const env = { ANIMATIC_HOME: file("alias") };
+  fs.symlinkSync(file("first"), env.ANIMATIC_HOME, "junction");
+  const approved = approval(run, /playwright/, env);
+  hide("alias");
+  fs.symlinkSync(file("second"), env.ANIMATIC_HOME, "junction");
+  const result = run("setup", approved, env);
+  assert.equal(actions(), "", result.output);
+  stopped(result, /approval/);
+  assert.ok(result.output.includes(fs.realpathSync.native(file("second"))), result.output);
+});
+
+// Job: edge: a fresh cache may have an existing symlinked ancestor.
+test("package check discloses an absent home without creating it", t => {
+  const { file, run, actions } = fixture(t);
+  fs.symlinkSync(file("."), file("alias"), "junction");
+  const result = run("check", [], { ANIMATIC_HOME: file("alias/absent/cache") });
+  stopped(result, /playwright/);
+  assert.ok(result.output.includes(file("absent/cache")), result.output);
+  assert.ok(!fs.existsSync(file("absent")));
+  assert.equal(actions(), "");
+});
+
+// Job: trap: DYD-2566, PowerShell on PATH alone was enough to accept default SAPI.
+for (const missing of ["NO_SYNTH", "NO_VOICE"]) {
+  test("default SAPI voice checks fail without " + missing, t => {
+    const { run, actions } = fixture(t);
+    const flags = ["--engine", "sapi"];
+    succeeds(run("check", flags), /Ready/);
+    stopped(run("check", flags, { [missing]: "1" }), /SAPI/i);
+    assert.equal(actions(), "");
+  });
+}
+
+// Job: trap: DYD-2566, ffmpeg reported a version but lacked the video encoder.
+test("libx264 is required for the pipeline and optional for standalone speech and rendering", t => {
+  const { run, actions } = fixture(t);
+  const env = { NO_X264: "1" };
+  succeeds(run("check"), /Ready/);
+  for (const verb of ["check", "build"]) stopped(run(verb, [], env), /libx264/);
+  succeeds(run("say", ["--engine", "espeak"], env), /sample.wav/);
+  succeeds(run("render", [], env), /rendered/);
+  assert.equal(actions(), "");
+});
+
+// Job: trap: DYD-2566, an intentionally empty override was rejected as corrupt.
+test("render accepts a readable empty stylesheet", t => {
+  const { run, put } = fixture(t);
+  put("empty.css", "");
+  succeeds(run("render", ["--css", "empty.css"]), /rendered/);
+});
+
+// Job: trap: DYD-2566, a failed verifier rolled back another process's successful publication.
+test("overlapping model repair cannot publish during final verification", async t => {
+  const { run, put, read, actions, repairUntilVerification } = fixture(t);
+  put(weights, "corrupt");
+  put(model + "/config.json", "old");
+  put(model + "/notes", "unrelated");
+  const approved = approval(run, /invalid ONNX/);
+  const first = repairUntilVerification(approved);
+  let rival;
+  let error = "";
+  first.stderr.on("data", chunk => { error += chunk; });
+  first.once("message", () => {
+    rival = run("setup", approved, { RIVAL: "second" });
+    first.send("finish");
+  });
+  const [status] = await once(first, "close");
+  assert.equal(status, 1, error);
+  assert.match(error, /failed final verification/);
+  stopped(rival, /in progress/);
+  assert.equal(actions(), "download ");
+  assert.equal(read(weights), "corrupt");
+  assert.equal(read(model + "/config.json"), "old");
+  assert.equal(read(model + "/notes"), "unrelated");
+  succeeds(run("setup", approval(run, /invalid ONNX/)), /check/);
+  succeeds(run("check"), /Ready/);
+  assert.equal(read(weights), "restored");
+  assert.equal(read(model + "/notes"), "unrelated");
 });

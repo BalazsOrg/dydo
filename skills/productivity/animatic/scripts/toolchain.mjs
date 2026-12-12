@@ -6,7 +6,20 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const HOME = path.resolve(process.env.ANIMATIC_HOME ?? path.join(os.homedir(), ".cache", "animatic"));
+// Resolve the existing part without creating a cache on first check. Keep this
+// same physical path for module resolution, approval and the installer cwd.
+function effectiveHome(dir) {
+  const absent = [];
+  while (!fs.lstatSync(dir, { throwIfNoEntry: false })) {
+    absent.unshift(path.basename(dir));
+    const parent = path.dirname(dir);
+    if (parent === dir) throw Error(`unavailable cache root: ${dir}`);
+    dir = parent;
+  }
+  return path.join(fs.realpathSync.native(dir), ...absent);
+}
+
+const HOME = effectiveHome(path.resolve(process.env.ANIMATIC_HOME ?? path.join(os.homedir(), ".cache", "animatic")));
 const SR = 48000;
 const KOKORO_VOICE = "af_heart";
 const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
@@ -72,11 +85,11 @@ const models = path.join(HOME, "models");
 const voice = String(flags.voice ?? KOKORO_VOICE);
 const useKokoro = () => !flags["tts-command"] && engineName() === "kokoro";
 
-function isFile(file, mode = fs.constants.R_OK) {
+function isFile(file, mode = fs.constants.R_OK, minBytes = 1) {
   try {
     fs.accessSync(file, mode);
     const stat = fs.statSync(file);
-    return stat.isFile() && stat.size > 0;
+    return stat.isFile() && stat.size >= minBytes;
   } catch {
     return false;
   }
@@ -137,13 +150,30 @@ function checkNativeVoice(engine) {
     const voices = spawnSync("say", ["-v", "?"], { encoding: "utf8" });
     return voices.stdout?.split("\n").some(line => line.startsWith(name + " "));
   }
-  if (engine === "sapi") {
-    const shell = process.platform === "win32" ? "powershell" : "powershell.exe";
-    const script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | ForEach-Object { $_.VoiceInfo.Name }";
-    const voices = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" });
-    return voices.stdout?.split(/\r?\n/).includes(name);
-  }
   return spawnSync(engine, ["--stdout", "-v", name, ""], { stdio: "ignore" }).status === 0;
+}
+
+function checkSapi(shell) {
+  // Pass the name as data, including when WSL starts Windows PowerShell.
+  const env = { ...process.env, ANIMATIC_SAPI_VOICE: String(flags.voice ?? "") };
+  if (isWSL()) env.WSLENV = [env.WSLENV, "ANIMATIC_SAPI_VOICE"].filter(Boolean).join(":");
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "Add-Type -AssemblyName System.Speech",
+    "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+    "try {",
+    "  $name = $env:ANIMATIC_SAPI_VOICE",
+    "  if ($name) { $s.SelectVoice($name) }",
+    "  $selected = $s.Voice.Name",
+    "  if (!$selected -or ($name -and $selected -ne $name)) { throw 'No selected voice' }",
+    "  $enabled = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Name -eq $selected }",
+    "  if (!$enabled) { throw 'Selected voice unavailable' }",
+    "} finally { $s.Dispose() }",
+  ].join("\n");
+  const result = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    stdio: "ignore", env,
+  });
+  if (result.status !== 0) die(`SAPI synthesizer or voice unavailable: ${flags.voice ?? "default"}`);
 }
 
 function checkSpeech() {
@@ -153,12 +183,23 @@ function checkSpeech() {
   if (engine === "kokoro") return;
   const sapi = process.platform === "win32" ? "powershell" : "powershell.exe";
   if (!onPath(engine === "sapi" ? sapi : engine)) die(`voice engine unavailable: ${engine}`);
+  if (engine === "sapi") return checkSapi(sapi);
   if (flags.voice !== undefined && !checkNativeVoice(engine)) die(`voice unavailable: ${flags.voice}`);
 }
 
 function checkBinaries(bins) {
   const missing = bins.filter(bin => spawnSync(bin, ["-version"], { stdio: "ignore" }).status !== 0);
   if (missing.length) die(`missing ${missing.join(", ")} on PATH. Ask before installing ffmpeg.`);
+}
+
+function checkVideoTools() {
+  checkBinaries(["ffmpeg", "ffprobe"]);
+  // Exercise the stitcher's encoder with one 16x16 YUV frame entirely in memory.
+  const result = spawnSync("ffmpeg", [
+    "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "16x16", "-i", "pipe:0",
+    "-frames:v", "1", "-c:v", "libx264", "-f", "null", "-",
+  ], { input: Buffer.alloc(384) });
+  if (result.status !== 0) die("ffmpeg cannot encode video with libx264. Ask before changing ffmpeg.");
 }
 
 function install(cmd, args, env = process.env) {
@@ -183,6 +224,7 @@ function installPackages(wanted, missing) {
   });
   requireApproval("packages", `Missing or unusable: ${missing.join(", ")}`,
     `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. A Playwright update may require a separate Chromium install`, inputs);
+  if (effectiveHome(HOME) !== HOME) die("npm destination changed. Run check again.");
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
   if (!fs.existsSync(manifest)) fs.writeFileSync(manifest, JSON.stringify({ name: "animatic-deps", private: true }));
@@ -272,6 +314,23 @@ async function replaceModel() {
   const destination = path.join(models, KOKORO_MODEL);
   checkDestination(destination);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
+  // mkdir is exclusive across processes. Only the owner releases the lock,
+  // after final verification, rollback and staging cleanup have settled.
+  const lock = path.join(models, ".kokoro-repair.lock");
+  try {
+    fs.mkdirSync(lock);
+  } catch (error) {
+    if (error.code === "EEXIST") throw Error(`Kokoro model repair already in progress or interrupted at ${lock}`);
+    throw error;
+  }
+  try {
+    return await stageModel(destination);
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
+async function stageModel(destination) {
   const staging = fs.mkdtempSync(path.join(models, ".kokoro-"));
   const previous = path.join(staging, "previous");
   let verified = false;
@@ -314,13 +373,13 @@ async function prepareVoice() {
 async function prepare({ frames = true, speech = true } = {}) {
   const wanted = [];
   if (frames) {
-    if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)))) die(`cannot read --css ${flags.css}`);
+    if (flags.css !== undefined && !isFile(path.resolve(String(flags.css)), fs.constants.R_OK, 0)) die(`cannot read --css ${flags.css}`);
     wanted.push("playwright");
     if (speech) wanted.push("shiki");
   }
   if (speech) {
     checkSpeech();
-    if (frames) checkBinaries(["ffmpeg", "ffprobe"]);
+    if (frames) checkVideoTools();
     else if (flags["tts-command"] || engineName() !== "sapi") checkBinaries(["ffmpeg"]);
     if (useKokoro()) wanted.push("kokoro-js");
   }

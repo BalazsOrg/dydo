@@ -13,8 +13,9 @@ upstream blob. The kit contains local edits.
 
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium
-with a temporary profile. Setup keeps npm local and verifies a replacement model before
-retiring the old bundle. Standalone rendering keeps the upstream plain-code fallback.
+with a temporary profile and probes local video encoding and the selected SAPI voice
+when applicable. Setup pins npm to the resolved home and serializes model replacement
+through verification and rollback. Standalone rendering keeps the upstream plain-code fallback.
 The speech sample reports its rate. Builds time narration when the rate is unknown
 and longer builds refine estimates.
 The instructions also cover GitHub PRs, Linear tickets,
