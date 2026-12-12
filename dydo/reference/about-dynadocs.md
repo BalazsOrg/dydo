@@ -3,6 +3,7 @@ area: reference
 type: reference
 explains:
   - Program.cs
+  - Commands/CliParsing.cs
   - Commands/DydoRootCommand.cs
   - Commands/Check*.cs
   - Commands/Fix*.cs
@@ -10,8 +11,18 @@ explains:
   - Commands/Graph*.cs
   - Services/Doc*.cs
   - Services/MarkdownParser*.cs
+  - Services/Frontmatter*.cs
+  - Utils/FrontmatterParser.cs
+  - Services/AnchorExtractor*.cs
   - Services/LinkExtractor*.cs
   - Services/LinkResolver*.cs
+  - Utils/PathUtils*.cs
+  - Utils/PathContainment.cs
+  - Models/DocFile.cs
+  - Models/Frontmatter.cs
+  - Models/Link*.cs
+  - Models/Validation*.cs
+  - Models/Violation*.cs
   - Services/IndexGenerator*.cs
   - Services/Explains*.cs
   - Rules/**
@@ -22,7 +33,15 @@ explains:
   - Services/ClaudeGuardWiring.cs
   - Commands/GuardCommand*.cs
   - Services/OffLimitsService*.cs
-  - Services/BashCommandAnalyzer*.cs
+  - Services/GuardLift*.cs
+  - Services/Bash*.cs
+  - Services/ShellReader*.cs
+  - Services/ShellDialect.cs
+  - Services/ShellScript.cs
+  - Services/CommandPosition*.cs
+  - Services/DydoInvocationScanner*.cs
+  - Services/PrCallScanner.cs
+  - Services/FileOperation*.cs
   - Utils/GlobMatcher.cs
   - Models/HookInput*.cs
   - Models/ToolInputData.cs
@@ -30,13 +49,16 @@ explains:
   - Commands/ValidateCommand*.cs
   - Services/ValidationService*.cs
   - Services/Config*.cs
+  - Utils/ConfigFileLocator.cs
   - Models/DydoConfig.cs
   - Models/StructureConfig.cs
   - Models/NudgeConfig.cs
   - Models/TestingConfig.cs
   - Commands/MapCommand*.cs
   - Commands/SurveyCommand*.cs
-  - Services/Map/**
+  - Services/Map/**/Linear*.cs
+  - Services/Map/**/Map*.cs
+  - Services/Map/Contract/**
   - Services/Survey/**
   - DynaDocs.csproj
   - npm/package.json
