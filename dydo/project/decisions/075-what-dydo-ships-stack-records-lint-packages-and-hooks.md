@@ -11,6 +11,8 @@ weighed:
 
 # 075 - What dydo Ships: Stack Records, Lint Packages and Hooks
 
+> **Amended 2026-12-12:** [the speed-budget amendment below](#amendment-2026-12-12---the-speed-budget-is-a-test-in-dydo) replaces §3's speed budget with one speed test per implementation in dydo's own suite, and [the CSS amendment below](#amendment-2026-12-12---what-stylelint-covers-in-css) corrects the claim in Context and §2 that stylelint covers CSS fully. The earlier text remains as history.
+
 dydo ships lint rules in two ways. Third-party rules (StyleCop, Roslynator, IDE rules, ESLint
 plugins, stylelint) are **stack records**: plain-text pages under `dydo/reference/stacks/<stack>.md`
 naming each rule, why, and the exact line that turns it on. The project decides which to adopt and
@@ -60,6 +62,10 @@ surface, or caps their length. ESLint covers only directive reasons
 (`eslint-comments/require-description`, `@typescript-eslint/ban-ts-comment`). stylelint covers CSS
 fully (`comment-pattern`, `comment-word-disallowed-list`).
 
+> **Amended 2026-12-12** ([below](#amendment-2026-12-12---what-stylelint-covers-in-css)): stylelint
+> does not cover CSS fully. No stylelint rule reads a comment inside a CSS value, an at-rule's
+> parameters or a selector.
+
 ## Decision
 
 ### 1. What dydo ships (Q1)
@@ -81,6 +87,10 @@ standard; and the guard's own rules. The default gate configuration stays with
 - CSS comments go to stylelint, recorded on the TypeScript page (Q33). Most projects use Tailwind,
   so this applies only where a project has `.css` files.
 
+> **Amended 2026-12-12** ([below](#amendment-2026-12-12---what-stylelint-covers-in-css)): CSS
+> comments stay with stylelint only as far as its rules reach. None reads a comment inside a value,
+> an at-rule's parameters or a selector. That gap is accepted, and dydo writes no CSS comment rule.
+
 ### 3. dydo's lint packages (Q25, Q30 = a, Q32 = a)
 
 - `Dydo.Analyzers` (NuGet) and `eslint-plugin-dydo` (npm) carry **only rules dydo wrote**, for gaps
@@ -92,6 +102,12 @@ standard; and the guard's own rules. The default gate configuration stays with
 - **Speed budget**, part of done: measured on dydo and HRSI, the C# analyzer costs no more than the
   median StyleCop rule enabled there (`dotnet build -p:ReportAnalyzer=true`), and the ESLint rule
   no more than the median rule in that project's `TIMING=1` table. CI fails above it.
+
+> **Amended 2026-12-12** ([below](#amendment-2026-12-12---the-speed-budget-is-a-test-in-dydo)): the
+> speed budget above no longer holds. The budget is one speed test per implementation in dydo's
+> own suite. It runs on a fixed fixture that passes the rule and compares the rule with a few
+> ordinary reference rules in the same run. It fails above 2× their median. Adopters measure
+> nothing.
 
 Rejected: (b) running the rule inside dydo as a hook and gate, which breaks DR 074's "fails the
 build" and is invisible to IDEs and CI; (c) copying analyzer source into each project, which makes
@@ -213,3 +229,48 @@ with the hosts' own auto-mode checks. Path tiers stay.
    expired, was not ruled. [DYD-2087](https://linear.app/bodnar-balazs/issue/DYD-2087) settles it
    before building the check, from the lift log decision 9 keeps, and asks Balazs if the log
    cannot carry it.
+
+## Amendment 2026-12-12 - the speed budget is a test in dydo
+
+**Status: accepted.** Decided by Balazs in the DYD-2478 decision round, recorded on
+[DYD-2473](https://linear.app/bodnar-balazs/issue/DYD-2473#comment-01f449ba-84d6-4b99-9eae-4462e1b39f9d).
+Measured, §3's baseline was degenerate: dydo enables one StyleCop rule, HRSI none, and HRSI's
+ESLint table holds three rules. Asked to choose a fixed baseline and a ceiling for the per-project
+measurement, he asked, verbatim: "Why not just have a simple test measure it? Why CI check?" The
+proposal that followed was one speed test in dydo's own suite, with nothing measured by adopters.
+His answer, verbatim: "yes, do that." This replaces §3's speed budget.
+
+- The budget is one speed test per implementation, the C# analyzer in `Dydo.Analyzers` and the
+  ESLint rule in `eslint-plugin-dydo`. Each is part of dydo's normal test suite, so CI runs it like
+  any other test.
+- Each test runs the comment rule and a few ordinary reference rules in the same process and run,
+  on a fixed fixture of dydo's code that passes the rule. The references are StyleCop analyzers
+  for C# and ESLint core rules for the ESLint rule. A ratio taken in one run cancels the
+  machine's speed.
+- A test fails when the comment rule costs more than 2× the median of its reference rules.
+- The fixture passes the rule because §4 makes the passing state the one an adopter stays in. A
+  slow variant of the rule must fail the test.
+- Adopters measure nothing. Dropped: the separate CI budget steps, per-project measurement,
+  StyleCop added to an adopter's measuring build, and HRSI's timing table as a baseline.
+  [HRSI-235](https://linear.app/bodnar-balazs/issue/HRSI-235) no longer re-measures.
+- [DYD-2469](https://linear.app/bodnar-balazs/issue/DYD-2469) built both tests: the C# one against
+  eight StyleCop analyzers, the ESLint one against twelve core rules.
+
+## Amendment 2026-12-12 - what stylelint covers in CSS
+
+**Status: accepted.** Decided by Balazs in the DYD-2478 decision round, recorded on
+[DYD-2305](https://linear.app/bodnar-balazs/issue/DYD-2305#comment-f03b2dee-3147-47e1-8462-09d67fbb28e8),
+option (b), accept the gap. His ruling, verbatim: "I'd say that we can let that go. We barely use
+css files (because we use tailwind mostly). So reviewers can take care of this. (but they
+shouldn't be told explicitly, it's so not important)". This corrects Context's "stylelint covers
+CSS fully" and §2's CSS line.
+
+- stylelint does not cover CSS fully. No stylelint rule reads a comment inside a declaration
+  value, an at-rule's parameters or a selector, so prose there passes every stylelint rule. The
+  DYD-1919 review proved it for values and at-rule parameters on stylelint 18.2.0
+  ([DYD-2304](https://linear.app/bodnar-balazs/issue/DYD-2304)). It holds for selectors since the
+  `selector-disallowed-list` pattern that read them was dropped for rejecting allowed forms
+  ([DYD-2309](https://linear.app/bodnar-balazs/issue/DYD-2309)).
+- The gap is accepted. dydo writes no CSS comment rule, DYD-1609 does not take CSS back, and the
+  Consequences line that drops CSS from its ESLint rule stands.
+- No reviewer rubric, brief or skill names the gap.
