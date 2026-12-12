@@ -33,8 +33,11 @@ Adopting it includes making the project pass it, in the same change.
       comment's last line, in lowercase; and before the file's first token, `// @ts-check`,
       `// @ts-nocheck`, `/// <reference …/>` with a `path`, `types`, `lib` or
       `no-default-lib="true"` and no attribute TypeScript does not define,
-      `/// <amd-module name=…/>`, `/// <amd-dependency path=…/>` and the `@jsx`, `@jsxFrag`,
-      `@jsxImportSource` and `@jsxRuntime` pragmas, in any case.
+      `/// <amd-module name=…/>` and `/// <amd-dependency path=…/>`; and in a `/* */` comment
+      before the first token of a `.ts`, `.tsx`, `.mts` or `.cts` file, the `@jsx`, `@jsxFrag`,
+      `@jsxImportSource` and `@jsxRuntime` pragmas, in any case. TypeScript reads a JavaScript
+      file only under `allowJs`, and Babel drops a JSX pragma once a reason follows it, so in a
+      JavaScript file these pragmas are not tool directives.
     - Coverage: `istanbul`, `c8`, `v8` and `node:coverage` `ignore if`, `else`, `next`, `file`,
       `start` and `stop`, as istanbul and c8 read them.
     - Bundlers and minifiers: `#__PURE__`, `#__NO_SIDE_EFFECTS__`, `#__INLINE__`,
@@ -42,10 +45,12 @@ Adopting it includes making the project pass it, in the same change.
     - ReSharper: `// ReSharper disable …` and `// ReSharper restore …`.
     - A shebang, which carries no reason.
 
-    Every directive but the shebang carries a reason on its own line, after ` -- `: at least one
-    word with a letter, as in `// eslint-disable-next-line no-console -- the vendor shim logs`. A
-    `/* */` directive whose text runs onto a second line fails. Comments whose tool drops them once
-    a reason follows are not tool directives: Babel's JSX pragmas after the file's first token,
+    Every directive but the shebang carries a reason on its own line, after the directive, its
+    arguments and ` -- `: at least one word with a letter, as in
+    `// eslint-disable-next-line no-console -- the vendor shim logs`. A ` -- ` inside an argument
+    value or before the directive is not a separator. A `/* */` directive whose text runs onto a
+    second line fails. Comments whose tool drops them once a reason follows are not tool
+    directives: Babel's JSX pragmas in a JavaScript file or after the file's first token,
     webpack magic comments, `@vite-ignore`, source-map URLs, `prettier-ignore` and Node's
     `node:coverage enable` and `disable`.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
