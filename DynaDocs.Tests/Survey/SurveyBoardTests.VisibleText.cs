@@ -6,6 +6,87 @@ public sealed partial class SurveyBoardTests
 {
     private const string EntitySignature = "[T3 &middot; reviewer · model](t3-thread://local/reviewer)";
     private const string WrappedFinding = "Blocker: The board&#10;omits the latest round.";
+    private const string EncodedThread = "[T3 · reviewer · model](t3-thread&#58;//local/reviewer)";
+
+    [Theory]
+    [InlineData(FailHeading + "\nBlocker:\fMissing input.", "FAIL")]
+    [InlineData(PinnedPass + "\nBlocker:\fMissing input.", "unknown")]
+    [InlineData(FailHeading + "\nBlocker:\u0085Missing input.", "FAIL")]
+    [InlineData(FailHeading + "\nBlocker:\u2028Missing input.", "FAIL")]
+    [InlineData(FailHeading + "\nBlocker:\u2029Missing input.", "FAIL")]
+    [InlineData(FailHeading + "\nBlocker:\vMissing input.", "FAIL")]
+    [InlineData(FailHeading + "\nBlocker:\tMissing input.", "FAIL")]
+    [InlineData(FailHeading + "\nBlocker:\rMissing input.", "unknown")]
+    [InlineData(FailHeading + "\nBlocker:\nMissing input.", "unknown")]
+    [InlineData(FailHeading + "\nBlocker:\r\nMissing input.", "unknown")]
+    [InlineData(FailHeading + "\n## Findings\n- Blocker:\fMissing input.", "FAIL")]
+    [InlineData(FailHeading + "\n## Findings\fBlockers\n- Missing input.", "unknown")]
+    [InlineData(FailHeading + "\n## Findings\rBlockers\n- Missing input.", "FAIL")]
+    [InlineData("## PASS\nNotes\u2028Ticket review\n" + Pass, "unknown")]
+    [InlineData("## PASS\r\nTicket review\r\n" + Pass, "PASS")]
+    [InlineData("## PASS · Ticket review\nNotes\u2029" + Pass, "unknown")]
+    [InlineData(PinnedPass + "\nNotes\f" + OtherSignature, "PASS")]
+    [InlineData(PinnedPass + "\nNotes\r" + OtherSignature, "unknown")]
+    [InlineData(PinnedPass + "\nNotes\u0085FAIL · Ticket review", "PASS")]
+    [InlineData(PinnedPass + "\nNotes\r\nFAIL · Ticket review", "unknown")]
+    [Trait("Job", "trap: DYD-2623 non-Markdown separators split one source line into multiple verdict fields")]
+    public void MarkdownBoundariesPreserveInlineWhitespace(string record, string expected)
+    {
+        ServeReview(Comment($"{record}\n\n{Signature}"));
+        var board = Board();
+        Assert.True(board.Contains($"review: {expected} DYD-2", StringComparison.Ordinal),
+            $"Expected {expected} for DYD-2 in {board}");
+    }
+
+    [Theory]
+    [InlineData(EncodedThread, Signature, "FAIL")]
+    [InlineData(Signature, EncodedThread, "FAIL")]
+    [InlineData("[T3 · reviewer · model](<t3-thread&#x3a;//local/reviewer>)", Signature, "FAIL")]
+    [InlineData("[T3 · reviewer · model](t3-thread&colon;//local/reviewer)", Signature, "FAIL")]
+    [InlineData("[T3 · reviewer · model](t3-thread:&#47;&#47;local/reviewer)", Signature, "FAIL")]
+    [InlineData("[T3 · reviewer · model](t3-thread\\://local/reviewer)", Signature, "FAIL")]
+    [InlineData(EncodedThread, OtherSignature, "unknown")]
+    [InlineData("Notes\r" + EncodedThread, Signature, "unknown")]
+    [InlineData("Notes\n" + EncodedThread, Signature, "unknown")]
+    [InlineData("Notes\r\n" + EncodedThread, Signature, "unknown")]
+    [InlineData("Notes\f" + Signature, Signature, "unknown")]
+    [InlineData("t3-thread&#58;//local/reviewer", Signature, "unknown")]
+    [InlineData("[T3 · reviewer · model](t3-thread&amp;#58;//local/reviewer)", Signature, "unknown")]
+    [InlineData("[T3 · reviewer · model](t3-thread&#58;//local/reviewer \"example\")", Signature, "unknown")]
+    [InlineData("> " + EncodedThread, Signature, "unknown")]
+    [InlineData(EncodedThread + " extra", Signature, "unknown")]
+    [InlineData("[T3 · reviewer · model](t3-thread://local/reviewer&#10;)", "[T3 · reviewer · model](t3-thread://local/reviewer&#10;)", "unknown")]
+    [Trait("Job", "trap: DYD-2623 a literal URL prefilter discarded valid one-line Markdown holder links")]
+    public void MarkdownBoundariesUseTheParsedHolderDestination(string holder, string signature, string expected)
+    {
+        var work = Issue("1", Started);
+        var comments = Comment(holder, "2026-02-02T00:00:00Z") + "," + Comment($"{Failure}\n{signature}");
+        _linear.Serve(_ => IssuesPage(Node(Details(work)) + "," +
+            Node(Details(Review("2"), comments: comments), relations: Connection(Outgoing("r", "related", work)))));
+
+        var board = Board();
+        Assert.True(board.Contains($"review: {expected} DYD-2", StringComparison.Ordinal),
+            $"Expected {expected} for DYD-2 in {board}");
+    }
+
+    [Theory]
+    [InlineData("2026-02-01T00:00:00Z", "FAIL", "reviewer")]
+    [InlineData("2026-02-02T00:00:00Z", "unknown", null)]
+    [InlineData("2026-02-05T00:00:00Z", "FAIL", "other")]
+    [Trait("Job", "trap: DYD-2623 parsed holder links compete by timestamp and only holders at verdict time can sign")]
+    public void MarkdownBoundariesResolveHoldersAtTheRelevantTime(string otherTime, string verdict, string? latest)
+    {
+        var work = Issue("1", Started);
+        var holders = Comment(OtherSignature, otherTime) + "," + Comment(EncodedThread, "2026-02-02T00:00:00Z");
+        var comments = holders + "," + Comment($"{Failure}\n{Signature}");
+        _linear.Serve(_ => IssuesPage(Node(Details(work, comments: holders)) + "," +
+            Node(Details(Review("2"), comments: comments), relations: Connection(Outgoing("r", "related", work)))));
+
+        var board = Board();
+        var holder = latest is null ? "—" : $"t3-thread://local/{latest}";
+        Assert.Contains($"recorded holder: {holder} | review: {verdict} DYD-2", board);
+        Assert.Single(_linear.Calls);
+    }
 
     [Theory]
     [InlineData(FailHeading, WrappedFinding, "FAIL")]

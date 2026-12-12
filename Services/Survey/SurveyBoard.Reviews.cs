@@ -79,7 +79,7 @@ internal static partial class SurveyBoard
 
     private static ReviewRecord ReadRecord(string body)
     {
-        var source = body.TrimEnd().ReplaceLineEndings("\n");
+        var source = body.TrimEnd().Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var raw = source.Split('\n');
         var lines = new StringBuilder?[raw.Length];
         var kinds = new LineKind[lines.Length];

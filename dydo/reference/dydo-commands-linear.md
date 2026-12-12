@@ -166,8 +166,10 @@ A written blocker is required for FAIL and contradicts PASS. Either verdict beco
   the section, even when empty or containing only code or an image. A heading inside a
   quote or code block leaves the section open.
 
-In ordinary prose and list items, a character reference for whitespace stays on its
-source line. For example, `Blocker: Missing&#10;input.` supplies one finding, while
+Only CR, LF and CRLF start another Markdown source line. A form feed, next line
+(U+0085), line separator (U+2028) or paragraph separator (U+2029) stays within
+the line, as does a character reference for whitespace. In ordinary prose,
+`Blocker: Missing&#10;input.` supplies one finding, while
 `Notes&#10;Blocker: Missing input.` does not start a labelled finding.
 
 Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
@@ -185,8 +187,10 @@ The same forms apply to a one-line holder comment. A thread URL may stand alone,
 in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
 occupy the whole line, with a plain label starting with `T3 · ` and no title. The label
 can include character references such as `&middot;`. Formatting inside it disqualifies
-the signature. The parsed destination must match the recorded thread. Both
-`[T3 · reviewer · model](t3-thread://local/reviewer)` and
+the signature. Holder links and signatures use the parsed Markdown destination.
+It must match the recorded thread and contain no whitespace. For example,
+`[T3 · reviewer · model](t3-thread://local/reviewer)`,
+`[T3 · reviewer · model](t3-thread&#58;//local/reviewer)` and
 `[T3 · reviewer · model](<t3-thread://local/reviewer>)` identify the same destination.
 Missing or conflicting evidence gives `unknown`. The board cannot authenticate the
 commenter or authorize a merge.
