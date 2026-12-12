@@ -24,8 +24,8 @@ agent coordination.
 - **Documentation tooling** - `dydo check`, `dydo fix`, indexes, and graph commands keep knowledge usable.
 - **Reviewed delivery knowledge** - Decisions, audits, and assimilation evidence remain in Git.
 
-dydo does not manage Linear objects or mirror their state. A fresh project scaffolds durable knowledge,
-with optional [working specs](../reference/working-specs/_working-specs.md); FutureFeatures live in Linear.
+dydo does not manage Linear objects or mirror their state. A fresh project scaffolds durable knowledge;
+feature specs and FutureFeatures live in Linear.
 
 ## Technology
 

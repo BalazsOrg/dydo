@@ -62,7 +62,7 @@ Input → Processing → Durable output
 | *[Type of code]* | `path/` |
 | Live work and current execution state | Linear |
 | Durable design rationale | `dydo/project/decisions/` |
-| Temporary shared feature intent | `dydo/reference/working-specs/<project-slug>/` |
+| Temporary shared feature intent | Linear: spec documents on the Project |
 
 ---
 

@@ -64,8 +64,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Decision** - a choice recorded in a Decision Record because it is hard to reverse, surprising
   later, and the result of a real trade-off. Tickets carry questions, Decision Records carry
   decisions, and the two are linked rather than copied.
-- **Feature spec** - a temporary current anchor for shared multi-ticket behavior under
-  `dydo/reference/working-specs/<project-slug>/`; the [spec convention](./feature-spec-convention.md) owns its lifecycle.
+- **Feature spec** - a temporary current anchor for shared multi-ticket behavior, kept as a Linear
+  document on its Project; the [spec convention](./feature-spec-convention.md) owns its lifecycle.
 - **FutureFeature** - an unscheduled strategic possibility recorded as a Linear ticket, distinct from
   a generic idea or delivery contract. It stays in `FutureFeature` until the user promotes or cancels it.
 - **Assimilation brief** - the durable account of what changed, what was learned, and what remains.
