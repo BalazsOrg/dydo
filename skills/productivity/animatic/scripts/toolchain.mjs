@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { prepareModel } from "./model-repair.mjs";
+import { checkMedia } from "./media.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
 // same physical path for module resolution, approval and the installer cwd.
@@ -193,30 +194,10 @@ function checkBinaries(bins) {
   if (missing.length) die(`missing ${missing.join(", ")} on PATH. Ask before installing ffmpeg.`);
 }
 
-function canMuxVideo() {
-  // Pipe a short fragmented MP4 to ffprobe. Nothing is written to disk.
-  const movie = spawnSync("ffmpeg", [
-    "-v", "error", "-filter_complex", "color=size=16x16:rate=30:duration=0.1[v];anullsrc=r=48000:cl=mono:d=0.1[a]",
-    "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1",
-  ]);
-  if (movie.status !== 0 || !movie.stdout?.length) return false;
-  const probe = spawnSync("ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", "pipe:0",
-  ], { input: movie.stdout, encoding: "utf8" });
-  if (probe.status !== 0) return false;
-  try {
-    const { streams } = JSON.parse(probe.stdout);
-    return streams.some(s => s.codec_type === "video" && s.codec_name === "h264")
-      && streams.some(s => s.codec_type === "audio" && s.codec_name === "aac");
-  } catch {
-    return false;
-  }
-}
-
 function checkVideoTools() {
   checkBinaries(["ffmpeg", "ffprobe"]);
-  if (!canMuxVideo()) die("Cannot verify libx264 and AAC in MP4. Ask before changing ffmpeg.");
+  const problem = checkMedia();
+  if (problem) die(`${problem}. Ask before changing ffmpeg.`);
 }
 
 function install(cmd, args, env = process.env) {
@@ -262,6 +243,20 @@ function checkNpmCache(cache) {
   }
 }
 
+// npm may reconcile an existing Kokoro dependency during any package step.
+// Keep both generations of the ONNX Runtime installer on the CPU path, even
+// when a caller changes its npm settings between check and setup.
+function cpuInstallEnv() {
+  const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
+  for (const key of Object.keys(env)) {
+    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir)$/i.test(key)
+      || /^(npm_config_)?onnxruntime[-_]node[-_]install([-_]cuda)?$/i.test(key)) delete env[key];
+  }
+  env.ONNXRUNTIME_NODE_INSTALL = env.npm_config_onnxruntime_node_install = "skip";
+  env.ONNXRUNTIME_NODE_INSTALL_CUDA = env.npm_config_onnxruntime_node_install_cuda = "skip";
+  return env;
+}
+
 function installPackages(wanted, missing) {
   const cache = path.join(HOME, ".npm-cache");
   const logs = path.join(cache, "_logs");
@@ -276,15 +271,12 @@ function installPackages(wanted, missing) {
     return fs.existsSync(file) ? sha(fs.readFileSync(file)) : null;
   });
   requireApproval("packages", `Missing or unusable: ${missing.join(", ")}`,
-    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
+    `npm will install or update ${wanted.join(", ")} and dependencies in ${HOME}, including changes to reconcile package.json. CPU setup will skip ONNX Runtime CUDA downloads. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
   if (effectiveHome(HOME) !== HOME) die("npm destination changed. Run check again.");
   fs.mkdirSync(HOME, { recursive: true });
   const manifest = path.join(HOME, "package.json");
   if (!fs.existsSync(manifest)) fs.writeFileSync(manifest, JSON.stringify({ name: "animatic-deps", private: true }));
-  const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
-  for (const key of Object.keys(env)) {
-    if (/^npm_config_(global|prefix|location|workspaces?|cache|logs[-_]?dir)$/i.test(key)) delete env[key];
-  }
+  const env = cpuInstallEnv();
   // Pin the child's defaults too. CLI options take precedence over npmrc
   // and resolve from HOME without interpolating paths into a Windows shell.
   env.npm_config_cache = cache;

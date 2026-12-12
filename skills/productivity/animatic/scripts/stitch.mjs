@@ -1,5 +1,6 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { FPS, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
 import path from "node:path";
 import { SR, die, flags, sha, ttsKey } from "./toolchain.mjs";
 import { voiceFile, pcm, toWav, saveRate, wordCount } from "./speech.mjs";
@@ -43,7 +44,6 @@ async function samplesFor(m, build, key) {
 // nothing in Windows' player and is mangled on upload). Each moment lasts a
 // whole number of frames, so the audio, the timeline and the video agree to
 // the sample. x264 is fast here: a held still is all skipped blocks.
-const FPS = 30;
 const frameCount = seconds => Math.max(2, Math.round(seconds * FPS));
 const playbackSeconds = seconds => frameCount(seconds) / FPS;
 const stitch = async ({ dir, build, moments }) => {
@@ -81,10 +81,7 @@ const stitch = async ({ dir, build, moments }) => {
   // Straight from the PNGs: each still converted to yuv420p once, then
   // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
   const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
-  const r = spawnSync("ffmpeg", ["-y", "-hide_banner", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-i", track,
-    "-map", "0:v", "-map", "1:a", "-vf", `setsar=1,format=yuv420p,fps=${FPS}`, "-frames:v", String(frames),
-    "-c:v", "libx264", "-preset", "superfast", "-tune", "stillimage", "-crf", "26", "-g", String(10 * FPS), "-force_key_frames", keys,
-    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-ac", "1", "-t", t.toFixed(6), "-movflags", "+faststart", out], { encoding: "utf8" });
+  const r = spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, out), { encoding: "utf8" });
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
   fs.writeFileSync(path.join(build, "timeline.json"), JSON.stringify(timeline, null, 2));
   // The real speaking rate of this run sharpens the next estimate.
@@ -137,9 +134,8 @@ const verify = async ({ out, timeline, total, frames }) => {
   fs.writeFileSync(refs, `ffconcat version 1.0\n${samples.map((x) => `file ${q(x.s.frame)}\nduration 1\n`).join("")}`);
   const pick = samples.map((x) => `eq(n\\,${x.n})`).join("+");
   const [ssimLog, vol] = await Promise.all([
-    ff(["-v", "error", "-i", out, "-f", "concat", "-safe", "0", "-i", refs, "-filter_complex",
-      `[0:v]select=${pick},format=yuv420p,settb=1/${FPS},setpts=N[a];[1:v]setsar=1,format=yuv420p,settb=1/${FPS},setpts=N[b];[a][b]ssim=stats_file=-`, "-f", "null", "-"]),
-    ff(["-i", out, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"]),
+    ff(comparisonArgs(out, refs, pick)),
+    ff(volumeArgs(out)),
   ]);
   fs.rmSync(refs, { force: true });
   const ssims = [...ssimLog.matchAll(/All:([\d.]+)/g)].map((m) => Number(m[1]));

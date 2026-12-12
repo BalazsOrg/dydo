@@ -252,3 +252,48 @@ test("full readiness does not require the lavfi input device", t => {
   succeeds(run("check", [], { MISSING_CODEC: "lavfi" }), /Ready/);
   assert.equal(actions(), "");
 });
+
+// Job: trap: DYD-2588, a CPU package approval could trigger a CUDA download.
+for (const inherited of ["missing", "overridden"]) {
+  test("CPU setup skips CUDA when the original setting is " + inherited, t => {
+    const { run, hide, actions, read } = fixture(t);
+    hide("node_modules/shiki");
+    const approved = approval(run, /shiki/, { npm_config_onnxruntime_node_install_cuda: "skip" });
+    const env = { TEST_ORT: "12" };
+    if (inherited === "overridden") Object.assign(env, {
+      ONNXRUNTIME_NODE_INSTALL_CUDA: "12", NPM_CONFIG_ONNXRUNTIME_NODE_INSTALL_CUDA: "12",
+      npm_config_onnxruntime_node_install_cuda: "11", "npm_config_onnxruntime-node-install-cuda": "12",
+      ONNXRUNTIME_NODE_INSTALL: "cuda12", npm_config_onnxruntime_node_install: "cuda12",
+    });
+    succeeds(run("setup", approved, env), /check/);
+    assert.equal(actions(), "npm ");
+    assert.deepEqual(JSON.parse(read("ort-settings")), { direct: "skip", fromNpm: "skip" });
+    hide("node_modules/shiki");
+    stopped(run("check", [], env), /CPU.*skip.*CUDA/i);
+    assert.equal(actions(), "npm ");
+  });
+}
+
+// Job: trap: DYD-2588, optional source generators prevented a working renderer from building.
+test("production media tools build without source generators", t => {
+  const { run, file, actions } = fixture(t);
+  const env = { MISSING_MEDIA: "generators" };
+  const flags = ["--engine", "espeak", "--target", "0"];
+  const before = fs.readdirSync(file("."));
+  succeeds(run("check", flags, env), /Ready/);
+  assert.deepEqual(fs.readdirSync(file(".")), before);
+  succeeds(run("build", flags, env), /verified/);
+  assert.equal(actions(), "");
+});
+
+// Job: trap: DYD-2588, a synthetic MP4 alone missed the actual input and verification paths.
+for (const missing of ["concat", "png", "wav", "setsar", "format=yuv420p", "fps=30", "ssim", "volumedetect"]) {
+  test("production media readiness rejects missing " + missing, t => {
+    const { run, actions } = fixture(t);
+    const env = { MISSING_MEDIA: missing };
+    for (const verb of ["check", "build"]) stopped(run(verb, [], env), /ffmpeg/i);
+    succeeds(run("check", ["--stage", "render"], env), /Ready for render/);
+    succeeds(run("check", ["--stage", "speech"], env), /Ready for speech/);
+    assert.equal(actions(), "");
+  });
+}

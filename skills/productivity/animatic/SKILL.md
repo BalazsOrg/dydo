@@ -26,7 +26,7 @@ The project's choice of tools lives in `dydo/reference/animatic.md`: `dydo init`
 
 For a standalone command, run just that stage. `say` and `speak` check speech tools. `render` needs Playwright and Chromium and shows escaped plain code when Shiki is absent. If a requirement is missing, use `check --stage speech` for `say` or `speak`, or `check --stage render` for `render`. Keep that stage flag on the approved setup and the next check. A stage check covers only that stage.
 
-**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and uses ffmpeg to make a short MP4 in memory. It verifies both the H.264 video from libx264 and the AAC audio with ffprobe. For SAPI it checks the selected voice without speaking.
+**For the full pipeline**, check locally with this run's flags, including after any flag change. The check requires Shiki, starts Chromium and runs ffmpeg on the bundled PNG sequence and WAV. It checks the resulting MP4 in memory for libx264 video, AAC audio, frame similarity and volume. For SAPI it checks the selected voice without speaking.
 
 ```
 node "<skill>/scripts/animatic.mjs" check <flags>
@@ -34,11 +34,11 @@ node "<skill>/scripts/animatic.mjs" check <flags>
 
 - **Ready.** Go straight to work. Skip setup and its question, even in a fresh session or with another ready voice. A saved rate is only a timing estimate.
 - **Setup step reported.** Show the user the exact change and destination printed by `check`. Ask for direct approval in the session that will run it. Prior use and project files grant no permission. If the user declines or cannot answer, stop with the cache untouched.
-- **After a direct yes**, replace `<step>` with the identifier from that check. Run `node "<skill>/scripts/animatic.mjs" setup --approved <step> <flags>`. For Kokoro package installation on Linux x64, prefix the command with `npm_config_onnxruntime_node_install_cuda=skip`.
+- **After a direct yes**, replace `<step>` with the identifier from that check. Run `node "<skill>/scripts/animatic.mjs" setup --approved <step> <flags>`. The CLI configures npm to skip ONNX Runtime CUDA downloads.
 - **Check again** after each step or a change during use. Each new install, update or download needs its own approval. Never save an approval in the flags. Continue only on `Ready`.
 - **Other error.** Show the cause, including any Chromium startup failure. Fix the local problem before checking again. Ask first if the fix involves installation.
 
-npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup uses the resolved local directory even if npm defaults to global installation or another prefix. It keeps downloads in `$ANIMATIC_HOME/.npm-cache` and npm logs in its `_logs` directory. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation with supporting binaries in its browser cache (about 700 MB on Linux). Check the resolved destination for every step. If a link points elsewhere, check again and get approval for the new destination.
+npm may update the whole selected package list under `$ANIMATIC_HOME` (default `~/.cache/animatic`). Setup uses the resolved local directory even if npm defaults to global installation or another prefix. It keeps downloads in `$ANIMATIC_HOME/.npm-cache` and npm logs in its `_logs` directory. Playwright and Shiki take about 35 MB. A new Playwright version may need a separate Chromium installation with supporting binaries in its browser cache (about 700 MB on Linux). Check the resolved destination for every step. A home alias resolves to its target. If that target changes, check again and get approval for the new destination. If setup rejects a redirected cache entry, stop and report its path.
 
 Kokoro takes about 470 MB including its runtime and model. A model repair downloads and verifies a fresh copy (about 90 MB) before swapping the model directory. Only one repair can run at a time. Setup checks the replacement in place and restores the previous directory if verification fails. If setup reports a repair in progress, wait for it to finish and check again. If ownership is uncertain, stop and report the path for inspection. Leave the lock and files in place.
 

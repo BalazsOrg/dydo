@@ -21,7 +21,7 @@ Before a full build, run `check` with these flags. On `Ready`, skip setup and it
 
 ## Stages
 
-- **Voice** uses Kokoro `af_heart` on the CPU, offline and without a key. The packages and model take about 470 MB under `$ANIMATIC_HOME` (default `~/.cache/animatic`). On Linux x64, set `npm_config_onnxruntime_node_install_cuda=skip` for the approved Kokoro package step to skip the CUDA download.
+- **Voice** uses Kokoro `af_heart` on the CPU, offline and without a key. The packages and model take about 470 MB under `$ANIMATIC_HOME` (default `~/.cache/animatic`). The CLI configures npm to skip ONNX Runtime CUDA downloads during package setup.
 - **Renderer**: generated frames on the kit (Playwright).
 - **Style**: the plain kit.
 - **Stitcher**: ffmpeg, through `build`.

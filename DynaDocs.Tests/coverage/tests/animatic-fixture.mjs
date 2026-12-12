@@ -120,7 +120,30 @@ function fixture(t) {
       fs.writeFileSync(command === "ffmpeg" ? args.at(-1) : args[args.indexOf("-w") + 1], wav);
       return proc;
     };
+    function checkProbeInputs(args) {
+      const inputs = args.flatMap((arg, i) => arg === "-i" ? [args[i + 1]] : []);
+      const [list, track] = inputs;
+      const lines = fs.readFileSync(list, "utf8").split("\\n");
+      if (lines[0] !== "ffconcat version 1.0" || !lines.includes("option framerate 30")) throw Error("missing PNG sequence");
+      const frame = lines.find(line => line.startsWith("file ")).slice(5);
+      const png = fs.readFileSync(path.resolve(path.dirname(list), frame));
+      const wav = fs.readFileSync(track);
+      if (png.toString("ascii", 1, 4) !== "PNG" || wav.toString("ascii", 8, 12) !== "WAVE" ||
+          wav.readUInt32LE(24) !== 48000 || wav.length < 44 + 9600) throw Error("invalid probe inputs");
+    }
+    function missingMedia(args) {
+      const missing = process.env.MISSING_MEDIA;
+      if (missing === "generators") return args.some(arg => /color=|anullsrc|lavfi/.test(arg));
+      if (missing === "concat") return args.includes("concat");
+      if (missing === "png") return args.some(arg => arg.endsWith(".ffconcat") && fs.readFileSync(arg, "utf8").includes(".png"));
+      if (missing === "wav") return args.some(arg => arg.endsWith(".wav"));
+      return missing && args.some(arg => arg.includes(missing));
+    }
     child.spawnSync = (command, args, options) => {
+      if (command === "ffmpeg" && args.includes("pipe:0") && args.includes("null")) {
+        if (missingMedia(args) || !options.input?.length) return {status:1};
+        return {status:0, stdout:"All:1", stderr:"mean_volume: -20 dB"};
+      }
       if (command === "ffprobe" && args.includes("pipe:0")) {
         const streams = [{codec_type:"video", codec_name:"h264"}, {codec_type:"audio", codec_name:"aac"}];
         if (process.env.EMPTY_AUDIO) streams.pop();
@@ -128,7 +151,9 @@ function fixture(t) {
       }
       if (command === "ffmpeg" && args.includes("libx264")) {
         if (args.includes("pipe:1")) {
-          const unavailable = process.env.NO_X264 || args.includes(process.env.MISSING_CODEC);
+          if (args.at(-3) !== "-f" || args.at(-2) !== "mp4") return { status: 1 };
+          if (args.includes("concat")) checkProbeInputs(args);
+          const unavailable = process.env.NO_X264 || args.includes(process.env.MISSING_CODEC) || missingMedia(args);
           return { status: unavailable ? 1 : 0, stdout: Buffer.from("mp4") };
         }
         if (args.includes("null")) return { status: process.env.NO_X264 ? 1 : 0 };
@@ -152,6 +177,14 @@ function fixture(t) {
       if (["sh", "where"].includes(command)) return {status:0};
       fs.appendFileSync("actions", command + " ");
       if (command === "npm" && fs.existsSync("node_modules/shiki.absent")) {
+        if (process.env.TEST_ORT) {
+          const settings = Object.entries(options.env).filter(([key]) =>
+            /^(npm_config_)?onnxruntime[-_]node[-_]install([-_]cuda)?$/i.test(key));
+          const direct = options.env.ONNXRUNTIME_NODE_INSTALL_CUDA;
+          const fromNpm = options.env.npm_config_onnxruntime_node_install_cuda || process.env.TEST_ORT;
+          if (settings.some(([,value]) => value !== "skip") || (direct || fromNpm) !== "skip") fs.appendFileSync("actions", "CUDA ");
+          fs.writeFileSync("ort-settings", JSON.stringify({ direct, fromNpm }));
+        }
         const global = !args.includes("--global=false") && (options.env.NPM_CONFIG_GLOBAL === "true" || process.env.TEST_GLOBAL);
         const prefix = args.find(arg => arg.startsWith("--prefix="))?.slice(9) || options.env.npm_config_prefix || process.env.TEST_PREFIX || ".";
         fs.writeFileSync("npm-target", path.resolve(options.cwd, prefix, global ? "lib/node_modules" : "node_modules"));
