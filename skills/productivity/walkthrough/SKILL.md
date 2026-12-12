@@ -35,10 +35,17 @@ or a review left doubt.
 
 Bring him only rulings reviewers made and calls truly his: no agent's job, and left open by his
 recorded words, the project's truth documents, the statechart, where the project has one, the spec
-and the decision records. For a finding with no ruling, open a Review ticket that asks only for its
-ruling and dispatch a fresh agent onto it, briefed with `/ticket-captain`, and wait for the ruling
-before the tour; never bring it to him. State each item you put to him in plain words, what it
-does or what it changes; a DR's number, a rule ID, a state name, a finding number or a ticket key
+and the decision records. Return an unruled finding to its independent reviewer. If none owns it,
+the ticket's officer arranges a Review for a fresh independent reviewer to rule on that finding alone.
+
+Only the authorised dispatch owner sends a captain, including the reviewer. If that is not you,
+pass the need and the following instruction to the ticket's officer. For each dispatch, follow Brief
+(`skills/roles/officers/ticket-captain/resources/brief.md`) and copy the hold instructions from
+“One dispatcher” in `/wayfinder` into the brief.
+
+Wait for the ruling before the tour. Never put an unruled finding to the user.
+State each item you put to him in plain words, what it does or what it changes.
+A DR's number, a rule ID, a state name, a finding number or a ticket key
 may follow, never stand in its place. Restate a finding he rules on as what is wrong and what the
 fix would change, never only its number or a quote from the review record.
 

@@ -52,6 +52,7 @@ Resources:
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
+1. Re-read the Linear ticket immediately before each liveness comment, record update, status change, resume or dispatch, even between a stopped comment and the reset to Todo. Apply “Holds” in `/wayfinder` each time. If held, skip the rest of its recovery and continue with other tickets. Once all holds are released, reassess the finding against the current record.
 1. A liveness finding on a ticket that is alive: comment `liveness <UTC time>: alive`, and the finding snoozes one window.
 1. A liveness finding on a ticket whose record is behind: comment `liveness <UTC time>: record behind` and bring the record up to date (Done, a blocker Bug, …).
 1. A liveness finding on a stopped ticket: comment `liveness <UTC time>: stopped` and set the ticket back to Todo; resume the same agent's thread the first time, and dispatch a fresh agent when the same ticket stops again; the old thread link stays as history.
