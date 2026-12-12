@@ -9,6 +9,7 @@ manual Coverage workflow each leg's plain test step decides its job, never its c
 import contextlib
 import io
 import json
+import os
 import re
 import runpy
 import subprocess
@@ -968,6 +969,123 @@ class RecordedTestVerdictTests(unittest.TestCase):
                 with mock.patch.object(csharp_coverage.subprocess, 'run', return_value=completed):
                     self.assertEqual(status, csharp_coverage.run_subject(ROOT, Path(folder) / 'subject.json'))
                 self.assertEqual(status, csharp_coverage.recorded_suite(folder))
+
+    @unittest.skipIf(sys.platform == 'win32' or getattr(os, 'geteuid', lambda: 1)() == 0,
+                     'POSIX folder permissions, which a superuser ignores')
+    def test_a_receipt_folder_that_loses_write_access_after_passing_tests_exits_2(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, when the receipt folder stops accepting writes
+        while the TAP report still can, a passing test stays passed and the campaign has no report, exit 2"""
+        locks = ("const fs = require('node:fs');\n"
+                 "const { output } = JSON.parse(fs.readFileSync(process.env.DYDO_TYPESCRIPT_COVERAGE, 'utf8'));\n"
+                 "require('node:test')('a', () => { fs.chmodSync(output, 0o500); });\n")
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                campaign, suite = self.statechart_campaign(folder, locks)
+            finally:
+                os.chmod(Path(folder) / 'raw' / 'istanbul', 0o700)
+        self.assertEqual(0, suite, campaign.stdout)
+        self.assertEqual(2, campaign.returncode, campaign.stderr)
+        self.assertIn('receipts were not written after the tests passed', campaign.stderr)
+
+
+# The exit a suite wrapper carries a failure it could not record on: a contract between processes,
+# so it is spelled here as the number python_suite.py and javascript_coverage.cjs exit with.
+UNRECORDED_FAILURE = 3
+
+
+class UnrecordedFailureTests(unittest.TestCase):
+    """Failed tests whose verdict record cannot be written still reach the row as exit 1; a passing
+    suite without its record is still no report, exit 2 (DYD-2498)."""
+
+    def test_python_suite_carries_a_failure_it_cannot_record_on_its_exit(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, python_suite.py exits UNRECORDED_FAILURE when its
+        tests failed and its verdict file cannot be written, and 0 when they passed"""
+        for body, expected in (('def test_a(self): self.fail()', UNRECORDED_FAILURE), ('def test_a(self): pass', 0)):
+            with self.subTest(body), tempfile.TemporaryDirectory() as folder:
+                tests = Path(folder) / 'tests'
+                tests.mkdir()
+                (tests / 'test_x.py').write_text(f'import unittest\nclass X(unittest.TestCase):\n    {body}\n',
+                                                 encoding='utf-8')
+                run = subprocess.run([sys.executable, '-m', 'python_suite', str(Path(folder) / 'missing' / 'suite.json'),
+                                      'discover', '-s', str(tests), '-p', 'test_*.py'],
+                                     cwd=TOOLS, capture_output=True, text=True)
+                self.assertEqual(expected, run.returncode, run.stderr)
+        import python_suite
+        self.assertEqual(UNRECORDED_FAILURE, getattr(python_suite, 'UNRECORDED_FAILURE', None))
+
+    def test_each_collector_reports_an_unrecorded_failure_as_failed_tests(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, for every collector a suite that failed without a
+        readable record of it exits 1 with the functional finding, never 2"""
+        import gate_adapter
+
+        def dotnet(argv, _cwd):
+            (_argument(argv, '--assurance-output') / 'raw').mkdir(parents=True)
+            return UNRECORDED_FAILURE
+
+        statechart = [mock.patch('statechart_platform.native_platform', return_value='linux'),
+                      mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION)]
+        patches = {
+            'python': [mock.patch('python_platform.load_selection', return_value={}),
+                       mock.patch('python_coverage._run_reported', side_effect=_reported(None, UNRECORDED_FAILURE))],
+            'dotnet': [mock.patch('dotnet_platform.native_platform', return_value='linux'),
+                       mock.patch('dotnet_platform.load_selection', return_value={}),
+                       mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=dotnet)],
+            'viewer': [mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)],
+            'statechart': [*statechart, mock.patch.object(gate_adapter, 'run_coverage_command', return_value=1)]}
+        for stack, stack_patches in patches.items():
+            with self.subTest(stack=stack), tempfile.TemporaryDirectory() as folder:
+                exit_code, payload = MeasurementCrashTests.collected(stack, folder, stack_patches)
+                self.assertEqual(1, exit_code, payload)
+                self.assertEqual(['functional'], [finding['gate'] for finding in payload['findings']])
+
+    def test_a_statechart_campaign_without_a_report_still_exits_2(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, the statechart campaign's own exit 2 without a TAP
+        record stays no report, never failed tests"""
+        import gate_adapter
+        patches = [mock.patch('statechart_platform.native_platform', return_value='linux'),
+                   mock.patch('statechart_platform.load_selection', return_value=_STATECHART_SELECTION),
+                   mock.patch.object(gate_adapter, 'run_coverage_command', return_value=2)]
+        with tempfile.TemporaryDirectory() as folder:
+            exit_code, payload = MeasurementCrashTests.collected('statechart', folder, patches)
+        self.assertEqual(2, exit_code, payload)
+        self.assertEqual([], payload['findings'])
+
+    def test_a_c8_test_command_that_cannot_record_its_failure_exits_1(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, a c8 test command that failed and whose verdict
+        cannot be written exits 1; one that passed without its verdict exits 2"""
+        blocks = ("const fs = require('fs'), path = require('path');\n"
+                  "fs.mkdirSync(path.join(process.argv[2], 'suite.json'), { recursive: true });\n")
+        failed = MeasurementCrashTests.c8_campaign(blocks + 'process.exitCode = 1;\n')
+        self.assertEqual(1, failed.returncode, failed.stderr)
+        self.assertEqual(2, MeasurementCrashTests.c8_campaign(blocks).returncode)
+
+    def test_the_dotnet_campaign_carries_a_failure_its_subject_cannot_record(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2498, a .NET subject whose tests failed and whose verdict
+        cannot be written exits UNRECORDED_FAILURE, and the campaign passes that exit up"""
+        import csharp_coverage
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(csharp_coverage.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)):
+                self.assertEqual(UNRECORDED_FAILURE,
+                                 csharp_coverage.run_subject(ROOT, Path(folder) / 'missing' / 'subject.json'))
+            with (mock.patch.dict('os.environ'),
+                  mock.patch.object(csharp_coverage, '_build', return_value={}),
+                  mock.patch.object(csharp_coverage, '_instrument', return_value=True),
+                  mock.patch.object(csharp_coverage, '_run_recorded', return_value={'exit': UNRECORDED_FAILURE})):
+                self.assertEqual(UNRECORDED_FAILURE, csharp_coverage.run_campaign(folder, Path(folder) / 'results'))
+
+    def test_a_campaign_without_a_report_does_not_say_its_tests_failed(self):
+        """Job: contract: DYD-2355, DYD-2499, run_tests.py names a campaign's exit 2 as a measurement or
+        collection failure, not failed tests"""
+        import run_tests
+        output = io.StringIO()
+        with (mock.patch.object(sys, 'argv', ['run_tests.py', '--assurance-output', '/unused']),
+              mock.patch.object(run_tests, 'contain_descendants', return_value=None),
+              mock.patch.object(run_tests, 'run_tests', return_value=2),
+              contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as exited):
+            run_tests.main()
+        self.assertEqual(2, exited.exception.code)
+        self.assertIn('measurement or collection failed', output.getvalue())
+        self.assertNotIn('Tests failed', output.getvalue())
 
 
 def _platform_report(commit, findings=(), notes=()):

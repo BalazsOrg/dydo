@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
+from python_suite import UNRECORDED_FAILURE, record_verdict
 from release_proof import coverage_filter
 
 
@@ -90,8 +91,7 @@ def run_subject(root, verdict, tests=None, results=None):
         result = subprocess.run(command, cwd=root, env=environment)
         if not status and result.returncode:
             status = result.returncode
-    Path(verdict).write_text(json.dumps({"exit": status}) + "\n", encoding="utf-8")
-    return status
+    return record_verdict(verdict, status)
 
 
 def recorded_suite(output):
@@ -477,6 +477,9 @@ def run_campaign(root, result_root, extra_args=None, platform=None):
     row = _run_recorded("altcover-runner", runner, root, result_root, commands)
     # The suite's own record is the test verdict; the runner's exit also covers AltCover's collection.
     suite = recorded_suite(result_root)
+    if suite is None and row["exit"] == UNRECORDED_FAILURE:
+        # The suite failed and could not record it; the runner passes its exit up to the gate.
+        return UNRECORDED_FAILURE
     if suite is None:
         raise ValueError(f"The suite recorded no verdict; the AltCover runner exited {row['exit']}")
     if suite:

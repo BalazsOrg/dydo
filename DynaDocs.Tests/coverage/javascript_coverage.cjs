@@ -4,7 +4,10 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
-const RECEIPT_FAILED = '.failed';
+const PENDING = '.pending';
+// A suite wrapper's exit when its tests failed and it could not write its verdict record: the failed
+// tests still reach the row on the process exit (DYD-2498). python_suite.py names the same code.
+const UNRECORDED_FAILURE = 3;
 
 function loadMetrics() {
   try {
@@ -172,8 +175,13 @@ function suiteRun(verdict, command) {
   const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
   const status = Number.isInteger(result.status) ? result.status : 130;
-  fs.mkdirSync(path.dirname(verdict), { recursive: true });
-  fs.writeFileSync(verdict, JSON.stringify({ exit: status }) + '\n');
+  try {
+    fs.mkdirSync(path.dirname(verdict), { recursive: true });
+    fs.writeFileSync(verdict, JSON.stringify({ exit: status }) + '\n');
+  } catch (error) {
+    console.error(`The suite verdict could not be recorded: ${error.message}`);
+    return status === 0 || status === 130 ? status : UNRECORDED_FAILURE;
+  }
   return status;
 }
 
@@ -207,6 +215,8 @@ function campaign(root, output, targets, command) {
   if (!Number.isInteger(result.status)) return 130;
   // The test command's own exit is the verdict; c8's exit says only whether its report was written (DYD-2355).
   const suite = recordedSuite(verdict);
+  // c8 exits with its test command's exit, which carries a failure the command could not record.
+  if (suite === null && result.status === UNRECORDED_FAILURE) return 1;
   if (suite === null) throw new Error(`The test command recorded no verdict; c8 exited ${result.status}`);
   if (suite !== 0) return suite === 130 ? 130 : 1;
   if (result.status !== 0) throw new Error(`c8 exited ${result.status} after the tests passed`);
@@ -254,24 +264,46 @@ function typescriptHook() {
     if (!code) return nextLoad(url, context);
     return { format: 'module', source: fs.readFileSync(code, 'utf8'), shortCircuit: true };
   } });
+  // The receipt is opened at startup, so writing it at exit needs no new access to the folder.
+  const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
+  let pending = null;
+  try {
+    pending = fs.openSync(`${report}${PENDING}`, 'wx');
+  } catch (error) {
+    console.error(`Coverage receipt ${report} could not be opened: ${error.message}`);
+  }
   process.on('exit', () => {
-    const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
+    // A lost receipt is a failed measurement, never a failed test: nothing here may throw, or the
+    // test whose assertions passed would fail (DYD-2355, DYD-2498).
     try {
-      // Deliberately killed test children must not publish an unfinished JSON document.
-      fs.writeFileSync(`${report}.pending`, JSON.stringify(globalThis.__dydo_ts_coverage__ || {}));
-      fs.renameSync(`${report}.pending`, report);
+      publishReceipt(pending, report);
     } catch (error) {
-      // A lost receipt is a failed measurement, never a failed test: a throw here would fail the
-      // test whose assertions passed (DYD-2355). Only an unrecordable loss still throws.
-      fs.writeFileSync(`${report}${RECEIPT_FAILED}`, `${error.stack || error}\n`);
+      try { console.error(`Coverage receipt ${report} was not published: ${error.message}`); } catch { /* none left */ }
     }
   });
 }
 
-// The receipts the campaign's processes could not write; any one leaves the report incomplete.
-function failedReceipts(output) {
-  return fs.readdirSync(output).filter(name => name.endsWith(RECEIPT_FAILED))
-    .map(name => fs.readFileSync(path.join(output, name), 'utf8').trim());
+function publishReceipt(pending, report) {
+  if (pending === null) throw new Error('its pending file was never opened');
+  let body, unserializable = null;
+  try {
+    body = JSON.stringify(globalThis.__dydo_ts_coverage__ || {});
+  } catch (error) {
+    unserializable = error;
+    body = `unserializable: ${error.message}`;
+  }
+  // A nonempty pending receipt left unpublished is how the campaign learns of the loss.
+  fs.writeSync(pending, body);
+  fs.closeSync(pending);
+  if (unserializable) throw unserializable;
+  fs.renameSync(`${report}${PENDING}`, report);
+}
+
+// Receipts written at exit but never published; any one leaves the report incomplete. An empty
+// pending receipt is a process killed before its exit, which publishes nothing.
+function unpublishedReceipts(output) {
+  return fs.readdirSync(output).filter(name => name.endsWith(PENDING))
+    .filter(name => fs.statSync(path.join(output, name)).size > 0);
 }
 
 function typescriptCampaign(configFile, command) {
@@ -295,9 +327,9 @@ function typescriptCampaign(configFile, command) {
   if (result.error) throw result.error;
   if (!Number.isInteger(result.status)) return 130;
   // The suite's own reporter decides failed tests; a passing run that lost a receipt has no report.
-  const failed = failedReceipts(config.output);
-  if (result.status === 0 && failed.length) {
-    throw new Error(`${failed.length} coverage receipts were not written after the tests passed:\n${failed.join('\n')}`);
+  const lost = unpublishedReceipts(config.output);
+  if (result.status === 0 && lost.length) {
+    throw new Error(`${lost.length} coverage receipts were not written after the tests passed:\n${lost.join('\n')}`);
   }
   return result.status;
 }

@@ -17,6 +17,7 @@ from gate_run import STATIC_GATE_INTERPRETER, checked_result, result
 from gate_discovery import ordinary_discovery as _ordinary_discovery
 from gate_policy import SelectedTestsFailed
 from gate_versions import importer_pins
+from python_suite import UNRECORDED_FAILURE
 
 
 CLEANUP_SECONDS = 30
@@ -606,6 +607,15 @@ def _vitest_suite(report):
     return (1 if failed or not ran else 0), names
 
 
+def _closed_suite(suite, child, no_report=()):
+    """The suite verdict, failing closed toward failed tests: a runner that exits failing, other than
+    with its campaign's own `no_report` exits, without a readable suite record may have failed tests
+    it could not record, so it counts as failed (DYD-2498)."""
+    if suite is None and child not in (0, *no_report):
+        return 1
+    return suite
+
+
 def _walked_targets(root, raw, inventory, targets):
     """The static row's own walker, run over the coverage targets."""
     from gate_collect import Collectors
@@ -706,6 +716,7 @@ def collect_viewer_coverage(root, raw, inventory, verdict=None):
     started = time.monotonic()
     child = run_coverage_command(argv, root)
     suite, failing = _vitest_suite(report)
+    suite = _closed_suite(suite, child)
     return _typescript_coverage(root, raw, inventory, {
         "runner": "vitest", "stack": "viewer", "base": root / "viewer", "lcov": lcov, "failing": failing,
         "facts": {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)},
@@ -746,6 +757,8 @@ def collect_statechart_coverage(root, raw, inventory, verdict=None):
     started = time.monotonic()
     child = run_coverage_command(argv, package)
     suite, failing, skipped = _node_test_suite(report)
+    # Exit 2 is javascript_coverage.cjs's own: no report, after tests that passed or never ran.
+    suite = _closed_suite(suite, child, no_report=(2,))
     return _typescript_coverage(root, raw, inventory, {
         "runner": "node --test", "stack": "statechart", "base": package, "lcov": lcov, "failing": failing,
         "platform": platform, "selection": selection,
@@ -803,7 +816,7 @@ def _failed_suite(evidence, status):
 def _dotnet_incomplete(raw, child, suite):
     """The error of a campaign that left no report: no suite record, or a measurement that failed
     after its record. A recorded failed suite keeps its verdict, whatever its cleanup did."""
-    if suite is not None and (child == 0 or (child == 1 and suite)):
+    if suite is not None and (child == 0 or (child in (1, UNRECORDED_FAILURE) and suite)):
         return None
     incomplete = {"gate": "csharp-coverage", "message": "native campaign incomplete"}
     if suite is None:
@@ -840,6 +853,8 @@ def collect_dotnet_coverage(root, raw, inventory, verdict=None):
     child = run_coverage_command(argv, root)
     # The suite's own record is the test verdict: AltCover's runner exit also covers its collection.
     suite = recorded_suite(evidence)
+    if suite is None and child == UNRECORDED_FAILURE:
+        suite = 1  # the suite failed and could not record it; the campaign's exit carries it (DYD-2498)
     incomplete = _dotnet_incomplete(raw, child, suite)
     facts = {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)}
     tests, finding = _dotnet_verdict(evidence, platform, selection, suite)

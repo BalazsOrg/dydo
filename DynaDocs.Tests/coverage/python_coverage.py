@@ -456,6 +456,7 @@ def collect(root, output, source_paths, command):
     import coverage
     import sysconfig
     from python_runtime import inventory_cache
+    from python_suite import UNRECORDED_FAILURE
     root, output = Path(root).resolve(), Path(output).resolve()
     if output.exists() or not source_paths or not command:
         raise ValueError("Python campaign requires a new output and nonempty sources/command")
@@ -487,6 +488,8 @@ def collect(root, output, source_paths, command):
     argv = [placeholders.get(item, item) for item in command]
     returncode, failures = _run_reported(argv, root, env, config, config_path)
     suite = _recorded_suite(verdict)
+    if suite is None and returncode == UNRECORDED_FAILURE:
+        suite = 1  # the suite failed and could not record it; its exit carries the verdict (DYD-2498)
     if suite:
         # The suite's own recorded failure is the verdict; no measurement step may replace it (DYD-2355).
         return suite

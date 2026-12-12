@@ -11,12 +11,26 @@ import sys
 import unittest
 from pathlib import Path
 
+# The exit of a suite whose tests failed and whose verdict could not be recorded. The campaigns that
+# read a verdict record (python_coverage, csharp_coverage, javascript_coverage.cjs) take it as failed tests.
+UNRECORDED_FAILURE = 3
+
 
 def main(argv):
     verdict, *arguments = argv
     result = unittest.main(module=None, argv=["python -m unittest", *arguments], exit=False).result
     code = 0 if result.wasSuccessful() and result.testsRun else 1
-    Path(verdict).write_text(json.dumps({"exit": code}) + "\n", encoding="utf-8")
+    return record_verdict(verdict, code)
+
+
+def record_verdict(verdict, code):
+    """Records suite exit `code` at `verdict` and returns the process exit. A failure that cannot
+    be recorded still reaches the campaign, as UNRECORDED_FAILURE on the exit (DYD-2498)."""
+    try:
+        Path(verdict).write_text(json.dumps({"exit": code}) + "\n", encoding="utf-8")
+    except OSError as error:
+        print(f"The suite verdict could not be recorded: {error}", file=sys.stderr)
+        return UNRECORDED_FAILURE if code else code
     return code
 
 
