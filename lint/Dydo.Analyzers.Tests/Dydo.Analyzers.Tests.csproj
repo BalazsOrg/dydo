@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +16,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Update="StyleCop.Analyzers" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +30,8 @@
   <ItemGroup>
     <None Include="../comment-cases.json" Link="comment-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Dydo.Analyzers/build/*.targets" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgStyleCop_Analyzers)/analyzers/dotnet/cs/StyleCop.Analyzers.dll" Link="Speed/StyleCop.Analyzers.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Speed/Fixture/*.cs.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,157 @@
+namespace DynaDocs.Services;
+
+using System.Text.RegularExpressions;
+
+internal static partial class PrCallScanner
+{
+    private static readonly Options RepoEditOptions = new(new(), ["default-branch"]);
+
+    private static readonly HashSet<string> GitValueOptions =
+        new(StringComparer.Ordinal) { "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env" };
+
+    private static readonly HashSet<string> PushValueOptions =
+        new(StringComparer.Ordinal) { "-o", "--push-option", "--repo", "--receive-pack", "--exec" };
+
+    private static readonly HashSet<string> PushEveryBranch = new(StringComparer.Ordinal) { "--all", "--branches", "--mirror" };
+
+    public static List<MergeRoute> FindMergeRoutes(string command, ShellDialect dialect = ShellDialect.Unknown) =>
+        ScanRoutes(command, dialect, 0);
+
+    public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv) =>
+        CommandPosition.Envelope(argv) is { } envelope ? FindMergeRoutes(envelope.Text, envelope.Dialect) : RoutesOf(argv, 0);
+
+    private static List<MergeRoute> ScanRoutes(string text, ShellDialect dialect, int depth)
+    {
+        var line = GhPlaceholderRegex().Replace(text, ":$1");
+        return [.. Readings(dialect, line)
+            .Select(posix => ShellReader.Read(line, posix))
+            .SelectMany(reading => reading.Commands.SelectMany(command => RoutesOf(command.Words, depth, command))
+                .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, ShellDialect.Posix, depth + 1))))
+            .Distinct()];
+    }
+
+    private static string? WrittenWord(ShellReader.Command? command, int index)
+    {
+        var raw = command is { Source.Posix: true } ? command.RawWord(index) : "";
+        return raw.Contains('\\') && ShellReader.Read(raw, posix: false).Commands is [{ Words: [var word] }] ? word : null;
+    }
+
+    private static List<MergeRoute> RoutesOf(IReadOnlyList<string> words, int depth, ShellReader.Command? command = null)
+    {
+        var at = CommandPosition.Skip(words);
+        if (at >= words.Count)
+            return [];
+
+        var program = CommandPosition.ProgramName(words[at]);
+        var rest = words.Skip(at + 1).ToList();
+        if (program == "gh")
+            return GhRoute(rest) is { } route ? [route] : [];
+        if (program == "git")
+            return PushRoutes(rest, index => WrittenWord(command, at + 1 + index));
+        return CommandPosition.ScriptOf(program, rest) is { Encoded: false } script && depth < MaxDepth
+            ? ScanRoutes(script.Text, script.Dialect, depth + 1)
+            : [];
+    }
+
+    private static MergeRoute? GhRoute(List<string> rest)
+    {
+        var sub = GhSubcommand(rest, "pr", "api", "repo");
+        if (sub < 0)
+            return null;
+
+        var args = rest[(sub + 1)..];
+        var parsed = Parse(args, rest[sub].ToLowerInvariant() switch { "pr" => PrOptions, "repo" => RepoEditOptions, _ => ApiOptions });
+        var first = parsed.Positionals.FirstOrDefault();
+        if (first == null || parsed.Help)
+            return null;
+        return rest[sub].ToLowerInvariant() switch
+        {
+            "pr" => first.Equals("merge", StringComparison.OrdinalIgnoreCase) ? new MergeRoute(MergeRouteKind.Merge, "gh pr merge") : null,
+            "repo" => first.Equals("edit", StringComparison.OrdinalIgnoreCase) && Values(parsed.Options, "default-branch").Any()
+                ? new MergeRoute(MergeRouteKind.DefaultBranchChange, "gh repo edit --default-branch")
+                : null,
+            _ => ApiRoute(first, parsed.Options),
+        };
+    }
+
+    private static MergeRoute? ApiRoute(string endpoint, List<Option> options)
+    {
+        var fields = options.Where(o => o.Name is "field" or "raw-field").Select(o => o.Value).ToList();
+        if (GraphQlEndpointRegex().IsMatch(endpoint))
+            return fields.Select(f => GraphQlMergeMutationRegex().Match(f)).FirstOrDefault(m => m.Success) is { } mutation
+                ? new MergeRoute(MergeRouteKind.Merge, $"gh api graphql {mutation.Value}")
+                : null;
+        if (RestMergeRegex().IsMatch(endpoint))
+            return new MergeRoute(MergeRouteKind.Merge, $"gh api {endpoint}");
+
+        var patch = "PATCH".Equals(Values(options, "method").LastOrDefault(), StringComparison.OrdinalIgnoreCase);
+        return patch && RestRepoRegex().IsMatch(endpoint) && fields.Any(f => f.StartsWith("default_branch=", StringComparison.Ordinal))
+            ? new MergeRoute(MergeRouteKind.DefaultBranchChange, $"gh api -X PATCH {endpoint} default_branch")
+            : null;
+    }
+
+    private static List<MergeRoute> PushRoutes(List<string> rest, Func<int, string?> written)
+    {
+        string? directory = null, asWritten = null;
+        var at = 0;
+        for (; at < rest.Count && IsFlag(rest[at]); at += GitValueOptions.Contains(rest[at]) ? 2 : 1)
+        {
+            if (rest[at] == "-C" && at + 1 < rest.Count)
+            {
+                directory = Under(directory, rest[at + 1]);
+                asWritten = Under(asWritten, written(at + 1) ?? rest[at + 1]);
+            }
+        }
+        if (at >= rest.Count || rest[at] != "push")
+            return [];
+
+        var (operands, flags) = PushWords(rest[(at + 1)..]);
+        var form = string.Join(' ', rest[at..].Prepend("git"));
+        List<string> destinations = operands.Count > 1 ? [.. operands.Skip(1).Select(Destination)] : [MergeRoute.Upstream];
+        if (flags.Overlaps(PushEveryBranch))
+            destinations = ["*"];
+        else if (flags.Contains("--tags") && operands.Count < 2)
+            destinations = [];
+        return [.. new[] { directory, asWritten }.Distinct()
+            .SelectMany(tree => destinations.Select(destination => new MergeRoute(MergeRouteKind.Push, form, destination, tree)))];
+    }
+
+    private static string Under(string? directory, string tree) => directory == null ? tree : Path.Combine(directory, tree);
+
+    private static (List<string> Operands, HashSet<string> Flags) PushWords(List<string> words)
+    {
+        List<string> operands = [];
+        HashSet<string> flags = new(StringComparer.Ordinal);
+        for (var i = 0; i < words.Count; i++)
+        {
+            if (words[i] == "--")
+            {
+                operands.AddRange(words.Skip(i + 1));
+                break;
+            }
+            if (!IsFlag(words[i]))
+                operands.Add(words[i]);
+            else if (flags.Add(words[i]) && PushValueOptions.Contains(words[i]))
+                i++;
+        }
+        return (operands, flags);
+    }
+
+    private static string Destination(string refspec)
+    {
+        var spec = refspec.TrimStart('+');
+        var name = spec[(spec.IndexOf(':') + 1)..];
+        if (name == "@")
+            return MergeRoute.CurrentBranch;
+        return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
+    }
+
+    [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
+    private static partial Regex GraphQlMergeMutationRegex();
+
+    [GeneratedRegex(@"^(?:https?://[^/]+(?:/api/v3)?)?/?repos/[^/]+/[^/]+/(?:pulls/[^/]+/merge(?:-async)?|merges)/?(?:\?.*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex RestMergeRegex();
+
+    [GeneratedRegex(@"^(?:https?://[^/]+(?:/api/v3)?)?/?repos/[^/]+/[^/?]+/?(?:\?.*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex RestRepoRegex();
+}
