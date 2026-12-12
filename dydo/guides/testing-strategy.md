@@ -7,11 +7,11 @@ type: guide
 
 The shared workflow below is portable policy; execution still needs a project's real commands.
 This repository's current facade has no `--feature`, `--plan`, `--heavy` or Ripple support.
-Coverage is a report, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md)
-G1), and no stage or process collects it by default. When a report is wanted,
-`gap_check.py gate coverage`, narrowed at most to whole stacks with `--stack`, measures each
-selected stack's whole suite; the manual `Coverage` workflow produces the same reports on hosted
-Linux and Windows.
+Coverage is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md)
+G1 and its 2026-12-09 amendment), and no stage or process collects it by default. When a report is
+wanted, `gap_check.py report coverage`, narrowed at most to whole stacks with `--stack`, measures
+each selected stack's whole suite; the manual `Coverage` workflow produces the same reports on
+hosted Linux and Windows. A coverage run fails only when its own tests fail.
 Map the required selection to existing project selectors/adapters and record the commands in the
 ticket; return missing support rather than inventing flags or claiming later machinery shipped.
 
@@ -161,7 +161,7 @@ to either keeps the other in line.
 
 ### Test Parallelism
 
-xUnit assembly-wide parallelism is disabled in `DynaDocs.Tests`. Several code paths under test mutate process-global state - `Console.Out`/`Console.Error` capture, `ProcessUtils.IsProcessRunningOverride`, the working directory - so per-class isolation is not sufficient; running classes in parallel produces flakes that even an honest coverage gate cannot see. The cost is roughly 50s of sequential overhead on a ~3:13 baseline, which we accept. If a single class genuinely benefits from internal parallelism, mark it with `[Collection(...)]` and opt that collection back in explicitly - but first verify it touches none of the shared statics above.
+xUnit assembly-wide parallelism is disabled in `DynaDocs.Tests`. Several code paths under test mutate process-global state - `Console.Out`/`Console.Error` capture, `ProcessUtils.IsProcessRunningOverride`, the working directory - so per-class isolation is not sufficient; running classes in parallel produces flakes that even an honest coverage report cannot see. The cost is roughly 50s of sequential overhead on a ~3:13 baseline, which we accept. If a single class genuinely benefits from internal parallelism, mark it with `[Collection(...)]` and opt that collection back in explicitly - but first verify it touches none of the shared statics above.
 
 ```csharp
 // DynaDocs.Tests/AssemblyInfo.cs

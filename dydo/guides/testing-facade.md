@@ -34,7 +34,7 @@ instead of PowerShell's `& $py` below:
 $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/gap_check.py all
 & $py DynaDocs.Tests/coverage/gap_check.py gate static
-& $py DynaDocs.Tests/coverage/gap_check.py gate coverage
+& $py DynaDocs.Tests/coverage/gap_check.py report coverage
 & $py DynaDocs.Tests/coverage/gap_check.py --force-run
 & $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE
 ```
@@ -43,8 +43,10 @@ $py = ".static-gates/python/Scripts/python.exe"
 
 `test --stack NAME -- ARGS` runs only one selected test adapter and forwards the arguments
 after `--` as literal argv items. `all` runs every declared test adapter by default, or the
-selected stacks in manifest order. `gate static`, `gate coverage`, and `gate mutation --since
-BASE` run only that capability. `capabilities` checks the same stack, isolation, command and path
+selected stacks in manifest order. `gate static`, `report coverage`, and `gate mutation --since
+BASE` run only that capability. `gate coverage` is a deprecated alias of `report coverage` through
+4.0.0: it runs the same rows, writes the same result with operation `report coverage`, and prints a
+deprecation notice to stderr. `capabilities` checks the same stack, isolation, command and path
 contracts without running children or creating result artifacts. Valid configuration, including
 declared unavailable capabilities, returns 0; malformed entries are reported as invalid alongside
 valid peers and return 2. Mutation's argv structure is checked without requiring `--since` for inspection.
@@ -63,7 +65,9 @@ filesystem failures are reported as exit 2, while an already interrupted operati
 Exit 0 means every selected configured row passed. Exit 1 means a measurement failed. Exit 2 means
 invalid, missing, malformed, unsupported, or unavailable work. Exit 130 means an interrupted
 adapter completed cleanup. The aggregate preserves that priority: interruption, then unavailable or
-invalid work, then measured failure, then pass.
+invalid work, then measured failure, then pass. A coverage row is a metric: it exits 1 only when its
+own tests fail and 2 only when it produces no report. Unreached code, files the tool cannot measure,
+inventory gaps and modules without measured points are notes in its report and leave it at 0.
 
 ## Manifest and adaptation
 
@@ -78,7 +82,7 @@ An `argv` executable path is resolved from the stack's declared working director
 record stays unchanged. Bare executable names use the platform search rules.
 
 Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured non-test
-gate must declare required artifacts and create or observably refresh each one during its successful
+row must declare required artifacts and create or observably refresh each one during its successful
 child invocation. The facade compares file metadata and content, recursively for directory artifacts;
 an unchanged old report cannot pass. It never deletes or modifies old evidence to manufacture freshness.
 This comparison establishes an observable change inside the child-operation interval; the isolation

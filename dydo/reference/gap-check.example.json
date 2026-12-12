@@ -30,7 +30,7 @@
         },
         "coverage": {
           "state": "unavailable",
-          "reason": "Adopt a reviewed coverage gate."
+          "reason": "Adopt a reviewed coverage report."
         },
         "mutation": {
           "state": "unavailable",
@@ -74,7 +74,7 @@
         },
         "coverage": {
           "state": "unavailable",
-          "reason": "Adopt a reviewed coverage gate."
+          "reason": "Adopt a reviewed coverage report."
         },
         "mutation": {
           "state": "unavailable",
@@ -116,7 +116,7 @@
         },
         "coverage": {
           "state": "unavailable",
-          "reason": "Adopt a reviewed coverage gate."
+          "reason": "Adopt a reviewed coverage report."
         },
         "mutation": {
           "state": "unavailable",

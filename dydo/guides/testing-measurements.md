@@ -81,9 +81,9 @@ in the 4.0.0 purge, so their conditional coverage exemption is retired.
 Three gaps are recorded rather than dropped or weakened. The first is mutation: on `dotnet`, `python`
 and `node` it is DYD-103; on `viewer` no TypeScript mutation mechanism is adopted, and no ticket
 currently tracks that gap. The
-JavaScript coverage row carries a second fail-closed rule that currently reports nothing: a
-maintained JavaScript file with no filename extension would be reported as a gap naming DYD-105
-rather than measured as less than the inventory, and no maintained JavaScript file here lacks an
+JavaScript coverage row carries a second rule that currently reports nothing: a maintained
+JavaScript file with no filename extension, which the native analyzer cannot identify, would be an
+`unmeasurable` note naming DYD-105, never a failure, and no maintained JavaScript file here lacks an
 extension.
 
 The second gap is the viewer's TypeScript outside `viewer/src/`, which is DYD-276. That means the
@@ -102,7 +102,7 @@ upstream file, which DYD-590 decides. The same rule records it: the inventory li
 commit, path and blob hash it matches. The package's tests still run it,
 and the statechart knip graph holds it, listed as `ignored`, so the exports it uses count. It stays
 under the strict typecheck, but its own unused bindings are listed rather than judged. What it
-lacks is the walker, the clone and cycle gates, coverage, and the unused-binding gate.
+lacks is the walker, the clone and cycle gates, the unused-binding gate, and coverage measurement.
 The moment its bytes change, it leaves this gap and becomes a measured target.
 
 The `animatic` skill's JavaScript under `skills/productivity/animatic/scripts/` is vendored upstream
@@ -113,9 +113,9 @@ carrying the record, commit, upstream path and blob. No node static or coverage 
 graph included. The moment its bytes change, or a script with no line appears, it is a measured
 JavaScript target.
 
-A viewer module absent from the LCOV report passes only if the walker proves it declarative, with
+A viewer module absent from the LCOV report counts as declarative only if the walker proves it so, with
 every top-level statement a type, an interface or a type-only import or export, as
-`viewer/src/api/types.ts` is. Any other absent module is a measurement gap.
+`viewer/src/api/types.ts` is. Any other absent module is an `absent-from-campaign` note.
 
 ## Python platform coverage
 
@@ -124,11 +124,12 @@ Python coverage has explicit platform ownership under
 `DynaDocs.Tests/coverage/python-platforms.json` assigns native
 callables to Windows; Linux measures every other target and every mixed module's neutral
 remainder. Source pins make selection drift a measurement error. The manual `Coverage` workflow's
-two `python-coverage` jobs run the whole Python suite, apply the retained callable statics
-(cognitive complexity at most 20, at most seven parameters) to their portions, and publish the
-unfiltered native measurements. The dependent union gate requires two passing gates
-on the same clean candidate and accounts for every line, branch and callable body. Neither a
-Linux-only result nor inherited-failure attribution establishes combined coverage success.
+two `python-coverage` jobs run the whole Python suite, partition its points by platform and
+publish the unfiltered native measurements; coverage is a metric, so no threshold applies to
+either portion. The dependent union combines the reports of one clean candidate and accounts for
+every line, branch and callable body. It refuses only reports of different or dirty commits; failed
+tests and a missing, partial or gapped report are notes, because each leg's own uninstrumented test
+step decides its job ([Platform Measurement](../reference/coverage-tools-platforms.md)).
 
 ## .NET platform coverage
 
@@ -139,17 +140,17 @@ initializer goes with its member. A branch belongs to its origin line. Linux run
 and measures every other point, including the neutral remainder of mixed files. Windows runs only
 the selection's named tests, which reach the named members, and judges them by per-test results.
 A declared test without an executed result, a result that is not Passed, or a result outside the
-selection fails the gate; theory rows count under their method. Both gates apply the retained
-callable statics to their own portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
-both gates on the dispatched commit, `github.sha`, Linux on `ubuntu-24.04` and Windows on
+selection fails the Windows run; theory rows count under their method. No threshold applies to
+either portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
+both legs on the dispatched commit, `github.sha`, Linux on `ubuntu-24.04` and Windows on
 `windows-latest`. Push and pull-request CI's `dotnet-tests` job runs the same Linux suite and
 Windows selection uninstrumented, on the run's own commit: the merge ref on a pull request and the
 pushed commit on a push. Every `ci.yml` job checks out that same commit, so each helper and lock the
 workflow names comes from the tree it runs on, and the preflight receipt still records both
-`pr_head_sha` and `merge_ref_sha`. The dependent `dotnet-coverage-union` job requires both reports
-and both passing gates on the same clean commit. It rebuilds that commit's complete zero-hit Linux denominator and checks that each report holds
-exactly its own platform's points and agrees on every owner. Neither report alone establishes .NET
-coverage success.
+`pr_head_sha` and `merge_ref_sha`. The dependent `dotnet-coverage-union` job combines the reports
+of one clean commit. It rebuilds that commit's complete zero-hit Linux denominator and compares each
+report with its own platform's points and owners. It refuses only reports of different or dirty
+commits; failed tests and a missing, partial or mismatched report are notes.
 
 The Windows .NET legs run only the statechart's selected tests, so the guard's tests run on
 Windows in a separate job. The hosted `guard-windows` job builds the candidate commit on
@@ -160,7 +161,7 @@ class yields none, or when any result is not Passed, so a skip fails it. It adds
 either coverage report.
 
 Native error codes are read in the native call's own statement, as in
-`Check(Native(...), Marshal.GetLastPInvokeError())`. The gate instruments with AltCover `--eager`,
+`Check(Native(...), Marshal.GetLastPInvokeError())`. The coverage row instruments with AltCover `--eager`,
 and each visit flushes its trace through a P/Invoke that replaces the thread's last error. Visits
 fall at statement and branch boundaries, so a read in a later statement sees the visit's error,
 not the native call's.

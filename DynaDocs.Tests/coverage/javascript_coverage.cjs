@@ -4,6 +4,11 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
+const PENDING = '.pending';
+// A suite wrapper's exit when its tests failed and it could not write its verdict record: the failed
+// tests still reach the row on the process exit (DYD-2498). python_suite.py names the same code.
+const UNRECORDED_FAILURE = 3;
+
 function loadMetrics() {
   try {
     return require('./js_metrics.cjs');
@@ -70,8 +75,8 @@ function nativeCallableCount(inventories, metric, relative) {
       found = true;
     }
   }
-  if (count === 0 && !found) throw new Error(`Missing native V8 callable join: ${relative}:${metric.id}`);
-  return count;
+  // V8 left the callable out of its output: it has no points, a note (DR 068 G1, DYD-2355).
+  return found ? count : null;
 }
 
 function istanbulCallableCounts(coverage, metric, relative) {
@@ -103,6 +108,7 @@ function callableExecutionCount(relative, identity, coverage, native, metric) {
     return 0;
   }
   const nativeCount = nativeCallableCount(native.get(identity) || [], metric, relative);
+  if (nativeCount === null) return null;
   validateIstanbulCounts(istanbulCallableCounts(coverage, metric, relative),
     nativeCount, relative, metric);
   return nativeCount;
@@ -110,6 +116,7 @@ function callableExecutionCount(relative, identity, coverage, native, metric) {
 
 function measuredCallable(relative, identity, coverage, native, metric) {
   const count = callableExecutionCount(relative, identity, coverage, native, metric);
+  if (count === null) return { ...metric, covered: 0, total: 0, execution_count: null };
   return { ...metric, covered: Number(count > 0), total: 1, execution_count: count };
 }
 
@@ -121,14 +128,21 @@ function join(root, output, targets, metrics = loadMetrics()) {
   const native = rawFunctions(root, output, targets);
   const modules = [];
   const expected = new Set(targets.map(target => canonical(root, target)));
-  if (rows.size !== expected.size || [...expected].some(identity => !rows.has(identity))) {
-    throw new Error('Incomplete c8 target source inventory');
+  if (expected.size !== targets.length || [...rows.keys()].some(identity => !expected.has(identity))) {
+    throw new Error('c8 coverage names a source outside the target inventory');
   }
   for (const relative of targets) {
     const absolute = path.resolve(root, relative);
     const identity = canonical(root, absolute);
-    const source = fs.readFileSync(absolute, 'utf8');
     const coverage = rows.get(identity);
+    if (!coverage) {
+      // c8 left the target out of its output: a note, not a failure (DR 068 G1, DYD-2355).
+      modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript', executable: true,
+        declarative: false, lines: {}, branches: {}, methods: [],
+        unmeasured: 'c8 recorded no coverage for this module' });
+      continue;
+    }
+    const source = fs.readFileSync(absolute, 'utf8');
     const kind = relative.endsWith('.mjs') ? 'module' : 'commonjs';
     const metrics = analyze(source, kind).methods;
     const methods = metrics.map(metric => measuredCallable(relative, identity, coverage, native, metric));
@@ -148,11 +162,36 @@ function join(root, output, targets, metrics = loadMetrics()) {
         branches[`${key}:${index}`] = count;
       });
     }
+    // A module with callables but no measured line is executable and unmeasured, a note (DYD-2355).
+    const executable = Object.keys(lines).length > 0 || methods.length > 0;
     modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript',
-      executable: Object.keys(lines).length > 0, declarative: Object.keys(lines).length === 0,
-      lines, branches, methods, module: moduleMetrics(source, kind) });
+      executable, declarative: !executable, lines, branches, methods, module: moduleMetrics(source, kind) });
   }
   return { schema: 1, modules };
+}
+
+// Under c8, runs the test command and records its own exit at `verdict`, apart from c8's exit.
+function suiteRun(verdict, command) {
+  const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env });
+  if (result.error) throw result.error;
+  const status = Number.isInteger(result.status) ? result.status : 130;
+  try {
+    fs.mkdirSync(path.dirname(verdict), { recursive: true });
+    fs.writeFileSync(verdict, JSON.stringify({ exit: status }) + '\n');
+  } catch (error) {
+    console.error(`The suite verdict could not be recorded: ${error.message}`);
+    return status === 0 || status === 130 ? status : UNRECORDED_FAILURE;
+  }
+  return status;
+}
+
+function recordedSuite(verdict) {
+  try {
+    const status = JSON.parse(fs.readFileSync(verdict, 'utf8')).exit;
+    return Number.isInteger(status) ? status : null;
+  } catch {
+    return null;
+  }
 }
 
 function campaign(root, output, targets, command) {
@@ -168,10 +207,19 @@ function campaign(root, output, targets, command) {
   const argv = [c8, '--all', '--exclude-after-remap=false', '--reports-dir', output,
     '--temp-directory', path.join(output, 'tmp'), '--reporter=json', '--reporter=lcov'];
   for (const target of targets) argv.push('--include', target.replaceAll('\\', '/'));
-  argv.push('--', ...command.map(item => item === '{node}' ? process.execPath : item));
+  const verdict = path.join(output, 'suite.json');
+  argv.push('--', process.execPath, __filename, '--suite-run', verdict,
+    ...command.map(item => item === '{node}' ? process.execPath : item));
   const result = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
-  if (result.status !== 0) return Number.isInteger(result.status) ? result.status : 130;
+  if (!Number.isInteger(result.status)) return 130;
+  // The test command's own exit is the verdict; c8's exit says only whether its report was written (DYD-2355).
+  const suite = recordedSuite(verdict);
+  // c8 exits with its test command's exit, which carries a failure the command could not record.
+  if (suite === null && result.status === UNRECORDED_FAILURE) return 1;
+  if (suite === null) throw new Error(`The test command recorded no verdict; c8 exited ${result.status}`);
+  if (suite !== 0) return suite === 130 ? 130 : 1;
+  if (result.status !== 0) throw new Error(`c8 exited ${result.status} after the tests passed`);
   fs.writeFileSync(path.join(output, 'joined.json'), JSON.stringify(join(root, output, targets, metrics), null, 2) + '\n');
   return 0;
 }
@@ -216,12 +264,46 @@ function typescriptHook() {
     if (!code) return nextLoad(url, context);
     return { format: 'module', source: fs.readFileSync(code, 'utf8'), shortCircuit: true };
   } });
+  // The receipt is opened at startup, so writing it at exit needs no new access to the folder.
+  const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
+  let pending = null;
+  try {
+    pending = fs.openSync(`${report}${PENDING}`, 'wx');
+  } catch (error) {
+    console.error(`Coverage receipt ${report} could not be opened: ${error.message}`);
+  }
   process.on('exit', () => {
-    const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
-    // Deliberately killed test children must not publish an unfinished JSON document.
-    fs.writeFileSync(`${report}.pending`, JSON.stringify(globalThis.__dydo_ts_coverage__ || {}));
-    fs.renameSync(`${report}.pending`, report);
+    // A lost receipt is a failed measurement, never a failed test: nothing here may throw, or the
+    // test whose assertions passed would fail (DYD-2355, DYD-2498).
+    try {
+      publishReceipt(pending, report);
+    } catch (error) {
+      try { console.error(`Coverage receipt ${report} was not published: ${error.message}`); } catch { /* none left */ }
+    }
   });
+}
+
+function publishReceipt(pending, report) {
+  if (pending === null) throw new Error('its pending file was never opened');
+  let body, unserializable = null;
+  try {
+    body = JSON.stringify(globalThis.__dydo_ts_coverage__ || {});
+  } catch (error) {
+    unserializable = error;
+    body = `unserializable: ${error.message}`;
+  }
+  // A nonempty pending receipt left unpublished is how the campaign learns of the loss.
+  fs.writeSync(pending, body);
+  fs.closeSync(pending);
+  if (unserializable) throw unserializable;
+  fs.renameSync(`${report}${PENDING}`, report);
+}
+
+// Receipts written at exit but never published; any one leaves the report incomplete. An empty
+// pending receipt is a process killed before its exit, which publishes nothing.
+function unpublishedReceipts(output) {
+  return fs.readdirSync(output).filter(name => name.endsWith(PENDING))
+    .filter(name => fs.statSync(path.join(output, name)).size > 0);
 }
 
 function typescriptCampaign(configFile, command) {
@@ -243,11 +325,18 @@ function typescriptCampaign(configFile, command) {
     NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --disable-warning=ExperimentalWarning --require ${JSON.stringify(__filename)}` };
   const result = spawnSync(process.execPath, command, { cwd: config.cwd, stdio: 'inherit', env });
   if (result.error) throw result.error;
-  return Number.isInteger(result.status) ? result.status : 130;
+  if (!Number.isInteger(result.status)) return 130;
+  // The suite's own reporter decides failed tests; a passing run that lost a receipt has no report.
+  const lost = unpublishedReceipts(config.output);
+  if (result.status === 0 && lost.length) {
+    throw new Error(`${lost.length} coverage receipts were not written after the tests passed:\n${lost.join('\n')}`);
+  }
+  return result.status;
 }
 
 function main(args = process.argv.slice(2)) {
   if (args[0] === '--typescript-run') return typescriptCampaign(args[1], args.slice(2));
+  if (args[0] === '--suite-run') return suiteRun(args[1], args.slice(2));
   if (args[0] === '--typescript-denominator') {
     const config = JSON.parse(fs.readFileSync(args[1], 'utf8'));
     process.stdout.write(JSON.stringify(typescriptDenominator(config.root, config.targets)));

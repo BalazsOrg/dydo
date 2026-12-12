@@ -7,7 +7,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-from python_platform import _check_points, _owners, _scoped
+from coverage_union import combine, run
+from gate_policy import SelectedTestsFailed
+from python_platform import _owners, _scoped, check_portion
 from typescript_join import join_istanbul, merge_istanbul
 
 SELECTION = Path('DynaDocs.Tests/coverage/statechart-platforms.json')
@@ -91,10 +93,14 @@ def test_arguments(arguments, selection, platform):
 
 
 def selected_tests(report, selection):
-    """Every declared Windows case must run exactly once and pass, without a skip."""
+    """Every declared Windows case must run exactly once and pass, without a skip. A declared case
+    that failed, was skipped or did not run is the suite's verdict; anything else ran is a defect."""
     text = Path(report).read_text(encoding='utf-8')
     names = re.findall(r'^ok \d+ - (.+)$', text, re.M)
     expected = selection['windows_tests']['names']
+    missing = sorted(set(expected) - set(names))
+    if missing:
+        raise SelectedTestsFailed('Selected Windows tests did not run and pass: ' + ', '.join(missing), missing)
     if sorted(names) != sorted(expected):
         raise ValueError('Selected Windows tests did not all run and pass exactly once')
     return {'names': names, 'total': len(names)}
@@ -119,18 +125,14 @@ def measured_modules(root, targets, walked, raw):
     return [join_istanbul(path, measured[path], walked[path]) for path in targets]
 
 
-def _source_modules(root, commit):
+def _source_modules(root):
+    """The candidate's statechart modules; the union has already pinned the clean checkout."""
     from gate_collect import Collectors
     from gate_discovery import ordinary_discovery
     from gate_inventory import assemble_inventory
     from inventory import git_file_state
     import tempfile
     root = Path(root).resolve()
-    if (subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip() != commit
-            or subprocess.check_output(['git', 'status', '--porcelain'], cwd=root)
-            or Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=root,
-                                             text=True).strip()).resolve() != root):
-        raise ValueError('Platform union requires the clean pinned checkout')
     paths, deleted = git_file_state(root)
     paths = [path for path in paths if path.startswith(PACKAGE.as_posix() + '/')
              and Path(path).suffix.lower() in ('.ts', '.tsx')]
@@ -160,24 +162,16 @@ def _report_facts(report, platform):
     return modules, receipt
 
 
-def verify_union(linux, windows, root=Path('.')):
-    """Rejudge both clean gates and compare every point and callable against the candidate source."""
-    left, lreceipt = _report_facts(linux, 'linux')
-    right, rreceipt = _report_facts(windows, 'windows')
-    commit = linux['candidate']['commit']
-    if windows['candidate']['commit'] != commit:
-        raise ValueError('Platform gates measured different candidates')
-    modules = _source_modules(root, commit)
+def _partition(root):
+    modules = _source_modules(root)
     _, authoritative = scope(root, modules, 'linux')
-    for receipt in (lreceipt, rreceipt):
-        for key in ('sources', 'selection_sha256', 'denominators'):
-            if receipt[key] != authoritative[key]:
-                raise ValueError(f'Source-derived platform {key} differ')
-    source = {module['path']: module for module in modules}
-    _check_points(left, authoritative, 'linux', source)
-    _check_points(right, authoritative, 'windows', source)
-    return {'schema': 1, 'commit': commit, 'modules': len(source), 'platforms': list(PLATFORMS),
-            'selection_sha256': authoritative['selection_sha256'], 'exitCode': 0}
+    return authoritative, {module['path']: module for module in modules}
+
+
+def verify_union(linux, windows, root=Path('.'), notes=()):
+    """Combine one clean commit's platform reports, every point and callable against the candidate source."""
+    return combine({'linux': linux, 'windows': windows}, root, _report_facts,
+                   lambda: _partition(root), check_portion, notes)
 
 
 def main():
@@ -186,14 +180,8 @@ def main():
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--root', default=Path('.'), type=Path)
     args = parser.parse_args()
-    try:
-        result = verify_union(json.loads(args.linux.read_text(encoding='utf-8')),
-                              json.loads(args.windows.read_text(encoding='utf-8')), args.root)
-    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
-        print(error, file=sys.stderr)
-        return 2
-    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    return 0
+    return run(lambda linux, windows, notes: verify_union(linux, windows, args.root, notes),
+               args.linux, args.windows, args.output)
 
 
 if __name__ == '__main__':
