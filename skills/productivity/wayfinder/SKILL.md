@@ -93,10 +93,8 @@ The standard owns the full Type set and status/priority rules: from the reposito
 
 ## Ticket Types
 
-Every captain-held ticket carries Mode **HITL** (human in the loop, worked _with_ a human who speaks for themselves)
-or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the
-agent never stands in for the user's side of it (a grilling agent that answers its own questions has
-broken this).
+Each captain-held ticket is **AFK** (agent alone) or **HITL** (human in the loop).
+Only a live exchange resolves HITL work. Never answer for the user.
 
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
   it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
@@ -108,15 +106,12 @@ broken this).
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
   question.
-- **Grilling**: Conversation. The default case. Always call the Skill tool twice, for
-  "grilling" and "domain-modeling".
+- **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
 - **Question** (Mode set by its stage): one open call. Whoever opens it sets its stage label:
   `research` or `council` (AFK), or `his-call` (HITL) (H23).
-  - A need passed up opens at stage `research`, held by a fresh ticket captain who researches it
-    first by its Research resource (H16, H23).
+  - A need passed up starts at `research`. A fresh `/ticket-captain` uses its Research resource.
   - After the research, its captain answers it, or opens a child Question (L18):
-    - a `council` child, an AFK Question whose captain convenes `/council` to decide the call or
-      prepare it for the user (L23);
+    - a `council` child whose fresh captain convenes `/council` to decide or prepare the call (L23).
     - a `his-call` child for the coordinator's HITL queue only if “Who decides” leaves the call to the user.
 - **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
   as the standard defines it: nothing to decide, prototype, or research, but the work is blocked
@@ -125,9 +120,16 @@ broken this).
 
 Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
 `/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
-Prototype also has a captain. By “One dispatcher”, give each Grilling a fresh captain and each
-Question a fresh captain at its stage (H15, H16, H22). Enablement ends when the work is done.
+Prototype also has a captain. Enablement ends when the work is done.
 Its answer records the work and facts later tickets need (credentials location, new URLs, row counts).
+
+Dispatch AFK captains by “One dispatcher”.
+
+**HITL queue.** Pass existing `his-call` Questions, Grillings, Walkthroughs and HITL
+Wayfinding and Enablement tickets to the Project coordinator's queue. Only the coordinator
+dispatches a fresh envoy at the ticket's turn, after any prior envoy reports and the user
+closes its thread. Follow “4. Route out every judgement” in `/coordinator` for the job skills,
+including `/co-thinker` for `his-call`.
 
 ## Fog of war
 
@@ -174,9 +176,9 @@ When a need arrives and again before asking or forwarding it, check each item, e
 Apply “Holds” and recheck scope, owner and work before asking, acting or resuming, even after
 delays or restarts. Record only non-sensitive references.
 
-On startup and every wake, before ordinary pickup, follow [Dispatch and delivery](resources/dispatch.md).
-Reconcile pending launches and individual wake attempts first. Check for unhandled incoming
-findings and unfinished handoffs, even with no new survey finding or message.
+At startup and on every wake, first reconcile [launches and wakes](resources/dispatch.md),
+[deliveries](resources/delivery.md) and [liveness findings](resources/findings.md),
+including past handoffs with no outcome, even with no new message or survey finding.
 
 **Held returns come first.** Handle `handed back <KEY>: held` before the ordinary Wait and Ask
 branches, including an unanswered Question. Preserve the assignment and thread. Skip the held
@@ -186,12 +188,12 @@ On each wake and before normal pickup, check the ticket, dispatch record and hos
 for held assignments, even without a liveness finding. Match the return to the original launch
 even if the captain never claimed the ticket. A held return does not count as a stop.
 Once every applicable hold is validly released, the immediate officer reconciles the assignment
-by [Dispatch and delivery](resources/dispatch.md). Use an existing answer or result, follow
+by [Dispatch](resources/dispatch.md). Use an existing answer or result, follow
 active work or resume the same assignment by “Sender” below if still needed. Leave uncertain work pending.
 Stop here for that return, even if the release came before the reply.
 
-**Sender.** Follow [Dispatch and delivery](resources/dispatch.md) for permissions, launches,
-resumes, result delivery and each liveness handoff, including recovery after interruption.
+**Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
+[Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
 Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
 leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch
 reference, Project, ticket and scope. For a review name the judged ticket, candidate, round and role.
@@ -297,8 +299,8 @@ Charting starts from a Linear Project and a loose destination.
 2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
    With no ticket named, take the first pickable `Todo` frontier ticket in scope. Skip held tickets and
    continue down the queue, even if a hold appears after selection. Stop if none qualify.
-   Apply “One dispatcher” before dispatch. A captain-held Type goes to its Ticket Captain, which claims it.
-   A Question goes to a fresh ticket captain at its stage (H16, H23).
+   Route envoy jobs by “HITL queue”. Stop for a named job, otherwise continue in scope.
+   For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
 4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution
