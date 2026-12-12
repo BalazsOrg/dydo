@@ -186,9 +186,12 @@ On each wake and before normal pickup, check the ticket, dispatch record and hos
 for held assignments, even without a liveness finding. Match the return to the original launch
 even if the captain never claimed the ticket. A held return does not count as a stop.
 Once every applicable hold is validly released, the immediate officer reconciles the assignment
-by [Dispatch](resources/dispatch.md). Use an existing answer or result, follow
+by [Dispatch](resources/dispatch.md). Route Question results below. Use other results, follow
 active work or resume the same assignment by “Sender” below if still needed. Leave uncertain work pending.
 Stop here for that return, even if the release came before the reply.
+
+On receipt, release, restart and every wake, reconcile [Question stages](resources/questions.md)
+before ordinary Wait or Ask. Include closed tickets and unfinished returns even without a message.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
@@ -197,10 +200,6 @@ Name each Question's stage. In `research` and `council` briefs and wakes include
 > Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
 > Level 0 opens no tickets and sends no subcaptains. Pass remaining calls, stage and
 > evidence to your officer by Ask. For authorised ticketless judges see “As council chair”.
-
-Follow [Question stages](resources/questions.md) for a research handoff. On receipt, restart
-and every wake, reconcile [council returns](resources/council-return.md) before ordinary Wait
-or Ask, even when the chair has finished and no message arrives.
 
 Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
 leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch
@@ -220,8 +219,8 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > accepted assignment by its reference. Continue it only if still yours and needed. A different
 > required role is separate work. If superseded, already done, duplicated or uncertain, stop
 > and report to your officer without repeating work or delivery.
-> If you oversee parts, reconcile wakes, findings and council returns by “One dispatcher”
-> in `/wayfinder` on startup and every wake before resuming those parts.
+> If you oversee parts, reconcile wakes, findings and Question results by “One dispatcher”
+> in `/wayfinder` on receipt, startup and every wake before Wait, Ask or resuming parts.
 
 ## Discovery before Question
 
