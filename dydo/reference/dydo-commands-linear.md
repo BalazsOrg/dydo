@@ -105,23 +105,38 @@ row. A Review under another Review contributes findings only. A running root Rev
 under `now` while the last completed result remains visible.
 
 The newest completed round by creation time determines the verdict. The Review must be a
-linked sibling of the work. When a title directly names the reviewed ticket, as in
-`Review DYD-1 round 2`, the board can distinguish it from other linked tickets. A reference
-such as `following DYD-10` cannot redirect the round to that ticket. If title and link evidence
-disagree, the board shows `unknown` for the linked work and any directly named subject.
-Missing links, placement under the wrong parent, ambiguous matches and ties between the
-newest rounds also give `unknown` in place of an older verdict.
+linked sibling of the work. With no ticket key in the title, exactly one linked work ticket
+must qualify. With keys, the title must start with the subject key or with `Review` followed
+by the key. After `Review` the board accepts an optional round (`r6` or `round 6`) and an
+optional separator (`of`, `for`, a colon, a middle dot or a dash). Matching ignores case.
+Only one linked work key may appear in the title. For example, `Review r6: DYD-1` identifies
+DYD-1. A later phrase such as `following review for DYD-10` cannot select DYD-10.
+If the evidence disagrees, the board shows `unknown` for the linked work and any directly
+named subject. Missing links, placement under the wrong parent, ambiguous matches and ties
+between the newest rounds also give `unknown` in place of an older verdict.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
 The board looks for a single top-level record with the Review's scope and a verdict, including
 a blocker on FAIL or the full candidate and base line on PASS. The scope must appear in the
 verdict heading or on its own line, optionally prefixed with `Scope:`. A mention in discussion
-cannot establish scope. A FAIL needs a written finding after `Blocker` or in a list under
-a `Blocker` or `Blockers` heading. The final line must identify the holder thread recorded
-on that Review at verdict time. Markdown code and block quotes can illustrate a finding
-but cannot supply verdict evidence or a holder signature. Missing or conflicting evidence
-gives `unknown`. This is a reading of the recorded evidence. It cannot
-authenticate the commenter or authorize a merge.
+cannot establish scope. The board ignores quotes, nested lists and lines consisting only
+of code. Inline code keeps the surrounding text separate.
+
+A FAIL needs a written finding after `Blocker` or in a top-level Markdown list under
+`Blocker` or `Blockers`. The board checks the opening line of each item until another
+heading or a Shoulds or Nits label. A finding must include a visible letter. The board skips
+items starting with `none`, `nothing`, `NA`, `N/A`, `not applicable`, `TBD` or `TODO`.
+It also skips `no`, `zero` or `0` followed by an optional `blocking` and `blocker`,
+`finding` or `issue` (including plurals). These are literal checks on the wording.
+
+The final line must identify the holder thread recorded on that Review at verdict time.
+The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
+in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
+occupy the whole line, with a plain label starting with `T3 · ` and no title. Both
+`[T3 · reviewer · model](t3-thread://local/reviewer)` and
+`[T3 · reviewer · model](<t3-thread://local/reviewer>)` identify the same destination.
+Missing or conflicting evidence gives `unknown`. The board cannot authenticate the
+commenter or authorize a merge.
 
 The board also lists open tickets labelled `should` or `nit`, even under closed parents, and GitHub
 PRs attached to open work. The [workspace standard](./linear-workspace-standard.md#tickets)

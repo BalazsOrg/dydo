@@ -65,40 +65,60 @@ internal static partial class SurveyBoard
     private static string RootVerdict(LinearBoardRead.DetailsForIssue review, string scope)
     {
         var records = review.Comments.Where(c => !c.IsReply)
-            .Select(c => (c.Created, Lines: RecordLines(c.Body)))
-            .Select(c => (c.Created, c.Lines, Verdict: StructuredVerdict(c.Lines, scope)))
+            .Select(c => (c.Created, Record: ReadRecord(c.Body)))
+            .Select(c => (c.Created, c.Record.Signature, Verdict: StructuredVerdict(c.Record, scope)))
             .Where(record => record.Verdict is not null).Take(2).ToList();
         if (records.Count != 1)
             return "unknown";
         var record = records[0];
         var holder = RecordedHolder(review, record.Created);
-        return holder is not null && HolderComment().Match(record.Lines[^1]).Groups[1].Value == holder.Url
+        return holder is not null && record.Signature == holder.Url
             ? record.Verdict! : "unknown";
     }
 
-    private static string[] RecordLines(string body)
+    private static ReviewRecord ReadRecord(string body)
     {
         var source = body.TrimEnd().ReplaceLineEndings("\n");
         var lines = new StringBuilder?[source.Count(c => c == '\n') + 1];
-        string? finalLink = null;
-        foreach (var block in Markdown.Parse(source, RecordPipeline).Descendants<LeafBlock>())
+        var document = Markdown.Parse(source, RecordPipeline);
+        LinkInline? finalLink = null;
+        foreach (var block in document.Descendants<LeafBlock>())
         {
-            if (block.Inline is null || Quoted(block))
+            if (block.Inline is null || block.Parent is not (MarkdownDocument or ListItemBlock { Parent.Parent: MarkdownDocument }))
                 continue;
             foreach (var node in block.Inline.Descendants())
             {
                 if (node is LinkInline link && node.Line == lines.Length - 1)
-                    finalLink = link.Url;
+                    finalLink = link;
                 AppendProse(source, lines, block, node);
             }
         }
 
-        // A signature must account for the whole final line, including the parsed link destination.
+        var text = lines.Select(line => line?.ToString().Trim() ?? "").ToArray();
+        var signature = SignatureUrl(source, text[^1], finalLink);
+        if (signature is not null)
+            text[^1] = "";
+        var items = document.OfType<ListBlock>().SelectMany(list => list.OfType<ListItemBlock>())
+            .Select(item => item.Line).ToHashSet();
+        var prose = text.Where(line => line.Any(c => c != '\uFFFC' && !char.IsWhiteSpace(c))).ToArray();
+        return new ReviewRecord(prose, signature, HasBlocker(text, items));
+    }
+
+    private static string? SignatureUrl(string source, string visible, LinkInline? link)
+    {
         var last = source[(source.LastIndexOf('\n') + 1)..].Trim();
-        var visible = lines[^1]?.ToString().Trim();
-        var signature = finalLink is null ? visible : $"[{visible}]({finalLink})";
-        lines[^1] = new StringBuilder(signature == last ? signature : "");
-        return lines.OfType<StringBuilder>().Select(line => line.ToString().Trim()).ToArray();
+        if (link is null)
+        {
+            var plain = PlainHolder().Match(last);
+            return visible == last && plain.Success ? plain.Groups["url"].Value : null;
+        }
+
+        if (link.IsImage || !string.IsNullOrEmpty(link.Title) || link.Url is null ||
+            link.FirstChild is not LiteralInline label || label != link.LastChild ||
+            !visible.StartsWith("T3 · ", StringComparison.Ordinal) || visible != label.Content.ToString() ||
+            !ThreadUrl().IsMatch(link.Url) || source.Substring(link.Span.Start, link.Span.Length) != last)
+            return null;
+        return link.Url;
     }
 
     private static void AppendProse(string source, StringBuilder?[] lines, LeafBlock block, MarkdownObject node)
@@ -130,16 +150,9 @@ internal static partial class SurveyBoard
         return block.Parent is ListItemBlock item && item.Line == line ? "- " : "";
     }
 
-    private static bool Quoted(Block block)
+    private static string? StructuredVerdict(ReviewRecord record, string scope)
     {
-        for (var parent = block.Parent; parent is not null; parent = parent.Parent)
-            if (parent is QuoteBlock)
-                return true;
-        return false;
-    }
-
-    private static string? StructuredVerdict(string[] lines, string scope)
-    {
+        var lines = record.Lines;
         var first = lines.FirstOrDefault(line => (!line.StartsWith('#') || VerdictHeading().IsMatch(line))
             && DeclaredScope(line) is null);
         if (first is null)
@@ -151,12 +164,11 @@ internal static partial class SurveyBoard
         var scopes = lines.Concat(fields).Select(DeclaredScope).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!scopes.SetEquals([scope]))
             return null;
-        var blocker = HasBlocker(lines);
         var passes = lines.Count(line => PassLine().IsMatch(line));
         return heading.Groups[1].Value switch
         {
-            "FAIL" when blocker && passes == 0 => "FAIL",
-            "PASS" when !blocker && passes == 1 => "PASS",
+            "FAIL" when record.HasBlocker && passes == 0 => "FAIL",
+            "PASS" when !record.HasBlocker && passes == 1 => "PASS",
             _ => null,
         };
     }
@@ -171,32 +183,47 @@ internal static partial class SurveyBoard
         return ReviewScopes.FirstOrDefault(name => text.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool HasBlocker(string[] lines)
+    private static bool HasBlocker(string[] lines, HashSet<int> items)
     {
+        var section = RecordSection.Verdict;
         for (var i = 0; i < lines.Length; i++)
         {
-            if (HasFinding(Blocker().Match(lines[i])))
+            var line = lines[i];
+            if (BlockersHeading().IsMatch(line))
+                section = RecordSection.Blockers;
+            else if (VerdictHeading().IsMatch(line))
+                section = RecordSection.Verdict;
+            else if (section != RecordSection.Other && HasFinding(line, section == RecordSection.Blockers && items.Contains(i)))
                 return true;
-            if (i + 1 < lines.Length && BlockersHeading().IsMatch(lines[i]) && HasFinding(Finding().Match(lines[i + 1])))
-                return true;
+            else if (line.StartsWith('#') || OtherSection().IsMatch(line))
+                section = RecordSection.Other;
         }
         return false;
     }
 
-    private static bool HasFinding(Match match)
+    private static bool HasFinding(string line, bool listItem)
     {
+        var match = Blocker().Match(line);
+        if (!match.Success && listItem)
+            match = Finding().Match(line);
         var text = match.Groups[1].Value.Trim().TrimEnd('.');
-        return text.Any(char.IsLetter) && !text.Equals("none", StringComparison.OrdinalIgnoreCase);
+        return text.Any(char.IsLetter) && !Absence().IsMatch(text);
     }
 
     [GeneratedRegex(@"^(?:#{1,6}[ \t]+)?(?:\*\*)?(?:Verdict:[ \t]*(?:\*\*)?[ \t]*)?(PASS|FAIL)(?:\*\*)?(?:$|[ \t]*[-–—·:,.])")]
     private static partial Regex VerdictHeading();
 
-    [GeneratedRegex(@"(?:^|\breview\s*(?:(?:r|round\s*)\d+\s*)?(?:[:·–—-]|of\b|for\b)?\s*)\b([A-Z][A-Z0-9]*-\d+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*(?:review\b\s*(?:(?:r|round\s+)\d+\s*)?(?:[:·–—-]|of\b|for\b)?\s*)?\b([A-Z][A-Z0-9]*-\d+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ReviewSubject();
 
     [GeneratedRegex(@"^(?:#{1,6}\s+)?Blockers?:?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BlockersHeading();
+
+    [GeneratedRegex(@"^(?:shoulds?|nits?):?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherSection();
+
+    [GeneratedRegex(@"^(?:none|nothing|n/?a|not applicable|tbd|todo|(?:no|zero|0)\s+(?:blocking\s+)?(?:blockers?|findings?|issues?))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Absence();
 
     [GeneratedRegex(@"^[-*+]\s+(.+)$")]
     private static partial Regex Finding();
@@ -208,4 +235,8 @@ internal static partial class SurveyBoard
     private static partial Regex PassLine();
 
     private sealed record Round(string WorkId, MapIssue Review, bool Certain);
+
+    private sealed record ReviewRecord(string[] Lines, string? Signature, bool HasBlocker);
+
+    private enum RecordSection { Verdict, Blockers, Other }
 }

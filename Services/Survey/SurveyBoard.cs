@@ -86,8 +86,9 @@ internal static partial class SurveyBoard
         var attachments = issue.Attachments.Where(a => a.Title.StartsWith("T3 · ", StringComparison.Ordinal)
                 && a.Url.StartsWith("t3-thread://", StringComparison.Ordinal))
             .Select(a => new Holder(a.Created, a.Url));
-        var comments = issue.Comments.Where(c => !c.IsReply && HolderComment().IsMatch(c.Body.Trim()))
-            .Select(c => new Holder(c.Created, HolderComment().Match(RecordLines(c.Body)[^1]).Groups[1].Value));
+        var comments = issue.Comments.Where(c => !c.IsReply && c.Body.Contains("t3-thread://", StringComparison.Ordinal)
+                && c.Body.AsSpan().Trim().IndexOfAny('\r', '\n') < 0)
+            .Select(c => new Holder(c.Created, ReadRecord(c.Body).Signature ?? ""));
         var latest = attachments.Concat(comments).Where(link => link.Url.Length > 0 && (asOf is null || link.Created <= asOf))
             .Distinct().OrderByDescending(link => link.Created).Take(2).ToList();
         return latest.Count == 2 && latest[0].Created == latest[1].Created ? null : latest.FirstOrDefault();
@@ -99,8 +100,11 @@ internal static partial class SurveyBoard
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]*-\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TicketKey();
 
-    [GeneratedRegex(@"^(?:T3 · [^\r\n]+?[ \t]+|\[T3 · [^\r\n\]]+\]\()?<?(t3-thread://[^\s<>()\[\]]+)[>)]?$")]
-    private static partial Regex HolderComment();
+    [GeneratedRegex(@"^(?:T3 · [^\r\n]+?[ \t]+)?(?:<(?<url>t3-thread://[^\s<>()\[\]]+)>|(?<url>t3-thread://[^\s<>()\[\]]+))$")]
+    private static partial Regex PlainHolder();
+
+    [GeneratedRegex(@"^t3-thread://[^\s<>()\[\]]+$")]
+    private static partial Regex ThreadUrl();
 
     [GeneratedRegex(@"^https://github\.com/[^/\s]+/[^/\s]+/pull/\d+/?$")]
     private static partial Regex PullRequest();
