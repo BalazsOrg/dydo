@@ -71,12 +71,13 @@ Captain owns each one end to end. Wayfinding Tickets clear the fog around that r
 
 Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session, and its level, as "Your level" in the
 `ticket-captain` skill defines it.
-Assignment is the claim: assign it first, before any work, so concurrent sessions skip it.
+Use Linear's native dependencies. A ticket is **unblocked** when all its blockers are closed.
+Open, unblocked, unassigned tickets form the **frontier**.
 
-Blocking uses Linear's native dependency relationship: essential because it renders the frontier
-visually in Linear, so the user sees what is takeable without opening the map. A ticket is
-**unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked,
-unassigned tickets at the edge of the known.
+**Holds.** Re-read the Linear ticket at selection, immediately before claim or dispatch and on every resume.
+Skip held work until the authorised owner of each hold records its release there after its condition is met.
+
+Claim an eligible ticket by assignment before starting work.
 
 The resolution is recorded as a named evidence comment using the `DECIDED` form in the communication
 protocol. Assets created while resolving a ticket are linked from it, not pasted in.
@@ -171,7 +172,7 @@ When a need arrives and again before asking or forwarding it, check each item, e
 ## One dispatcher
 
 For dispatches and restricted actions, recheck scope, ownership and work before asking, before acting
-and on every resume, including late replies and restarts. Record only non-sensitive references.
+and on every resume, including late replies and restarts. Apply “Holds” to each ticket. Record only non-sensitive references.
 
 1. Confirm one owner. An authorised parent keeps the dispatch unless it explicitly hands it off.
    A native child cannot use `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher.
@@ -280,20 +281,19 @@ Charting starts from a Linear Project and a loose destination.
    walking skeleton first, the landing last. A captain at level 0 creates no Research Ticket itself:
    it sends each research need to its officer by Ask, in the `ticket-captain` skill, and wires its
    map to the Question key its officer sends back, staffed or already answered.
-5. **Dispatch the Research captains.** Apply “One dispatcher”. For each Research Ticket just created that is unassigned, in
-   `Todo` and unblocked, dispatch a fresh ticket captain onto it by `delegate_task`, naming
-   `/ticket-captain`, so they resolve in parallel. Each records its cited answer on its ticket.
+5. **Dispatch the Research captains.** Apply “One dispatcher” to each new `Todo` Research Ticket
+   on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
+   parallel by `delegate_task`. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map
 
-Working starts from a Project or parent delivery ticket. Naming a frontier ticket is optional: without
-one, take the next ticket rather than asking the user to choose.
-
-1. Load the **map**: the low-resolution view, not every ticket body.
-2. Choose the ticket. If one was named, use it. Otherwise take the first pickable frontier ticket in `Todo`.
-   A captain-held Type goes to its Ticket Captain, which claims it; a Question goes to a fresh
-   ticket captain at its stage (H16, H23).
+1. Start with the **map** of the Project or parent delivery ticket.
+2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
+   With no ticket named, take the first pickable `Todo` frontier ticket in scope. Skip held tickets and
+   continue down the queue, even if a hold appears after selection. Stop if none qualify.
+   Apply “One dispatcher” before dispatch. A captain-held Type goes to its Ticket Captain, which claims it.
+   A Question goes to a fresh ticket captain at its stage (H16, H23).
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
 4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution
@@ -305,5 +305,4 @@ one, take the next ticket rather than asking the user to choose.
    answer reveals that a ticket sits beyond the destination, rule it out of scope. If the resolution
    invalidates other parts of the map, update or cancel those tickets.
 
-Other sessions may work unblocked tickets in parallel, so re-read Linear before every claim or map
-mutation.
+Re-read Linear before every map mutation.
