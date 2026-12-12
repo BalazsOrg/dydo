@@ -1,14 +1,12 @@
 # An answer carrying a FAIL
 
 Keep dependent work waiting from the recorded FAIL, even if the Question has
-closed. As the captain that asked, apply the answer row of Wait in `/ticket-captain`
-to the result delivered by [Waiting work](waiting-work.md). Other waiters follow
-that work without commissioning parallel fixes.
+closed. Other waiters follow the asker's work without commissioning parallel fixes.
 
-1. On receipt, restart, wake and release verify [Review evidence](review-evidence.md)
-   on the Question. Refer gaps to the Question's current officer and wait for
-   verification. Match the verdict and blockers to existing handoffs, fixes and
-   rounds. Apply “One dispatcher” in `/wayfinder` before each action.
+1. As asker, first apply [Question returns](question-return.md). Stop on pending
+   evidence. Only after verification apply the answer row of Wait or Ask in
+   `/ticket-captain`. Match the verdict and blockers to existing handoffs, fixes
+   and rounds. Apply “One dispatcher” in `/wayfinder` before each action.
 2. Send blockers outside your ticket to your current officer's thread by
    [Delivery](delivery.md). Verify receipt. Keep affected work waiting until the
    officer confirms resolution of those blockers. If all are outside, arrange no

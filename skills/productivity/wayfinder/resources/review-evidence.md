@@ -5,6 +5,9 @@ in `/wayfinder` to the Question, Review and judged work before each action.
 Link the Review before consulting its reviewer, even for an existing assignment.
 On receipt, restart, wake and release check the linked record without waiting for
 a message. Use an ordinary ruling as given. For a FAIL follow the steps below.
+As asker check steps 1 and 2 on the Question. Refer gaps by [Delivery](delivery.md)
+to its current officer. If you also hold that role, recover the evidence yourself
+as below. Until verified return pending and stop for this answer.
 
 1. Match the original Review key, judged ticket, exact candidate, round and role
    to the assignment. Verify scope and assigned level against its dispatch record
@@ -18,8 +21,8 @@ a message. Use an ordinary ruling as given. For a FAIL follow the steps below.
    have the Review's current officer reconcile the original assignment with
    its dispatcher or the verdict with its reviewer. Use [Delivery](delivery.md)
    for each request and response. Skip self-delivery. Reuse prior requests and results.
-   Until verified, leave the result pending even on a closed Question. Start no
-   new review and infer no authority from the recovered record.
+   If still unverified, return **pending** and stop for this answer.
+   Recovery grants no authority.
 4. If only the Review carries the verdict, the Question's current officer routes
    its verified record by [Delivery](delivery.md) to the Question holder. Skip
    self-delivery. Follow the original assignment for the missing answer and

@@ -17,12 +17,12 @@ for every need by “Results” below. Check even before a Fix or Review exists.
 On receipt, wake, restart and release reconcile each need separately. Before each
 action apply “One dispatcher” in `/wayfinder`. Leave held needs untouched.
 
-1. The answering officer or researcher's officer verifies the recorded Question result.
-   The Enablement's officer (coordinator for a bundle) verifies recorded work against
-   its contract. Approval alone cannot prove setup. Completion grants no permission.
-2. That officer uses [Delivery](delivery.md) once per waiting owner (officer if unassigned).
-   Include the asker for a FAIL. Skip self-delivery. Verify each other destination's
-   receipt. After interruption finish missing steps without repeating deliveries.
+1. For a Question follow [Question returns](question-return.md). Stop for a pending FAIL.
+   The answering officer or researcher's officer verifies the result and reconciles
+   the asker's key and result receipts and each distinct waiting owner's result receipt.
+2. For an Enablement its officer (coordinator for a bundle) verifies recorded work
+   against its contract. Approval alone cannot prove setup. Completion grants no
+   permission. Verify [Delivery](delivery.md) per waiting owner (officer if unassigned). Skip self-delivery.
 3. For an answer carrying a FAIL, require [blocker handling](failed-answer.md)
    before counting that need as satisfied. A receipt alone cannot clear a FAIL.
 4. Only the authorised owner clears a blocking relation, once every need it represents

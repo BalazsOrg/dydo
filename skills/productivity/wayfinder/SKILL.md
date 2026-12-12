@@ -155,7 +155,8 @@ ticket, and what is out of scope.
 When a need arrives and again before asking or forwarding it, check each item, even a prepared Question.
 
 1. Look up the answer in order. Check the user's latest recorded words, the truth documents in the brief,
-   the statechart, the spec and the decision records. Apply the first answer that settles the call and cite it.
+   the statechart, the spec and the decision records. Check Question answers by “One dispatcher”
+   before use. Apply the first answer that settles the call and cite it.
 2. Route another agent's work to that agent. Settle routine, reversible choices within your authority.
    An independent reviewer rules on findings, including nits. If a finding needs a ruling and has no
    reviewer, ask the officer to arrange a review of that finding alone.
@@ -179,17 +180,16 @@ including past handoffs with no outcome, even with no new message or survey find
 branches, including an unanswered Question. Preserve the assignment and thread. Skip the held
 work without recutting, replacing, resetting or escalating it. Continue unaffected work.
 
-On each wake and before normal pickup, check the ticket, dispatch record and host returns
-for held assignments, even without a liveness finding. Match the return to the original launch
-even if the captain never claimed the ticket. A held return does not count as a stop.
-Once every applicable hold is validly released, the immediate officer reconciles the assignment
-by [Dispatch](resources/dispatch.md). Use existing results by the rules below, follow
-active work or resume the same assignment by “Sender” below if still needed. Leave uncertain work pending.
-Stop here for that return, even if the release came before the reply.
+On each wake and before pickup check the ticket, dispatch record and host for held returns,
+even without a finding or claim. Match the original launch. A held return does not count as a stop.
+After all applicable holds are validly released the immediate officer follows [Dispatch](resources/dispatch.md).
+Check results below, follow active work or resume the same assignment if still needed.
+Leave uncertain work pending. Skip ordinary handback even if release preceded the reply.
 
-Before Wait or Ask on receipt, release, restart and every wake, reconcile
-[Questions](resources/questions.md) and [Enablements](resources/waiting-work.md).
-Check each member by its type, even in a closed wrapper or without a new message.
+Before Wait, Ask or using any answer, follow [Question returns](resources/question-return.md).
+Stop for answers with unverified FAIL evidence. On receipt, release, transfer, restart and every wake reconcile
+[Questions](resources/questions.md) and [Enablements](resources/waiting-work.md) by member,
+even in closed wrappers or without a message.
 
 **Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
 [Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
@@ -217,10 +217,10 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > accepted assignment by its reference. Continue it only if still yours and needed. A different
 > required role is separate work. If superseded, already done, duplicated or uncertain, stop
 > and report to your officer without repeating work or delivery.
-> Check the Waiting work resource of `/wayfinder` before pickup, on each wake and
-> before continuing after Wait or Ask, including for an answer carrying a FAIL.
-> If you oversee parts, reconcile wakes, findings and results by “One dispatcher”
-> in `/wayfinder` on receipt, startup and every wake before Wait, Ask or resuming parts.
+> Before Wait, Ask or using any answer follow “One dispatcher” in `/wayfinder`,
+> even as a leaf on restart without a new brief. Stop for answers with unverified FAIL evidence.
+> Check Waiting work there before pickup, on each wake and before continuing after Wait or Ask.
+> If you oversee parts, reconcile wakes, findings and results there on receipt, startup and every wake.
 
 ## Discovery before Question
 

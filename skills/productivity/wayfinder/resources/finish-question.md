@@ -6,7 +6,7 @@ in `/wayfinder`. Leave held needs untouched. Continue from the first missing ste
 Use [Delivery](delivery.md) at every hop, including a wake carrying the result.
 Match the result comment and destination. Skip self-delivery.
 
-For a FAIL check [Review evidence](review-evidence.md), even on silent return.
+Apply [Question returns](question-return.md) even on silent return. Stop on a pending FAIL.
 For a direct [officer answer](officer-answer.md) finish there and stop.
 For a Question assigned to a researcher continue below.
 

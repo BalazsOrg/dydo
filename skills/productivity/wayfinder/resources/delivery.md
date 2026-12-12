@@ -1,6 +1,8 @@
 # Delivery
 
-Use this for a result or one handoff of a [liveness finding](findings.md).
+Use this for a key, result or one handoff of a [liveness finding](findings.md).
+Before sending a Question answer or its blockers apply “Before using an answer”
+in [Question returns](question-return.md). Stop on pending evidence.
 Before each action, including a record update, apply “Holds” in `/wayfinder` and check
 scope, ownership and current authority. Keep only non-sensitive references.
 
