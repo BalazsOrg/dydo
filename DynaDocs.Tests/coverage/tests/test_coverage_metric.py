@@ -177,6 +177,7 @@ class CoverageRowExitTests(unittest.TestCase):
 
             def campaign(_argv, _cwd):
                 (run.raw / 'raw').mkdir(parents=True)
+                (run.raw / 'raw' / 'subject.json').write_text('{"exit": 0}', encoding='utf-8')
                 joined = {'schema': 1, 'modules': [],
                           'targets': [{'project': 'P.csproj', 'assembly': 'P', 'modules': []}]}
                 (run.raw / 'raw' / 'joined.json').write_text(json.dumps(joined), encoding='utf-8')
@@ -544,6 +545,7 @@ class SuiteVerdictFirstTests(unittest.TestCase):
 
             def campaign(_argv, _cwd):
                 (run.raw / 'raw').mkdir(parents=True)
+                (run.raw / 'raw' / 'subject.json').write_text('{"exit": 0}', encoding='utf-8')
                 (run.raw / 'raw' / 'altcover-runner.stdout').write_text(
                     'Passed! - Failed: 0, Passed: 1, Skipped: 1, Total: 2\n', encoding='utf-8')
                 return 0
@@ -584,7 +586,8 @@ class SuiteVerdictFirstTests(unittest.TestCase):
             run.write_inventory([])
 
             def campaign(_argv, _cwd):
-                run.raw.mkdir()
+                (run.raw / 'raw').mkdir(parents=True)
+                (run.raw / 'raw' / 'subject.json').write_text('{"exit": 1}', encoding='utf-8')
                 (run.raw / 'identities.json').write_text(json.dumps({'campaign': {
                     'complete': True, 'cleanup_confirmed': True, 'subject_status': 1}}), encoding='utf-8')
                 return 2
@@ -734,7 +737,8 @@ class MeasurementCrashTests(unittest.TestCase):
     def runner_failed(argv, _cwd):
         evidence = _argument(argv, '--assurance-output') / 'raw'
         evidence.mkdir(parents=True)
-        # The runner failed; its command log names no streams, so reading that log raises.
+        # The suite failed; its command log names no streams, so reading that log raises.
+        (evidence / 'subject.json').write_text('{"exit": 1}', encoding='utf-8')
         (evidence / 'commands.json').write_text('[{"name": "altcover-runner", "exit": 1}]', encoding='utf-8')
         return 1
 
@@ -757,6 +761,7 @@ class MeasurementCrashTests(unittest.TestCase):
     def runner_passed(argv, _cwd):
         evidence = _argument(argv, '--assurance-output') / 'raw'
         evidence.mkdir(parents=True)
+        (evidence / 'subject.json').write_text('{"exit": 0}', encoding='utf-8')
         (evidence / 'commands.json').write_text('[{"name": "altcover-runner", "exit": 0}]', encoding='utf-8')
         return 2  # the campaign's join raised after its runner passed; the row has no streams to hash
 
@@ -855,6 +860,114 @@ class MeasurementCrashTests(unittest.TestCase):
                                       '-p', 'test_*.py'], cwd=TOOLS, capture_output=True, text=True)
                 self.assertEqual(expected, run.returncode, run.stderr)
                 self.assertEqual({'exit': expected}, json.loads(verdict.read_text(encoding='utf-8')))
+
+
+class RecordedTestVerdictTests(unittest.TestCase):
+    """The tests' own record decides failed tests; a measurement that fails around passing tests,
+    or leaves no record of them, is no report, exit 2 (DYD-2495)."""
+
+    @staticmethod
+    def statechart_campaign(folder, test):
+        """javascript_coverage.cjs --typescript-run over `node --test` of one test file `test`;
+        returns the campaign's exit and the suite verdict node's TAP reporter recorded."""
+        import gate_adapter
+        folder = Path(folder).resolve()
+        package, output, tap = folder / 'package', folder / 'raw' / 'istanbul', folder / 'suite.tap'
+        package.mkdir()
+        (package / 'a.test.cjs').write_text(test, encoding='utf-8')
+        config = folder / 'config.json'
+        config.write_text(json.dumps({'root': str(folder), 'cwd': str(package), 'targets': [],
+                                      'output': str(output)}), encoding='utf-8')
+        campaign = subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--typescript-run', str(config),
+                                   '--test', '--test-reporter=tap', f'--test-reporter-destination={tap}',
+                                   'a.test.cjs'], capture_output=True, text=True)
+        return campaign, gate_adapter._node_test_suite(tap)[0]
+
+    def test_a_statechart_receipt_that_cannot_be_written_after_passing_tests_exits_2(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2495, a test worker whose coverage receipt throws at
+        exit after its assertions passed leaves its tests passed and the campaign without a report,
+        exit 2; a failing test still fails the suite"""
+        lost = ("require('node:test')('a', () => { globalThis.__dydo_ts_coverage__ = { lost: 1n }; });\n")
+        with tempfile.TemporaryDirectory() as folder:
+            campaign, suite = self.statechart_campaign(folder, lost)
+        self.assertEqual(0, suite, campaign.stdout)
+        self.assertEqual(2, campaign.returncode, campaign.stderr)
+        self.assertIn('receipts were not written after the tests passed', campaign.stderr)
+        with tempfile.TemporaryDirectory() as folder:
+            campaign, suite = self.statechart_campaign(folder, "require('node:test')('a', () => { throw 1; });\n")
+        self.assertEqual(1, suite, campaign.stdout)
+        self.assertEqual(1, campaign.returncode, campaign.stderr)
+
+    @staticmethod
+    def dotnet_row(folder, child, subject=None):
+        """The dotnet row when its campaign exits `child` and its suite recorded exit `subject`
+        (None: no record)."""
+        import gate_adapter
+        run = _Run(folder)
+        run.write_inventory([])
+
+        def campaign(_argv, _cwd):
+            evidence = run.raw / 'raw'
+            evidence.mkdir(parents=True)
+            if subject is not None:
+                (evidence / 'subject.json').write_text(json.dumps({'exit': subject}), encoding='utf-8')
+            return child
+
+        with (mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=campaign),
+              mock.patch('dotnet_platform.native_platform', return_value='linux'),
+              mock.patch('dotnet_platform.load_selection', return_value={})):
+            report = gate_adapter.collect_dotnet_coverage(ROOT, run.raw, run.inventory)
+        return run.publish('dotnet', report)
+
+    def test_a_dotnet_runner_failure_is_a_test_failure_only_when_the_suite_recorded_one(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2495, the AltCover runner's exit also covers its
+        collection: a failed runner after the suite recorded a pass, or with no record of the suite,
+        is no report, exit 2; a suite that recorded failed tests is exit 1"""
+        cases = {'collection failed after passing tests': (1, 0, 2), 'runner failed, no suite record': (1, None, 2),
+                 'campaign incomplete, no suite record': (2, None, 2), 'suite recorded failed tests': (1, 1, 1)}
+        for name, (child, subject, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                exit_code, payload = self.dotnet_row(folder, child, subject)
+                self.assertEqual(expected, exit_code, payload)
+                self.assertEqual(['functional'] if expected == 1 else [],
+                                 [finding['gate'] for finding in payload['findings']])
+
+    def test_the_dotnet_campaign_takes_its_test_verdict_from_the_suite_record(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2495, the campaign returns 1 only when its suite
+        recorded failed tests, and raises, exit 2, when the runner failed after a passing record or
+        the suite recorded nothing"""
+        import csharp_coverage
+        cases = {'collection failed after passing tests': (0, 'after the tests passed'),
+                 'no suite record': (None, 'recorded no verdict'), 'failed tests': (1, 1)}
+        for name, (subject, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                result_root = Path(folder) / 'results'
+
+                def runner(_name, _command, _root, output, _commands, subject=subject):
+                    if subject is not None:
+                        (output / 'subject.json').write_text(json.dumps({'exit': subject}), encoding='utf-8')
+                    return {'exit': 1}
+
+                with (mock.patch.dict('os.environ'),
+                      mock.patch.object(csharp_coverage, '_build', return_value={}),
+                      mock.patch.object(csharp_coverage, '_instrument', return_value=True),
+                      mock.patch.object(csharp_coverage, '_run_recorded', side_effect=runner)):
+                    if isinstance(expected, int):
+                        self.assertEqual(expected, csharp_coverage.run_campaign(folder, result_root))
+                    else:
+                        with self.assertRaisesRegex(ValueError, expected):
+                            csharp_coverage.run_campaign(folder, result_root)
+
+    def test_the_dotnet_subject_records_its_own_verdict(self):
+        """Job: contract: DR 068 G1, DYD-2355, DYD-2495, the measured suite records its own exit, the
+        verdict AltCover's collection around it cannot change"""
+        import csharp_coverage
+        for status in (0, 1):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                completed = subprocess.CompletedProcess([], status)
+                with mock.patch.object(csharp_coverage.subprocess, 'run', return_value=completed):
+                    self.assertEqual(status, csharp_coverage.run_subject(ROOT, Path(folder) / 'subject.json'))
+                self.assertEqual(status, csharp_coverage.recorded_suite(folder))
 
 
 def _platform_report(commit, findings=(), notes=()):

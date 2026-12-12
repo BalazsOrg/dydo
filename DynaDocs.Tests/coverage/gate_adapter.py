@@ -800,26 +800,17 @@ def _failed_suite(evidence, status):
     return {"gate": "functional", "child_exit": status, "failingTests": names, "failingTestsSummary": summary}
 
 
-def _runner_exit(evidence):
-    """The AltCover runner's own exit, which the campaign records before its join can raise."""
-    try:
-        rows = json.loads((Path(evidence) / "commands.json").read_text(encoding="utf-8"))
-        exits = [row["exit"] for row in rows if row["name"] == "altcover-runner"]
-    except (OSError, ValueError, KeyError, TypeError):
+def _dotnet_incomplete(raw, child, suite):
+    """The error of a campaign that left no report: no suite record, or a measurement that failed
+    after its record. A recorded failed suite keeps its verdict, whatever its cleanup did."""
+    if suite is not None and (child == 0 or (child == 1 and suite)):
         return None
-    return exits[-1] if exits and type(exits[-1]) is int else None
-
-
-def _dotnet_suite(evidence, child, incomplete):
-    """The suite's exit: the campaign's own 0 or 1, else what its runner or completed subject recorded.
-    A complete campaign whose own suite failed keeps that verdict, whatever its cleanup did."""
-    if child in (0, 1):
-        return child
-    runner = _runner_exit(evidence)
-    if runner is not None:
-        return runner
-    status = (incomplete or {}).get("subjectStatus")
-    return status if type(status) is int else None
+    incomplete = {"gate": "csharp-coverage", "message": "native campaign incomplete"}
+    if suite is None:
+        incomplete["message"] = "native campaign incomplete: the suite recorded no verdict"
+    if child == 2:
+        incomplete.update(_campaign_diagnosis(raw))
+    return incomplete
 
 
 def _dotnet_verdict(evidence, platform, selection, suite):
@@ -836,6 +827,7 @@ def _dotnet_verdict(evidence, platform, selection, suite):
 
 
 def collect_dotnet_coverage(root, raw, inventory, verdict=None):
+    from csharp_coverage import recorded_suite
     from dotnet_platform import WINDOWS_RESULTS, discover_windows_tests, load_selection, native_platform
     platform = native_platform()
     selection = load_selection(root, platform)
@@ -846,12 +838,9 @@ def collect_dotnet_coverage(root, raw, inventory, verdict=None):
     argv = [sys.executable, str(script), "--assurance-output", str(raw)]
     started = time.monotonic()
     child = run_coverage_command(argv, root)
-    incomplete = None
-    if child not in (0, 1):
-        incomplete = {"gate": "csharp-coverage", "message": "native campaign incomplete"}
-        if child == 2:
-            incomplete.update(_campaign_diagnosis(raw))
-    suite = _dotnet_suite(evidence, child, incomplete)
+    # The suite's own record is the test verdict: AltCover's runner exit also covers its collection.
+    suite = recorded_suite(evidence)
+    incomplete = _dotnet_incomplete(raw, child, suite)
     facts = {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)}
     tests, finding = _dotnet_verdict(evidence, platform, selection, suite)
     if finding is not None:

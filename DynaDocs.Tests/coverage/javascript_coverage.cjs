@@ -4,6 +4,8 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
+const RECEIPT_FAILED = '.failed';
+
 function loadMetrics() {
   try {
     return require('./js_metrics.cjs');
@@ -254,10 +256,22 @@ function typescriptHook() {
   } });
   process.on('exit', () => {
     const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
-    // Deliberately killed test children must not publish an unfinished JSON document.
-    fs.writeFileSync(`${report}.pending`, JSON.stringify(globalThis.__dydo_ts_coverage__ || {}));
-    fs.renameSync(`${report}.pending`, report);
+    try {
+      // Deliberately killed test children must not publish an unfinished JSON document.
+      fs.writeFileSync(`${report}.pending`, JSON.stringify(globalThis.__dydo_ts_coverage__ || {}));
+      fs.renameSync(`${report}.pending`, report);
+    } catch (error) {
+      // A lost receipt is a failed measurement, never a failed test: a throw here would fail the
+      // test whose assertions passed (DYD-2355). Only an unrecordable loss still throws.
+      fs.writeFileSync(`${report}${RECEIPT_FAILED}`, `${error.stack || error}\n`);
+    }
   });
+}
+
+// The receipts the campaign's processes could not write; any one leaves the report incomplete.
+function failedReceipts(output) {
+  return fs.readdirSync(output).filter(name => name.endsWith(RECEIPT_FAILED))
+    .map(name => fs.readFileSync(path.join(output, name), 'utf8').trim());
 }
 
 function typescriptCampaign(configFile, command) {
@@ -279,7 +293,13 @@ function typescriptCampaign(configFile, command) {
     NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --disable-warning=ExperimentalWarning --require ${JSON.stringify(__filename)}` };
   const result = spawnSync(process.execPath, command, { cwd: config.cwd, stdio: 'inherit', env });
   if (result.error) throw result.error;
-  return Number.isInteger(result.status) ? result.status : 130;
+  if (!Number.isInteger(result.status)) return 130;
+  // The suite's own reporter decides failed tests; a passing run that lost a receipt has no report.
+  const failed = failedReceipts(config.output);
+  if (result.status === 0 && failed.length) {
+    throw new Error(`${failed.length} coverage receipts were not written after the tests passed:\n${failed.join('\n')}`);
+  }
+  return result.status;
 }
 
 function main(args = process.argv.slice(2)) {

@@ -28,7 +28,7 @@ Files a coverage tool cannot measure are not failures either
 DR 048, DR 068 and DR 046 carry a 2026-12-09 amendment recording the ruling and the decisions. The
 testing guides and coverage references now name `report coverage` and describe these exits.
 
-## Upgrade steps for the 4.0.0 release entry
+## Upgrade steps
 
 The release captain carries these steps into the 4.0.0 release entry's Upgrade steps. This entry
 does not start that release entry.

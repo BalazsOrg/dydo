@@ -21,6 +21,7 @@ ASSEMBLY_PROJECTS = {
     "GateMetrics": "DynaDocs.Tests/coverage/metrics/GateMetrics.csproj",
 }
 GATE_METRICS_PREBUILT_ENV = "DYNADOCS_GATE_METRICS_PREBUILT_DLL"
+SUBJECT_VERDICT = "subject.json"
 CAMPAIGN_ENVIRONMENT = ("DOTNET_CLI_USE_MSBUILD_SERVER", "MSBUILDDISABLENODEREUSE",
                         GATE_METRICS_PREBUILT_ENV)
 # A malformed or truncated report is a broken measurement, never a failed test: ParseError is
@@ -77,7 +78,9 @@ def _subject_commands(root, tests=None, results=None):
     ]
 
 
-def run_subject(root, tests=None, results=None):
+def run_subject(root, verdict, tests=None, results=None):
+    """Runs the suite and records its own exit at `verdict`: the test verdict, apart from whatever
+    AltCover's collection around it does to the runner's exit (DYD-2355)."""
     root = Path(root).resolve()
     environment = os.environ.copy()
     environment[GATE_METRICS_PREBUILT_ENV] = str(
@@ -87,7 +90,17 @@ def run_subject(root, tests=None, results=None):
         result = subprocess.run(command, cwd=root, env=environment)
         if not status and result.returncode:
             status = result.returncode
+    Path(verdict).write_text(json.dumps({"exit": status}) + "\n", encoding="utf-8")
     return status
+
+
+def recorded_suite(output):
+    """The exit the suite recorded in campaign `output`, or None when it recorded none."""
+    try:
+        status = json.loads((Path(output) / SUBJECT_VERDICT).read_text(encoding="utf-8"))["exit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return status if type(status) is int else None
 
 
 def altcover_commands(root, output, tests=None):
@@ -106,7 +119,7 @@ def altcover_commands(root, output, tests=None):
               f"--workingDirectory={root}", f"--executable={sys.executable}",
               f"--outputFile={output / 'coverage.opencover.xml'}", "--summary=N", "--",
               str(root / "DynaDocs.Tests/coverage/csharp_coverage.py"), "--_subject",
-              "--root", str(root), *selected]
+              "--root", str(root), "--verdict", str(output / SUBJECT_VERDICT), *selected]
     return prepare, runner
 
 
@@ -462,8 +475,14 @@ def run_campaign(root, result_root, extra_args=None, platform=None):
         return 2
     _, runner = altcover_commands(root, result_root, tests)
     row = _run_recorded("altcover-runner", runner, root, result_root, commands)
+    # The suite's own record is the test verdict; the runner's exit also covers AltCover's collection.
+    suite = recorded_suite(result_root)
+    if suite is None:
+        raise ValueError(f"The suite recorded no verdict; the AltCover runner exited {row['exit']}")
+    if suite:
+        return 130 if suite == 130 else 1
     if row["exit"]:
-        return row["exit"]
+        raise ValueError(f"The AltCover runner exited {row['exit']} after the tests passed")
     report = result_root / "coverage.opencover.xml"
     if not report.is_file():
         raise ValueError("AltCover runner produced no collected OpenCover report")
@@ -493,11 +512,12 @@ def main():
     parser.add_argument("--extra-json", default="[]")
     parser.add_argument("--tests", help=argparse.SUPPRESS)
     parser.add_argument("--results", help=argparse.SUPPRESS)
+    parser.add_argument("--verdict", help=argparse.SUPPRESS)
     parser.add_argument("--denominator", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         if args._subject:
-            return run_subject(args.root, args.tests, args.results)
+            return run_subject(args.root, args.verdict, args.tests, args.results)
         if args.result_root is None:
             return 2
         if args.denominator:
