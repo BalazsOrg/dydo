@@ -57,8 +57,9 @@ says how an entry is written.
 
 - **Rules:** DYDA001, the comment rule of dydo DR 074. The package line above turns it on at error;
   nothing else is needed. Every comment must be `TODO(remove-when: …)` or
-  `QUIRK(<upstream>): …` on one line, a tool directive (`#pragma warning disable|restore` with its
-  comment, or `// ReSharper disable|restore …`), or a doc comment on the published surface. The
+  `QUIRK(<upstream>): …` on one line, a tool directive with a one-line reason of at least one word
+  with a letter (`#pragma warning disable|restore` with a trailing `// reason`, or
+  `// ReSharper disable|restore … -- reason`), or a doc comment on the published surface. The
   published surface is an externally visible member of a project whose `IsPackable` is `true` or
   whose `PackageId` is set in the project; the package's `build/` targets read both after the
   project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths, `file:line`, commit hashes and time words fail
