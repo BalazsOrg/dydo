@@ -116,10 +116,24 @@ named subject. Missing links, placement under the wrong parent, ambiguous matche
 between the newest rounds also give `unknown` in place of an older verdict.
 
 Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
-The board looks for a single top-level record with the Review's scope and a verdict. A PASS
-requires the full candidate and base line as ordinary text outside headings and list items.
-The scope must appear in the verdict heading or on its own line, optionally prefixed with
-`Scope:`. A mention in discussion cannot establish scope. The board reads ordinary prose
+Exactly one top-level comment must declare a verdict. Replies do not count. A declaration
+starts with `PASS` or `FAIL`, optionally preceded by `Verdict:`, on a heading or ordinary line.
+The word must end the line or be followed by a dash, middle dot, colon, comma or period.
+Only headings and scope lines may precede the declaration. The Review's scope must appear
+once, as a field in the declaration (for example `## FAIL · Ticket review`) or on its own
+line, optionally prefixed with `Scope:`. A mention in discussion cannot establish scope.
+
+A PASS needs exactly one ordinary line outside headings and list items in this form,
+using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
+
+```text
+PASS - rubric/type: code; candidate <head SHA>; base <base SHA>
+```
+
+This line can declare PASS itself or follow a PASS declaration as its evidence.
+Any further declaration, repeated scope or extra standalone signature gives `unknown`,
+even if the verdicts agree. A second comment declaring a verdict also makes the result
+unknown, even when that record lacks evidence. The board reads ordinary prose
 and link labels. It ignores quotes, nested lists, code and images, including image descriptions.
 List markers alone supply no text. Inline code, images and inline HTML tags keep the
 surrounding fragments separate.
@@ -131,8 +145,9 @@ A written blocker is required for FAIL and contradicts PASS. Either verdict beco
   `Findings`, `Review findings`, `Round findings` or `Blockers`. This includes labelled
   opening lines of top-level list items.
 - Only under `Blocker` or `Blockers` can an unlabelled finding count. The board checks
-  the opening line of each top-level Markdown list item. Another heading ends the section,
-  even if the heading contains only code or an image.
+  the opening line of each top-level Markdown list item. Another top-level heading ends
+  the section, even when empty or containing only code or an image. A heading inside a
+  quote or code block leaves the section open.
 
 Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
 also accept the singular. Shoulds and Nits supply no blockers. A finding must include a

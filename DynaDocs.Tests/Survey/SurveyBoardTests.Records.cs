@@ -7,6 +7,69 @@ public sealed partial class SurveyBoardTests
     private const string AngleSignature = "[T3 · reviewer · model](<t3-thread://local/reviewer>)";
     private const string Screenshot = "![Example screenshot](https://example.invalid/screenshot.png)";
     private const string WrittenBlocker = "Blocker: The board omits the latest completed round.";
+    private const string OtherSignature = "[T3 · reviewer · model](t3-thread://local/other)";
+    private const string FailHeading = "## FAIL · Ticket review";
+    private const string PinnedPass = "## PASS · Ticket review\n" + Pass;
+
+    [Theory]
+    [InlineData(FailHeading + "\nBlocker: Missing input.\n" + OtherSignature + "\n" + FailHeading)]
+    [InlineData(FailHeading + "\n" + Signature + "\n" + Failure)]
+    [InlineData(Failure + "\n" + OtherSignature)]
+    [InlineData(Failure + "\n<t3-thread://local/other>")]
+    [InlineData(Failure + "\n" + Signature)]
+    [InlineData(Failure + "\n## FAIL")]
+    [InlineData("## FAIL\n" + Failure)]
+    [InlineData(Failure + "\nVerdict: PASS")]
+    [InlineData(PinnedPass + "\n## FAIL")]
+    [InlineData(PinnedPass + "\n## PASS")]
+    [InlineData(Pass + "\nTicket review\n## PASS")]
+    [InlineData(Failure + "\nScope: Ticket review")]
+    [InlineData("Scope: Ticket review\n" + Failure)]
+    [InlineData(FailHeading + "\n> " + WrittenBlocker + "\n\n## FAIL")]
+    [Trait("Job", "trap: DYD-2605 a single signature cannot authenticate fields from multiple verdict records")]
+    public void OneCommentCannotCombineVerdictRecords(string body)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData(PinnedPass, "PASS")]
+    [InlineData(Pass + "\nScope: Ticket review", "PASS")]
+    [InlineData("Scope: Ticket review\nPASS\n" + Pass, "PASS")]
+    [InlineData(Failure + "\n\n> ## PASS\n> " + OtherSignature, "FAIL")]
+    [InlineData(PinnedPass + "\n\n~~~text\n" + Failure + "\n" + OtherSignature + "\n~~~", "PASS")]
+    [InlineData(Failure + "\n\nSee " + OtherSignature + " for the earlier PASS.", "FAIL")]
+    [Trait("Job", "trap: DYD-2605 PASS pins, examples and incidental links are not competing records")]
+    public void ACompleteRecordMayExplainItsEvidence(string body, string expected)
+    {
+        ServeReview(Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData(Failure + "\n## FAIL")]
+    [InlineData(FailHeading + "\n> " + WrittenBlocker)]
+    [InlineData("## PASS · Ticket review\n" + Pass + "\n" + OtherSignature)]
+    [Trait("Job", "trap: DYD-2605 competing declarations in another top-level comment cannot be discarded")]
+    public void AmbiguousDeclarationsCannotLeaveAnotherCommentInCharge(string body)
+    {
+        ServeReview(SignedPass() + "," + Comment($"{body}\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: unknown DYD-2", Board());
+    }
+
+    [Theory]
+    [InlineData(FailHeading, "##", "unknown")]
+    [InlineData(PinnedPass, "##", "PASS")]
+    [InlineData(FailHeading, "### ###", "unknown")]
+    [InlineData(PinnedPass, "> ##", "unknown")]
+    [InlineData(FailHeading, "```\n##\n```", "FAIL")]
+    [Trait("Job", "trap: DYD-2605 even an empty top-level heading ends the Blockers list")]
+    public void OnlyDocumentHeadingsEndTheBlockersSection(string declaration, string boundary, string expected)
+    {
+        ServeReview(Comment($"{declaration}\n\n## Blockers\n\n{boundary}\n\n- Unrelated note.\n\n{Signature}"));
+        Assert.Matches(@"DYD-1 Issue 1[^\n]*review: " + expected + " DYD-2", Board());
+    }
 
     [Theory]
     [InlineData("FAIL", "## Findings\n" + WrittenBlocker, "FAIL")]
