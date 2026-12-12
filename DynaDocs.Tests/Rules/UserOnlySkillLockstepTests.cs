@@ -25,20 +25,37 @@ public sealed class UserOnlySkillLockstepTests
 
     [Theory]
     [Trait("Job", "trap: DYD-1547 r1 B1 retro set disable-model-invocation: true without agents/openai.yaml, and no check compared the two")]
-    [InlineData(true, null, "SKILL.md sets disable-model-invocation: true, but agents/openai.yaml does not set allow_implicit_invocation: false")]
-    [InlineData(true, "policy:\n  allow_implicit_invocation: true\n", "SKILL.md sets disable-model-invocation: true, but agents/openai.yaml does not set allow_implicit_invocation: false")]
-    [InlineData(true, "interface:\n  allow_implicit_invocation: false\n", "SKILL.md sets disable-model-invocation: true, but agents/openai.yaml does not set allow_implicit_invocation: false")]
-    [InlineData(false, "policy:\n  allow_implicit_invocation: false\n", "agents/openai.yaml sets allow_implicit_invocation: false, but SKILL.md does not set disable-model-invocation: true")]
-    [InlineData(true, "interface:\n  display_name: \"Retro\"\npolicy:\n  allow_implicit_invocation: false\n", null)]
-    [InlineData(false, "policy:\n  allow_implicit_invocation: true\n", null)]
-    [InlineData(false, null, null)]
-    public void OneSwitchWithoutTheOther_FailsAndNamesTheSkill(bool claudeBlocked, string? openAiYaml, string? problem)
+    [InlineData(Flag, null, ClaudeOnly)]
+    [InlineData(Flag, "policy:\n  allow_implicit_invocation: true\n", ClaudeOnly)]
+    [InlineData(Flag, "interface:\n  allow_implicit_invocation: false\n", ClaudeOnly)]
+    [InlineData(null, "policy:\n  allow_implicit_invocation: false\n", CodexOnly)]
+    [InlineData(Flag, "interface:\n  display_name: \"Retro\"\npolicy:\n  allow_implicit_invocation: false\n", null)]
+    [InlineData(null, "policy:\n  allow_implicit_invocation: true\n", null)]
+    [InlineData(null, null, null)]
+    public void OneSwitchWithoutTheOther_FailsAndNamesTheSkill(string? claudeFlag, string? openAiYaml, string? problem) =>
+        AssertMismatches(claudeFlag, openAiYaml, problem);
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2507 an exact line match missed a switch that carried a trailing YAML comment, so a mismatch passed in either direction")]
+    [InlineData("disable-model-invocation: true # explicit only", null, ClaudeOnly)]
+    [InlineData("disable-model-invocation:   True", null, ClaudeOnly)]
+    [InlineData(null, "policy:\n  allow_implicit_invocation: false # explicit only\n", CodexOnly)]
+    [InlineData(null, "policy: # Codex\n  allow_implicit_invocation:  FALSE\n", CodexOnly)]
+    [InlineData("disable-model-invocation: true # explicit only", "policy:  # Codex\n  # a note\n  allow_implicit_invocation: false # explicit only\n", null)]
+    public void ACommentOrSpacingNeverHidesASwitch(string? claudeFlag, string? openAiYaml, string? problem) =>
+        AssertMismatches(claudeFlag, openAiYaml, problem);
+
+    private const string Flag = "disable-model-invocation: true";
+    private const string ClaudeOnly = "SKILL.md sets disable-model-invocation: true, but agents/openai.yaml does not set allow_implicit_invocation: false";
+    private const string CodexOnly = "agents/openai.yaml sets allow_implicit_invocation: false, but SKILL.md does not set disable-model-invocation: true";
+
+    private static void AssertMismatches(string? claudeFlag, string? openAiYaml, string? problem)
     {
         var skills = Directory.CreateTempSubdirectory("dydo-user-only-").FullName;
         try
         {
             Write(skills, "productivity/retro/SKILL.md",
-                "---\r\nname: retro\r\ndescription: \"x\"\r\n" + (claudeBlocked ? "disable-model-invocation: true\r\n" : "") + "---\r\n\r\n# Retro\r\n");
+                "---\r\nname: retro\r\ndescription: \"x\"\r\n" + (claudeFlag == null ? "" : claudeFlag + "\r\n") + "---\r\n\r\n# Retro\r\n");
             if (openAiYaml != null) Write(skills, "productivity/retro/agents/openai.yaml", openAiYaml);
             Write(skills, "productivity/papercut/SKILL.md", "---\nname: papercut\n---\n\n# Papercut\n");
             Write(skills, "productivity/papercut/resources/note.md", "---\ndisable-model-invocation: true\n---\n");
@@ -100,7 +117,8 @@ public sealed class UserOnlySkillLockstepTests
         var lines = Lines(Path.Combine(skill, "SKILL.md"));
         if (lines.Length == 0 || lines[0] != "---")
             return false;
-        return lines.Skip(1).TakeWhile(line => line != "---").Any(line => line == "disable-model-invocation: true");
+        return lines.Skip(1).TakeWhile(line => line != "---")
+            .Any(line => !Indented(line) && Is(line, "disable-model-invocation", "true"));
     }
 
     private static bool CodexBlocked(string skill)
@@ -109,18 +127,42 @@ public sealed class UserOnlySkillLockstepTests
         if (!File.Exists(yaml))
             return false;
         var inPolicy = false;
-        foreach (var line in Lines(yaml))
+        foreach (var line in Lines(yaml).Where(line => line.Length > 0))
         {
-            if (line.Length > 0 && !char.IsWhiteSpace(line[0]))
-                inPolicy = line.TrimEnd() == "policy:";
-            else if (inPolicy && line.Trim() == "allow_implicit_invocation: false")
+            if (!Indented(line))
+                inPolicy = Is(line, "policy", "");
+            else if (inPolicy && Is(line, "allow_implicit_invocation", "false"))
                 return true;
         }
         return false;
     }
 
+    private static bool Indented(string line) => line.Length > 0 && char.IsWhiteSpace(line[0]);
+
+    // A YAML `key: value` line, the value compared as YAML 1.2 reads a boolean: true, True or TRUE.
+    private static bool Is(string line, string key, string value)
+    {
+        var colon = line.IndexOf(':');
+        return colon > 0
+            && line[..colon].Trim() == key
+            && line[(colon + 1)..].Trim() is var found
+            && (found == value || found == Capitalized(value) || found == value.ToUpperInvariant());
+    }
+
+    private static string Capitalized(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+
+    // Each line with its trailing whitespace and any YAML comment removed: a # that opens the line's
+    // text, or follows a space or tab, starts a comment.
     private static string[] Lines(string path) =>
-        File.ReadAllText(path).Replace("\r\n", "\n").Split('\n').Select(line => line.TrimEnd()).ToArray();
+        File.ReadAllText(path).Replace("\r\n", "\n").Split('\n').Select(line => WithoutComment(line).TrimEnd()).ToArray();
+
+    private static string WithoutComment(string line)
+    {
+        for (var i = 0; i < line.Length; i++)
+            if (line[i] == '#' && (i == 0 || char.IsWhiteSpace(line[i - 1])))
+                return line[..i];
+        return line;
+    }
 
     private static void Write(string root, string path, string text)
     {
