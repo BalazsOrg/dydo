@@ -1,5 +1,8 @@
 namespace DynaDocs.Tests.Integration;
 
+using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -34,7 +37,7 @@ public sealed class DocumentIdentityTests : IDisposable
     [InlineData("from", "to", "../to/target.md")]
     [InlineData("a", "A", "../A/target.md")]
     [InlineData(@"a\b", "a/b", "../a/b/target.md")]
-    [InlineData("a/b", @"a\b", @"../../a\b/target.md")]
+    [InlineData("a/b", @"a\b", "../../a%5Cb/target.md")]
     public void Fix_RewritesToTheOtherFolderAndCheckFollowsTheLink(string here, string other, string expected)
     {
         RequireDistinctFolders(here, other);
@@ -48,7 +51,8 @@ public sealed class DocumentIdentityTests : IDisposable
         Assert.True(fix.Code == 0, $"exit {fix.Code}\n{fix.Output}");
         var content = File.ReadAllText(source);
         Assert.Equal(Guide + $"[Read me]({expected}) and [local](./local.md)\n", content);
-        var destination = content.Split("](")[1].Split(')')[0];
+        var link = Markdown.Parse(content).Descendants<LinkInline>().First();
+        var destination = Uri.UnescapeDataString(Assert.IsType<string>(link.Url));
         Assert.Equal(Guide + "Destination\n", File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, destination)));
         Assert.Equal(Guide + "Destination\n", File.ReadAllText(target));
         Assert.Equal(Guide + "[[target]]\n", File.ReadAllText(untouched));

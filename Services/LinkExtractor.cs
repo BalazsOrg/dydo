@@ -2,12 +2,20 @@ namespace DynaDocs.Services;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Models;
+using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 internal static partial class LinkExtractor
 {
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
+
     public static List<LinkInfo> Extract(string content)
     {
         var links = new List<LinkInfo>();
+        // Markdig replaces NUL. Keep the invalid path for the broken-link diagnostic.
+        var markdown = content.Replace("\0", "%00", StringComparison.Ordinal);
+        var destinations = Markdown.Parse(markdown, Pipeline).Descendants<LinkInline>().ToLookup(link => link.Line);
         var lines = content.Split('\n');
         var inCodeBlock = false;
         var inFrontmatter = false;
@@ -20,7 +28,8 @@ internal static partial class LinkExtractor
             if (ShouldSkipLine(line, i, ref inFrontmatter, ref inCodeBlock))
                 continue;
 
-            AddMarkdownLinks(links, line, lineNumber);
+            foreach (var link in destinations[i])
+                AddMarkdownLink(links, markdown, link, lineNumber);
             AddWikilinks(links, line, lineNumber);
         }
 
@@ -50,21 +59,25 @@ internal static partial class LinkExtractor
         return inCodeBlock || TitleLineRegex().IsMatch(line);
     }
 
-    private static void AddMarkdownLinks(List<LinkInfo> links, string line, int lineNumber)
+    private static void AddMarkdownLink(List<LinkInfo> links, string markdown, LinkInline link, int lineNumber)
     {
-        foreach (Match match in MarkdownLinkRegex().Matches(line))
+        if (string.IsNullOrEmpty(link.Url)) return;
+        var raw = markdown[link.Span.Start..(link.Span.End + 1)];
+        var labelEnd = raw.IndexOf("](", StringComparison.Ordinal);
+        if (labelEnd < 0) return;
+        var display = raw[(link.IsImage ? 2 : 1)..labelEnd];
+        var target = link.Url;
+        var (path, anchor) = SplitAnchor(target);
+        var linkType = target.StartsWith("http://") || target.StartsWith("https://")
+            ? LinkType.External
+            : LinkType.Markdown;
+        if (linkType == LinkType.Markdown)
         {
-            if (IsInsideInlineCode(line, match.Index))
-                continue;
-
-            var target = match.Groups[2].Value;
-            var (path, anchor) = SplitAnchor(target);
-            var linkType = target.StartsWith("http://") || target.StartsWith("https://")
-                ? LinkType.External
-                : LinkType.Markdown;
-            links.Add(new LinkInfo(match.Value, match.Groups[1].Value, path, anchor,
-                linkType, lineNumber));
+            // Split before unescaping so a literal %23 or %3F stays part of the filename.
+            path = Uri.UnescapeDataString(path.Split('?')[0]);
+            if (anchor != null) anchor = Uri.UnescapeDataString(anchor);
         }
+        links.Add(new LinkInfo(raw, display, path, anchor, linkType, lineNumber));
     }
 
     private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber)
@@ -99,9 +112,6 @@ internal static partial class LinkExtractor
         }
         return backtickCount % 2 == 1;
     }
-
-    [GeneratedRegex(@"\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\(([^)]+)\)")]
-    private static partial Regex MarkdownLinkRegex();
 
     [GeneratedRegex(@"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")]
     private static partial Regex WikilinkRegex();

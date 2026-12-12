@@ -62,7 +62,10 @@ internal static class FixFileHandler
                 if (resolvedPath != null)
                 {
                     var relativePath = PathUtils.GetRelativePath(doc.RelativePath, resolvedPath);
-                    var newLink = $"[{link.DisplayText}]({relativePath})";
+                    var destination = string.Join('/', relativePath.Split('/').Select(Uri.EscapeDataString));
+                    if (link.Anchor != null)
+                        destination += "#" + Uri.EscapeDataString(link.Anchor);
+                    var newLink = $"[{link.DisplayText}]({destination})";
                     content = content.Replace(link.RawText, newLink);
                     linksConverted++;
                 }

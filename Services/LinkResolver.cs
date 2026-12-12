@@ -5,6 +5,8 @@ using DynaDocs.Utils;
 
 public class LinkResolver : ILinkResolver
 {
+    private DocumentLookup? _documents;
+
     public bool ResolveLink(DocFile sourceDoc, LinkInfo link, List<DocFile> allDocs, string basePath)
     {
         if (link.Type == LinkType.External) return true;
@@ -13,17 +15,11 @@ public class LinkResolver : ILinkResolver
             return ValidateAnchor(link.Anchor, sourceDoc);
 
         var target = ResolveToRelativeKey(sourceDoc, link, basePath);
-        var targetDoc = allDocs.FirstOrDefault(d =>
-            d.RelativePath.Equals(target, PathContainment.Comparison));
-
-        if (targetDoc == null) return false;
-
-        if (link.Anchor != null)
-        {
-            return ValidateAnchor(link.Anchor, targetDoc);
-        }
-
-        return true;
+        if (target == null) return false;
+        if (_documents?.Docs != allDocs || _documents.BasePath != basePath)
+            _documents = new DocumentLookup(allDocs, basePath);
+        var targetDoc = _documents.Find(target);
+        return targetDoc != null && ValidateAnchor(link.Anchor, targetDoc);
     }
 
     public string? ResolveToRelativeKey(DocFile sourceDoc, LinkInfo link, string basePath)

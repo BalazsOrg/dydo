@@ -1,15 +1,13 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
-using DynaDocs.Utils;
 
 public class DocGraph : IDocGraph
 {
     private readonly ILinkResolver _linkResolver;
-    private static readonly StringComparer Paths = StringComparer.FromComparison(PathContainment.Comparison);
-    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new(Paths);
-    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new(Paths);
-    private readonly HashSet<string> _allDocs = new(Paths);
+    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new(StringComparer.Ordinal);
+    internal DocumentLookup Documents { get; private set; } = new([], "");
 
     public DocGraph(ILinkResolver linkResolver)
     {
@@ -20,22 +18,18 @@ public class DocGraph : IDocGraph
     {
         _outgoing.Clear();
         _incoming.Clear();
-        _allDocs.Clear();
-
-        foreach (var doc in docs)
-        {
-            _allDocs.Add(doc.RelativePath);
-            _outgoing[doc.RelativePath] = [];
-        }
+        Documents = new DocumentLookup(docs, basePath);
 
         foreach (var doc in docs)
         {
             var sourcePath = doc.RelativePath;
+            _outgoing[sourcePath] = [];
 
             foreach (var link in doc.Links)
             {
                 var target = _linkResolver.ResolveToRelativeKey(doc, link, basePath);
-                if (target == null || !_allDocs.TryGetValue(target, out var targetPath)) continue;
+                if (target == null || Documents.Find(target) is not { } targetDoc) continue;
+                var targetPath = targetDoc.RelativePath;
 
                 _outgoing[sourcePath].Add((targetPath, link.LineNumber));
 
@@ -52,11 +46,11 @@ public class DocGraph : IDocGraph
 
     public List<(string Doc, int Degree)> GetWithinDegree(string docPath, int maxDegree)
     {
-        if (!_allDocs.Contains(docPath))
+        if (!HasDoc(docPath))
             return [];
 
         var result = new List<(string, int)>();
-        var visited = new HashSet<string>(Paths) { docPath };
+        var visited = new HashSet<string>(StringComparer.Ordinal) { docPath };
         var queue = new Queue<(string Doc, int Degree)>();
 
         queue.Enqueue((docPath, 0));
@@ -84,12 +78,12 @@ public class DocGraph : IDocGraph
 
     public bool HasDoc(string docPath)
     {
-        return _allDocs.Contains(docPath);
+        return _outgoing.ContainsKey(docPath);
     }
 
     public List<(string Doc, int IncomingCount)> GetStats()
     {
-        return _allDocs
+        return _outgoing.Keys
             .Select(doc => (doc, _incoming.GetValueOrDefault(doc, []).Count))
             .OrderByDescending(x => x.Item2)
             .ThenBy(x => x.Item1)
