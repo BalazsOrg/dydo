@@ -14,8 +14,8 @@ For a Question assigned to a researcher continue below.
    research Question and waiting work open on preparation or a proposed reframe alone.
 2. Match the result to the original research by need and source links, even after
    reparenting. Resolve current officers from dispatch records and thread links.
-   Stop on unclear ownership or evidence. Verify any user answer on its `his-call`
-   Question, including a bundled member.
+   Verify any user answer on its `his-call` Question, even in a bundle. Reconcile
+   [council evidence](council-readiness.md) first. Stop on unclear ownership or pending evidence.
 3. The research captain's current officer owns completion. Route research results,
    council decisions and withdrawals there. The coordinator sends direct user answers
    there too. For a council-prepared choice the coordinator sends the answer link

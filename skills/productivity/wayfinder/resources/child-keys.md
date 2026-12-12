@@ -35,5 +35,6 @@ research Question, even after closure or reparenting. Before each action apply
    on research first. Open under research with its key, attempt and request references.
    For a prepared `his-call`, link the full council record at creation or on reuse.
 4. Link each matching request to the child. Mark [waiting work](waiting-work.md)
-   blocked by this need. Recover keys as above immediately. Reconcile dispatch or
-   queue handoff separately by child. Skip self-sends and follow existing work.
+   blocked by this need. Recover keys as above immediately, even during preparation.
+   Return to [Continue the call](questions.md) for dispatch or queue checks by child.
+   Skip self-sends and follow existing work.

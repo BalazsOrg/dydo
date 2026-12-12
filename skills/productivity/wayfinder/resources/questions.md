@@ -32,8 +32,8 @@ As officer, follow [A level-0 Question](officer-answer.md) for a level-0 Ask. Ot
    and stop. Otherwise [open or reuse the child](child-keys.md) for the requested stage.
 2. For `council` (AFK), the authorised dispatcher reuses any existing council
    or sends a fresh `/ticket-captain` to chair `/council` within the allowed depth.
-3. For `his-call` (HITL), pass only the existing child key by [Delivery](delivery.md) to the Project
-   coordinator's “HITL queue” in `/wayfinder`. Only the coordinator dispatches its envoy.
+3. For `his-call` check [council readiness](council-readiness.md) before [Delivery](delivery.md).
+   Pass only the eligible child key to the coordinator's “HITL queue”. Only they dispatch its envoy.
 
 ## As council chair
 

@@ -29,6 +29,8 @@ delivered and superseded routes. Only send when the current route still needs de
    the item and destination before sending. Reuse it on recovery. Stop before sending
    if no suitable durable record is available.
 2. Immediately before each send, including the first, recheck holds, need and destination.
+   For a `his-call` queue handoff require [council readiness](council-readiness.md).
+   Return keys to askers independently.
    Apply steps 5 and 6 of [Dispatch](dispatch.md) to this item and destination. Launch
    approval alone cannot authorise delivery. If delivery wakes a thread, also follow
    “Attempts” there. Link one wake attempt to that delivery and send once.

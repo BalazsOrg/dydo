@@ -121,9 +121,10 @@ later tickets need, such as credentials location, new URLs and row counts.
 
 Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
 
-**HITL queue.** Pass existing `his-call` Questions, Grillings, Walkthroughs and HITL
-Wayfinding and Enablement tickets to the Project coordinator's queue. Only the coordinator
-reserves the queue's one turn and dispatches a fresh envoy by “4. Route out every judgement”
+**HITL queue.** Check [council readiness](resources/council-readiness.md) for `his-call`.
+Pass eligible `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and
+Enablement tickets to the Project coordinator's queue by existing key. Only the coordinator
+reserves its one turn and dispatches a fresh envoy by “4. Route out every judgement”
 in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
