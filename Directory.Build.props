@@ -21,7 +21,7 @@
     <CustomAfterMicrosoftCommonTargets>$(MSBuildThisFileDirectory)lint/Dydo.Analyzers/build/Dydo.Analyzers.targets</CustomAfterMicrosoftCommonTargets>
   </PropertyGroup>
   <!-- TODO(remove-when: DYD-2086 purges dydo's comments) -->
-  <PropertyGroup Condition="'$(DydoCommentFenceLifted)' != 'true'">
+  <PropertyGroup>
     <NoWarn>$(NoWarn);DYDA001</NoWarn>
   </PropertyGroup>
 </Project>
