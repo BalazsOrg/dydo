@@ -27,7 +27,7 @@ The Linear Project description indexes the map. Query Linear for open tickets.
 Keep each call's context and resolution on its Wayfinding ticket.
 
 ```markdown
-**Map holder:** <governing Wayfinding ticket key and URL> <verified captain's T3 thread link or vacant>
+**Map holder:** [<governing Wayfinding ticket title and key>](Linear URL) <verified captain's T3 thread link or vacant>
 
 ## Destination
 
@@ -50,23 +50,22 @@ Keep each call's context and resolution on its Wayfinding ticket.
 <work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-Verify each call's current T3 thread link on its ticket against the accepted dispatch by “One dispatcher”.
-Keep undeliverable updates pending on the original ticket. After recovery or transfer,
-reconcile Delivery receipts and send only missing updates to the verified recipient.
+Match each ticket's current T3 thread link to its accepted dispatch by “One dispatcher”.
+Keep pending updates on the original ticket. After recovery or transfer reconcile Delivery
+receipts and send only missing updates to the verified recipient.
 
 The coordinator records the authorised governing key and verified thread together in **Map holder**.
-On vacancy keep the key and mark **vacant**. A hold preserves the assignment.
-On authorised transfer replace the pair once verified. The former holder stops.
-Before each Project map decision or edit and each delivery to the holder, recheck the key and
-thread against the Project, ticket and dispatch. Only the matching captain governs. If vacant or unclear, leave
-affected work pending. A separate call's captain resolves only that call and returns
-the result through the coordinator to the holder.
+On vacancy retain the key with **vacant**. Holds preserve assignments.
+On authorised transfer replace the pair once verified. The former holder stops governing.
+Before each Project map decision, edit or delivery to the holder,
+recheck both key and thread against Project, ticket and dispatch. Only the matching captain
+governs. Leave affected work pending on vacancy or doubt.
 
-The parent Task is the local map. Record local fog and its resolution on a direct Wayfinding Sub-ticket.
-Within one approved outcome send changes to your contract or a sibling's to the immediate officer
-for re-cut. For effects on another outcome, shared Project contracts, the spec or the Project map, route through
-the coordinator to the map holder. Use that route too if the coordinator is the officer above
-a re-cut. At level 0 use Ask instead.
+Record local fog and its resolution on a direct Wayfinding Sub-ticket of the parent Task.
+Within one approved outcome, send changes to your contract or a sibling's to your immediate officer
+for re-cut. If that's the coordinator, it opens a Wayfinding ticket for a fresh captain
+by “Too big for one agent” in `/coordinator`, even during vacancy. Route effects on other outcomes,
+shared Project contracts, spec or map through the coordinator to the holder. At level 0 use Ask instead.
 
 **Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
 by Ask in `/ticket-captain`. Link the keys your officer returns.
@@ -309,13 +308,15 @@ Charting starts from a Linear Project and a loose destination.
    For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
-4. At the Type's outcome, post a **resolution comment**. Link local resolutions from the parent Task.
-   Return separate Project calls by “The map”. Only the holder adds a pointer to Resolutions so far
-   and updates the Project route below. Mark the ticket `Done` after recording its resolution.
-5. Add newly surfaced tickets. At level 0 use Ask. Otherwise create then wire them,
-   putting each Project Task in its Milestone. Graduate any fog the answer has made specifiable,
-   clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the
-   answer reveals that a ticket sits beyond the destination, rule it out of scope. If the resolution
-   invalidates other parts of the map, update or cancel those tickets.
+4. On resume first reconcile ticket, Project and receipts by “One dispatcher”. Skip completed steps.
+   At the Type's outcome post a **resolution comment**.
+   - Link local results from the parent Task. Route discoveries by “The map”.
+   - Return a separate Project call's result via the coordinator to the holder. Preserve pending delivery.
+   - As holder, link the result in Resolutions so far. Create and wire newly clear tickets
+     (level 0 uses Ask), assign Tasks to Milestones and clear graduated fog from **Not yet specified**.
+     Rule out work beyond scope. Update or cancel invalidated tickets.
+     Record completion on the governing ticket. The coordinator records a verified authorised
+     successor or vacancy by “The map”, preserving separate assignments. Confirm that record.
+5. Mark only your ticket `Done` after its steps above. Leave uncertain work pending.
 
 Re-read Linear before every map mutation.
