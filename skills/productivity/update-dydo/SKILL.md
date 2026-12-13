@@ -65,9 +65,16 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    new.
 
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
-   else skip it. A project file with no proven ancestor: list it for manual reconciliation, base
-   unknown, leave it. Every base new, nothing to add: tell the user the project is current; go to
-   step 7.
+   else skip it.
+
+   **Collision.** Upstream first ships a file where the project already keeps its own tailored
+   skill or doc with no proven upstream ancestor. Name the path and ask the user how to handle
+   the two versions. Leave the project file untouched until they decide.
+   In step 9, list each unresolved collision by path as left to the user.
+
+   Leave any other project file with no proven ancestor alone and list it for manual
+   reconciliation, base unknown. If every base is new and there are no additions or collisions,
+   tell the user the project is current and go to step 7.
    **Old** (reported only) = `dydo.json`'s adopted release, else the commonest base, a guess.
 5. **Upgrade steps.** For each release after the oldest base, up to new, read the
    `## Upgrade steps` of its entry in the Releases list of `dydo/project/changelog/_changelog.md`
@@ -75,8 +82,11 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    whose base predates its release. Skip what this skill does: CLI install, merge, normalisations,
    activation, adopt. Run each other step where its text puts it: acting on merge results, after
    step 6; on `init` output or the new wiring, after step 7; else before step 6.
-6. **Merge** file by file, three ways: base = the file's step 4 base, ours = the project, theirs =
-   new tag. Upstream deletions are in the set, so the deletion rules fire.
+6. **Merge** file by file. For each step 4 collision, follow only the user's decision.
+   Skip the path while they decide.
+
+   Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
+   and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
 
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
@@ -91,7 +101,7 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
      dropped follows the deletion rule. Git's rename detection also pairs identical files across
      unrelated skills; a pair neither test confirms is a deletion plus an addition. Rename each
      live reference (instructions, skill text, entry file); keep historical records and quotations.
-   - New upstream file: add it.
+   - Add files step 4 classified as new upstream.
    - Upstream deleted it: remove it if the project never edited it; otherwise ask the user.
    - Project deleted a file upstream changed: ask the user.
    - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
