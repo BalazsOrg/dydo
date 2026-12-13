@@ -7,6 +7,9 @@ date: 2026-10-28
 
 # 059 - Inquisition Rebuilt: Area Map, Three Phases, Rounds Until Clean
 
+> The [proposed amendment of 2026-12-13](#amendment-2026-12-13---inquisition-scope-and-root-triage)
+> records Inquisition as a Review scope and assigns triage to the root Review captain.
+
 > **Amended 2026-11-18:** [the accepted staffing amendment below](#amendment-2026-11-18---inquisition-staffing) replaces doctrine 3's commission question and the same requirement in ruling 9 and Consequences.
 
 An inquisition maps the landed work into small areas, runs Read, Break and Drive on every area,
@@ -154,6 +157,47 @@ For doctrine 3, the admiral staffs the inquisition from the model roster and `dy
 the providers, models per phase and swarm width, then tells Balazs in its next envoy bundle.
 This replaces asking him to pick the staffing at commission, including that repeated requirement
 in ruling 9 and Consequences. The concurrency caps and the rest of the inquisition method stand.
+
+## Amendment 2026-12-13 - Inquisition scope and root triage
+
+The following DYD-1621 decisions of 2026-12-02 take precedence over the conflicting
+passages in this record, including the final sentence of Supersedes and the reference
+to an Inquisition Type under Related.
+
+**What the ticket is.** In the [decision on Review as a Type](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-03008808-fbd5-488e-9105-706d9fcc6c35),
+Balázs said "And it naturally gives that the sub tickets of the inquisition are reviews. Because the inquisition ticket is itself a review ticket."
+On [the Scope label](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-0e893516-9684-4643-a7d3-f41326603e66)
+he said "And you're right, the lens is only what's getting switched on/off by scope."
+
+The decisions retire the separate Inquisition Type. The ticket that holds the map in
+ruling 1 has Type `Review` and exactly one Scope, `Inquisition`. Its sub-reviews,
+including the group reviews in ruling 6, are Reviews at the same scope. A seat covering
+one lens names it in the title. The lens gets no label.
+
+The [initial confirmation rule in DR 047 §9](./047-supersymmetry-hop-statuses-merge-issues-and-the-release-protocol.md#9-the-inquisition-is-an-issue)
+stands. The first root Review starts in `Backlog` and moves to `Todo` on human
+confirmation. As [the check against spec rule N12](https://linear.app/bodnar-balazs/issue/DYD-2744#comment-2fa635e5-a2c3-45be-a66b-4112d294b4b5)
+confirms, this step applies only to the first root Review. Sub-reviews and later
+rounds need no further confirmation.
+
+**Who returns findings.** In the [decision on sub-reviews](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-5b1601a4-c2fa-40b2-a3fa-830dfcedf21f),
+Balázs assented with "(a) looks good." On splitting he said "This is the kind of thing that we should leave to the captain to decide."
+
+Under that decision a Review captain can keep the review whole or split it by slice
+or by lens. Ruling 5's two-level limit no longer governs sub-reviews. A sub-review
+captain who splits again pools the children's findings and passes them up. At every
+depth a sub-review returns findings only.
+
+**Who rules.** For doctrine 4 and ruling 6, the root Review captain alone gives the
+verdict, rules on nits and files Bugs. This replaces the filing-only outcome in
+Supersedes. The root captain combines sightings of the same finding across groups.
+Blockers and shoulds follow [DR 058's review rules](./058-review-severities-blocker-should-nit.md#amendment-2026-12-13---review-rounds-and-findings).
+The round keeps its single nit ticket.
+
+The [staffing amendment](#amendment-2026-11-18---inquisition-staffing) stands. So do
+doctrine 5 and ruling 9 on clean rounds. A should alone allows a PASS but leaves the
+round short of clean. The next round waits for the blocker and should fixes, then
+starts from zero with a fresh map. Landing requires a round with neither.
 
 ## Consequences
 
