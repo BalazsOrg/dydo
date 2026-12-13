@@ -54,10 +54,13 @@ Match current ticket T3 links to accepted dispatches by “One dispatcher”.
 Keep pending updates on original tickets. After recovery or transfer check Delivery receipts.
 Send only missing updates to verified recipients.
 
-The coordinator sets **Map holder** to the authorised key and verified thread together.
-Vacancy keeps the key with **vacant**. Holds preserve assignments. Transfer ends prior authority.
-Before each Project map decision, edit or delivery to the holder, match both against Project, ticket and
-dispatch. Only that captain governs. On vacancy or doubt keep affected work pending.
+As coordinator, on every wake and before handover check the governing ticket for map completion
+comments. Skip recorded handovers. For an outstanding comment, in one Project edit update
+**Map holder** and permanently link the comment to that outcome in Resolutions so far.
+Record the authorised key and verified thread together or keep the key with **vacant**.
+Preserve separate assignments. Holds preserve ownership. Transfer ends prior authority.
+Before each Project map decision, edit or delivery to the holder, match key and thread against
+Project, ticket and dispatch. Only that captain governs. On vacancy or doubt keep affected work pending.
 
 Record local fog and its resolution on a direct Wayfinding Sub-ticket of the parent Task.
 Within one approved outcome, send changes to your contract or a sibling's to your immediate officer
@@ -312,11 +315,8 @@ Charting starts from a Linear Project and a loose destination.
    - As holder, link in Resolutions so far. Create and wire new tickets (level 0 uses Ask),
      assign Tasks to Milestones and clear graduated fog. Rule out work beyond scope.
      Update or cancel invalidated tickets. Record map completion in a ticket comment.
-     In one Project edit per completion the coordinator updates **Map holder** by “The map”
-     and permanently links that comment to the verified authorised successor key and thread
-     or vacancy in Resolutions so far. Preserve separate assignments.
-5. For governing tickets verify that entry for your completion even after later transfers.
-   Neither current holder nor receipts suffice. Recheck assignment and holds.
-   Wait on missing or unclear evidence. If still assigned and unheld, only mark your open ticket `Done`.
+5. On governing tickets verify your completion's Resolutions so far entry even after later transfers.
+   Neither current holder nor receipts suffice. Wait if missing or unclear. Recheck assignment and holds.
+   If still assigned and unheld, only mark your open ticket `Done`.
 
 Re-read Linear before every map mutation.
