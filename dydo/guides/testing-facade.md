@@ -127,10 +127,10 @@ without a reviewed mechanism reports that gate as unavailable until adoption.
 `DynaDocs.Tests/coverage/gap_check.py` is the canonical runner and
 `dydo/reference/gap-check.example.py` is its derived copy, not a second maintained source:
 `DynaDocs.Tests/coverage/sync_testing_example.py` writes the example from the canonical bytes, and
-`sync_testing_example.py --check` exits 2 when the two differ. Divergence is a defect to re-sync,
-never a waiver, and the static gate refuses to exclude the derived copy from its source inventory
-unless the canonical runner, the producer and the producer's test are all present and the bytes
-match. Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
+`sync_testing_example.py --check` exits 2 when the two differ. Regenerate the example if they
+diverge. The static gate excludes the example only if the runner and the copy script both appear
+in the source inventory, both exist on disk and the example matches the runner byte for byte.
+Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
 `gap_check.py` and `gap_check.json` at the chosen project location. The runner discovers the
 enclosing Git root; paths in the manifest resolve from that root. Outside Git, they resolve from
 the runner's folder.
