@@ -55,7 +55,7 @@ collectors also need `viewer/node_modules` from `pnpm -C viewer install --frozen
 statechart package's from `pnpm -C skills/engineering/statechart/scripts install --frozen-lockfile`;
 the statechart static row needs both, since its typecheck compiles with the viewer's TypeScript.
 
-Coverage is a metric, never a gate: DR 068 retired the line and branch floors and HCRAP, and its
+Coverage is a metric, never a gate: [DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) retired the line and branch floors and HCRAP, and its
 2026-12-09 amendment leaves a coverage row failing only on its own failed tests.
 `gate_policy.coverage_notes` validates the joined modules of every stack the same way and returns
 notes, never findings: a module the tool measured no method or point in, or a callable with no
