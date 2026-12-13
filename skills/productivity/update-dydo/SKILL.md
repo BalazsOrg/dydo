@@ -17,6 +17,14 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
+Report to the user even if you stop early. In every report, including step 4's "current" message,
+name the comparison release or explain why you couldn't identify it. Use only the evidence you
+have so far. For each skill file with upstream changes, project edits or exceptions, give
+the path and any exception, including exclusions. List which upstream changes were applied,
+which remain outstanding and which project edits were kept in that file. Say which comparisons
+remain unknown and why, including where evidence conflicts. Count only known unapplied upstream
+changes as outstanding. Limit "current" to files you proved current against that release.
+
 ## Steps
 
 1. **Fetch.** Clone https://github.com/bodnarbalazs/dydo into a temp directory outside the project.
