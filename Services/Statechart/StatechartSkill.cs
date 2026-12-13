@@ -154,7 +154,8 @@ internal static class StatechartSkill
 
     private static string Edited(string directory, string change) =>
         $"The statechart skill in {directory} differs from what dydo installed ({change}); dydo leaves it untouched. " +
-        $"Move it aside, run dydo statechart install-skill --root {Project(directory)}, then re-apply your edits.";
+        "Move the whole folder outside skills/ and keep it for comparison. " +
+        $"Run dydo statechart install-skill --root {Project(directory)}, then leave the newly installed files unchanged.";
 
     // install-skill places the skill at PROJECT/skills/engineering/statechart.
     private static string Project(string directory)
