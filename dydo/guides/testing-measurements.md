@@ -5,14 +5,9 @@ explains:
   - DynaDocs.Tests/coverage/gap_check.py
   - DynaDocs.Tests/coverage/gap_check.json
   - DynaDocs.Tests/coverage/run_tests.py
-  - DynaDocs.Tests/coverage/gate_adapter.py
-  - DynaDocs.Tests/coverage/gate_inventory.py
-  - DynaDocs.Tests/coverage/gate_discovery.py
-  - DynaDocs.Tests/coverage/gate_collect.py
-  - DynaDocs.Tests/coverage/gate_knip.py
-  - DynaDocs.Tests/coverage/gate_clones.py
+  - DynaDocs.Tests/coverage/gate_*.py
   - DynaDocs.Tests/coverage/js_metrics.cjs
-  - DynaDocs.Tests/coverage/gate_policy.py
+  - DynaDocs.Tests/coverage/javascript_coverage.cjs
   - DynaDocs.Tests/coverage/*_coverage.py
   - DynaDocs.Tests/coverage/*_join.py
   - DynaDocs.Tests/coverage/*_platform.py
@@ -22,7 +17,13 @@ explains:
   - DynaDocs.Tests/coverage/release_proof.py
   - DynaDocs.Tests/coverage/release-proofs.json
   - viewer/package.json
+  - viewer/vite.config.ts
+  - viewer/tsconfig.json
+  - viewer/eslint.config.ts
+  - skills/engineering/statechart/PROVENANCE.md
   - skills/engineering/statechart/scripts/package.json
+  - skills/engineering/statechart/scripts/tsconfig.json
+  - skills/productivity/animatic/PROVENANCE.md
   - .github/workflows/ci.yml
   - .github/workflows/coverage.yml
   - .github/workflows/guard-performance-proofs.yml
