@@ -8,7 +8,8 @@
 - The stop line.
 - Where to record, in his words.
 - Return and closing summary.
-- Open with a fresh 2–3-line picture and the first choice still his to make, if any.
+- Give a fresh 2–3-line picture, then open as the job skill directs.
+  Ask only the questions the job calls for, if any.
 
 ## Eligibility
 
@@ -20,6 +21,7 @@ from the repository root. Skip held wrappers and empty bundles. Exclude deferred
 from selection and presentation. For a volunteered answer follow “An early result” there.
 Continue with unrelated eligible members.
 After release check the whole path again against prior reports.
+Before you brief or wake an envoy, follow “Skills” below.
 
 ## Session
 
@@ -27,6 +29,9 @@ After release check the whole path again against prior reports.
   presenting, recording or acting on each item, repeat “Eligibility” above and
   “Who decides” in `/wayfinder` with fresh sources. Skip handled needs for this candidate.
   Return settled items and agents' work to the coordinator. Present only calls still his.
+- Before pickup and on every wake, load the skills listed below for each eligible job.
+  If the brief or wake conflicts with a job skill’s method, flag the conflict and follow that method.
+- To open a session for eligible work, fill the seven slots above from your ticket.
 - Before showing a landing candidate, taking a verdict or recording it, verify the
   PASS, head SHA and proposed tree. Report drift and stop. By “Record the verdict”
   in `/walkthrough`, bind his words to those pins and the PASS link in one ticket comment.
@@ -43,6 +48,9 @@ After release check the whole path again against prior reports.
 - After a shared understanding, and once you have reported back, tell him the thread can be closed.
 
 ## Skills
+
+When you brief or wake an envoy, name each applicable job skill.
+Never restate or override its method.
 
 | Job | Skill |
 |---|---|
