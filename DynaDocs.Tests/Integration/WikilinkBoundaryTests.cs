@@ -212,6 +212,25 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2730 HTML comments can outlive a Markdown block boundary")]
+    [InlineData("<a href=\"/original/[[one]]\">\r\nread\r\n<!-- note\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
+    [InlineData("<a href='/original'>\r\n\r\n[[one]]\r\n\r\n<div><!-- note\r\n\r\n<hr>\r\n--></a>\r\n</div>")]
+    [InlineData("<!-- note\r\n\r\n[[one]]\r\n\r\n<hr>\r\n<a href='/fake'>\r\n-->", "\r\n\r\n</a>")]
+    [InlineData("<!-- note\r\n\r\nText <a href='/fake' title='-->'>", "\r\n\r\n</a>")]
+    [InlineData("<hr title='<!--'>\r\n<a href='/original'>\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
+    [InlineData("<!-- note\r\n\r\n<hr>\r\n--><a href='/original'>\r\n\r\n[[one]]\r\n\r\n</a>")]
+    [InlineData("<a href='/original'><!-- note\r\n\r\n`-->`\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>")]
+    public void Fix_TracksCommentsAcrossHtmlBlocks(string block, string suffix = "")
+    {
+        var prefix = $"<div>\r\n{block}\r\n\r\n";
+        var before = prefix + "[[two]]" + suffix;
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<p>[[two]]</p>", original);
+        var html = VerifyRewrite(before, before.Replace("[[two]]", "[two](./two.md)"));
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-2704 a later resolution displayed an image instead of a link beside literal punctuation")]
     public void Fix_PreservesTheBangWhenTheMissingFileAppears()

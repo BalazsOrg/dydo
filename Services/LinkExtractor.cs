@@ -107,7 +107,7 @@ internal static partial class LinkExtractor
     {
         if (!body.Contains("[[", StringComparison.Ordinal)) return null;
         var syntax = body.ToCharArray();
-        int? anchorStart = null;
+        var html = new HtmlMask(body, syntax);
         foreach (var node in source.Descendants())
         {
             if (node is CodeInline)
@@ -115,44 +115,71 @@ internal static partial class LinkExtractor
             else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
             else if (node is HtmlInline or HtmlBlock)
-                anchorStart = MaskHtml(node, body, syntax, anchorStart);
+                html.Apply(node);
         }
         return syntax;
     }
 
-    private static int? MaskHtml(MarkdownObject node, string body, char[] syntax, int? anchorStart)
+    private sealed class HtmlMask(string body, char[] syntax)
     {
-        if (node is HtmlBlock ||
-            node is HtmlInline inline && inline.Tag.StartsWith("<!--", StringComparison.Ordinal))
-            syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
-        foreach (var tag in HtmlTags(node, body))
+        private int? _anchorStart;
+        private int? _commentStart;
+
+        public void Apply(MarkdownObject node)
         {
-            if (!AnchorTagRegex().IsMatch(tag)) continue;
+            if (node is HtmlBlock ||
+                node is HtmlInline inline && inline.Tag.StartsWith("<!--", StringComparison.Ordinal))
+                syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
+
+            if (node is HtmlInline tag && !_commentStart.HasValue)
+            {
+                MaskAnchor(node, tag.Tag);
+                return;
+            }
+
+            var slice = new StringSlice(body, node.Span.Start, node.Span.End);
+            if (!FinishComment(ref slice)) return;
+            if (node is not HtmlBlock
+                { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock or HtmlBlockType.Comment })
+                return;
+
+            while (!slice.IsEmpty)
+            {
+                if (body.AsSpan(slice.Start, slice.Length).StartsWith("<!--"))
+                {
+                    _commentStart = slice.Start;
+                    slice.Start += 4;
+                    if (!FinishComment(ref slice)) return;
+                }
+                else if (slice.CurrentChar == '<' && HtmlHelper.TryParseHtmlTag(ref slice, out var raw))
+                    MaskAnchor(node, raw);
+                else
+                    slice.NextChar();
+            }
+        }
+
+        // A blank line can end a Markdown HTML block inside an HTML comment.
+        // Only raw HTML can finish it. Markdown code renders the '>' escaped.
+        private bool FinishComment(ref StringSlice slice)
+        {
+            if (_commentStart is not { } start) return true;
+            var end = body.IndexOf("-->", slice.Start, slice.Length, StringComparison.Ordinal);
+            if (end < 0) return false;
+            slice.Start = end + 3;
+            syntax.AsSpan(start, slice.Start - start).Fill('\n');
+            _commentStart = null;
+            return true;
+        }
+
+        private void MaskAnchor(MarkdownObject node, string tag)
+        {
+            if (!AnchorTagRegex().IsMatch(tag)) return;
             if (node is HtmlInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
             var closing = tag[1] == '/';
-            if (closing && anchorStart is { } start && start < node.Span.Start)
+            if (closing && _anchorStart is { } start && start < node.Span.Start)
                 syntax.AsSpan(start, node.Span.Start - start).Fill('\n');
-            anchorStart = closing ? null : node.Span.End + 1;
-        }
-        return anchorStart;
-    }
-
-    private static IEnumerable<string> HtmlTags(MarkdownObject node, string body)
-    {
-        if (node is HtmlInline inline)
-            yield return inline.Tag;
-        if (node is not HtmlBlock
-            { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock or HtmlBlockType.Comment })
-            yield break;
-
-        var slice = new StringSlice(body, node.Span.Start, node.Span.End);
-        while (!slice.IsEmpty)
-        {
-            if (slice.CurrentChar == '<' && HtmlHelper.TryParseHtmlTag(ref slice, out var tag))
-                yield return tag;
-            else
-                slice.NextChar();
+            _anchorStart = closing ? null : node.Span.End + 1;
         }
     }
 
