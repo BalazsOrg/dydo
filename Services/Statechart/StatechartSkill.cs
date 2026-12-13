@@ -168,7 +168,9 @@ internal static class StatechartSkill
         var skills = Path.GetDirectoryName(engineering) ?? "";
         var placed = Path.GetFileName(directory) == "statechart" && Path.GetFileName(engineering) == "engineering" &&
             Path.GetFileName(skills) == "skills";
-        return placed ? Path.GetDirectoryName(skills) ?? "PROJECT" : "PROJECT";
+        var project = placed ? Path.GetDirectoryName(skills) : null;
+        if (OperatingSystem.IsWindows() && project is [var drive, ':', '\\']) return $"{drive}:/";
+        return project ?? "PROJECT";
     }
 
     private static void Copy(string source, string target)
