@@ -1,6 +1,18 @@
 ---
 area: guides
 type: guide
+explains:
+  - DynaDocs.Tests/coverage/gap_check.py
+  - DynaDocs.Tests/coverage/gap_check.json
+  - DynaDocs.Tests/coverage/run_tests.py
+  - DynaDocs.Tests/coverage/gate_versions.py
+  - DynaDocs.Tests/coverage/requirements.lock
+  - DynaDocs.Tests/coverage/.python-version
+  - DynaDocs.Tests/coverage/sync_testing_example.py
+  - DynaDocs.Tests/coverage/gate_inventory.py
+  - DynaDocs.csproj
+  - dydo/reference/gap-check.example.py
+  - dydo/reference/gap-check.example.json
 ---
 
 # Testing Facade
