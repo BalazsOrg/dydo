@@ -96,7 +96,8 @@ Iterate until the user approves the breakdown.
 Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
 
 The coordinator opens the root Review at Inquisition scope.
-If unconfirmed, that Review starts in `Backlog`.
+For the first round only, that Review starts in `Backlog` if unconfirmed.
+The user confirms it by moving it to `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on each HITL ticket it creates; leave every AFK ticket, an AFK `Question` included, without one.
 
