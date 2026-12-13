@@ -33,6 +33,13 @@ explains:
   - Services/Statechart/StatechartRequest.cs
   - Services/Statechart/StatechartAssets.cs
   - Services/Statechart/StatechartInventory.cs
+  - Services/Statechart/StatechartLifetime.cs
+  - Services/Statechart/PosixStatechartLifetime.cs
+  - Services/Statechart/PosixStatechartFiles.cs
+  - Services/Statechart/StatechartFlow.cs
+  - Services/Statechart/StatechartDownloads.cs
+  - Resources/Statechart/dependency-lock.json
+  - npm/lib/platform.js
   - Services/FolderScaffolder*.cs
   - Services/ScaffoldTree*.cs
   - Services/ClaudeGuardWiring.cs
@@ -137,10 +144,9 @@ exposes it flat (no category level) through Claude Code and Codex discovery root
 those roots too; that is untested, and dydo has no OpenCode init mode. There is no compile step or
 generated agent definition. The host runtime owns agent identity and orchestration.
 
-`dydo init` leaves skill installation to you. Copy most skills from the repository and install
-`statechart` separately. The dydo CLI includes `statechart` and writes a receipt when it
-installs the skill. When you use the skill to check a model, dydo verifies the receipt and
-the installed files. Copying the folder and running `setup-skills.mjs` won't create the receipt.
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
 
 For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
@@ -158,10 +164,27 @@ Keep `third-party-notices/` with the adapted skills for their MIT notices. The a
 `statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
 upstream skill. Keep the tests of any skill unique to your project.
 
-If `skills/engineering/statechart/` already exists, check it before you install.
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
 
-- If you copied it without the `.statechart-skill.json` receipt, move the whole folder outside
-  `skills/` first. Otherwise dydo refuses to install over it.
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
+and the installed files.
+
 - Leave an unchanged installation in place. The CLI verifies the current version or updates
   an older one whose files still match its receipt.
 - If dydo reports local edits, it leaves them untouched. Move the whole folder outside
@@ -175,8 +198,9 @@ dydo statechart install-skill --root "$(pwd -P)" &&
   node setup-skills.mjs
 ```
 
-Commit `skills/` with the receipt, `setup-skills.mjs` and `third-party-notices/`. Keep the installed
-`statechart` files unchanged. Editing them breaks verification.
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
 
 The setup script creates both `.claude/skills/` and `.agents/skills/`. `dydo init` and every
 `dydo init <integration> --join` add both to `.gitignore` in every mode.
