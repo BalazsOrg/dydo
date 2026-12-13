@@ -100,8 +100,10 @@ the team against it over the MCP and fix the differences. The MCP creates labels
 statuses and templates are the user's clicks, so list exactly what is missing, with the standard's
 names and order for statuses and names and colours for labels, and walk the user through it.
 
-1. **Ticket statuses.** The ten, in the standard's categories and order. Linear draws the order as
-   progress, so `Ready to Merge` is the last of the started ones.
+1. **Ticket statuses.** Use the standard's
+   [seven statuses](../reference/linear-workspace-standard.md#setting-up) in the order listed.
+   If the team still has any of the three statuses marked for removal, leave them in place until
+   the Enablement at ship. Keep Sub-issue auto-close off.
 2. **Project statuses.** `Backlog`, `Planning`, `Planned`, `In Progress`, `Completed`, `Canceled`.
 3. **Labels.** The `Type` group with its ten labels, the `Mode` group with `AFK` and `HITL`,
    and the `Severity` group with `blocker` `#E5484D`, `should` `#FFB224` and `nit` `#8B8D98`;
