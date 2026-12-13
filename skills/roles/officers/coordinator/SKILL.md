@@ -62,8 +62,9 @@ Resources:
 1. At a usage limit, switch to another eligible model within the assignment's terms. Keep eligible work moving. Never bring a usage limit to him.
 1. On startup and every wake, reconcile each outstanding change before ordinary pickup. On each return or verdict, check again. Use the ticket and brief to choose the route. Stop if unclear.
    - **Own Review and merge.** Follow [A writer's handoff](resources/writer-handoff.md) for `ready <KEY>: <head SHA>`, Reviews, merge and click request.
-   - **Proved part returned for wiring.** Use “One dispatcher” in `/wayfinder` to trace the writer's single handoff to the officer wiring the part. Follow a receipt without resending. The part has no PR or Review of its own.
-     Follow the containing change through any further returns. Keep the part open until the merging officer verifies that the merge includes it and that all required checks are green on that commit. Only that officer marks it Done.
+   - **Returned part.** Trace the writer's single handoff for wiring by “One dispatcher” in `/wayfinder`. No separate PR or Review.
+     Follow returns to the containing change. On wake and before closure recheck its current landing by “Land and close” in “A writer's handoff”. After a revert await restoration on the original target.
+     Only the merging officer marks the part Done after verifying the resulting commit includes the proved part and all required checks on that SHA are green.
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
@@ -83,8 +84,8 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
    by “One dispatcher” in `/wayfinder`. For each unhandled finding, even one missing from
    the survey, check the ticket's `liveness` comments and subsequent changes, including in
    Todo. A comment may still await its update, and a reset may still await its restart.
-   Reserve unfinished recovery for the officer immediately above the work. Only that officer
-   comments, updates or restarts it.
+   Only the immediate officer comments, updates or restarts in recovery.
+   Closing a returned part is separate.
 2. Resolve the current immediate officer from the dispatch and ticket links, including
    after release. For a nested Review this can be the captain that sent the reviewer.
    If ownership changes, the former officer stops. The Project coordinator rechecks the
@@ -99,7 +100,8 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
    a restart still needs the original recovery action, even after a hold or officer restart.
 4. For a new finding, comment `liveness <UTC time>: <outcome>` once on the ticket.
    - `alive` snoozes the finding one window.
-   - `record behind` requires the missing record update. Before recording a change Done, check “Proved part returned for wiring” above for a returned part or “Land and close” in [A writer's handoff](resources/writer-handoff.md) for a change with its own merge.
+   - `record behind` requires the missing update. For independent changes check “Land and close” before Done.
+     For “Returned part” above, retain recovery. Before sending and on restart reconcile pending sends and receipts by “Delivery” in `/wayfinder`. Keep uncertain ownership or results pending. Route missing closure once to the merging officer if different. Follow receipts without resending.
    - `stopped` requires a reset to Todo, then a resume or a fresh captain.
 5. When the coordinator owns recovery, it resumes the same thread on the first stop and
    dispatches a fresh captain when the same work has actually run again and stopped again.
