@@ -35,10 +35,10 @@ Call `dydo` directly from `PATH`; do not wrap it in `npx`, `dotnet run`, Python,
 
 ## Reviewed-intent failures
 
-Implementation needs a bounded Linear ticket contract and the governing Decisions. For each
-applicable feature-spec section, check that the contract contains a frozen quote and a link to
-that section. Hold missing, ambiguous or conflicting intent and return it to the Captain or map holder
-for reconciliation.
+Implementation needs a bounded Linear ticket contract and the governing Decisions. For every
+section the contract draws on in the Project spec or any feature spec, check that the contract
+includes a frozen quote from that section and a link to it. Hold missing, ambiguous or conflicting
+intent and return it to the Captain or map holder for reconciliation.
 
 ## Validation failures
 

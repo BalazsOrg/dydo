@@ -12,7 +12,8 @@ a ticket carries, how it is planned, claimed, reviewed and merged, and the user'
 
 An **implementation ticket** carries five required fields - outcome, owned paths, blockers, exact
 gates, base branch - plus the relevant context. It links to the governing Decisions. Its contract
-keeps a frozen quote from each applicable feature-spec section and links to that section. Use a
+links to every section it draws on in the Project spec or any feature spec and keeps
+a frozen quote from each. Use a
 Sub-ticket only when the child needs its own status, owner,
 dependency, or review evidence; a checklist is enough for mechanical steps that cannot progress
 independently.
