@@ -289,9 +289,12 @@ agent session: the `AGENTS.md` entry point sends a thinking session to `co-think
 
 - **Nudges** - project regex rules and messages in `dydo.json`, matched against shell command
   lines or, with `"match": "new-file"`, against the paths of files a write tool is about to create
-- **Skills** - plain `skills/<category>/<name>/` folders, edited directly and exposed flat by `setup-skills.mjs`
+- **Skills** - Edit ordinary project skills in place under `skills/<category>/<name>/`.
+  `setup-skills.mjs` links them by name on both hosts without merging upstream changes.
 
-Edit the skill folder in place. A project's copy is its own; there is no automatic reconciliation.
+Leave the installed `skills/engineering/statechart/` folder unchanged. Its files must match
+the release identified by the `.statechart-skill.json` receipt. If you edited them, follow the
+recovery steps above to keep your changes for comparison.
 
 ## Folder Structure
 
