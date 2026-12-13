@@ -75,12 +75,22 @@ internal static partial class LinkExtractor
     {
         if (!body.Contains("[[", StringComparison.Ordinal)) return null;
         var syntax = body.ToCharArray();
+        int? anchorStart = null;
         foreach (var node in source.Descendants())
         {
             if (node is CodeInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
             else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
+            else if (node is HtmlInline tag && AnchorTagRegex().IsMatch(tag.Tag))
+            {
+                // Markdig exposes separate opening and closing tags. Protect the
+                // attributes and the label between them from nested link repairs.
+                var closing = tag.Tag[1] == '/';
+                var start = closing ? anchorStart ?? tag.Span.Start : tag.Span.Start;
+                syntax.AsSpan(start, tag.Span.End + 1 - start).Fill('\n');
+                anchorStart = closing ? null : start;
+            }
         }
         return syntax;
     }
@@ -145,6 +155,9 @@ internal static partial class LinkExtractor
         if (anchorIndex == -1) return (target, null);
         return (target[..anchorIndex], target[(anchorIndex + 1)..]);
     }
+
+    [GeneratedRegex(@"^</?[aA](?=[\s/>])")]
+    private static partial Regex AnchorTagRegex();
 
     [GeneratedRegex(@"\[\[[^\[\]|\n]+(?=\||\]\])")]
     private static partial Regex WikilinkStartRegex();
