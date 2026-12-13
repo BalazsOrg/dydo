@@ -6,10 +6,10 @@ namespace DynaDocs.Tests.Commands;
 /// shell: an unknown command line yields no candidates and exit 0.
 /// </summary>
 [Collection("Integration")]
-[Trait("Job", "contract: dydo-commands-utilities.md dydo completions (bash, zsh, powershell); DR 015 (completions keep code)")]
 public sealed class CompletionsCommandTests
 {
     [Theory]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo completions (bash, zsh, powershell); DR 015 (completions keep code)")]
     [InlineData("bash", "complete -F _dydo_completions dydo")]
     [InlineData("zsh", "compdef _dydo_completions dydo")]
     [InlineData("powershell", "Register-ArgumentCompleter")]
@@ -23,6 +23,7 @@ public sealed class CompletionsCommandTests
     }
 
     [Fact]
+    [Trait("Job", "trap: completions can write to stdout or miss the tool error for an unsupported shell")]
     public void Completions_UnknownShell_IsAToolError()
     {
         var (code, stdout, _) = DydoCli.Run("completions", "fish");
@@ -41,6 +42,7 @@ public sealed class CompletionsCommandTests
     }
 
     [Theory]
+    [Trait("Job", "trap: _complete can omit valid suggestions for the requested word position")]
     [InlineData("1", "dydo", "init", "check", "fix", "graph", "validate", "clean", "completions")]
     [InlineData("2", "init", "claude", "codex", "all", "none")]
     [InlineData("2", "completions", "bash", "zsh", "powershell")]
@@ -53,6 +55,7 @@ public sealed class CompletionsCommandTests
     }
 
     [Theory]
+    [Trait("Job", "trap: _complete can offer unrelated candidates or fail on unknown input")]
     [InlineData("2", "dydo", "nonexistent")]
     [InlineData("999", "dydo", "nonexistent", "garbage")]
     public void Complete_UnknownInput_OffersNothingAndExitsZero(params string[] words)
