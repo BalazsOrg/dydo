@@ -28,8 +28,13 @@ Every Type a captain holds also carries one Mode: `AFK`, the captain reaches rev
 
 ## Must-Reads
 
-When drafting Exact gates, read Feature proof and gate placement and Evidence and inherited failures
-in `dydo/guides/testing-strategy.md` from the repository root.
+When drafting Exact gates, start with `dydo/guides/testing-strategy.md` at the repository root.
+Look for “Feature proof and gate placement” and “Evidence and inherited failures”.
+Use only what the project's own guidance establishes, whatever the heading.
+Cite the authoritative local source and passage for each applicable requirement.
+Record each missing fact or conflict and return it to the responsible captain.
+Keep the affected proof outstanding.
+Continue independent work within existing gates and safety rules.
 
 ## Process
 
@@ -123,9 +128,10 @@ The paths this ticket may change, once settled.
 
 ## Exact gates
 
-Project-owned commands, reached features and levels, prerequisites, and evidence reuse under the
-testing strategy. Separate each commit's own proof from final Heavy and required integration/release
-gates; name missing support and any active gates needing explicit reconciliation.
+List supported project commands, selection of own and reached features, test levels and prerequisites.
+Separate each commit's own proof from final Heavy and required integration and release gates.
+State when evidence reuse is allowed and how to handle failures, including inherited failures.
+Name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch
 
