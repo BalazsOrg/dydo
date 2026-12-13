@@ -2,6 +2,7 @@
 area: guides
 type: guide
 explains:
+- DynaDocs.sln
 - "**/*.csproj"
 - Directory.Build.props
 - DynaDocs.Tests/coverage/gap_check.*
