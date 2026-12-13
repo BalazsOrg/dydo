@@ -91,9 +91,13 @@ In short:
 
 The ladder runs sub-captain → its officer → commissioning officers → user. A sub-captain
 raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
-settle operational conflicts themselves by precedence, highest first: the user's live instruction, a
-Decision Record, the feature spec, the ticket contract, the principles skills, existing code.
-The contract keeps a frozen quote from each applicable spec section and links to that section. The user
+settle operational conflicts themselves by precedence. The user's live instruction comes first,
+followed by the Decision Record. Next, consult the Project spec and any applicable feature spec
+together. Then come the ticket contract, the principles skills and existing code, in that order.
+The contract keeps a frozen quote from each applicable spec section and links to that section.
+If the specs disagree or the contract conflicts with a governing spec, hold the affected work and
+return the conflict to the captain or map holder for
+[reconciliation](../guides/troubleshooting.md#reviewed-intent-failures). The user
 is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
 external state agents cannot coordinate, or for authority the contract cannot supply.
 

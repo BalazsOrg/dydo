@@ -100,9 +100,12 @@ blocker, then release with branch pushed, resume SHA posted, the worktrees the c
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
 captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence. The user's live instruction comes first, followed by the Decision Record, the feature
-spec, the ticket contract, the principles skills and existing code. The contract keeps a frozen
-quote from each applicable spec section and links to that section.
+precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
+the Project spec and any applicable feature spec together. Then come the ticket contract, the
+principles skills and existing code, in that order. The contract keeps a frozen quote from each
+applicable spec section and links to that section. If the specs disagree or the contract conflicts
+with a governing spec, hold the affected work and return the conflict to the captain or map holder
+for [reconciliation](./troubleshooting.md#reviewed-intent-failures).
 The ladder is sub-captain → its officer → commissioning officers → user, and the user is
 reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
 the contract cannot supply.
