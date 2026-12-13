@@ -28,6 +28,11 @@ explains:
   - Rules/**
   - Commands/InitCommand*.cs
   - Commands/ReleasedEntryPoints.cs
+  - Commands/StatechartCommand.cs
+  - Services/Statechart/StatechartSkill.cs
+  - Services/Statechart/StatechartRequest.cs
+  - Services/Statechart/StatechartAssets.cs
+  - Services/Statechart/StatechartInventory.cs
   - Services/FolderScaffolder*.cs
   - Services/ScaffoldTree*.cs
   - Services/ClaudeGuardWiring.cs
@@ -132,22 +137,48 @@ exposes it flat (no category level) through Claude Code and Codex discovery root
 those roots too; that is untested, and dydo has no OpenCode init mode. There is no compile step or
 generated agent definition. The host runtime owns agent identity and orchestration.
 
-Skills do not ship with the package or `dydo init`. Copy `skills/`, `setup-skills.mjs` and
-`third-party-notices/` (the MIT notices of the adapted skills travel with them) from the dydo
-repository into the project root, leaving out each skill's test tree: any `test` or `tests` folder
-inside a `skills/<category>/<name>/` folder, which dydo keeps and runs in its repository. With the
-repository cloned outside the project, run from the project root, `<tag>` being the release to
-install:
+`dydo init` leaves skill installation to you. Copy most skills from the repository and install
+`statechart` separately. The dydo CLI includes `statechart` and writes a receipt when it
+installs the skill. When you use the skill to check a model, dydo verifies the receipt and
+the installed files. Copying the folder and running `setup-skills.mjs` won't create the receipt.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
+git clone https://github.com/bodnarbalazs/dydo "<clone>"
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+tar -xf "<clone>/dydo-skills.tar"
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run
-`node setup-skills.mjs`. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and `dydo init` and every
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
+upstream skill. Keep the tests of any skill unique to your project.
+
+If `skills/engineering/statechart/` already exists, check it before you install.
+
+- If you copied it without the `.statechart-skill.json` receipt, move the whole folder outside
+  `skills/` first. Otherwise dydo refuses to install over it.
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+Commit `skills/` with the receipt, `setup-skills.mjs` and `third-party-notices/`. Keep the installed
+`statechart` files unchanged. Editing them breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. `dydo init` and every
 `dydo init <integration> --join` add both to `.gitignore` in every mode.
 
 ### 3. Enforced project rules

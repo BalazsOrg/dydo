@@ -1,5 +1,19 @@
 ---
-explains: ["Commands/InitCommand*.cs", "Commands/AdoptCommand.cs", "Commands/Check*.cs", "Commands/FixCommand.cs", "Commands/IndexCommand.cs", "Commands/GraphCommand.cs", "Commands/GuardCommand*.cs"]
+explains:
+  - Commands/InitCommand*.cs
+  - Commands/AdoptCommand.cs
+  - Commands/Check*.cs
+  - Commands/FixCommand.cs
+  - Commands/IndexCommand.cs
+  - Commands/GraphCommand.cs
+  - Commands/GuardCommand*.cs
+  - Commands/StatechartCommand.cs
+  - Services/Statechart/StatechartSkill.cs
+  - Services/Statechart/StatechartRequest.cs
+  - Services/Statechart/StatechartAssets.cs
+  - Services/Statechart/StatechartInventory.cs
+  - DynaDocs.csproj
+  - setup-skills.mjs
 area: reference
 type: reference
 ---
@@ -61,23 +75,50 @@ Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
 
-dydo does not compile or install skills, and none ship with the package. A skill is one folder under
-`skills/<category>/<name>/`: copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the
-MIT notices of the adapted skills travel with them) from the dydo repository into the project root,
-leaving out each skill's test tree, any `test` or `tests` folder inside a skill folder, which dydo
-keeps and runs in its repository. With the repository cloned outside the project, run from the
-project root, `<tag>` being the release to install:
+A skill is a folder under `skills/<category>/<name>/`. There is no compile step.
+`dydo init` leaves skill installation to you. Copy most skills from the repository and install
+`statechart` separately. The dydo CLI includes `statechart` and writes a receipt when it
+installs the skill. When you use the skill to check a model, dydo verifies the receipt and
+the installed files. Copying the folder and running `setup-skills.mjs` won't create the receipt.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
+git clone https://github.com/bodnarbalazs/dydo "<clone>"
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+tar -xf "<clone>/dydo-skills.tar"
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run `node setup-skills.mjs`
-to create the host discovery links. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and init always gitignores both (the
-`.gitignore` rows above), in every mode including `none`.
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
+upstream skill. Keep the tests of any skill unique to your project.
+
+If `skills/engineering/statechart/` already exists, check it before you install.
+
+- If you copied it without the `.statechart-skill.json` receipt, move the whole folder outside
+  `skills/` first. Otherwise dydo refuses to install over it.
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+Commit `skills/` with the receipt, `setup-skills.mjs` and `third-party-notices/`. Keep the installed
+`statechart` files unchanged. Editing them breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. Init adds both to
+`.gitignore` in every mode, including `none`.
 
 ### dydo adopt
 
