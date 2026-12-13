@@ -2,31 +2,36 @@
 area: guides
 type: guide
 explains:
-  - DynaDocs.Tests/coverage/gap_check.py
-  - DynaDocs.Tests/coverage/gap_check.json
-  - DynaDocs.Tests/coverage/run_tests.py
-  - DynaDocs.Tests/coverage/gate_*.py
-  - DynaDocs.Tests/coverage/js_metrics.cjs
-  - DynaDocs.Tests/coverage/javascript_coverage.cjs
-  - DynaDocs.Tests/coverage/*_coverage.py
-  - DynaDocs.Tests/coverage/*_join.py
-  - DynaDocs.Tests/coverage/*_platform.py
-  - DynaDocs.Tests/coverage/*-platforms.json
-  - DynaDocs.Tests/coverage/coverage_union.py
-  - DynaDocs.Tests/coverage/windows_job.py
-  - DynaDocs.Tests/coverage/release_proof.py
-  - DynaDocs.Tests/coverage/release-proofs.json
-  - viewer/package.json
-  - viewer/vite.config.ts
-  - viewer/tsconfig.json
-  - viewer/eslint.config.ts
-  - skills/engineering/statechart/PROVENANCE.md
-  - skills/engineering/statechart/scripts/package.json
-  - skills/engineering/statechart/scripts/tsconfig.json
-  - skills/productivity/animatic/PROVENANCE.md
-  - .github/workflows/ci.yml
-  - .github/workflows/coverage.yml
-  - .github/workflows/guard-performance-proofs.yml
+- "**/*.csproj"
+- Directory.Build.props
+- DynaDocs.Tests/coverage/gap_check.*
+- DynaDocs.Tests/coverage/run_tests.py
+- DynaDocs.Tests/coverage/gate_*.py
+- DynaDocs.Tests/coverage/inventory.py
+- DynaDocs.Tests/coverage/*_metrics.*
+- DynaDocs.Tests/coverage/metrics/*.cs
+- DynaDocs.Tests/coverage/*_coverage.*
+- DynaDocs.Tests/coverage/*_join.py
+- DynaDocs.Tests/coverage/*platform*.*
+- DynaDocs.Tests/coverage/coverage_union.py
+- DynaDocs.Tests/coverage/windows_job.py
+- DynaDocs.Tests/coverage/release?proof*
+- viewer/*.json
+- viewer/*.config.ts
+- viewer/pnpm-lock.yaml
+- viewer/src/testSetup.ts
+- viewer/src/api/types.ts
+- viewer/fixtures/fixtures.test.ts
+- viewer/e2e/**/*.ts
+- .gitignore
+- skills/engineering/statechart/PROVENANCE.md
+- skills/engineering/statechart/scripts/*.json
+- skills/engineering/statechart/scripts/test/tlc.ts
+- skills/engineering/statechart/scripts/test/java.ts
+- skills/productivity/animatic/PROVENANCE.md
+- .github/workflows/ci.yml
+- .github/workflows/coverage.yml
+- .github/workflows/guard-performance-proofs.yml
 ---
 
 # Testing Measurements
