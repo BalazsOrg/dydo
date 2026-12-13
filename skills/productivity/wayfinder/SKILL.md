@@ -9,10 +9,9 @@ The destination is known, but the route is wrapped in **fog**. Wayfinding finds 
 not charge at the destination. The map holds the low-resolution view, and its **Wayfinding Tickets**
 clear one part of the route at a time.
 
-The **map holder** charts and grills. A Project's map holder is two agents: its coordinator, which
-keeps the work on track mechanically, and a ticket captain on a Wayfinding ticket, which loads this
-skill and does the deciding (H4, S14, S15; DYD-1195 b46e8343). The coordinator only sequences what
-the Wayfinding captain files. A Ticket Captain may chart local fog inside one approved delivery outcome.
+Only the Wayfinding captain holds the Project map. As that captain, chart the route, grill
+and decide what comes next within your authority. The coordinator staffs and sequences work.
+Delivery captains chart and resolve local fog within one approved outcome.
 
 For a communication protocol, from the repository root read only the Communication and evidence section in `dydo/reference/linear-workspace-standard.md`, not the whole workspace standard.
 
@@ -36,7 +35,7 @@ Wayfinding Ticket stores its own context and resolution. Link shared feature anc
 Open tickets are found through Linear queries.
 
 ```markdown
-**Map holder:** <the coordinator, and the captain on the current Wayfinding ticket; rewritten when either changes>
+**Map holder:** <captain on the current Wayfinding ticket>
 
 ## Destination
 
@@ -59,9 +58,12 @@ Open tickets are found through Linear queries.
 <work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-At delivery scale, the parent Task is the local map. Record local fog and its resolution
-on a direct Wayfinding Sub-ticket. Escalate effects on other tickets, shared contracts
-or the Project map to the Project's map holder.
+When the Wayfinding ticket or captain changes, the former holder stops making map calls. The incoming
+captain verifies the assignment in Linear and updates **Map holder**.
+
+The parent Task is the local map. Record local fog and its resolution on a direct Wayfinding Sub-ticket.
+Route possible effects on other tickets, shared contracts or the Project map through
+the coordinator to the Wayfinding captain. At level 0 use Ask instead.
 
 **Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
 by Ask in `/ticket-captain`. Link the keys your officer returns.
@@ -86,8 +88,9 @@ Claim an eligible ticket by assignment before starting work.
 The resolution is recorded as a named evidence comment using the `DECIDED` form in the communication
 protocol. Assets created while resolving a ticket are linked from it, not pasted in.
 
-For the Project's map holder, contracts are tickets under the Project; for a captain they are
-Sub-tickets under its ticket. The same Types, statuses and chain hold. The captain specifies its parent before naming
+The Wayfinding captain defines Project contracts as tickets under the Project.
+Delivery captains specify local contracts as Sub-tickets under their ticket.
+The same Types, statuses and chain hold. The captain specifies its parent before naming
 disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
@@ -100,7 +103,7 @@ Only a live exchange resolves HITL work. Never answer for the user.
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
   it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
   review, and its merge.
-- **Research**: When authoritative sources can settle a fact, the map holder sends a fresh
+- **Research**: When authoritative sources can settle a fact, the Wayfinding captain sends a fresh
   `/ticket-captain` by “One dispatcher” to answer it by its Research resource.
   At level 0 pass the need to your officer by Ask instead.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
@@ -234,9 +237,9 @@ Fog can surface through several hands:
 
 | Found by | Recording path |
 |---|---|
-| Project's map holder | create and wire it while charting, or as delivery clears Project fog |
+| Wayfinding captain | at level 0 use Ask, otherwise create and wire tickets as Project fog clears |
 | A native helper | return it to the captain that started it |
-| Ticket Captain | at level 0 use Ask, otherwise create a local Sub-ticket or pass Project needs up to the coordinator by “Ticket Types” |
+| Other Ticket Captain | at level 0 use Ask, otherwise create a local Sub-ticket or route Project needs by “The map” and “Ticket Types” |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -275,11 +278,11 @@ Charting starts from a Linear Project and a loose destination.
    **If this surfaces no fog** (the way to the destination is already clear, the whole journey small
    enough for one session), no map is needed.
 3. **Write the map:** Destination and Notes filled in, Resolutions so far empty, the fog sketched into
-   **Not yet specified**. A Project's own spec is its `Spec: <Project>` Linear document (S14); this step covers feature specs inside it. For shared behavior or decisions needing one current anchor, choose
-   the governing spec or one of its linked feature specs, creating a feature spec where needed under
-   `dydo/reference/feature-spec-convention.md`. Commit a new spec under the map holder's custody and
-   make that commit reachable to recipients before relying on its Project-map link; otherwise record
-   the anchor as unresolved. Atomic intent stays in its ticket.
+   **Not yet specified**. The Project spec is its `Spec: <Project>` Linear document (S14).
+   As Wayfinding captain, choose that spec or a linked feature spec for shared behavior or decisions
+   needing one anchor. Create and commit any needed feature spec in your custody under
+   `dydo/reference/feature-spec-convention.md`. Rely on its map link only once recipients can
+   reach the commit. Until then record the anchor as unresolved. Atomic intent stays in its ticket.
    A spec you write or refine may get one scout pass, when its risk is worth it, and never a
    second (R4). A native helper runs it with the helper prompt in the ticket captain's Research
    resource (`skills/roles/officers/ticket-captain/resources/research.md`), the whole of it, the spec as its source and
