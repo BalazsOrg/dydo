@@ -100,11 +100,20 @@ even when [native helpers](./050-officers-crew-and-skills-hats-retired.md#amendm
 do part of the work.
 
 On [who opens the Review](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d-7d53-4395-93f5-34d2d1dfec56),
-Balázs said "let's keep yesterdays ruling". The recorded application gives the
-writer's officer the job of opening the Review beside the work ticket. The writer
-prepares the change and hands it to the officer. The existing requirements for
-[independent review and its placement](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349)
-in R5, R6 and R16 still apply. A captain cannot review its own work.
+Balázs said "let's keep yesterdays ruling". The recorded application covers a
+change headed for its own Review and merge. The writer hands it back mergeable
+and In Review. The writer's officer opens the Review beside the work ticket.
+
+When the writer returns a proved part for the officer to wire into the whole,
+the whole's Review covers that part after wiring. At the leaf, a fresh reviewer
+may check the evidence. That check is optional under
+[R6](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349).
+The [captain register](../../../statechart/captain/register.md) spells out
+these two routes in IQ2, IQ25 and SP17.
+
+Under R5 the writer supplies the proof and a fresh reviewer judges the change.
+Only R16's rule on independent judgment applies here. No agent reviews its own
+work or rules on findings about it (FR26).
 
 ## Consequences
 
