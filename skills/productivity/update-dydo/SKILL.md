@@ -57,6 +57,9 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    - **Kept**: the record names the file kept.
    - **Unchanged**: the record lists the file, or a folder holding it, merged, and upstream's file
      is unchanged from the file's proven base, or with none from its first tag, to T.
+     Before using the first tag in place of a proven base, check the project history. If the
+     project's own tailored skill or doc predates that tag at this path, **Unchanged** requires
+     the record to show how the update applied the user's decision for that file.
 
    A folder listed merged proves nothing alone. None holds for a file the record lists, by name or
    by a folder holding it, as skipped, base unknown or left to the user. A revision an update's
@@ -69,11 +72,13 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 
    **Collision.** For each file in the merge set present at new, find the first tag that shipped
    it, even if the project skipped that release. A collision exists if project history shows the
-   project's own tailored skill or doc already occupied that path and is still there with no
-   proven upstream ancestor. Include collisions still unresolved from earlier updates.
+   project's own tailored skill or doc already occupied that path and is still there with
+   neither a proven base nor a record showing how the user's decision for that path was applied.
+   Include collisions still unresolved from earlier updates.
    Name the path and ask the user how to handle the two versions.
    Leave the project file untouched until they decide.
-   In step 9, list each unresolved collision by path as left to the user.
+   In step 9, record each resolved path with the user's decision and the actual outcome
+   (kept, merged or taken from upstream, for example). List unresolved paths as left to the user.
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
