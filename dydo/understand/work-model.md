@@ -82,9 +82,9 @@ its official MCP, UI, API, and integrations.
 No implementation begins without a contract another agent can review independently.
 
 - One atomic ticket can be its own reviewed contract. Shared multi-ticket behavior may use a [feature spec](../reference/feature-spec-convention.md) ([DR 053](../project/decisions/053-temporary-feature-specs.md)); a Project's own spec is its `Spec: <Project>` Linear document, which the map holder writes and refines (S14).
-- An implementation ticket records governing Decisions and applicable feature-spec commit and
-  sections before execution; a review pins the ticket's
-  contract as its description as of a Linear `updatedAt`.
+- Before execution, the implementation ticket records the governing Decisions and its contract
+  includes a frozen quote from each applicable feature-spec section and a link to that section.
+  A review pins the ticket's contract as its description as of a Linear `updatedAt`.
 - The two planning resolutions, the fields a ticket must carry, and the Question Ticket that clears
   fog are in the [Linear Ticket Lifecycle](./task-lifecycle.md).
 

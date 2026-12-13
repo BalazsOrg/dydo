@@ -11,8 +11,8 @@ a ticket carries, how it is planned, claimed, reviewed and merged, and the user'
 ## Two kinds of ticket
 
 An **implementation ticket** carries five required fields - outcome, owned paths, blockers, exact
-gates, base branch - plus the relevant context, and it links the governing Decisions and
-applicable feature-spec commit and sections. Use a
+gates, base branch - plus the relevant context. It links to the governing Decisions. Its contract
+keeps a frozen quote from each applicable feature-spec section and links to that section. Use a
 Sub-ticket only when the child needs its own status, owner,
 dependency, or review evidence; a checklist is enough for mechanical steps that cannot progress
 independently.
@@ -91,8 +91,8 @@ In short:
 The ladder runs sub-captain → its officer → commissioning officers → user. A sub-captain
 raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
 settle operational conflicts themselves by precedence, highest first: the user's live instruction, a
-Decision Record, the feature spec (pinned), the ticket contract,
-the principles skills, existing code. The user
+Decision Record, the feature spec, the ticket contract, the principles skills, existing code.
+The contract keeps a frozen quote from each applicable spec section and links to that section. The user
 is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
 external state agents cannot coordinate, or for authority the contract cannot supply.
 
