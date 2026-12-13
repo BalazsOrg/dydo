@@ -111,8 +111,13 @@ names and order for statuses and names and colours for labels, and walk the user
 4. **Ticket templates.** One per Type, its body from the standard.
 5. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
 
-Done when the MCP read-back of statuses, labels and templates matches the standard's tables, and
-the workspace's project settings list the six Project statuses, which no MCP tool reads.
+Done when the MCP read-back shows the standard's seven ticket statuses in order and matches the
+standard for labels and templates. The workspace's project settings must also list the six Project
+statuses, which no MCP tool reads.
+
+Until the Enablement at ship, an existing team can complete setup while keeping whichever of
+`Implementing`, `In Review` and `Ready to Merge` it already has. No other extra ticket statuses
+are allowed.
 
 ## 6. Fill in the project's context
 
