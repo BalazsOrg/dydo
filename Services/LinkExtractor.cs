@@ -123,7 +123,7 @@ internal static partial class LinkExtractor
     private sealed class HtmlMask(string body, char[] syntax)
     {
         private int? _anchorStart;
-        private int? _commentStart;
+        private (int Start, string End)? _literal;
 
         public void Apply(MarkdownObject node)
         {
@@ -131,44 +131,63 @@ internal static partial class LinkExtractor
                 node is HtmlInline inline && inline.Tag.StartsWith("<!--", StringComparison.Ordinal))
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
 
-            if (node is HtmlInline tag && !_commentStart.HasValue)
+            if (node is HtmlInline tag && _literal == null)
             {
                 MaskAnchor(node, tag.Tag);
                 return;
             }
 
-            var slice = new StringSlice(body, node.Span.Start, node.Span.End);
-            if (!FinishComment(ref slice)) return;
-            if (node is not HtmlBlock
+            if (_literal == null && node is not HtmlBlock
                 { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock or HtmlBlockType.Comment })
                 return;
 
+            var slice = new StringSlice(body, node.Span.Start, node.Span.End);
             while (!slice.IsEmpty)
             {
-                if (body.AsSpan(slice.Start, slice.Length).StartsWith("<!--"))
+                if (_literal is { } literal)
                 {
-                    _commentStart = slice.Start;
+                    if (!FinishLiteral(ref slice, literal.Start, literal.End)) return;
+                }
+                else if (body.AsSpan(slice.Start, slice.Length).StartsWith("<!--"))
+                {
+                    _literal = (slice.Start, "-->");
                     slice.Start += 4;
-                    if (!FinishComment(ref slice)) return;
                 }
                 else if (slice.CurrentChar == '<' && HtmlHelper.TryParseHtmlTag(ref slice, out var raw))
-                    MaskAnchor(node, raw);
+                    MaskBlockTag(node, raw, slice.Start);
                 else
                     slice.NextChar();
             }
         }
 
-        // A blank line can end a Markdown HTML block inside an HTML comment.
-        // Only raw HTML can finish it. Markdown code renders the '>' escaped.
-        private bool FinishComment(ref StringSlice slice)
+        private void MaskBlockTag(MarkdownObject node, string tag, int contentStart)
         {
-            if (_commentStart is not { } start) return true;
-            var end = body.IndexOf("-->", slice.Start, slice.Length, StringComparison.Ordinal);
-            if (end < 0) return false;
-            slice.Start = end + 3;
-            syntax.AsSpan(start, slice.Start - start).Fill('\n');
-            _commentStart = null;
-            return true;
+            var text = RawTextTagRegex().Match(tag);
+            if (text.Success)
+                _literal = (contentStart, "</" + text.Groups[1].Value);
+            else
+                MaskAnchor(node, tag);
+        }
+
+        // QUIRK(CommonMark): A blank line can split an HTML comment across blocks of different types.
+        private bool FinishLiteral(ref StringSlice slice, int start, string terminator)
+        {
+            while (!slice.IsEmpty)
+            {
+                var end = body.IndexOf(terminator, slice.Start, slice.Length, StringComparison.OrdinalIgnoreCase);
+                if (end < 0) return false;
+                slice.Start = end + terminator.Length;
+                if (terminator != "-->")
+                {
+                    while (!slice.IsEmpty && char.IsWhiteSpace(slice.CurrentChar)) slice.NextChar();
+                    if (slice.IsEmpty || slice.CurrentChar != '>') continue;
+                    slice.NextChar();
+                }
+                syntax.AsSpan(start, slice.Start - start).Fill('\n');
+                _literal = null;
+                return true;
+            }
+            return false;
         }
 
         private void MaskAnchor(MarkdownObject node, string tag)
@@ -243,6 +262,9 @@ internal static partial class LinkExtractor
         if (anchorIndex == -1) return (target, null);
         return (target[..anchorIndex], target[(anchorIndex + 1)..]);
     }
+
+    [GeneratedRegex(@"^<(script|style|textarea|title)(?=[\s/>])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RawTextTagRegex();
 
     [GeneratedRegex(@"^</?[aA](?=[\s/>])")]
     private static partial Regex AnchorTagRegex();

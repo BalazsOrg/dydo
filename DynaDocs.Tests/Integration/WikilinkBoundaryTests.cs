@@ -130,12 +130,22 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.Contains(", 2 internal links", DydoCli.RunCombined("graph", "stats").Output);
     }
 
+    private const string Anchor = "<a href=\"/original/[[one]]\">\r\nread";
+    private const string Open = "<div>\r\n" + Anchor;
+    private const string Note = "<hr><!-- note\r\n\r\n";
+    private const string Close = " --></a>\r\n</div>";
+
     [Theory]
     [Trait("Job", "trap: DYD-2704 a raw HTML block ended before its clickable anchor label")]
-    [InlineData("<a href=\"/original/[[one]]\">\r\nread", "</a>")]
+    [InlineData(Anchor, "</a>")]
     [InlineData("Start <a href=\"/original/[[one]]\">read", "</a>")]
-    [InlineData("<a href=\"/original/[[one]]\">\r\nread", "more</a>")]
-    [InlineData("<div>\r\n<a href=\"/original/[[one]]\">\r\nread", "</a>\r\n</div>")]
+    [InlineData(Anchor, "more</a>")]
+    [InlineData(Open, "</a>\r\n</div>")]
+    [InlineData(Open, Note + "<pre>example</pre>" + Close)]
+    [InlineData(Open, Note + "<?x?>" + Close)]
+    [InlineData(Open, Note + "<![CDATA[</a>]]>" + Close)]
+    [InlineData(Open, Note + "<script></a></script>" + Close)]
+    [InlineData(Open, Note + "<!DOCTYPE html>" + Close)]
     public void Fix_PreservesAnAnchorAcrossParagraphs(string open, string close)
     {
         var prefix = $"{open}\r\n\r\n[[one]]\r\n\r\n{close}\r\n\r\n";
@@ -152,6 +162,9 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
     [Trait("Job", "trap: DYD-2704 HTML attributes and comments cannot close the label or hide adjacent links")]
     [InlineData("<hr title='</a>'>")]
     [InlineData("<!-- </a> -->")]
+    [InlineData("<script></a></script>")]
+    [InlineData(Note + "<?x?>--><script></a></script>")]
+    [InlineData(Note + "<pre></a></pre> -->")]
     public void Fix_ProtectsOnlyTheLabelBetweenRealTags(string literal)
     {
         var anchor = $"<a href='/original'>\r\n\r\n{literal}\r\n\r\n[[one]]\r\n\r\nend</a>";
@@ -214,12 +227,13 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
 
     [Theory]
     [Trait("Job", "trap: DYD-2730 HTML comments can outlive a Markdown block boundary")]
-    [InlineData("<a href=\"/original/[[one]]\">\r\nread\r\n<!-- note\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
+    [InlineData(Anchor + "\r\n<!-- note\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
     [InlineData("<a href='/original'>\r\n\r\n[[one]]\r\n\r\n<div><!-- note\r\n\r\n<hr>\r\n--></a>\r\n</div>")]
     [InlineData("<!-- note\r\n\r\n[[one]]\r\n\r\n<hr>\r\n<a href='/fake'>\r\n-->", "\r\n\r\n</a>")]
     [InlineData("<!-- note\r\n\r\nText <a href='/fake' title='-->'>", "\r\n\r\n</a>")]
     [InlineData("<hr title='<!--'>\r\n<a href='/original'>\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
     [InlineData("<!-- note\r\n\r\n<hr>\r\n--><a href='/original'>\r\n\r\n[[one]]\r\n\r\n</a>")]
+    [InlineData(Note + "<pre></pre> --><a href='/original'>\r\n\r\n[[one]]\r\n\r\n</a>")]
     [InlineData("<a href='/original'><!-- note\r\n\r\n`-->`\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>")]
     public void Fix_TracksCommentsAcrossHtmlBlocks(string block, string suffix = "")
     {
