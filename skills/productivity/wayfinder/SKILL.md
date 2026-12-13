@@ -5,22 +5,16 @@ description: Fog in a Project map or inside one ticket. Chart the visible route 
 
 # Wayfinder
 
-The destination is known, but the route is wrapped in **fog**. Wayfinding finds that route; it does
-not charge at the destination. The map holds the low-resolution view, and its **Wayfinding Tickets**
-clear one part of the route at a time.
-
-Only the Wayfinding captain holds the Project map. As that captain, chart the route, grill
-and decide what comes next within your authority. The coordinator staffs and sequences work.
-Delivery captains chart and resolve local fog within one approved outcome.
+Wayfinding clears **fog** on the route to a known destination.
+Only the captain on the governing Wayfinding ticket holds the Project map.
+The coordinator staffs and sequences work. Delivery captains resolve local fog within one approved outcome.
 
 For a communication protocol, from the repository root read only the Communication and evidence section in `dydo/reference/linear-workspace-standard.md`, not the whole workspace standard.
 
 ## Chart as you go
 
-Wayfinder advances large work one manageable step at a time.
-Ticket Captains deliver clear Tasks; Wayfinding Tickets clear the fog blocking what comes next.
-Defer later decisions until delivery reveals the facts they need.
-The map is complete at the destination, with no open Tasks or unresolved fog.
+Ticket Captains deliver Tasks end to end. Wayfinding Tickets clear fog one step at a time.
+Defer decisions that need delivery facts. Finish at the destination with no open Tasks or fog.
 
 ## Refer by name
 
@@ -29,13 +23,11 @@ inside that name. Titles scan; walls of bare keys do not.
 
 ## The map
 
-At Project scale, the Linear Project description is the whole map at low resolution. It indexes; each
-Wayfinding Ticket stores its own context and resolution. Link shared feature anchors following
-`dydo/reference/feature-spec-convention.md`, read from the repository root when creating or changing one.
-Open tickets are found through Linear queries.
+The Linear Project description indexes the map. Query Linear for open tickets.
+Keep each call's context and resolution on its Wayfinding ticket.
 
 ```markdown
-**Map holder:** <captain on the current Wayfinding ticket>
+**Map holder:** <governing Wayfinding ticket key and URL> <verified captain's T3 thread link or vacant>
 
 ## Destination
 
@@ -58,20 +50,28 @@ Open tickets are found through Linear queries.
 <work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-When the Wayfinding ticket or captain changes, the former holder stops making map calls. The incoming
-captain verifies the assignment in Linear and updates **Map holder**.
+Verify each call's current T3 thread link on its ticket against the accepted dispatch by “One dispatcher”.
+Keep undeliverable updates pending on the original ticket. After recovery or transfer,
+reconcile Delivery receipts and send only missing updates to the verified recipient.
+
+The coordinator records the authorised governing key and verified thread together in **Map holder**.
+On vacancy keep the key and mark **vacant**. A hold preserves the assignment.
+On authorised transfer replace the pair once verified. The former holder stops.
+Before each Project map decision or edit and each delivery to the holder, recheck the key and
+thread against the Project, ticket and dispatch. Only the matching captain governs. If vacant or unclear, leave
+affected work pending. A separate call's captain resolves only that call and returns
+the result through the coordinator to the holder.
 
 The parent Task is the local map. Record local fog and its resolution on a direct Wayfinding Sub-ticket.
-Route possible effects on other tickets, shared contracts or the Project map through
-the coordinator to the Wayfinding captain. At level 0 use Ask instead.
+Within one approved outcome send changes to your contract or a sibling's to the immediate officer
+for re-cut. For effects on another outcome, shared Project contracts, the spec or the Project map, route through
+the coordinator to the map holder. Use that route too if the coordinator is the officer above
+a re-cut. At level 0 use Ask instead.
 
 **Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
 by Ask in `/ticket-captain`. Link the keys your officer returns.
 
 ## Tickets
-
-The map contains both Tasks and Wayfinding Tickets. Tasks are the route someone builds; a Ticket
-Captain owns each one end to end. Wayfinding Tickets clear the fog around that route.
 
 Each ticket has a name, Linear key and URL. Its body gives one session's outcome
 and a level by “Your level” in `/ticket-captain`.
@@ -88,8 +88,10 @@ Claim an eligible ticket by assignment before starting work.
 The resolution is recorded as a named evidence comment using the `DECIDED` form in the communication
 protocol. Assets created while resolving a ticket are linked from it, not pasted in.
 
-The Wayfinding captain defines Project contracts as tickets under the Project.
+The holder charts and re-charts the Project, contracts `uncontracted` tickets and runs the release harvest.
+The holder defines Project contracts as tickets under the Project.
 Delivery captains specify local contracts as Sub-tickets under their ticket.
+In each ticket description, freeze a quote from every governing spec section and link that section.
 The same Types, statuses and chain hold. The captain specifies its parent before naming
 disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
 The standard owns the full Type set and status/priority rules: from the repository root, read
@@ -233,13 +235,11 @@ Use Research, Prototype, Grilling, or Enablement where they can clear the fog.
 
 Route remaining calls by “Ticket Types”. At level 0 use Ask.
 
-Fog can surface through several hands:
-
 | Found by | Recording path |
 |---|---|
-| Wayfinding captain | at level 0 use Ask, otherwise create and wire tickets as Project fog clears |
+| Map holder | at level 0 use Ask, otherwise create and wire tickets as Project fog clears |
 | A native helper | return it to the captain that started it |
-| Other Ticket Captain | at level 0 use Ask, otherwise create a local Sub-ticket or route Project needs by “The map” and “Ticket Types” |
+| Other Ticket Captain | at level 0 use Ask, otherwise route local work, re-cuts and Project effects by “The map” |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -277,12 +277,12 @@ Charting starts from a Linear Project and a loose destination.
    rather than deep on any one thread, surfacing the open questions and the first steps takeable now.
    **If this surfaces no fog** (the way to the destination is already clear, the whole journey small
    enough for one session), no map is needed.
-3. **Write the map:** Destination and Notes filled in, Resolutions so far empty, the fog sketched into
-   **Not yet specified**. The Project spec is its `Spec: <Project>` Linear document (S14).
-   As Wayfinding captain, choose that spec or a linked feature spec for shared behavior or decisions
-   needing one anchor. Create and commit any needed feature spec in your custody under
-   `dydo/reference/feature-spec-convention.md`. Rely on its map link only once recipients can
-   reach the commit. Until then record the anchor as unresolved. Atomic intent stays in its ticket.
+3. **Write the map.** Fill Destination and Notes. Start with empty Resolutions so far.
+   Sketch fog under **Not yet specified**. Keep atomic intent on its ticket.
+   As holder, maintain shared intent in the Project's Linear Document `Spec: <Project>`.
+   When needed, create a feature spec as a Linear Document on the Project and link it from
+   the main spec. Link each spec from the map. Until recipients can reach it, mark the anchor
+   unresolved and hold dependent work. On refinement reconcile affected open contracts.
    A spec you write or refine may get one scout pass, when its risk is worth it, and never a
    second (R4). A native helper runs it with the helper prompt in the ticket captain's Research
    resource (`skills/roles/officers/ticket-captain/resources/research.md`), the whole of it, the spec as its source and
@@ -291,11 +291,8 @@ Charting starts from a Linear Project and a loose destination.
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
 4. **Create the tickets you can specify now** (at level 0 use Ask), then wire blocking
-   edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
-   Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
-   them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
-   Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
-   walking skeleton first, the landing last.
+   edges in a **second pass** once tickets have keys. Derive affected Tasks from the spec
+   by “Tickets”. Group Project Tasks into a few Linear Milestones, walking skeleton first and landing last.
 5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.
@@ -312,10 +309,9 @@ Charting starts from a Linear Project and a loose destination.
    For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
 3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
    on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
-4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution
-   comment**, mark the ticket `Done`, and
-   append a context pointer to the map's Resolutions so far. For local fog, link the resolution from
-   the parent delivery ticket instead; the record is the whole report.
+4. At the Type's outcome, post a **resolution comment**. Link local resolutions from the parent Task.
+   Return separate Project calls by “The map”. Only the holder adds a pointer to Resolutions so far
+   and updates the Project route below. Mark the ticket `Done` after recording its resolution.
 5. Add newly surfaced tickets. At level 0 use Ask. Otherwise create then wire them,
    putting each Project Task in its Milestone. Graduate any fog the answer has made specifiable,
    clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the
