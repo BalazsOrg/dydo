@@ -162,6 +162,56 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-2717 an HTML comment hid a live anchor tag on its closing line")]
+    [InlineData("", "<!-- note -->")]
+    [InlineData("", "<!-- note\r\ncontinued --> ")]
+    [InlineData("<!-- note -->", "")]
+    [InlineData("<!-- first --><!-- second -->", "<!-- third -->")]
+    [InlineData("<!-- <a href='/fake'>\r\n</a> -->", "<!-- </a> --><!-- end -->")]
+    public void Fix_PreservesLiveAnchorTagsFollowingComments(string beforeOpen, string beforeClose)
+    {
+        var prefix = beforeOpen + "<a href=\"/original/[[one]]\">\r\nread\r\n\r\n[[one]]\r\n\r\n"
+            + beforeClose + "</a>\r\n\r\n";
+        var before = prefix + "[[two]]";
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<a href=\"/original/[[one]]\">", original);
+        Assert.Contains("<p>[[one]]</p>", original);
+        Assert.EndsWith("</a>\n<p>[[two]]</p>", original.Replace("\r\n", "\n"));
+        var html = VerifyRewrite(before, prefix + "[two](./two.md)");
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2717 apparent opening and closing tags in comments must leave the middle link live")]
+    [InlineData("<!-- <a href='/fake'> -->", "<!-- </a> -->")]
+    [InlineData("<!-- first\r\n<a href='/fake'>\r\n-->", "<!-- last\r\n</a> -->")]
+    [InlineData("<!-- first --><!-- <a href='/fake'> -->", "<!-- </a> --><!-- last -->")]
+    [InlineData("Text <!-- <a href='/fake/[[one]]'> -->", "More <!-- </a> -->")]
+    [InlineData("Text <!-- <a href='/fake'>\r\n[[one]] -->", "More <!-- </a> -->")]
+    public void Fix_IgnoresAnchorTagsInsideComments(string first, string last)
+    {
+        var before = $"{first}\r\n\r\n[[two]]\r\n\r\n{last}";
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<p>[[two]]</p>", original);
+        var html = VerifyRewrite(before, $"{first}\r\n\r\n[two](./two.md)\r\n\r\n{last}");
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2717 only live tags in a mixed HTML block delimit the clickable label")]
+    [InlineData("<div>\r\n<a href='/original'><!-- </a> -->", "<!-- <a href='/fake'> --></a></div>")]
+    [InlineData("Text <a href='/original'><!-- </a> -->", "End <!-- <a href='/fake'> --></a>")]
+    public void Fix_PairsRealAnchorsAroundCommentedTags(string open, string close)
+    {
+        var prefix = $"{open}\r\n\r\n[[one]]\r\n\r\n{close}\r\n\r\n";
+        var before = prefix + "[[two]]";
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<p>[[one]]</p>", original);
+        var html = VerifyRewrite(before, prefix + "[two](./two.md)");
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-2704 a later resolution displayed an image instead of a link beside literal punctuation")]
     public void Fix_PreservesTheBangWhenTheMissingFileAppears()

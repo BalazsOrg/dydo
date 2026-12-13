@@ -122,7 +122,8 @@ internal static partial class LinkExtractor
 
     private static int? MaskHtml(MarkdownObject node, string body, char[] syntax, int? anchorStart)
     {
-        if (node is HtmlBlock)
+        if (node is HtmlBlock ||
+            node is HtmlInline inline && inline.Tag.StartsWith("<!--", StringComparison.Ordinal))
             syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
         foreach (var tag in HtmlTags(node, body))
         {
@@ -141,7 +142,8 @@ internal static partial class LinkExtractor
     {
         if (node is HtmlInline inline)
             yield return inline.Tag;
-        if (node is not HtmlBlock { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock })
+        if (node is not HtmlBlock
+            { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock or HtmlBlockType.Comment })
             yield break;
 
         var slice = new StringSlice(body, node.Span.Start, node.Span.End);
