@@ -67,9 +67,12 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.
 
-   **Collision.** Upstream first ships a file where the project already keeps its own tailored
-   skill or doc with no proven upstream ancestor. Name the path and ask the user how to handle
-   the two versions. Leave the project file untouched until they decide.
+   **Collision.** For each file in the merge set present at new, find the first tag that shipped
+   it, even if the project skipped that release. A collision exists if project history shows the
+   project's own tailored skill or doc already occupied that path and is still there with no
+   proven upstream ancestor. Include collisions still unresolved from earlier updates.
+   Name the path and ask the user how to handle the two versions.
+   Leave the project file untouched until they decide.
    In step 9, list each unresolved collision by path as left to the user.
 
    Leave any other project file with no proven ancestor alone and list it for manual
