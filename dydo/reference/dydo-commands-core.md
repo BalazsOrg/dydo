@@ -87,6 +87,8 @@ A skill is a folder under `skills/<category>/<name>/`. There is no compile step.
 Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
 the ordinary skills directly.
 
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
 For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
 If you already copied the skills, skip this command block to preserve your local edits.
@@ -137,6 +139,19 @@ and the installed files.
 
 From the project root, pass its absolute path to the dydo CLI that matches the copied release.
 The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
+converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
+keep the whole path together as one argument to `--root`.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
 
 ```bash
 dydo statechart install-skill --root "$(pwd -P)" &&
