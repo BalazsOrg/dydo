@@ -28,13 +28,12 @@ Every Type a captain holds also carries one Mode: `AFK`, the captain reaches rev
 
 ## Must-Reads
 
-When drafting Exact gates, start with `dydo/guides/testing-strategy.md` at the repository root.
+For Exact gates, start with `dydo/guides/testing-strategy.md` at the repository root.
 Look for “Feature proof and gate placement” and “Evidence and inherited failures”.
-Use only what the project's own guidance establishes, whatever the heading.
-Cite the authoritative local source and passage for each applicable requirement.
-Record each missing fact or conflict and return it to the responsible captain.
-Keep the affected proof outstanding.
-Continue independent work within existing gates and safety rules.
+Whatever the heading, cite the authoritative local source and passage establishing each applicable requirement.
+Record and return each missing fact or conflict to the responsible captain.
+Keep dependent proof outstanding.
+Continue independent work under all gates and safety rules.
 
 ## Process
 
