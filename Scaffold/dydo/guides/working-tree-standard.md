@@ -33,10 +33,13 @@ type: guide
 - A native child lives only inside its dispatcher's turn and cannot call `delegate_task`: on `parent_not_active`, a captain asks its officer, the chief of staff asks the user, and the coordinator dispatches for a captain the agent it could not.
 - A brief that sends out Codex agents names a cap: start around 8, go toward 16 only while runs stay clean, and back off on `429 turn_rate_limit_exceeded`; a capacity 429 means retry after a few minutes, never a blocker.
 - Every agent dispatched onto a ticket is its captain; a native helper holds no ticket. A sub-captain takes its questions to its officer, never to the user.
-- A captain decides whether a unit under it gets children; above a top-level captain, a fresh Wayfinding captain decides and the coordinator only opens its ticket; no agent promotes itself, and a captain whose work needs more depth than its level hands it back with `needs level <m>`.
+- Within its contract and assigned level, a captain decides whether to divide its own work. Split work too big for one agent into parts that each fit one agent. Keep work that needs the same understanding together. Work that fits one agent stays whole unless other work waits on it and the parts share little enough to run in parallel.
+- If a coherent split requires changing the ticket's contract or moving work between siblings, the captain hands it back. The officer above decides changes to the cut it handed out. Above a top-level captain, a fresh Wayfinding captain decides the cut. The coordinator opens the Wayfinding ticket and sequences the work.
+- More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.
+- A parent at level n can assign or raise a child's level up to n−1. If the child needs more, the parent asks its own officer for more depth. Repeat up the chain as needed.
 - A sub-captain works inside its ticket's contract, owned paths and gates, and commits its own work.
 - A sub-captain opens no PR and merges nothing unless its brief says it merges.
-- Sub-captains are allowed with no hard cap, cut only for coherent units too big for one agent or able to run in parallel; the practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers, and bad nesting, or a deeper sub-captain that fails, is dealt with as a finding.
+- There is no global cap on depth. The practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers. Treat harmful nesting or a deeper sub-captain's failure as a finding.
 
 ## Merging
 
