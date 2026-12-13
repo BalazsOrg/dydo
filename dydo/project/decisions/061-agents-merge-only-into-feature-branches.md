@@ -152,6 +152,38 @@ and the POST-path window joins the accepted residuals. The pin keeps decision 2'
 it can only refuse; the target stays the PR's base, and the command's own output, not PR metadata,
 records the tip it merged onto.
 
+## Amendment 2026-12-13 - who merges a change
+
+[DR 065](./065-review-placement-and-the-merge-review-cut.md) already replaced
+§6's assignment of the merge to a crew writer and removed the review after a
+feature merge. The two DYD-1621 rulings of 2026-12-02 change who takes the
+handoff and how this record describes a conflict.
+
+On [who merges](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d-7d53-4395-93f5-34d2d1dfec56),
+Balázs said "let's keep yesterdays ruling". The recorded application supersedes
+the assignment to "the captain" in the §6 amendment and "its captain" in the §1
+amendment where a writer hands back a change for its own Review and merge.
+The writer makes the change mergeable and hands it back In Review. The writer's
+officer opens the Review beside the work ticket and, on a PASS, performs the
+merge where this record permits it. Merge is the officer's resource.
+
+On [Merge as a ticket Type](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-03f160eb-f5f2-4f4d-942d-9c011c0219b2),
+Balázs said "Drop it then." The recorded decision retires the Merge Type and
+label. The "Merge Sub-ticket" in §6 is historical. A change can reach Done
+only once it has merged.
+
+This supersedes the assignment to a "Merge code-writer" in Consequences. If
+the merge no longer goes cleanly, the officer returns the change to its writer.
+The change's own captain resolves the conflict on the ticket branch. A conflict
+too large for that captain goes to a sub-ticket of the change with the same
+Type as the change. The new head gets a fresh Review scoped to the resolved
+hunks before the officer merges.
+
+The target and head pins, evidence requirements, user decisions and walkthrough
+acceptance still stand. This amendment grants no permissions. The §2 refusal
+and §7 blocks remain in force. [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207)
+separately owns the proposed default-branch route.
+
 ## Related
 
 - [CLI Commands](./../../reference/dydo-commands-delivery.md#dydo-merge) - The command's exact contract
