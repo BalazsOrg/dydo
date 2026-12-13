@@ -150,11 +150,15 @@ touching a status, which only a captain sets.
 
 The operating model is in the [Work Model](../understand/work-model.md): an idea goes to a
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
-captains on its ready tickets (H4, H5), captains own tickets, a change is Done only when its
-officer has merged it on a PASS, and the user acts at the gates,
-clicking a one-way PR into main. The
-[Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them works
-in.
+captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
+
+The writer's officer merges a change into the feature branch on a PASS. The same officer merges
+a two-way PR into main AFK once its evidence is complete and the coordinator gives it a turn.
+A one-way PR into main waits for the user to click Merge. A change is Done only after it merges,
+with a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA.
+
+The [Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them
+works in.
 
 ## Related
 

@@ -111,9 +111,12 @@ Project route approval; Questions and HITL work; an escalation that survived the
 Milestone's Walkthrough, where only the walking skeleton's verdict holds back the work built on it;
 and the landing's Walkthrough, which he accepts before the landing merges (N6).
 A Milestone's findings become tickets in the Project as they arrive; a landing he does not accept
-turns its findings into tickets in the same Project, and another landing follows (N6). A two-way PR
-into main, an atomic ticket's or the landing's, merges AFK by its captain once its evidence is
-complete; a one-way one waits for his click (R26, R27).
+turns its findings into tickets in the same Project, and another landing follows (N6).
+
+For both atomic tickets and the landing, the writer's officer merges a two-way PR into main
+AFK once its evidence is complete and the coordinator gives it a turn (R26, R29).
+A one-way PR into main waits for the user to click Merge (R27).
+
 The [workspace standard](../reference/linear-workspace-standard.md) owns the Type/Mode and priority rules.
 
 Linear status is the only delivery status. dydo does not copy it into frontmatter, infer it from Git,
