@@ -50,16 +50,20 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    similarity is not ancestry.
 
    A **recorded update** to tag T is the commit setting `dydoVersion` to T, the commits its record
-   names with it, and that record (commit messages, PR). It proves T for the revision it left at a
-   file's path when any one of these holds:
+   names with it, and that record (commit messages, PR).
+
+   Check the project history before using any of the three proofs below. If the project's own
+   tailored skill or doc occupied the path before upstream first shipped the file, a recorded
+   update can establish the file's first base only if the record shows what the user chose
+   for that path and how the update applied it.
+
+   Subject to that rule, the update proves T for the revision it left at a file's path when
+   any one of these holds:
    - **Written**: its commits wrote that revision, and the record lists the file, or a folder
      holding it, merged.
    - **Kept**: the record names the file kept.
    - **Unchanged**: the record lists the file, or a folder holding it, merged, and upstream's file
      is unchanged from the file's proven base, or with none from its first tag, to T.
-     Before using the first tag in place of a proven base, check the project history. If the
-     project's own tailored skill or doc predates that tag at this path, **Unchanged** requires
-     the record to show how the update applied the user's decision for that file.
 
    A folder listed merged proves nothing alone. None holds for a file the record lists, by name or
    by a folder holding it, as skipped, base unknown or left to the user. A revision an update's
