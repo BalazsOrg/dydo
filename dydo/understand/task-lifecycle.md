@@ -21,8 +21,8 @@ independently.
 A **Question Ticket** (Linear Type `Question`, body under `## Question`) is an open question that
 blocks planning or implementation and is too big or too uncertain to settle inline. The rule is *fog →
 discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Decision index, the
-feature specs, the ticket's own links, the glossaries (the root, then the area glossaries the work
-touches), the code - and only when that comes up empty does
+Project spec, any applicable feature spec, the ticket's own links, the glossaries (the root, then
+the area glossaries the work touches), the code - and only when that comes up empty does
 the question become a ticket that records what was searched and blocks every named plan or
 implementation ticket awaiting its answer. A sub-captain raises a hand to its officer. Whoever
 receives a passed-up need opens a Question for it and waits on it: a Question Sub-ticket under a

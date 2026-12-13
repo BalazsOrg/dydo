@@ -65,7 +65,8 @@ word of the user or the chief of staff, or on its survey loop (DYD-1082 555a8300
 |---|---|
 | Initiatives, Projects, tickets, optional Milestones and Cycles | Linear |
 | Status, priority, assignee, dependencies, updates, review state | Linear |
-| Decisions, guides, temporary feature specs | dydo/Git |
+| Project spec and any separate feature specs | Linear |
+| Decisions and guides | dydo/Git |
 | Audit, inquisition, migration, and assimilation evidence | dydo/Git |
 | Release tags and changelog | Git |
 | FutureFeatures and their promotion state | Linear |
