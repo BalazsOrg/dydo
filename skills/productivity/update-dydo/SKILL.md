@@ -54,8 +54,8 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 
    Check the project history before using any of the three proofs below. If the project's own
    tailored skill or doc occupied the path before upstream first shipped the file, a recorded
-   update can establish the file's first base only if the record shows what the user chose
-   for that path and how the update applied it.
+   update can establish the file's first base only if the record shows how the user chose to
+   handle the project and upstream versions at that path and how the update applied that choice.
 
    Subject to that rule, the update proves T for the revision it left at a file's path when
    any one of these holds:
@@ -77,12 +77,14 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    **Collision.** For each file in the merge set present at new, find the first tag that shipped
    it, even if the project skipped that release. A collision exists if project history shows the
    project's own tailored skill or doc already occupied that path and is still there with
-   neither a proven base nor a record showing how the user's decision for that path was applied.
+   neither a proven base nor a record of how the user chose to handle the two versions at
+   that path and how the update applied that choice.
    Include collisions still unresolved from earlier updates.
    Name the path and ask the user how to handle the two versions.
    Leave the project file untouched until they decide.
-   In step 9, record each resolved path with the user's decision and the actual outcome
-   (kept, merged or taken from upstream, for example). List unresolved paths as left to the user.
+   In step 9, record each resolved path, how the user chose to handle the two versions there
+   and the actual outcome (kept, merged or taken from upstream, for example).
+   List unresolved paths as left to the user.
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
@@ -94,8 +96,8 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    whose base predates its release. Skip what this skill does: CLI install, merge, normalisations,
    activation, adopt. Run each other step where its text puts it: acting on merge results, after
    step 6; on `init` output or the new wiring, after step 7; else before step 6.
-6. **Merge** file by file. For each step 4 collision, follow only the user's decision.
-   Skip the path while they decide.
+6. **Merge** file by file. For each step 4 collision, follow only the user's decision about
+   the two versions at that path. Skip the path while they decide.
 
    Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
    and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
