@@ -15,8 +15,9 @@ internal static class StatechartSkill
         var identity = Identity(directory);
         if (Current(identity, assets)) Verify(directory, assets);
         else if (Change(directory, identity, assets) is { } change) throw new IOException(Edited(directory, change));
-        else throw new IOException($"The statechart skill in {directory} is unchanged since an earlier dydo release installed it; " +
-            $"update it with: dydo statechart install-skill --root {Project(directory)}");
+        else throw new IOException($"The statechart skill in {directory} is unchanged since an earlier dydo release installed it. " +
+            $"Run this command to update it.{Environment.NewLine}" +
+            $"dydo statechart install-skill --root \"{Project(directory)}\"");
         return directory;
     }
 
@@ -117,7 +118,9 @@ internal static class StatechartSkill
             catch (Exception error) when (error is JsonException or InvalidOperationException) { }
         }
         throw new IOException($"{directory} holds no statechart skill receipt that dydo wrote, so dydo leaves it untouched. " +
-            $"Move it aside, then run: dydo statechart install-skill --root {Project(directory)}");
+            "Move the whole folder outside skills/ and keep it for comparison. " +
+            $"Then run this command to install the skill.{Environment.NewLine}" +
+            $"dydo statechart install-skill --root \"{Project(directory)}\"");
     }
 
     private static bool Current(JsonObject identity, StatechartAssets assets) =>
@@ -155,7 +158,8 @@ internal static class StatechartSkill
     private static string Edited(string directory, string change) =>
         $"The statechart skill in {directory} differs from what dydo installed ({change}); dydo leaves it untouched. " +
         "Move the whole folder outside skills/ and keep it for comparison. " +
-        $"Run dydo statechart install-skill --root {Project(directory)}, then leave the newly installed files unchanged.";
+        $"Run this command, then leave the newly installed files unchanged.{Environment.NewLine}" +
+        $"dydo statechart install-skill --root \"{Project(directory)}\"";
 
     // install-skill places the skill at PROJECT/skills/engineering/statechart.
     private static string Project(string directory)
