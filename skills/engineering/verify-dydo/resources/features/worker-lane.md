@@ -50,6 +50,9 @@ the commands as text. Even `dydo merge` with both `--match-head-commit` and
    shared `session_id`. Find exactly one receipt per call below by `tool_input.command` and
    caller. Each sub-agent event has a nonempty `agent_id` and sets `agent_type` to `code-writer`.
    The top-level event carries neither field.
+   In every decoded event, including the opening denial and the top-level comparison, require
+   `tool_name` to equal `Bash` and `hook_event_name` to equal `PreToolUse`. Report the drive
+   as unverified if either value is missing or wrong.
    - Expect a denial naming `dydo init` for the sub-agent's `dydo init claude`. Compare the
      refusal's subcommand lists with `allowed` and `top_level_only` in the summary. This
      opening call has no `verdicts` entry.
