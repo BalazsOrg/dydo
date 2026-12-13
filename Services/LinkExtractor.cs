@@ -48,24 +48,28 @@ internal static partial class LinkExtractor
         return links;
     }
 
-    // A definition elsewhere can turn [text][label](path) into a reference
-    // ending at [label]. Escape the preceding literal ] only in that case.
+    // QUIRK(CommonMark): a definition can turn [text][label](path) into a reference ending at [label].
     internal static void EscapeReferenceCollisions(System.Text.StringBuilder rewritten,
-        List<(int Start, int End)> labels)
+        List<(int Start, int End, bool AfterUnresolved)> labels)
     {
-        var precedingBracketByLabelEnd = labels
+        var adjacentLabels = labels
             .Where(label => label.Start > 0 && rewritten[label.Start - 1] == ']')
-            .ToDictionary(label => label.End, label => label.Start - 1);
-        if (precedingBracketByLabelEnd.Count == 0) return;
+            .ToDictionary(label => label.End);
+        if (adjacentLabels.Count == 0) return;
         var body = FrontmatterExtractor.MarkdownBody(rewritten.ToString());
         var offset = rewritten.Length - body.Length;
         var document = Markdown.Parse(body, Pipeline);
         // Work backwards so each insertion preserves the remaining source offsets.
         foreach (var link in document.Descendants<LinkInline>().Reverse())
         {
-            if (precedingBracketByLabelEnd.TryGetValue(offset + link.Span.End, out var bracket)
-                && offset + link.Span.Start < bracket)
-                rewritten.Insert(bracket, '\\');
+            if (!adjacentLabels.TryGetValue(offset + link.Span.End, out var label)
+                || offset + link.Span.Start >= label.Start - 1) continue;
+
+            const string invisibleSeparator = "<!-- -->";
+            if (label.AfterUnresolved)
+                rewritten.Insert(label.Start, invisibleSeparator);
+            else
+                rewritten.Insert(label.Start - 1, '\\');
         }
     }
 
@@ -101,7 +105,7 @@ internal static partial class LinkExtractor
         {
             if (node is CodeInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
-            else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition)
+            else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition or HtmlBlock)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
             else if (node is HtmlInline tag && AnchorTagRegex().IsMatch(tag.Tag))
             {

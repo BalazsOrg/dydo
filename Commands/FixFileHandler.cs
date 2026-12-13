@@ -55,7 +55,8 @@ internal static class FixFileHandler
             if (wikilinks.Count == 0) continue;
 
             var rewritten = new System.Text.StringBuilder(doc.Content.Length);
-            var labels = new List<(int Start, int End)>();
+            var labels = new List<(int Start, int End, bool AfterUnresolved)>();
+            var unresolvedEnd = -1;
             var unchangedStart = 0;
 
             foreach (var link in wikilinks)
@@ -70,13 +71,15 @@ internal static class FixFileHandler
                     var label = string.Concat(link.DisplayText.Select(c =>
                         @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
                     rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
-                    labels.Add((rewritten.Length, rewritten.Length + label.Length + 1));
+                    labels.Add((rewritten.Length, rewritten.Length + label.Length + 1,
+                        link.WikilinkOffset == unresolvedEnd));
                     rewritten.Append($"[{label}]({destination})");
                     unchangedStart = link.WikilinkOffset + link.RawText.Length;
                     linksConverted++;
                 }
                 else
                 {
+                    unresolvedEnd = link.WikilinkOffset + link.RawText.Length;
                     manualFixes.Add($"{doc.RelativePath} - Ambiguous wikilink: {link.RawText}");
                 }
             }

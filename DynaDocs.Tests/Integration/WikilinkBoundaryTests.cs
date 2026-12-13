@@ -85,10 +85,54 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal("<p>[read]<a href=\"./two.md\">plain</a></p>", html.TrimEnd());
     }
 
-    private string VerifyRewrite(string before, string expected, int count = 1)
+    [Theory]
+    [Trait("Job", "trap: DYD-2693 raw HTML anchors must keep their destination and label")]
+    [InlineData("<a href=\"/original/[[one]]\">\r\nread\r\n</a>")]
+    [InlineData("<A href='/original'>\r\n[[one]]\r\n</A>")]
+    [InlineData("<div>\r\n<a href='/original/[[one]]'>read</a>\r\n</div>")]
+    public void Fix_PreservesRawHtmlBeforeALiveParagraph(string block)
     {
-        foreach (var name in new[] { "one", "two" })
-            _project.Write($"guides/{name}.md", Header + "## Details\r\n");
+        var prefix = block + "\r\n\r\n";
+        var rendered = block.Replace("\r\n", "\n");
+        Assert.Contains(rendered, Markdown.ToHtml(prefix + "[[two]]"));
+        var html = VerifyRewrite(prefix + "[[two]]", prefix + "[two](./two.md)");
+        Assert.Contains(rendered, html);
+        Assert.Contains("<p><a href=\"./two.md\">two</a></p>", html);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2693 escaping a reference collision erased the preceding unresolved wikilink")]
+    [InlineData("[[missing]]", "name", "<!-- -->")]
+    [InlineData("[[missing|pending]]", "name", "<!-- -->")]
+    [InlineData("[[missing]]", "plain", "")]
+    public void Fix_LeavesTheUnresolvedNeighborDetectable(string unresolved, string label, string separator)
+    {
+        const string definition = "\r\n\r\n[name]: https://example.com/other";
+        var before = $"{unresolved}[[two|{label}]]{definition}";
+        Assert.Equal($"<p>{unresolved}[[two|{label}]]</p>", Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before, $"{unresolved}{separator}[{label}](./two.md){definition}",
+            unresolved: unresolved);
+        Assert.Equal($"<p>{unresolved}{separator}<a href=\"./two.md\">{label}</a></p>", html.TrimEnd());
+
+        _project.Write("guides/missing.md", Header + "## Details\r\n");
+        var source = _project.DocPath("guides/source.md");
+        var later = DydoCli.RunCombined("fix", source);
+        var repaired = File.ReadAllText(source)[Header.Length..];
+        output.WriteLine(later.Output + "Later: " + JsonSerializer.Serialize(repaired));
+        Assert.True(later.Code == 0, later.Output);
+        Assert.Contains("Converted 1 wikilinks to relative paths", later.Output);
+        Assert.DoesNotContain("Ambiguous wikilink", later.Output);
+        var display = unresolved == "[[missing]]" ? "missing" : "pending";
+        Assert.Equal($"[{display}](./missing.md){separator}[{label}](./two.md){definition}\r\n", repaired);
+        Assert.Equal(0, DydoCli.RunCombined("check", source).Code);
+        Assert.Contains(", 2 internal links", DydoCli.RunCombined("graph", "stats").Output);
+    }
+
+    private string VerifyRewrite(string before, string expected, int count = 1, string? unresolved = null)
+    {
+        if (unresolved == null)
+            _project.Write("guides/one.md", Header + "## Details\r\n");
+        _project.Write("guides/two.md", Header + "## Details\r\n");
         var source = _project.Write("guides/source.md", Header + before + "\r\n");
         var originalHtml = Markdown.ToHtml(before);
         output.WriteLine("Original HTML: " + originalHtml);
@@ -109,10 +153,22 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.True(fix.Code == 0, fix.Output);
         Assert.Equal(Encoding.UTF8.GetBytes(Header + expected + "\r\n"), firstBytes);
         Assert.Equal(1, initial.Code);
-        Assert.Equal(count, initial.Output.Split("Wikilink found:").Length - 1);
+        Assert.Equal(count + (unresolved == null ? 0 : 1), initial.Output.Split("Wikilink found:").Length - 1);
         Assert.Contains($"Converted {count} wikilinks to relative paths", fix.Output);
         Assert.Contains($"Fixed {count} issues automatically.", fix.Output);
-        Assert.True(check.Code == 0, check.Output);
+        if (unresolved == null)
+            Assert.True(check.Code == 0, check.Output);
+        else
+        {
+            Assert.Contains($"Line 8: Wikilink found: {unresolved}", initial.Output);
+            Assert.Contains("Line 8: Wikilink found: [[two|", initial.Output);
+            Assert.Contains($"Ambiguous wikilink: {unresolved}", fix.Output);
+            Assert.Equal(1, check.Code);
+            Assert.Single(check.Output.Split('\n'), line => line.Contains("Wikilink found:"));
+            Assert.Contains($"Line 8: Wikilink found: {unresolved}", check.Output);
+            Assert.Contains($"Ambiguous wikilink: {unresolved}", again.Output);
+            Assert.Equal(check, DydoCli.RunCombined("check", source));
+        }
         Assert.True(stats.Code == 0, stats.Output);
         Assert.Contains($", {count} internal links", stats.Output);
         Assert.True(incoming.Code == 0, incoming.Output);
