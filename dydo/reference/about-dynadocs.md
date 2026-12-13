@@ -177,6 +177,12 @@ whole folder outside `skills/` and keep it, even if it has a receipt. Leave an e
 project installation intact. Setup can link it, but `dydo statechart` cannot check models
 on macOS.
 
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
 ```bash
 node setup-skills.mjs
 ```
