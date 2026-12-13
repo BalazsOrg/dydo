@@ -48,6 +48,27 @@ internal static partial class LinkExtractor
         return links;
     }
 
+    // A definition elsewhere can turn [text][label](path) into a reference
+    // ending at [label]. Escape the preceding literal ] only in that case.
+    internal static void EscapeReferenceCollisions(System.Text.StringBuilder rewritten,
+        List<(int Start, int End)> labels)
+    {
+        var precedingBracketByLabelEnd = labels
+            .Where(label => label.Start > 0 && rewritten[label.Start - 1] == ']')
+            .ToDictionary(label => label.End, label => label.Start - 1);
+        if (precedingBracketByLabelEnd.Count == 0) return;
+        var body = FrontmatterExtractor.MarkdownBody(rewritten.ToString());
+        var offset = rewritten.Length - body.Length;
+        var document = Markdown.Parse(body, Pipeline);
+        // Work backwards so each insertion preserves the remaining source offsets.
+        foreach (var link in document.Descendants<LinkInline>().Reverse())
+        {
+            if (precedingBracketByLabelEnd.TryGetValue(offset + link.Span.End, out var bracket)
+                && offset + link.Span.Start < bracket)
+                rewritten.Insert(bracket, '\\');
+        }
+    }
+
     private static void AddMarkdownLink(List<LinkInfo> links, string markdown, LinkInline link, int lineNumber)
     {
         if (string.IsNullOrEmpty(link.Url)) return;

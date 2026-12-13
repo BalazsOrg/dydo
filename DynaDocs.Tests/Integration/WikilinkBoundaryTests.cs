@@ -9,6 +9,9 @@ using Xunit.Abstractions;
 public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposable
 {
     private const string Header = "---\r\narea: guides\r\ntype: guide\r\n---\r\n\r\n# Guide\r\n\r\n";
+    private const string Definitions = "\r\n\r\n[read]: https://example.com/original\r\n[name]: https://example.com/other";
+    private const string OriginalLink = "<a href=\"https://example.com/original\">read</a>";
+    private const string NewLink = "<a href=\"./two.md\">name</a>";
     private readonly DocsProject _project = new();
 
     [Theory]
@@ -41,7 +44,48 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         VerifyRewrite(before, expected);
     }
 
-    private string VerifyRewrite(string before, string expected)
+    [Theory]
+    [Trait("Job", "trap: DYD-2675 a generated label turned literal text into a full reference")]
+    [InlineData("[read]", @"[read\]", "[read]")]
+    [InlineData("[plain]", @"[plain\]", "[plain]")]
+    [InlineData("![read]", @"![read\]", "![read]")]
+    [InlineData("[read][]", "[read][]", OriginalLink)]
+    [InlineData("[read][read]", "[read][read]", OriginalLink)]
+    [InlineData("[read] ", "[read] ", OriginalLink + " ")]
+    [InlineData(@"\[read]", @"\[read]", "[read]")]
+    [InlineData("text]", "text]", "text]")]
+    public void Fix_PreservesTheRenderedNeighborWithBothDefinitions(string prefix, string encoded, string visible)
+    {
+        var before = prefix + "[[two|name]]" + Definitions;
+        Assert.Equal($"<p>{visible}[[two|name]]</p>", Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before, encoded + "[name](./two.md)" + Definitions);
+        Assert.Equal($"<p>{visible}{NewLink}</p>", html.TrimEnd());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2675 complete document definitions can capture multiple labels after earlier edits")]
+    public void Fix_SeparatesOnlyTheCollidingReferencesAfterOffsetsChange()
+    {
+        const string before = "🌍 [read][[two|NAME]] [read][][[two|name]] [plain][[two|name]]" + Definitions;
+        Assert.Equal($"<p>🌍 [read][[two|NAME]] {OriginalLink}[[two|name]] [plain][[two|name]]</p>",
+            Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before,
+            @"🌍 [read\][NAME](./two.md) [read][][name](./two.md) [plain\][name](./two.md)" + Definitions, 3);
+        Assert.Equal($"<p>🌍 [read]<a href=\"./two.md\">NAME</a> {OriginalLink}{NewLink} [plain]{NewLink}</p>",
+            html.TrimEnd());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2675 a label without a matching definition needs no extra escaping")]
+    public void Fix_LeavesTheLiteralNeighborUnchangedWithoutACollision()
+    {
+        const string before = "[read][[two|plain]]" + Definitions;
+        Assert.Equal("<p>[read][[two|plain]]</p>", Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before, "[read][plain](./two.md)" + Definitions);
+        Assert.Equal("<p>[read]<a href=\"./two.md\">plain</a></p>", html.TrimEnd());
+    }
+
+    private string VerifyRewrite(string before, string expected, int count = 1)
     {
         foreach (var name in new[] { "one", "two" })
             _project.Write($"guides/{name}.md", Header + "## Details\r\n");
@@ -65,14 +109,14 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.True(fix.Code == 0, fix.Output);
         Assert.Equal(Encoding.UTF8.GetBytes(Header + expected + "\r\n"), firstBytes);
         Assert.Equal(1, initial.Code);
-        Assert.Single(initial.Output.Split('\n'), line => line.Contains("Wikilink found:"));
-        Assert.Contains("Converted 1 wikilinks to relative paths", fix.Output);
-        Assert.Contains("Fixed 1 issues automatically.", fix.Output);
+        Assert.Equal(count, initial.Output.Split("Wikilink found:").Length - 1);
+        Assert.Contains($"Converted {count} wikilinks to relative paths", fix.Output);
+        Assert.Contains($"Fixed {count} issues automatically.", fix.Output);
         Assert.True(check.Code == 0, check.Output);
         Assert.True(stats.Code == 0, stats.Output);
-        Assert.Contains(", 1 internal links", stats.Output);
+        Assert.Contains($", {count} internal links", stats.Output);
         Assert.True(incoming.Code == 0, incoming.Output);
-        Assert.Contains("guides/source.md:", incoming.Output);
+        Assert.Equal(count, incoming.Output.Split("guides/source.md:").Length - 1);
         Assert.True(again.Code == 0, again.Output);
         Assert.Contains("Fixed 0 issues automatically.", again.Output);
         Assert.Equal(firstBytes, File.ReadAllBytes(source));
