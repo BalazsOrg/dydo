@@ -11,13 +11,20 @@ As officer, apply “Holds” and “One dispatcher” in `/wayfinder` before ea
 
 On resume, transfer, change and before relying on a request, verify the assignment, candidate,
 holds, readiness and landing live. Check for an earlier ask even if its record is missing.
+
+**Retire an unsafe ask first.** As the responsible officer, rule out landing. If you directly
+verify that your outstanding ask is cancelled, superseded or unsafe, promptly retire it through
+the authorised route and give the reason. This includes a changed head or target tip. Do this
+even with a missing predecessor. Leave the incomplete event history unresolved.
+
+**Check the record separately.** Keep the reporting hold in place even after live withdrawal.
 Read every page on the existing change ticket. Count each comment ID once. Copies grant no authority.
 Accept an event for tracing only if it meets “Record each event once” and belongs to a single
 unbroken chain from its original request on that change. Check each assignment, handoff and
 evidence reference. Time alone cannot order, renew or expire a request.
-Stop on malformed events, missing pages, evidence or predecessors, competing roots, forks,
-conflicting endings, unverified edits or unconfirmed transfer. Neither presence nor absence is
-established by incomplete records. Resolve uncertainty before acting. Never repeat an uncertain ask.
+Stop using or extending the chain on malformed events, missing pages, evidence or predecessors,
+competing roots, forks, conflicting endings, unverified edits or unconfirmed transfer.
+Incomplete records establish neither presence nor absence. Never invent a link or repeat an uncertain ask.
 
 ## Record each event once
 
@@ -38,9 +45,8 @@ and the immediately preceding valid event's comment ID respectively.
   with boolean `continuity` set to true, your `assignment`, the outgoing officer's `priorAssignment`
   and the same repository, PR, head, target, base and Review.
   Never ask again to confirm a transfer.
-- **Withdraw.** First rule out verified landing. Retire a cancelled, superseded or unsafe ask
-  promptly, including when its head or checked tip changes before landing.
-  Record `Click withdrawn` with `reason`. A new candidate needs fresh checks and a new request.
+- **Withdraw.** After retiring the ask by “Reconcile”, record `Click withdrawn` with `reason`
+  only once the chain and both comment IDs are verified. A new candidate needs fresh checks and a new request.
 - **Land.** Recheck “Land and close” steps 1–4 immediately before landing. On verified landing on
   the intended target record `Click landed` with the merge SHA in `merge`. The request ends.
   Return to “Land and close” step 6 in [A writer's handoff](writer-handoff.md).
