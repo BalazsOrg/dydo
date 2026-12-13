@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
+using DynaDocs.Commands;
+
 /// <summary>
 /// `dydo completions <shell>` prints a script that registers completion for dydo; `dydo _complete`
 /// is what that script calls. An unknown shell is a tool error. Completion itself never fails the
@@ -30,6 +32,20 @@ public sealed class CompletionsCommandTests
 
         Assert.Equal(2, code);
         Assert.Equal("", stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1523 top-level completion offered the unregistered command complete")]
+    public void Complete_FirstWord_OffersOnlyRegisteredPublicCommands()
+    {
+        var candidates = Candidates("1", "dydo");
+        var publicCommands = DydoRootCommand.Create().Subcommands
+            .Select(command => command.Name)
+            .Where(name => !name.StartsWith('_'))
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(candidates);
+        Assert.All(candidates, candidate => Assert.Contains(candidate, publicCommands));
     }
 
     [Theory]
