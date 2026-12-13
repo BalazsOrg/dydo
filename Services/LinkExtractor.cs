@@ -179,7 +179,8 @@ internal static partial class LinkExtractor
                 slice.Start = end + terminator.Length;
                 if (terminator != "-->")
                 {
-                    while (!slice.IsEmpty && char.IsWhiteSpace(slice.CurrentChar)) slice.NextChar();
+                    const string htmlWhitespace = " \t\n\f\r";
+                    while (!slice.IsEmpty && htmlWhitespace.Contains(slice.CurrentChar)) slice.NextChar();
                     if (slice.IsEmpty || slice.CurrentChar != '>') continue;
                     slice.NextChar();
                 }

@@ -6,7 +6,7 @@ using Markdig;
 using Xunit.Abstractions;
 
 [Collection("Integration")]
-public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposable
+public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposable
 {
     private const string Header = "---\r\narea: guides\r\ntype: guide\r\n---\r\n\r\n# Guide\r\n\r\n";
     private const string Definitions = "\r\n\r\n[read]: https://example.com/original\r\n[name]: https://example.com/other";
@@ -149,13 +149,7 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
     public void Fix_PreservesAnAnchorAcrossParagraphs(string open, string close)
     {
         var prefix = $"{open}\r\n\r\n[[one]]\r\n\r\n{close}\r\n\r\n";
-        var before = prefix + "[[two]]";
-        var original = Markdown.ToHtml(before).TrimEnd();
-        Assert.Contains("<a href=\"/original/[[one]]\">", original);
-        Assert.Contains("<p>[[one]]</p>", original);
-        Assert.EndsWith("<p>[[two]]</p>", original);
-        var html = VerifyRewrite(before, prefix + "[two](./two.md)");
-        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+        VerifyAnchorAndNeighbor(prefix);
     }
 
     [Theory]
