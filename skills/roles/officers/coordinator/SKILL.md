@@ -33,7 +33,8 @@ You never author: captains do.
 1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Check readiness even for `pickable` side work. Skip held or blocked work and fill lanes with other eligible tickets.
 1. Whenever a route calls for a fresh captain, check the ticket's Type, Mode and stage. Route all envoy jobs through the HITL queue in “4. Route out every judgement”, including replacements. Exclude them from ordinary lane dispatch.
 1. Start ready mainline tickets the plan names, unblocked and contracted, oldest first. Filler targets never cap mainline work.
-1. Below four active lanes, top up toward a soft four from the whole board. Take open shoulds first, then other `pickable` side tickets, then continuous tickets, prioritising those blocking your Project. Take the oldest first within each group.
+1. Below four active lanes, top up toward a soft four from the whole board. Take open shoulds first, then other `pickable` side tickets, then continuous tickets (those blocking your Project first), then other eligible unblocked tickets. Take the oldest first within each group.
+1. Route CI findings by “3. Watch”. Include eligible unrated findings you can dispatch even outside `pickable`.
 1. Pull only unblocked AFK filler. Its labels must show a Bug or Feature at Severity should or lower, or an unrated CI finding. Flag filler in the brief so its captain checks it is small, two-way and free of design calls.
 1. Leave each should under the ticket where it was found. Look for it as `pickable` even after that parent closes.
 1. Brief ticket captains to top up toward a soft two active lanes only from open shoulds under their own ticket. Their dispatch level and the same eligibility checks still apply.
@@ -59,7 +60,10 @@ Resources:
 1. Keep a T3 `schedule_task` check-in every 20 minutes on your own thread while work is in flight or pickable; delete it when only his word is awaited.
 1. Send a CI finding for an open ticket to that ticket's officer; for a ticket closed more than 14 days ago, open a new ticket, and for one closed more recently, open it as a child of the closed ticket.
 1. At a usage limit, switch to another eligible model within the assignment's terms. Keep eligible work moving. Never bring a usage limit to him.
-1. On `ready <KEY>: <head SHA>` and each verdict on that change, follow [A writer's handoff](resources/writer-handoff.md). On startup and every wake, reconcile each outstanding change there before ordinary pickup, including its Reviews, merge and click request.
+1. On startup and every wake, reconcile each outstanding change before ordinary pickup. On each return or verdict, check again. Use the ticket and brief to choose the route. Stop if unclear.
+   - **Own Review and merge.** Follow [A writer's handoff](resources/writer-handoff.md) for `ready <KEY>: <head SHA>`, Reviews, merge and click request.
+   - **Proved part returned for wiring.** Use “One dispatcher” in `/wayfinder` to trace the writer's single handoff to the officer wiring the part. Follow a receipt without resending. The part has no PR or Review of its own.
+     Follow the containing change through any further returns. Keep the part open until the merging officer verifies that the merge includes it and that all required checks are green on that commit. Only that officer marks it Done.
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
@@ -95,7 +99,7 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
    a restart still needs the original recovery action, even after a hold or officer restart.
 4. For a new finding, comment `liveness <UTC time>: <outcome>` once on the ticket.
    - `alive` snoozes the finding one window.
-   - `record behind` requires the missing record update. For a change, check “Land and close” in [A writer's handoff](resources/writer-handoff.md) before recording Done.
+   - `record behind` requires the missing record update. Before recording a change Done, check “Proved part returned for wiring” above for a returned part or “Land and close” in [A writer's handoff](resources/writer-handoff.md) for a change with its own merge.
    - `stopped` requires a reset to Todo, then a resume or a fresh captain.
 5. When the coordinator owns recovery, it resumes the same thread on the first stop and
    dispatches a fresh captain when the same work has actually run again and stopped again.
