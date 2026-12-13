@@ -50,16 +50,14 @@ Keep each call's context and resolution on its Wayfinding ticket.
 <work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-Match each ticket's current T3 thread link to its accepted dispatch by “One dispatcher”.
-Keep pending updates on the original ticket. After recovery or transfer reconcile Delivery
-receipts and send only missing updates to the verified recipient.
+Match current ticket T3 links to accepted dispatches by “One dispatcher”.
+Keep pending updates on original tickets. After recovery or transfer check Delivery receipts.
+Send only missing updates to verified recipients.
 
-The coordinator records the authorised governing key and verified thread together in **Map holder**.
-On vacancy retain the key with **vacant**. Holds preserve assignments.
-On authorised transfer replace the pair once verified. The former holder stops governing.
-Before each Project map decision, edit or delivery to the holder,
-recheck both key and thread against Project, ticket and dispatch. Only the matching captain
-governs. Leave affected work pending on vacancy or doubt.
+The coordinator sets **Map holder** to the authorised key and verified thread together.
+Vacancy keeps the key with **vacant**. Holds preserve assignments. Transfer ends prior authority.
+Before each Project map decision, edit or delivery to the holder, match both against Project, ticket and
+dispatch. Only that captain governs. On vacancy or doubt keep affected work pending.
 
 Record local fog and its resolution on a direct Wayfinding Sub-ticket of the parent Task.
 Within one approved outcome, send changes to your contract or a sibling's to your immediate officer
@@ -299,24 +297,26 @@ Charting starts from a Linear Project and a loose destination.
 
 ### Work through the map
 
-1. Start with the **map** of the Project or parent delivery ticket.
+1. Load the Project or Task map. On resume reconcile ticket, Project and receipts by
+   “One dispatcher”. Skip finished steps. After your map completion comment resume only step 5.
 2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
    With none named, take the first eligible, pickable `Todo` frontier ticket in scope.
    Skip ineligible tickets even after selection. Stop if none qualify.
    At level 0, pass dispatch needs to your officer by Ask. Otherwise route envoy jobs by
    “HITL queue”. After either handoff, stop for a named job or continue in scope.
    For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
-3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
-   on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
-4. On resume first reconcile ticket, Project and receipts by “One dispatcher”. Skip completed steps.
-   At the Type's outcome post a **resolution comment**.
+3. Resolve by Type and Notes. Read related or closed tickets in full as needed.
+4. Post the **resolution comment** at the Type's outcome.
    - Link local results from the parent Task. Route discoveries by “The map”.
-   - Return a separate Project call's result via the coordinator to the holder. Preserve pending delivery.
-   - As holder, link the result in Resolutions so far. Create and wire newly clear tickets
-     (level 0 uses Ask), assign Tasks to Milestones and clear graduated fog from **Not yet specified**.
-     Rule out work beyond scope. Update or cancel invalidated tickets.
-     Record completion on the governing ticket. The coordinator records a verified authorised
-     successor or vacancy by “The map”, preserving separate assignments. Confirm that record.
-5. Mark only your ticket `Done` after its steps above. Leave uncertain work pending.
+   - Return separate results via the coordinator to the holder. Preserve pending delivery.
+   - As holder, link in Resolutions so far. Create and wire new tickets (level 0 uses Ask),
+     assign Tasks to Milestones and clear graduated fog. Rule out work beyond scope.
+     Update or cancel invalidated tickets. Record map completion in a ticket comment.
+     In one Project edit per completion the coordinator updates **Map holder** by “The map”
+     and permanently links that comment to the verified authorised successor key and thread
+     or vacancy in Resolutions so far. Preserve separate assignments.
+5. For governing tickets verify that entry for your completion even after later transfers.
+   Neither current holder nor receipts suffice. Recheck assignment and holds.
+   Wait on missing or unclear evidence. If still assigned and unheld, only mark your open ticket `Done`.
 
 Re-read Linear before every map mutation.
