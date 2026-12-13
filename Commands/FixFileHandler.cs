@@ -71,6 +71,7 @@ internal static class FixFileHandler
                     var label = string.Concat(link.DisplayText.Select(c =>
                         @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
                     rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
+                    LinkExtractor.EscapeImagePrefix(rewritten, doc.Content, link.WikilinkOffset);
                     labels.Add((rewritten.Length, rewritten.Length + label.Length + 1,
                         link.WikilinkOffset == unresolvedEnd));
                     rewritten.Append($"[{label}]({destination})");

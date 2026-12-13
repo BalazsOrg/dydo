@@ -124,8 +124,91 @@ public sealed class WikilinkBoundaryTests(ITestOutputHelper output) : IDisposabl
         Assert.DoesNotContain("Ambiguous wikilink", later.Output);
         var display = unresolved == "[[missing]]" ? "missing" : "pending";
         Assert.Equal($"[{display}](./missing.md){separator}[{label}](./two.md){definition}\r\n", repaired);
+        Assert.Equal($"<p><a href=\"./missing.md\">{display}</a>{separator}<a href=\"./two.md\">{label}</a></p>",
+            Markdown.ToHtml(repaired).TrimEnd());
         Assert.Equal(0, DydoCli.RunCombined("check", source).Code);
         Assert.Contains(", 2 internal links", DydoCli.RunCombined("graph", "stats").Output);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2704 a raw HTML block ended before its clickable anchor label")]
+    [InlineData("<a href=\"/original/[[one]]\">\r\nread", "</a>")]
+    [InlineData("Start <a href=\"/original/[[one]]\">read", "</a>")]
+    [InlineData("<a href=\"/original/[[one]]\">\r\nread", "more</a>")]
+    [InlineData("<div>\r\n<a href=\"/original/[[one]]\">\r\nread", "</a>\r\n</div>")]
+    public void Fix_PreservesAnAnchorAcrossParagraphs(string open, string close)
+    {
+        var prefix = $"{open}\r\n\r\n[[one]]\r\n\r\n{close}\r\n\r\n";
+        var before = prefix + "[[two]]";
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<a href=\"/original/[[one]]\">", original);
+        Assert.Contains("<p>[[one]]</p>", original);
+        Assert.EndsWith("<p>[[two]]</p>", original);
+        var html = VerifyRewrite(before, prefix + "[two](./two.md)");
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2704 HTML attributes and comments cannot close the label or hide adjacent links")]
+    [InlineData("<hr title='</a>'>")]
+    [InlineData("<!-- </a> -->")]
+    public void Fix_ProtectsOnlyTheLabelBetweenRealTags(string literal)
+    {
+        var anchor = $"<a href='/original'>\r\n\r\n{literal}\r\n\r\n[[one]]\r\n\r\nend</a>";
+        var before = "[[two]]\r\n\r\n" + anchor + "[[two]]";
+        var original = Markdown.ToHtml(before).TrimEnd();
+        Assert.Contains("<p>[[one]]</p>", original);
+        var html = VerifyRewrite(before, "[two](./two.md)\r\n\r\n" + anchor + "[two](./two.md)", 2);
+        Assert.Equal(original.Replace("[[two]]", "<a href=\"./two.md\">two</a>"), html.TrimEnd());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2704 a later resolution displayed an image instead of a link beside literal punctuation")]
+    public void Fix_PreservesTheBangWhenTheMissingFileAppears()
+    {
+        const string definition = "\r\n\r\n[name]: https://example.com/other";
+        const string before = "![[missing]][[two|name]]" + definition;
+        const string tail = "<!-- -->[name](./two.md)" + definition;
+        Assert.Equal("<p>![[missing]][[two|name]]</p>", Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before, "![[missing]]" + tail, unresolved: "[[missing]]");
+        Assert.Equal($"<p>![[missing]]<!-- -->{NewLink}</p>", html.TrimEnd());
+
+        _project.Write("guides/missing.md", Header + "## Details\r\n");
+        var source = _project.DocPath("guides/source.md");
+        var later = DydoCli.RunCombined("fix", source);
+        var repaired = File.ReadAllText(source);
+        var rendered = Markdown.ToHtml(repaired[Header.Length..]).TrimEnd();
+        var check = DydoCli.RunCombined("check", source);
+        var graph = DydoCli.RunCombined("graph", "stats");
+        var again = DydoCli.RunCombined("fix", source);
+        output.WriteLine(later.Output + rendered + "\n" + check.Output + graph.Output + again.Output);
+        Assert.True(later.Code == 0, later.Output);
+        Assert.Contains("Converted 1 wikilinks to relative paths", later.Output);
+        Assert.DoesNotContain("Ambiguous wikilink", later.Output);
+        Assert.True(check.Code == 0, check.Output);
+        Assert.Contains(", 2 internal links", graph.Output);
+        Assert.Equal($"<p>!<a href=\"./missing.md\">missing</a><!-- -->{NewLink}</p>", rendered);
+        Assert.Equal(Header + @"\![missing](./missing.md)" + tail + "\r\n", repaired);
+        Assert.Equal(0, again.Code);
+        Assert.Contains("Fixed 0 issues automatically.", again.Output);
+        Assert.Equal(Encoding.UTF8.GetBytes(repaired), File.ReadAllBytes(source));
+        Assert.Equal(graph, DydoCli.RunCombined("graph", "stats"));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2704 preserve literal punctuation without creating images or double escaping")]
+    [InlineData("!", @"\!", "!")]
+    [InlineData("!!", @"!\!", "!!")]
+    [InlineData(@"\!", @"\!", "!")]
+    [InlineData(@"\\!", @"\\\!", @"\!")]
+    [InlineData("?", "?", "?")]
+    [InlineData("", "", "")]
+    public void Fix_KeepsPunctuationBesideAClickableLink(string prefix, string encoded, string visible)
+    {
+        var before = prefix + "[[two|name]]";
+        Assert.Equal($"<p>{visible}[[two|name]]</p>", Markdown.ToHtml(before).TrimEnd());
+        var html = VerifyRewrite(before, encoded + "[name](./two.md)");
+        Assert.Equal($"<p>{visible}{NewLink}</p>", html.TrimEnd());
     }
 
     private string VerifyRewrite(string before, string expected, int count = 1, string? unresolved = null)

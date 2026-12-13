@@ -3,6 +3,7 @@ namespace DynaDocs.Services;
 using System.Text.RegularExpressions;
 using DynaDocs.Models;
 using Markdig;
+using Markdig.Helpers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -46,6 +47,12 @@ internal static partial class LinkExtractor
         }
 
         return links;
+    }
+
+    internal static void EscapeImagePrefix(System.Text.StringBuilder rewritten, string source, int start)
+    {
+        if (start > 0 && source[start - 1] == '!' && !IsEscaped(source, start - 1))
+            rewritten.Insert(rewritten.Length - 1, '\\');
     }
 
     // QUIRK(CommonMark): a definition can turn [text][label](path) into a reference ending at [label].
@@ -105,19 +112,46 @@ internal static partial class LinkExtractor
         {
             if (node is CodeInline)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill(' ');
-            else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition or HtmlBlock)
+            else if (node is LinkInline or AutolinkInline or LinkReferenceDefinition)
                 syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
-            else if (node is HtmlInline tag && AnchorTagRegex().IsMatch(tag.Tag))
-            {
-                // Markdig exposes separate opening and closing tags. Protect the
-                // attributes and the label between them from nested link repairs.
-                var closing = tag.Tag[1] == '/';
-                var start = closing ? anchorStart ?? tag.Span.Start : tag.Span.Start;
-                syntax.AsSpan(start, tag.Span.End + 1 - start).Fill('\n');
-                anchorStart = closing ? null : start;
-            }
+            else if (node is HtmlInline or HtmlBlock)
+                anchorStart = MaskHtml(node, body, syntax, anchorStart);
         }
         return syntax;
+    }
+
+    private static int? MaskHtml(MarkdownObject node, string body, char[] syntax, int? anchorStart)
+    {
+        if (node is HtmlBlock)
+            syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
+        foreach (var tag in HtmlTags(node, body))
+        {
+            if (!AnchorTagRegex().IsMatch(tag)) continue;
+            if (node is HtmlInline)
+                syntax.AsSpan(node.Span.Start, node.Span.Length).Fill('\n');
+            var closing = tag[1] == '/';
+            if (closing && anchorStart is { } start && start < node.Span.Start)
+                syntax.AsSpan(start, node.Span.Start - start).Fill('\n');
+            anchorStart = closing ? null : node.Span.End + 1;
+        }
+        return anchorStart;
+    }
+
+    private static IEnumerable<string> HtmlTags(MarkdownObject node, string body)
+    {
+        if (node is HtmlInline inline)
+            yield return inline.Tag;
+        if (node is not HtmlBlock { Type: HtmlBlockType.InterruptingBlock or HtmlBlockType.NonInterruptingBlock })
+            yield break;
+
+        var slice = new StringSlice(body, node.Span.Start, node.Span.End);
+        while (!slice.IsEmpty)
+        {
+            if (slice.CurrentChar == '<' && HtmlHelper.TryParseHtmlTag(ref slice, out var tag))
+                yield return tag;
+            else
+                slice.NextChar();
+        }
     }
 
     private static void AddWikilinks(List<LinkInfo> links, string line, int lineNumber,
