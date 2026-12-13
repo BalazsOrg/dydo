@@ -2,14 +2,14 @@
 
 Apply “Holds” and “One dispatcher” in `/wayfinder` before each action.
 On receipt, restart, transfer and release, find the writer's current officer from the assignment.
-Check the change ticket, PR, Reviews and merge. Stop on unclear authority, a hold or a refusal.
+Check the change ticket, PR, Reviews, merge and any revert. Stop on unclear authority, a hold or a refusal.
 If another captain is that officer, route only missing work to it once. You still pace main-bound merges.
 As officer, reconcile any [click request](click-request.md) even with missing records.
 Follow active work and completed results. Stop on uncertainty. Resume at the first missing step.
 
 - **Review outstanding or verdict received.** Follow “Resolve the current Review”. Never reopen a Review.
-- **Merge pending.** Start “Land and close” at step 1.
-- **Landed, checks outstanding.** Resume “Land and close” at step 6 on the verified merge SHA.
+- **Merge or restoration pending.** Start “Land and close” at step 1, even after repair review.
+- **Landed, checks outstanding.** Resume “Land and close” at step 6 on the resulting commit.
 
 ## Commission the Review
 
@@ -69,24 +69,24 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 ## Land and close
 
 1. Require authority and all applicable approvals. For master await the coordinator's turn.
-   For Project landing also apply “5. Pace merges and the landing”.
-2. Repeat the checks in “Resolve the current Review”. Require its PASS on the exact PR head.
+   For Project landing also apply “5. Pace merges and the landing”. Check for a revert, including on restart.
+   After a revert, stop and keep the change open unless an authorised route can undo the revert and
+   restore the original change with the reviewed repair on the original target.
+2. Repeat “Resolve the current Review”. Require PASS on the exact PR head. Stop on a later pending round or FAIL.
    Match the sole `## Independent review` PASS and Review link to that verdict, including rubric, head and base.
-   Stop on a later pending round or FAIL, missing evidence or conflicting records, even on the same SHA.
-3. Read the current tip from the target branch ref. Verify the assigned review base matches the verdict
-   and is in that tip's history. Run all required gates on the reviewed head combined with that tip.
-   Require green combined gates and green PR CI. Recheck the verdict, head, target and tip immediately
-   before landing on either route. Stop on mismatch. If only the tip moved, repeat from step 1
-   and rerun combined gates against the new tip without moving the reviewed head.
-4. On conflict or a failed gate, stop and send the repair to the writer. Require proof and fresh
-   review after repair or any head change, including a mended should.
+3. Read the target branch ref. Require its tip to contain the assigned base named in the verdict.
+   Run all required gates on the exact combined tree for the reviewed head and that tip, including any restoration.
+   Require green combined gates and PR CI. Recheck verdict, head, target and tip immediately before landing.
+   Stop on mismatch. If only the tip moved, repeat from step 1 and rerun combined gates with the same reviewed head.
+4. On conflict or a failed gate, stop and return to the writer. Any repair or head change, even a should, needs proof and fresh review.
    Use a `Leaf evidence check` for a small conflict resolution or a `Ticket review` to judge changes together.
-5. Into `feature/*` pin both full SHAs with
-   `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
-   Into master require a two-way declaration in the PR body for AFK merge. Stop if that authorised
-   route is unavailable. The feature command refuses master. A one-way PR into master needs [His click](click-request.md).
-6. Verify landing on the intended target. Watch hosted CI on the merge SHA. Only you mark the change
-   Done once every required check is green on that commit, including after a rerun. On red follow “Red after landing”.
+5. Pin the full reviewed head and checked target tip SHAs. After a revert use only the restoration route in step 1.
+   For ordinary `feature/*` merges use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
+   It cannot undo a revert and refuses master. AFK merge into master needs a two-way PR body declaration and an authorised route.
+   Stop if that route is unavailable. A one-way PR into master needs [His click](click-request.md).
+6. Verify the commit on the intended target against both pins and the checked tree. After a revert, even on restart,
+   verify that commit restores the original change with the reviewed repair on the original target. Keep open on mismatch or doubt.
+   Watch hosted CI on that SHA. Only you mark the change Done once all required checks there are green. On red follow “Red after landing”.
 
 ## Red after landing
 
@@ -97,4 +97,4 @@ Rerun the failed check once on the same merge SHA under the same conditions.
 - If something else failed or changed, establish what failed and which change caused it before acting.
 - If the merge caused a reproducible failure, file a CI finding. Immediately revert a two-way change
   or follow the one-way recovery plan. Only then return the change for writer repair, proof and fresh review.
-  After a revert, follow “Review a repair” before landing again.
+  After a revert, follow “Review a repair”, then restart “Land and close” at step 1.
