@@ -20,7 +20,7 @@ The bar for every proof an agent claims, an upkeep run's or any other.
     Keep dependent proof outstanding.
     Run every confirmed check once prerequisites and safety rules are met.
     Continue independent work without waiving gates.
-  - For untested behaviour, add one focused test that fails without the fix.
+  - If no focused test fails for this defect without the fix, add one that does.
   - For UI or runtime behaviour, drive the app and look.
 - **Proof recipe.** The captain who did the work hands it up in its return's `proof:`: the exact commands or steps it ran and the evidence each showed, exact enough to rerun unchanged.
 - **Cannot prove it** means not confident: say so on the record instead of claiming proof.
