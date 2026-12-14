@@ -1,44 +1,33 @@
 # Brief
 
-You dispatch another agent onto a ticket. It starts with your brief and the repository's `AGENTS.md`: it has none of your conversation and none of what you read.
+Write for an agent starting with only your brief and the repository's `AGENTS.md`.
 
 **Write the brief**
 
-Open with these three sentences: `You are the captain of <KEY>. Its contract is your outcome. Your officer is the captain of <your ticket's key>.`
+Open with these three sentences.
 
-Then name:
+> You are the captain of `<KEY>`. Its contract is your outcome. Your officer is the captain of `<your ticket's key>`.
 
-- `/ticket-captain`, and every other skill the work needs, each with a slash. An agent that merges needs `/pr`.
+Include the following in every brief.
+
+- `/ticket-captain`, and every other skill the work needs, each with a slash.
 - Its level, by "Your level" in the `ticket-captain` skill.
-- What the ticket's result is: a change, a verdict, findings as one seat of a review, an answer, a cut, or a session with the user.
+- The result you need, including the skill to use for a session with the user.
 - How the ticket fits your ticket and the spec.
 - The truth documents the project keeps beside the spec, or that there are none.
-- For a change: the branch and the base it works on, the paths it owns, the gates it must pass, and how the work is proved.
-- For a change: whether the agent merges it, and into which `feature/*` branch. A part that you will wire merges nothing, and neither does a level-0 agent.
 
-| The ticket | Its brief adds |
+| Its result | The brief adds |
 | --- | --- |
-| a review | the candidate, its head commit and its base commit; the model that wrote it; the ticket judged; the governing spec, or that there is none; the scope and its lenses; what the author already proved |
-| one seat of a review | the same, and the one kind of review it does; for Driving or Modelling, the skill for it, with a slash |
-| a Question | the question, and the ticket that waits on it |
-| a Fix | the Review it comes from, and every blocker to fix |
-| a Wayfinding ticket | `/wayfinder`, the ticket whose route is not in sight, and its spec |
+| a change | `/implement` and `/pr`, the assigned worktree, branch, base commit, target branch, paths owned, required gates and how to prove the change |
+| a verdict | `/review`, the ticket judged, candidate, head and base commits, author's model, round, role, governing spec or its absence, Scope and lenses by [Verdict](verdict.md), and what the author already proved |
+| findings | the same as a verdict, plus the slice and lenses assigned |
+| an answer | `/research`, the question, its stage, who asked and which ticket waits on it |
+| a route | `/wayfinder`, the ticket that needs a route and its spec |
 
-A review's scope is the row of the reviewer's table that fits the candidate. Its level is the scope's minimum or more, and a level-0 review goes to a model family other than the author's.
-
-| Scope | For | Its lenses | Minimum level |
-| --- | --- | --- | --- |
-| `Leaf evidence check` | one agent's change | it works, with a security baseline | 0 |
-| `Ticket review` | a whole wired from parts | add: it integrates | 0 |
-| `Feature / Milestone` | a subsystem is done | add: it is optimal, secure, performant and in harmony | 1 |
-| `Inquisition` | before landing | every lens, area by area | 2, and 3 when the work is big |
+Give the review at least the level its Scope requires. No reviewer may have written or fixed any part of the candidate. At level 0, choose a reviewer from a different model family than the author's. At higher levels, prefer a different family.
 
 **Dispatch**
 
-- Send the brief with `delegate_task`. Give the agent its own worktree (`isolation: "worktree"`) when it writes while others write, or when it opens its own pull request.
-- A reviewer is never an agent that wrote any part of the candidate. Prefer a model family other than the author's.
-- Pick the model and its effort from the roster:
-
-{roster_placeholder}
-
-- If the model you picked refuses with a limit, wait and retry. If it still refuses, use another model and say so on the ticket.
+- Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow “Recover a ticket” in `/coordinator`.
+- Before asking permission, dispatching or resuming, follow “One dispatcher” in `/wayfinder`. Include its recipient instructions in every brief and wake, including a level raise. Only the authorised dispatcher sends work that is still needed.
+- Pick the model and effort by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).

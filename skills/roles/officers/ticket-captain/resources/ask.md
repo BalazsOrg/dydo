@@ -1,20 +1,19 @@
 # Ask
 
-1. Look for the answer first, where it may already be written: the spec, the truth documents your brief names and the decision records. Search the way that fits the question. When you find the answer, take it and go on.
+A call you may not decide.
+
+1. Look for the answer first, where it may already be written: the spec, the truth documents your brief names, the decision records. When you find it, take it and go on.
 2. Otherwise the call is a Question. Write it in one sentence, with the options you see and what waits on the answer.
-3. At level 1 or more: open the Question as a sub-ticket of your ticket, and dispatch a fresh captain onto it by [Brief](brief.md).
-   At level 0: send the Question to your officer's thread with `t3_thread_send`. Your officer opens it under your ticket and dispatches its captain, or writes the answer on it, and sends you the Question's key with `t3_thread_send`.
-4. Wait for the answer. Work that does not depend on it goes on.
-5. When the answer is on the Question, go on with the work that waited. If the answer carries a FAIL, first fix its blockers that are in your ticket, and send the rest to your officer's thread with `t3_thread_send`.
+3. **At level 1 or above**, open the Question under your ticket and dispatch a fresh captain onto it by [Brief](brief.md).
+
+   **At level 0**, send the Question to your officer with `t3_thread_send`. Your officer opens it under your ticket, answers it if it knows the answer, otherwise dispatches a fresh captain onto it, and sends you its key.
+
+4. Continue with any work that does not depend on the answer. When the answer is on the Question, resume the rest.
 
 **The Question comes back without its answer**
 
-Its captain handed it back as a call for the user:
+- **A call for the user.** Before passing it up, check whether the records already settle it or another agent owns the decision. If it genuinely needs the user, leave the Question open and send its key to your officer with `t3_thread_send`.
+- **`needs level <m>`.** Go by its row in [Wait](wait.md).
+- **Anything else.** Whoever dispatched the Question dispatches a fresh captain onto it.
 
-1. Leave the Question open. The user's question is ready on it.
-2. Send its key to your officer's thread with `t3_thread_send`.
-3. Keep waiting. The wait ends when the answer is on the Question.
-
-It came back with `needs level <m>`: go by its row in [Wait](wait.md).
-
-It came back for any other reason, such as an agent that could not take the ticket: the captain that dispatched it, you or at level 0 your officer, dispatches a fresh agent onto it. Keep waiting.
+Only the work that depends on the answer waits.

@@ -1,43 +1,40 @@
-# Review and merge
+# Merge
 
-Your brief says that you merge your change, and into which branch. A merge needs a reviewer's PASS on the exact commit you merge. The verdict is another agent's: you never judge your own work.
+A part ended with `ready`: its writer made it mergeable, and it waits In Review. You accept it into your branch.
 
-**Get it reviewed**
+**Review it**
 
-1. If the target your brief names is not a `feature/*` branch, push your branch, write on your ticket what is done, and end with `handed back <KEY>: dydo merge merges only into feature/* branches`.
-2. Run the gates your brief names on your branch, then push it.
-3. Open a Review sub-ticket under your ticket, and dispatch a fresh agent onto it by [Brief](brief.md). Wait for the verdict on the Review ticket.
+Open a new Review ticket beside the part, under your ticket. Choose its Scope by [Verdict](verdict.md)'s table and dispatch a fresh reviewer by [Brief](brief.md).
+
+- After a fix, keep the previous round's Scope and level.
+- After a merge conflict, use a `Leaf evidence check` for a small resolution, or a `Ticket review` when the changes need judging together.
+- On a PASS, merge it.
 
 **The verdict is FAIL**
 
-1. Open one Fix sub-ticket under your ticket, and list every blocker on it.
-2. Give the Fix to the agent that wrote the change:
-   - You wrote it: set the Fix In Progress, do it by "A fix after review" in [Implement](implement.md), and set it Done.
-   - An agent you dispatched wrote it: send the Fix to that agent's thread with `t3_thread_send`, briefed by [Brief](brief.md).
-   - The writer's context is full, or a blocker says the approach was wrong: dispatch a fresh agent instead.
-3. When the Fix is done, go back to "Get it reviewed". The next reviewer is a fresh agent, briefed for a round after a Fix by "A scoped round" in [Review](review.md): the Fix's diff and every blocker of the round before, at that round's scope and level.
-4. After a third FAIL, write one line on the Review ticket before you go on: `checkpoint: one more round, because …` or `escalated: …`.
+Each blocker is a Bug under the part. Send the part back to its writer. Dispatch a fresh writer when the original writer's context is full or the approach was wrong.
 
-**Hand it to your officer**
+Once every blocker is fixed and the writer has proved the change, dispatch a fresh reviewer.
 
-Write why on your ticket, and end with `handed back <KEY>: <reason>`, in two cases:
+**After the third FAIL**, compare the previous blockers with the new evidence. If the work is progressing, allow another round. If it has stalled, reassess the approach.
 
-- A blocker cannot be fixed inside your ticket: the approach is wrong at the root, it asks for a new requirement, or it needs a call only the user can make, one that is no agent's job and that the truth, as in "While you work" in the `ticket-captain` skill, leaves open.
-- The Fix is handed back to you undone.
+Record your decision on the Review ticket. Escalate only a fundamental problem, a new requirement or a decision that belongs to the user. A failure count alone never warrants escalation.
 
-**The verdict is PASS**
+**Where the right course is clear, take it. Involve the user only when you need their judgment, usually to settle a trade-off.**
 
-Each should is already a ticket that waits, and so is each nit the reviewer ruled needs a fix: the reviewer opened them. Leave them open, and merge.
-A finding that has no ruling, such as a nit left on the pull request, is a reviewer's to rule, never yours or the user's: write it on your ticket, open a Review sub-ticket that asks only for its ruling, dispatch a fresh agent onto it by [Brief](brief.md), and wait for the ruling before you merge. A nit ruled to need a fix becomes a should that the reviewer files, and it does not block the merge. A ruling that ends as a FAIL goes by "The verdict is FAIL".
+**Merge it**
 
-**Merge**
+1. Run the required gates on the reviewed change combined with the target branch's current tip.
+2. Merge with `dydo merge <pr-number> --match-head-commit <the SHA the PASS names> --match-base-commit <the target's tip>`.
+3. If the target has moved, repeat from step 1.
+4. Watch hosted CI on the merge commit. When it is green, set the part Done.
 
-1. Note the full SHA of the target branch's tip. Run the gates your brief names on your branch merged with that commit. Make that merge on a scratch branch, never on your branch, and never push it: a pushed merge moves your head past the commit the PASS names.
-2. Open the pull request into the target branch, with your ticket's key in its title, and attach its link to your ticket. Write its body with `/pr`: it holds the reviewer's PASS line, word for word.
-3. Merge with `dydo merge <pr-number> --match-head-commit <SHA> --match-base-commit <SHA>`. The first is the full 40-character SHA of the commit the PASS names. The second is the target SHA you noted in step 1. If the target's tip has moved since, run step 1 again on the new tip first.
-4. When hosted CI is green on the merge, set your ticket Done. End with `done <KEY>: merged <the merge commit>`.
+**When the merge goes wrong**
 
-**The merge is not clean and green**
+- **Before the merge.** A conflict or a failed gate goes back to the writer. Have the repair reviewed by a fresh reviewer.
+- **After the merge.** Rerun the failed check once on the same commit, under the same conditions.
+- **It passes.** Count the flake in DYTEST. File a CI finding when it repeats.
+- **Something else failed or changed.** Establish what broke and which change caused it before acting.
+- **The merge caused a reproducible failure.** File a CI finding. Revert a reversible change immediately or follow the recovery plan for an irreversible one. Send the change back to its writer for repair and fresh review.
 
-- A conflict, or a red gate before the merge: open a Fix sub-ticket for it, have it repaired on your branch as in "The verdict is FAIL", and get the repair reviewed. For a conflict, brief a fresh review scoped to the resolution's hunks, by "A scoped round" in [Review](review.md).
-- Red CI on a merge that is already in: rerun it once. If it is red again, revert the merge on the target branch, then repair it the same way.
+Set the part Done only when all required checks are green on the merge commit.
