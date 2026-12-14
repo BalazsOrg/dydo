@@ -40,7 +40,7 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 
 | The result | Go by |
 | --- | --- |
-| a change | [Change](resources/change.md) |
+| a change | [Change](resources/change.md), for wiring or its own PR as briefed |
 | a verdict on another agent's work | [Verdict](resources/verdict.md) |
 | findings, as part of a review | [Findings](resources/findings.md) |
 | an answer | [Answer](resources/answer.md) |
@@ -58,7 +58,7 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 
 ## Finish
 
-- **Your result is a change.** Make it mergeable by [Change](resources/change.md), and end with `ready <KEY>: <head SHA>`. Your officer sets the ticket Done once the merge is in and green.
+- **Your result is a change.** Return the proved head for wiring or prepare its own PR by [Change](resources/change.md). End with `ready <KEY>: <head SHA>`. Leave the ticket open. The merging officer closes it once the merge that includes it is green.
 - **Any other result, with the contract met.** Put the result on the ticket and set it Done. End with `done <KEY>: <the result in a few words>`.
 - **The work cannot be done inside your ticket.** Leave the ticket open, and write on it what is done and what is left. End with `handed back <KEY>: <reason>`.
 

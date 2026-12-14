@@ -18,7 +18,7 @@ Include the following in every brief.
 
 | Its result | The brief adds |
 | --- | --- |
-| a change | `/implement` and `/pr`, the assigned worktree, branch, base commit, target branch, paths owned, required gates and how to prove the change |
+| a change | `/implement`, the assigned worktree, branch, base commit, target branch, paths owned, required gates and how to prove the change. Name the containing change for wiring or specify a separate PR and Review. Include `/pr` only for the separate PR. |
 | a verdict | `/review`, the ticket judged, candidate, head and base commits, author's model, round, role, governing spec or its absence, Scope and lenses by [Verdict](verdict.md), and what the author already proved |
 | findings | the same as a verdict, plus the slice and lenses assigned |
 | an answer | `/research`, the question, its stage, who asked and which ticket waits on it |

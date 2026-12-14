@@ -29,7 +29,8 @@ On a mismatch, change nothing. Record it on your ticket and end with `handed bac
 
 1. Bring your branch up to date with the target your brief names, and resolve any conflict by `/implement`'s Conflict.
 2. Run the gates your brief names.
-3. Open the pull request, with your ticket's key in its title and its body by `/pr`.
+   **For wiring**, stop here. Return the proved head to your officer with `ready <KEY>: <head SHA>`. Leave the ticket open for the containing merge.
+3. **For a separate PR**, open it with your ticket's key in its title and its body by `/pr`.
 4. Set your ticket In Review, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and merges.
 
 **When the change comes back**

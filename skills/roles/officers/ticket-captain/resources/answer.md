@@ -7,7 +7,7 @@ Your ticket is a Question or a Research ticket, and its result is an answer: a f
 Take the first case that fits.
 
 1. **The records settle it.** Give that answer, even when the decision appears to belong to the user.
-2. **Another agent owns the decision.** Ask that agent. If nobody holds the job, have a fresh captain take it.
+2. **Another agent owns the decision.** Ask that agent. If the job is unfilled, pass the need to your officer by [Ask](ask.md) at level 0. At higher levels dispatch a fresh captain by [Brief](brief.md).
 3. **The decision is irreversible, reserved for the user, or requires their knowledge**, such as adopting a new library. Prepare it for the user.
 4. **One correct answer with no serious downside.** Decide it yourself and give your reason. If in doubt, use `/council` to decide.
 5. **Several good answers with trade-offs.** Use `/council` to prepare the decision for the user.
