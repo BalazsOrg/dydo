@@ -10,7 +10,7 @@ Follow “One dispatcher” in `/wayfinder` before using this table.
 | --- | --- |
 | `ready` — for wiring | Wire the proved head into the containing change. Leave the part open for the officer overseeing the merge. |
 | `ready` — a separate PR | Open its review by [Merge](merge.md). |
-| `done` — a verdict or rulings | Follow [Merge](merge.md). A ruling can cause a FAIL. It cannot grant a PASS. |
+| `done` — verdict or rulings | Follow [Merge](merge.md). Rulings alone cannot grant a PASS. |
 | `done` — findings from a sub-review | Once every sub-review returns, pool the findings. Give the [verdict](verdict.md) if you own the review, otherwise pass the [findings](findings.md) up. |
 | `done` — an answer | Check “Waiting work” in `/wayfinder`. Resume only what the answer unblocks. |
 | `done` — a route | Cut the next parts it reveals, by [Cut](cut.md). |
