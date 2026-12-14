@@ -53,16 +53,18 @@ scope fits the rule or is named as carried by the merge; every use it keeps fits
 `update-dydo` applies them to temporary copies of base, ours and theirs before a three-way merge,
 so a renamed line does not conflict with a project's edit to it.
 
-A release that renames something a project keeps outside the files `update-dydo` merges, such as
-a Linear project, a label or a file outside dydo's control, also carries `### Manual renames`
-under its Upgrade steps: one numbered entry per rename, naming the old and new name, where it
-lives, and what the project changes with it. Each entry, read alone, says its changes wait for the
-user's OK and are listed for the user as pending without it. No merge carries these renames, so
-one missing here is one no project makes.
+When writing dydo's release entry, check the changes since the previous release for renames
+outside the files `update-dydo` merges, such as a Linear project, a label or a file outside
+dydo's control. Include each rename once under `### Manual renames` in `## Upgrade steps`,
+even if the ticket's entry omitted it. Reuse any step already written for the release.
 
-A ticket whose change needs an Upgrade step writes it under `## Upgrade steps` in its own entry,
-for the release entry. Whoever writes the release entry carries it in: `update-dydo` reads release
-entries only, so a step left in a ticket's entry reaches no project.
+Write one self-contained numbered step per rename. Give the old and new names, where the item
+lives and what else changes. Each step must tell the agent applying the update to get the user's
+OK before making each change and to list unapproved changes as pending for the user.
+
+For other upgrade steps, the ticket's author writes them under `## Upgrade steps` in the
+ticket's entry. The release author carries them into the release entry. `update-dydo` reads
+only release entries.
 
 - [dydo 3.6.0 - Review severities, safe feature merges, statecharts and guard fixes](./2026/2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md)
 - [dydo 3.5.1 - Downstream update fixes](./2026/2026-10-27/dydo-3-5-1-downstream-update-fixes.md)
