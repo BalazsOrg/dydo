@@ -2,11 +2,11 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
-import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro } from "./toolchain.mjs";
+import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
 
-// Speech is cached by line + voice (or command), so a revision re-voices only
-// the lines it changed.
-const voiceFile = (build, m, key) => path.join(build, "voice", sha(`${key}\n${m.say}`) + ".wav");
+// Older writers could cache a playable fragment after a failed command.
+// Leave those files intact and share only takes from the checked writer.
+const voiceFile = (build, m, key) => path.join(build, "voice", sha(`pcm-v2\n${key}\n${m.say}`) + ".wav");
 
 const run = (cmd, args, { input, shell = false, inherit = false } = {}) =>
   new Promise((resolve, reject) => {
@@ -35,12 +35,12 @@ const speakSapi = async (jobs, dir) => {
   fs.writeFileSync(list, JSON.stringify(jobs.map((j) => ({ text: j.text, out: win(j.wav) }))));
   const q = (s) => `'${s.replace(/'/g, "''")}'`;
   const script = [
+    "$ErrorActionPreference = 'Stop'",
     "Add-Type -AssemblyName System.Speech",
     "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
     flags.voice ? `$s.SelectVoice(${q(String(flags.voice))})` : "",
     `$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(${SR}, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)`,
-    `foreach ($j in ([IO.File]::ReadAllText(${q(win(list))}, [Text.Encoding]::UTF8) | ConvertFrom-Json)) { $s.SetOutputToWaveFile($j.out, $f); $s.Speak($j.text) }`,
-    "$s.Dispose()",
+    `try { foreach ($j in ([IO.File]::ReadAllText(${q(win(list))}, [Text.Encoding]::UTF8) | ConvertFrom-Json)) { $s.SetOutputToWaveFile($j.out, $f); $s.Speak($j.text) } } finally { $s.Dispose() }`,
   ].filter(Boolean).join("; ");
   await run(process.platform === "win32" ? "powershell" : "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
 };
@@ -70,6 +70,7 @@ const speakCommand = async (command, text, wav, base) => {
 };
 
 const speakKokoro = async (text, wav, base) => {
+  checkVoiceData();
   const audio = await kokoro.generate(text, { voice: String(flags.voice ?? KOKORO_VOICE) });
   const tmp = base + ".wav";
   await audio.save(tmp);
@@ -167,22 +168,27 @@ const readRates = () => {
     return {};
   }
 };
+// Keep the numeric keys for older readers. Only measurements taken from
+// speech samples are reliable enough to reject a plan before synthesis.
+const measuredRate = key => readRates()["pcm:" + key];
 const saveRate = (key, rate, stage) => {
   fs.mkdirSync(HOME, { recursive: true });
-  fs.writeFileSync(stage(RATES), JSON.stringify({ ...readRates(), [key]: Number(rate.toFixed(3)) }, null, 2));
+  const measured = Number(rate.toFixed(3));
+  fs.writeFileSync(stage(RATES), JSON.stringify({ ...readRates(), [key]: measured, ["pcm:" + key]: measured }, null, 2));
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 
 const speak = async ({ build, moments }) => {
   const key = ttsKey();
-  const jobs = [];
+  const takes = new Map();
   for (const m of moments) {
     if (m.say === undefined || m.audio) continue;
     m.audio = voiceFile(build, m, key);
-    if (!voiced(m.audio)) jobs.push({ text: m.say, wav: m.audio, where: `entry ${m.n}` });
+    if (!takes.has(m.audio)) takes.set(m.audio, { text: m.say, wav: m.audio, where: `entry ${m.n}` });
   }
+  const jobs = [...takes.values()].filter(j => !voiced(j.wav));
   await synthAll(jobs);
-  console.log(`voiced ${jobs.length} line${jobs.length === 1 ? "" : "s"} (${moments.filter((m) => m.say !== undefined).length - jobs.length} cached)`);
+  console.log(`voiced ${jobs.length} line${jobs.length === 1 ? "" : "s"} (${takes.size - jobs.length} cached)`);
 };
 
 const duration = (file) => {
@@ -193,6 +199,6 @@ const duration = (file) => {
 
 
 export {
-  voiceFile, pool, toWav, synthAll, voiceLabel, readRates, saveRate, DEFAULT_RATE,
+  voiceFile, pool, toWav, synthAll, voiceLabel, measuredRate, saveRate, DEFAULT_RATE,
   wordCount, speak, duration,
 };

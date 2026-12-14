@@ -41,7 +41,11 @@ to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA 
 keeps npm downloads and logs under the local home and serializes model replacement
 through verification and rollback.
 Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
-A failed custom speech command discards its audio before retrying.
+The CLI validates the selected Kokoro voice table locally and checks Shiki's
+resolved entry before import. Speech failures and decoding errors discard
+the failed attempt. Repeated lines share one take. Older takes and rates
+remain on disk, and the CLI reuses only takes and measurements from the
+checked speech pipeline.
 The speech sample reports its rate. Builds time narration when the rate is unknown
 and builds with over 20 seconds of generated speech refine estimates from the full
 PCM samples before playback trimming, gaps and holds.

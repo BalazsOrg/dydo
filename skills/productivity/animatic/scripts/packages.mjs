@@ -2,7 +2,6 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import { checkDependencies, verifyShiki } from "./dependency-scope.mjs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 // Each npm step owns a new project. A completed step supersedes only the
 // packages it supplied. Existing homes without these directories still work.
@@ -61,9 +60,32 @@ function checkKokoro(entry, modules, voice) {
   const load = createRequire(entry);
   const transformers = contained(modules, load.resolve("@huggingface/transformers"));
   if (!load(transformers).env || typeof load(entry).KokoroTTS?.from_pretrained !== "function") return "kokoro-js";
+  return voiceProblem(entry, modules, voice);
+}
+
+// Kokoro-82M selects a 256-float style vector by token count (0..509).
+// Inspect the whole local table without speaking or loading remote resources.
+export function voiceProblem(entry, modules, voice) {
+  const root = path.join(modules, "kokoro-js");
   const file = path.resolve(path.dirname(entry), "../voices", voice + ".bin");
-  if (!isFile(file)) return `kokoro-js voice "${voice}" (check the name or restore the package)`;
-  contained(path.join(modules, "kokoro-js"), file);
+  const problem = `kokoro-js voice "${voice}" (check the name or restore the package)`;
+  try {
+    const row = 256 * 4;
+    if (!isFile(file, fs.constants.R_OK, 510 * row)) return problem;
+    const data = fs.readFileSync(contained(root, file));
+    if (data.length < 510 * row || data.length % row) return problem;
+    for (let start = 0; start < 510 * row; start += row) {
+      let nonzero = false;
+      for (let i = start; i < start + row; i += 4) {
+        const value = data.readFloatLE(i);
+        if (!Number.isFinite(value)) return problem;
+        if (value !== 0) nonzero = true;
+      }
+      if (!nonzero) return problem;
+    }
+  } catch {
+    return problem;
+  }
 }
 
 // Verify the same entry points before activating a project and before use.
@@ -71,7 +93,6 @@ function checkKokoro(entry, modules, voice) {
 export async function packageProblem(name, home, voice) {
   try {
     checkDependencies(name, home);
-    if (name === "shiki") await verifyShiki(home);
   } catch (error) {
     return error.message;
   }
@@ -80,12 +101,7 @@ export async function packageProblem(name, home, voice) {
     const modules = path.join(home, "node_modules");
     if (name === "playwright" && !checkPlaywright(entry, modules)) return name;
     if (name === "kokoro-js") return checkKokoro(entry, modules, voice);
-    if (name === "shiki") {
-      const root = path.join(modules, name);
-      const file = contained(root, path.join(root, "dist/index.mjs"));
-      const shiki = await import(pathToFileURL(file));
-      if (typeof shiki.createHighlighter !== "function") return name;
-    }
+    if (name === "shiki") await verifyShiki(home);
   } catch {
     return name;
   }

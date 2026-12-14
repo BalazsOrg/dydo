@@ -43,7 +43,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fitInPage, frameHtml } from "./frames.mjs";
 import { HOME, packageHome, flags, verb, storyboardArg, die, sha, ttsKey, prepare as prepareTools, launchBrowser } from "./toolchain.mjs";
-import { pool, wordCount, synthAll, voiceLabel, duration, DEFAULT_RATE, readRates } from "./speech.mjs";
+import { pool, wordCount, synthAll, voiceLabel, duration, DEFAULT_RATE, measuredRate } from "./speech.mjs";
 import { guardImports, codeHome } from "./dependency-scope.mjs";
 import { checkJobParent, checkNativeSpeech } from "./native-speech.mjs";
 import { outputs, planOutputs, voiceStage } from "./outputs.mjs";
@@ -274,7 +274,7 @@ const sheet = async (browser, moments, out) => {
 
 // Use the requested takes when the voice has no measured rate yet.
 const plan = (entries, takes) => {
-  const measured = readRates()[ttsKey()];
+  const measured = measuredRate(ttsKey());
   const rate = measured ?? DEFAULT_RATE;
   const gap = Number(flags.gap ?? 0.3);
   const target = flags.target === undefined ? 90 : Number(flags.target);

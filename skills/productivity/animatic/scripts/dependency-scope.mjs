@@ -112,17 +112,23 @@ const aliases = { yml: "yaml", mjs: "js", cjs: "js", mts: "ts", cts: "ts", md: "
 const theme = "vitesse-dark";
 const checked = new Set();
 
-export async function verifyShiki(home, lang = "js") {
-  const entry = path.join(home, "node_modules", "shiki", "dist", "index.mjs");
+export async function verifyShiki(home, lang = "js", inferred = false) {
+  const root = path.join(home, "node_modules", "shiki");
+  const entry = fs.realpathSync.native(path.join(root, "dist", "index.mjs"));
+  if (!inside(root, entry)) throw Error("Shiki entry outside " + root);
   const key = JSON.stringify([entry, lang]);
-  if (checked.has(key)) return;
+  if (checked.has(key)) return home;
   const shiki = await import(pathToFileURL(entry).href);
+  // Only an unrecognized extension may fall back. A registered language
+  // whose loader fails means this installation is broken.
+  if (inferred && shiki.bundledLanguages && !Object.hasOwn(shiki.bundledLanguages, lang)) return;
   const highlighter = await shiki.createHighlighter({ themes: [theme], langs: [] });
   try {
     if (lang !== "text") await highlighter.loadLanguage(lang);
     const { tokens } = highlighter.codeToTokens("x", { lang, theme });
     if (tokens?.[0]?.[0]?.content !== "x") throw Error("Shiki returned no highlighted text");
     checked.add(key);
+    return home;
   } finally {
     await highlighter?.dispose?.();
   }
@@ -138,8 +144,7 @@ export async function codeHome(home, spec, optional, warnings) {
       checkDependencies("shiki", home);
       await verifyShiki(home);
     }
-    await verifyShiki(home, lang);
-    return home;
+    return await verifyShiki(home, lang, spec.lang == null && lang === ext);
   } catch (error) {
     const message = "Shiki cannot highlight " + lang + " with " + theme + ": " + error.message;
     if (!optional) throw Error(message);

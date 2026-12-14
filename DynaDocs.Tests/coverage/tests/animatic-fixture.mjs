@@ -64,8 +64,8 @@ function fixture(t) {
     }
   `);
   put("node_modules/kokoro-js/package.json", '{"main":"dist/kokoro.cjs"}');
-  put("node_modules/kokoro-js/voices/af_heart.bin", "heart");
-  put("node_modules/kokoro-js/voices/af_bella.bin", "bella");
+  put("node_modules/kokoro-js/voices/af_heart.bin", Buffer.alloc(510 * 256 * 4, 17));
+  put("node_modules/kokoro-js/voices/af_bella.bin", Buffer.alloc(510 * 256 * 4, 18));
   put("node_modules/@huggingface/transformers/index.js", "exports.env = { allowRemoteModels: true };");
   for (const name of ["config", "tokenizer", "tokenizer_config"]) put(model + "/" + name + ".json", "{}");
   put(weights, "weights");

@@ -95,7 +95,9 @@ The build writes `animatic.mp4` (constant 30fps H.264) and `sheet.png`. It verif
 
 Keep source files, generated frames, cached speech and final outputs at distinct paths. If the CLI reports a collision, choose another output path or move the input and update the storyboard. Local files loaded by the browser count as inputs too. A build verifies its staged movie before replacing existing outputs. Speech calibration is staged with the other files. It requires more than 20 seconds of generated speech and uses the original audio duration. Frame holds, trims, gaps and supplied recordings do not affect the rate. Warnings still deliver the movie. If a rollback fails, keep the reported backup directory for recovery.
 
-Generated frames and speech are cached. HTML frames reload on each render so the CLI can check the local assets they use.
+Generated frames and speech are cached. Identical lines share one take per voice. Older takes may contain clipped audio, so the first `speak` or `build` after upgrading leaves them in place and regenerates the requested lines. If standalone `stitch` reports missing speech, run `speak` first. The CLI ignores old speaking rates that may include frame holds. Keep any paid or online narration within the user's authorization.
+
+Give each supplied recording at least one audio sample. For an intentional pause use `seconds` alone. Code frames with an unrecognized file extension use escaped plain text. Set `lang` to select a supported language. HTML frames reload on each render so the CLI can check the local assets they use.
 
 Done when `build` ends with `no warnings`.
 

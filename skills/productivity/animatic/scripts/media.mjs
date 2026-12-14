@@ -19,7 +19,7 @@ export async function withScratch(work, parent = os.tmpdir()) {
 }
 
 export function wavArgs(raw, wav) {
-  return ["-y", "-v", "error", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav];
+  return ["-y", "-v", "error", "-xerror", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav];
 }
 
 // A 48kHz mono 16-bit WAV's samples, or null for anything else.

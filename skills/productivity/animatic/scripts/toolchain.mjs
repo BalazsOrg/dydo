@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { packageProjects, local, packageProblem, isFile } from "./packages.mjs";
+import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion } from "./media.mjs";
 
@@ -342,12 +342,19 @@ async function localModel(root) {
 }
 
 let kokoro;
+function checkVoiceData() {
+  const entry = local("kokoro-js", packageHome("kokoro-js"));
+  const problem = voiceProblem(entry, modules("kokoro-js"), voice);
+  if (problem) throw Error(problem);
+}
+
 async function prepareVoice() {
   try {
     const result = await prepareModel({
       root: effectiveHome(models), id: KOKORO_MODEL, files: modelFiles, voice,
       approve: requireApproval, verify: localModel, download: root => loadModel(root, true),
     });
+    if (result.model) checkVoiceData();
     kokoro = result.model;
     return result.step;
   } catch (error) {
@@ -391,5 +398,5 @@ async function prepare() {
 
 export {
   HOME, packageHome, KOKORO_VOICE, die, verb, flags, storyboardArg, sha,
-  isWSL, ENGINES, engineName, ttsKey, prepare, launchBrowser, kokoro,
+  isWSL, ENGINES, engineName, ttsKey, prepare, launchBrowser, kokoro, checkVoiceData,
 };

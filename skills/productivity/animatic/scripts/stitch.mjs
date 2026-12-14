@@ -41,8 +41,8 @@ async function samplesFor(m, build, key) {
         await toWav(m.audio, converted);
         return pcm(converted);
       });
-      if (!samples) die(`entry ${m.n}: invalid converted audio`);
     }
+    if (!samples?.length) die(`entry ${m.n}: empty or invalid audio recording`);
   }
   return samples;
 }
