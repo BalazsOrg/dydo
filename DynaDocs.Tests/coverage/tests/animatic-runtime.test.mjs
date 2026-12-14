@@ -21,6 +21,10 @@ function converter(t) {
   story(f, [{ say: "First" }, { say: "Second" }]);
   f.put("tools.mjs", f.read("tools.mjs") + `
     globalThis.setTimeout = cb => setImmediate(cb);
+    // A media probe can report a duration for a readable prefix.
+    const probe = child.execFileSync;
+    child.execFileSync = (cmd, args, options) => cmd === "ffprobe" && args.includes("format=duration")
+      ? "0.001" : probe(cmd, args, options);
     const start = child.spawn;
     const passed = new Set();
     child.spawn = (cmd, args, options) => {
@@ -37,8 +41,12 @@ function converter(t) {
       }
       const wav = fs.readFileSync(file);
       if (mode === "short") {
-        wav.writeUInt32LE(wav.length - 8, 4);
+        wav.writeUInt32LE(52, 4);
         fs.writeFileSync(file, wav.subarray(0, 60));
+      } else if (mode === "half sample" || mode === "short container") {
+        if (mode === "half sample") wav.writeUInt32LE(wav.length - 45, 40);
+        else wav.writeUInt32LE(wav.length + 8, 4);
+        fs.writeFileSync(file, wav);
       } else {
         const prefix = wav.subarray(0, 60);
         prefix.writeUInt32LE(52, 4);
@@ -87,6 +95,39 @@ test("conversion outcome keeps good peers while a line fails repeatedly", t => {
   stopped(result, /failed 4 times/);
   assert.equal(f.read("conversions").length, 5);
   assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
+  clean(f);
+});
+
+// Job: trap: DYD-2618, a probeable duration cannot validate an incomplete take.
+for (const mode of ["half sample", "short container"]) {
+  test("conversion outcome rejects " + mode + " despite a reported duration", t => {
+    const f = converter(t);
+    f.put("sample.wav", "previous");
+    stopped(f.run("say", command, { WPS: "20", CONVERSION: mode }), /failed 4 times/);
+    assert.equal(f.read("sample.wav"), "previous");
+    assert.equal(f.read("conversions"), "xxxx");
+    clean(f);
+  });
+}
+
+// Job: trap: DYD-2618, a truncated cache entry must not be stitched as a recording.
+test("conversion outcome rejects a damaged cached take and regenerates just that line", t => {
+  const f = fixture(t);
+  story(f, [{ say: "First" }, { say: "Second" }]);
+  const env = { WPS: "20" };
+  succeeds(f.run("speak", command, env), /voiced 2 lines/);
+  const [name] = fs.readdirSync(f.file("build/voice"));
+  const take = "build/voice/" + name;
+  const original = fs.readFileSync(f.file(take));
+  f.put(take, original.subarray(0, 60));
+  f.put("build/01.png", "one");
+  f.put("build/02.png", "two");
+  f.put("animatic.mp4", "previous");
+  stopped(f.run("stitch", command, env), /speech|take/i);
+  assert.equal(f.read("animatic.mp4"), "previous");
+  succeeds(f.run("speak", command, env), /voiced 1 line .*1 cached/);
+  assert.deepEqual(fs.readFileSync(f.file(take)), original);
+  succeeds(f.run("stitch", command, env), /moments/);
   clean(f);
 });
 

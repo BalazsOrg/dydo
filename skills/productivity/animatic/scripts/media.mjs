@@ -26,16 +26,24 @@ export function wavArgs(raw, wav) {
 export const pcm = (file) => {
   const b = fs.readFileSync(file);
   if (b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return null;
+  const end = 8 + b.readUInt32LE(4);
+  if (end > b.length) return null;
   let fmt;
-  for (let off = 12; off + 8 <= b.length; ) {
+  for (let off = 12; off + 8 <= end; ) {
     const id = b.toString("ascii", off, off + 4);
     const size = b.readUInt32LE(off + 4);
-    if (id === "fmt ") fmt = { tag: b.readUInt16LE(off + 8), ch: b.readUInt16LE(off + 10), rate: b.readUInt32LE(off + 12), bits: b.readUInt16LE(off + 22) };
+    const next = off + 8 + size;
+    if (next > end) return null;
+    if (id === "fmt ") {
+      if (size < 16) return null;
+      fmt = { tag: b.readUInt16LE(off + 8), ch: b.readUInt16LE(off + 10), rate: b.readUInt32LE(off + 12), bits: b.readUInt16LE(off + 22) };
+    }
     if (id === "data") {
       if (!fmt || fmt.tag !== 1 || fmt.ch !== 1 || fmt.rate !== SR || fmt.bits !== 16) return null;
-      return b.subarray(off + 8, Math.min(b.length, off + 8 + size));
+      if (size % 2) return null;
+      return b.subarray(off + 8, next);
     }
-    off += 8 + size + (size % 2);
+    off = next + (size % 2);
   }
   return null;
 };

@@ -151,7 +151,8 @@ function fixture(t) {
       }
       const bytes = process.env.WPS ? 2 * Math.round(48000 * 20 / Number(process.env.WPS)) : 2;
       const wav = Buffer.alloc(44 + bytes, 24);
-      wav.write("RIFF"); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
+      wav.write("RIFF"); wav.writeUInt32LE(wav.length - 8, 4);
+      wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
       wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24);
       wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(bytes, 40);
       fs.writeFileSync(command === "ffmpeg" ? args.at(-1) : args[args.indexOf("-w") + 1], wav);

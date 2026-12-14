@@ -76,12 +76,10 @@ const speakKokoro = async (text, wav, base) => {
   await toWav(tmp, wav);
 };
 
-// A WAV with speech in it. An empty or broken one is a failed line, never a
-// cached one.
+// Generated takes must be complete PCM. A partial file can still have a duration.
 const voiced = (wav) => {
   try {
-    const p = pcm(wav);
-    return p ? p.length > 0 : duration(wav) > 0;
+    return pcm(wav)?.length > 0;
   } catch {
     return false;
   }
@@ -133,7 +131,7 @@ const synthAll = async (jobs) => {
       fs.rmSync(j.wav, { force: true });
     }
     await synthBatch(todo, errors);
-    todo = todo.filter((j) => !voiced(j.wav));
+    todo = todo.filter((j) => errors.has(j) || !voiced(j.wav));
   }
   for (const j of todo) fs.rmSync(j.wav, { force: true });
   if (todo.length) {

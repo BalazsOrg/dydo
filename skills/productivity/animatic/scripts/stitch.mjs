@@ -34,6 +34,7 @@ async function samplesFor(m, build, key) {
   let samples = Buffer.alloc(0);
   if (m.audio) {
     samples = pcm(m.audio);
+    if (m.generated && !samples?.length) die(`entry ${m.n}: incomplete speech take. Run speak again.`);
     if (!samples) {
       samples = await withScratch(async dir => {
         const converted = path.join(dir, "recording.wav");
