@@ -36,7 +36,7 @@ These steps apply only to a `feature/*` target.
 2. Recheck “Before merging” immediately before writing. Run `dydo merge <pr-number> --match-head-commit <full reviewed head SHA> --match-base-commit <full target tip SHA>`.
 3. Only a confirmed refusal before writing due to a stale target pin permits another attempt. Recheck the PASS and repeat from step 1 on the new tip.
 4. If the write is uncertain or the merge landed with unexpected or unconfirmed parents, stop. Keep the ticket open. Never repeat a completed write. Follow “Check what landed”.
-5. Watch hosted CI on the actual merge commit. Once all required checks are green, set the change and the parts wired into it Done.
+5. Watch hosted CI on the merge commit. Once all required checks pass, mark the change and all wired parts Done.
 
 **Check what landed**
 

@@ -165,6 +165,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
   sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
   slices of its own (N5).
+- **Wiring** - combining parts that have passed their own checks into one change.
+  Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
 - **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
   by `dydo merge` into a `feature/*` branch, or AFK into master for a two-way change. A merge holds
   when DYTEST has a green receipt on the merge tree and hosted CI is green on the merge SHA.
