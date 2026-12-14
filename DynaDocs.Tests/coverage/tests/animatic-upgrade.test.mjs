@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { test } from "node:test";
-import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { approval, fixture, model, stopped, succeeds, weights } from "./animatic-fixture.mjs";
 
 const command = ["--tts-command", "synthesize {out}", "--target", "0"];
 const noTarget = ["--target", "0"];
@@ -201,6 +201,74 @@ function code(t, path) {
   f.put("source", "<tag> & value");
   return f;
 }
+
+// Job: trap: DYD-2936, the renderer reads the source after checking the language
+// and immediately before its own import. Switch the alias at that exact point.
+for (const verb of ["build", "render"]) {
+  for (const hooks of ["current", "legacy"]) {
+    test("upgrade handoff to " + verb + " with " + hooks + " hooks", t => {
+      const f = code(t, "sample.js");
+      const selected = dist + ".selected.mjs";
+      f.put("other.mjs", 'import fs from "node:fs"; fs.writeFileSync("entered","yes");\n' +
+        f.read(dist).replace("#abc123", "#badbad"));
+      fs.renameSync(f.file(dist), f.file(selected));
+      fs.symlinkSync(f.file(selected), f.file(dist));
+      f.put("tools.mjs", f.read("tools.mjs") + `
+        import Module from "node:module";
+        if (process.env.LEGACY) Module.registerHooks = undefined;
+        const read = fs.readFileSync;
+        fs.readFileSync = (file, ...rest) => {
+          if (file === path.resolve("source") && !fs.existsSync("switched")) {
+            fs.renameSync("${dist}", "switched");
+            fs.symlinkSync(path.resolve("other.mjs"), "${dist}");
+          }
+          return read(file, ...rest);
+        };
+        syncBuiltinESMExports();
+      `);
+      const result = f.run(verb, noTarget, { EXPECT_FRAMES: "30", LEGACY: hooks === "legacy" ? "1" : "" });
+      assert.ok(fs.existsSync(f.file("switched")), result.output);
+      assert.ok(!fs.existsSync(f.file("entered")), "the replacement entry ran");
+      succeeds(result, /rendered/);
+      assert.match(f.read("page.html"), /#abc123/);
+      assert.doesNotMatch(f.read("page.html"), /#badbad/);
+      assert.equal(f.actions(), "");
+    });
+  }
+}
+
+// Job: trap: DYD-2937, the model's voice listing survives loss of its local table
+// during the final in-place load. The old bundle must still be available then.
+test("upgrade handoff keeps the previous model through final voice verification", t => {
+  const f = fixture(t);
+  const entry = "node_modules/kokoro-js/dist/kokoro.cjs";
+  f.put(entry, f.read(entry).replace("return { voices:", `
+    if (process.env.LOSE_FINAL_VOICE && current === "restored" && env.cacheDir === path.resolve("models")) {
+      fs.renameSync("${voice}", "lost-voice");
+    }
+    return { voices:`));
+  const configs = ["config", "tokenizer", "tokenizer_config"].map(name => model + "/" + name + ".json");
+  for (const file of configs) f.put(file, "previous " + file);
+  f.put(model + "/notes", "unrelated");
+  f.put(weights, "corrupt");
+  const args = approval(f.run, /model/i);
+  stopped(f.run("setup"), /approval/i);
+  assert.equal(f.actions(), "");
+  stopped(f.run("setup", args, { LOSE_FINAL_VOICE: "1" }), /af_heart/);
+  assert.ok(fs.existsSync(f.file("lost-voice")));
+  assert.equal(f.read(weights), "corrupt");
+  for (const file of configs) assert.equal(f.read(file), "previous " + file);
+  assert.equal(f.read(model + "/notes"), "unrelated");
+  assert.equal(f.actions(), "download ");
+  stopped(f.run("check"), /af_heart/);
+  fs.renameSync(f.file("lost-voice"), f.file(voice));
+  succeeds(f.run("setup", approval(f.run, /model/i)), /step complete/);
+  assert.equal(f.read(weights), "restored");
+  for (const file of configs) assert.equal(f.read(file), "{}");
+  assert.equal(f.read(model + "/notes"), "unrelated");
+  succeeds(f.run("check"), /Ready/);
+  assert.equal(f.actions(), "download download ");
+});
 
 // Job: trap: DYD-2930, inferred unknown extensions still have an escaped plain rendering.
 test("upgrade Shiki distinguishes unknown extensions from damaged languages", t => {

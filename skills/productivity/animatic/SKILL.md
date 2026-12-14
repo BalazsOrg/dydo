@@ -89,7 +89,7 @@ The target run time is the user's, PR.md's for a PR, or 90 seconds when they say
 node "<skill>/scripts/animatic.mjs" build storyboard.json --target 90 <flags>
 ```
 
-`build` stops before voicing a line that would read punctuation aloud. It also stops before rendering if the plan exceeds the target by more than 10%. With a saved speaking rate it checks the estimate first and can render and voice in parallel. Without one it times the requested narration, including gaps and holds, and reuses that audio for the video. Read the `WARN` lines, cut moments or respell, and run it again.
+`build` stops before voicing a line that would read punctuation aloud. It also stops before rendering if the plan exceeds the target by more than 10%. With a speaking rate measured from generated PCM audio, it checks the estimate first and can render and voice in parallel. If the rate is missing or comes from an older estimate, it times the requested narration, including gaps and holds, and reuses that audio for the video. Read the `WARN` lines, cut moments or respell, and run it again.
 
 The build writes `animatic.mp4` (constant 30fps H.264) and `sheet.png`. It verifies the streams, frame rate, length, each moment against its PNG and the audibility of the voice. Read the timeline, `fit` lines and every `WARN` in the report.
 

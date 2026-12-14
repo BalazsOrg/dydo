@@ -352,9 +352,8 @@ async function prepareVoice() {
   try {
     const result = await prepareModel({
       root: effectiveHome(models), id: KOKORO_MODEL, files: modelFiles, voice,
-      approve: requireApproval, verify: localModel, download: root => loadModel(root, true),
+      approve: requireApproval, load: localModel, checkVoice: checkVoiceData, download: root => loadModel(root, true),
     });
-    if (result.model) checkVoiceData();
     kokoro = result.model;
     return result.step;
   } catch (error) {

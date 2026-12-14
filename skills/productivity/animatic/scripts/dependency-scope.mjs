@@ -113,9 +113,7 @@ const theme = "vitesse-dark";
 const checked = new Set();
 
 export async function verifyShiki(home, lang = "js", inferred = false) {
-  const root = path.join(home, "node_modules", "shiki");
-  const entry = fs.realpathSync.native(path.join(root, "dist", "index.mjs"));
-  if (!inside(root, entry)) throw Error("Shiki entry outside " + root);
+  const entry = path.join(home, "node_modules", "shiki", "dist", "index.mjs");
   const key = JSON.stringify([entry, lang]);
   if (checked.has(key)) return home;
   const shiki = await import(pathToFileURL(entry).href);

@@ -133,17 +133,25 @@ async function replaceModel(options, approvedGeneration) {
 }
 
 export async function prepareModel(options) {
-  const { root, id, voice, verify, approve } = options;
+  const { root, id, voice, load, checkVoice, approve } = options;
   const lock = path.join(root, ".kokoro-repair.lock");
   const destination = path.join(root, id);
-  const context = { ...options, lock, destination };
+  // A standalone voice failure must not prompt for a model download.
+  // During replacement it must still trigger rollback before the lock is released.
+  const checked = model => {
+    checkVoice();
+    return model;
+  };
+  const context = { ...options, lock, destination, verify: async dir => checked(await load(dir)) };
   if (entry(lock)) return { step: recover(context) };
+  let model;
   try {
-    return { model: await verify(root) };
+    model = await load(root);
   } catch (error) {
     const version = generation(root);
     approve("model", `Kokoro model for ${voice} unavailable: ${error.message}`,
       `Download and replace the q8 weights, tokenizer and configuration in ${destination} (about 90 MB)`, [version]);
     return { model: await replaceModel(context, version), step: "Kokoro" };
   }
+  return { model: checked(model) };
 }
