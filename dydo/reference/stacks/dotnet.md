@@ -108,8 +108,9 @@ says how an entry is written.
   SA1402 line alone, because the category lines would turn those rules off.
 - **Notes:** partial parts of one type and `file`-local types are allowed. Several parts of one
   type in one file are not enforced either way: they still hold one type. Mixing the plain and
-  verbatim spellings of one name (`A` and `@A`) is unsupported: SA1402 compares the identifier's
-  spelling, so it rejects the mix. No rule here checks that a file's name matches its type's name.
+  verbatim spellings of one name (`A` and `@A`) is unsupported. For non-file-local declarations,
+  SA1402 compares identifier spellings and rejects the mix. No rule here checks that a file's
+  name matches its type's name.
 
 ### RCS1060: declare each type in a separate file
 
