@@ -198,13 +198,19 @@ is its check (DR 074 §9).
 ### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
 
 - **Tool:** `tools/frontend-test-placement/check.mjs`.
-- **Why:** put every frontend test in the `__tests__/` directory of the concept it exercises,
-  even when it has no matching source file. Keep its filename so agents can find it by name.
-- **Turn it on:** from the dydo checkout root, run the command once per frontend source directory.
-  Replace `<frontend-source-directory>` with its path, absolute or relative to that root.
+- **Why:** the [frontend placement rule](https://linear.app/bodnar-balazs/issue/DYD-1611/frontend-tests-live-in-their-concept-folders-tests)
+  puts every test in the `__tests__/` directory of the concept it exercises, even when it has
+  no matching source file. Keep its filename so [agents can find it by name](https://linear.app/bodnar-balazs/issue/LC-1942/frontend-folder-structure-regroup-by-concept-all-the-way-down-tests).
+- **Turn it on:** choose scan roots above the concept folders. Cover every directory where any
+  runner looks for frontend tests. For example, if runners search `src/`,
+  `fixtures/` and `e2e/`, scan all three. Starting at or inside `__tests__/` hides that directory
+  from the checker.
+
+  From the dydo checkout root, run once per scan root. Replace `<scan-root>` with an absolute
+  path or a path relative to the checkout root.
 
   ```sh
-  node tools/frontend-test-placement/check.mjs "<frontend-source-directory>"
+  node tools/frontend-test-placement/check.mjs "<scan-root>"
   ```
 
 - **Notes:** the checker walks the supplied directory recursively, skipping directories named
