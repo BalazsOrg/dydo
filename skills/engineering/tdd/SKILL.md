@@ -14,6 +14,8 @@ When exploring the codebase, from the repository root read the root glossary `dy
 - A **proof test** decides whether your change works. Write as many as the work needs: they are how you see the change working. They live in your ticket's commits.
 - A **suite test** earns a lasting place. Few proof tests graduate into the suite. The rest leave before the merge, and the commit SHA your ticket records is their archive.
 
+Put every frontend test in the `__tests__/` directory of the concept it exercises, even when it has no matching source file. Keep the filename when moving a test.
+
 Tests are one rung of proof. Statics and lint own what can be said about the code's shape, driving the app owns the user's journeys, and review owns intent. A test does what those cannot.
 
 ## What earns a place
