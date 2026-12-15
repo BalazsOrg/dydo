@@ -17,4 +17,9 @@ interface DydoPlugin {
 
 declare const plugin: DydoPlugin;
 
+export declare function guardClassOrder<Context>(sortClasses: {
+  meta?: object;
+  create: (context: Context) => object;
+}): DydoRule;
+
 export default plugin;
