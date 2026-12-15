@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../api/types';
 import { ProjectPicker } from './ProjectPicker';
 
+const done = (name: string, day: number) => project(name, 'completed', 'Completed', { completedAt: `2026-09-0${String(day)}T00:00:00.000Z` });
+
 function project(name: string, type: string, statusName: string, dates: Partial<Pick<Project, 'targetDate' | 'completedAt'>> = {}): Project {
   return { id: `id-${name}`, name, url: 'u', status: { name: statusName, type }, targetDate: null, completedAt: null, canceledAt: null, ...dates };
 }
-
-const done = (name: string, day: number) => project(name, 'completed', 'Completed', { completedAt: `2026-09-0${String(day)}T00:00:00.000Z` });
 
 const projects = [
   project('Map', 'started', 'In Progress', { targetDate: '2026-10-03' }),
@@ -24,15 +24,15 @@ function renderPicker(overrides: Partial<Parameters<typeof ProjectPicker>[0]> = 
   return props;
 }
 
-const trigger = () => screen.getByRole('button', { name: /^Project / });
-const search = () => screen.getByRole('combobox', { name: 'Search Projects' });
-const optionNames = () => screen.getAllByRole('option').map((option) => option.textContent);
-const key = (name: string) => fireEvent.keyDown(search(), { key: name });
-const activeText = () => document.getElementById(search().getAttribute('aria-activedescendant') ?? '')?.textContent;
-
 function openPicker() {
   fireEvent.click(trigger());
 }
+
+const trigger = () => screen.getByRole('button', { name: /^Project / });
+const optionNames = () => screen.getAllByRole('option').map((option) => option.textContent);
+const key = (name: string) => fireEvent.keyDown(search(), { key: name });
+const activeText = () => document.getElementById(search().getAttribute('aria-activedescendant') ?? '')?.textContent;
+const search = () => screen.getByRole('combobox', { name: 'Search Projects' });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

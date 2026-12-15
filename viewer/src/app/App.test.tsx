@@ -90,8 +90,6 @@ function open(search: string) {
   return render(<App elk={new ELK()} />);
 }
 
-const projectPicker = () => screen.getByRole('button', { name: /^Project / });
-
 /** Opens the Project picker, waits until it lists `name`, and closes it again. */
 async function listed(name: string) {
   fireEvent.click(projectPicker());
@@ -104,11 +102,13 @@ function chooseProject(name: string) {
   fireEvent.click(screen.getByRole('option', { name }));
 }
 
-const card = (identifier: string) => document.querySelector(`[data-identifier="${identifier}"]`);
+const projectPicker = () => screen.getByRole('button', { name: /^Project / });
 
 async function mapShown() {
   await waitFor(() => expect(card('T-X')).not.toBeNull());
 }
+
+const card = (identifier: string) => document.querySelector(`[data-identifier="${identifier}"]`);
 
 /** Animation frames held for the test to run, so React Flow fits a map only when the test lets it. */
 let frames = new Map<number, FrameRequestCallback>();
@@ -122,16 +122,6 @@ function holdFrames() {
     return last;
   });
   vi.stubGlobal('cancelAnimationFrame', (handle: number) => frames.delete(handle));
-}
-
-/** Runs the held frames, and the frames they ask for, until none is left. */
-function runFrames() {
-  for (let round = 0; frames.size > 0; round++) {
-    if (round === 20) throw new Error('Animation frames keep asking for more frames.');
-    const due = [...frames.values()];
-    frames.clear();
-    for (const run of due) run(performance.now());
-  }
 }
 
 /** Runs held frames until React has rendered what they changed and asks for no further frame, so any fit due has landed. */
@@ -151,6 +141,16 @@ async function fitBy(operation: () => unknown) {
     runFrames();
     expect(flow.moveEnds.length).toBeGreaterThan(before);
   });
+}
+
+/** Runs the held frames, and the frames they ask for, until none is left. */
+function runFrames() {
+  for (let round = 0; frames.size > 0; round++) {
+    if (round === 20) throw new Error('Animation frames keep asking for more frames.');
+    const due = [...frames.values()];
+    frames.clear();
+    for (const run of due) run(performance.now());
+  }
 }
 
 describe('App selectors and URL state', () => {

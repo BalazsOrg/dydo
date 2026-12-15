@@ -11,14 +11,14 @@ function pending<T>() {
   const promise = new Promise<T>((done) => { resolve = done; });
   return { promise, resolve };
 }
+async function save(graph: Graph = old) { saved.resolve(json({ snapshot: { graph, fetchedAt: stamp } })); await flush(); }
+async function answer(graph: Graph = fresh) { fetched.resolve(json(graph)); await flush(); }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let saved: ReturnType<typeof pending<Response>>;
 let fetched: ReturnType<typeof pending<Response>>;
 let state: VisitState;
 let visit: ProjectVisit;
 const flush = async () => { await vi.advanceTimersByTimeAsync(0); };
-async function save(graph: Graph = old) { saved.resolve(json({ snapshot: { graph, fetchedAt: stamp } })); await flush(); }
-async function answer(graph: Graph = fresh) { fetched.resolve(json(graph)); await flush(); }
 const shown = () => valueOf(state.graph)!;
 
 beforeEach(() => {
