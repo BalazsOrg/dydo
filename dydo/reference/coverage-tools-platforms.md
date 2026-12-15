@@ -52,9 +52,15 @@ in place; release and publishing workflows are independent.
 
 .NET platform measurement is configured in `DynaDocs.Tests/coverage/dotnet-platforms.json`. Its
 `native` entries name Windows-native members by their Roslyn member name (`.ctor`, `get_Stage`,
-`RunWindowsAsync`) and pin each source's SHA-256 with line endings normalized to LF. Its
-`windows_tests` entry lists the fully qualified tests that reach those members and records why
-Windows runs only them. `dotnet_platform.py` partitions the native join by emitted-body owner and
+`RunWindowsAsync`) and pin each source's SHA-256 with line endings normalized to LF. Windows
+measures only those statechart and safe-delete members. Linux measures every other point.
+
+`windows_tests` lists the fully qualified names of the selected Windows tests and records why
+they run. Some tests reach the named native members. Others exercise Windows-specific .NET
+behavior through shared dydo code. These include the tests for paths that differ only in case
+and for overlong link targets.
+
+`dotnet_platform.py` partitions the native join by emitted-body owner and
 writes `platform_selection` beside the measured modules in `adapters/dotnet-coverage.json`. That
 receipt holds the source and selection hashes, the owner of every line, branch and callable, and
 on Windows the selected suite's pass count. A missing or drifted selection or an unsupported
