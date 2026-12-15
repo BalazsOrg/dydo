@@ -14,12 +14,12 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ## Tools
 
-### tools/frontend-test-placement/check.mjs
+### dydo-check-test-placement
 
-- **Registry:** dydo source repository only. Neither the scaffold nor `eslint-plugin-dydo` ships
-  this script.
-- **Add it:** use Node.js in a dydo checkout that contains the script. It needs no package install
-  or ESLint configuration.
+- **Registry:** planned as a standalone Node.js command in the `eslint-plugin-dydo` npm package.
+- **Add it:** once a release includes the command, install that version locally using the
+  `devDependencies` entry under [eslint-plugin-dydo](#eslint-plugin-dydo). The command runs
+  independently of ESLint configuration.
 - **Rules:** `frontend-test-placement`.
 
 ### typescript-eslint
@@ -197,7 +197,7 @@ is its check (DR 074 §9).
 
 ### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
 
-- **Tool:** `tools/frontend-test-placement/check.mjs`.
+- **Tool:** `dydo-check-test-placement`.
 - **Why:** the [frontend placement rule](https://linear.app/bodnar-balazs/issue/DYD-1611/frontend-tests-live-in-their-concept-folders-tests)
   puts every test in the `__tests__/` directory of the concept it exercises, even when it has
   no matching source file. Keep its filename so [agents can find it by name](https://linear.app/bodnar-balazs/issue/LC-1942/frontend-folder-structure-regroup-by-concept-all-the-way-down-tests).
@@ -206,17 +206,26 @@ is its check (DR 074 §9).
   `fixtures/` and `e2e/`, scan all three. Starting at or inside `__tests__/` hides that directory
   from the checker.
 
-  From the dydo checkout root, run once per scan root. Replace `<scan-root>` with an absolute
-  path or a path relative to the checkout root.
+  After installing a release that provides the command, run it once per scan root from a
+  `package.json` script so the local command is on `PATH`. Replace `<scan-root>` with an absolute
+  path or a path relative to the package directory.
+
+  ```sh
+  dydo-check-test-placement "<scan-root>"
+  ```
+
+  In a dydo source checkout, run once per scan root from the repository root. Relative paths
+  start there.
 
   ```sh
   node tools/frontend-test-placement/check.mjs "<scan-root>"
   ```
 
-- **Notes:** the checker walks the supplied directory recursively, skipping directories named
-  exactly `__tests__` and ignoring symlink entries. It reports every regular file it encounters
-  with `.test.` or `.spec.` in its name. It exits 1 for misplaced files and 0 silently on a clean
-  scan. In review, check which concept owns each test and look for tests with other filenames.
+- **Notes:** the checker walks each root recursively, including files the test runners miss.
+  It skips directories named exactly `__tests__` and ignores symlink entries.
+  It reports every regular file it encounters with `.test.` or `.spec.` in its name. It exits 1
+  for misplaced files and 0 silently on a clean scan. In review, check which concept owns each
+  test and look for tests with other filenames.
 
 ## Related
 
