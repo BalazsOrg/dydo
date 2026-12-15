@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { createPlugin } from '../plugin.mjs';
 import stepdown from '../rules/stepdown.mjs';
 
-const require = createRequire(import.meta.url);
+const require = createRequire(
+  new URL('../../../DynaDocs.Tests/coverage/package.json', import.meta.url),
+);
 const { Linter } = require('eslint');
 const parser = require('@typescript-eslint/parser');
 const linter = new Linter();

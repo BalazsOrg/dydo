@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import guardClassOrder from '../rules/class-member-order.mjs';
 
-const require = createRequire(import.meta.url);
+const require = createRequire(
+  new URL('../../../DynaDocs.Tests/coverage/package.json', import.meta.url),
+);
 const { Linter } = require('eslint');
 const parser = require('@typescript-eslint/parser');
 const { default: perfectionist } = await import(pathToFileURL(require.resolve('eslint-plugin-perfectionist')));
