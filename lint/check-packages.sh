@@ -16,7 +16,7 @@ entries() {
       ;;
     *.tgz)
       listing="$(tar -tzf "$1")" || fail "$1 is not a readable gzip tarball"
-      sort <<<"$listing"
+      grep -v -x -E 'package/rules/[^/]+\.mjs' <<<"$listing" | sort || fail "$1 lacks required plugin files"
       ;;
   esac
 }
@@ -53,14 +53,14 @@ check_tool() {
 }
 
 check_plugin() {
-  local actual base
-  actual="$(entries "$1")" || exit 1
-  for base in LICENSE README.md index.d.mts index.mjs package.json plugin.mjs; do
-    grep -q -x "package/$base" <<<"$actual" || fail "$1 lacks $base"
-  done
-  if grep -v -x -E 'package/(LICENSE|README\.md|index\.d\.mts|index\.mjs|package\.json|plugin\.mjs|rules/[^/]+\.mjs)' <<<"$actual"; then
-    fail "$1 carries files outside the plugin"
-  fi
+  expect_entries "$1" "package/LICENSE
+package/README.md
+package/bin/dydo-check-structure.mjs
+package/bin/dydo-check-test-placement.mjs
+package/index.d.mts
+package/index.mjs
+package/package.json
+package/plugin.mjs"
 }
 
 [ "$#" -gt 0 ] || fail "usage: check-packages.sh <package file>..."
