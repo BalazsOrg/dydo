@@ -12,10 +12,14 @@ An old timetable might help a rider plan a transfer or make them miss it.
 
 1. **Axioms** are assumptions you take as given. Change one only when the world
    it describes changes. The Rail team assumes riders lose signal in tunnels.
-2. **Principles** say what you value and when another value can outweigh it.
+2. **Principles** follow from your axioms and tell you which values to weigh.
    Rail values both offline access and up-to-date information.
-3. **Case law** shows how you made similar choices. Look for decision records
-   and case studies that weighed the same values. Does the reason still hold?
+3. **Case law** shows why one value won in earlier circumstances. Look for
+   decision records and case studies that weighed the same values.
+
+Check whether the facts that tipped the earlier decision still hold. Your
+current axioms and principles take priority over past decisions. If they lead
+you to a different choice, explain why.
 
 To decide whether to write a principle, ask whether someone could reasonably
 choose differently and still be right. If so, name what could outweigh it.
@@ -39,9 +43,11 @@ weighed:
 
 ## Keep your principles current
 
-The dydo skills archive includes general technical principles in
-`tech-principles`. Your own product choices shape `<product>-principles`.
-dydo's product principles are read-only reference material for your project.
+Use your project's `tech-principles` for engineering choices. The dydo skills
+archive supplies the starting set. Use your own `<product>-principles` to
+decide what to build and how it should work for users. When technical and
+product values conflict, the project owner decides which takes priority.
+dydo's own product principles are a read-only reference for how agents work.
 
 Keep axioms in your docs. Under each axiom, list the principles that apply to
 it. A principle can cite broader principles in `cites:` but never names an
