@@ -20,7 +20,20 @@ says how an entry is written.
   <PackageReference Include="StyleCop.Analyzers" Version="<version>" PrivateAssets="all" />
   ```
 
-- **Rules:** SA1402.
+- **Rules:** SA1201, SA1202, SA1203, SA1204, SA1402.
+
+The project chooses the StyleCop version and ordering settings. SA1201 through SA1204 check
+member declarations within the groups those settings define. Add the severity line for each
+check you adopt. An explicit rule ID takes precedence
+over `dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none`.
+If StyleCop is new to the project, the `none` lines in the SA1402 example let you start with
+only the rules you select. If the project already uses StyleCop, keep its category settings.
+
+Before moving members, review field and auto-property initializers in two sequences, static
+and instance. Preserve the relative order within each sequence. For example, a public static
+field moved ahead of a private field it reads can capture the private field's default value.
+If the required order conflicts with a dependency, resolve it first. Make the build pass in
+the same change that enables the check.
 
 ### Roslynator.Analyzers
 
@@ -75,6 +88,50 @@ says how an entry is written.
 
 ## Rules
 
+### SA1201: order members by kind
+
+- **Tool** StyleCop.Analyzers
+- **Why** Grouping members by kind keeps fields together so readers can find the state a type
+  stores without searching through its methods.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1201.severity = error
+  ```
+
+### SA1202: order members by accessibility
+
+- **Tool** StyleCop.Analyzers
+- **Why** Putting public methods before private methods lets readers see the public API before
+  its implementation details.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1202.severity = error
+  ```
+
+### SA1203: place constants before fields
+
+- **Tool** StyleCop.Analyzers
+- **Why** Keeping constants ahead of other fields makes compile-time values easy to distinguish
+  from values initialized at runtime.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1203.severity = error
+  ```
+
+### SA1204: place static members before instance members
+
+- **Tool** StyleCop.Analyzers
+- **Why** Grouping static methods before instance methods makes it clear which operations
+  callers can use without an instance.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1204.severity = error
+  ```
+
 ### SA1402: one top-level type per file
 
 - **Tool:** StyleCop.Analyzers.
@@ -123,8 +180,9 @@ says how an entry is written.
   SA1402 line alone, because the category lines would turn those rules off.
 - **Notes:** partial parts of one type and `file`-local types are allowed. Several parts of one
   type in one file are not enforced either way: they still hold one type. Mixing the plain and
-  verbatim spellings of one name (`A` and `@A`) is unsupported: SA1402 compares the identifier's
-  spelling, so it rejects the mix. No rule here checks that a file's name matches its type's name.
+  verbatim spellings of one name (`A` and `@A`) is unsupported. For non-file-local declarations,
+  SA1402 compares identifier spellings and rejects the mix. No rule here checks that a file's
+  name matches its type's name.
 
 ### RCS1060: declare each type in a separate file
 

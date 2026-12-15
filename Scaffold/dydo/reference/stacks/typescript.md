@@ -117,8 +117,15 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
   and `dydo.configs.recommended` in the exported config array.
-- **Rules:** none yet. dydo writes a rule only for a gap no maintained rule fills, and each is on at
-  error in `dydo.configs.recommended`.
+- **Rules:** `dydo/stepdown` at error in releases that include it.
+
+### eslint-plugin-perfectionist
+
+- **Registry** npm.
+- **Add it** as `"eslint-plugin-perfectionist": "<version>"` in `devDependencies`. The project
+  chooses compatible versions of ESLint, TypeScript, `@typescript-eslint/parser` and
+  Perfectionist, and supplies the class order below.
+- **Rules** `perfectionist/sort-classes`.
 
 ## Rules
 
@@ -351,6 +358,64 @@ is its check (DR 074 §9).
   It reports every regular file it encounters with `.test.` or `.spec.` in its name. It exits 1
   for misplaced files and 0 silently on a clean scan. In review, check which concept owns each
   test and look for tests with other filenames.
+
+### dydo/stepdown: put callers before helpers
+
+- **Tool** eslint-plugin-dydo.
+- **Why** Modules read top down, with callers above shared helpers and recursive groups together.
+- **Turn it on** with `dydo.configs.recommended`. Stepdown works without Perfectionist.
+- **Notes** If moving a binding risks an early read, ESLint reports the risk without a fix.
+
+### perfectionist/sort-classes: group class members
+
+- **Tool** eslint-plugin-perfectionist with dydo's guard.
+- **Why** Members are easy to find by group without sorting by name.
+- **Turn it on** once eslint-plugin-dydo includes stepdown and exports `guardClassOrder`.
+  In `eslint.config.mjs`, use the dydo import and recommended config once. Replace any
+  Perfectionist registration for these files (even from a preset) with the guarded one.
+
+```js
+import dydo, { guardClassOrder } from "eslint-plugin-dydo";
+import perfectionist from "eslint-plugin-perfectionist";
+import parser from "@typescript-eslint/parser";
+
+const guarded = {
+  ...perfectionist,
+  rules: {
+    ...perfectionist.rules,
+    "sort-classes": guardClassOrder(perfectionist.rules["sort-classes"]),
+  },
+};
+
+export default [
+  dydo.configs.recommended,
+  {
+    files: ["**/*.{ts,tsx}"],
+    languageOptions: { parser },
+    plugins: { perfectionist: guarded },
+    rules: {
+      "perfectionist/sort-classes": ["error", {
+        type: "unsorted",
+        useExperimentalDependencyDetection: true,
+        newlinesBetweenOverloadSignatures: "ignore",
+        groups: [
+          "index-signature",
+          ["static-property", "static-accessor-property", "static-block"],
+          ["property", "accessor-property"],
+          "constructor", "static-method", ["get-method", "set-method"],
+          "public-method", "protected-method", "private-method",
+        ],
+      }],
+    },
+  },
+];
+```
+
+The guard withholds the whole class fix if it cannot preserve the order of static initializers,
+instance initializers, constructor keys and prototype keys. Errors remain.
+
+Check with `npx eslint .` and apply fixes with `npx eslint . --fix`. Resolve remaining errors
+in the same change.
 
 ## Related
 
