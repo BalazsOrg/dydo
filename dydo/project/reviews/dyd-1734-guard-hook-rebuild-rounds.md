@@ -110,7 +110,7 @@ wrong for the first two. The walk-up for `dydo.json` has no ceiling, but it stop
 file, so allocating every fixture where no `dydo.json` sits above it closes the gap from the test
 side (method step 12). The PR-ready check's git call strips `GIT_*`, so `GIT_CEILING_DIRECTORIES`
 cannot bound it, but a checkout inside the project can, since git finds it first. The r4 fix does
-both. The third, `SHELL`, is in the checklist below.
+both. The third, `SHELL`, is in the hermeticity checklist.
 
 P106-P109 are the r4 fix's plants, for DYD-1775 to DYD-1777, the Bugs and should DYD-1774 filed.
 Each ran against the whole area under the hostile environment that exposes its bug, through the
@@ -191,7 +191,7 @@ The sweep covered each of r5's three problems everywhere else in the area:
 
 P117-P120 and P114r-P116r are the r6 fix's plants, for Bug DYD-1783 and r6's shoulds 1 and 3. A
 sixth driver ran each one against the whole area of 206 rows, on the fix's working tree over
-`cbca18765`, in one capped, gate-locked run. A plant marked `b` ran under H4, below; the others ran
+`cbca18765`, in one capped, gate-locked run. A plant marked `b` ran under H4 in the checklist. The others ran
 under a clean `TMPDIR`. Each run ended on failed tests, and none failed to build. Every plant was
 restored by its bytes, and `git status` afterwards showed only the owned paths. `r` marks an r5
 plant rerun on a row whose layout or setup r6 changed.

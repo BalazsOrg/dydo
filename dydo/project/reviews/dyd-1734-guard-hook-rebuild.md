@@ -8,7 +8,7 @@ type: reference
 [DYD-1734](https://linear.app/bodnar-balazs/issue/DYD-1734) on base
 `b8b423ae7b705f51701cee6de28be53fced6bd71`. This record is the author's; it claims no
 independent review. The worked example for rebuilding a test area under the DYD-1722 rulings. Copy the method for the
-next guard areas; the counts and times are at the end.
+next guard areas. See "Counts and times" in the method continuation.
 
 ## The rule it applies
 

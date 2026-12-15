@@ -43,7 +43,7 @@ The [guard-hook review](./dyd-1734-guard-hook-rebuild.md) includes the
    the facade under the memory cap, records the output, and restores the bytes. Traps plant the
    original bug where it is known (the DYD-881 line reverted, the DYD-503 marker without the
    command, warns before hard blocks for DYD-386). 46 plants, every one red for the reason its
-   tag names; record below. Two lessons: `TreatWarningsAsErrors` with IDE0051/IDE0060 turns a
+   tag names. See the red-check record. Two lessons: `TreatWarningsAsErrors` with IDE0051/IDE0060 turns a
    plant that orphans a member into a build error, so keep the member referenced
    (`x.Length < 0 && Member(x)`); and check each red log for a test failure, not a compile error.
 7. **Delete.** Whole files, since every case in them was on the audit list; the build's
@@ -138,7 +138,7 @@ The [guard-hook review](./dyd-1734-guard-hook-rebuild.md) includes the
     - **Serialize every fixture file.** A settings file is built with `JsonObject`, never by
       interpolating a path into JSON text.
     - **Prove it with a hostile-environment driver.** It runs the area under each hostile
-      environment and diffs a listing of the hostile folders; see the checklist below.
+      environment and diffs a listing of the hostile folders. See the hermeticity checklist.
 
 [Continue with steps 13 and 14](./dyd-1734-guard-hook-rebuild.md#steps-13-and-14) · [Hermeticity checklist](./dyd-1734-guard-hook-rebuild.md#the-hermeticity-checklist)
 
@@ -215,6 +215,6 @@ this record. It changed no guard row. `GuardHookFixtureTests` keeps 5 methods an
 - the two setup rows became one decoy row.
 
 The area is 55 methods and 206 rows. The base-class overload sits under every Integration test,
-so the full suite ran too; its result is below the r6 plants.
+so the full suite ran too. See the r6 gates in "Red checks by round" for the result.
 
 [Red-check record](./dyd-1734-guard-hook-rebuild.md#red-check-record) · [Round results](./dyd-1734-guard-hook-rebuild-rounds.md)
