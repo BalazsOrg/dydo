@@ -33,6 +33,21 @@ says how an entry is written.
 
 - **Rules:** RCS1060.
 
+### dydo-check-structure
+
+- **Registry.** npm, `eslint-plugin-dydo`. The package requires Node.js 18.18.0 or later
+  and declares ESLint 9 or later as a peer. The command runs independently of ESLint.
+  Directory scans also need Git on `PATH`.
+- **Add it.** Use a local installation of the package that includes the command. If the
+  project already has that version, reuse it. Otherwise add this line to `devDependencies`
+  in `package.json`, substitute your project's dydo version and install locally.
+
+  ```json
+  "eslint-plugin-dydo": "<dydo version>"
+  ```
+
+- **Rules.** `folder-size` and `catch-all` in `backend` mode.
+
 ### .NET SDK code-style analyzers
 
 - **Registry:** the .NET SDK; there is no package to add.
@@ -129,6 +144,32 @@ says how an entry is written.
 - **Notes:** partial parts and `file`-local types are allowed. It rejects several parts of one type
   in one file only in some layouts, beside an extra `file` type or in separate namespace blocks,
   for example, so that case is not enforced either way.
+
+### dydo-check-structure: C# folder size and catch-all names
+
+- **Tool.** `dydo-check-structure backend` from the locally installed `eslint-plugin-dydo`.
+- **Why.** A folder with more than 15 direct source files or a catch-all name makes it hard
+  to find the code for one concept. Split it by concept. Subfolders have their own counts.
+
+  The cap counts direct `.cs` files. The checker skips `bin/`, `obj/` and `Migrations/`
+  at any depth. It flags `Services`, `Helpers`, `Utils`, `Common`, `Misc`, `Interfaces`,
+  `Utilities`, `Extensions`, `Exceptions` and `Shared`.
+  The checker matches whole folder names case-insensitively, including ancestor names.
+
+- **Turn it on.** Choose each source root and check its full Git inventory, including
+  unchanged files. For a root at `src/backend/`, add this line to `scripts` in the project's
+  `package.json` and run `npm run check:structure:backend`. Fix all findings in the same change.
+
+  ```json
+  "check:structure:backend": "dydo-check-structure backend src/backend --source-root src/backend"
+  ```
+
+- **Notes.** The directory selects Git-tracked paths. Untracked files do not count. The source
+  root defaults to the Git worktree root. Keep `--source-root` fixed when selecting a subtree
+  so the checker still sees the selected folder and its ancestors below that root.
+  For standard input, use `dydo-check-structure backend -` with a complete, nonempty
+  `git ls-files -z` inventory relative to the source root. Exit 0 means no findings, 1 reports
+  offending paths, and 2 signals a usage or input error, including an empty inventory.
 
 ### IDE0211: no top-level statements
 
