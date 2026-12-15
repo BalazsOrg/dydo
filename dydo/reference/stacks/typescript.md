@@ -14,6 +14,14 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ## Tools
 
+### tools/frontend-test-placement/check.mjs
+
+- **Registry:** dydo source repository only. Neither the scaffold nor `eslint-plugin-dydo` ships
+  this script.
+- **Add it:** use Node.js in a dydo checkout that contains the script. It needs no package install
+  or ESLint configuration.
+- **Rules:** `frontend-test-placement`.
+
 ### typescript-eslint
 
 - **Registry:** npm, `typescript-eslint`.
@@ -186,6 +194,23 @@ is its check (DR 074 §9).
   `/* stylelint-disable-next-line color-named -- the brand colour is named */`. It may run over
   several lines. `/* stylelint-disable-next-line color-named --- */` passes, and so does
   `/* stylelint-enable */` with no reason: both are missed violations, tracked in DYD-2305.
+
+### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
+
+- **Tool:** `tools/frontend-test-placement/check.mjs`.
+- **Why:** put every frontend test in the `__tests__/` directory of the concept it exercises,
+  even when it has no matching source file. Keep its filename so agents can find it by name.
+- **Turn it on:** from the dydo checkout root, run the command once per frontend source directory.
+  Replace `<frontend-source-directory>` with its path, absolute or relative to that root.
+
+  ```sh
+  node tools/frontend-test-placement/check.mjs "<frontend-source-directory>"
+  ```
+
+- **Notes:** the checker walks the supplied directory recursively, skipping directories named
+  exactly `__tests__` and ignoring symlink entries. It reports every regular file it encounters
+  with `.test.` or `.spec.` in its name. It exits 1 for misplaced files and 0 silently on a clean
+  scan. In review, check which concept owns each test and look for tests with other filenames.
 
 ## Related
 
