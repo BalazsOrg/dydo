@@ -26,7 +26,7 @@ type: reference
 - `Merge` and `Inquisition` are no longer Types, and go on no new ticket.
 - Every Review carries exactly one Scope label, set by whoever opens it: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition. An inquisition is a Review at Inquisition scope, and its sub-tickets are Reviews. A lens is what a scope switches on, and gets no label.
 - The Mode label, AFK or HITL, says who the work waits on.
-- Severity is `blocker`, `should` or `nit`: blocker, the intended case is wrong; should, a real bug callers will hit inside the intent; nit, everything else. A case no real user would hit, and that would do little harm if one did, is a nit; a hostile user is a real user. FAIL means at least one blocker.
+- Severity is `blocker`, `should` or `nit`. A blocker is a problem so bad that it needs fixing now. A should is a problem that needs a fix, but the fix can wait. A nit is an observation the reviewer rules on. It may need no fix at all. For example, the reviewer may rule that a case needs no fix if no real user would hit it and it would do little harm even if one did. A hostile user is a real user. FAIL means at least one blocker.
 - A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: it is fixed as the code evolves, or batched with other shoulds where a refactor naturally picks them up, never jumped on at once.
 
 ## Tickets
