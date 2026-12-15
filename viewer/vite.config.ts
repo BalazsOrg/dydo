@@ -12,7 +12,14 @@ export default defineConfig({
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/testSetup.ts', 'src/api/types.ts'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/testSetup.ts',
+        'src/api/types.ts',
+        'src/app/__tests__/appFixtures.tsx',
+        'src/app/__tests__/appMapCases.ts',
+        'src/app/__tests__/appVisitCases.tsx',
+      ],
       reporter: ['text', 'lcov'],
       reportsDirectory: 'coverage',
     },
