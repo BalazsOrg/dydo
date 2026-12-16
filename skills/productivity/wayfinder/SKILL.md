@@ -57,7 +57,7 @@ Send only missing updates to verified recipients.
 As coordinator, on every wake and before handover check the governing ticket for map completion
 comments. Skip recorded handovers. For an outstanding comment, in one Project edit update
 **Map holder** and permanently link the comment to that outcome in Resolutions so far.
-Record the authorised key and verified thread together or keep the key with **vacant**.
+On every handover, record the authorised key with the verified thread or **vacant**.
 Preserve separate assignments. Holds preserve ownership. Transfer ends prior authority.
 Before each Project map decision, edit or delivery to the holder, match key and thread against
 Project, ticket and dispatch. Only that captain governs. On vacancy or doubt keep affected work pending.
