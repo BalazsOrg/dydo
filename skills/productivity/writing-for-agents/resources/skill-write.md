@@ -14,7 +14,7 @@ Your brief names the sources and gives you one sentence saying who reads the fil
    - The linking skill does not already say it.
    - It holds in a project other than the one it was written in.
    - A source says it, and no source higher in [The truth](skill-process.md#the-truth) says otherwise. A rule in the old file is not a source.
-   - If the project has a statechart, the chart gives this text to the file's reader. Otherwise, the reader needs this text to do the job in the situation the file's sentence describes.
+   - If a statechart covers the skill's process, that chart gives this text to the file's reader. Otherwise, the reader needs this text to do the job in the situation the file's sentence describes.
 3. Rewrite each line that stays as an action the reader can take.
 4. Read the result as the reader. For each line ask "what exactly do I do now?" If you have to guess, rewrite the line or delete it.
 5. When you find one fault, look for the same fault in every other line.

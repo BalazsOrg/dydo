@@ -9,7 +9,7 @@ Your brief names the files and sources. One sentence per file says who reads it,
 A line holds only when every answer is yes.
 
 1. **True.** Does a source say it, with no source higher in [The truth](skill-process.md#the-truth) saying otherwise? Name the place, such as a heading, an arrow, a row or a comment. For a line that names a command, a tool, a file or a heading, open it, or run its help or a dry run: that is its source. Never run a command that writes, sends or merges. A line whose source you cannot name fails.
-2. **Placed.** If the project has a statechart, does it give this text to the file's reader? A line that tells the reader an arrow they cannot take fails. Without a statechart, does the reader need the line to do the job in the situation the file's sentence describes?
+2. **Placed.** If a statechart covers the skill's process, does that chart give this text to the file's reader? A line fails if it tells the reader about an arrow they cannot take on that chart. If no chart covers that process, does the reader need the line to do the job in the situation the file's sentence describes?
 3. **Clear.** Read as the reader, with only this file, the skill that links to it and a brief. Do you know exactly what to do? If you must guess, the line fails.
 4. **General.** Does it hold in a project other than this one?
 5. **Needed.** Would a competent agent get this wrong without the line, and is the linking skill silent on it?
@@ -25,8 +25,8 @@ Frontmatter, and a comment that the ticket's contract asks for, hold when they a
 
 ## Check the skill
 
-- With a statechart, follow the links from `SKILL.md` as each position. Check that it reaches instructions for every arrow it can take and no others. Report and quote any arrow nobody is told about.
-- Without a statechart, start at `SKILL.md` for each file in the brief. Follow the links for the reader, situation and job in that file's sentence. Report each file the reader cannot reach that way.
+- If a statechart covers the skill's process, follow the links from `SKILL.md` as each position on that chart. Check that it reaches instructions for every arrow it can take and no others. Report and quote any arrow nobody is told about.
+- If no statechart covers the skill's process, start at `SKILL.md` for each file in the brief. Follow the links for the reader, situation and job in that file's sentence. Report each file the reader cannot reach that way.
 - Every skill that the text has its reader give to another agent is named with a slash.
 
 ## Record
