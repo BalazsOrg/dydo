@@ -3,7 +3,8 @@ import type { ELK as ElkApi } from 'elkjs/lib/elk-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeGraph, makeIssue } from '../graph/testIssues';
 import { App } from './App';
-import { card, chooseProject, fitBy, graphOne, holdFrames, json, listed, mapShown, open, restoreAppApi, runFrames, served, stubAppApi } from './appTestKit';
+import { card, chooseProject, fitBy, graphOne, graphTwoNested, holdFrames, json, listed, mapShown, open, restoreAppApi, runFrames, served, stubAppApi } from './appTestKit';
+import { flow } from './recordingFlow';
 
 vi.mock('@xyflow/react', async (original) => (await import('./recordingFlow')).recordingReactFlow(original));
 
@@ -299,6 +300,23 @@ describe('App navigation and fitting', () => {
       expect(plate.x).toBeCloseTo(centre.x);
       expect(plate.y).toBeCloseTo(centre.y);
     });
+  });
+
+  it('expands the plates above the hidden card an external jump lands on, in the URL too, and centres the card', async () => {
+    served.graphTwo = () => json(graphTwoNested);
+    open('?team=team-1&project=project-1');
+    await mapShown();
+    fireEvent.click(card('T-E')!);
+    await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
+    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
+    await waitFor(() => {
+      runFrames();
+      const { width, height } = flow.store!.getState();      expect(onScreen('T-E').x).toBeCloseTo(width / 2);
+      expect(onScreen('T-E').y).toBeCloseTo(height / 2);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse T-Q' }));
+    await waitFor(() => expect(card('T-E')).toBeNull());
+    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=Q');
   });
 
   it('fits the map again after Collapse all', async () => {

@@ -31,13 +31,19 @@ export const graphOne: Graph = makeGraph(
   ],
 );
 export const graphTwo: Graph = { ...makeGraph([makeIssue('E', { team: { id: 'team-2', key: 'U' }, project: otherProject })]), project: { ...otherProject, url: 'u' } };
+/** Project Two with E under the plate Q, so a jump to E lands on a card its collapsed plate hides. */
+export const graphTwoNested: Graph = {
+  ...graphTwo,
+  issues: [makeIssue('Q', { team: { id: 'team-2', key: 'U' }, project: otherProject }), makeIssue('E', { parentId: 'Q', team: { id: 'team-2', key: 'U' }, project: otherProject })],
+};
 
-/** The answer the fake API gives for Project One's graph; a test replaces it before the request. */
-export const served = { graph: () => json(graphOne) };
+/** The answers the fake API gives for Project One's and Project Two's graphs; a test replaces one before the request. */
+export const served = { graph: () => json(graphOne), graphTwo: () => json(graphTwo) };
 
 /** Serves the fixtures as the `dydo map` API; run before each App test. */
 export function stubAppApi() {
   served.graph = () => json(graphOne);
+  served.graphTwo = () => json(graphTwo);
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string) => {
@@ -45,7 +51,7 @@ export function stubAppApi() {
       if (url.pathname === '/api/saved') return Promise.resolve(json({ snapshot: null }));
       if (url.pathname === '/api/teams') return Promise.resolve(json({ teams }));
       if (url.pathname === '/api/projects') return Promise.resolve(json({ projects: url.searchParams.get('team') === 'team-1' ? projects : [] }));
-      return Promise.resolve(url.searchParams.get('project') === 'project-2' ? json(graphTwo) : served.graph());
+      return Promise.resolve(url.searchParams.get('project') === 'project-2' ? served.graphTwo() : served.graph());
     }),
   );
 }

@@ -76,6 +76,11 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   return { nodes, edges, elk: elkGraph(nodes, edges, tree) };
 }
 
+/** The plates an issue sits in, innermost first: each one collapsed hides it. */
+export function platesAbove(graph: Graph, id: string): string[] {
+  return new IssueTree(graph.issues).ancestors(id);
+}
+
 function visibleEdges(graph: Graph, view: ViewOptions, tree: IssueTree): MapEdge[] {
   const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
   const edges = new Map<string, MapEdge>();
@@ -224,9 +229,12 @@ class IssueTree {
   }
 
   isAncestor(ancestor: string, id: string): boolean {
-    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) {
-      if (up === ancestor) return true;
-    }
-    return false;
+    return this.ancestors(id).includes(ancestor);
+  }
+
+  ancestors(id: string): string[] {
+    const above: string[] = [];
+    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) above.push(up);
+    return above;
   }
 }

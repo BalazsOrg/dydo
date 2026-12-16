@@ -65,7 +65,8 @@ visit and on every switch of Project or team. The URL holds the view: besides `t
 and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or
 collapsing a card, or pressing Expand all or Collapse all, rewrites the URL in place, so a reload
 or a shared link opens the same cards expanded. An id in the URL that is not a card with children
-on the map is ignored.
+on the map is ignored. When the `focus` of a visit, such as an external blocker's jump, sits inside
+collapsed cards, its map opens those cards once, adds them to the URL and centres the focused card.
 
 The server stores only the latest successful map for each opened Project under the OS user's local
 application data `dydo/map` directory, outside repositories. Opaque endpoint/key partitions isolate
