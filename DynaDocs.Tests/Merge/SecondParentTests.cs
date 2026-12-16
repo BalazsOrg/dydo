@@ -15,10 +15,11 @@ public sealed class SecondParentTests
         var (exit, stdout, stderr) = LandOnce(otherHead);
 
         Assert.Equal(ExitCodes.ToolError, exit);
-        Assert.Contains("merge landed", stderr);
-        Assert.Contains(MergeSha[..12], stderr);
-        Assert.Contains("parent", stderr);
-        Assert.DoesNotContain("nothing merged", stderr);
+        Assert.Equal(
+            $"error: PR #{Number} merged into {Target} as {MergeSha[..12]}, but its "
+            + $"second parent is {otherHead}, not the reviewed head {Sha}; "
+            + "the merge landed and its actual parents need merge review" + Environment.NewLine,
+            stderr);
         Assert.DoesNotContain($"merged PR #{Number}", stdout);
     }
 
