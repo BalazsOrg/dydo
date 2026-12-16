@@ -30,8 +30,8 @@ The following expectations need live evidence on the candidate.
 - **Missing input.** An absent model file should give exit 2 and identify the missing path.
 - **Interrupt.** For a foreground interrupt during a check, record the raw exit and any diagnostic.
   Confirm that any pending request survives. On POSIX, expect exit 130 for a handled SIGINT
-  after confirmed drain, even if silent. If drain confirmation fails, the outer error handler
-  may return exit 2.
+  once both drain and cleanup are confirmed, even if silent. Exit 2 is possible if drain
+  confirmation fails or if cleanup confirmation fails after a confirmed drain.
 - **Cleanup.** Confirm that cleanup removes owned scratch only after all owned processes exit.
   If exit is uncertain, expect retained scratch and a recorded reason. A symlink in the stage
   pointing outside it must leave the target sentinel untouched. Confirm that `RUN/evidence`
