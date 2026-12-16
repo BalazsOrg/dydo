@@ -1,6 +1,6 @@
 interface DydoRule {
   meta?: object;
-  create: (context: unknown) => Record<string, ((...nodes: never[]) => unknown) | undefined>;
+  create: (context: unknown) => Record<string, ((...nodes: unknown[]) => void) | undefined>;
 }
 
 interface DydoPlugin {

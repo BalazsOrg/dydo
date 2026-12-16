@@ -378,11 +378,14 @@ import dydo, { guardClassOrder } from "eslint-plugin-dydo";
 import perfectionist from "eslint-plugin-perfectionist";
 import parser from "@typescript-eslint/parser";
 
+const sortClasses = perfectionist.rules?.["sort-classes"];
+if (!sortClasses) throw new Error("Missing perfectionist/sort-classes");
+
 const guarded = {
   ...perfectionist,
   rules: {
     ...perfectionist.rules,
-    "sort-classes": guardClassOrder(perfectionist.rules["sort-classes"]),
+    "sort-classes": guardClassOrder(sortClasses),
   },
 };
 
