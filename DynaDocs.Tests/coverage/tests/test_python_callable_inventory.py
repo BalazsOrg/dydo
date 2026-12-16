@@ -1,4 +1,3 @@
-"""Deferred class annotations contribute to the coverage of their physical owner."""
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +7,10 @@ import python_runtime as runtime
 
 
 _PATH = 'library.py'
-_SOURCE = '''class Library:
+_SOURCE = '''from typing import final
+
+@final
+class Library:
     key: str = "docs"
     def authored(self):
         return self.key
@@ -44,25 +46,26 @@ class CallableInventoryTests(unittest.TestCase):
             enabled = namespace['build'](True)
             disabled = namespace['build'](False)
             self.assertEqual(disabled.__annotations__, {})
-            module_hits = witness.module_rows()[0]['body_lines']['2']
+            module_hits = witness.module_rows()[0]['body_lines']['5']
             rows = {row['id']: row for row in witness.rows()}
-            function_hits = rows['build:9:0']['body_lines']['12']
+            function_hits = rows['build:12:0']['body_lines']['15']
             self.assertEqual(library.__annotations__, {'key': str})
             self.assertEqual(enabled.__annotations__, {'key': str})
 
         module, = witness.module_rows()
         rows = witness.rows()
-        self.assertGreater(module['body_lines']['2'], module_hits)
+        self.assertGreater(module['body_lines']['3'], 0)
+        self.assertGreater(module['body_lines']['5'], module_hits)
         self.assertEqual(module['execution_count'], 1)
         self.assertCountEqual([(row['id'], row['execution_count']) for row in rows], [
-            ('Library.authored:3:4', 1),
-            ('Library.label:6:4', 1),
-            ('Library.label.<locals>.<lambda>:7:15', 1),
-            ('Library.label.<locals>.<lambda>.<locals>.<lambda>:7:23', 1),
-            ('build:9:0', 2),
+            ('Library.authored:6:4', 1),
+            ('Library.label:9:4', 1),
+            ('Library.label.<locals>.<lambda>:10:15', 1),
+            ('Library.label.<locals>.<lambda>.<locals>.<lambda>:10:23', 1),
+            ('build:12:0', 2),
         ])
-        build = next(row for row in rows if row['id'] == 'build:9:0')
-        self.assertGreater(build['body_lines']['12'], function_hits)
+        build = next(row for row in rows if row['id'] == 'build:12:0')
+        self.assertGreater(build['body_lines']['15'], function_hits)
         return module, rows
 
     def test_authored_annotate_owns_its_nested_class_helper_without_an_extra_call(self):

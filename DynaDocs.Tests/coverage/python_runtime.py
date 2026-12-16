@@ -34,7 +34,6 @@ def _body_contains(node, point):
 
 
 def _class_fields(owner):
-    """Compound statements share the class scope, nested definitions start their own."""
     pending = list(owner.body)
     while pending:
         node = pending.pop()
@@ -45,7 +44,6 @@ def _class_fields(owner):
 
 
 def _class_annotation_helper(code, points, classes):
-    """CPython 3.14 gives deferred class annotations the class's first line and the fields' spans."""
     if code.co_name != '__annotate__' or not points:
         return False
     owner = classes.get(code.co_firstlineno)
@@ -66,7 +64,6 @@ def _callable_inventory(source, path):
         if not code.co_flags & inspect.CO_NEWLOCALS or code.co_name in ('<listcomp>', '<setcomp>', '<dictcomp>', '<genexpr>'):
             continue
         points = _positions(code)
-        # A helper's spans can also fit an enclosing method named __annotate__.
         if _class_annotation_helper(code, points, classes):
             continue
         matches = [node for node in nodes if getattr(node, 'name', '<lambda>') == code.co_name
