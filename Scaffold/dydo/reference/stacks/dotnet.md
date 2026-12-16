@@ -20,7 +20,20 @@ says how an entry is written.
   <PackageReference Include="StyleCop.Analyzers" Version="<version>" PrivateAssets="all" />
   ```
 
-- **Rules:** SA1402.
+- **Rules:** SA1201, SA1202, SA1203, SA1204, SA1402.
+
+The project chooses the StyleCop version and ordering settings. SA1201 through SA1204 check
+member declarations within the groups those settings define. Add the severity line for each
+check you adopt. An explicit rule ID takes precedence
+over `dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none`.
+If StyleCop is new to the project, the `none` lines in the SA1402 example let you start with
+only the rules you select. If the project already uses StyleCop, keep its category settings.
+
+Before moving members, review field and auto-property initializers in two sequences, static
+and instance. Preserve the relative order within each sequence. For example, a public static
+field moved ahead of a private field it reads can capture the private field's default value.
+If the required order conflicts with a dependency, resolve it first. Make the build pass in
+the same change that enables the check.
 
 ### Roslynator.Analyzers
 
@@ -32,6 +45,21 @@ says how an entry is written.
   ```
 
 - **Rules:** RCS1060.
+
+### dydo-check-structure
+
+- **Registry.** npm, `eslint-plugin-dydo`. The package requires Node.js 18.18.0 or later
+  and declares ESLint 9 or later as a peer. The command runs independently of ESLint.
+  Directory scans also need Git on `PATH`.
+- **Add it.** Use a local installation of the package that includes the command. If the
+  project already has that version, reuse it. Otherwise add this line to `devDependencies`
+  in `package.json`, substitute your project's dydo version and install locally.
+
+  ```json
+  "eslint-plugin-dydo": "<dydo version>"
+  ```
+
+- **Rules.** `folder-size` and `catch-all` in `backend` mode.
 
 ### .NET SDK code-style analyzers
 
@@ -59,6 +87,50 @@ says how an entry is written.
   error once the package is added.
 
 ## Rules
+
+### SA1201: order members by kind
+
+- **Tool** StyleCop.Analyzers
+- **Why** Grouping members by kind keeps fields together so readers can find the state a type
+  stores without searching through its methods.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1201.severity = error
+  ```
+
+### SA1202: order members by accessibility
+
+- **Tool** StyleCop.Analyzers
+- **Why** Putting public methods before private methods lets readers see the public API before
+  its implementation details.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1202.severity = error
+  ```
+
+### SA1203: place constants before fields
+
+- **Tool** StyleCop.Analyzers
+- **Why** Keeping constants ahead of other fields makes compile-time values easy to distinguish
+  from values initialized at runtime.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1203.severity = error
+  ```
+
+### SA1204: place static members before instance members
+
+- **Tool** StyleCop.Analyzers
+- **Why** Grouping static methods before instance methods makes it clear which operations
+  callers can use without an instance.
+- **Turn it on** in `.editorconfig` under `[*.cs]`.
+
+  ```ini
+  dotnet_diagnostic.SA1204.severity = error
+  ```
 
 ### SA1402: one top-level type per file
 
@@ -108,8 +180,9 @@ says how an entry is written.
   SA1402 line alone, because the category lines would turn those rules off.
 - **Notes:** partial parts of one type and `file`-local types are allowed. Several parts of one
   type in one file are not enforced either way: they still hold one type. Mixing the plain and
-  verbatim spellings of one name (`A` and `@A`) is unsupported: SA1402 compares the identifier's
-  spelling, so it rejects the mix. No rule here checks that a file's name matches its type's name.
+  verbatim spellings of one name (`A` and `@A`) is unsupported. For non-file-local declarations,
+  SA1402 compares identifier spellings and rejects the mix. No rule here checks that a file's
+  name matches its type's name.
 
 ### RCS1060: declare each type in a separate file
 
@@ -129,6 +202,32 @@ says how an entry is written.
 - **Notes:** partial parts and `file`-local types are allowed. It rejects several parts of one type
   in one file only in some layouts, beside an extra `file` type or in separate namespace blocks,
   for example, so that case is not enforced either way.
+
+### dydo-check-structure: C# folder size and catch-all names
+
+- **Tool.** `dydo-check-structure backend` from the locally installed `eslint-plugin-dydo`.
+- **Why.** A folder with more than 15 direct source files or a catch-all name makes it hard
+  to find the code for one concept. Split it by concept. Subfolders have their own counts.
+
+  The cap counts direct `.cs` files. The checker skips `bin/`, `obj/` and `Migrations/`
+  at any depth. It flags `Services`, `Helpers`, `Utils`, `Common`, `Misc`, `Interfaces`,
+  `Utilities`, `Extensions`, `Exceptions` and `Shared`.
+  The checker matches whole folder names case-insensitively, including ancestor names.
+
+- **Turn it on.** Choose each source root and check its full Git inventory, including
+  unchanged files. For a root at `src/backend/`, add this line to `scripts` in the project's
+  `package.json` and run `npm run check:structure:backend`. Fix all findings in the same change.
+
+  ```json
+  "check:structure:backend": "dydo-check-structure backend src/backend --source-root src/backend"
+  ```
+
+- **Notes.** The directory selects Git-tracked paths. Untracked files do not count. The source
+  root defaults to the Git worktree root. Keep `--source-root` fixed when selecting a subtree
+  so the checker still sees the selected folder and its ancestors below that root.
+  For standard input, use `dydo-check-structure backend -` with a complete, nonempty
+  `git ls-files -z` inventory relative to the source root. Exit 0 means no findings, 1 reports
+  offending paths, and 2 signals a usage or input error, including an empty inventory.
 
 ### IDE0211: no top-level statements
 

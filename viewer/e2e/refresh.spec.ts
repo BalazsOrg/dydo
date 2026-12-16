@@ -8,12 +8,6 @@ const CHANGED = ['DYD-263', 'DYD-264', 'DYD-265', 'DYD-266', 'DYD-268'];
 const ADDED = ['DYD-290', 'DYD-291'];
 const REMOVED = ['DYD-262', 'DYD-9001'];
 
-const viewport = (page: Page) => page.locator('.react-flow__viewport').evaluate((element) => (element as HTMLElement).style.transform);
-const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh' });
-const notice = (page: Page) => page.getByRole('status');
-const blocking = (page: Page, graph: Graph, from: string, to: string) =>
-  page.locator(`.react-flow__edge[data-id="blocks:${issueId(graph, from)}->${issueId(graph, to)}"]`);
-
 /** Opens fixture A focused on DYD-269 and lets the focus settle, then serves fixture B. */
 async function openA(page: Page) {
   const served = await serveFixtures(page);
@@ -23,6 +17,12 @@ async function openA(page: Page) {
   served.graphs[SCENARIO_PROJECT] = 'graph-scenario-refreshed.json';
   return served;
 }
+
+const viewport = (page: Page) => page.locator('.react-flow__viewport').evaluate((element) => (element as HTMLElement).style.transform);
+const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh' });
+const notice = (page: Page) => page.getByRole('status');
+const blocking = (page: Page, graph: Graph, from: string, to: string) =>
+  page.locator(`.react-flow__edge[data-id="blocks:${issueId(graph, from)}->${issueId(graph, to)}"]`);
 
 test('Refresh swaps in the new graph in place and cascades what changed, then finds no changes', async ({ page }) => {
   await openA(page);

@@ -35,10 +35,6 @@ export const graphTwo: Graph = { ...makeGraph([makeIssue('E', { team: { id: 'tea
 /** The answer the fake API gives for Project One's graph; a test replaces it before the request. */
 export const served = { graph: () => json(graphOne) };
 
-export function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status });
-}
-
 /** Serves the fixtures as the `dydo map` API; run before each App test. */
 export function stubAppApi() {
   served.graph = () => json(graphOne);
@@ -54,6 +50,10 @@ export function stubAppApi() {
   );
 }
 
+export function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
 /** Undoes `stubAppApi` and returns to a bare URL; run after each App test. */
 export function restoreAppApi() {
   vi.unstubAllGlobals();
@@ -64,8 +64,6 @@ export function open(search: string) {
   window.history.replaceState(null, '', `/${search}`);
   return render(<App elk={new ELK()} />);
 }
-
-export const projectPicker = () => screen.getByRole('button', { name: /^Project / });
 
 /** Opens the Project picker, waits until it lists `name`, and closes it again. */
 export async function listed(name: string) {
@@ -79,11 +77,13 @@ export function chooseProject(name: string) {
   fireEvent.click(screen.getByRole('option', { name }));
 }
 
-export const card = (identifier: string) => document.querySelector(`[data-identifier="${identifier}"]`);
+export const projectPicker = () => screen.getByRole('button', { name: /^Project / });
 
 export async function mapShown() {
   await waitFor(() => expect(card('T-X')).not.toBeNull());
 }
+
+export const card = (identifier: string) => document.querySelector(`[data-identifier="${identifier}"]`);
 
 export function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;
@@ -109,16 +109,6 @@ export function holdFrames() {
   vi.stubGlobal('cancelAnimationFrame', (handle: number) => frames.delete(handle));
 }
 
-/** Runs the held frames, and the frames they ask for, until none is left. */
-export function runFrames() {
-  for (let round = 0; frames.size > 0; round++) {
-    if (round === 20) throw new Error('Animation frames keep asking for more frames.');
-    const due = [...frames.values()];
-    frames.clear();
-    for (const run of due) run(performance.now());
-  }
-}
-
 /** Runs held frames until React has rendered what they changed and asks for no further frame, so any fit due has landed. */
 export function framesSettled() {
   for (let round = 0; round < 20; round++) {
@@ -136,4 +126,14 @@ export async function fitBy(operation: () => unknown) {
     runFrames();
     expect(flow.moveEnds.length).toBeGreaterThan(before);
   });
+}
+
+/** Runs the held frames, and the frames they ask for, until none is left. */
+export function runFrames() {
+  for (let round = 0; frames.size > 0; round++) {
+    if (round === 20) throw new Error('Animation frames keep asking for more frames.');
+    const due = [...frames.values()];
+    frames.clear();
+    for (const run of due) run(performance.now());
+  }
 }

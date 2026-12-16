@@ -14,6 +14,14 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ## Tools
 
+### dydo-check-test-placement
+
+- **Registry:** planned as a standalone Node.js command in the `eslint-plugin-dydo` npm package.
+- **Add it:** once a release includes the command, install that version locally using the
+  `devDependencies` entry under [eslint-plugin-dydo](#eslint-plugin-dydo). The command runs
+  independently of ESLint configuration.
+- **Rules:** `frontend-test-placement`.
+
 ### typescript-eslint
 
 - **Registry:** npm, `typescript-eslint`.
@@ -51,6 +59,21 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 - **Rules:** `@eslint-community/eslint-comments/require-description`.
 
+### dydo-check-structure
+
+- **Registry.** npm, `eslint-plugin-dydo`. The package requires Node.js 18.18.0 or later
+  and declares ESLint 9 or later as a peer. The command runs independently of ESLint.
+  Directory scans also need Git on `PATH`.
+- **Add it.** Use a local installation of the package that includes the command. If the
+  project already has that version, reuse it. Otherwise add this line to `devDependencies`
+  in `package.json`, substitute your project's dydo version and install locally.
+
+  ```json
+  "eslint-plugin-dydo": "<dydo version>"
+  ```
+
+- **Rules.** `folder-size` and `catch-all` in `frontend` mode.
+
 ### stylelint
 
 - **Registry:** npm, `stylelint`.
@@ -63,6 +86,19 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
 - **Rules:** `reportDescriptionlessDisables`.
+
+### steiger
+
+- **Registry.** npm, `steiger` and `@feature-sliced/steiger-plugin`.
+- **Add it.** Choose compatible versions of the two packages for your project. Add these lines
+  to `devDependencies` in the frontend's `package.json`, replacing each `<version>` separately.
+
+  ```json
+  "steiger": "<version>",
+  "@feature-sliced/steiger-plugin": "<version>"
+  ```
+
+- **Rules.** The Feature-Sliced Design plugin provides the 18 `fsd/` rules listed below.
 
 ### eslint-plugin-dydo
 
@@ -81,8 +117,15 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
   and `dydo.configs.recommended` in the exported config array.
-- **Rules:** none yet. dydo writes a rule only for a gap no maintained rule fills, and each is on at
-  error in `dydo.configs.recommended`.
+- **Rules:** `dydo/stepdown` at error in releases that include it.
+
+### eslint-plugin-perfectionist
+
+- **Registry** npm.
+- **Add it** as `"eslint-plugin-perfectionist": "<version>"` in `devDependencies`. The project
+  chooses compatible versions of ESLint, TypeScript, `@typescript-eslint/parser` and
+  Perfectionist, and supplies the class order below.
+- **Rules** `perfectionist/sort-classes`.
 
 ## Rules
 
@@ -94,6 +137,103 @@ that a tool directive carries a reason (§3). They read no other comment, and no
 the text it counts is a reason. DR 074's comment forms are enforced by `eslint-plugin-dydo`
 (DYD-1609); CSS comment forms are tracked in DYD-2305. Until a dydo rule fails a violation, review
 is its check (DR 074 §9).
+
+### fsd/public-api and related rules: Feature-Sliced Design boundaries
+
+- **Tool.** Steiger with `@feature-sliced/steiger-plugin`.
+- **Why.** In `features/checkout/ui/`, the layer is `features`, the slice is `checkout` and
+  the segment is `ui`. A page that imports `checkout/ui/Button` directly can break when the
+  button moves. Importing through the slice's public API lets the slice change its layout
+  without breaking the page.
+
+  Choose the checks that fit your project. The names in this table share the `fsd/` prefix.
+
+  | Rules | Why choose them |
+  | --- | --- |
+  | `public-api`, `no-public-api-sidestep` | Missing entry points and imports that bypass them expose a slice's internals. |
+  | `no-layer-public-api`, `no-wildcard-exports` | A layer-wide entry point hides slice ownership. Wildcard exports can expose new names by accident. |
+  | `segments-by-purpose`, `shared-lib-grouping` | Name segments by purpose and group a growing `shared/lib/` into smaller libraries so callers can find related code. |
+  | `no-segmentless-slices`, `no-segments-on-sliced-layers` | Missing segments or segments directly under a sliced layer obscure which slice owns the code. |
+  | `insignificant-slice`, `excessive-slicing` | A slice with few consumers or a layer with too many slices can signal that one concept has split across folders. |
+  | `no-ui-in-app`, `no-processes` | An `app/ui/` segment or the obsolete `processes/` layer gives feature code a second home. |
+  | `typo-in-layer-name`, `no-reserved-folder-names` | Misspelled layers and reserved names in the wrong place make the folder hierarchy hard to interpret. |
+  | `inconsistent-naming`, `repetitive-naming`, `ambiguous-slice-names` | Inconsistent, repeated or ambiguous names make similar paths hard to tell apart. |
+  | `import-locality` | Relative paths across slices tie callers to folder depth. Use relative imports within a slice and an alias across slices or layers. |
+
+- **Turn it on.** In your frontend's `steiger.config.ts`, register the plugin and include
+  only the rule lines you choose. This example shows the full selection.
+
+  ```ts
+  import fsd from '@feature-sliced/steiger-plugin';
+  import { defineConfig, type Plugin } from 'steiger';
+
+  export default defineConfig([
+    fsd.plugin as Plugin,
+    {
+      rules: {
+        'fsd/public-api': 'error',
+        'fsd/no-public-api-sidestep': 'error',
+        'fsd/segments-by-purpose': 'error',
+        'fsd/shared-lib-grouping': 'error',
+        'fsd/insignificant-slice': 'error',
+        'fsd/no-ui-in-app': 'error',
+        'fsd/typo-in-layer-name': 'error',
+        'fsd/no-reserved-folder-names': 'error',
+        'fsd/no-segmentless-slices': 'error',
+        'fsd/no-segments-on-sliced-layers': 'error',
+        'fsd/no-layer-public-api': 'error',
+        'fsd/excessive-slicing': 'error',
+        'fsd/inconsistent-naming': 'error',
+        'fsd/repetitive-naming': 'error',
+        'fsd/ambiguous-slice-names': 'error',
+        'fsd/no-processes': 'error',
+        'fsd/no-wildcard-exports': 'error',
+        'fsd/import-locality': 'error',
+      },
+    },
+  ]);
+  ```
+
+  For a frontend with its source in `src/`, run `steiger ./src --fail-on-warnings` as a
+  package script from the frontend directory. Fix every finding and get a passing run in the
+  same change that enables the rules.
+
+- **Notes.** The plugin checks the layers it recognizes. A clean run says nothing about code
+  outside those layers. `fsd/import-locality` checks how you write an import. It does not decide which
+  slices or layers may depend on one another. The LC project uses ESLint zones and an
+  architecture checker to enforce layer direction and restrict imports between peer slices.
+  The selection above omits `fsd/forbidden-imports`, `fsd/no-cross-imports` and
+  `fsd/no-higher-level-imports`. Check separately how your project enforces those boundaries.
+
+### dydo-check-structure: frontend folder size and catch-all names
+
+- **Tool.** `dydo-check-structure frontend` from the locally installed `eslint-plugin-dydo`.
+- **Why.** A folder with more than 15 direct source files or a catch-all name makes it hard
+  to find the code for one concept. Split it by concept. Subfolders have their own counts.
+
+  The cap counts direct `.ts`, `.tsx`, `.mts`, `.mjs` and `.css` files, including `index.ts`.
+  It excludes filenames containing `.test.` or `.spec.`. The checker skips `__tests__/` and
+  `__mocks__/` at any depth and `generated/` directly under the source root.
+
+  It flags `services`, `helpers`, `utils`, `common`, `misc`, `util`, `components`, `hooks`, `types`,
+  `primitives`, `sections` and `constants`, plus `shared` below the first level. For example,
+  `shared/` at the source root passes and `features/player/shared/` fails.
+  The checker matches whole folder names case-insensitively, including ancestor names.
+
+- **Turn it on.** Choose each source root and check its full Git inventory, including
+  unchanged files. For a root at `src/frontend/`, add this line to `scripts` in the project's
+  `package.json` and run `npm run check:structure:frontend`. Fix all findings in the same change.
+
+  ```json
+  "check:structure:frontend": "dydo-check-structure frontend src/frontend --source-root src/frontend"
+  ```
+
+- **Notes.** The directory selects Git-tracked paths. Untracked files do not count. The source
+  root defaults to the Git worktree root. Keep `--source-root` fixed when selecting a subtree
+  so the checker still sees the selected folder and its ancestors below that root.
+  For standard input, use `dydo-check-structure frontend -` with a complete, nonempty
+  `git ls-files -z` inventory relative to the source root. Exit 0 means no findings, 1 reports
+  offending paths, and 2 signals a usage or input error, including an empty inventory.
 
 ### @eslint-community/eslint-comments/require-description: a reason on ESLint directives
 
@@ -186,6 +326,98 @@ is its check (DR 074 §9).
   `/* stylelint-disable-next-line color-named -- the brand colour is named */`. It may run over
   several lines. `/* stylelint-disable-next-line color-named --- */` passes, and so does
   `/* stylelint-enable */` with no reason: both are missed violations, tracked in DYD-2305.
+
+### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
+
+- **Tool:** `dydo-check-test-placement`.
+- **Why:** the [frontend placement rule](https://linear.app/bodnar-balazs/issue/DYD-1611/frontend-tests-live-in-their-concept-folders-tests)
+  puts every test in the `__tests__/` directory of the concept it exercises, even when it has
+  no matching source file. Keep its filename so [agents can find it by name](https://linear.app/bodnar-balazs/issue/LC-1942/frontend-folder-structure-regroup-by-concept-all-the-way-down-tests).
+- **Turn it on:** scan above concept folders. Cover every directory the runners search, such as
+  `src/`, `fixtures/` and `e2e/`. Starting at or inside `__tests__/` can flag correctly placed
+  tests because the checker recognises only child directories.
+
+  After installing a release that provides the command, run it once per scan root from a
+  `package.json` script so the local command is on `PATH`. Replace `<scan-root>` with an absolute
+  path or a path relative to the package directory.
+
+  ```sh
+  dydo-check-test-placement "<scan-root>"
+  ```
+
+  In a dydo source checkout, run once per scan root from the repository root. Relative paths
+  start there.
+
+  ```sh
+  node tools/frontend-test-placement/check.mjs "<scan-root>"
+  ```
+
+- **Notes:** the recursive scan includes files runners miss. It skips symlink entries and
+  directories named exactly `__tests__`. It reports regular files with `.test.` or `.spec.` in
+  their names. It exits 0 silently on a clean scan, 1 for misplaced files and 2 for the wrong
+  argument count. A missing or unreadable root can also cause exit 1 with a filesystem error.
+  Review concept ownership and look for tests with other filenames.
+
+### dydo/stepdown: put callers before helpers
+
+- **Tool** eslint-plugin-dydo.
+- **Why** Modules read top down, with callers above shared helpers and recursive groups together.
+- **Turn it on** with `dydo.configs.recommended`. Stepdown works without Perfectionist.
+- **Notes** If moving a binding risks an early read, ESLint reports the risk without a fix.
+
+### perfectionist/sort-classes: group class members
+
+- **Tool** eslint-plugin-perfectionist with dydo's guard.
+- **Why** Members are easy to find by group without sorting by name.
+- **Turn it on** once eslint-plugin-dydo includes stepdown and exports `guardClassOrder`.
+  In `eslint.config.mjs`, use the dydo import and recommended config once. Replace any
+  Perfectionist registration for these files (even from a preset) with the guarded one.
+
+```js
+import dydo, { guardClassOrder } from "eslint-plugin-dydo";
+import perfectionist from "eslint-plugin-perfectionist";
+import parser from "@typescript-eslint/parser";
+
+const sortClasses = perfectionist.rules?.["sort-classes"];
+if (!sortClasses) throw new Error("Missing perfectionist/sort-classes");
+
+const guarded = {
+  ...perfectionist,
+  rules: {
+    ...perfectionist.rules,
+    "sort-classes": guardClassOrder(sortClasses),
+  },
+};
+
+export default [
+  dydo.configs.recommended,
+  {
+    files: ["**/*.{ts,tsx}"],
+    languageOptions: { parser },
+    plugins: { perfectionist: guarded },
+    rules: {
+      "perfectionist/sort-classes": ["error", {
+        type: "unsorted",
+        useExperimentalDependencyDetection: true,
+        newlinesBetweenOverloadSignatures: "ignore",
+        groups: [
+          "index-signature",
+          ["static-property", "static-accessor-property", "static-block"],
+          ["property", "accessor-property"],
+          "constructor", "static-method", ["get-method", "set-method"],
+          "public-method", "protected-method", "private-method",
+        ],
+      }],
+    },
+  },
+];
+```
+
+The guard withholds the whole class fix if it cannot preserve the order of static initializers,
+instance initializers, constructor keys and prototype keys. Errors remain.
+
+Check with `npx eslint .` and apply fixes with `npx eslint . --fix`. Resolve remaining errors
+in the same change.
 
 ## Related
 

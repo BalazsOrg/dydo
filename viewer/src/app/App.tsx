@@ -27,47 +27,6 @@ interface Layout {
   cascade: Cascade | null;
 }
 
-/** Hands the outcome of `request` to `done` unless the returned cleanup ran first, so a view left behind ignores late answers. */
-function settle<T>(request: Promise<T>, done: (loaded: Loaded<T>) => void): () => void {
-  let live = true;
-  request.then(
-    (value) => {
-      if (live) done({ value });
-    },
-    (reason: unknown) => {
-      if (live) done({ failure: failure(reason) });
-    },
-  );
-  return () => {
-    live = false;
-  };
-}
-
-const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
-
-function moveTo(view: View, next: UrlState): View {
-  // An unchanged expanded set keeps its identity, so a focus change does not lay the map out again.
-  const url = sameIds(next.expanded, view.url.expanded) ? { ...next, expanded: view.url.expanded } : next;
-  return {
-    ...view,
-    url,
-    visit: url.project === view.url.project ? view.visit : view.visit + 1,
-    projects: url.team === view.url.team ? view.projects : null,
-    ...(url.project === view.url.project ? {} : NO_GRAPH),
-  };
-}
-
-/** The marks of the refresh a new layout lands: only its first layout, replacing the map it refreshed. */
-function landed(refresh: Refresh | null, shown: Layout | null, loaded: Layout['loaded'], reduced: boolean): Cascade | null {
-  const before = valueOf(shown?.loaded ?? null);
-  const after = valueOf(loaded);
-  if (refresh === null || shown?.graph !== refresh.from || before === null || after === null) return null;
-  return planCascade(refresh.diff, before.flow, after.flow, reduced);
-}
-
-const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
-const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
 export function App({ elk }: { elk: ELK }) {
   const [view, setView] = useState<View>(() => ({ url: readUrlState(window.location.search), projects: null, visit: 0, ...NO_GRAPH }));
   const [teams, setTeams] = useState<Loaded<Team[]> | null>(null);
@@ -237,6 +196,47 @@ export function App({ elk }: { elk: ELK }) {
       </div>
     </ThemeContext.Provider>
   );
+}
+
+function moveTo(view: View, next: UrlState): View {
+  // An unchanged expanded set keeps its identity, so a focus change does not lay the map out again.
+  const url = sameIds(next.expanded, view.url.expanded) ? { ...next, expanded: view.url.expanded } : next;
+  return {
+    ...view,
+    url,
+    visit: url.project === view.url.project ? view.visit : view.visit + 1,
+    projects: url.team === view.url.team ? view.projects : null,
+    ...(url.project === view.url.project ? {} : NO_GRAPH),
+  };
+}
+
+const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+/** Hands the outcome of `request` to `done` unless the returned cleanup ran first, so a view left behind ignores late answers. */
+function settle<T>(request: Promise<T>, done: (loaded: Loaded<T>) => void): () => void {
+  let live = true;
+  request.then(
+    (value) => {
+      if (live) done({ value });
+    },
+    (reason: unknown) => {
+      if (live) done({ failure: failure(reason) });
+    },
+  );
+  return () => {
+    live = false;
+  };
+}
+
+const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** The marks of the refresh a new layout lands: only its first layout, replacing the map it refreshed. */
+function landed(refresh: Refresh | null, shown: Layout | null, loaded: Layout['loaded'], reduced: boolean): Cascade | null {
+  const before = valueOf(shown?.loaded ?? null);
+  const after = valueOf(loaded);
+  if (refresh === null || shown?.graph !== refresh.from || before === null || after === null) return null;
+  return planCascade(refresh.diff, before.flow, after.flow, reduced);
 }
 
 function summarize(graph: Graph, plates: number): string {

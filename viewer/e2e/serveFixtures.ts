@@ -4,10 +4,6 @@ import type { Graph } from '../src/api/types';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 
-export function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
-}
-
 export const DYDO_TEAM = 'caa6ccbf-4f9b-477e-826c-a51ed43b0687';
 export const LARGE_PROJECT = '2ecbc168-2a42-482d-9b1b-a29537985ca5';
 export const SCENARIO_PROJECT = '19bea6b6-c574-4b40-896e-bdb94d5cea9c';
@@ -36,6 +32,10 @@ export async function serveFixtures(page: Page): Promise<Served> {
     return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, fixture<Graph>(file));
   });
   return served;
+}
+
+export function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }
 
 /** A Project's map; it opens with only the `expanded` plates expanded. */
