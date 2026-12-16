@@ -12,9 +12,6 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 
-# The test command: it waits, bounded, until no other live process writes into its own V8 dump
-# directory, so any such process has written its whole dump before the command exits; then it
-# records the two processes that are the test command, itself and the suite wrapper above it.
 SUITE = r"""
 const fs = require('node:fs');
 const dumps = `NODE_V8_COVERAGE=${process.env.NODE_V8_COVERAGE}`;

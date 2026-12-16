@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchProjects, fetchTeams } from '../api/client';
 import type { Graph, Issue, Project, Team } from '../api/types';
 import { describeDiff } from '../graph/graphDiff';
-import { buildMapModel } from '../graph/mapModel';
+import { buildMapModel, platesAbove } from '../graph/mapModel';
 import { layoutMap } from '../layout/layout';
 import type { MapFlow } from '../layout/toFlow';
 import { exitCascade, exitHold, planCascade, REDUCED_MOTION, type Cascade } from '../map/cascade';
@@ -86,12 +86,21 @@ export function App({ elk }: { elk: ELK }) {
 
   useEffect(() => {
     if (url.project === null) return undefined;
+    // A jump or a link can focus a card its collapsed plates hide. The visit's first map opens those
+    // plates, once, so a later collapse still hides the card.
+    let revealed = false;
     const currentVisit = new ProjectVisit(url.project, (state) => {
       setView((current) => current.visit === visit ? { ...current, ...state } : current);
+      const shown = valueOf(state.graph);
+      if (revealed || shown === null) return;
+      revealed = true;
+      const { focus, expanded } = readUrlState(window.location.search);
+      const hidden = focus === null ? [] : platesAbove(shown, focus).filter((id) => !expanded.includes(id));
+      if (hidden.length > 0) navigate((current) => ({ ...current, expanded: [...current.expanded, ...hidden] }), 'replace');
     });
     activeVisit.current = currentVisit;
     return () => { currentVisit.dispose(); activeVisit.current = null; };
-  }, [url.project, visit]);
+  }, [url.project, visit, navigate]);
 
   const refreshMap = useCallback(() => activeVisit.current?.refresh(), []);
   // Keyed to the graph, not the layout: a relayout of the graph on screen leaves Refresh free.

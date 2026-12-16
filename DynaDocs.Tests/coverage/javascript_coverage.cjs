@@ -170,7 +170,6 @@ function join(root, output, targets, metrics = loadMetrics()) {
   return { schema: 1, modules };
 }
 
-// Under c8, runs the test command and records its own exit at `verdict`, apart from c8's exit.
 function suiteRun(verdict, command) {
   const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
