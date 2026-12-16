@@ -33,8 +33,21 @@ def _body_contains(node, point):
             and (end_line, end_column) <= (node.end_lineno, node.end_col_offset))
 
 
+def _class_annotation_helper(code, points, classes):
+    """CPython 3.14 gives deferred class annotations the class's first line and the fields' spans."""
+    if code.co_name != '__annotate__' or not points:
+        return False
+    owner = classes.get(code.co_firstlineno)
+    if owner is None or code.co_qualname.split('.')[-2:] != [owner.name, '__annotate__']:
+        return False
+    fields = [node for node in owner.body if isinstance(node, ast.AnnAssign) and node.simple]
+    return all(any(_body_contains(field, point) for field in fields) for point in points)
+
+
 def _callable_inventory(source, path):
     tree = ast.parse(source, path)
+    classes = {(node.decorator_list or [node])[0].lineno: node
+               for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef))]
     rows = []
     lines = source.splitlines()
@@ -48,6 +61,8 @@ def _callable_inventory(source, path):
             other is not node and _body_contains(_body(node), (
                 _body(other).lineno, _body(other).end_lineno, _body(other).col_offset, _body(other).end_col_offset))
             for other in matches)]
+        if not matches and _class_annotation_helper(code, points, classes):
+            continue
         if len(matches) != 1:
             raise ValueError(f'Missing or ambiguous callable body/code-object join: {path}:{code.co_firstlineno}')
         node = matches[0]
