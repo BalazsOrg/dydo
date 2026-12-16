@@ -201,10 +201,9 @@ is its check (DR 074 §9).
 - **Why:** the [frontend placement rule](https://linear.app/bodnar-balazs/issue/DYD-1611/frontend-tests-live-in-their-concept-folders-tests)
   puts every test in the `__tests__/` directory of the concept it exercises, even when it has
   no matching source file. Keep its filename so [agents can find it by name](https://linear.app/bodnar-balazs/issue/LC-1942/frontend-folder-structure-regroup-by-concept-all-the-way-down-tests).
-- **Turn it on:** choose scan roots above the concept folders. Cover every directory where any
-  runner looks for frontend tests. For example, if runners search `src/`,
-  `fixtures/` and `e2e/`, scan all three. Starting at or inside `__tests__/` hides that directory
-  from the checker.
+- **Turn it on:** scan above concept folders. Cover every directory the runners search, such as
+  `src/`, `fixtures/` and `e2e/`. Starting at or inside `__tests__/` can flag correctly placed
+  tests because the checker recognises only child directories.
 
   After installing a release that provides the command, run it once per scan root from a
   `package.json` script so the local command is on `PATH`. Replace `<scan-root>` with an absolute
@@ -221,11 +220,11 @@ is its check (DR 074 §9).
   node tools/frontend-test-placement/check.mjs "<scan-root>"
   ```
 
-- **Notes:** the checker walks each root recursively, including files the test runners miss.
-  It skips directories named exactly `__tests__` and ignores symlink entries.
-  It reports every regular file it encounters with `.test.` or `.spec.` in its name. It exits 1
-  for misplaced files and 0 silently on a clean scan. In review, check which concept owns each
-  test and look for tests with other filenames.
+- **Notes:** the recursive scan includes files runners miss. It skips symlink entries and
+  directories named exactly `__tests__`. It reports regular files with `.test.` or `.spec.` in
+  their names. It exits 0 silently on a clean scan, 1 for misplaced files and 2 for the wrong
+  argument count. A missing or unreadable root can also cause exit 1 with a filesystem error.
+  Review concept ownership and look for tests with other filenames.
 
 ## Related
 
