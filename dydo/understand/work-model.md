@@ -5,7 +5,8 @@ type: concept
 
 # Work Model
 
-How work moves here: Linear owns the live work graph, Git and dydo own knowledge, feature specs and proof,
+Linear owns the live work graph, the Project spec and any separate feature specs.
+Git and dydo own durable knowledge and proof,
 and every session places itself on one flow map before it acts. The stages, the roles that hold them,
 and the reviews that prove them follow
 [Decision 047](../project/decisions/047-supersymmetry-hop-statuses-merge-issues-and-the-release-protocol.md),
