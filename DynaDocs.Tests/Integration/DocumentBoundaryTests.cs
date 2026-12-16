@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Integration;
 
-using DynaDocs.Services;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -171,10 +170,8 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
         const string literal = @"agents\workspace/topic.md";
         _project.Write(literal, Guide);
         _project.Write("agents/workspace/topic.md", Guide);
-        var selected = new DocScanner(new MarkdownParser()).ScanDirectory(_project.Docs);
         var graph = DydoCli.RunCombined("graph", literal);
         output.WriteLine(graph.Output);
-        Skip.IfNot(selected.Any(d => d.RelativePath == literal), "DYD-1815 scanner change required for combined proof.");
         Assert.True(graph.Code == 0, graph.Output);
     }
 
