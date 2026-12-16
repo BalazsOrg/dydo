@@ -38,8 +38,16 @@ export async function serveFixtures(page: Page): Promise<Served> {
   return served;
 }
 
-export function mapUrl(project: string, focus?: string): string {
-  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}`;
+/** A Project's map; it opens with only the `expanded` plates expanded. */
+export function mapUrl(project: string, focus?: string, expanded: Iterable<string> = []): string {
+  const plates = [...expanded].map((id) => `&expanded=${id}`).join('');
+  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}${plates}`;
+}
+
+/** Every issue of a graph that has a child in it, so a map opened with all of them expanded draws every issue. */
+export function everyPlate(graph: Graph): string[] {
+  const ids = new Set(graph.issues.map((issue) => issue.id));
+  return [...new Set(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [issue.parentId] : [])))];
 }
 
 /** The node drawn for an issue: a card, a plate header or an external card. */
