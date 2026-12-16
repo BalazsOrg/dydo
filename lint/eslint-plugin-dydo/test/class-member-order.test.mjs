@@ -160,6 +160,17 @@ test('contract: DYD-2989, a deferred arrow moves ahead of methods without changi
   }
 });
 
+test('contract: DYD-3230, a comment between members keeps the order error but blocks the deferred field fix', () => {
+  const diagnostics = checkRefusal([
+    'export class View { render() {} reset() {}',
+    '  /** Redraws the view on click. */',
+    '  onClick = () => this.render(); }',
+  ].join('\n'));
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].messageId, 'unexpectedClassesGroupOrder');
+  assert.equal(diagnostics[0].message, 'Expected "onClick" (property) to come before "reset" (public-method).');
+});
+
 const tsx = { ...config, files: ['**/*.tsx'] };
 const view = { filename: 'View.tsx' };
 
