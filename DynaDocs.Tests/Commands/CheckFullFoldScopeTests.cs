@@ -16,7 +16,6 @@ public sealed class CheckFullFoldScopeTests
         var alternate = Path.Combine(guides, "STRASSE");
         Directory.CreateDirectory(stored);
 
-        // Only a missing alternate directory is a capability skip. Read errors must fail.
         try
         {
             Assert.Empty(Directory.GetFileSystemEntries(alternate));
@@ -56,7 +55,6 @@ public sealed class CheckFullFoldScopeTests
         {
             var (code, output) = DydoCli.RunCombined("check", scope, "--root", root);
             Assert.True(code == ExitCodes.ValidationErrors, $"check {scope} exited {code}, expected 1:\n{output}");
-            // The echoed temporary path can itself contain line breaks.
             return output.Replace(root, "<root>", StringComparison.Ordinal).ReplaceLineEndings("\n");
         }
     }
