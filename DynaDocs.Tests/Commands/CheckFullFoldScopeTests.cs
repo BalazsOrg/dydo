@@ -38,25 +38,26 @@ public sealed class CheckFullFoldScopeTests
         File.WriteAllText(Path.Combine(guides, "control.md"),
             "---\narea: guides\ntype: guide\n---\n\n# Control\n\n[Missing](./missing-control.md)\n");
 
-        const string selectedFinding = "Broken link: ./missing-selected.md";
-        const string controlFinding = "Broken link: ./missing-control.md";
+        const string selectedFinding = @"(?m)^    - (?:Line [0-9]+: )?Broken link: \./missing-selected\.md$";
+        const string controlFinding = @"(?m)^    - (?:Line [0-9]+: )?Broken link: \./missing-control\.md$";
         var both = Check(guides);
-        Assert.Contains(selectedFinding, both);
-        Assert.Contains(controlFinding, both);
+        Assert.Matches(selectedFinding, both);
+        Assert.Matches(controlFinding, both);
 
         foreach (var scope in new[] { stored, alternate })
         {
             var output = Check(scope);
-            Assert.Contains(selectedFinding, output);
-            Assert.DoesNotContain(controlFinding, output);
-            Assert.Contains("in 1 files.", output);
+            Assert.Matches(selectedFinding, output);
+            Assert.DoesNotMatch(controlFinding, output);
+            Assert.Matches(@"(?m)^Found [0-9]+ errors, [0-9]+ warnings in 1 files\.$", output);
         }
 
         string Check(string scope)
         {
             var (code, output) = DydoCli.RunCombined("check", scope, "--root", root);
             Assert.True(code == ExitCodes.ValidationErrors, $"check {scope} exited {code}, expected 1:\n{output}");
-            return output;
+            // The echoed temporary path can itself contain line breaks.
+            return output.Replace(root, "<root>", StringComparison.Ordinal).ReplaceLineEndings("\n");
         }
     }
 }
