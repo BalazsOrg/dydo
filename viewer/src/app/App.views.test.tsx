@@ -1,12 +1,17 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import type { ELK as ElkApi } from 'elkjs/lib/elk-api';
-import { beforeEach, expect, it, vi } from 'vitest';
-import type { Project } from '../../api/types';
-import { App } from '../App';
-import { card, chooseProject, deferred, graphOne, graphTwo, json, listed, mapShown, open, projectPicker, projects, teams } from './appFixtures';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../api/types';
+import { App } from './App';
+import { card, chooseProject, deferred, graphOne, graphTwo, json, listed, mapShown, open, projectPicker, projects, restoreAppApi, stubAppApi, teams } from './appTestKit';
 
-export function viewErrors() {
+vi.mock('@xyflow/react', async (original) => (await import('./recordingFlow')).recordingReactFlow(original));
+
+beforeEach(stubAppApi);
+afterEach(restoreAppApi);
+
+describe('App errors belong to the view that failed', () => {
   const rateLimited = () => json({ error: { code: 'linear_rate_limited', message: 'Linear is rate limiting this key.' } }, 503);
   const twoProjects: Project[] = [...projects, { id: 'project-2', name: 'Project Two', url: 'u', status: { name: 'Planned', type: 'planned' }, targetDate: null, completedAt: null, canceledAt: null }];
   let answers: Record<string, () => Promise<Response>>;
@@ -187,9 +192,9 @@ export function viewErrors() {
     await mapShown();
     expect(screen.queryByRole('alert')).toBeNull();
   });
-}
+});
 
-export function lateAnswers() {
+describe('App ignores answers for a view it has left', () => {
   const rateLimited = () => json({ error: { code: 'linear_rate_limited', message: 'Linear is rate limiting this key.' } }, 503);
   const projectTwo: Project = { id: 'project-2', name: 'Project Two', url: 'u', status: { name: 'Planned', type: 'planned' }, targetDate: null, completedAt: null, canceledAt: null };
   let pending: Map<string, ReturnType<typeof deferred<Response>>[]>;
@@ -287,9 +292,9 @@ export function lateAnswers() {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Loading the Project map…')).toBeTruthy();
   });
-}
+});
 
-export function staleLayouts() {
+describe('App ignores layouts it no longer needs', () => {
   const real = new ELK();
   let layouts: { graph: Parameters<ElkApi['layout']>[0]; result: ReturnType<typeof deferred<Awaited<ReturnType<ElkApi['layout']>>>> }[];
   const elk = {
@@ -362,4 +367,5 @@ export function staleLayouts() {
     await waitFor(() => expect(layouts).toHaveLength(1));
     expect(screen.queryByRole('alert')).toBeNull();
   });
-}
+});
+
