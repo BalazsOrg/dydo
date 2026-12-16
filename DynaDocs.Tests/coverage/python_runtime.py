@@ -66,14 +66,15 @@ def _callable_inventory(source, path):
         if not code.co_flags & inspect.CO_NEWLOCALS or code.co_name in ('<listcomp>', '<setcomp>', '<dictcomp>', '<genexpr>'):
             continue
         points = _positions(code)
+        # A helper's spans can also fit an enclosing method named __annotate__.
+        if _class_annotation_helper(code, points, classes):
+            continue
         matches = [node for node in nodes if getattr(node, 'name', '<lambda>') == code.co_name
                    and points and all(_body_contains(_body(node), point) for point in points)]
         matches = [node for node in matches if not any(
             other is not node and _body_contains(_body(node), (
                 _body(other).lineno, _body(other).end_lineno, _body(other).col_offset, _body(other).end_col_offset))
             for other in matches)]
-        if not matches and _class_annotation_helper(code, points, classes):
-            continue
         if len(matches) != 1:
             raise ValueError(f'Missing or ambiguous callable body/code-object join: {path}:{code.co_firstlineno}')
         node = matches[0]

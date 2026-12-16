@@ -71,6 +71,41 @@ class CallableInventoryTests(unittest.TestCase):
         rows = runtime.callable_inventory(source, _PATH)
         self.assertEqual([row['id'] for row in rows], ['Manual.__annotate__:2:4'])
 
+    def test_authored_annotate_owns_its_nested_class_helper_without_an_extra_call(self):
+        """Job: trap: DYD-3074, a nested class helper matched its enclosing method by name."""
+        source = '''class Manual:
+    def __annotate__(self, enabled):
+        class Local:
+            if enabled:
+                key: str
+        return Local
+'''
+        sources = {_PATH: source}
+
+        def measure(cache):
+            namespace = {}
+            with runtime.CallableWitness(sources, cache) as witness:
+                exec(compile(source, _PATH, 'exec'), namespace)
+                instance = namespace['Manual']()
+                enabled = instance.__annotate__(True)
+                disabled = instance.__annotate__(False)
+                self.assertEqual(disabled.__annotations__, {})
+                field_hits = witness.rows()[0]['body_lines']['5']
+                self.assertEqual(enabled.__annotations__, {'key': str})
+
+            method, = witness.rows()
+            module, = witness.module_rows()
+            self.assertEqual(method['id'], 'Manual.__annotate__:2:4')
+            self.assertEqual(method['execution_count'], 2)
+            self.assertGreater(method['body_lines']['5'], field_hits)
+            self.assertEqual(module['execution_count'], 1)
+            return module, method
+
+        fresh = measure(None)
+        cache = runtime.inventory_cache(sources)
+        self.assertIsNotNone(cache)
+        self.assertEqual(measure(cache), fresh)
+
 
 if __name__ == '__main__':
     unittest.main()
