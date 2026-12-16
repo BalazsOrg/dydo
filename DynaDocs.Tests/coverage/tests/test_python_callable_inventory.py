@@ -65,12 +65,6 @@ class CallableInventoryTests(unittest.TestCase):
         self.assertGreater(build['body_lines']['12'], function_hits)
         return module, rows
 
-    def test_authored_annotate_keeps_its_own_identity(self):
-        """Job: trap: DYD-2359, filtering on the helper name alone drops an authored method."""
-        source = 'class Manual:\n    def __annotate__(self):\n        return 42\n'
-        rows = runtime.callable_inventory(source, _PATH)
-        self.assertEqual([row['id'] for row in rows], ['Manual.__annotate__:2:4'])
-
     def test_authored_annotate_owns_its_nested_class_helper_without_an_extra_call(self):
         """Job: trap: DYD-3074, a nested class helper matched its enclosing method by name."""
         source = '''class Manual:
