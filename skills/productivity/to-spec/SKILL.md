@@ -26,7 +26,7 @@ Check with the user that these seams match their expectations.
 
 If the conversation belongs to an existing Project, file the ticket in that Project. The map holder owns `Spec: <Project>` and any linked feature specs.
 
-For behavior or decisions shared across tickets in that Project, quote and link the relevant sections of the map holder's chosen spec in this ticket. If the map holder hasn't chosen one, send them this ticket's spec as a candidate.
+For each behavior or decision shared across tickets in that Project, check whether the map holder has chosen a Project or linked feature spec with a section that covers it. If so, quote and link the relevant sections in this ticket. Otherwise, send the map holder this ticket's spec as a candidate.
 
 4. Return the ticket link and the next step: the user works it hands-on, or breaks it into tickets with `to-ticket`, the spec ticket becoming their parent.
 
