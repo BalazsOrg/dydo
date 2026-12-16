@@ -4,23 +4,34 @@ namespace DynaDocs.Tests.Commands;
 [Trait("Job", "trap: DYD-1833 a malformed first Related link can abort FutureFeature validation")]
 public sealed class CheckMalformedRelatedLinkTests
 {
+    private const string RelatedRequirement = "FutureFeatures require a ## Related section with a resolving repository link";
+
     [Fact]
     public void Check_ReportsMalformedFirstRelatedLink_AndKeepsCheckingTheFutureFeature()
     {
-        const string requirement = "FutureFeatures require a ## Related section with a resolving repository link";
         const string later = "Line 16: Broken link: ./missing.md";
 
         var control = CheckIdea("../../index.md");
         Assert.Contains(later, control);
-        Assert.DoesNotContain(requirement, control);
+        Assert.DoesNotContain(RelatedRequirement, control);
 
         var findings = CheckIdea("../../ind\0ex.md");
         Assert.Contains("Line 15: Broken link: ../../ind\0ex.md", findings);
         Assert.Contains(later, findings);
-        Assert.Contains(requirement, findings);
+        Assert.Contains(RelatedRequirement, findings);
     }
 
-    private static string[] CheckIdea(string firstTarget)
+    [Fact]
+    public void Check_AcceptsResolvingSecondRelatedLink_AfterMalformedFirstLink()
+    {
+        var findings = CheckIdea("../../ind\0ex.md", secondLink: "[Home](../../index.md)");
+
+        Assert.Contains("Line 15: Broken link: ../../ind\0ex.md", findings);
+        Assert.DoesNotContain(findings, row => row.StartsWith("Line 16: Broken link:", StringComparison.Ordinal));
+        Assert.DoesNotContain(RelatedRequirement, findings);
+    }
+
+    private static string[] CheckIdea(string firstTarget, string secondLink = "[Missing](./missing.md)")
     {
         var root = Directory.CreateTempSubdirectory("dydo-1833-").FullName;
         var docs = Path.Combine(root, "dydo");
@@ -33,7 +44,7 @@ public sealed class CheckMalformedRelatedLinkTests
         File.WriteAllText(Path.Combine(features, "idea.md"),
             "---\narea: project\ntype: concept\nstatus: idea\n---\n\n# Idea\n\n" +
             "## Rationale\n\nWorth retaining.\n\n## Related\n\n" +
-            $"[Index]({firstTarget})\n[Missing](./missing.md)\n");
+            $"[Index]({firstTarget})\n{secondLink}\n");
 
         var (code, stdout, stderr) = DydoCli.Run("check", "--root", root);
 
