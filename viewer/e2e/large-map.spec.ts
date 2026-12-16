@@ -12,7 +12,7 @@ const SHOTS = 'e2e/screenshots';
 
 async function openLarge(page: Page, focus?: string) {
   await serveFixtures(page);
-  await page.goto(mapUrl(LARGE_PROJECT, focus));
+  await page.goto(mapUrl(LARGE_PROJECT, focus, plates));
   await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(graph.issues.length);
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Graph } from '../src/api/types';
-import { DYDO_TEAM, fixture, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { DYDO_TEAM, everyPlate, fixture, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
 const before = fixture<Graph>('graph-scenario.json');
 const after = fixture<Graph>('graph-scenario-refreshed.json');
@@ -17,7 +17,7 @@ const blocking = (page: Page, graph: Graph, from: string, to: string) =>
 /** Opens fixture A focused on DYD-269 and lets the focus settle, then serves fixture B. */
 async function openA(page: Page) {
   const served = await serveFixtures(page);
-  await page.goto(mapUrl(SCENARIO_PROJECT, issueId(before, 'DYD-269')));
+  await page.goto(mapUrl(SCENARIO_PROJECT, issueId(before, 'DYD-269'), everyPlate(before)));
   await expect(node(page, 'DYD-9001')).toBeVisible();
   await expect.poll(() => viewport(page)).not.toBe('');
   served.graphs[SCENARIO_PROJECT] = 'graph-scenario-refreshed.json';

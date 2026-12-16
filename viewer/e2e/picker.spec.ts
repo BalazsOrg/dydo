@@ -53,7 +53,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
   await test.step('pick: the URL names the Project and its map is drawn', async () => {
     await listbox(page).getByRole('option', { name: 'Visual Linear project map' }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('project')).toBe(SCENARIO_PROJECT);
-    await expect(node(page, 'DYD-268')).toBeVisible();
+    await expect(node(page, 'DYD-263')).toBeVisible();
     await expect(trigger(page)).toHaveAccessibleName('Project Visual Linear project map');
     await expect(trigger(page)).toBeFocused();
     await expect(listbox(page)).toHaveCount(0);
