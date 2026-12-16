@@ -34,7 +34,8 @@ public sealed class CompletionsCommandTests
     // Completion does not offer every registered command yet (`mode` and `statechart` are missing;
     // reported on DYD-1199), so the first word is checked against the documented core commands.
     [Theory]
-    [InlineData("1", "dydo", "init", "check", "fix", "graph", "validate", "clean", "completions")]
+    [InlineData("1", "dydo", "init", "check", "fix", "graph", "validate", "clean", "completions", "test")]
+    [InlineData("2", "test", "gate", "dashboard")]
     [InlineData("2", "init", "claude", "codex", "all", "none")]
     [InlineData("2", "completions", "bash", "zsh", "powershell")]
     [InlineData("2", "graph", "stats")]

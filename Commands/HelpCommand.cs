@@ -53,6 +53,9 @@ public static class HelpCommand
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");
         Console.WriteLine("  gap-check [args]       Run the configured coverage gap check");
+        Console.WriteLine("  test [args]            Run dytest run [args]; needs DYTEST on PATH");
+        Console.WriteLine("  test gate [args]       Run dytest gate [args]");
+        Console.WriteLine("  test dashboard [args]  Run dytest dashboard [args]");
         Console.WriteLine("  statechart             Check a TLA+ model or save its prerequisite installation plan");
         Console.WriteLine("  statechart resume      Install locked prerequisites and continue a saved request");
         Console.WriteLine("  statechart doctor      Inspect installed statechart assets and local prerequisites offline");

@@ -48,6 +48,9 @@ internal static class Program
             }
         }
 
+        if (TestCommand.IsInvocation(args))
+            return await TestCommand.ExecuteAsync(args[1..]);
+
         // The post-write hook starts without the full command tree, some of whose commands cannot start
         // from a deleted working directory (DYD-1885).
         if (GuardCommand.IsPostWriteInvocation(args))
