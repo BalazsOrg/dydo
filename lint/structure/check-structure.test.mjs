@@ -21,7 +21,7 @@ function check(stack, paths, expectedExit) {
 }
 
 function files(folder, count, suffix) {
-  return Array.from({ length: count }, (_, i) => `${folder}/part${i}${suffix}`);
+  return Array.from(Array(count).keys(), i => `${folder}/part${i}${suffix}`);
 }
 
 // Job: trap: DYD-3006, installed users were directed to a missing checkout script.

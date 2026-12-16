@@ -87,20 +87,24 @@ function connectReferences(functions, scope) {
     const binding = scope.set.get(target.id?.name);
     if (!binding) continue;
     if (binding.defs.some(def => def.node.type === 'TSModuleDeclaration')) target.movable = false;
-    for (const ref of binding.references) {
-      if (!ref.isRead() || ref.isValueReference === false) continue;
-      const node = ref.identifier;
-      if (isExport(node.parent)) target.exported = true;
-      if (returnedReference(node)) continue;
-      let parent = node.parent;
-      while (parent && !owners.has(parent) && parent.type !== 'TSTypeQuery') parent = parent.parent;
-      const owner = owners.get(parent);
-      if (owner && owner !== target) edges.push({ owner, target, position: node.range[0] });
-    }
+    collectEdges(binding.references, target, owners, edges);
   }
   for (const { owner, target } of edges.sort((a, b) => a.position - b.position)) {
     owner.calls.add(target);
     target.callers.add(owner);
+  }
+}
+
+function collectEdges(references, target, owners, edges) {
+  for (const ref of references) {
+    if (!ref.isRead() || ref.isValueReference === false) continue;
+    const node = ref.identifier;
+    if (isExport(node.parent)) target.exported = true;
+    if (returnedReference(node)) continue;
+    let parent = node.parent;
+    while (parent && !owners.has(parent) && parent.type !== 'TSTypeQuery') parent = parent.parent;
+    const owner = owners.get(parent);
+    if (owner && owner !== target) edges.push({ owner, target, position: node.range[0] });
   }
 }
 

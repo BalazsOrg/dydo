@@ -1,15 +1,6 @@
 export function stepdownOrder(functions) {
   const groups = recursiveGroups(traversal(functions).finished);
-  for (const fn of functions) {
-    const group = groups.get(fn);
-    if (fn.exported) group.exported = true;
-    for (const next of fn.calls) {
-      const target = groups.get(next);
-      if (group === target) continue;
-      group.calls.add(target);
-      target.callers.add(group);
-    }
-  }
+  connectGroups(functions, groups);
 
   const roots = functions.filter(fn => !groups.get(fn).callers.size);
   const entries = roots.filter(fn => fn.exported);
@@ -36,6 +27,19 @@ export function stepdownOrder(functions) {
     }
   }
   return order;
+}
+
+function connectGroups(functions, groups) {
+  for (const fn of functions) {
+    const group = groups.get(fn);
+    if (fn.exported) group.exported = true;
+    for (const next of fn.calls) {
+      const target = groups.get(next);
+      if (group === target) continue;
+      group.calls.add(target);
+      target.callers.add(group);
+    }
+  }
 }
 
 function traversal(starts) {

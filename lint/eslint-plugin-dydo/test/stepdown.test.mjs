@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { Linter, parser } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 import { createPlugin } from '../plugin.mjs';
 import stepdown from '../rules/stepdown.mjs';
 
-const require = createRequire(
-  new URL('../../../DynaDocs.Tests/coverage/package.json', import.meta.url),
-);
-const { Linter } = require('eslint');
-const parser = require('@typescript-eslint/parser');
 const linter = new Linter();
 const config = {
   ...createPlugin({ name: 'order' }, { stepdown }).configs.recommended,
