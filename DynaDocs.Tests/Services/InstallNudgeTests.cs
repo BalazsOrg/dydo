@@ -27,6 +27,11 @@ public class InstallNudgeTests : GuardHookTestBase
         "snap install x", "flatpak install x", "cargo install ripgrep", "go install example.com/x@latest",
         "gem install rails", "brew install jq", "env FOO=1 pip install x", "FOO=1 pip install x",
         "git pull | pnpm add x", "PNPM ADD x",
+        // DYD-3270: a temp store or target, or a lockfile beside it, never makes an added package a restore.
+        "pnpm install --store-dir /tmp/s left-pad", "pnpm --store-dir /tmp/s add left-pad", "npm install -g typescript",
+        "pnpm add -g x", "pip install -r requirements.lock requests", "pip install --target /tmp/py requests",
+        "pip install -U requests", "python -m pip install -e .", "pip install -i https://example.test/simple -r r.lock",
+        "python -m pip install --cache-dir /tmp/c x",
     ];
 
     private static readonly string[] NoInstalls =
@@ -39,6 +44,14 @@ public class InstallNudgeTests : GuardHookTestBase
         "npm run install-hooks", "pip list", "pip freeze", "npm ls", "pnpm list", "uv pip list", "dotnet build",
         "dotnet test", "dotnet list package", "apt list --installed", "brew list", "cargo build", "go build ./...",
         "git commit -m 'pip install x'", "echo pnpm add x", "grep -r \"pip install\" docs",
+        // DYD-3270: a locked restore into a temp or worktree-local store, cache or target.
+        "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store",
+        "pnpm install --frozen-lockfile --store-dir=.pnpm-store", "pnpm --store-dir /tmp/s install --frozen-lockfile",
+        "npm ci --cache /tmp/npm-cache", "yarn install --frozen-lockfile --cache-folder /tmp/yarn",
+        "dotnet restore --packages /tmp/nuget", "pip install -r DynaDocs.Tests/coverage/requirements.lock",
+        "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
+        ".static-gates/python/bin/python -m pip install -r requirements.lock --target /tmp/dyd-3270-py",
+        "pip install --cache-dir .cache/pip --requirement=requirements.txt 2>&1 | tail -3",
     ];
 
     public static TheoryData<string> InstallCommands => [.. Installs];
