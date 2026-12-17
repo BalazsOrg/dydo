@@ -10,14 +10,16 @@
 # uncommitted or untracked), and every .feature file named on a line of a changed non-feature file,
 # so a change to the consumer alone brings its unchanged feature in.
 #
-# A line is a read of feature F only when the quoted literal passed straight to a read call
-# (read...(, Read...(, open() resolves to F and to no other feature, relative to the repository
-# root or to the reading file's directory. Any other line naming F's file name is `unattributed`,
-# unless one of its literals resolves to a different single feature. Markdown and .feature files
-# are never consumers. Paths stay NUL-delimited, so any file name survives.
+# A line is a read of feature F only when it is no comment (//, /*, *, # leader) and a read call
+# (read...(, Read...(, open() takes as its whole first argument one string literal that resolves to
+# F and to no other feature, relative to the repository root or to the reading file's directory.
+# That literal must close the call, or be followed only by an encoding (read...) or a read-only
+# mode ('r', 'rt', 'rb'). Any other line naming F's file name is `unattributed`, unless one of its
+# literals resolves to a different single feature. Markdown and .feature files are never consumers.
 #
-# Exit 0 after a full report. Exit 2 with `scan incomplete: <reason>` when a listing or search
-# fails or a changed file cannot be read: an incomplete scan is never reported as clean.
+# Exit 0 after a full report. Exit 2 with `scan incomplete: <reason>` when a listing, sort, search
+# or path resolution fails, a changed file cannot be read, or a path holds a newline: an
+# incomplete scan is never reported as clean.
 # tools/gherkin-text-consumers-check.sh proves this.
 set -uo pipefail
 base=${1:-origin/feature/dydo-4-0-0}
@@ -33,31 +35,63 @@ git ls-files --others --exclude-standard -z >> "$tmp/changed" || incomplete 'lis
 git ls-files --cached --others --exclude-standard -z -- '*.feature' > "$tmp/features" \
   || incomplete 'listing feature files failed'
 declare -A changed=() feature=()
+nl=$'\n'
 while IFS= read -r -d '' file; do
+  [[ "$file" != *"$nl"* ]] || incomplete 'a changed path holds a newline'
   [ -e "$file" ] || continue
   [ -r "$file" ] || incomplete "cannot read changed file $file"
   changed[$file]=1
 done < "$tmp/changed"
-while IFS= read -r -d '' file; do [ -f "$file" ] && feature[$file]=1; done < "$tmp/features"
+while IFS= read -r -d '' file; do
+  [[ "$file" != *"$nl"* ]] || incomplete 'a feature path holds a newline'
+  [ -f "$file" ] && feature[$file]=1
+done < "$tmp/features"
 
 resolve() { # resolve <reading file> <literal>: prints each existing feature the literal names
   local dir path seen=''
-  dir=$(dirname -- "$1")
+  dir=$(dirname -- "$1") || return 2
   for path in "$2" "$dir/$2"; do
-    path=$(realpath -m --relative-to=. -- "$path")
-    [ -n "${feature[$path]:-}" ] && [ "$path" != "$seen" ] && { printf '%s\n' "$path"; seen=$path; }
+    path=$(realpath -m --relative-to=. -- "$path") || return 2
+    if [ -n "${feature[$path]:-}" ] && [ "$path" != "$seen" ]; then printf '%s\n' "$path"; seen=$path; fi
   done
 }
-literals() { grep -oE "[\"'][^\"']+[\"']" <<< "$1" | sed 's/^.//; s/.$//'; }
-read_literals() {
-  grep -oE "(^|[^A-Za-z0-9_])([Rr]ead[A-Za-z_]*|open)[[:space:]]*\([[:space:]]*[\"'][^\"']+[\"']" <<< "$1" \
-    | grep -oE "[\"'][^\"']+[\"']$" | sed 's/^.//; s/.$//'
+# A read: read...( or open( whose first argument is one whole string literal, closed at once or
+# followed only by an encoding (read...) or a read-only mode (both). Matched case-insensitively.
+s='[[:space:]]*'
+q="('[^'\"]+'|\"[^'\"]+\")"
+enc="utf-?8|utf-?16|ascii|latin-?1"
+mode="('r[tb]?'|\"r[tb]?\")"
+kw="encoding${s}=${s}${q}"
+read_call="(^|[^a-z0-9_])read[a-z_]*${s}\(${s}${q}${s}(\)|,${s}('($enc)'|\"($enc)\"|encoding\.[a-z0-9]+|$mode|$kw)${s}\))"
+open_call="(^|[^a-z0-9_])open${s}\(${s}${q}${s}(\)|,${s}($mode|$kw)${s}\))"
+read_literals() { # prints the literal each read on the line takes
+  local out
+  out=$(grep -oiE -e "$read_call" -e "$open_call" <<< "$1") || [ $? -eq 1 ] || return 2
+  [ -z "$out" ] || sed -E "s/^[^'\"]*\\(${s}['\"]([^'\"]+)['\"].*\$/\\1/" <<< "$out"
+}
+literals() { # prints every quoted literal on the line
+  local out
+  out=$(grep -oE "[\"'][^\"']+[\"']" <<< "$1") || [ $? -eq 1 ] || return 2
+  [ -z "$out" ] || sed 's/^.//; s/.$//' <<< "$out"
+}
+comment() { # a line led by //, /*, * or #
+  local text=${1#"${1%%[![:space:]]*}"}
+  [[ "$text" == //* || "$text" == '/*'* || "$text" == '*'* || "$text" == '#'* ]]
+}
+features_named() { # features_named <reading file> <literal>: sets hits to the features it names
+  local out
+  out=$(resolve "$1" "$2") || incomplete "resolving $2 in $1 failed"
+  hits=()
+  [ -z "$out" ] || mapfile -t hits <<< "$out"
 }
 
 join() { local out=$1; shift; for site in "$@"; do out+=", $site"; done; printf '%s' "$out"; }
 
-report=() scoped=0
-mapfile -t names < <(for f in "${!feature[@]}"; do printf '%s\n' "$f"; done | sort)
+report=() scoped=0 names=()
+if [ "${#feature[@]}" -gt 0 ]; then
+  printf '%s\0' "${!feature[@]}" | sort -z > "$tmp/names" || incomplete 'sorting feature paths failed'
+  mapfile -d '' names < "$tmp/names"
+fi
 for f in "${names[@]}"; do
   name=${f##*/}
   git grep --untracked -z -n -I -F -e "$name" -- ':!*.feature' ':!*.md' > "$tmp/hits"
@@ -65,20 +99,25 @@ for f in "${names[@]}"; do
   [ "$status" -le 1 ] || incomplete "searching for $name failed"
   reads=() unattributed=() in_scope=${changed[$f]:-}
   while IFS= read -r -d '' file && IFS= read -r -d '' line && IFS= read -r content; do
+    [[ "$file" != *"$nl"* ]] || incomplete 'a consumer path holds a newline'
     site="$file:$line"
     is_read='' other='' names_f=''
-    while IFS= read -r lit; do
-      [ -n "$lit" ] || continue
-      mapfile -t hits < <(resolve "$file" "$lit")
-      [ "${#hits[@]}" -eq 1 ] && [ "${hits[0]}" = "$f" ] && is_read=1
-    done < <(read_literals "$content")
+    if ! comment "$content"; then
+      lits=$(read_literals "$content") || incomplete "matching reads in $site failed"
+      while IFS= read -r lit; do
+        [ -n "$lit" ] || continue
+        features_named "$file" "$lit"
+        [ "${#hits[@]}" -eq 1 ] && [ "${hits[0]}" = "$f" ] && is_read=1
+      done <<< "$lits"
+    fi
     if [ -z "$is_read" ]; then
+      lits=$(literals "$content") || incomplete "reading literals in $site failed"
       while IFS= read -r lit; do
         [[ "$lit" == "$name" || "$lit" == */"$name" ]] || continue
-        mapfile -t hits < <(resolve "$file" "$lit")
-        if [ "${#hits[@]}" -eq 1 ] && [ "${hits[0]}" != "$f" ]; then other=1
-        elif printf '%s\n' "${hits[@]}" | grep -qxF -- "$f"; then names_f=1; fi
-      done < <(literals "$content")
+        features_named "$file" "$lit"
+        for hit in "${hits[@]}"; do [ "$hit" = "$f" ] && names_f=1; done
+        [ "${#hits[@]}" -eq 1 ] && [ "${hits[0]}" != "$f" ] && other=1
+      done <<< "$lits"
       [ -n "$other" ] && [ -z "$names_f" ] && continue
     fi
     if [ -n "$is_read" ]; then reads+=("$site"); else unattributed+=("$site"); fi

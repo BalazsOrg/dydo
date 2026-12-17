@@ -128,8 +128,48 @@ branch
 put features/pay.feature "$feature"
 put test/pay.test.js "$reader"
 chmod 000 "$work/test/pay.test.js"
-expect 2 '^scan incomplete' 'an unreadable changed file reports the scan incomplete, not clean' 'execution unknown'
+if [ -r "$work/test/pay.test.js" ]; then
+  echo "skip: an unreadable changed file (this runner can still read a mode-000 file)"
+else
+  expect 2 '^scan incomplete' 'an unreadable changed file reports the scan incomplete, not clean' 'execution unknown'
+fi
 chmod 644 "$work/test/pay.test.js"
+
+fresh newline
+branch
+put "features/new"$'\n'"line/pay.feature" "$feature"
+expect 2 '^scan incomplete' 'a path holding a newline reports the scan incomplete' 'execution unknown'
+
+near_miss() { # near_miss <name> <consumer path> <consumer line> <case name>: never a read, beside one that is
+  fresh "$1"
+  branch
+  put features/pay.feature "$feature"
+  put features/pay.feature.bak "$feature"
+  put test/pay.test.js "$reader"
+  put "$2" "$3"
+  expect 0 "^features/pay\\.feature: read as text at test/pay\\.test\\.js:1; unattributed at ${2//./\\.}:1; execution unknown\$" "$4"
+}
+near_miss concat test/concat.js "const bak = readFileSync('features/pay.feature' + '.bak', 'utf8');" \
+  'a literal that is only a prefix of the read argument is unattributed'
+near_miss write test/write.py "open('features/pay.feature', 'w')" \
+  'an open for writing is unattributed'
+near_miss append test/append.py "open('features/pay.feature', 'r+')" \
+  'an open for reading and writing is unattributed'
+near_miss slashes test/comment.js "// const spec = readFileSync('features/pay.feature', 'utf8');" \
+  'a read in a // comment is unattributed'
+near_miss hash test/comment.py "# spec = open('features/pay.feature').read()" \
+  'a read in a # comment is unattributed'
+near_miss star test/block.js " * readFileSync('features/pay.feature', 'utf8')" \
+  'a read in a * comment line is unattributed'
+
+fresh read-forms
+branch
+put features/pay.feature "$feature"
+put test/mode.py "spec = open('features/pay.feature', 'r').read()"
+put test/encoding.py "spec = open('features/pay.feature', encoding='utf-8').read()"
+put test/Pay.cs 'var spec = File.ReadAllText("features/pay.feature", Encoding.UTF8);'
+expect 0 '^features/pay\.feature: read as text at test/Pay\.cs:1, test/encoding\.py:1, test/mode\.py:1; execution unknown$' \
+  'reads with an encoding or a read mode are attributed'
 
 fresh untouched
 put features/pay.feature "$feature"
