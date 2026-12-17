@@ -201,6 +201,35 @@ used once for the identical task:
 
 No other refusal.
 
+## Round 1 fix, Hop A
+
+[DYD-3413](https://linear.app/bodnar-balazs/issue/DYD-3413) failed `bc682825` with ten blockers.
+The map holder split the fix into three serial hops on this branch. Hop A merged `f0ba2c46` (`cc63dd95`)
+and closed B1–B4, B7, B8 and the shoulds DYD-3417 and DYD-3418 in `5d1d81e6`:
+- **B1.** Stand-in file actions are JSON, and each refuses a path outside the case's scratch
+  folder. New rows: scratch folders named with `=` and a newline keep their sibling sentinels, and
+  a write outside is refused (plant H1).
+- **B2.** The C# runner script names only fixed relative files. The project folder is `it's a b`,
+  beside sentinels, and one row checks they are untouched.
+- **B3.** The cancel row detaches the `sleep`'s streams and reads liveness before any drain. It
+  bounds the stderr read and cleans up on readiness failure. G5 (a plain kill) is now red, apart
+  from G5b. The runner's interrupt row reads liveness before its own cleanup kill (H9).
+- **B4.** New rows for a null executable and a null argument. Every malformed row has a working
+  runner beside it. G7 (`LoadConfig`) is now red.
+- **B7.** Interrupt and escalation rows give the adapter a second process-group member (H2, H3).
+  The stale-evidence row checks the old bytes and inode before any refresh (H4). New rows cover new
+  content under unchanged times (H5), a touch alone (H6) and a missing second artifact (H7).
+- **B8.** The DYD-2499 row requires a message naming a failed measurement or collection and no
+  report (H8, separate from I16).
+- **DYD-3417.** The facade runs in its own session. Teardown kills every owned pid, checked by its
+  command line, and reaps with a bound.
+- **DYD-3418.** Each row's deadline is checked against the interval from the previous child's end,
+  or the facade's launch, to its own child's start. H10–H12 replant the shortened, cleanup-less and
+  shared deadlines.
+
+Plants on `5d1d81e6`: H1–H12 red; C# G1–G7 and G5b all red. Area: 70 Python tests and 18 C# rows,
+all green. Hop B (B5, B6, B9) and Hop C (B10, the plant table re-record and full reruns) follow.
+
 ## Counts and times
 
 | | Tests | Time |
