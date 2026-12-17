@@ -29,11 +29,31 @@ over `dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity
 If StyleCop is new to the project, the `none` lines in the SA1402 example let you start with
 only the rules you select. If the project already uses StyleCop, keep its category settings.
 
-Before moving members, review field and auto-property initializers in two sequences, static
-and instance. Preserve the relative order within each sequence. For example, a public static
-field moved ahead of a private field it reads can capture the private field's default value.
-If the required order conflicts with a dependency, resolve it first. Make the build pass in
-the same change that enables the check.
+StyleCop's own code fix applies SA1201 through SA1204. Use version 1.3.180 or later, and set
+the member kind order explicitly, in `.editorconfig` under `[*.cs]`. This is the predefined
+SA1201 order, so the check is unchanged:
+
+```ini
+stylecop.ordering.memberKindOrder = field, constructor, destructor, delegate, event, enum, interface, extension, property, indexer, conversionOperator, operator, method, struct, class
+```
+
+Then apply the fixes from the folder that holds the project or solution:
+
+```sh
+dotnet format analyzers --diagnostics SA1201 SA1202 SA1203 SA1204 --severity error
+```
+
+With that setting, the fix never moves a field, event or auto-property initializer across
+another in the same sequence, static or instance, so initializers keep their run order. It
+withholds any such move, and moves across preprocessor directives or regions, and leaves their
+diagnostics in place. Other moves in the same type still apply. Without the setting, the fix
+checks only direct field dependencies and can reorder initializers. A `memberKindOrder` in
+`stylecop.json` replaces this one.
+
+Move a withheld member by hand, keeping the relative order within each initializer sequence.
+For example, a public static field moved ahead of a private field it reads can capture the
+private field's default value. If the required order conflicts with a dependency, resolve it
+first. Make the build pass in the same change that enables the check.
 
 ### Roslynator.Analyzers
 
