@@ -21,13 +21,12 @@ with an unmarked hook and the init-installed Claude hook, for both directions. C
 receipts and `activation-limits.json`. No setter runs. This synthetic protocol proof authenticates
 no role or human approval.
 
-For isolated state evidence, select `VerificationModeTests`, `DynaDocs.Tests.Machine.ModeTests` and
-`GuardModeSetTests` in the existing .NET test harness. The seam test asserts the explicit owned root
-before mutation, checks warning and retry leave its file unchanged, then executes the setter and
-recreates the parser to read back both on and off. `ModeTests` runs `dydo mode` through the
-registered command line on a scratch `HOME`, and `GuardModeSetTests` proves warning/retry on every
-lane and host. This is in-process evidence, separate from real CLI and synthetic hook-protocol
-evidence.
+For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `GuardModeSetTests` in
+the existing .NET test harness. `ModeTests` runs `dydo mode` and `dydo guard` through the registered
+command line on a scratch `HOME`: it checks that the warning and the retry leave the store's bytes
+unchanged, then runs the setter and reads back both on and off. `GuardModeSetTests` proves
+warning/retry on every lane and host. This is in-process evidence, separate from real CLI and
+synthetic hook-protocol evidence.
 
 The officer's instruction-following is a separate observation. At an authorized muster or
 morning brief, retain the observed initial mode and the chief-of-staff reminder while the user is

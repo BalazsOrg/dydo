@@ -129,6 +129,46 @@ public sealed class ModeTests : IDisposable
         Assert.Equal(before, Snapshot(Path.GetDirectoryName(folder)!));
     }
 
+    // An agent's mode set reaches the guard first: a Codex shell call, as VerificationModeTests sent it.
+    [Theory]
+    [InlineData("off", "on")]
+    [InlineData("on", "off")]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo mode, an agent's mode set meets the reminder, its retry passes, and neither changes the mode; only the setter's own run does, read back by show (DYD-351)")]
+    public async Task AGuardedModeSet_WarnsThenPasses_AndOnlyTheSetterChangesTheMode(string initial, string target)
+    {
+        Assert.Equal(0, Mode("set", "overnight", initial).Code);
+        Assert.Equal(0, DydoCli.Run("init", "none").Code);
+        var before = File.ReadAllBytes(Store);
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            session_id = "dyd-3324",
+            hook_event_name = "PreToolUse",
+            tool_name = "shell_command",
+            permission_mode = "default",
+            tool_input = new { command = $"dydo mode set overnight {target}" },
+        });
+
+        var first = await Guard(payload);
+        var retry = await Guard(payload);
+        var afterGuard = File.ReadAllBytes(Store);
+        var set = Mode("set", "overnight", target);
+
+        Assert.Equal(0, first.Code);
+        Assert.Contains("\"permissionDecision\":\"deny\"", first.Stdout);
+        Assert.Contains("chief of staff", first.Stdout);
+        Assert.Equal((0, ""), (retry.Code, retry.Stdout));
+        Assert.Equal(before, afterGuard);
+        Assert.Equal(0, set.Code);
+        Assert.Equal($"overnight: {target}" + Environment.NewLine, Mode("show").Stdout);
+    }
+
+    private static async Task<(int Code, string Stdout)> Guard(string payload)
+    {
+        var (code, stdout, _) = await ConsoleCapture.AllAsyncWithStdin(new StringReader(payload),
+            async () => await CliParsing.Parse(DydoRootCommand.Create(), ["guard"]).InvokeAsync());
+        return (code, stdout);
+    }
+
     private (int Code, string Stdout, string Stderr) Mode(params string[] args) =>
         OperatingSystem.IsWindows()
             ? ConsoleCapture.All(() => CliParsing.Parse(
