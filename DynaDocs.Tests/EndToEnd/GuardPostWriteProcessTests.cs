@@ -38,9 +38,12 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         _host.Dispose();
     }
 
-    [SkippableFact]
-    [Trait("Job", "trap: DYD-1898 the wired hook aborted at CLI startup when its working directory had been deleted; it must exit 0 and still nudge")]
-    public void FromADeletedWorkingDirectory_ExitsZeroAndStillNudges()
+    // sh enters the folder, deletes it, and execs the hook with the host's own argv.
+    [SkippableTheory]
+    [Trait("Job", "trap: DYD-1898 the wired hook aborted at CLI startup when its working directory had been deleted; on Claude's and Codex's argv it must exit 0 and still nudge")]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    public void FromADeletedWorkingDirectory_ExitsZeroAndStillNudges(string host)
     {
         SkipWithoutPosixTools();
         var project = Project();
@@ -48,7 +51,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         var gone = Folder("dydo-e2e-gone-");
 
         var result = RunIn(project, PostWrite("Write", skill, project), TimeSpan.Zero, "sh",
-            ["-c", "cd \"$1\" && rmdir \"$1\" && exec dotnet \"$2\" guard --host claude --post-write", "sh", gone, _dllPath]);
+            ["-c", "cd \"$1\" && rmdir \"$1\" && shift && exec dotnet \"$@\"", "sh", gone, .. Dydo(host == "claude" ? Claude : Codex)]);
 
         Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}\n{result.Stderr}");
         var context = Context(result);
