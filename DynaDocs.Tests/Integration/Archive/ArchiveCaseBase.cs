@@ -1,0 +1,154 @@
+namespace DynaDocs.Tests.Integration.Archive;
+
+using DynaDocs.Commands;
+using DynaDocs.Services;
+using DynaDocs.Tests.Integration.GuardHook;
+
+/// <summary>
+/// <c>dydo archive</c> as a user meets it: the root command run in a git checkout of the case's
+/// own, the answer read from the exit code, the output and the repository left behind. Each case
+/// gets a fresh checkout on <c>main</c> with one commit under <see cref="FixtureRoot"/> (no
+/// <c>dydo.json</c> above it, and git finds the checkout before any folder above it), and the
+/// machine kept out by <see cref="ArchiveHost"/>. A remote is a bare repository the fake ssh serves
+/// under a GitHub URL, so dydo sees GitHub while every byte stays in the case.
+/// </summary>
+public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
+{
+    private readonly Dictionary<string, string?> _saved = [];
+    private ArchiveHost? _host;
+
+    // A temp folder FixtureRoot refuses throws in this argument, before anything is allocated.
+    protected ArchiveCaseBase() : base(FixtureRoot.Path)
+    {
+    }
+
+    private protected ArchiveHost Host => _host ?? throw new InvalidOperationException("The case has not started.");
+
+    private protected FakeGitHub GitHub => Host.GitHub;
+
+    /// <summary>Where the spec keeps entries: <c>&lt;absolute git common dir&gt;/dydo/safe-delete-archive/</c>.</summary>
+    protected string ArchiveRoot => Path.Combine(TestDir, ".git", "dydo", "safe-delete-archive");
+
+    public Task InitializeAsync()
+    {
+        var foreign = FixtureRoot.ConfigsDeciding(TestDir).Union(FixtureRoot.ConfigsDeciding(Environment.CurrentDirectory)).ToList();
+        Assert.True(foreign.Count == 0, $"A dydo.json above the case's checkout would decide it: {string.Join(", ", foreign)}");
+
+        _host = new ArchiveHost(FixtureRoot.Path);
+        foreach (var (name, value) in _host.Variables)
+        {
+            _saved.TryAdd(name, Environment.GetEnvironmentVariable(name));
+            Environment.SetEnvironmentVariable(name, value);
+        }
+        Git("init", "-b", "main");
+        Commit("README.md", "seed\n", "seed");
+        return Task.CompletedTask;
+    }
+
+    public Task DisposeAsync()
+    {
+        if (Directory.Exists(TestDir))
+            Environment.CurrentDirectory = TestDir;
+        foreach (var (name, value) in _saved)
+            Environment.SetEnvironmentVariable(name, value);
+        _host?.Dispose();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Runs <c>dydo &lt;args&gt;</c> in the checkout. The root command is built inside the capture:
+    /// <c>dydo archive</c> takes its output writer when it is built, as a user's process does at start.
+    /// </summary>
+    protected async Task<CommandResult> DydoAsync(params string[] args)
+    {
+        var (exit, stdout, stderr) = await ConsoleCapture.AllAsync(
+            async () => await CliParsing.Parse(DydoRootCommand.Create(), args).InvokeAsync());
+        return new CommandResult(exit, stdout, stderr);
+    }
+
+    protected string Git(params string[] args) => GitIn(TestDir, args);
+
+    /// <summary>Runs git in <paramref name="directory"/>, which must succeed; returns its output, trimmed.</summary>
+    protected static string GitIn(string directory, params string[] args)
+    {
+        var result = GitRunner.Run(directory, args);
+        Assert.True(result.Ok, $"git {string.Join(' ', args)} failed in {directory}: {result.Error}");
+        return result.Text.Trim();
+    }
+
+    /// <summary>Writes a file in the checkout and commits it; returns the new commit.</summary>
+    protected string Commit(string file, string content, string message) => CommitIn(TestDir, file, content, message);
+
+    protected static string CommitIn(string directory, string file, string content, string message)
+    {
+        var path = Path.Combine(directory, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        GitIn(directory, "add", "--", file);
+        GitIn(directory, "commit", "-q", "-m", message);
+        return GitIn(directory, "rev-parse", "HEAD");
+    }
+
+    /// <summary>A branch off main with one commit of its own, left unchecked-out; returns its tip.</summary>
+    protected string Branch(string name)
+    {
+        Git("switch", "-q", "-c", name);
+        var tip = Commit($"{name}.txt", $"work on {name}\n", $"work on {name}");
+        Git("switch", "-q", "main");
+        return tip;
+    }
+
+    /// <summary>A linked worktree beside the checkout on a new branch, with one commit; returns its path.</summary>
+    protected string Worktree(string branch)
+    {
+        var path = Path.Combine(Host.Scratch, "trees", branch);
+        Git("worktree", "add", "-q", "-b", branch, path);
+        CommitIn(path, $"{branch}.txt", $"work on {branch}\n", $"work on {branch}");
+        return path;
+    }
+
+    /// <summary>The object a ref names in the checkout, or null when it is absent.</summary>
+    protected string? Ref(string name)
+    {
+        var result = GitRunner.Run(TestDir, "rev-parse", "--verify", "-q", name + "^{commit}");
+        return result.Ok ? result.Text.Trim() : null;
+    }
+
+    /// <summary>The published entries, by identity: every folder in the archive root not starting with '.'.</summary>
+    protected List<string> ArchiveIds() => !Directory.Exists(ArchiveRoot) ? [] :
+        [.. Directory.EnumerateDirectories(ArchiveRoot).Select(Path.GetFileName).Where(id => !id!.StartsWith('.')).Cast<string>()];
+
+    /// <summary>
+    /// A remote named <paramref name="name"/> at <c>git@github.com:&lt;slug&gt;.git</c>, which the
+    /// fake ssh serves from a fresh bare repository; main is pushed to it. Returns the bare folder.
+    /// </summary>
+    protected string GitHubRemote(string name, string slug)
+    {
+        var bare = Path.Combine(Host.Remotes, slug + ".git");
+        Directory.CreateDirectory(Path.GetDirectoryName(bare)!);
+        GitIn(Host.Scratch, "init", "-q", "--bare", "-b", "main", bare);
+        Git("remote", "add", name, $"git@github.com:{slug}.git");
+        // Set here, in the checkout's own config, which outranks every user and system file.
+        Git("config", "core.sshCommand", ShellQuoted(Host.FakeSsh));
+        Git("config", "ssh.variant", "simple");
+        Git("push", "-q", name, "main");
+        return bare;
+    }
+
+    /// <summary>
+    /// The repository as a user would check it after a refused or dry run: every ref with its object,
+    /// the registered worktrees, and the archive root's entries, the hidden ones included.
+    /// </summary>
+    protected string State() =>
+        Git("for-each-ref", "--format=%(refname) %(objectname)") + "\n--\n"
+        + Git("worktree", "list", "--porcelain") + "\n--\n"
+        + (Directory.Exists(ArchiveRoot) ? string.Join("\n", Directory.EnumerateFileSystemEntries(ArchiveRoot).Order()) : "no archive root");
+
+    /// <summary>Every file under <paramref name="folder"/>, relative, with its bytes, for a byte-for-byte check.</summary>
+    protected static Dictionary<string, string> Files(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(f => !Path.GetRelativePath(folder, f).StartsWith(".git", StringComparison.Ordinal))
+            .ToDictionary(f => Path.GetRelativePath(folder, f), f => Convert.ToBase64String(File.ReadAllBytes(f)));
+
+    private static string ShellQuoted(string path) => "'" + path.Replace("'", "'\\''") + "'";
+}
