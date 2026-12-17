@@ -4,12 +4,6 @@
   "windows_tests": {
     "reason": "Windows measures only the members named below, and these are the tests that reach them. Linux runs the full suite over every other point, so a full Windows suite would measure nothing more.",
     "tests": [
-      "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorExtractsPayloadAndNeverClaimsChartReadinessOrInstallsPrerequisites",
-      "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorNamesMissingRuntimesWithoutProbingThem",
-      "DynaDocs.Tests.Statechart.StatechartLifecycleTests.AHelperThatDoesNotSpeakTheCleanupProtocolIsReleasedAndRejected",
-      "DynaDocs.Tests.Statechart.StatechartLifecycleTests.ALifetimeOwnsAttachedChecksInOrderAndReportsALostHelper",
-      "DynaDocs.Tests.Statechart.StatechartLifecycleTests.IndependentCleanupDeletesRegisteredScratchOnlyAfterNativeOwnerSealsAndDrains",
-      "DynaDocs.Tests.Statechart.StatechartLifecycleTests.OwnerEofRetainsRegisteredScratchWithDurableUncertaintyReason",
       "DynaDocs.Tests.Integration.SafeDeleteTests.PartiallyStagedVersions_IgnoredBinary_EmptyDirectories_RoundTripAfterGc",
       "DynaDocs.Tests.Integration.SafeDeleteTests.DetachedHead_RemainsDetached",
       "DynaDocs.Tests.Integration.SafeDeleteBoundaryTests.WindowsStreamMetadata_AcceptsDefaultStreamsAndRefusesAlternateStreams",

@@ -18,7 +18,7 @@ The ticket is cut into four parts on one branch. Each part fills its own section
 | 1 | [DYD-3331](https://linear.app/bodnar-balazs/issue/DYD-3331) | the wipe, this behaviour list, the shared fixtures, this skeleton, the `install-skill` and `doctor` command-line cases |
 | 2 | part 2 | plan and `resume`: downloads, archives and locks against the fake server |
 | 3 | part 3 | checking and the POSIX lifecycle |
-| 4 | part 4 | the Windows paths, on hosted CI, and the Windows .NET selection |
+| 4 | part 4 | the Windows .NET selection only; no Windows rows or plants (B01, B24-B28 Windows stay open) |
 
 ## The wipe
 
@@ -28,8 +28,8 @@ The trap pass reads them from its parent, `51d4bdaa8`. The helper files beside t
 `StatechartOfflineProcess.cs`, `StatechartLeftovers.cs`) were not on the list and stay until a part
 shows nothing uses them.
 
-`DynaDocs.Tests/coverage/dotnet-platforms.json` still names six deleted tests in its Windows
-selection. Part 4 replaces them.
+Part 4 (DYD-3334, reduced scope) dropped the six deleted tests from the Windows selection in
+`DynaDocs.Tests/coverage/dotnet-platforms.json`: no rebuilt row runs on Windows. Balázs needs no Windows proof (relayed by the coordinator, 17 Dec).
 
 ## Behaviour list
 
