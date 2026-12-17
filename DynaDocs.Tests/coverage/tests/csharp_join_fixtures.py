@@ -6,11 +6,13 @@ One project root holds `bin/A.dll` and three documents, each with its own origin
 - a package file outside the root, `nuget:p/1.0/build/P.cs`.
 
 `A::M` and `A::N` are maintained methods, `A::G` is generated only, and `A::P` is package only. Nothing
-here reads the environment; every file lives under the case's own temp folder."""
+here reads the environment; every file lives under the case's own temp folder. Every path and name is
+serialized into the report XML, quoted or escaped, so any legal path character keeps the report well formed."""
 import hashlib
 from pathlib import Path
 import sys
 import tempfile
+from xml.sax.saxutils import escape, quoteattr
 
 TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
@@ -76,7 +78,7 @@ def branch(fileid, line, uspid, path, **changes):
 
 
 def method_xml(token, sequences, branches=(), name=None):
-    return (f'<Method><MetadataToken>{token}</MetadataToken><Name>{name or SIGNATURES[token]}</Name>'
+    return (f'<Method><MetadataToken>{token}</MetadataToken><Name>{escape(name or SIGNATURES[token])}</Name>'
             f'<SequencePoints>{"".join(sequences)}</SequencePoints>'
             f'<BranchPoints>{"".join(branches)}</BranchPoints></Method>')
 
@@ -94,10 +96,10 @@ def report(project, methods=None, module_name='A', module_path=None, sha1=None, 
     methods = standard_methods() if methods is None else methods
     files = files if files is not None else [('1', project.urls['src/A.cs']), ('2', project.urls['obj/G.cs']),
                                              ('3', project.urls['nuget:p/1.0/build/P.cs'])]
-    file_rows = ''.join(f'<File uid="{uid}" fullPath="{url}" />' if url is not None else f'<File uid="{uid}" />'
+    file_rows = ''.join(f'<File uid="{uid}" fullPath={quoteattr(url)} />' if url is not None else f'<File uid="{uid}" />'
                         for uid, url in files)
     module = (f'<Module hash="{project.sha1 if sha1 is None else sha1}">'
-              f'<ModulePath>{module_path or project.root / "bin/A.dll"}</ModulePath>'
+              f'<ModulePath>{escape(str(module_path or project.root / "bin/A.dll"))}</ModulePath>'
               f'<ModuleName>{module_name}</ModuleName><Files>{file_rows}</Files>'
               f'<Classes><Class><Methods>{"".join(methods.values() if isinstance(methods, dict) else methods)}'
               '</Methods></Class></Classes></Module>')
