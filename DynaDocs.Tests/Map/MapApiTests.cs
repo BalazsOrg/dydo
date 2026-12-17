@@ -1,26 +1,22 @@
 namespace DynaDocs.Tests.Map;
 
 using System.Net;
+using System.Text.Json;
 using static LinearJson;
 
 /// <summary>
 /// The routes the map page reads, through a running <c>dydo map</c> with a fake Linear behind it:
 /// <c>/api/teams</c>, <c>/api/projects</c> and <c>/api/graph</c> read Linear afresh with the user's key,
-/// which never reaches the browser (dydo-commands-linear.md, DR 052 §1-§3), and every failure answers
-/// the plan's error envelope (plan API contract, b995a19).
+/// which never reaches the browser (dydo-commands-linear.md, DR 052 §1-§3). Every answer is JSON, the
+/// lists sorted by name, and every failure answers the plan's error envelope (plan API contract, b995a19).
 /// </summary>
 public sealed class MapApiTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly LinearIsolation _env;
+    private readonly LinearCase _case = LinearCase.Start();
 
-    public MapApiTests() => _env = new LinearIsolation(_linear.Endpoint);
+    private FakeLinear Linear => _case.Linear;
 
-    public void Dispose()
-    {
-        _env.Dispose();
-        _linear.Dispose();
-    }
+    public void Dispose() => _case.Dispose();
 
     private async Task<Answer> Browse(string path)
     {
@@ -29,50 +25,82 @@ public sealed class MapApiTests : IDisposable
         return answer!;
     }
 
+    private static string Team(string id, string key, string name) => $$"""{"id":"{{id}}","key":"{{key}}","name":"{{name}}"}""";
+
+    private static string Teams(string nodes, string? cursor) =>
+        """{"data":{"teams":""" + Page(nodes, cursor) + "}}";
+
+    private static string Page(string nodes, string? cursor) =>
+        $$"""{"nodes":[{{nodes}}],"pageInfo":{"hasNextPage":{{(cursor != null ? "true" : "false")}},"endCursor":{{Json(cursor)}}""" + "}}";
+
+    private static string Project(string id, string name, string? target = null, string? completed = null, string? canceled = null) =>
+        $$"""
+        {"id":"{{id}}","name":"{{name}}","url":"https://linear.app/x/project/{{id}}","status":{"name":"Planned","type":"planned"},
+         "targetDate":{{Json(target)}},"completedAt":{{Json(completed)}},"canceledAt":{{Json(canceled)}}}
+        """;
+
+    private static string Json(string? value) => value == null ? "null" : $"\"{value}\"";
+
+    private static string Projects(string nodes, string? cursor) =>
+        """{"data":{"team":{"projects":""" + Page(nodes, cursor) + "}}}";
+
+    private static List<string> Names(Answer answer, string list) =>
+        [.. answer.Json.GetProperty(list).EnumerateArray().Select(item => item.GetProperty("name").GetString()!)];
+
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/teams (every team, across Linear's pages)")]
-    public async Task Teams_ListsEveryTeam_AcrossPages()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/teams (every team across pages, sorted by name, read afresh)")]
+    public async Task Teams_ListsEveryTeam_SortedByName_ReadAfresh()
     {
-        _linear.Serve(call => call.Var("after") == null
-            ? """{"data":{"teams":{"nodes":[{"id":"t2","key":"ZED","name":"zeta"},{"id":"t1","key":"DYD","name":"Dydo"}],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}}}"""
-            : """{"data":{"teams":{"nodes":[{"id":"t3","key":"ALP","name":"Alpha"}],"pageInfo":{"hasNextPage":false,"endCursor":"c2"}}}}""");
+        var extra = "";
+        Linear.Serve(call => call.Var("after") == null
+            ? Teams(Team("t2", "ZED", "zeta") + "," + Team("t1", "DYD", "Dydo"), "c1")
+            : Teams(Team("t3", "ALP", "Alpha") + extra, null));
+        Answer? first = null, second = null;
 
-        var answer = await Browse("/api/teams");
+        await MapRun.Serve(async browser =>
+        {
+            first = await browser.Get("/api/teams");
+            extra = "," + Team("t4", "BET", "beta");
+            second = await browser.Get("/api/teams");
+        }, "--no-browser");
 
-        Assert.Equal(HttpStatusCode.OK, answer.Status);
-        Assert.Equal(["t1 DYD Dydo", "t2 ZED zeta", "t3 ALP Alpha"],
-            answer.Json.GetProperty("teams").EnumerateArray()
-                .Select(team => $"{team.GetProperty("id")} {team.GetProperty("key")} {team.GetProperty("name")}").Order());
+        Assert.Equal((HttpStatusCode.OK, "application/json"), (first!.Status, first.MediaType));
+        Assert.Equal(["Alpha", "Dydo", "zeta"], Names(first, "teams"));
+        Assert.Equal(["Alpha", "beta", "Dydo", "zeta"], Names(second!, "teams"));
+        var team = first.Json.GetProperty("teams")[1];
+        Assert.Equal(("t1", "DYD"), (team.GetProperty("id").GetString(), team.GetProperty("key").GetString()));
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/projects?team= (the team's Projects across pages, status and dates or null)")]
-    public async Task Projects_ListTheTeamsProjects_AcrossPages_WithStatusAndDates()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/projects?team= (the team's Projects across pages, sorted by name, read afresh, with status and dates or null)")]
+    public async Task Projects_ListTheTeamsProjects_SortedByName_ReadAfresh_WithStatusAndDates()
     {
-        _linear.Serve(call => call.Var("after") == null
-            ? """
-              {"data":{"team":{"projects":{"nodes":[
-                {"id":"p1","name":"Dated","url":"u1","status":{"name":"Completed","type":"completed"},
-                 "targetDate":"2026-10-03","completedAt":"2026-09-20T10:00:00.000Z","canceledAt":null}
-              ],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}}}}
-              """
-            : """
-              {"data":{"team":{"projects":{"nodes":[
-                {"id":"p2","name":"Undated","url":"u2","status":{"name":"Backlog","type":"backlog"},
-                 "targetDate":null,"completedAt":null,"canceledAt":null}
-              ],"pageInfo":{"hasNextPage":false,"endCursor":"c2"}}}}}
-              """);
+        var extra = "";
+        Linear.Serve(call => call.Var("after") == null
+            ? Projects(Project("p1", "Dated", "2026-10-03", "2026-09-20T10:00:00.000Z", "2026-09-21T11:00:00.000Z"), "c1")
+            : Projects(Project("p2", "undated") + extra, null));
+        Answer? first = null, second = null;
 
-        var answer = await Browse("/api/projects?team=t1");
+        await MapRun.Serve(async browser =>
+        {
+            first = await browser.Get("/api/projects?team=t1");
+            extra = "," + Project("p3", "Alpha");
+            second = await browser.Get("/api/projects?team=t1");
+        }, "--no-browser");
 
-        Assert.Equal(HttpStatusCode.OK, answer.Status);
-        Assert.All(_linear.Calls, call => Assert.Equal("t1", call.Var("teamId")));
-        var projects = answer.Json.GetProperty("projects").EnumerateArray().ToDictionary(p => p.GetProperty("id").GetString()!);
-        Assert.Equal(["p1", "p2"], projects.Keys.Order());
-        Assert.Equal("completed", projects["p1"].GetProperty("status").GetProperty("type").GetString());
-        Assert.Equal("2026-10-03", projects["p1"].GetProperty("targetDate").GetString());
-        Assert.Equal("2026-09-20T10:00:00.000Z", projects["p1"].GetProperty("completedAt").GetString());
-        Assert.Equal(System.Text.Json.JsonValueKind.Null, projects["p2"].GetProperty("targetDate").ValueKind);
+        Assert.All(Linear.Calls, call => Assert.Equal("t1", call.Var("teamId")));
+        Assert.Equal((HttpStatusCode.OK, "application/json"), (first!.Status, first.MediaType));
+        Assert.Equal(["Dated", "undated"], Names(first, "projects"));
+        Assert.Equal(["Alpha", "Dated", "undated"], Names(second!, "projects"));
+        var dated = first.Json.GetProperty("projects")[0];
+        Assert.Equal(("p1", "https://linear.app/x/project/p1"), (dated.GetProperty("id").GetString(), dated.GetProperty("url").GetString()));
+        Assert.Equal(("Planned", "planned"),
+            (dated.GetProperty("status").GetProperty("name").GetString(), dated.GetProperty("status").GetProperty("type").GetString()));
+        Assert.Equal(("2026-10-03", "2026-09-20T10:00:00.000Z", "2026-09-21T11:00:00.000Z"),
+            (dated.GetProperty("targetDate").GetString(), dated.GetProperty("completedAt").GetString(), dated.GetProperty("canceledAt").GetString()));
+        var undated = first.Json.GetProperty("projects")[1];
+        Assert.All(new[] { "targetDate", "completedAt", "canceledAt" },
+            date => Assert.Equal(JsonValueKind.Null, undated.GetProperty(date).ValueKind));
     }
 
     [Theory]
@@ -85,8 +113,8 @@ public sealed class MapApiTests : IDisposable
     {
         var answer = await Browse(path);
 
-        Assert.Equal((HttpStatusCode.BadRequest, "missing_parameter"), (answer.Status, answer.ErrorCode));
-        Assert.Empty(_linear.Calls);
+        Assert.Equal((HttpStatusCode.BadRequest, "missing_parameter", "application/json"), (answer.Status, answer.ErrorCode, answer.MediaType));
+        Assert.Empty(Linear.Calls);
     }
 
     [Theory]
@@ -96,7 +124,7 @@ public sealed class MapApiTests : IDisposable
     [InlineData("/api/graph?project=nope", """{"errors":[{"message":"Entity not found: Project","extensions":{"type":"invalid input"}}],"data":null}""")]
     public async Task ATeamOrProjectLinearLacks_IsNotFound(string path, string linear)
     {
-        _linear.Serve(_ => linear);
+        Linear.Serve(_ => linear);
 
         var answer = await Browse(path);
 
@@ -108,7 +136,7 @@ public sealed class MapApiTests : IDisposable
     public async Task Graph_ReadsLinearAfresh_OnEveryRequest()
     {
         var type = "unstarted";
-        _linear.Serve(_ => IssuesPage(Node(Issue(1, type))));
+        Linear.Serve(_ => IssuesPage(Node(Issue(1, type))));
         string? first = null, second = null;
 
         await MapRun.Serve(async browser =>
@@ -119,17 +147,17 @@ public sealed class MapApiTests : IDisposable
         }, "--no-browser");
 
         Assert.Equal(("unstarted", "started"), (first, second));
-        Assert.Equal(2, _linear.CallsTo("ProjectIssues"));
+        Assert.Equal(2, Linear.CallsTo("ProjectIssues"));
     }
 
     [Fact]
     [Trait("Job", "trap: DYD-264 Linear rejects a personal key sent with the Bearer scheme, so the key goes bare")]
     public async Task EveryLinearRequest_CarriesTheKeyBare_AsAQuery()
     {
-        _linear.Serve(call => call.Operation switch
+        Linear.Serve(call => call.Operation switch
         {
-            "Teams" => """{"data":{"teams":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}""",
-            "TeamProjects" => """{"data":{"team":{"projects":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}""",
+            "Teams" => Teams("", null),
+            "TeamProjects" => Projects("", null),
             _ => IssuesPage(Node(Issue(1))),
         });
 
@@ -140,14 +168,40 @@ public sealed class MapApiTests : IDisposable
             await browser.Graph();
         }, "--no-browser");
 
-        Assert.Equal(3, _linear.Calls.Count);
-        Assert.All(_linear.Calls, call =>
+        Assert.Equal(3, Linear.Calls.Count);
+        Assert.All(Linear.Calls, call =>
         {
             Assert.Equal(FakeLinear.Key, call.Authorization);
             Assert.Equal(("POST", "application/json"), (call.Method, call.ContentType));
             Assert.StartsWith("query ", call.Query.TrimStart(), StringComparison.Ordinal);
             Assert.DoesNotContain("mutation", call.Query, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 052 §3 (the key never reaches the browser, on any successful answer either)")]
+    public async Task NoSuccessfulAnswer_CarriesTheKey()
+    {
+        Linear.Serve(call => call.Operation switch
+        {
+            "Teams" => Teams(Team("t1", "DYD", "Dydo"), null),
+            "TeamProjects" => Projects(Project("p1", "Map"), null),
+            _ => IssuesPage(Node(Issue(1), inverseRelations: Connection(Incoming("r1", "blocks", Issue(9, project: InOther))))),
+        });
+        var answers = new List<Answer>();
+
+        await MapRun.Serve(async browser =>
+        {
+            foreach (var path in new[] { "/", "/api/teams", "/api/projects?team=t1", $"/api/graph?project={ProjectId}", $"/api/saved?project={ProjectId}" })
+                answers.Add(await browser.Get(path));
+        }, "--no-browser");
+
+        Assert.All(answers, answer =>
+        {
+            Assert.Equal(HttpStatusCode.OK, answer.Status);
+            Assert.DoesNotContain(FakeLinear.Key, answer.Body);
+        });
+        Assert.NotEqual(JsonValueKind.Null, answers[^1].Json.GetProperty("snapshot").ValueKind);
     }
 
     [Theory]
@@ -167,11 +221,11 @@ public sealed class MapApiTests : IDisposable
         HttpStatusCode.BadGateway, "linear_error")]
     public async Task ALinearFailure_AnswersOneErrorCode_WithoutTheKey(int linearStatus, string linearBody, HttpStatusCode status, string code)
     {
-        _linear.Fail(linearStatus, linearBody);
+        Linear.Fail(linearStatus, linearBody);
 
         var answer = await Browse($"/api/graph?project={ProjectId}");
 
-        Assert.Equal((status, code), (answer.Status, answer.ErrorCode));
+        Assert.Equal((status, code, "application/json"), (answer.Status, answer.ErrorCode, answer.MediaType));
         Assert.DoesNotContain(FakeLinear.Key, answer.Body);
     }
 
@@ -179,7 +233,7 @@ public sealed class MapApiTests : IDisposable
     [Trait("Job", "contract: plan API contract (b995a19) linear_error 502 when Linear cannot be reached")]
     public async Task AnUnreachableLinear_IsALinearError()
     {
-        _env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql");
+        _case.Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql");
 
         var answer = await Browse("/api/teams");
 

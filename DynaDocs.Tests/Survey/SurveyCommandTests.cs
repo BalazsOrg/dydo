@@ -4,30 +4,25 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Map;
-using DynaDocs.Utils;
 using static DynaDocs.Tests.Map.LinearJson;
 
 /// <summary>
 /// <c>dydo survey</c> as a caller runs it: which argument names a Project, the key check, the exit
 /// codes and messages, the digest's form, and that it only reads (dydo-commands-linear.md dydo survey,
-/// DR 063 §1 §2 §5). Every case runs against <see cref="FakeLinear"/>.
+/// DR 063 §1 §2 §5). Every case runs against <see cref="FakeLinear"/>. Exit values are the spec's own:
+/// 0 for a successful read, 2 for a usage error, a missing key or a failure.
 /// </summary>
 public sealed partial class SurveyCommandTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly LinearIsolation _env;
+    private readonly LinearCase _case = LinearCase.Start();
 
-    public SurveyCommandTests()
-    {
-        _env = new LinearIsolation(_linear.Endpoint);
-        new LinearBoard().Add(1, "started", "Ada").ServeOn(_linear);
-    }
+    public SurveyCommandTests() => new LinearBoard().Add(1, "started", "Ada").ServeOn(Linear);
 
-    public void Dispose()
-    {
-        _env.Dispose();
-        _linear.Dispose();
-    }
+    private FakeLinear Linear => _case.Linear;
+
+    private LinearIsolation Env => _case.Env;
+
+    public void Dispose() => _case.Dispose();
 
     [Theory]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Project UUID, slugId or Linear Project URL names the Project)")]
@@ -41,8 +36,8 @@ public sealed partial class SurveyCommandTests : IDisposable
     {
         var run = SurveyRun.Run(argument);
 
-        Assert.True(run.Code == ExitCodes.Success, run.Stderr);
-        Assert.Equal(asked, _linear.Calls[0].Var("projectId"));
+        Assert.True(run.Code == 0, run.Stderr);
+        Assert.Equal(asked, Linear.Calls[0].Var("projectId"));
     }
 
     [Theory]
@@ -65,10 +60,10 @@ public sealed partial class SurveyCommandTests : IDisposable
     {
         var run = SurveyRun.Run(arguments);
 
-        Assert.Equal(ExitCodes.ToolError, run.Code);
+        Assert.Equal(2, run.Code);
         Assert.Contains("Project", run.Stderr);
         Assert.Empty(run.Stdout);
-        Assert.Empty(_linear.Calls);
+        Assert.Empty(Linear.Calls);
     }
 
     [Theory]
@@ -78,16 +73,16 @@ public sealed partial class SurveyCommandTests : IDisposable
     [InlineData("  ")]
     public async Task WithoutAKey_ItPrintsDydoMapsKeyHelp_BeforeAnyRequest(string? key)
     {
-        _env.Set("LINEAR_API_KEY", key);
+        Env.Set("LINEAR_API_KEY", key);
 
         var run = SurveyRun.Run("25acbbb9a90b");
         var (_, _, mapHelp) = await MapRun.Serve(_ => Task.CompletedTask, "--no-browser");
 
-        Assert.Equal(ExitCodes.ToolError, run.Code);
+        Assert.Equal(2, run.Code);
         Assert.Contains("Personal API keys", run.Stderr);
         Assert.Equal(mapHelp, run.Stderr);
         Assert.Empty(run.Stdout);
-        Assert.Empty(_linear.Calls);
+        Assert.Empty(Linear.Calls);
     }
 
     [Theory]
@@ -96,11 +91,11 @@ public sealed partial class SurveyCommandTests : IDisposable
     [InlineData("""{"errors":[{"message":"Entity not found: Project","extensions":{"type":"invalid input"}}],"data":null}""", "Entity not found: Project")]
     public void AnUnknownProject_IsAUsageError_NamingIt(string answer, string named)
     {
-        _linear.Serve(_ => answer);
+        Linear.Serve(_ => answer);
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.ToolError, run.Code);
+        Assert.Equal(2, run.Code);
         Assert.Contains(named, run.Stderr);
         Assert.Empty(run.Stdout);
     }
@@ -110,32 +105,62 @@ public sealed partial class SurveyCommandTests : IDisposable
     [InlineData("HTTP 500", "HTTP 500")]
     [InlineData("a rejected key", "LINEAR_API_KEY")]
     [InlineData("a rate limit", "rate limit")]
-    [InlineData("an answer in another shape", "unexpected response")]
+    [InlineData("a field missing from the answer", "unexpected response")]
+    [InlineData("a null where a value belongs", "unexpected response")]
     [InlineData("no answer", "Could not reach Linear")]
     public void ALinearFailure_Exits2_NamingIt(string failure, string named)
     {
         switch (failure)
         {
-            case "HTTP 500": _linear.Fail(500, "{}"); break;
-            case "a rejected key": _linear.Fail(400, RejectedKey); break;
-            case "a rate limit": _linear.Fail(400, RateLimited); break;
-            case "an answer in another shape": _linear.Serve(_ => """{"data":{"project":{"id":"p"}}}"""); break;
-            default: _env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql"); break;
+            case "HTTP 500": Linear.Fail(500, "{}"); break;
+            case "a rejected key": Linear.Fail(400, RejectedKey); break;
+            case "a rate limit": Linear.Fail(400, RateLimited); break;
+            case "a field missing from the answer": Linear.Serve(_ => """{"data":{"project":{"id":"p"}}}"""); break;
+            case "a null where a value belongs":
+                Linear.Serve(_ => IssuesPage(Node(Issue(1).Replace("\"title\":\"Issue 1\"", "\"title\":null", StringComparison.Ordinal))));
+                break;
+            default: Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql"); break;
         }
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.ToolError, run.Code);
+        Assert.Equal(2, run.Code);
         Assert.Contains(named, run.Stderr);
         Assert.DoesNotContain(FakeLinear.Key, run.Stderr);
         Assert.Empty(run.Stdout);
     }
 
     [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named; bounded by dydo's 100 s client timeout)")]
+    public void ALinearThatNeverAnswers_Exits2_NamingIt()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Linear.Answer = async _ =>
+        {
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(150));
+            return (200, NoProjectAnswer);
+        };
+        var started = DateTime.UtcNow;
+        try
+        {
+            var run = SurveyRun.Run("25acbbb9a90b");
+
+            Assert.Equal(2, run.Code);
+            Assert.Contains("did not answer in time", run.Stderr);
+            Assert.Empty(run.Stdout);
+            Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(140));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
+    [Fact]
     [Trait("Job", "contract: DR 063 §5 (a ticket that vanishes mid-read is named as that ticket, not as an unknown Project)")]
     public void ATicketGoneMidRead_IsNamed_NotCalledAnUnknownProject()
     {
-        _linear.Serve(call => call.Operation switch
+        Linear.Serve(call => call.Operation switch
         {
             "ProjectIssues" => IssuesPage(Node(Issue(1), relations: Connection("", more: true, cursor: "c1"))),
             "IssueRelationsPage" => """{"data":{"issue":null}}""",
@@ -144,7 +169,7 @@ public sealed partial class SurveyCommandTests : IDisposable
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.ToolError, run.Code);
+        Assert.Equal(2, run.Code);
         Assert.Contains("ticket id-1", run.Stderr);
         Assert.DoesNotContain("no project", run.Stderr);
         Assert.Empty(run.Stdout);
@@ -154,12 +179,12 @@ public sealed partial class SurveyCommandTests : IDisposable
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (exit 0; the first line names the Project, the UTC time and the count; one line per finding)")]
     public void ARead_Exits0_WithAHeader_AndOneLinePerFinding()
     {
-        new LinearBoard().Add(1).Add(2, "backlog").Add(3, "started", "Ada").ServeOn(_linear);
+        new LinearBoard().Add(1).Add(2, "backlog").Add(3, "started", "Ada").ServeOn(Linear);
         var before = DateTime.UtcNow.AddSeconds(-1);
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.True(run.Code == ExitCodes.Success, run.Stderr);
+        Assert.True(run.Code == 0, run.Stderr);
         Assert.Empty(run.Stderr);
         var header = Header().Match(run.Lines[0]);
         Assert.True(header.Success, run.Lines[0]);
@@ -172,24 +197,37 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 (reads once with the user's key, writes nothing, keeps nothing)")]
-    public void ASurvey_OnlyReads_Once_AndWritesNothing()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a successful read exits 0 with no findings too)")]
+    public void AQuietProject_Exits0_WithZeroFindings()
     {
-        var before = _env.Listing();
+        // An empty ledger section and no issues: nothing to find under any rule, retired or kept.
+        new LinearBoard { Body = "## Ledger\n" }.ServeOn(Linear);
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.Success, run.Code);
-        Assert.Equal(1, _linear.CallsTo("ProjectIssues"));
-        Assert.Equal(1, _linear.CallsTo("ProjectContent"));
-        Assert.All(_linear.Calls, call =>
+        Assert.True(run.Code == 0, run.Stderr);
+        Assert.Matches(@"^dydo survey Map \S+: 0 findings$", Assert.Single(run.Lines));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key, the body of the Project it read; writes nothing, keeps nothing)")]
+    public void ASurvey_OnlyReads_Once_AndWritesNothing()
+    {
+        var before = Env.Listing();
+
+        var run = SurveyRun.Run("25acbbb9a90b");
+
+        Assert.Equal(0, run.Code);
+        Assert.Equal(1, Linear.CallsTo("ProjectIssues"));
+        Assert.Equal(ProjectId, Assert.Single(Linear.Calls, call => call.Operation == "ProjectContent").Var("projectId"));
+        Assert.All(Linear.Calls, call =>
         {
             Assert.Equal(FakeLinear.Key, call.Authorization);
             Assert.StartsWith("query ", call.Query.TrimStart(), StringComparison.Ordinal);
             Assert.DoesNotContain("mutation", call.Query, StringComparison.Ordinal);
         });
-        Assert.Equal(before, _env.Listing());
-        Assert.False(Directory.Exists(_env.Cache));
+        Assert.Equal(before, Env.Listing());
+        Assert.False(Directory.Exists(Env.Cache));
     }
 
     [Fact]

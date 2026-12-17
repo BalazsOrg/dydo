@@ -76,7 +76,8 @@ internal static partial class MapRun
                 _url.TrySetResult(new Uri(match.Groups[1].Value));
         }
 
-        [GeneratedRegex(@"serving (\S+) \(Ctrl\+C to stop\)\r?\n")]
+        // The reference promises only that the URL is printed, so the URL alone is looked for.
+        [GeneratedRegex(@"(http://localhost:[0-9]+/)")]
         private static partial Regex Serving();
     }
 }

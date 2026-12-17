@@ -10,7 +10,6 @@ internal static class LinearJson
     public const string InMap = $$"""{"id":"{{ProjectId}}","name":"Map"}""";
     public const string InOther = """{"id":"p-other","name":"Other"}""";
     public const string NoProject = "null";
-    public const string Archived = "\"2026-09-01T00:00:00.000Z\"";
 
     public static readonly IReadOnlyDictionary<string, string> States = new Dictionary<string, string>
     {
@@ -26,13 +25,16 @@ internal static class LinearJson
         string project = InMap,
         string? assignee = null,
         string parent = "null",
-        string archivedAt = "null",
         string? labels = null,
         int? priority = null) => $$"""
         "id":"id-{{number}}","identifier":"DYD-{{number}}","title":"Issue {{number}}","url":"https://linear.app/x/issue/DYD-{{number}}",
-        "archivedAt":{{archivedAt}},"state":{{State(type)}},"assignee":{{(assignee == null ? "null" : $$"""{"name":"{{assignee}}"}""")}},
+        "archivedAt":null,"state":{{State(type)}},"assignee":{{(assignee == null ? "null" : $$"""{"name":"{{assignee}}"}""")}},
         "parent":{{parent}},"team":{"id":"t-dyd","key":"DYD"},"project":{{project}}{{(labels == null ? "" : $",\"labels\":{labels}")}}{{(priority == null ? "" : $",\"priority\":{priority}")}}
         """;
+
+    /// <summary>The same <see cref="Issue"/>, archived.</summary>
+    public static string Archived(string issue) =>
+        issue.Replace("\"archivedAt\":null", "\"archivedAt\":\"2026-09-01T00:00:00.000Z\"", StringComparison.Ordinal);
 
     /// <summary>An issue's <c>labels</c> connection, from label names.</summary>
     public static string Labels(params string[] names) =>

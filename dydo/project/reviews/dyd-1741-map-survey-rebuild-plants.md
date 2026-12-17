@@ -20,7 +20,7 @@ why. BUILD: the plant did not compile, and its `b` or `c` form stands in for it.
 | M03 | help loses the export line | RED | WithoutAKey_ItPrintsHowToCreateOne_AndExits2BeforeAnyNetworkCall |
 | M04 | help loses the settings path | RED | WithoutAKey_ItPrintsHowToCreateOne_AndExits2BeforeAnyNetworkCall |
 | M05 | help saves the key for the process only | RED | WithoutAKey_ItPrintsHowToCreateOne_AndExits2BeforeAnyNetworkCall |
-| M06 | --no-browser ignored | PARTIAL | WithAKey_ItServesLocalhost_PrintsTheUrl_AndRunsUntilCtrlC |
+| M06 | --no-browser ignored. PARTIAL: the driver also expected `AnythingButGet`, which never reads the opener; the no-browser row is red | PARTIAL | WithAKey_ItServesLocalhost_PrintsTheUrl_AndRunsUntilCtrlC |
 | M07 | the browser is never opened | RED | WithoutNoBrowser_ItOpensTheServedUrl |
 | M08 | the wrong opener runs | RED | WithoutNoBrowser_ItOpensTheServedUrl |
 | M09 | the opener gets the host, not the URL | RED | WithoutNoBrowser_ItOpensTheServedUrl |
@@ -40,7 +40,7 @@ why. BUILD: the plant did not compile, and its `b` or `c` form stands in for it.
 | A04 | projects ignore the team asked for | RED | Projects_ListTheTeamsProjects_AcrossPages_WithStatusAndDates |
 | A05 | an empty parameter is accepted | RED | AMissingParameter_Is400_WithoutReadingLinear |
 | A06 | a missing parameter is accepted | RED | AMissingParameter_Is400_WithoutReadingLinear |
-| A07 | Linear lacking a team or Project is linear_error | PARTIAL | ATeamOrProjectLinearLacks_IsNotFound, AnOverflowingIssueGoneMidRead_IsNotFound |
+| A07 | Linear lacking a team or Project is linear_error. PARTIAL: the driver also expected the survey's unknown-Project row, but the survey exits 2 naming the Project either way, as the spec allows | PARTIAL | ATeamOrProjectLinearLacks_IsNotFound, AnOverflowingIssueGoneMidRead_IsNotFound |
 | A08 | 'Entity not found' is linear_error | RED | ATeamOrProjectLinearLacks_IsNotFound |
 | A09 | /api/graph serves the saved map | RED | AFailedFetch_KeepsTheSavedMap_AndASuccessfulOne_ReplacesIt, Graph_ReadsLinearAfresh_OnEveryRequest, SimultaneousReadsOfOneProject_TakeTurns_AndLeaveOneCompleteMap |
 | A10 | the key goes as Bearer | RED | ASurvey_OnlyReads_Once_AndWritesNothing, EveryLinearRequest_CarriesTheKeyBare_AsAQuery |

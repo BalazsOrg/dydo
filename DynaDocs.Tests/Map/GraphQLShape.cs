@@ -1,0 +1,154 @@
+namespace DynaDocs.Tests.Map;
+
+using System.Text.RegularExpressions;
+
+/// <summary>
+/// The selections and variable bindings a GraphQL query asks for, parsed from its text, so the fake can
+/// refuse a query that would not get from Linear the fields the fake answers with. A required shape is
+/// written as a query; the actual query covers it when every required field, at the same path, is
+/// selected with the same variable bindings, fragments expanded, and every required variable is
+/// declared with the same type. Page sizes (<c>first:</c>) are not compared.
+/// </summary>
+internal static partial class GraphQLShape
+{
+    /// <summary>What <paramref name="query"/> lacks of <paramref name="required"/>, or null when it covers it.</summary>
+    public static string? Missing(string query, string required)
+    {
+        var (actualVars, actual) = Parse(query);
+        var (requiredVars, wanted) = Parse(required);
+        foreach (var (name, type) in requiredVars)
+        {
+            if (actualVars.GetValueOrDefault(name) != type)
+                return $"variable {name}: {type}";
+        }
+
+        return Missing(actual, wanted, "");
+    }
+
+    /// <summary>The variables <paramref name="query"/> declares non-null.</summary>
+    public static IEnumerable<string> RequiredVariables(string query) =>
+        Parse(query).Vars.Where(pair => pair.Value.EndsWith('!')).Select(pair => pair.Key[1..]);
+
+    private static string? Missing(Node actual, Node wanted, string path)
+    {
+        foreach (var child in wanted.Children)
+        {
+            var here = $"{path}/{child.Name}";
+            if (actual.Children.FirstOrDefault(c => c.Name == child.Name) is not { } match)
+                return $"selection {here}";
+            foreach (var (arg, value) in child.Args.Where(pair => pair.Value.StartsWith('$')))
+            {
+                if (match.Args.GetValueOrDefault(arg) != value)
+                    return $"binding {here}({arg}: {value})";
+            }
+
+            if (Missing(match, child, here) is { } deeper)
+                return deeper;
+        }
+
+        return null;
+    }
+
+    private static (Dictionary<string, string> Vars, Node Root) Parse(string text)
+    {
+        var tokens = Token().Matches(text).Select(m => m.Value).ToList();
+        var at = 0;
+        var vars = new Dictionary<string, string>();
+        var fragments = new Dictionary<string, Node>();
+        Node? root = null;
+        while (at < tokens.Count)
+        {
+            var keyword = tokens[at++];
+            var name = tokens[at++];
+            if (keyword == "fragment")
+            {
+                at += 2; // on Type
+                fragments[name] = Selection(tokens, ref at);
+                continue;
+            }
+
+            if (tokens[at] == "(")
+            {
+                at++;
+                while (tokens[at] != ")")
+                {
+                    var variable = tokens[at];
+                    at += 2; // $name :
+                    var type = tokens[at++];
+                    if (tokens[at] == "!")
+                    {
+                        type += "!";
+                        at++;
+                    }
+
+                    vars[variable] = type;
+                    if (tokens[at] == ",")
+                        at++;
+                }
+
+                at++;
+            }
+
+            root = Selection(tokens, ref at);
+        }
+
+        var result = root ?? new Node("", [], []);
+        Expand(result, fragments);
+        return (vars, result);
+    }
+
+    private static Node Selection(List<string> tokens, ref int at)
+    {
+        var node = new Node("", [], []);
+        at++; // {
+        while (tokens[at] != "}")
+        {
+            if (tokens[at] == "...")
+            {
+                node.Children.Add(new Node("..." + tokens[at + 1], [], []));
+                at += 2;
+                continue;
+            }
+
+            var field = new Node(tokens[at++], [], []);
+            if (at < tokens.Count && tokens[at] == "(")
+            {
+                at++;
+                while (tokens[at] != ")")
+                {
+                    field.Args[tokens[at]] = tokens[at + 2];
+                    at += 3;
+                    if (tokens[at] == ",")
+                        at++;
+                }
+
+                at++;
+            }
+
+            if (at < tokens.Count && tokens[at] == "{")
+                field.Children.AddRange(Selection(tokens, ref at).Children);
+            node.Children.Add(field);
+        }
+
+        at++; // }
+        return node;
+    }
+
+    private static void Expand(Node node, Dictionary<string, Node> fragments)
+    {
+        foreach (var spread in node.Children.Where(c => c.Name.StartsWith("...", StringComparison.Ordinal)).ToList())
+        {
+            node.Children.Remove(spread);
+            if (fragments.TryGetValue(spread.Name[3..], out var fragment))
+                node.Children.AddRange(fragment.Children);
+        }
+
+        foreach (var child in node.Children)
+            Expand(child, fragments);
+    }
+
+    [GeneratedRegex(@"\.\.\.|[{}():,!]|\$?[A-Za-z_][A-Za-z0-9_]*|""[^""]*""|-?[0-9]+")]
+    private static partial Regex Token();
+
+    private sealed record Node(string Name, Dictionary<string, string> Args, List<Node> Children);
+}

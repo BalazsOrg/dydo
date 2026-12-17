@@ -2,24 +2,21 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using DynaDocs.Services.Map;
-using DynaDocs.Utils;
 
 /// <summary>
 /// <c>dydo map</c> as a user starts it: the key check, the served URL, the browser, and the server's
 /// surface (dydo-commands-linear.md, DR 052 §2 §3). Every case runs against <see cref="FakeLinear"/>.
+/// Exit values are the spec's own: 0 for a served map stopped by Ctrl+C, 2 for a missing key.
 /// </summary>
 public sealed class MapCommandTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly LinearIsolation _env;
+    private readonly LinearCase _case = LinearCase.Start();
 
-    public MapCommandTests() => _env = new LinearIsolation(_linear.Endpoint);
+    private FakeLinear Linear => _case.Linear;
 
-    public void Dispose()
-    {
-        _env.Dispose();
-        _linear.Dispose();
-    }
+    private LinearIsolation Env => _case.Env;
+
+    public void Dispose() => _case.Dispose();
 
     [Theory]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map, DR 052 §2 (no key: the key help, exit 2, before any network call)")]
@@ -29,19 +26,19 @@ public sealed class MapCommandTests : IDisposable
     [InlineData(null, null)]
     public async Task WithoutAKey_ItPrintsHowToCreateOne_AndExits2BeforeAnyNetworkCall(string? key, string? option)
     {
-        _env.Set("LINEAR_API_KEY", key);
+        Env.Set("LINEAR_API_KEY", key);
 
         var (code, stdout, stderr) = await MapRun.Serve(_ => Task.CompletedTask, option is null ? [] : [option]);
 
-        Assert.Equal(ExitCodes.ToolError, code);
+        Assert.Equal(2, code);
         Assert.Contains("Settings > Account > Security & access", stderr);
         Assert.Contains("Personal API keys", stderr);
         Assert.Contains("$env:LINEAR_API_KEY = '<your key>'", stderr);
         Assert.Contains("[Environment]::SetEnvironmentVariable('LINEAR_API_KEY', $env:LINEAR_API_KEY, 'User')", stderr);
         Assert.Contains("export LINEAR_API_KEY='<your key>'", stderr);
         Assert.Empty(stdout);
-        Assert.Empty(_linear.Calls);
-        Assert.False(File.Exists(_env.Opened));
+        Assert.Empty(Linear.Calls);
+        Assert.False(File.Exists(Env.Opened));
     }
 
     [Fact]
@@ -55,13 +52,13 @@ public sealed class MapCommandTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, (await browser.Get("/")).Status);
         }, "--no-browser");
 
-        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(0, code);
         Assert.NotNull(served);
         Assert.Equal(("http", "localhost", "/"), (served.Scheme, served.Host, served.AbsolutePath));
         Assert.NotEqual(0, served.Port);
         Assert.Contains(served.AbsoluteUri, stdout);
         Assert.DoesNotContain(FakeLinear.Key, stdout + stderr);
-        Assert.False(File.Exists(_env.Opened));
+        Assert.False(File.Exists(Env.Opened));
     }
 
     [SkippableFact]
@@ -73,19 +70,16 @@ public sealed class MapCommandTests : IDisposable
 
         var (code, stdout, _) = await MapRun.Serve(async browser =>
         {
-            // The opener's shell creates the file before it writes the line, so wait for the whole line.
-            for (var waited = 0; !(File.Exists(_env.Opened) && File.ReadAllText(_env.Opened).EndsWith('\n')) && waited < 200; waited++)
-                await Task.Delay(50);
-            opened = File.Exists(_env.Opened) ? File.ReadAllText(_env.Opened).Trim() : null;
+            opened = await OpenedLine(Env.Opened);
             Assert.Equal(browser.Url.AbsoluteUri, opened);
         });
 
-        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal(0, code);
         Assert.Contains(opened!, stdout);
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo map (the server answers GET only)")]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (the server answers GET only; any other method is refused)")]
     [InlineData("POST", "/api/teams")]
     [InlineData("PUT", "/")]
     [InlineData("DELETE", "/api/graph?project=" + LinearJson.ProjectId)]
@@ -95,9 +89,10 @@ public sealed class MapCommandTests : IDisposable
         Answer? answer = null;
         await MapRun.Serve(async browser => answer = await browser.Send(new HttpMethod(method), path), "--no-browser");
 
-        Assert.Equal((HttpStatusCode.NotFound, "not_found"), (answer!.Status, answer.ErrorCode));
-        Assert.Empty(_linear.Calls);
-        Assert.Empty(_env.CacheFiles());
+        // The reference says GET only and names no status, so any refusal (404 or 405) is the promise.
+        Assert.Contains(answer!.Status, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        Assert.Empty(Linear.Calls);
+        Assert.Empty(Env.CacheFiles());
     }
 
     [Theory]
@@ -110,21 +105,23 @@ public sealed class MapCommandTests : IDisposable
         await MapRun.Serve(async browser => answer = await browser.Get(path), "--no-browser");
 
         Assert.Equal((HttpStatusCode.NotFound, "not_found"), (answer!.Status, answer.ErrorCode));
-        Assert.Empty(_linear.Calls);
+        Assert.Empty(Linear.Calls);
     }
 
     [Fact]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (a dydo built without the viewer says so at / and in --help)")]
-    public async Task TheRootPage_AndHelp_AgreeOnWhetherTheViewerIsBuilt()
+    public async Task TheRootPage_AndHelp_SayWhetherTheViewerWasBuilt()
     {
+        // Whether this dydo embeds the viewer is read from the assembly, not from the command's own words.
+        var built = typeof(MapServer).Assembly.GetManifestResourceNames().Contains("viewer/dist/index.html");
         var (_, help) = DydoCli.RunCombined("map", "--help");
         Answer? root = null;
         await MapRun.Serve(async browser => root = await browser.Get("/"), "--no-browser");
 
-        var notBuilt = help.Contains("not built", StringComparison.Ordinal);
         Assert.Equal((HttpStatusCode.OK, "text/html"), (root!.Status, root.MediaType));
-        Assert.Equal(notBuilt, root.Body.Contains("viewer was not built", StringComparison.Ordinal));
-        Assert.Empty(_linear.Calls);
+        Assert.Equal(!built, help.Contains("not built", StringComparison.Ordinal));
+        Assert.Equal(!built, root.Body.Contains("not built", StringComparison.Ordinal));
+        Assert.Empty(Linear.Calls);
     }
 
     [Fact]
@@ -137,7 +134,7 @@ public sealed class MapCommandTests : IDisposable
 
         Assert.NotEqual(HttpStatusCode.OK, foreign!.Status);
         Assert.DoesNotContain(FakeLinear.Key, foreign.Body);
-        Assert.Empty(_linear.Calls);
+        Assert.Empty(Linear.Calls);
     }
 
     [Fact]
@@ -152,8 +149,21 @@ public sealed class MapCommandTests : IDisposable
         var ports = new Queue<int>([taken, free]);
 
         using var server = new MapServer(new MapApi(new LinearReader(new LinearGraphQL(
-            new HttpClient(), _linear.Endpoint, FakeLinear.Key))), new ViewerBundle(_ => null), ports.Dequeue);
+            new HttpClient(), Linear.Endpoint, FakeLinear.Key))), new ViewerBundle(_ => null), ports.Dequeue);
 
         Assert.Equal(new Uri($"http://localhost:{free}/"), server.Start());
+    }
+
+    /// <summary>The opener's whole line: its shell creates the file before it writes the line.</summary>
+    internal static async Task<string?> OpenedLine(string record)
+    {
+        for (var waited = 0; waited < 200; waited++)
+        {
+            if (File.Exists(record) && File.ReadAllText(record) is { } text && text.EndsWith('\n'))
+                return text.Trim();
+            await Task.Delay(50);
+        }
+
+        return null;
     }
 }

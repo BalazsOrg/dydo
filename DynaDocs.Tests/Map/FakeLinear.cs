@@ -10,7 +10,8 @@ using System.Text.RegularExpressions;
 /// A fake Linear GraphQL endpoint on loopback HTTP. dydo reaches it through <c>DYDO_LINEAR_ENDPOINT</c>,
 /// as it would reach Linear, so no case ever calls the real API. It records every call and answers
 /// from <see cref="Answer"/>; requests are served concurrently, and <see cref="MostAtOnce"/> counts
-/// how many were in flight together.
+/// how many were in flight together. A query that does not select what Linear would need to send the
+/// fake's answer, or does not bind its cursors and ids, is refused (<see cref="LinearQueries"/>).
 /// </summary>
 internal sealed partial class FakeLinear : IDisposable
 {
@@ -100,7 +101,9 @@ internal sealed partial class FakeLinear : IDisposable
             string body;
             try
             {
-                (status, body) = await Answer(call);
+                (status, body) = LinearQueries.Refusal(call) is { } refusal
+                    ? (200, $$"""{"errors":[{"message":{{JsonSerializer.Serialize("fake Linear refused the query: " + refusal)}}}]}""")
+                    : await Answer(call);
             }
             catch (InvalidOperationException ex)
             {

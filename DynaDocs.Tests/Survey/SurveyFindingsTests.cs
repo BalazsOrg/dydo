@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
-using DynaDocs.Utils;
 using static DynaDocs.Tests.Map.LinearJson;
 
 /// <summary>
@@ -12,26 +11,19 @@ using static DynaDocs.Tests.Map.LinearJson;
 /// </summary>
 public sealed class SurveyFindingsTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly LinearIsolation _env;
+    private readonly LinearCase _case = LinearCase.Start();
     private readonly LinearBoard _board = new();
 
-    public SurveyFindingsTests()
-    {
-        _env = new LinearIsolation(_linear.Endpoint);
-        _board.ServeOn(_linear);
-    }
+    public SurveyFindingsTests() => _board.ServeOn(Linear);
 
-    public void Dispose()
-    {
-        _env.Dispose();
-        _linear.Dispose();
-    }
+    private FakeLinear Linear => _case.Linear;
+
+    public void Dispose() => _case.Dispose();
 
     private SurveyRun Survey()
     {
         var run = SurveyRun.Run("25acbbb9a90b");
-        Assert.True(run.Code == ExitCodes.Success, run.Stderr);
+        Assert.True(run.Code == 0, run.Stderr);
         return run;
     }
 
@@ -178,14 +170,14 @@ public sealed class SurveyFindingsTests : IDisposable
     {
         _board.PageSize = 2;
         _board.Add(1).Add(2, "started", "Ada").Add(3, "started", "Ada").Add(4, "started", "Ada").Add(5).Overflowing.Add(1);
-        _linear.Serve(call => call.Operation == "IssueRelationsPage"
+        Linear.Serve(call => call.Operation == "IssueRelationsPage"
             ? RelationsPage(Connection(""), Connection(Incoming("r-late", "blocks", Issue(8, "started", InOther, "Ada"))))
             : _board.Answer(call));
 
         var run = Survey();
 
-        Assert.Equal(3, _linear.CallsTo("ProjectIssues"));
-        Assert.Equal("id-1", Assert.Single(_linear.Calls, call => call.Operation == "IssueRelationsPage").Var("id"));
+        Assert.Equal(3, Linear.CallsTo("ProjectIssues"));
+        Assert.Equal("id-1", Assert.Single(Linear.Calls, call => call.Operation == "IssueRelationsPage").Var("id"));
         Assert.Equal(["DYD-5"], run.KeysOf("pickable"));
     }
 }

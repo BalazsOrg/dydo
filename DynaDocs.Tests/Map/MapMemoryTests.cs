@@ -12,19 +12,25 @@ using static LinearJson;
 /// </summary>
 public sealed class MapMemoryTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly LinearIsolation _env;
+    private const string OtherProjectId = "11111111-2222-3333-4444-555555555555";
 
-    public MapMemoryTests() => _env = new LinearIsolation(_linear.Endpoint);
+    private readonly LinearCase _case = LinearCase.Start();
 
-    public void Dispose()
-    {
-        _env.Dispose();
-        _linear.Dispose();
-    }
+    private FakeLinear Linear => _case.Linear;
+
+    private LinearIsolation Env => _case.Env;
+
+    public void Dispose() => _case.Dispose();
 
     private void Titled(string title) =>
-        _linear.Serve(_ => IssuesPage(Node(Issue(1))).Replace("Issue 1", title, StringComparison.Ordinal));
+        Linear.Serve(call => IssuesPage(Node(Issue(1)), projectId: call.Var("projectId")!).Replace("Issue 1", title, StringComparison.Ordinal));
+
+    /// <summary>A graph with every part a saved map must keep: issues, an external far end, both relation kinds.</summary>
+    internal static string Populated(string title) => IssuesPage(string.Join(",",
+        Node(Issue(1, assignee: "Ada", labels: Labels("Feature")), relations: Connection(Outgoing("r-rel", "related", Issue(2)))),
+        Node(Issue(2, "started", parent: """{"id":"id-1","identifier":"DYD-1"}"""),
+            inverseRelations: Connection(string.Join(",", Incoming("r-rel", "related", Issue(1)),
+                Incoming("r-ext", "blocks", Issue(9, "completed", InOther))))))).Replace("Issue 1", title, StringComparison.Ordinal);
 
     private static string? SavedTitle(Answer saved)
     {
@@ -43,10 +49,10 @@ public sealed class MapMemoryTests : IDisposable
 
     private async Task<(string? Title, int LinearCalls)> SavedInNewRun(string project = ProjectId)
     {
-        var before = _linear.Calls.Count;
+        var before = Linear.Calls.Count;
         Answer? saved = null;
         await MapRun.Serve(async browser => saved = await browser.Saved(project), "--no-browser");
-        return (SavedTitle(saved!), _linear.Calls.Count - before);
+        return (SavedTitle(saved!), Linear.Calls.Count - before);
     }
 
     [Fact]
@@ -57,23 +63,26 @@ public sealed class MapMemoryTests : IDisposable
         await MapRun.Serve(async browser => saved = await browser.Saved(), "--no-browser");
 
         Assert.Equal(JsonValueKind.Null, saved!.Json.GetProperty("snapshot").ValueKind);
-        Assert.Empty(_linear.Calls);
+        Assert.Empty(Linear.Calls);
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo map (a saved map has graph and UTC fetchedAt; it outlives the process; reading it reads no Linear)")]
-    public async Task AFreshMap_IsSaved_WithItsUtcTime_AndOutlivesARestart()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (a saved map is the whole graph with a UTC fetchedAt; it outlives the process; reading it reads no Linear)")]
+    public async Task AFreshMap_IsSavedWhole_WithItsUtcTime_AndOutlivesARestart()
     {
         var before = DateTimeOffset.UtcNow;
-        Answer? saved = null;
-        Titled("First");
+        Answer? fresh = null, saved = null;
+        Linear.Serve(_ => Populated("First"));
         await MapRun.Serve(async browser =>
         {
-            await browser.Graph();
+            fresh = await browser.Graph();
             saved = await browser.Saved();
         }, "--no-browser");
 
-        Assert.Equal("First", SavedTitle(saved!));
+        Assert.Equal(3, fresh!.Json.GetProperty("issues").GetArrayLength() + fresh.Json.GetProperty("external").GetArrayLength());
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(
+            System.Text.Json.Nodes.JsonNode.Parse(fresh.Body),
+            System.Text.Json.Nodes.JsonNode.Parse(saved!.Json.GetProperty("snapshot").GetProperty("graph").GetRawText())), saved.Body);
         var fetchedAt = saved!.Json.GetProperty("snapshot").GetProperty("fetchedAt").GetDateTimeOffset();
         Assert.Equal(TimeSpan.Zero, fetchedAt.Offset);
         Assert.InRange(fetchedAt, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
@@ -85,7 +94,7 @@ public sealed class MapMemoryTests : IDisposable
     public async Task AFailedFetch_KeepsTheSavedMap_AndASuccessfulOne_ReplacesIt()
     {
         await Open("Saved");
-        _linear.Fail(400, RejectedKey);
+        Linear.Fail(400, RejectedKey);
         Answer? failed = null;
         await MapRun.Serve(async browser => failed = await browser.Graph(), "--no-browser");
 
@@ -108,13 +117,26 @@ public sealed class MapMemoryTests : IDisposable
         var project = ProjectId;
         switch (change)
         {
-            case "another Project": project = "11111111-2222-3333-4444-555555555555"; break;
-            case "a rotated key": _env.Set("LINEAR_API_KEY", "lin_api_rotated_key"); break;
-            default: _env.Set("DYDO_LINEAR_ENDPOINT", elsewhere.Endpoint.AbsoluteUri); break;
+            case "another Project": project = OtherProjectId; break;
+            case "a rotated key": Env.Set("LINEAR_API_KEY", "lin_api_rotated_key"); break;
+            default: Env.Set("DYDO_LINEAR_ENDPOINT", elsewhere.Endpoint.AbsoluteUri); break;
         }
 
         Assert.Equal((null, 0), await SavedInNewRun(project));
         Assert.Empty(elsewhere.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (the latest map of each opened Project is kept; saving one never replaces another)")]
+    public async Task SavingOneProject_KeepsAnothersSavedMap()
+    {
+        Titled("Project A");
+        await MapRun.Serve(async browser => Assert.Equal(HttpStatusCode.OK, (await browser.Graph()).Status), "--no-browser");
+        Titled("Project B");
+        await MapRun.Serve(async browser => Assert.Equal(HttpStatusCode.OK, (await browser.Graph(OtherProjectId)).Status), "--no-browser");
+
+        Assert.Equal(("Project A", 0), await SavedInNewRun());
+        Assert.Equal(("Project B", 0), await SavedInNewRun(OtherProjectId));
     }
 
     [Fact]
@@ -130,15 +152,15 @@ public sealed class MapMemoryTests : IDisposable
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (the key is never stored; the cache lives under DYDO_MAP_CACHE_DIR)")]
     public async Task TheCache_HoldsTheMap_NeverTheKey_OnlyUnderItsRoot()
     {
-        var outside = _env.Listing().Keys.ToHashSet();
+        var outside = Env.Listing().Keys.ToHashSet();
 
         await Open("Keyless");
 
-        var files = _env.CacheFiles();
+        var files = Env.CacheFiles();
         Assert.Single(files);
         Assert.DoesNotContain(FakeLinear.Key, File.ReadAllText(files[0]));
         Assert.DoesNotContain(FakeLinear.Key, string.Join("/", files));
-        Assert.Equal(outside, _env.Listing().Keys.Where(path => !path.StartsWith("cache", StringComparison.Ordinal)).ToHashSet());
+        Assert.Equal(outside, Env.Listing().Keys.Where(path => !path.StartsWith("cache", StringComparison.Ordinal)).ToHashSet());
     }
 
     [Theory]
@@ -151,15 +173,15 @@ public sealed class MapMemoryTests : IDisposable
     public async Task AnUnusableCache_IsAMiss_AndAFreshMapStillLoads(string damage)
     {
         await Open("Old");
-        var file = Assert.Single(_env.CacheFiles());
+        var file = Assert.Single(Env.CacheFiles());
         var json = File.ReadAllText(file);
         switch (damage)
         {
             case "corrupt": File.WriteAllText(file, "broken"); break;
             case "incompatible": File.WriteAllText(file, json.Replace("\"version\":1", "\"version\":999", StringComparison.Ordinal)); break;
-            case "for another Project": File.WriteAllText(file, json.Replace(ProjectId, "11111111-2222-3333-4444-555555555555", StringComparison.Ordinal)); break;
+            case "for another Project": File.WriteAllText(file, json.Replace(ProjectId, OtherProjectId, StringComparison.Ordinal)); break;
             case "unreadable": File.Delete(file); Directory.CreateDirectory(file); break;
-            default: Directory.Delete(_env.Cache, true); File.WriteAllText(_env.Cache, "a file where the cache folder goes"); break;
+            default: Directory.Delete(Env.Cache, true); File.WriteAllText(Env.Cache, "a file where the cache folder goes"); break;
         }
 
         Assert.Null((await SavedInNewRun()).Title);
@@ -175,7 +197,7 @@ public sealed class MapMemoryTests : IDisposable
     public async Task SimultaneousReadsOfOneProject_TakeTurns_AndLeaveOneCompleteMap()
     {
         var count = 0;
-        _linear.Answer = async _ =>
+        Linear.Answer = async _ =>
         {
             var n = Interlocked.Increment(ref count);
             await Task.Delay(100);
@@ -186,9 +208,9 @@ public sealed class MapMemoryTests : IDisposable
             Assert.All(await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => browser.Graph())),
                 answer => Assert.Equal(HttpStatusCode.OK, answer.Status)), "--no-browser");
 
-        Assert.Equal(1, _linear.MostAtOnce);
+        Assert.Equal(1, Linear.MostAtOnce);
         Assert.Equal(4, count);
-        Assert.Single(_env.CacheFiles());
+        Assert.Single(Env.CacheFiles());
         Assert.Equal("Read 4", (await SavedInNewRun()).Title);
     }
 
@@ -199,7 +221,7 @@ public sealed class MapMemoryTests : IDisposable
         await Open("Saved B");
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _linear.Answer = async _ =>
+        Linear.Answer = async _ =>
         {
             entered.TrySetResult();
             await release.Task;

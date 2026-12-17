@@ -60,11 +60,14 @@ internal sealed class LinearBoard
             .Select(r => Incoming(r.Id, r.Type, Json(_issues[r.From])))),
             more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
-    private static string Json(Item issue) => Issue(
-        issue.Number, issue.Type, issue.Project, issue.Assignee,
-        archivedAt: issue.Archived ? Archived : "null",
-        labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
-        priority: issue.Priority);
+    private static string Json(Item issue)
+    {
+        var json = Issue(
+            issue.Number, issue.Type, issue.Project, issue.Assignee,
+            labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
+            priority: issue.Priority);
+        return issue.Archived ? Archived(json) : json;
+    }
 
     private sealed record Item(int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived);
 }
