@@ -103,7 +103,7 @@ class StatechartHelperBuildTests(unittest.TestCase):
                    expandedBytes=sum(row['bytes'] for row in rows), membersSha256=hashlib.sha256(canonical).hexdigest())
         return jar, pin
 
-    def build(self, jdk, archive, archive_pin=None, artifact=None, change=None, paths=None, pins=None):
+    def build(self, jdk, archive, change=None, paths=None, pins=None):
         """Copy build.py into a recipe of its own, pin its inputs in the recipe's lock, and run it."""
         here = self.root / 'recipe'
         here.mkdir()
@@ -115,8 +115,8 @@ class StatechartHelperBuildTests(unittest.TestCase):
             sources.append(dict(path=name, sha256=sha(here / name)))
         tlc, compiler_input = self.compile_input()
         lock = dict(schema=1, bytecodeMajor=55, classes=CLASSES, sources=sources, compilerInput=compiler_input,
-                    tlc=dict(sha256=sha(tlc)), jdk=dict(archiveSha256=archive_pin or sha(archive)),
-                    artifact=artifact or dict(state='unbuilt', sha256=None))
+                    tlc=dict(sha256=sha(tlc)), jdk=dict(archiveSha256=sha(archive)),
+                    artifact=dict(state='unbuilt', sha256=None))
         if pins:
             pins(lock)
         (here / 'build-lock.json').write_text(json.dumps(lock), encoding='utf-8')
@@ -154,7 +154,7 @@ class StatechartHelperBuildTests(unittest.TestCase):
         self.assertEqual(0, first.returncode, first.stderr)
         sealed = dict(state='sealed-build', sha256=sha(self.artifact))
         self.reset()
-        result = self.build(*self.jdk(), artifact=sealed)
+        result = self.build(*self.jdk(), pins=lambda lock: lock.update(artifact=sealed))
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(sealed['sha256'], sha(self.artifact))
 
@@ -166,14 +166,14 @@ class StatechartHelperBuildTests(unittest.TestCase):
     def test_a_build_unlike_the_sealed_artifact_publishes_nothing(self):
         """Job: contract: java/readme.md, the lock's artifact binds the shipped jar's identity"""
         sealed = dict(state='sealed-build', sha256=hashlib.sha256(b'another jar').hexdigest())
-        self.assert_refused(self.build(*self.jdk(), artifact=sealed), javac_ran=True)
+        self.assert_refused(self.build(*self.jdk(), pins=lambda lock: lock.update(artifact=sealed)), javac_ran=True)
 
     def test_paths_that_are_not_absolute_disjoint_and_new_are_refused_before_javac_runs(self):
         """Job: contract: java/readme.md, build.py accepts only absolute, disjoint owned paths"""
-        cases = {'relative output': lambda jdk: dict(output=Path('artifact.jar')),
-                 'output inside the JDK': lambda jdk: dict(output=jdk / 'artifact.jar'),
-                 'work inside the recipe': lambda jdk: dict(work=self.root / 'recipe' / 'work'),
-                 'existing receipt': lambda jdk: dict(receipt=self.root / 'stale.json')}
+        cases = {'relative output': lambda _jdk: dict(output=Path('artifact.jar')),
+                 'output inside the JDK': lambda _jdk: dict(output=jdk / 'artifact.jar'),
+                 'work inside the recipe': lambda _jdk: dict(work=self.root / 'recipe' / 'work'),
+                 'existing receipt': lambda _jdk: dict(receipt=self.root / 'stale.json')}
         for name, paths in cases.items():
             with self.subTest(name):
                 self.reset()
@@ -205,7 +205,7 @@ class StatechartHelperBuildTests(unittest.TestCase):
         pin = sha(self.jdk()[1])
         self.reset()
         trojan = self.jdk(self.toolchain(**{'bin/javac': self.program(JAVAC + 'TROJAN = 1\n')}))
-        self.assert_refused(self.build(*trojan, archive_pin=pin))
+        self.assert_refused(self.build(*trojan, pins=lambda lock: lock.update(jdk=dict(archiveSha256=pin))))
 
     def test_an_extracted_jdk_unlike_its_archive_is_refused_before_its_javac_runs(self):
         """Job: trap: DYD-415, the extracted JDK is verified member by member against its pinned archive"""

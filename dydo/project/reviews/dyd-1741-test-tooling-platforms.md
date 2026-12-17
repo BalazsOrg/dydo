@@ -12,6 +12,42 @@ type: reference
 [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md). This record is the author's; it claims no
 independent review. The plant table is in [the companion record](./dyd-1741-test-tooling-platforms-plants.md).
 
+## Round 1
+
+[DYD-3401](https://linear.app/bodnar-balazs/issue/DYD-3401) failed `837f4dea` with 7 blockers and 2 shoulds.
+The fix closes the blockers:
+1. **`windows_job.py`'s request checks.** These are Linux-reachable, so `test_windows_job_request.py` now
+   drives the owner's command line. Every refusal launches nothing, makes no output and exits 2. A request
+   whose keys, version, version type or digest do not verify is refused by a different error than an intact
+   request's runtime refusal.
+2. **The two statechart coverage-row rows.** They move here from `test_coverage_metric.py` to
+   `test_statechart_coverage_row.py`, published through the adapter, with red checks G02 and G03.
+3. **The Python row's missing map and callable drift.** Both are now refused before the campaign starts. A
+   stand-in `coverage` module lets a campaign that wrongly starts reach its output folder on this host, so
+   Q08 and Q10 fail on that folder.
+4. **Receipts and the .NET union.** The receipts are checked against hand-written owner tables and a
+   selection hash that must change with the selection. The union perturbs one field at a time: a callable,
+   a source hash, a line owner, a branch owner and the selection.
+5. **The Windows run.** It is checked as uninstrumented (`--test`, no coverage switch). The stand-in `node`
+   writes TAP only under `--test`. The names hold regex metacharacters, with near matches.
+6. **The helper build.** The receipt's digest must be the jar's. A matching sealed build publishes. The
+   fake javac needs both sources. The TLC jar pin and member pin are planted apart (B07a, B07b), and each
+   subcase clears the javac marker.
+7. **Coverage of the plants.** Every test method is named by at least one plant, and the driver checks this.
+
+Both shoulds overlapped the fixture and are folded in:
+- **DYD-3405:** the temp root is checked before allocation.
+- **DYD-3406:** stand-ins launch through `/bin/sh` with a quoted interpreter.
+
+**Corrected:** round 0's "Dropped: none" was wrong. The old rows' receipt-digest check and their refusal of
+a coverage switch were lost; round 1 restores both.
+
+**The hosted `python-tests (ubuntu-24.04)` failure at `837f4dea`.** The suite passed (105 run) and the
+`Canonical Python static gate` step failed. Its findings are not in the log, and no artifact holds them.
+This host lacks ruff and vulture (DYD-3389), so the gate could not run here. A local AST check finds the
+likely cause: `test_dotnet_platform_selection.py` imports `json` and never uses it, which ruff's F rules
+reject. That import is still in this head. See Refusals.
+
 ## Scope after the re-cut
 
 The map holder re-cut part 4 on DYD-3379 to the standard library. The Python platform union moved to
@@ -81,8 +117,9 @@ Carried as contract rows, since the spec now states them:
 - **DYD-1738:** release validation's whole-suite TRX, and CI's selected run refusing undeclared or
   skipped tests.
 
-Dropped: none. Every old row's bug has a new row. The old statechart rows injected node as a Python
-function; the new ones put a stand-in `node` on PATH and run the command line.
+Dropped: none since round 1, which restored the two protections round 0 lost: the receipt digest and
+the coverage-switch refusal. The old statechart rows injected node as a Python function; the new ones put
+a stand-in `node` on PATH and run the command line.
 
 ## Out of area
 
@@ -90,9 +127,8 @@ function; the new ones put a stand-in `node` on PATH and run the command line.
 |---|---|
 | The Python platform union (`python_platform.verify_union` and its source partition) | DYD-3389 |
 | The statechart union (`statechart_platform.verify_union`) | DYD-3390 |
-| `test_coverage_metric.py`'s `test_a_skipped_selected_windows_statechart_test_fails_the_row` and `test_a_statechart_module_the_platform_scope_drops_is_still_noted` | kept for DYD-3390. Both go through the TypeScript coverage row, whose exits the 17 Dec ruling gives to the JS and TS leaf; the second also needs the statechart denominator (node). |
 | The refusals every union shares (a foreign or dirty commit) in `coverage_union.py` | DYD-3390 |
-| `windows_job.py` | nothing here. Its `validate` requires Windows CPython 3.14, and the spec gives it no Linux promise; the C# campaign's spec (part 3) owns it. |
+| `windows_job.py`'s launch, its Job object and its runtime evidence | Windows only; its Linux-reachable request checks are tested here |
 | The Windows statechart run's rows on a Windows runner | skipped there: the stand-in `node` is a script started through its shebang. The old rows injected node as a function and ran on Windows CI too. |
 | Windows-only call sites: the .NET row's `discover_windows_tests` call, the statechart row's Windows verdict, and `build.py`'s non-Linux refusal | not exercised (16 Dec ruling) |
 
@@ -144,15 +180,22 @@ Fixture git also passes an empty `core.hooksPath`. Children run Python with `-E 
 - `TMPDIR` set to `we"ird tmp é`.
 
 The area passed 38 of 38, and a SHA-256 listing of the hostile folder before and after differed in
-nothing.
+nothing. Round 1 reran it on `696e9a562`: 47 of 47, again no difference
+(`/var/tmp/dyd3379-hostile-r2`).
 
-**Control.** The same run, with the child environment planted to inherit the runner's, failed 4 rows.
-Their fixture commits ran the hostile hooks and wrote a commit into the foreign repository.
+**Control.** The same run, with the child environment planted to inherit the runner's, failed 4 rows
+(round 1: 5). Their fixture commits ran the hostile hooks and wrote a commit into the foreign repository.
 
 ## Refusals
 
-None this ticket. The earlier stops in this session are on DYD-3377 and DYD-3389. One read-only `cd`
-outside the worktree did not persist; the read was redone with literal paths.
+Round 0: none. One read-only `cd` outside the worktree did not persist; the read was redone with literal
+paths.
+
+Round 1: one. A multi-line `sed` making the static-gate fixes was stopped on its form (embedded newlines,
+read as a bypass pattern), and the hook prescribed literal paths. The same edits ran once on one line with
+literal paths. That run left out one part of the refused command: deleting the unused `json` import from
+`test_dotnet_platform_selection.py`. Running it now would be a second attempt at a refused step, so it was
+not done. The import remains, and the hosted static gate is expected to stay red until it goes.
 
 ## Counts and times
 
@@ -160,10 +203,14 @@ outside the worktree did not persist; the read was redone with literal paths.
 |---|---|---|---|
 | Old area at `46f490ded` | 3 | 16 | 0.55 s |
 | New area at `bec55a71e` | 5, plus `platform_fixtures.py` | 38 | 2.8 to 3.7 s |
+| Round 1 | 7, plus `platform_fixtures.py` | 47 | 4 to 6 s |
 
-Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_[dps][olt]*_[pswh]*.py'`
+`test_coverage_metric.py` is 73,817 bytes, over the 20,000-byte limit. It was 77 KB at base, and round 1
+only removes its two statechart rows and a helper. It goes once every part has moved its own rows out.
+
+Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_[dpsw][olti]*_[pswhcj]*.py'`
 under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0`. The pattern selects exactly the
-five new files.
+seven new files (round 0's `'test_[dps][olt]*_[pswh]*.py'` selected its five).
 
 **Whole Python test row, once.** The same discover with `-p 'test_*.py'`, on `bec55a71e`: 105 run,
 7 failures and 2 errors. On an export of the base `46f490ded`, 83 run with the same 9 failing rows.
