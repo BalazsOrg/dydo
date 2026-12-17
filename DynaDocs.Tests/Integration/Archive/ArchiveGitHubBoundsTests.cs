@@ -26,7 +26,11 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         var clock = Stopwatch.StartNew();
         try
         {
-            await AssertRefusedAsync("a lookup that never answers", "archive", "branch", "topic");
+            // A run with no bound would wait forever; after 90 s the held gh is ended and the row fails.
+            var run = Task.Run(() => AssertRefusedAsync("a lookup that never answers", "archive", "branch", "topic"));
+            var first = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(90)));
+            Assert.True(first == run, "the run was still waiting on gh after 90 s");
+            await run;
             Assert.True(clock.Elapsed < TimeSpan.FromSeconds(45), $"the refusal took {clock.Elapsed}");
             Assert.NotNull(GitHub.Held("metadata", "first"));
         }

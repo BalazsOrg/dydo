@@ -44,7 +44,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
 
     public static TheoryData<string> Proved =>
     [
-        "public with no open PR", "private, no fork and no forks", "a fork's same-named branch has a PR into main",
+        "public with no open PR", "a public fork with forks", "private, no fork and no forks", "a fork's same-named branch has a PR into main",
         "unrelated PRs over two pages",
     ];
 
@@ -159,7 +159,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
         var pull = row switch
         {
             "a closed PR in the open listing" => Pull("PR_1", "work", "main", state: "CLOSED"),
-            "a head repository whose id and name disagree" => Pull("PR_1", "work", "main", headSlug: ForkSlug),
+            "a head repository whose id and name disagree" => Pull("PR_1", "work", "main", headId: ForkId),
             _ => Pull("PR_1", "work", "main", baseId: UpstreamId, baseSlug: UpstreamSlug),
         };
         Own(tip, Last([pull]));
@@ -168,13 +168,14 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (public: complete head and own listings with no PR using the ref; private: closed-world authority; either is eligible)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (public, forks or not: complete head and own listings with no PR using the ref; private: closed-world authority; either is eligible)")]
     [MemberData(nameof(Proved))]
     public async Task CompleteEligibility_LetsTheRunProceed(string row)
     {
         var tip = PublishedTopic();
         switch (row)
         {
+            case "a public fork with forks": Eligible(tip, fork: true, forks: 12); break;
             case "private, no fork and no forks": Eligible(tip, "private"); break;
             case "a fork's same-named branch has a PR into main":
                 Own(tip, Last([Pull("PR_1", "topic", "main", headId: ForkId, headSlug: ForkSlug)]));

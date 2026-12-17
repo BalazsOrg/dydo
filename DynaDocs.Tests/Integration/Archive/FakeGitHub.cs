@@ -72,9 +72,15 @@ internal sealed class FakeGitHub(string state)
         return File.Exists(file) && int.TryParse(File.ReadAllText(file).Trim(), out var pid) ? pid : null;
     }
 
-    /// <summary>Lets the held call answer. Call only once <see cref="Held"/> names it: opening the FIFO waits for its reader.</summary>
-    public void Release(string kind, string page) =>
-        File.WriteAllText(Path.Combine(state, $"{kind}-{page}.fifo"), "go\n");
+    /// <summary>
+    /// Lets the held call answer. The FIFO is opened for reading and writing, which never waits for
+    /// a reader, so a release after the call was killed returns at once instead of hanging the row.
+    /// </summary>
+    public void Release(string kind, string page)
+    {
+        using var fifo = new FileStream(Path.Combine(state, $"{kind}-{page}.fifo"), FileMode.Open, FileAccess.ReadWrite);
+        fifo.Write("go\n"u8);
+    }
 
     /// <summary>A GraphQL pull-request connection page: totalCount, pageInfo and nodes.</summary>
     public static JsonObject Page(JsonArray nodes, int total, string? endCursor, bool hasNext) => new()
