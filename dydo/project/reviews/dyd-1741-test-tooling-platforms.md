@@ -93,6 +93,7 @@ function; the new ones put a stand-in `node` on PATH and run the command line.
 | `test_coverage_metric.py`'s `test_a_skipped_selected_windows_statechart_test_fails_the_row` and `test_a_statechart_module_the_platform_scope_drops_is_still_noted` | kept for DYD-3390. Both go through the TypeScript coverage row, whose exits the 17 Dec ruling gives to the JS and TS leaf; the second also needs the statechart denominator (node). |
 | The refusals every union shares (a foreign or dirty commit) in `coverage_union.py` | DYD-3390 |
 | `windows_job.py` | nothing here. Its `validate` requires Windows CPython 3.14, and the spec gives it no Linux promise; the C# campaign's spec (part 3) owns it. |
+| The Windows statechart run's rows on a Windows runner | skipped there: the stand-in `node` is a script started through its shebang. The old rows injected node as a function and ran on Windows CI too. |
 | Windows-only call sites: the .NET row's `discover_windows_tests` call, the statechart row's Windows verdict, and `build.py`'s non-Linux refusal | not exercised (16 Dec ruling) |
 
 ## Findings

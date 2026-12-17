@@ -6,6 +6,7 @@ child PATH: like node, it fails on a test file that does not exist and needs the
 working folder; it then writes the TAP report the case plans and exits as planned. Each row decides the
 by-name verdict over that report."""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -43,6 +44,7 @@ def ok(names):
     return [f'ok {index} - {name}' for index, name in enumerate(names, 1)]
 
 
+@unittest.skipUnless(os.name == 'posix', 'the stand-in node is a script started through its shebang')
 class WindowsStatechartRunTests(unittest.TestCase):
     def setUp(self):
         self.scratch = Scratch(self)
