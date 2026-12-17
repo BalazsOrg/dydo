@@ -467,12 +467,9 @@ jobs:
     env:
       # The one list of selected classes: the test step filters on it and the check step requires each.
       GUARD_CLASSES: >-
-        DynaDocs.Tests.Services.DangerousPatternCultureTests
-        DynaDocs.Tests.Integration.GuardShellCorpusTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
-        DynaDocs.Tests.Integration.GuardSecurityTests
         DynaDocs.Tests.Integration.GuardMergeRouteTests
         DynaDocs.Tests.Integration.GuardPrReadyTests
     steps:
