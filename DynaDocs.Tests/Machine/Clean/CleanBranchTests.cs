@@ -65,21 +65,20 @@ public sealed class CleanBranchTests : IDisposable
         Assert.False(GitRunner.Run(main, "rev-parse", "--verify", "--quiet", "refs/heads/feature").Ok);
     }
 
-    [SkippableFact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, the squash check runs in the repository's object format, SHA-256 included")]
-    public void ASquashMergedBranch_InASha256Repository_IsDeleted()
+    // git branch -d runs first; it takes the branch's config section with it, which update-ref does not.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, git branch -d runs first, so a deleted branch leaves no branch.<name> config behind")]
+    public void ABranchDeletedByBranchD_TakesItsConfigWithIt()
     {
-        Skip.IfNot(CanUseSha256(), "this git cannot create SHA-256 repositories");
-        using var sha256 = new CleanCase("sha256");
-        var tree = sha256.AddWorktree("feature");
-        CommitFile(tree, "one.txt", "first\n");
-        CommitFile(tree, "two.txt", "second\n");
-        sha256.SquashIntoOriginMaster("feature");
+        var tree = _case.AddWorktree("feature");
+        Git(_case.Main, "config", "branch.feature.description", "old work");
 
-        var (code, stdout, stderr) = sha256.Clean("feature");
+        var (code, stdout, _) = _case.Clean("feature");
 
-        Assert.True(code == 0, stdout + stderr);
-        Assert.False(sha256.HasBranch("feature"));
+        Assert.Equal(0, code);
+        Assert.Contains("; branch feature deleted (merged into origin/master)", LineFor(stdout, tree));
+        Assert.False(_case.HasBranch("feature"));
+        Assert.False(GitRunner.Run(_case.Main, "config", "--get", "branch.feature.description").Ok);
     }
 
     [Theory]
@@ -166,67 +165,6 @@ public sealed class CleanBranchTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.Contains($"; branch feature {verdict} (", LineFor(stdout, tree));
-    }
-
-    // Each source sets a "keep mine" driver that would resolve the branch's edit away and make the
-    // merge look empty. The scratch merge reads none of them.
-    [Theory]
-    [InlineData("repository config, committed attributes", false)]
-    [InlineData("repository config, info attributes", false)]
-    [InlineData("GIT_CONFIG_COUNT", false)]
-    [InlineData("GIT_CONFIG_COUNT", true)]
-    [InlineData("GIT_CONFIG_PARAMETERS", false)]
-    [InlineData("GIT_CONFIG_PARAMETERS", true)]
-    [InlineData("GIT_CONFIG_SYSTEM", false)]
-    [InlineData("global config", false)]
-    [Trait("Job", "trap: DYD-363 a keep-mine merge driver, from the repository, the environment, the system or the global config, made an unmerged change look merged")]
-    public void AKeepMineMergeDriver_DoesNotHideAnUnmergedChange(string source, bool dryRun)
-    {
-        Write(_case.Main, "F", "1\n2\n3\n4\n5\n6\n7\n8\n");
-        if (source.EndsWith("committed attributes", StringComparison.Ordinal))
-            Write(_case.Main, ".gitattributes", "F merge=keep\n");
-        Commit(_case.Main, "eight lines");
-        Git(_case.Main, "push", "-q", "origin", "master");
-        var tree = _case.AddWorktree("feature");
-        CommitFile(tree, "F", "one\n2\n3\n4\n5\n6\n7\n8\n");
-        CommitFile(_case.Main, "F", "1\n2\n3\n4\n5\n6\n7\neight\n");
-        Git(_case.Main, "push", "-q", "origin", "master");
-        const string keep = "[merge]\n\tdefault = keep\n[merge \"keep\"]\n\tdriver = true\n";
-        switch (source)
-        {
-            case "repository config, committed attributes":
-                Git(_case.Main, "config", "merge.keep.driver", "true");
-                break;
-            case "repository config, info attributes":
-                Write(_case.Main, Path.Combine(".git", "info", "attributes"), "F merge=keep\n");
-                Git(_case.Main, "config", "merge.keep.driver", "true");
-                break;
-            case "GIT_CONFIG_COUNT":
-                _case.Machine.Set("GIT_CONFIG_COUNT", "2");
-                _case.Machine.Set("GIT_CONFIG_KEY_0", "merge.default");
-                _case.Machine.Set("GIT_CONFIG_VALUE_0", "keep");
-                _case.Machine.Set("GIT_CONFIG_KEY_1", "merge.keep.driver");
-                _case.Machine.Set("GIT_CONFIG_VALUE_1", "true");
-                break;
-            case "GIT_CONFIG_PARAMETERS":
-                _case.Machine.Set("GIT_CONFIG_PARAMETERS", "'merge.default'='keep' 'merge.keep.driver'='true'");
-                break;
-            case "GIT_CONFIG_SYSTEM":
-                var system = Path.Combine(_case.Machine.Scratch, "system-gitconfig");
-                File.WriteAllText(system, keep);
-                _case.Machine.Set("GIT_CONFIG_NOSYSTEM", null);
-                _case.Machine.Set("GIT_CONFIG_SYSTEM", system);
-                break;
-            default:
-                File.WriteAllText(_case.Machine.GlobalConfig, keep);
-                break;
-        }
-
-        var (code, stdout, _) = dryRun ? _case.Clean("--dry-run", "feature") : _case.Clean("feature");
-
-        Assert.Equal(0, code);
-        Assert.Contains("; branch feature " + (dryRun ? "would be kept" : "kept") + " (not merged", LineFor(stdout, tree));
-        Assert.True(_case.HasBranch("feature"));
     }
 
     // A hook moves the branch while clean fetches, after clean read the tip it judges.

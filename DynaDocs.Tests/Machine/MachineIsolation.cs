@@ -23,8 +23,9 @@ internal sealed class MachineIsolation : IDisposable
 {
     public const string NoShell = "dydo-test-no-shell";
 
+    // BASH_ENV and ENV name a startup file a non-interactive bash or sh runs, --norc or not.
     private static readonly string[] Cleared =
-        ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"];
+        ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "BASH_ENV", "ENV"];
 
     private readonly Dictionary<string, string?> _saved = [];
     private readonly string _directory = Environment.CurrentDirectory;
@@ -69,6 +70,23 @@ internal sealed class MachineIsolation : IDisposable
     }
 
     public string Folder(string name) => Directory.CreateDirectory(Path.Combine(Scratch, name)).FullName;
+
+    /// <summary>
+    /// Runs a test class's own setup after this isolation is in force. xUnit disposes no instance
+    /// whose constructor threw, so a setup that throws disposes the isolation before rethrowing.
+    /// </summary>
+    public void Setup(Action setup)
+    {
+        try
+        {
+            setup();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
 
     public void Dispose()
     {

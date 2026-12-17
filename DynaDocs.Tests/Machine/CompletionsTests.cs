@@ -60,16 +60,44 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         Assert.Equal(expected.Split(' '), Complete(words));
     }
 
-    [Fact]
-    [Trait("Job", "contract: DR 015 and dydo-commands.md completion offers the documented top-level commands")]
-    public void CompletionCommand_OffersTheDocumentedTopLevelCommands()
+    // The documented top-level commands, less the two DYD-1227 records completion lacks (mode,
+    // statechart); an offered word that is no command (DYD-1523's complete) is that ticket's row.
+    private const string TopLevel =
+        "init adopt check fix index graph guard map survey archive clean pr-ready merge validate gap-check completions version help";
+
+    [Theory]
+    [InlineData(TopLevel, false, "1", "dydo", "")]
+    [InlineData("claude codex all none", true, "2", "dydo", "init", "")]
+    [InlineData("bash zsh powershell", true, "2", "dydo", "completions", "")]
+    [InlineData("branch worktree list restore", true, "2", "dydo", "archive", "")]
+    [InlineData("stats", true, "2", "dydo", "graph", "")]
+    [Trait("Job", "contract: DR 015 and dydo-commands.md completion offers every documented top-level command, and exactly the documented values after init, completions, archive and graph")]
+    public void CompletionCommand_OffersTheDocumentedCommandsAndValues(string expected, bool exact, params string[] call)
     {
-        var (code, stdout, _) = DydoCli.Run("_complete", "1", "dydo", "");
+        var (code, stdout, _) = DydoCli.Run(["_complete", .. call]);
         var offered = stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(0, code);
-        Assert.All(new[] { "check", "fix", "index", "init", "graph", "validate", "completions", "clean", "merge", "archive", "version", "help" },
-            command => Assert.Contains(command, offered));
+        if (exact)
+            Assert.Equal(expected.Split(' ').Order(StringComparer.Ordinal), offered.Order(StringComparer.Ordinal));
+        else
+            Assert.All(expected.Split(' '), command => Assert.Contains(command, offered));
+    }
+
+    // _complete takes the 0-based index of the word under the cursor, then every word, dydo first.
+    // zsh's CURRENT is 1-based; PowerShell's index is the last word's, one more after a trailing space.
+    [Theory]
+    [InlineData("zsh", "completions=(\"${(@f)$(dydo _complete \"$((CURRENT-1))\" \"${words[@]}\" 2>/dev/null)}\")")]
+    [InlineData("powershell", "$position = $words.Count - 1")]
+    [InlineData("powershell", "if ($cmdText[-1] -eq ' ') { $position++ }")]
+    [InlineData("powershell", "$completions = & dydo _complete $position @words 2>$null")]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo completions, the zsh and PowerShell scripts hand _complete the 0-based cursor index and every word; read at the output, since neither shell runs on every runner")]
+    public void ZshAndPowerShellScripts_PassTheCursorIndexAndTheWords(string shell, string line)
+    {
+        var (code, stdout, _) = DydoCli.Run("completions", shell);
+
+        Assert.Equal(0, code);
+        Assert.Contains(line, stdout.Split('\n', StringSplitOptions.TrimEntries));
     }
 
     // Sources the script dydo prints, then calls its function as bash's completion would.
@@ -96,6 +124,8 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         foreach (var word in words)
             start.ArgumentList.Add(word);
         start.Environment["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+        start.Environment.Remove("BASH_ENV"); // a startup file bash -c runs despite --norc
+        start.Environment.Remove("ENV");
         using var bash = Process.Start(start)!;
         var stdout = bash.StandardOutput.ReadToEndAsync();
         var stderr = bash.StandardError.ReadToEnd();

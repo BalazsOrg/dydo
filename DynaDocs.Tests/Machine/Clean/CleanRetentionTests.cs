@@ -48,6 +48,26 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.False(Directory.Exists(oldest));
     }
 
+    // Sparse files: the sizes count, the disk holds nothing. 30 MB and 1000 MB overrun 1024 MB by
+    // the older entry alone.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo clean, without clean.archiveSizeCapMb the cap is 1024 MB")]
+    public void WithoutACap_TheArchiveIsHeldTo1024Megabytes()
+    {
+        var older = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "older", 0);
+        var newer = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "newer", 0);
+        foreach (var (entry, megabytes) in new[] { (older, 30L), (newer, 1000L) })
+        {
+            using var file = new FileStream(Path.Combine(entry, "tracked.patch"), FileMode.Open, FileAccess.Write);
+            file.SetLength(megabytes * 1024 * 1024);
+        }
+
+        var (code, _, _) = _case.Clean("--all");
+
+        Assert.Equal(0, code);
+        Assert.Equal([newer], _case.ArchiveEntries());
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, entries written by the same run are never pruned, even past the cap")]
     public void TheEntryARunWrites_IsNeverPrunedByThatRun()
@@ -176,9 +196,35 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.Equal(2, code);
         var probe = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(stranded)!, "stranded.dydo-clean-probe-*"));
         Assert.StartsWith($"failed {stranded}: ", LineFor(stdout, stranded + ":"));
-        Assert.Contains(probe, stdout);
+        Assert.Contains($"Move-Item -LiteralPath '{probe}' -Destination '{stranded}'", LineFor(stdout, stranded + ":"));
         Assert.False(Directory.Exists(other));
         Assert.Contains("branch refs/heads/stranded\nlocked", Git(_case.Main, "worktree", "list", "--porcelain").Text.ReplaceLineEndings("\n"));
         Assert.True(File.Exists(Path.Combine(probe, "readme.md")));
+    }
+
+    // An indexer or a virus scanner can hold the folder for a moment: the first move back fails, the retry succeeds.
+    [Fact]
+    [Trait("Job", "trap: DYD-362 a move back that failed once stranded the tree; the probe retries it, and the tree, back in place and not busy, is removed")]
+    public void ABusyProbeWhoseMoveBackFailsOnce_RetriesIt_AndTheTreeIsRemoved()
+    {
+        var tree = _case.AddWorktree("feature");
+        var failures = 0;
+        void MoveBackFailsOnce(string from, string to)
+        {
+            if (to == tree && failures++ == 0)
+                throw new IOException("held for a moment");
+            Directory.Move(from, to);
+        }
+
+        var cleaner = new WorktreeCleaner(_case.Main, _case.T3Root,
+            path => WorktreeProcessProbe.RenameProbe(path, MoveBackFailsOnce, TimeSpan.Zero));
+
+        var (code, stdout, _) = ConsoleCapture.All(() => cleaner.Clean(["feature"], all: false, dryRun: false));
+
+        Assert.Equal(2, failures); // one failed move back, then the retry
+        Assert.Equal(0, code);
+        Assert.StartsWith($"removed {tree}; ", LineFor(stdout, tree));
+        Assert.False(Directory.Exists(tree));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(tree)!, "feature.dydo-clean-probe-*"));
     }
 }

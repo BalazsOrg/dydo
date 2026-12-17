@@ -65,23 +65,32 @@ public sealed class CleanTargetTests : IDisposable
         Assert.True(Directory.Exists(tree));
     }
 
+    // Each row's reason names what the spec names: the main checkout, the current directory, the
+    // lock, T3, the running process, the dydo.json.
     [Theory]
-    [InlineData("main checkout")]
-    [InlineData("current directory")]
-    [InlineData("locked")]
-    [InlineData("under T3")]
-    [InlineData("busy")]
-    [InlineData("dydo.json at HEAD")]
-    [InlineData("dydo.json in the tree")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one under T3's root, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362, DYD-407")]
-    public void AWorktreeItNeverTouches_IsSkippedWithItsReason_AndKeepsItsBranch(string kind)
+    [InlineData("main checkout", "main checkout")]
+    [InlineData("current directory", "current directory")]
+    [InlineData("locked", "locked")]
+    [InlineData("locked, detached", "locked")]
+    [InlineData("under T3", "T3")]
+    [InlineData("busy", "running process")]
+    [InlineData("dydo.json at HEAD", "dydo.json")]
+    [InlineData("dydo.json in the tree", "dydo.json")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one under T3's root, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included), DYD-407")]
+    public void AWorktreeItNeverTouches_IsSkippedWithItsReason_AndKeepsItsBranch(string kind, string reason)
     {
         var tree = kind switch
         {
             "main checkout" => _case.Main,
             "under T3" => _case.AddWorktree("feature", Path.Combine(_case.T3Root, "thread")),
+            "locked, detached" => Path.Combine(_case.Main, ".claude", "worktrees", "detached"),
             _ => _case.AddWorktree("feature"),
         };
+        if (kind == "locked, detached")
+        {
+            Git(_case.Main, "worktree", "add", "-q", "--detach", tree);
+            Git(_case.Main, "worktree", "lock", tree);
+        }
         Write(tree, "notes.txt", "draft\n");
         Process? user = null;
         switch (kind)
@@ -119,8 +128,11 @@ public sealed class CleanTargetTests : IDisposable
             Assert.Empty(_case.ArchiveEntries());
             var line = LineFor(stdout, tree);
             Assert.StartsWith($"skipped {tree}: ", line);
-            Assert.EndsWith(kind == "main checkout" ? "branch master kept (worktree not removed)" : "branch feature kept (worktree not removed)", line);
-            Assert.True(_case.HasBranch(kind == "main checkout" ? "master" : "feature"));
+            Assert.Contains(reason, line[..line.LastIndexOf("; ", StringComparison.Ordinal)][$"skipped {tree}: ".Length..]);
+            var branch = kind switch { "main checkout" => "master", "locked, detached" => null, _ => "feature" };
+            Assert.EndsWith(branch == null ? "; no branch (detached HEAD)" : $"branch {branch} kept (worktree not removed)", line);
+            if (branch != null)
+                Assert.True(_case.HasBranch(branch));
         }
         finally
         {

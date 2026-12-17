@@ -18,7 +18,7 @@ public sealed class CompletionProfileTests : IDisposable
 
     private readonly MachineIsolation _machine = new("dydo-profile-");
 
-    public CompletionProfileTests() => Environment.CurrentDirectory = _machine.Folder("project");
+    public CompletionProfileTests() => _machine.Setup(() => Environment.CurrentDirectory = _machine.Folder("project"));
 
     public void Dispose() => _machine.Dispose();
 
@@ -30,6 +30,9 @@ public sealed class CompletionProfileTests : IDisposable
     [Trait("Job", "contract: dydo-commands-core.md dydo init, init and --join append a dydo completions line to the shell profile they detect, after the profile's own bytes, once")]
     public void InitAndJoin_AppendTheCompletionLineToTheDetectedProfile_Once(string by, string shell, string profile, string? existing, string line)
     {
+        if (OperatingSystem.IsWindows())
+            return; // there the profile is under the real UserProfile known folder, which no HOME moves
+
         var path = Path.Combine(_machine.Home, profile);
         var original = existing == null ? [] : Encoding.UTF8.GetBytes(existing);
         if (existing != null)
@@ -83,6 +86,17 @@ public sealed class CompletionProfileTests : IDisposable
 
         Assert.Equal(original.Concat(encoding.GetBytes($"\n{Marker}\n{PowerShellLine}\n")), first);
         Assert.Equal(first, File.ReadAllBytes(profile));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init, the PowerShell profile init detects gets the completion line even when neither it nor its folder exists yet")]
+    public void PowerShellProfile_ThatDoesNotExistYet_IsCreatedWithTheLine()
+    {
+        var profile = Path.Combine(_machine.Home, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+
+        ShellCompletionInstaller.InstallToProfile("powershell", profile);
+
+        Assert.Equal(Encoding.UTF8.GetBytes($"\n{Marker}\n{PowerShellLine}\n"), File.ReadAllBytes(profile));
     }
 
     [Theory]

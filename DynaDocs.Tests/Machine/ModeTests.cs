@@ -32,11 +32,11 @@ public sealed class ModeTests : IDisposable
 
     // A machine has its local application data folder. Without it the store lands in the working
     // directory (DYD-3360), which is why every case also works in a scratch project.
-    public ModeTests()
+    public ModeTests() => _machine.Setup(() =>
     {
         Directory.CreateDirectory(StoreRoot);
         Environment.CurrentDirectory = _machine.Folder("project");
-    }
+    });
 
     public void Dispose() => _machine.Dispose();
 
@@ -92,14 +92,21 @@ public sealed class ModeTests : IDisposable
         Assert.Equal($"overnight: {stored ?? "off"}" + Environment.NewLine, Mode("show").Stdout);
     }
 
-    // Each fixture fails the write for any user, root included: a file where the store's folder
-    // belongs, a folder where the store belongs, and a store that links to itself.
-    [Theory]
-    [InlineData("folder is a file")]
-    [InlineData("store is a folder")]
-    [InlineData("store links to itself")]
-    [Trait("Job", "trap: DYD-644 a mode set the store refuses failed noisily or half-wrote; it must fail with exit 2 and one error naming the store and its cause, and leave the store as it was")]
-    public void Set_TheStoreRefuses_IsOneErrorNamingTheStoreAndItsCause(string fixture)
+    // The first three fixtures fail the write for any user, root included: a file where the store's
+    // folder belongs, a folder where the store belongs, a store that links to itself. The populated
+    // store holds a valid value and is read-only, which root may still write: that row checks its own
+    // fixture and is skipped where the write would succeed.
+    [SkippableTheory]
+    [InlineData("folder is a file", "on")]
+    [InlineData("folder is a file", "off")]
+    [InlineData("store is a folder", "on")]
+    [InlineData("store is a folder", "off")]
+    [InlineData("store links to itself", "on")]
+    [InlineData("store links to itself", "off")]
+    [InlineData("populated read-only store", "on")]
+    [InlineData("populated read-only store", "off")]
+    [Trait("Job", "trap: DYD-644 a mode set the store refuses failed noisily or half-wrote; on either transition it must fail with exit 2 and one error naming the store and its cause, and leave the store's bytes as they were")]
+    public void Set_TheStoreRefuses_IsOneErrorNamingTheStoreAndItsCause(string fixture, string target)
     {
         var folder = Path.GetDirectoryName(Store)!;
         Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
@@ -111,22 +118,29 @@ public sealed class ModeTests : IDisposable
             case "store is a folder":
                 Directory.CreateDirectory(Store);
                 break;
-            default:
+            case "store links to itself":
                 Directory.CreateDirectory(folder);
                 File.CreateSymbolicLink(Store, Store);
                 break;
+            default:
+                Assert.Equal(0, Mode("set", "overnight", target == "on" ? "off" : "on").Code);
+                File.SetAttributes(Store, FileAttributes.ReadOnly);
+                break;
         }
-        var cause = Refusal(folder);
+        var refusal = Refusal(folder);
+        Skip.If(refusal == null, "this user can write a read-only file (root), so the fixture cannot refuse the set");
         var before = Snapshot(Path.GetDirectoryName(folder)!);
 
-        var (code, stdout, stderr) = Mode("set", "overnight", "on");
+        var (code, stdout, stderr) = Mode("set", "overnight", target);
 
         Assert.Equal(2, code);
         Assert.Equal("", stdout);
         var line = Assert.Single(stderr.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains(Store, line);
-        Assert.Contains(cause, line);
+        Assert.Contains(refusal, line);
         Assert.Equal(before, Snapshot(Path.GetDirectoryName(folder)!));
+        if (fixture == "populated read-only store")
+            Assert.Equal($"overnight: {(target == "on" ? "off" : "on")}" + Environment.NewLine, Mode("show").Stdout);
     }
 
     // An agent's mode set reaches the guard first: a Codex shell call, as VerificationModeTests sent it.
@@ -149,6 +163,7 @@ public sealed class ModeTests : IDisposable
         });
 
         var first = await Guard(payload);
+        var afterDenial = File.ReadAllBytes(Store);
         var retry = await Guard(payload);
         var afterGuard = File.ReadAllBytes(Store);
         var set = Mode("set", "overnight", target);
@@ -156,6 +171,7 @@ public sealed class ModeTests : IDisposable
         Assert.Equal(0, first.Code);
         Assert.Contains("\"permissionDecision\":\"deny\"", first.Stdout);
         Assert.Contains("chief of staff", first.Stdout);
+        Assert.Equal(before, afterDenial);
         Assert.Equal((0, ""), (retry.Code, retry.Stdout));
         Assert.Equal(before, afterGuard);
         Assert.Equal(0, set.Code);
@@ -176,16 +192,12 @@ public sealed class ModeTests : IDisposable
             : DydoCli.Run(["mode", .. args]);
 
     // The message the filesystem gives for the write a set makes.
-    private string Refusal(string folder)
+    // The message the filesystem gives for the write a set makes, or null when the write would succeed.
+    private string? Refusal(string folder) => Record.Exception(() =>
     {
-        var refusal = Record.Exception(() =>
-        {
-            Directory.CreateDirectory(folder);
-            using var stream = new FileStream(Store, FileMode.Open, FileAccess.Write);
-        });
-        Assert.NotNull(refusal);
-        return refusal.Message;
-    }
+        Directory.CreateDirectory(folder);
+        using var stream = new FileStream(Store, FileMode.Open, FileAccess.Write);
+    })?.Message;
 
     private static SortedDictionary<string, string> Snapshot(string root) => new(
         new DirectoryInfo(root).EnumerateFileSystemInfos("*", SearchOption.TopDirectoryOnly)

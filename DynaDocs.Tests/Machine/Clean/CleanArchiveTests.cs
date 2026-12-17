@@ -31,12 +31,18 @@ public sealed class CleanArchiveTests : IDisposable
         File.CreateSymbolicLink(Path.Combine(tree, "note-link"), Path.Combine(outside, "kept.txt"));
         var head = _case.Tip("feature");
         var before = Snapshot(tree);
+        var started = DateTime.UtcNow.AddSeconds(-1);
 
         var (code, stdout, stderr) = _case.Clean("feature");
 
         Assert.Equal(0, code);
         Assert.False(Directory.Exists(tree));
         var entry = Assert.Single(_case.ArchiveEntries());
+        var name = System.Text.RegularExpressions.Regex.Match(Path.GetFileName(entry), @"^(\d{8}T\d{6}Z)-feature$");
+        Assert.True(name.Success, $"entry {Path.GetFileName(entry)} is not <UTC timestamp>-feature");
+        var stamp = DateTime.ParseExact(name.Groups[1].Value, "yyyyMMdd'T'HHmmss'Z'",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
+        Assert.InRange(stamp, started.AddSeconds(-1), DateTime.UtcNow);
         Assert.StartsWith($"archived and removed {tree} -> {entry}; ", LineFor(stdout, tree));
         Assert.StartsWith($"WARNING: {tree} holds uncommitted work", stderr);
         foreach (var path in new[] { "readme.md", "logo.bin", "notes/todo.bin", "dydo/agents/Ada/state.md", "linked", "note-link", entry })
@@ -113,6 +119,31 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.Contains("; 4 build-output file(s)", LineFor(stdout, tree));
         Assert.Contains("4 build-output file(s)", stderr);
         Assert.DoesNotContain("out.dll", stderr);
+    }
+
+    // HEAD's dydo.json names docs, the working tree's names notes, and dydo is the default: three
+    // different roots at once, ignored evidence under each.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
+    public void EvidenceUnderThreeDifferentRootsAtOnce_IsAllArchived()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", ".claude/worktrees/\n.claude/skills/\nnode_modules/\nbin/\ndydo/agents/\ndocs/agents/\nnotes/agents/\n");
+        Write(tree, "dydo.json", """{"structure":{"root":"docs"}}""");
+        Commit(tree, "config at HEAD");
+        Write(tree, "dydo.json", """{"structure":{"root":"notes"}}""");
+        string[] evidence = ["docs/agents/Ada/state.md", "dydo/agents/Ben/state.md", "notes/agents/Cy/state.md"];
+        foreach (var path in evidence)
+            Write(tree, path, $"evidence of {path}\n");
+
+        var (code, _, _) = _case.Clean("feature");
+
+        Assert.Equal(0, code);
+        var entry = Assert.Single(_case.ArchiveEntries());
+        var archived = Path.Combine(entry, "evidence");
+        Assert.Equal(evidence, Directory.GetFiles(archived, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(archived, path).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        Assert.All(evidence, path => Assert.Equal($"evidence of {path}\n", File.ReadAllText(Path.Combine(archived, path))));
     }
 
     [Fact]
