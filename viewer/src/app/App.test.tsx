@@ -328,5 +328,34 @@ describe('App navigation and fitting', () => {
     expect(card('T-X')).not.toBeNull();
     expect(scale()).toBeGreaterThan(expanded);
   });
+
+  it('drops a focus Collapse all hides, so its link reopens collapsed', async () => {
+    served.graphTwo = () => json(graphTwoNested);
+    const { unmount } = open('?team=team-2&project=project-2&focus=E&expanded=Q');
+    await waitFor(() => expect(card('T-E')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    await waitFor(() => expect(card('T-E')).toBeNull());
+    expect(window.location.search).toBe('?team=team-2&project=project-2');
+    unmount();
+    open(window.location.search);
+    await waitFor(() => expect(card('T-Q')).not.toBeNull());
+    expect(card('T-E')).toBeNull();
+    expect(window.location.search).toBe('?team=team-2&project=project-2');
+  });
+
+  it('keeps the focus on a top-level card through Collapse all', async () => {
+    open('?team=team-1&project=project-1&focus=X&expanded=P');
+    await waitFor(() => expect(card('T-A')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    await waitFor(() => expect(card('T-A')).toBeNull());
+    expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
+  });
+
+  it('opens the plates above the card a focus-only link names', async () => {
+    served.graphTwo = () => json(graphTwoNested);
+    open('?team=team-2&project=project-2&focus=E');
+    await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
+    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
+  });
 });
 

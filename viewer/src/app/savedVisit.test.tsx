@@ -80,6 +80,35 @@ it.each(['lookup', 'fetch', 'hold', 'layout'])('A to B to A ignores the old A vi
   vi.useRealTimers();
 });
 
+it.each([
+  ['reveals it once the fresh map places it under its plate', null, '?team=t&project=project-1&focus=E&expanded=Q'],
+  ['leaves it hidden after the user focuses another card', 'Q', '?team=t&project=project-1&focus=Q'],
+])('a focused card the saved map lacks: %s', async (_, refocus, search) => {
+  vi.useFakeTimers();
+  const fresh = deferred<Response>();
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    if (path.startsWith('/api/graph')) return fresh.promise;
+    const body = path.startsWith('/api/saved') ? { snapshot: { graph: makeGraph([makeIssue('Q')]), fetchedAt: '2026-10-04T12:00:00Z' } } : { teams: [], projects: [] };
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  }));
+  const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => Promise.resolve(graph) } as unknown as import('elkjs/lib/elk-api').ELK;
+  window.history.replaceState(null, '', '/?team=t&project=project-1&focus=E');
+  render(<App elk={elk} />);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(screen.getByText('Issue Q')).toBeTruthy();
+  if (refocus !== null) {
+    act(() => {
+      window.history.replaceState(null, '', `/?team=t&project=project-1&focus=${refocus}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+  }
+  fresh.resolve(new Response(JSON.stringify(makeGraph([makeIssue('Q'), makeIssue('E', { parentId: 'Q' })]))));
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(window.location.search).toBe(search);
+  expect(screen.queryByText('Issue E') !== null).toBe(refocus === null);
+  vi.useRealTimers();
+});
+
 it('a failed saved layout falls back to ordinary fresh loading and enables retry after fresh failure', async () => {
   const fresh = deferred<Response>();
   let saved = true;
