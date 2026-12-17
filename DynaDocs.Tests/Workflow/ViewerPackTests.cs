@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Workflow;
 
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Xml.Linq;
 using DynaDocs.Tests.Integration.GuardHook;
@@ -25,9 +26,18 @@ public sealed class ViewerPackTests : IDisposable
 
     public ViewerPackTests()
     {
-        _project = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
-        WriteProject();
-        Succeeds("restore", "--source", _project, "--configfile", Path.Combine(_project, "NuGet.Config"));
+        // xUnit disposes no instance whose constructor threw, so a failed setup removes its own folder.
+        try
+        {
+            _project = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
+            WriteProject();
+            Succeeds("restore");
+        }
+        catch
+        {
+            TestDirectory.Delete(_root);
+            throw;
+        }
     }
 
     public void Dispose() => TestDirectory.Delete(_root);
@@ -49,14 +59,18 @@ public sealed class ViewerPackTests : IDisposable
         AssertRefused(exitCode, output);
     }
 
-    [Fact]
+    // Pack publishes before it packs unless the project is not publishable; then the build output is the only
+    // assembly to check.
+    [Theory]
     [Trait("Job", "trap: DYD-687, pack --no-build shipped an assembly built before the viewer existed")]
-    public void PackNoBuild_OfAnAssemblyBuiltBeforeTheViewer_FailsWithTheBuildInstructions()
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PackNoBuild_OfAnAssemblyBuiltBeforeTheViewer_FailsWithTheBuildInstructions(bool publishable)
     {
         Succeeds("build", "--no-restore");
         WriteViewer();
 
-        var (exitCode, output) = Run("pack", "--no-restore", "--no-build");
+        var (exitCode, output) = Run("pack", "--no-restore", "--no-build", $"-p:IsPublishable={publishable}");
 
         AssertRefused(exitCode, output);
     }
@@ -147,7 +161,8 @@ public sealed class ViewerPackTests : IDisposable
         project.Descendants("PublishAot").Single().Value = "false";
         project.Save(Path.Combine(_project, "DynaDocs.csproj"));
         Write("Program.cs", "System.Console.WriteLine(\"pack fixture\");");
-        // These stop MSBuild's, NuGet's and the SDK resolver's walk up from the fixture.
+        // These stop MSBuild's, NuGet's and the SDK resolver's walk up from the fixture; the cleared sources leave
+        // restore only the packages folder, so it never reaches a feed.
         Write("Directory.Build.props", "<Project />");
         Write("Directory.Build.targets", "<Project />");
         Write("Directory.Packages.props", "<Project />");
@@ -233,15 +248,12 @@ public sealed class ViewerPackTests : IDisposable
         return document.RootElement.GetProperty("packageFolders").EnumerateObject().First().Name;
     }
 
-    // The muxer on an absolute PATH entry; an empty or relative entry is never searched.
+    // The muxer of the installation running these tests (<root>/shared/Microsoft.NETCore.App/<version>/), never
+    // one PATH names.
     private static string LocateDotnet()
     {
         var name = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
-        return (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Where(Path.IsPathFullyQualified)
-            .Select(directory => Path.Combine(directory, name))
-            .FirstOrDefault(File.Exists)
-            ?? throw new InvalidOperationException($"No {name} on an absolute PATH entry.");
+        var muxer = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", name));
+        return File.Exists(muxer) ? muxer : throw new InvalidOperationException($"No {name} at {muxer}.");
     }
 }
