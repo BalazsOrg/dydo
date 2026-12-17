@@ -6,8 +6,11 @@ Spec: dydo/reference/coverage-tools-measurement.md, "The C# campaign"; the `dotn
 dydo/reference/coverage-tools-coverage.md. Two points come from the code and their tickets, not the
 spec, which DYD-3404 corrects: the subject's suite filters out the Release proofs (DYD-840,
 release-proofs.json `coverageFilter`), and the runner passes the subject its `--verdict` (DYD-2495)."""
+import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from csharp_campaign_fixture import ALIASES, COVERAGE_FILTER, POSIX_ONLY, Campaign
 
@@ -136,6 +139,40 @@ class CampaignVerdictTests(unittest.TestCase):
                 campaign = Campaign(self, test_exit=status, runner_exit=0)
                 campaign.run()
                 self.assertEqual({'exit': status}, campaign.evidence('subject.json'))
+
+
+@POSIX_ONLY
+class CampaignFixtureTests(unittest.TestCase):
+    """The fixture's launcher: the trap of DYD-3423's launcher finding and of DYD-3424."""
+
+    def test_paths_holding_quotes_and_shell_syntax_stay_data(self):
+        """Job: trap: DYD-3423 blocker 2, a temp path holding a quote and a command substitution reaches
+        the fake dotnet as data: the campaign measures, and the substitution never runs"""
+        with tempfile.TemporaryDirectory() as folder:
+            parent = Path(folder).resolve() / "O'Brien $(touch INJECTED)"
+            parent.mkdir()
+            campaign = Campaign(self, temp_parent=parent)
+            self.assertEqual(0, campaign.run(), campaign.result.stderr)
+            self.assertTrue((campaign.results / 'joined.json').is_file())
+            self.assertEqual([], [str(path) for path in Path(folder).rglob('INJECTED')])
+
+    def test_dotnet_is_found_in_the_scratch_folder_or_nowhere(self):
+        """Job: trap: DYD-3424, the campaign's PATH is the scratch folder alone, so a stub that cannot
+        run is no report, exit 2, and no other dotnet is reached"""
+        campaign = Campaign(self)
+        self.assertEqual([str(campaign.stub.parent)], campaign.env['PATH'].split(os.pathsep))
+        campaign.stub.chmod(0o644)
+        self.assertEqual(2, campaign.run())
+        self.assertEqual([], campaign.calls())
+
+    def test_setup_refuses_a_stub_that_cannot_run(self):
+        """Job: trap: DYD-3424, a stub that cannot execute, as on a noexec temp mount, fails at setup
+        naming the stub, before any campaign"""
+        campaign = Campaign(self, stub_mode=0o644)
+        with self.assertRaises(RuntimeError) as raised:
+            campaign.probe()
+        self.assertIn(str(campaign.stub), str(raised.exception))
+        self.assertEqual([], campaign.calls())
 
 
 if __name__ == '__main__':

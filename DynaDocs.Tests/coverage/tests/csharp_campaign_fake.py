@@ -281,6 +281,9 @@ def runner(root, argv, plan):
 
 
 def main(argv):
+    if argv == ['--fixture-probe']:  # the fixture's setup check, never a campaign call
+        print('fixture-probe')
+        return 0
     with here('calls.jsonl').open('a', encoding='utf-8') as out:
         out.write(json.dumps({'argv': argv, 'cwd': os.getcwd()}) + '\n')
     root, plan = Path(os.getcwd()).resolve(), read_json(os.environ['FAKE_DOTNET_SCENARIO'])

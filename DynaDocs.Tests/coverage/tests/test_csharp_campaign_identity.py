@@ -6,6 +6,7 @@ Spec: dydo/reference/coverage-tools-measurement.md, "The C# campaign" and "OpenC
 token schema". Each changed identity is its own method, so a red check can name the input it broke."""
 import unittest
 
+import csharp_campaign_fake as fake
 from csharp_campaign_fixture import POSIX_ONLY, Campaign
 
 
@@ -114,6 +115,14 @@ class RestoredIdentityTests(unittest.TestCase):
                     for row in campaign.evidence(name)}
         self.assertEqual(identity('identity-pre.json'), identity('identity-post.json'))
         self.assertEqual(3, len(identity('identity-post.json')))
+        # The fixture's maintained method, by its known token, signature and point, in both identities.
+        point = {'path': fake.MAINTAINED, 'origin': 'maintained', **fake.POINT}
+        for name in ('identity-pre.json', 'identity-post.json'):
+            with self.subTest(name):
+                [dydo] = [row['facts'] for row in campaign.evidence(name) if row['facts']['assembly_name'] == 'dydo']
+                [method] = [row for row in dydo['methods'] if row['token'] == fake.TOKEN + 1]
+                self.assertEqual('System.Void dydo.A::G()', method['identity'])
+                self.assertEqual([point], [{key: value[key] for key in point} for value in method['points']])
 
     def assert_refused_after_the_run(self, **plan):
         campaign = Campaign(self, **plan)

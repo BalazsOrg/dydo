@@ -1,5 +1,5 @@
 """One C# campaign in a scratch checkout copy, run as run_tests.py runs it: `csharp_coverage.py --root
---result-root --extra-json`, with the fake `dotnet` (csharp_campaign_fake.py) first on a scratch PATH.
+--result-root --extra-json`, with a copy of the fake `dotnet` (csharp_campaign_fake.py) alone on PATH.
 
 The fake is a POSIX shell stub, so these rows run off Windows only (DYD-3414); DYD-3378 asks for no
 Windows proof. The environment is built from nothing: no HOME, XDG, BASH_ENV, proxy, git, NuGet or
@@ -29,14 +29,18 @@ ALIASES = ('bin/Debug/net10.0/dydo.dll', 'DynaDocs.Tests/bin/Debug/net10.0/dydo.
 SOURCE = 'class A { void G() { } }\n'
 
 
+# The stub's only source text: both paths arrive as environment data, never as shell source.
+STUB = '#!/bin/sh\nexec "$FAKE_DOTNET_PYTHON" -I "$FAKE_DOTNET_SCRIPT" "$@"\n'
+
+
 class Campaign:
 
-    def __init__(self, test, **plan):
-        folder = tempfile.TemporaryDirectory()
+    def __init__(self, test, stub_mode=0o755, temp_parent=None, **plan):
+        folder = tempfile.TemporaryDirectory(dir=temp_parent)
         test.addCleanup(folder.cleanup)
         base = Path(folder.name).resolve()
-        if os.pathsep in str(base) or "'" in str(base) or "'" in sys.executable:
-            raise RuntimeError(f'the temp folder {base} cannot sit on PATH or in a shell quote; use another TMPDIR')
+        if os.pathsep in str(base):
+            raise RuntimeError(f'the temp folder {base} holds {os.pathsep!r}, so it cannot sit on PATH; use another TMPDIR')
         self.root = base / 'repo'
         tools = self.root / 'DynaDocs.Tests/coverage'
         tools.mkdir(parents=True)
@@ -49,17 +53,34 @@ class Campaign:
         if plan.get('maintained'):
             (self.root / 'src').mkdir()
             (self.root / 'src/A.cs').write_text(SOURCE, encoding='utf-8')
-        self.fake, scratch = base / 'fake', base / 'bin'
-        for path in (self.fake, scratch, base / 'home', base / 'tmp'):
+        self.fake, self.scratch = base / 'fake', base / 'bin'
+        for path in (self.fake, self.scratch, base / 'home', base / 'tmp'):
             path.mkdir()
-        dotnet = scratch / 'dotnet'
-        dotnet.write_text(f"#!/bin/sh\nexec '{sys.executable}' -I '{FAKE}' \"$@\"\n", encoding='utf-8')
-        dotnet.chmod(0o755)
+        shutil.copy2(FAKE, self.fake / FAKE.name)
+        self.stub = self.scratch / 'dotnet'
+        self.stub.write_text(STUB, encoding='utf-8')
+        self.stub.chmod(stub_mode)
         (self.fake / 'scenario.json').write_text(json.dumps(plan), encoding='utf-8')
         self.results = self.root / 'dydo/_system/.local/csharp-campaign-results'
-        self.env = {'PATH': os.pathsep.join([str(scratch), '/usr/bin', '/bin']), 'HOME': str(base / 'home'),
+        # PATH is the scratch folder alone: a stub that cannot run is an error, never a fall-through
+        # to an installed dotnet (DYD-3424). The shell and Python are named by absolute path.
+        self.env = {'PATH': str(self.scratch), 'HOME': str(base / 'home'),
                     'TMPDIR': str(base / 'tmp'), 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
-                    'FAKE_DOTNET_SCENARIO': str(self.fake / 'scenario.json')}
+                    'FAKE_DOTNET_SCENARIO': str(self.fake / 'scenario.json'),
+                    'FAKE_DOTNET_PYTHON': sys.executable, 'FAKE_DOTNET_SCRIPT': str(self.fake / FAKE.name)}
+        if stub_mode & 0o100:
+            self.probe()
+
+    def probe(self):
+        """Run the stub once, so a temp folder mounted noexec fails here, naming the fix."""
+        try:
+            probe = subprocess.run([str(self.stub), '--fixture-probe'], cwd=self.fake, env=self.env,
+                                   capture_output=True, text=True, timeout=60)
+        except OSError as error:
+            raise RuntimeError(f'the fake dotnet at {self.stub} cannot run ({error}); use a TMPDIR '
+                               'on a filesystem that allows execution') from error
+        if probe.returncode != 0 or probe.stdout != 'fixture-probe\n':
+            raise RuntimeError(f'the fake dotnet at {self.stub} did not answer its probe: {probe.stderr}')
 
     def run(self, extra=(), denominator=False):
         argv = [sys.executable, str(self.root / 'DynaDocs.Tests/coverage/csharp_coverage.py'), '--root', str(self.root),
