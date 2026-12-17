@@ -37,7 +37,8 @@ class AdapterSummaryTests(unittest.TestCase):
         self.run = self.output / "assurance" / ("run-" + "a" * 32)
         self.run.mkdir(parents=True)
         self.inventory = self.run / "inventory.json"
-        self.inventory.write_text('{"schema": 1}\n', encoding="utf-8")
+        # Bytes, not text: Windows text mode would write \r\n and change the hash.
+        self.inventory.write_bytes(b'{"schema": 1}\n')
 
     def publish(self, gate, value, stack="python"):
         summary = self.output / "adapters" / f"{stack}-{gate}.json"
@@ -137,7 +138,7 @@ class GateToolsTests(unittest.TestCase):
     def write(self, name, text):
         path = self.root / self.LOCKS[name]
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(text.encode())
         return hashlib.sha256(text.encode()).hexdigest()
 
     def test_each_pin_names_its_lock_its_hash_and_every_resolved_version(self):

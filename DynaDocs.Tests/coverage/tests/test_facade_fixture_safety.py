@@ -4,12 +4,14 @@ These rows test the fixture, not the facade: a fixture that can write beside its
 blocker under DYD-1781's bar. Round 1 of review (DYD-3413) found that a stand-in parsed `path=text`
 from one string, so a temp folder named `area=one` sent a write to its sibling `area`."""
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
 from facade_fixture import FacadeRepository, fixture_parent
 
 
+@unittest.skipUnless(sys.platform == "linux", "a newline is not a legal file-name character on Windows, and Windows is not tested (Balazs, 16 Dec)")
 class FacadeFixtureSafetyTests(unittest.TestCase):
     def setUp(self):
         scope = tempfile.TemporaryDirectory(prefix="dydo-fixture-safety-", dir=fixture_parent())
