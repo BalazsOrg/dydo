@@ -158,8 +158,8 @@ None is filed as a Bug: no plant exposed a broken promise.
 2. The facade keeps a caller's build-server values. `run_tests.py` overrides them for its suite. The
    spec says the runner "uses the same defaults", which reads either way, so no row pins it.
 3. `dydo-commands-utilities.md` promises exit 2 for a cancel, not what happens to the runner. The
-   row also requires the runner and its child to end. Plant G5 (no tree kill) survived for a reason
-   not established; see the companion.
+   row also requires the runner and its child to end. Plant G5 (no tree kill) first survived because
+   the row waited on a pipe the child held; since round 1 it is red (see the companion).
 4. With no commit yet, the result's candidate commit is `unknown`. The spec does not say so.
 
 ## Hermeticity
@@ -178,17 +178,17 @@ and the C# campaign script record what they saw. The stand-in `systemd-run` refu
 outside the fixture's cgroup root. A timed-out facade is killed. The C# rows reuse the setup area's
 `FixtureRoot` and `HostIsolation`.
 
-Hostile runs (driver `/tmp/dyd3376-plants/hostile.py`, through the facade, the area's 66 Python
+Hostile runs (driver `/tmp/dyd3376-plants/hostile.py`, through the facade, the area's Python
 tests). Hostile folders were listed before and after each run:
 
 | Run | Environment | Area | Hostile folders after |
 |---|---|---|---|
-| Ha | hostile `HOME` and XDG git config (hooks that leave a marker, gpgsign, default branch), `GIT_DIR` and `GIT_WORK_TREE` on a foreign checkout, `BASH_ENV`, `ENV`, `SHELL=/bin/bash`, proxies, `GH_REPO`, a `PATH` entry `a:b` with a marker `git` | 66 OK | unchanged, no marker |
-| Hb | `TMPDIR` holds `"`, a space and `é` | 66 OK | unchanged |
-| Hc | `TMPDIR` holds `:` | 66 fail at setup, naming the folder | unchanged |
-| Hd | `TMPDIR` inside a git checkout below a foreign `dydo.json` | 66 OK | unchanged |
-| He | `TMPDIR` is a link | 66 OK | unchanged |
-| Hf | Ha with `TMPDIR` inside the hostile folder | 66 OK | unchanged |
+| Ha | hostile `HOME` and XDG git config (hooks that leave a marker, gpgsign, default branch), `GIT_DIR` and `GIT_WORK_TREE` on a foreign checkout, `BASH_ENV`, `ENV`, `SHELL=/bin/bash`, proxies, `GH_REPO`, a `PATH` entry `a:b` with a marker `git` | 66 OK; 83 OK on the final head | unchanged, no marker |
+| Hb | `TMPDIR` holds `"`, a space and `é` | 66 OK; 83 OK on the final head | unchanged |
+| Hc | `TMPDIR` holds `:` | 66, then 83, fail at setup, naming the folder | unchanged |
+| Hd | `TMPDIR` inside a git checkout below a foreign `dydo.json` | 66 OK; 83 OK on the final head, the outside-Git row skipped by name | unchanged |
+| He | `TMPDIR` is a link | 66 OK; 83 OK on the final head | unchanged |
+| Hf | Ha with `TMPDIR` inside the hostile folder | 66 OK; 83 OK on the final head | unchanged |
 
 ## Refusals
 
@@ -271,17 +271,46 @@ Hop B closed B5, B6 and B9 in `e5bd0b7a` and the commit after it.
 
 Area after Hop B: 83 Python tests and 18 C# rows, all green.
 
+## Round 1 fix, Hop C
+
+- **B10.** The plant record was re-recorded from fresh runs of every plant on the final head. It
+  covers 143 Python plants and 9 C# plants, and each row names its edit (the changed span only, with
+  spaces shown), its failing tests and its first failing assertion. A per-test index shows that every
+  one of the 83 Python test methods and every C# method is reddened by at least one plant. New
+  plants closed the paths round 1 listed: C10 (clean HEAD), C11 (unavailable reason), C14 (exit
+  propagation), C15 (build-server defaults), C16 (a test row deferred without `--force-run`), C17
+  (the Doctor twin refused), C18 (a direct run without the cap), C12 and C13 (the example copy and
+  the B1 parsing bug). Also G8 (B2's interpolated runner path).
+- **The hosted Windows job** (`python-tests (windows-latest)`, run 50059570216 on `10740bf6`) failed
+  for two reasons, both in test code:
+  - the fixture-safety rows name folders with a newline, which Windows forbids, and failed in
+    `mkdir`. They now skip off Linux by name (16 Dec ruling);
+  - two adapter-summary rows wrote fixtures in text mode, so Windows wrote CRLF and the hashes
+    differed. They now write bytes and hold on every platform.
+
+  Fixed in `844d63ea`.
+- **Static gate.** The canonical Python static gate (`gap_check.py gate static --stack python`,
+  with `.static-gates/python` provisioned from the lock) passes on the final tree with every area
+  file in its inventory. C# analyzers run in the build, with warnings as errors.
+
 ## Counts and times
 
 | | Tests | Time |
 |---|---|---|
 | Old area at `107394ce` | 11 Python (3 files); the 6 moved metric tests not timed apart | 1.6 s |
-| New Python area | 66 in 7 files and 11 classes | 25.6 s |
-| New C# area | 5 methods, 15 rows | 1 s |
+| New Python area, round 0 | 66 in 7 files and 11 classes | 25.6 s |
+| New Python area, final head | 83 in 10 files and 15 classes | about 28 s |
+| New C# area, round 0 → final | 5 methods, 15 rows → 6 methods, 18 rows | 1 s |
 | Python test row, whole | 83 → 132, with 9 failures on both, identical at base and head | 3.7 s → 28.8 s |
 
 The full .NET suite ran once, on `4d5b6a8a`, through `run_tests.py` under the gate lock and the cap:
 `Passed: 4735, Skipped: 39, Failed: 0`, 5 m 4 s.
+
+On the final head `844d63ea`, the full .NET suite ran the same way: `Passed: 4759, Skipped: 39,
+Failed: 0`, 5 m 36 s. The whole Python test row, run with the pinned `.static-gates/python`
+provisioned from the lock, ran 149 tests. Four failed, all c8 rows of parts 2b and 3 (`test_c8_campaign_dumps.py`
+and three in `test_coverage_metric.py`). Each fails with "c8 coverage tool unavailable", because this
+host has no coverage pnpm store; none is in this area.
 
 The nine inherited failures are in `test_coverage_metric.py` and the c8 tests (parts 2a, 2b and 3).
 They need the pinned `.static-gates/python` and the coverage pnpm store, which this host lacks.
