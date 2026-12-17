@@ -86,16 +86,15 @@ export function App({ elk }: { elk: ELK }) {
 
   useEffect(() => {
     if (url.project === null) return undefined;
-    // A jump or a link can focus a card its collapsed plates hide. The visit's first map opens those
-    // plates, once, so a later collapse still hides the card.
+    const requested = readUrlState(window.location.search).focus;
     let revealed = false;
     const currentVisit = new ProjectVisit(url.project, (state) => {
       setView((current) => current.visit === visit ? { ...current, ...state } : current);
       const shown = valueOf(state.graph);
-      if (revealed || shown === null) return;
+      if (revealed || requested === null || shown === null || !shown.issues.some((issue) => issue.id === requested)) return;
       revealed = true;
       const { focus, expanded } = readUrlState(window.location.search);
-      const hidden = focus === null ? [] : platesAbove(shown, focus).filter((id) => !expanded.includes(id));
+      const hidden = focus === requested ? platesAbove(shown, requested).filter((id) => !expanded.includes(id)) : [];
       if (hidden.length > 0) navigate((current) => ({ ...current, expanded: [...current.expanded, ...hidden] }), 'replace');
     });
     activeVisit.current = currentVisit;
@@ -144,9 +143,13 @@ export function App({ elk }: { elk: ELK }) {
     }, 'push'),
     [navigate],
   );
-  const setAll = (expanded: readonly string[]) => {
-    navigate((current) => ({ ...current, expanded }), 'replace');
+  const setAll = (change: (current: UrlState) => UrlState) => {
+    navigate(change, 'replace');
     setFitKey((key) => key + 1);
+  };
+  const collapseAll = (current: UrlState): UrlState => {
+    const kept = current.focus !== null && graph !== null && onTop(graph, current.focus);
+    return { ...current, expanded: [], focus: kept ? current.focus : null };
   };
 
   return (
@@ -166,8 +169,8 @@ export function App({ elk }: { elk: ELK }) {
           onRefresh={refreshMap}
           onTeam={(team) => navigate(() => ({ team, project: null, focus: null, expanded: [] }), 'push')}
           onProject={(project) => navigate((current) => ({ ...current, project, focus: null, expanded: [] }), 'push')}
-          onCollapseAll={() => setAll([])}
-          onExpandAll={() => setAll([...allPlates])}
+          onCollapseAll={() => setAll(collapseAll)}
+          onExpandAll={() => setAll((current) => ({ ...current, expanded: [...allPlates] }))}
           onShowRelated={setShowRelated}
           theme={preference}
           onTheme={choose}
@@ -246,6 +249,11 @@ function landed(refresh: Refresh | null, shown: Layout | null, loaded: Layout['l
   const after = valueOf(loaded);
   if (refresh === null || shown?.graph !== refresh.from || before === null || after === null) return null;
   return planCascade(refresh.diff, before.flow, after.flow, reduced);
+}
+
+/** Whether a card stays on the map with every plate collapsed. */
+function onTop(graph: Graph, id: string): boolean {
+  return graph.external.some((issue) => issue.id === id) || (graph.issues.some((issue) => issue.id === id) && platesAbove(graph, id).length === 0);
 }
 
 function summarize(graph: Graph, plates: number): string {

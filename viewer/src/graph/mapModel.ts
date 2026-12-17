@@ -76,7 +76,6 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   return { nodes, edges, elk: elkGraph(nodes, edges, tree) };
 }
 
-/** The plates an issue sits in, innermost first: each one collapsed hides it. */
 export function platesAbove(graph: Graph, id: string): string[] {
   return new IssueTree(graph.issues).ancestors(id);
 }

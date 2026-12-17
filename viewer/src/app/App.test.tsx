@@ -311,7 +311,8 @@ describe('App navigation and fitting', () => {
     expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
     await waitFor(() => {
       runFrames();
-      const { width, height } = flow.store!.getState();      expect(onScreen('T-E').x).toBeCloseTo(width / 2);
+      const { width, height } = flow.store!.getState();
+      expect(onScreen('T-E').x).toBeCloseTo(width / 2);
       expect(onScreen('T-E').y).toBeCloseTo(height / 2);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Collapse T-Q' }));
