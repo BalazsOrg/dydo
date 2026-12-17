@@ -10,7 +10,7 @@ import shutil
 import unittest
 from xml.sax.saxutils import escape, quoteattr
 
-from gatemetrics_fixtures import (FIXTURE_PACKAGE, LINUX_ONLY, PACKAGE_REFERENCE, build, built, compiled,
+from gatemetrics_fixtures import (FIXTURE_PACKAGE, PRODUCER_ROWS, PACKAGE_REFERENCE, build, built, compiled,
                                   fixture_packages, output_assembly, producer, project_root, run, write_project)
 
 PACKAGE_FILE = f'{FIXTURE_PACKAGE}/build/net8.0/Packaged.cs'
@@ -23,7 +23,7 @@ def points_of(emitted, identity_part):
     return [point for row in emitted['methods'] if identity_part in row['identity'] for point in row['points']]
 
 
-@LINUX_ONLY
+@PRODUCER_ROWS
 class OriginTests(unittest.TestCase):
     def test_each_document_is_classified_by_its_origin_with_its_identity(self):
         """Job: contract: coverage-tools-measurement.md, a document under the root with no obj segment is
@@ -109,7 +109,7 @@ class OriginTests(unittest.TestCase):
         self.assertTrue(result.stderr.strip().endswith(f'outside inventory root: {lookalike}'), result.stderr)
 
 
-@LINUX_ONLY
+@PRODUCER_ROWS
 class ContainmentTests(unittest.TestCase):
     def test_an_ancestors_response_file_cannot_move_a_fixtures_restore_or_build(self):
         """Job: contract: DYD-1781's write boundary, a Directory.Build.rsp above a fixture, which MSBuild would
@@ -144,7 +144,7 @@ class ContainmentTests(unittest.TestCase):
         self.assertTrue(json.loads(facts.stdout)['assembly'].startswith(str(root) + '/'))
 
 
-@LINUX_ONLY
+@PRODUCER_ROWS
 class IdentityFactTests(unittest.TestCase):
     def test_the_assembly_facts_name_the_exact_assembly_and_pdb(self):
         """Job: contract: coverage-tools-measurement.md "The C# campaign", the identity the campaign compares

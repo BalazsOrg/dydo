@@ -34,8 +34,29 @@ PACKAGE_REFERENCE = '<PackageReference Include="Dydo.Fixture.Source" Version="1.
 _STATE = {}
 
 
-# Each test class's decorator: the producer rows hold on Linux only, and each skips elsewhere by its own name.
-LINUX_ONLY = unittest.skipUnless(sys.platform == 'linux', 'GateMetrics producer rows run on Linux only (16 Dec ruling)')
+def _missing_producer_package():
+    """The first package the producer's lock pins that the runner's NuGet cache lacks, or None."""
+    lock = json.loads((TOOLS / 'metrics/packages.lock.json').read_text(encoding='utf-8'))
+    for packages in lock['dependencies'].values():
+        for name, row in packages.items():
+            if 'resolved' in row and not (RUNNER_PACKAGES / name.lower() / row['resolved'].lower()).is_dir():
+                return f'{name} {row["resolved"]}'
+    return None
+
+
+def _producer_rows():
+    """Each test class's decorator. The rows hold on Linux only (16 Dec ruling), and only where the runner's
+    NuGet cache holds the producer's locked packages, since no row downloads; elsewhere each skips by name."""
+    if sys.platform != 'linux':
+        return unittest.skip('GateMetrics producer rows run on Linux only (16 Dec ruling)')
+    missing = _missing_producer_package()
+    if missing:
+        return unittest.skip(f'the producer\'s locked package {missing} is not in the runner\'s NuGet cache '
+                             f'({RUNNER_PACKAGES}); the rows restore offline')
+    return unittest.skipIf(False, '')
+
+
+PRODUCER_ROWS = _producer_rows()
 
 
 def _scratch():
