@@ -53,7 +53,8 @@ left behind. Expected values come from the spec, the repository's `Scaffold/` fo
 - **`dydo.json`:** twelve malformed shapes are errors in `validate` and stop `check`; seven
   well-formed ones validate (UTF-32 BE included); 2.x fields are ignored; `--root` finds the
   nearest.
-- **Process:** exit codes reach the shell.
+- **Process:** exit codes reach the shell; `dydo --help` and seven subcommands' `--help` start and
+  exit 0. That is an edge row from `CliEndToEndTests`, which the docs record cuts to setup.
 
 ## Traps
 
@@ -86,7 +87,7 @@ claims no atomic-save coverage; DYD-1742 decides whether a seam is worth adding.
 | `VerificationModeTests` (DYD-351) | modes, DYD-3324 |
 | `DydoPrinciplesReferenceTests`: law consistency and the exact render | docs, DYD-3325 (this area keeps DR 073 §4) |
 | `ScaffoldTreeTests` and `InitCommandTests` DYD-1919 rows | stack records, DYD-3330 |
-| `CliEndToEndTests` help and `check` smoke rows | docs, DYD-3325 |
+| `CliEndToEndTests` `check` rows | docs, DYD-3325 (`Docs/CheckCommandTests.cs`) |
 | `testing.runner`, `clean.*`, `archive.*` | tooling DYD-3329, clean DYD-3324, archive DYD-3322 |
 
 `TestData/downstream-lc` was wiped with its suite and restored in round 1 as the downstream rows'
@@ -168,6 +169,7 @@ count as evidence.
 | First candidate `74c40399` | 60 in 8 classes | 172 | 3-4 s |
 | Round-1 fix `08731cd1f` | 74 in 9 classes | 201 (2 skip on Windows) | 3 s |
 | Round-2 fix `bef211b4a` | 75 in 9 classes | 202 (2 skip on Windows) | 4 s |
+| After merge `f8938888` and the help port | 76 in 9 classes | 210 (2 skip on Windows) | RESULT |
 
 Runner: `python3 DynaDocs.Tests/coverage/run_tests.py -- --filter "FullyQualifiedName~DynaDocs.Tests.Integration.Setup|FullyQualifiedName~SetupProcessTests"`
 under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`, serially on this host.

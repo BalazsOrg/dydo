@@ -10,7 +10,8 @@ Every row comes from one fresh run of the driver (kept out of the repo) on `a1ed
 candidate. P89 (a plant that did not build) and P102 (which survived, a test gap) ran again on the working
 tree committed as `08731cd1f`, after P102's rows gained a write-time check (`results-r2b`). Round
 2 (DYD-3349) split P84 into P84a and P84b, one per de501340 row, and added P114. All three ran on
-the working tree of the round-2 fix, after merge `7403dae3` (`results-r3`). Each plant is an exact source edit, or two for P20a/P20b. The driver applies it, runs
+the working tree of the round-2 fix, after merge `7403dae3` (`results-r3`). P115 guards the help
+rows ported after merge `f8938888` (`results-r4`). Each plant is an exact source edit, or two for P20a/P20b. The driver applies it, runs
 the named tests through `run_tests.py` under the 8G cap, keeps the raw log
 (`/tmp/dyd3323-redcheck/results-r2/<plant>.log`), restores the bytes and asserts they match.
 Result is failed/total of the selected rows; RED means at least one row failed on a test assertion,
@@ -142,3 +143,4 @@ not a build error. No earlier run is evidence here.
 | P84a-worktree-reads-main | ConfigService.cs | AWorktreeInsideTheProject_ReadsItsOwnTree | RED 1/1 | System.Text.Json.JsonReaderExcep |
 | P84b-system-worktree-reads-main | ConfigService.cs | AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnWarnMarker | RED 1/1 | The main project's dydo/_system/ |
 | P114-join-records-last-host-only | InitCommand.cs | JoiningAll_RecordsBothHosts | RED 1/1 | Both hosts are not recorded: {"n |
+| P115-option-construction-throws | InitCommand.cs | Help_StartsAndExitsZero | RED 8/8 | dydo adopt --help: exit 134, exp |

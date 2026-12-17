@@ -88,6 +88,24 @@ public sealed class SetupProcessTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_projectDir, ".claude", "settings.json")), "no committed Claude settings");
     }
 
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("init", "--help")]
+    [InlineData("adopt", "--help")]
+    [InlineData("check", "--help")]
+    [InlineData("guard", "--help")]
+    [InlineData("fix", "--help")]
+    [InlineData("index", "--help")]
+    [InlineData("graph", "--help")]
+    [Trait("Job", "edge: the built CLI starts and builds every command's options, which only a real process start reaches: help exits 0 (from CliEndToEndTests, cut to setup by the docs rebuild)")]
+    public void Help_StartsAndExitsZero(params string[] arguments)
+    {
+        var result = Run(arguments);
+
+        AssertExit(0, result, "dydo " + string.Join(' ', arguments));
+        Assert.Contains("dydo", result.Stdout);
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes: validation errors exit 1, a tool error exits 2, through the process")]
     public void ExitCodes_ReachTheShell()
