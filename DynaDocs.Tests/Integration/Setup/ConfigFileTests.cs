@@ -122,20 +122,30 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
-    [Trait("Job", "trap: de501340: a worktree inside the project resolved the main project's dydo root, not its own")]
+    [Trait("Job", "trap: de501340: a worktree inside the project resolved the main project's dydo root, not its own; the guard reads the worktree's own off-limits file")]
     public async Task AWorktreeInsideTheProject_ReadsItsOwnTree()
     {
         await InitAsync("none");
-        WriteText("dydo/guides/main-only.md", "---\narea: guides\ntype: guide\n---\n\n# Main only\n\n[gone](./main-only-missing-target.md)\n");
-        const string Worktree = "dydo/_system/.local/worktrees/my-wt";
+        // Claude Code's worktree folder; under dydo/_system the main project's own off-limits rule would decide the row.
+        const string Worktree = ".claude/worktrees/my-wt";
         WriteText($"{Worktree}/dydo.json", """{ "version": 1, "structure": { "root": "dydo" } }""");
-        WriteText($"{Worktree}/dydo/index.md", "---\narea: general\ntype: hub\n---\n\n# Worktree\n");
+        WriteText($"{Worktree}/dydo/files-off-limits.md", "# Files Off-Limits\n\n```\nworktree-only-secret/**\n```\n");
 
-        var main = await DydoAsync("check");
+        var inMain = await GuardReadAsync(PathOf("worktree-only-secret/a.txt"));
         Environment.CurrentDirectory = PathOf(Worktree);
-        var worktree = await DydoAsync("check");
+        var inWorktree = await GuardReadAsync(PathOf($"{Worktree}/worktree-only-secret/a.txt"));
+        var ordinaryInWorktree = await GuardReadAsync(PathOf($"{Worktree}/src/app.cs"));
 
-        Assert.Contains("main-only-missing-target", main.Stdout + main.Stderr);
-        Assert.DoesNotContain("main-only", worktree.Stdout + worktree.Stderr);
+        inMain.AssertPreToolUseAllowed();
+        Assert.Contains("off-limits", inWorktree.AssertPreToolUseDenied());
+        ordinaryInWorktree.AssertPreToolUseAllowed();
     }
+
+    private Task<CommandResult> GuardReadAsync(string path) => GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new
+    {
+        session_id = "setup-worktree",
+        hook_event_name = "PreToolUse",
+        tool_name = "Read",
+        tool_input = new { file_path = path },
+    }));
 }
