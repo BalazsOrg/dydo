@@ -6,15 +6,37 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { spawnSync } = require('node:child_process');
 
-const shipped = path.resolve(__dirname, '..', '..', '..', 'setup-skills.mjs');
+const repository = path.resolve(__dirname, '..', '..', '..');
+const shipped = path.join(repository, 'setup-skills.mjs');
 const HOSTS = ['.claude/skills', '.agents/skills'];
+
+// The temp folder's real path, refused when it resolves to the filesystem root, before anything is allocated.
+function scratchRoot() {
+  const real = fs.realpathSync(os.tmpdir());
+  if (path.dirname(real) === real) throw new Error(`the temp folder resolves to the filesystem root ${real}; run the tests with a TMPDIR that is a real folder`);
+  return real;
+}
+
+function scratch(t, prefix) {
+  const folder = fs.mkdtempSync(path.join(scratchRoot(), prefix));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
 
 // An adopter's project: the script copied into its root beside `skills/`, as the README's archive step leaves it.
 function project(t) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dydo-setup-skills-')));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const root = path.join(scratch(t, 'dydo-setup-skills-'), 'project');
+  fs.mkdirSync(root);
   fs.copyFileSync(shipped, path.join(root, 'setup-skills.mjs'));
   return root;
+}
+
+// Node copies NODE_V8_COVERAGE into a child's environment unless the key is given. A coverage campaign's dump
+// folder under the facade's artifact root is kept; any other goes to the fixture's own scratch folder.
+function coverageDumps(root) {
+  const inherited = process.env.NODE_V8_COVERAGE;
+  const artifacts = path.join(repository, 'DynaDocs.Tests', 'coverage', 'results') + path.sep;
+  return inherited && path.resolve(inherited).startsWith(artifacts) ? inherited : path.join(path.dirname(root), 'v8');
 }
 
 function skill(root, folder) {
@@ -26,7 +48,8 @@ function skill(root, folder) {
 
 // `node setup-skills.mjs` from the project root, with nothing of the caller's environment.
 function setup(root) {
-  const env = process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {};
+  const env = { NODE_V8_COVERAGE: coverageDumps(root) };
+  if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
   return spawnSync(process.execPath, ['setup-skills.mjs'], { cwd: root, env, encoding: 'utf8', timeout: 20000 });
 }
 
@@ -102,23 +125,25 @@ test('a rerun exits zero and changes nothing', (t) => {
   assert.deepEqual(snapshot(root), before);
 });
 
+// Each collision takes only the fixture inputs it needs; the link out of the project points at a sibling of the
+// project inside the same scratch folder, so nothing is allocated beside it.
 const collisions = [
-  ['a folder of the human\'s', (root, target) => {
+  ['a folder of the human\'s', ({ target }) => {
     fs.mkdirSync(target, { recursive: true });
     fs.writeFileSync(path.join(target, 'notes.md'), 'mine');
   }],
-  ['a file', (root, target) => {
+  ['a file', ({ target }) => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, 'mine');
   }],
-  ['a link to a folder of the project outside skills/', (root, target) => {
+  ['a link to a folder of the project outside skills/', ({ root, target }) => {
     fs.mkdirSync(path.join(root, 'elsewhere'));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.symlinkSync(path.join(root, 'elsewhere'), target, 'junction');
   }],
-  ['a link out of the project', (root, target, t) => {
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'dydo-setup-skills-outside-'));
-    t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  ['a link out of the project', ({ root, target }) => {
+    const outside = path.join(path.dirname(root), 'outside');
+    fs.mkdirSync(outside);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.symlinkSync(outside, target, 'junction');
   }],
@@ -132,7 +157,7 @@ for (const [kind, occupy] of collisions) {
     skill(root, 'engineering/alpha');
     skill(root, 'engineering/beta');
     const target = path.join(root, '.agents', 'skills', 'beta');
-    occupy(root, target, t);
+    occupy({ root, target });
     const before = snapshot(root);
 
     const result = setup(root);

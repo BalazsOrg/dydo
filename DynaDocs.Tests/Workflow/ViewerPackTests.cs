@@ -16,12 +16,14 @@ public sealed class ViewerPackTests : IDisposable
     // The viewer build instructions, as the changelog's Install from source gives them.
     private const string InstallViewer = "pnpm -C viewer install --frozen-lockfile";
     private const string BuildViewer = "pnpm -C viewer run build";
+    // Its recovery for a reused assembly: "Rebuild by packing without `--no-build` after building the viewer."
+    private const string RebuildWithoutNoBuild = "without --no-build";
     private const string IndexHtml = "<!doctype html><title>fixture viewer</title><script src=\"/assets/app.js\"></script>";
     private const string AppJs = "console.log('fixture viewer bundle');";
     private static readonly Lazy<string> Dotnet = new(LocateDotnet);
     private static readonly Lazy<string> SdkVersion = new(() => Version(RepositoryFiles.Locate("DynaDocs.csproj")));
     private static readonly Lazy<string> PackageFolder = new(RestoredPackageFolder);
-    private readonly string _root = FixtureRoot.CreateFolder("dydo-viewer-pack-");
+    private readonly string _root = FixtureRoot.CreateFolder(QuoteFreeParent(), "dydo-viewer-pack-");
     private readonly string _project;
 
     public ViewerPackTests()
@@ -73,6 +75,23 @@ public sealed class ViewerPackTests : IDisposable
         var (exitCode, output) = Run("pack", "--no-restore", "--no-build", $"-p:IsPublishable={publishable}");
 
         AssertRefused(exitCode, output);
+        Assert.Contains(RebuildWithoutNoBuild, output, StringComparison.Ordinal);
+    }
+
+    // The assembly holds the viewer, so only the missing index.html can refuse this pack.
+    [Theory]
+    [Trait("Job", "contract: 3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PackNoBuild_AfterTheViewerWasRemoved_FailsWithTheBuildInstructions(bool publishable)
+    {
+        WriteViewer();
+        Succeeds("build", "--no-restore");
+        Directory.Delete(Path.Combine(_project, "viewer"), recursive: true);
+
+        var (exitCode, output) = Run("pack", "--no-restore", "--no-build", $"-p:IsPublishable={publishable}");
+
+        AssertRefused(exitCode, output);
     }
 
     [Fact]
@@ -89,6 +108,7 @@ public sealed class ViewerPackTests : IDisposable
         var (exitCode, message) = Run("pack", "--no-restore", "--no-build", "-p:IsPublishable=false");
 
         AssertRefused(exitCode, message);
+        Assert.Contains(RebuildWithoutNoBuild, message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -104,9 +124,9 @@ public sealed class ViewerPackTests : IDisposable
         Succeeds(noBuild ? ["pack", "--no-restore", "--no-build"] : ["pack", "--no-restore"]);
 
         var package = Assert.Single(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
-        var embedded = EmbeddedResources(package);
-        Assert.Contains(IndexHtml, embedded);
-        Assert.Contains(AppJs, embedded);
+        var served = Served(package, "/", "/assets/app.js");
+        Assert.Equal(IndexHtml, served["/"]);
+        Assert.Equal(AppJs, served["/assets/app.js"]);
     }
 
     private void AssertRefused(int exitCode, string output)
@@ -117,8 +137,9 @@ public sealed class ViewerPackTests : IDisposable
         Assert.Empty(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
     }
 
-    // Every manifest resource of the tool's assembly in the package, as text; loaded, never run.
-    private static List<string> EmbeddedResources(string package)
+    // What `dydo map` would serve for each request path from the packed tool's own resources: the bundle
+    // mapping over the assembly in the package, which is loaded, never run. A missing file serves null.
+    private static Dictionary<string, string?> Served(string package, params string[] requests)
     {
         using var archive = ZipFile.OpenRead(package);
         var tool = Assert.Single(archive.Entries, entry => entry.FullName.StartsWith("tools/", StringComparison.Ordinal)
@@ -131,11 +152,16 @@ public sealed class ViewerPackTests : IDisposable
         try
         {
             var assembly = context.LoadFromStream(bytes);
-            return assembly.GetManifestResourceNames().Select(name =>
+            // dydo-commands-linear: the tool embeds the built viewer/dist/ tree.
+            var bundle = new DynaDocs.Services.Map.ViewerBundle(name =>
             {
-                using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-                return reader.ReadToEnd();
-            }).ToList();
+                using var stream = assembly.GetManifestResourceStream("viewer/dist/" + name);
+                using var copy = new MemoryStream();
+                stream?.CopyTo(copy);
+                return stream == null ? null : copy.ToArray();
+            });
+            return requests.ToDictionary(request => request, request => bundle.Find(request) is { } file
+                && bundle.IsBuilt ? System.Text.Encoding.UTF8.GetString(file.Body) : null);
         }
         finally
         {
@@ -163,6 +189,7 @@ public sealed class ViewerPackTests : IDisposable
         Write("Program.cs", "System.Console.WriteLine(\"pack fixture\");");
         // These stop MSBuild's, NuGet's and the SDK resolver's walk up from the fixture; the cleared sources leave
         // restore only the packages folder, so it never reaches a feed.
+        Write("Directory.Build.rsp", string.Empty);
         Write("Directory.Build.props", "<Project />");
         Write("Directory.Build.targets", "<Project />");
         Write("Directory.Packages.props", "<Project />");
@@ -192,7 +219,8 @@ public sealed class ViewerPackTests : IDisposable
     private (int ExitCode, string Output) Run(params string[] arguments)
     {
         var home = Directory.CreateDirectory(Path.Combine(_root, "home")).FullName;
-        var start = Start(_project, [.. arguments, "-p:Configuration=Release"]);
+        // -noAutoResponse: no Directory.Build.rsp above the fixture adds switches such as a binary log elsewhere.
+        var start = Start(_project, [.. arguments, "-p:Configuration=Release", "-noAutoResponse"]);
         start.Environment["HOME"] = home;
         start.Environment["DOTNET_CLI_HOME"] = home;
         start.Environment["NUGET_PACKAGES"] = PackageFolder.Value;
@@ -238,6 +266,14 @@ public sealed class ViewerPackTests : IDisposable
         Assert.True(exitCode == 0, output);
         return output.Trim();
     }
+
+    // The C# compiler cannot open its response file under a POSIX path holding `"` (CS2011), so such a temp
+    // folder is refused before anything is allocated, naming it, instead of failing inside every build.
+    private static string QuoteFreeParent() => FixtureRoot.Path.Contains('"', StringComparison.Ordinal)
+        && !OperatingSystem.IsWindows()
+        ? throw new InvalidOperationException(
+            $"the temp folder `{FixtureRoot.Path}` holds a double quote, which the C# compiler cannot build under; run the tests with a TMPDIR without one")
+        : FixtureRoot.Path;
 
     // The packages folder this suite's own restore used, which already holds every package the fixture needs,
     // so the fixture's restore finds them all and downloads or extracts nothing.

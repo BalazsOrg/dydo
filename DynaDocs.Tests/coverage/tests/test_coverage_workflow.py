@@ -1,4 +1,5 @@
-"""The manual Coverage workflow, read as GitHub reads it: a leg's tests decide it, its coverage report never does."""
+"""The manual Coverage workflow, read as GitHub reads it: a leg's tests decide it, its coverage report never does, and
+its evidence reaches its union."""
 import json
 import os
 import re
@@ -8,111 +9,30 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from workflow_reading import command, jobs, runs
+
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / '.github/workflows/coverage.yml'
 CI = ROOT / '.github/workflows/ci.yml'
+RESULTS = 'DynaDocs.Tests/coverage/results'
 
-# Each native leg and the stack whose tests it runs; each union job and the leg it combines.
-LEGS = {'python-coverage': 'python', 'statechart-coverage': 'statechart',
-        'dotnet-coverage': 'dotnet', 'viewer-coverage': 'viewer'}
+# Each native leg, its stack and the platforms the spec runs it on (coverage-tools-platforms: Python and .NET on
+# Linux and Windows; statechart's Windows and Linux partitions; the viewer on Linux).
+LEGS = {'python-coverage': ('python', {'linux', 'windows'}), 'statechart-coverage': ('statechart', {'linux', 'windows'}),
+        'dotnet-coverage': ('dotnet', {'linux', 'windows'}), 'viewer-coverage': ('viewer', {'linux'})}
 UNIONS = {'python-coverage-union': 'python-coverage', 'statechart-coverage-union': 'statechart-coverage',
           'dotnet-coverage-union': 'dotnet-coverage'}
-# coverage-tools-running: a row's deadline is 1800 s of execution plus 30 s of cleanup; Windows Python
-# coverage alone gets 2700 s of execution.
+# coverage-tools-running: a row's deadline is 1800 s of execution plus 30 s of cleanup; Windows Python coverage
+# alone gets 2700 s of execution.
 ROW_SECONDS = 1800 + 30
 WINDOWS_PYTHON_COVERAGE_SECONDS = 2700 + 30
-
-
-def _content(raw):
-    return raw.split(' #', 1)[0].rstrip() if not raw.lstrip().startswith(('|', '>')) else raw.rstrip()
-
-
-class _Yaml:
-    """The block YAML a workflow uses: mappings, sequences, `|` and `>` scalars, comments. Anything else
-    is refused, so a row never reads a shape it does not understand."""
-
-    def __init__(self, text):
-        self.lines = text.splitlines()
-        self.index = 0
-
-    def skip(self):
-        while self.index < len(self.lines) and (not self.lines[self.index].strip()
-                                                or self.lines[self.index].lstrip().startswith('#')):
-            self.index += 1
-        return self.index < len(self.lines)
-
-    def indent(self):
-        line = self.lines[self.index]
-        if '\t' in line[:len(line) - len(line.lstrip())]:
-            raise ValueError(f'a tab indents line {self.index + 1}')
-        return len(line) - len(line.lstrip(' '))
-
-    def node(self, indent):
-        if not self.skip() or self.indent() < indent:
-            return None
-        here = self.indent()
-        if self.lines[self.index].lstrip().startswith('- '):
-            return self.sequence(here)
-        return self.mapping(here)
-
-    def sequence(self, indent):
-        items = []
-        while self.skip() and self.indent() == indent and self.lines[self.index].lstrip().startswith('- '):
-            rest = self.lines[self.index][indent + 2:]
-            if re.match(r'[\w-]+:( |$)', rest):
-                self.lines[self.index] = ' ' * (indent + 2) + rest
-                items.append(self.mapping(indent + 2))
-            else:
-                items.append(_scalar(rest))
-                self.index += 1
-        return items
-
-    def mapping(self, indent):
-        result = {}
-        while self.skip() and self.indent() == indent and not self.lines[self.index].lstrip().startswith('- '):
-            entry = re.fullmatch(r'([\w./-]+):(?: (.*))?', self.lines[self.index].strip())
-            if not entry:
-                raise ValueError(f'line {self.index + 1} is no mapping entry: {self.lines[self.index]!r}')
-            self.index += 1
-            value = _content(entry[2] or '')
-            if value[:1] in ('|', '>'):
-                result[entry[1]] = self.block(indent, folded=value[0] == '>')
-            elif value:
-                result[entry[1]] = _scalar(value)
-            else:
-                result[entry[1]] = self.node(indent if self.skip() and self.lines[self.index].lstrip()
-                                             .startswith('- ') else indent + 1)
-        return result
-
-    def block(self, indent, folded):
-        body = []
-        while self.index < len(self.lines) and (not self.lines[self.index].strip() or self.indent() > indent):
-            body.append(self.lines[self.index].strip())
-            self.index += 1
-        while body and not body[-1]:
-            body.pop()
-        return (' ' if folded else '\n').join(body)
-
-
-def _scalar(value):
-    value = value.strip()
-    if len(value) > 1 and value[0] == value[-1] and value[0] in '\'"':
-        return value[1:-1]
-    return value
-
-
-def _jobs(path):
-    return _Yaml(path.read_text(encoding='utf-8')).node(0)['jobs']
+CANDIDATE = '${{ github.sha }}'
+ATTEMPT = '${{ github.run_attempt }}'
 
 
 def _platforms(job):
     include = (job.get('strategy') or {}).get('matrix', {}).get('include')
-    return [entry['platform'] for entry in include] if include else ['linux']
-
-
-def _runs_on(step, platform):
-    condition = step.get('if', '')
-    return 'matrix.platform' not in condition or f"matrix.platform == '{platform}'" in condition
+    return {entry['platform'] for entry in include} if include else {'linux'}
 
 
 def _report(steps, stack):
@@ -123,125 +43,205 @@ def _report(steps, stack):
     return reports[0]
 
 
-def _deciding(step, stack):
-    run = step.get('run', '')
-    return f'gap_check.py test --stack {stack}' in run or stack == 'statechart' and 'statechart_windows_tests.py' in run
+def _tests(step, stack):
+    """The step runs the stack's tests and nothing else: the facade's test row, or the selected-by-name Windows
+    statechart runner."""
+    bare = command(step.get('run', ''))
+    return bare is not None and (bare.startswith(f'DynaDocs.Tests/coverage/gap_check.py test --stack {stack}')
+                                 or stack == 'statechart'
+                                 and bare.startswith('DynaDocs.Tests/coverage/statechart_windows_tests.py '))
 
 
 def _bare_environment():
     return {'SYSTEMROOT': os.environ['SYSTEMROOT']} if sys.platform == 'win32' else {}
 
 
+def _trx(passed, skipped=()):
+    tests = [*passed, *skipped]
+    results = ''.join(f'<UnitTestResult testId="t{index}" testName="{name}" outcome="'
+                      f'{"Passed" if name in passed else "NotExecuted"}" />' for index, name in enumerate(tests))
+    definitions = ''.join(f'<UnitTest id="t{index}" name="{name}"><TestMethod className="{name.rsplit(".", 1)[0]}" '
+                          f'name="{name.rsplit(".", 1)[1]}" /></UnitTest>' for index, name in enumerate(tests))
+    return ('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">'
+            f'<Results>{results}</Results><TestDefinitions>{definitions}</TestDefinitions></TestRun>')
+
+
+def _shadow(folder):
+    """A checkout whose files are links to this repository's, except an empty results folder of its own."""
+    shadow = Path(folder) / 'checkout'
+    for parent, keep in ((ROOT, 'DynaDocs.Tests'), (ROOT / 'DynaDocs.Tests', 'coverage'),
+                         (ROOT / 'DynaDocs.Tests/coverage', 'results')):
+        target = shadow / parent.relative_to(ROOT)
+        target.mkdir(parents=True, exist_ok=True)
+        for entry in parent.iterdir():
+            if entry.name not in (keep, '.git') and not (target / entry.name).exists():
+                (target / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+    (shadow / RESULTS).mkdir(exist_ok=True)
+    return shadow
+
+
 class CoverageWorkflowTests(unittest.TestCase):
 
     def test_each_leg_is_decided_by_its_own_tests_on_every_platform(self):
-        """Job: contract: DR 068 amendment 2026-11-18 (all selected tests pass) and amendment 2026-12-09 rule 3
-        (only failed tests turn a job red), each leg runs its stack's tests before its report on every
-        platform it runs on, and no such step continues on error"""
-        jobs = _jobs(WORKFLOW)
-        for name, stack in LEGS.items():
-            steps = jobs[name]['steps']
-            before = steps[:_report(steps, stack)]
-            for platform in _platforms(jobs[name]):
+        """Job: contract: coverage-tools-platforms and DR 068 amendments 2026-11-18 (all selected tests pass) and
+        2026-12-09 rule 3 (only failed tests turn a job red), each leg runs on the platforms the spec names, and on
+        each a step that runs only its stack's tests, and is not switched off, decides it before its report"""
+        workflow = jobs(WORKFLOW)
+        for name, (stack, platforms) in LEGS.items():
+            with self.subTest(leg=name):
+                self.assertEqual(platforms, _platforms(workflow[name]))
+            steps = workflow[name]['steps']
+            for platform in sorted(platforms):
                 with self.subTest(leg=name, platform=platform):
-                    deciding = [step for step in before if _deciding(step, stack) and _runs_on(step, platform)]
+                    deciding = [step for step in steps[:_report(steps, stack)]
+                                if _tests(step, stack) and runs(step, platform)]
                     self.assertTrue(deciding, f'no test step decides {name} on {platform}')
                     self.assertEqual([], [step.get('name') for step in deciding if 'continue-on-error' in step])
 
     def test_the_coverage_report_never_decides_a_leg(self):
-        """Job: contract: DR 068 amendment 2026-12-09 rules 2 and 3, a missing, partial or gapped report is a
-        note: the leg's one report step continues on error, and every step after it still runs when a test
-        failed"""
-        jobs = _jobs(WORKFLOW)
-        for name, stack in LEGS.items():
+        """Job: contract: DR 068 amendment 2026-12-09 rules 2 and 3, a missing, partial or gapped report is a note:
+        the leg's one report step continues on error, and every step after it runs after a failure"""
+        workflow = jobs(WORKFLOW)
+        for name, (stack, platforms) in LEGS.items():
             with self.subTest(leg=name):
-                steps = jobs[name]['steps']
+                steps = workflow[name]['steps']
                 report = _report(steps, stack)
                 self.assertEqual('true', steps[report].get('continue-on-error'))
                 self.assertEqual([], [step.get('name') for step in steps[report + 1:]
-                                      if 'always()' not in step.get('if', '')])
+                                      if not all(runs(step, platform, failed=True) for platform in platforms)])
+
+    def test_each_leg_uploads_its_evidence_under_its_attempt(self):
+        """Job: contract: coverage-tools-platforms, each matrix leg stamps and uploads the facade's results as
+        `<leg>-<platform>-attempt-<run_attempt>` after a failure too, and the viewer leg uploads its results without
+        failing for want of files (DR 068 amendment 2026-12-09 rule 3)"""
+        workflow = jobs(WORKFLOW)
+        for name, (stack, platforms) in LEGS.items():
+            with self.subTest(leg=name):
+                steps = workflow[name]['steps'][_report(workflow[name]['steps'], stack) + 1:]
+                uploads = [step for step in steps if step.get('uses', '').startswith('actions/upload-artifact')]
+                self.assertEqual(1, len(uploads))
+                self.assertEqual(RESULTS, uploads[0]['with']['path'])
+                self.assertTrue(all(runs(uploads[0], platform, failed=True) for platform in platforms))
+                if name == 'viewer-coverage':
+                    self.assertNotEqual('error', uploads[0]['with'].get('if-no-files-found', 'warn'))
+                    continue
+                self.assertEqual(f'{name}-${{{{ matrix.platform }}}}-attempt-{ATTEMPT}', uploads[0]['with']['name'])
+                stamps = [command(step.get('run', '')) for step in steps[:steps.index(uploads[0])]
+                          if 'coverage_artifacts.py stamp' in step.get('run', '')]
+                self.assertEqual([f'DynaDocs.Tests/coverage/coverage_artifacts.py stamp --stack {stack} --platform '
+                                  f'${{{{ matrix.platform }}}} --run-id ${{{{ github.run_id }}}} --run-attempt {ATTEMPT} '
+                                  f'--results {RESULTS}'], stamps)
 
     def test_a_hung_coverage_report_ends_only_its_own_step(self):
-        """Job: contract: coverage-tools-running row deadlines, each report step's own limit outlasts the
-        facade's coverage row deadline on every platform the leg runs, and the job's limit outlasts that
-        step plus the test row's deadline, so the uploads after it still run"""
-        jobs = _jobs(WORKFLOW)
-        for name, stack in LEGS.items():
+        """Job: contract: coverage-tools-running row deadlines, each report step's own limit outlasts the facade's
+        coverage row deadline on every platform the leg runs, and the job's limit outlasts that step plus the test
+        row's deadline, so the uploads after it still run"""
+        workflow = jobs(WORKFLOW)
+        for name, (stack, platforms) in LEGS.items():
             with self.subTest(leg=name):
-                job = jobs[name]
+                job = workflow[name]
                 report = job['steps'][_report(job['steps'], stack)]
-                windows_python = stack == 'python' and 'windows' in _platforms(job)
-                deadline = WINDOWS_PYTHON_COVERAGE_SECONDS if windows_python else ROW_SECONDS
+                deadline = WINDOWS_PYTHON_COVERAGE_SECONDS if stack == 'python' and 'windows' in platforms else ROW_SECONDS
                 step_seconds = int(report.get('timeout-minutes', '0')) * 60
                 self.assertGreater(step_seconds, deadline)
                 self.assertGreater(int(job['timeout-minutes']) * 60, step_seconds + ROW_SECONDS)
 
-    def test_every_union_job_runs_whatever_its_legs_concluded(self):
-        """Job: contract: coverage-tools-platforms and DR 068 amendment 2026-12-09 rule 3, each union job
-        always runs after its leg, records the native jobs' result in native-job-result.txt and uploads
-        its evidence whatever happened before"""
-        jobs = _jobs(WORKFLOW)
+    def test_every_union_job_combines_its_legs_reports_for_the_dispatched_candidate(self):
+        """Job: contract: coverage-tools-platforms and DR 068 amendment 2026-12-09 rule 3, each union job runs
+        whatever its leg concluded, records that leg's own result in native-job-result.txt, selects each leg's
+        artifact for the dispatched commit, combines the two platforms' reports and uploads the outcome"""
+        workflow = jobs(WORKFLOW)
         for name, leg in UNIONS.items():
             with self.subTest(union=name):
-                job = jobs[name]
+                job, stack = workflow[name], LEGS[leg][0]
                 self.assertEqual(leg, job['needs'])
-                self.assertIn('always()', job.get('if', ''))
-                recorded = [step for step in job['steps'] if 'native-job-result.txt' in step.get('run', '')]
-                self.assertEqual(['always()'], [step.get('if') for step in recorded])
-                uploads = [step for step in job['steps'] if step.get('uses', '').startswith('actions/upload-artifact')]
-                self.assertTrue(uploads)
-                self.assertEqual([], [step.get('name') for step in uploads if 'always()' not in step.get('if', '')])
+                self.assertTrue(runs(job, 'linux', failed=True))
+                steps = job['steps']
+                self.assertEqual([CANDIDATE], [step['with']['ref'] for step in steps
+                                               if step.get('uses', '').startswith('actions/checkout')])
+                self.assertEqual([f'{leg}-*-attempt-*'], [step['with']['pattern'] for step in steps
+                                                          if step.get('uses', '').startswith('actions/download')])
+                recorded = [step for step in steps if 'native-job-result.txt' in step.get('run', '')]
+                self.assertEqual(1, len(recorded))
+                self.assertTrue(runs(recorded[0], 'linux', failed=True))
+                self.assertEqual(f'${{{{ needs.{leg}.result }}}}', recorded[0]['env']['PLATFORM_RESULT'])
+                self.assertRegex(recorded[0]['run'], r'(?m)^echo "\$PLATFORM_RESULT" > \S+/native-job-result\.txt$')
+                selected = [index for index, step in enumerate(steps) if (command(step.get('run', '')) or '').startswith(
+                    f'DynaDocs.Tests/coverage/coverage_artifacts.py select --stack {stack} ')]
+                self.assertEqual(1, len(selected))
+                self.assertIn(f'--expected-commit {CANDIDATE} ', steps[selected[0]]['run'])
+                combined = [step for step in steps[selected[0] + 1:] if re.fullmatch(
+                    rf'DynaDocs\.Tests/coverage/{stack}_platform\.py --linux \S+ --windows \S+ --output \S+',
+                    command(step.get('run', '')) or '')]
+                self.assertEqual(1, len(combined))
+                uploads = [step for step in steps if step.get('uses', '').startswith('actions/upload-artifact')]
+                self.assertTrue(uploads and all(runs(step, 'linux', failed=True) for step in uploads))
 
-    def test_the_windows_dotnet_leg_requires_every_selected_test_to_pass(self):
-        """Job: contract: DR 068 amendment 2026-11-18, all selected tests pass: on Windows the .NET leg runs
-        its selection through the facade, then a Windows step that does not continue on error reads that
-        run's own TRX"""
-        steps = _jobs(WORKFLOW)['dotnet-coverage']['steps']
-        selected = [index for index, step in enumerate(steps)
-                    if _deciding(step, 'dotnet') and _runs_on(step, 'windows') and '--filter' in step['run']]
+    def test_the_windows_dotnet_leg_runs_its_selection_and_requires_each_selected_test_to_pass(self):
+        """Job: contract: DR 068 amendment 2026-11-18 and coverage-tools-platforms (a skipped selected test fails the
+        Windows run), on Windows the .NET leg runs the preflight's selection filter through the facade into one TRX,
+        then a step that does not continue on error passes that TRX only when every selected test ran and passed"""
+        steps = jobs(WORKFLOW)['dotnet-coverage']['steps']
+        preflight = [step for step in steps if step.get('id') == 'preflight']
+        self.assertEqual(1, len(preflight))
+        self.assertIn('windows_filter(', preflight[0]['run'])
+        self.assertIn('GITHUB_OUTPUT', preflight[0]['run'])
+        selected = [index for index, step in enumerate(steps) if _tests(step, 'dotnet') and runs(step, 'windows')
+                    and not runs(step, 'linux')]
         self.assertEqual(1, len(selected))
-        trx = re.search(r'LogFileName=([^\'";\s]+\.trx)', steps[selected[0]]['run'])
-        self.assertIsNotNone(trx, 'the selected Windows run writes no TRX')
-        checks = [step for step in steps[selected[0] + 1:]
-                  if trx[1] in step.get('run', '') and _runs_on(step, 'windows') and not _runs_on(step, 'linux')]
+        run = steps[selected[0]]
+        self.assertEqual('${{ steps.preflight.outputs.filter }}', run['env']['WINDOWS_FILTER'])
+        self.assertIn('--filter "$WINDOWS_FILTER"', run['run'])
+        folder = re.search(r"--results-directory '\$\{\{ github\.workspace \}\}/([^']+)'", run['run'])[1]
+        trx = f"{folder}/{re.search(r'LogFileName=([^;\'\"]+\.trx)', run['run'])[1]}"
+        checks = [step for step in steps[selected[0] + 1:] if runs(step, 'windows') and not runs(step, 'linux')]
         self.assertEqual(1, len(checks))
         self.assertNotIn('continue-on-error', checks[0])
+        if sys.platform == 'win32':
+            self.skipTest('the check runs in a linked copy of this checkout, and Windows links need a privilege')
+        selection = json.loads((ROOT / 'DynaDocs.Tests/coverage/dotnet-platforms.json').read_text(encoding='utf-8'))
+        declared = selection['windows_tests']['tests']
+        script = re.search(r"<<'PY'\n(.*)\nPY", checks[0]['run'], re.S)[1]
+        for label, report, passes in (('every selected test passed', _trx(declared), True),
+                                      ('one selected test missing', _trx(declared[1:]), False),
+                                      ('one selected test skipped', _trx(declared[1:], declared[:1]), False)):
+            with self.subTest(label), tempfile.TemporaryDirectory() as folder_name:
+                checkout = _shadow(folder_name)
+                (checkout / trx).parent.mkdir(parents=True)
+                (checkout / trx).write_text(report, encoding='utf-8')
+                checked = subprocess.run([sys.executable, '-E', '-s', '-'], input=script, cwd=checkout,
+                                         env=_bare_environment(), capture_output=True, text=True, timeout=120)
+                self.assertEqual(passes, checked.returncode == 0, checked.stdout + checked.stderr)
 
     def test_the_windows_statechart_leg_runs_cis_selected_by_name_check(self):
-        """Job: contract: coverage-tools-running, the statechart coverage leg runs the same selected-by-name
-        Windows check as CI's statechart-tests job, under the same condition"""
+        """Job: contract: coverage-tools-running, the statechart coverage leg runs the same selected-by-name Windows
+        check as CI's statechart-tests job, under the same condition"""
         def check(path, job):
-            steps = [step for step in _jobs(path)[job]['steps'] if 'statechart_windows_tests.py' in step.get('run', '')]
+            steps = [step for step in jobs(path)[job]['steps'] if 'statechart_windows_tests.py' in step.get('run', '')]
             self.assertEqual(1, len(steps), f'{path.name} {job}')
             return steps[0]['if'], steps[0]['run']
 
         self.assertEqual(check(CI, 'statechart-tests'), check(WORKFLOW, 'statechart-coverage'))
 
-    def test_the_viewer_leg_uploads_its_evidence_without_a_coverage_report(self):
-        """Job: contract: DR 068 amendment 2026-12-09 rule 3, a missing report is a note: the viewer leg's
-        upload never fails for want of files"""
-        uploads = [step for step in _jobs(WORKFLOW)['viewer-coverage']['steps']
-                   if step.get('uses', '').startswith('actions/upload-artifact')]
-        self.assertEqual(1, len(uploads))
-        self.assertNotEqual('error', uploads[0]['with'].get('if-no-files-found', 'warn'))
-
-    def test_each_print_step_shows_a_report_that_measured_nothing(self):
-        """Job: contract: DR 068 amendment 2026-12-09 rule 2, a run that produced no report is exit 2 with its
-        gap, and each leg's print step renders it with its gap shown, and continues on error whatever exit
-        the summary carries"""
+    def test_each_print_step_shows_its_own_report_even_when_it_measured_nothing(self):
+        """Job: contract: DR 068 amendment 2026-12-09 rule 2, a run that produced no report is exit 2 with its gap:
+        each leg's print step reads its own stack's report, renders that gap, and continues on error whatever exit the
+        summary carries"""
         summary = {'stack': 'python', 'gate': 'coverage', 'exitCode': 2, 'measurementComplete': False,
                    'collectors': {'tools': {'interpreters': {}}, 'commands': []}, 'findings': [],
                    'gaps': [{'message': 'the fixture campaign never ran'}], 'notes': []}
-        jobs = _jobs(WORKFLOW)
+        workflow = jobs(WORKFLOW)
         with tempfile.TemporaryDirectory() as folder:
             adapter = Path(folder) / 'adapter.json'
             adapter.write_text(json.dumps(summary), encoding='utf-8')
-            for name in LEGS:
-                prints = [step for step in jobs[name]['steps'] if 'report.py' in step.get('run', '')]
+            for name, (stack, _) in LEGS.items():
+                prints = [step for step in workflow[name]['steps'] if 'report.py' in step.get('run', '')]
                 with self.subTest(leg=name):
                     self.assertEqual(1, len(prints))
                     self.assertEqual('true', prints[0].get('continue-on-error'))
-                    script = ROOT / re.search(r'(\S+report\.py)', prints[0]['run'])[1]
+                    self.assertEqual(f'DynaDocs.Tests/coverage/report.py {RESULTS}/adapters/{stack}-coverage.json',
+                                     command(prints[0]['run']))
+                    script = ROOT / 'DynaDocs.Tests/coverage/report.py'
                     shown = subprocess.run([sys.executable, '-E', '-s', str(script), str(adapter)], cwd=folder,
                                            env=_bare_environment(), capture_output=True, text=True, timeout=60)
                     self.assertNotIn('Traceback', shown.stderr)
