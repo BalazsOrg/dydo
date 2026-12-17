@@ -230,6 +230,47 @@ and closed B1–B4, B7, B8 and the shoulds DYD-3417 and DYD-3418 in `5d1d81e6`:
 Plants on `5d1d81e6`: H1–H12 red; C# G1–G7 and G5b all red. Area: 70 Python tests and 18 C# rows,
 all green. Hop B (B5, B6, B9) and Hop C (B10, the plant table re-record and full reruns) follow.
 
+## Round 1 fix, Hop B
+
+Hop B closed B5, B6 and B9 in `e5bd0b7a` and the commit after it.
+- **B5** (`test_shipped_manifest.py`). The real facade and the real `gap_check.json` are copied to
+  their own place in a scratch repository. Every executable they name is a logging stand-in:
+  `run_tests.py`, `gate_adapter.py`, `node`, `pnpm`, and one unittest file. The rows check, against
+  the spec's Declared rows table:
+  - each stack's test command and isolation;
+  - each static and coverage row's adapter command and required summary;
+  - each derived test verdict, at the table's selectors, passing and failing;
+  - the unavailable mutation rows.
+
+  A further row runs a facade outside any repository: its root is its own folder, and an empty
+  `.git` folder above it names no repository. That row skips by name when a repository sits above
+  the temp folder. Plants B5a–B5f are red.
+- **B6** (`test_adapter_main.py`). The seam is the one recorded on DYD-3376: the adapter imports its
+  collectors by name from its own folder. A scratch copy of `gate_adapter.py` with the real modules
+  its publication uses, beside stand-in collector modules, runs as a process with a sentinel
+  variable in its environment. The rows check:
+  - the summary name, and identical bytes at `assurance/run-<32 hex>/report.json`;
+  - the inventory reference;
+  - ordered native commands with run-relative streams and their hashes, carrying only the supplied
+    environment, and no sentinel anywhere in the summary;
+  - `APPDATA`, and `NUGET_PACKAGES` defaulted unless the caller set it;
+  - collector status, artifacts and exits 0, 1 and 2;
+  - the installed interpreter's hash;
+  - a lock collision: exit 2, no summary, and the run report kept;
+  - the inherited-stream wrapper row of a coverage run.
+
+  Plants B6a–B6j are red.
+- **B9** (`test_verify_dydo_driver.py`). A ready run is valid in every check: the candidate as
+  committed, a built `dydo.dll` its state records, the mock Git folder, the hook, the generated
+  hashes, and a stand-in `dotnet` that prints a version. Its twin exits 0 after running the
+  candidate's `--version`. Each changed input is refused before the candidate runs: three candidate
+  changes, a rebuilt and an added artifact, no Git folder, no hook, a changed generated file. A
+  failing `--version` fails Doctor after it ran. Plants D1–D6 are red. D3 first stayed green: the
+  hook row's settings edit also changed a generated hash, so the fixture check refused first. That
+  row now records the hookless settings as generated.
+
+Area after Hop B: 83 Python tests and 18 C# rows, all green.
+
 ## Counts and times
 
 | | Tests | Time |

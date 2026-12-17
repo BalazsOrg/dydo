@@ -107,7 +107,7 @@ class VerifyDydoDriverTests(unittest.TestCase):
         self.assertTrue((self.run_path / "scratch/project/file.txt").exists())
         self.assertFalse((self.run_path / "evidence/cleanup.json").exists())
 
-    def ready(self, candidate=None):
+    def ready(self, candidate=None, hook="dydo guard --host claude"):
         """A launched run that passes every Doctor check: the candidate as committed, a built
         `dydo.dll` whose hash state records, the mock Git folder, the hook init installs and the
         generated files' hashes. The `dotnet` on the case's PATH is a stand-in that prints a version
@@ -116,7 +116,7 @@ class VerifyDydoDriverTests(unittest.TestCase):
         (project / ".git").mkdir()
         (project / ".claude").mkdir()
         (project / ".claude/settings.json").write_text(json.dumps(
-            {"hooks": {"PreToolUse": [{"hooks": [{"command": "dydo guard --host claude"}]}]}}))
+            {"hooks": {"PreToolUse": [{"hooks": [{"command": hook}]}]}}))
         fixture = {}
         for name in ("dydo.json", "dydo/index.md", "AGENTS.md", "dydo/files-off-limits.md", ".claude/settings.json"):
             (project / name).parent.mkdir(parents=True, exist_ok=True)
@@ -174,8 +174,8 @@ class VerifyDydoDriverTests(unittest.TestCase):
                  "a rebuilt artifact": after_ready(lambda: (self.run_path / "scratch/bin/dydo.dll").write_bytes(b"other")),
                  "an added artifact": after_ready(lambda: (self.run_path / "scratch/bin/extra.dll").write_bytes(b"x")),
                  "no mock Git folder": after_ready(lambda: (project / ".git").rmdir()),
-                 "no installed hook": after_ready(lambda: (project / ".claude/settings.json").write_text(
-                     json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": "echo"}]}]}}))),
+                 # Recorded in state as generated, so only the hook check can refuse it.
+                 "no installed hook": lambda: self.ready(hook="echo"),
                  "a changed generated file": after_ready(lambda: (project / "AGENTS.md").write_text("edited"))}
         for name, arrange in cases.items():
             with self.subTest(name):
