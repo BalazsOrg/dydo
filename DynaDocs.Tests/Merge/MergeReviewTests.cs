@@ -193,17 +193,67 @@ public sealed class MergeReviewTests : IDisposable
             Assert.Equal(["refused: the PASS for 0123456789ab reviewed against 222222222222, which feature/x does not contain"], Lines(stderr));
     }
 
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS naming no base merges, and a note says the base check was skipped)")]
-    public void APassNamingNoBase_MergesWithANote()
+    // DYD-618/624: the base is optional, and a base field that names no SHA is no base.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS naming no base, or a base that is not a SHA, merges, and a note says the base check was skipped)")]
+    [InlineData("")]
+    [InlineData("; base nope")]
+    [InlineData("; reviewer/model: r; base: pending")]
+    public void APassNamingNoBase_MergesWithANote(string suffix)
     {
-        _s.PullJson["body"] = Body(PassLine(reviewBase: null));
+        _s.PullJson["body"] = Body($"PASS - rubric/type: code; candidate {Sha}{suffix}");
 
         var (exit, stdout, stderr) = _s.Merge();
 
         Assert.True(exit == 0, stderr);
         Assert.Equal("note: the PASS for 0123456789ab names no base; the base check is skipped", Lines(stdout)[0]);
         Assert.Single(_s.GitHub.Writes);
+    }
+
+    #endregion
+
+    #region On the write path
+
+    // The write path reads the review as the dry run does: a refusal on a real merge writes nothing.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a real merge without a usable PASS for the SHA is refused, and nothing is written)")]
+    [InlineData("no review section", NoPass)]
+    [InlineData("a PASS for another SHA", NoPass)]
+    [InlineData("an abbreviation GitHub resolves elsewhere", NoPass)]
+    [InlineData("a spec PASS", "refused: the PASS for 0123456789ab is a spec review")]
+    [InlineData("a FAIL for the SHA", "refused: the review section also holds a FAIL for 0123456789ab")]
+    [InlineData("a base outside the target", "refused: the PASS for 0123456789ab reviewed against 222222222222")]
+    public void ARealMergeWithoutAUsablePass_IsRefused_AndWritesNothing(string review, string refusal)
+    {
+        switch (review)
+        {
+            case "no review section":
+                _s.PullJson["body"] = "Closes DYD-1.\n\n" + PassLine() + "\n";
+                break;
+            case "a PASS for another SHA":
+                _s.PullJson["body"] = Body(PassLine(Other));
+                break;
+            case "an abbreviation GitHub resolves elsewhere":
+                Resolves("0123456", Other);
+                _s.PullJson["body"] = Body(PassLine("0123456"));
+                break;
+            case "a spec PASS":
+                _s.PullJson["body"] = Body(PassLine(rubric: "spec"));
+                break;
+            case "a FAIL for the SHA":
+                _s.PullJson["body"] = Body(PassLine(), $"FAIL - rubric/type: code; candidate {Sha}; gates 2/3.");
+                break;
+            default:
+                _s.GitHub.On("GET", Compare(ReviewBase, Tip), Reply(200, """{ "status": "diverged" }"""));
+                break;
+        }
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.Equal(1, exit);
+        Assert.StartsWith(refusal, stderr, StringComparison.Ordinal);
+        Assert.Empty(stdout);
+        Assert.Empty(_s.GitHub.Writes);
     }
 
     #endregion

@@ -103,6 +103,44 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal(Tip, target.Tip);
     }
 
+    // DYD-535 was found on this path: GitHub had not yet marked the PR merged after the hand-built merge moved the ref.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no); trap: DYD-535")]
+    [InlineData("marked at once", "yes", 0)]
+    [InlineData("marked on the third reread", "yes", 2)]
+    [InlineData("never marked", "pending", 3)]
+    [InlineData("reread fails", "unverified", 0)]
+    [InlineData("reread fails after not yet", "unverified", 1)]
+    public void AfterTheHandBuiltMerge_TheReceiptSaysWhatGitHubShows(string rereads, string marked, int pauses)
+    {
+        var target = _s.FastForwardEligible();
+        var open = Reply(200, _s.PullJson);
+        switch (rereads)
+        {
+            case "marked on the third reread":
+                _s.GitHub.On("GET", Pulls, open, open, open, Reply(200, MergedPull()));
+                break;
+            case "never marked":
+                _s.GitHub.On("GET", Pulls, open);
+                break;
+            case "reread fails":
+                _s.GitHub.On("GET", Pulls, open, Reply(0));
+                break;
+            case "reread fails after not yet":
+                _s.GitHub.On("GET", Pulls, open, open, Reply(502, """{ "message": "Bad Gateway" }"""));
+                break;
+        }
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
+        Assert.Equal([Receipt[..^"yes".Length] + marked], Lines(stdout));
+        MergeLandingTests.AssertRereads(_s.Waits, pauses, marked);
+        Assert.Equal(MergeSha, target.Tip);
+        Assert.Equal(["POST git/commits", "POST graphql"],
+            _s.GitHub.Writes.Select(write => $"{write.Method} {(write.Path == Commits ? "git/commits" : write.Path)}"));
+    }
+
     // The re-read finds the ref on the merge commit: the move landed, though its answer was lost.
     [Fact]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a merge that succeeded exits 0, read from the ref when the move's answer was lost)")]

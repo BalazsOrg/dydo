@@ -60,18 +60,30 @@ public sealed class MergeLandingTests : IDisposable
         Assert.Empty(_s.GitHub.Writes);
     }
 
-    [Theory]
+    [Fact]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a conflict, 409, is refused for the change's own captain; nothing merges)")]
-    [InlineData(409, "Merge conflict", "refused: 0123456789ab conflicts with feature/x; the change's own captain resolves it on its branch, and the resolution gets a new Review")]
-    [InlineData(404, "Base does not exist", "refused: feature/x moved or no longer exists on acme/widgets; nothing merged")]
-    public void GitHubRefusingThePost_IsRefused(int status, string message, string refusal)
+    public void AConflict_IsRefusedForTheChangesCaptain()
     {
-        _s.GitHub.On("POST", Merges, Reply(status, new JsonObject { ["message"] = message }));
+        _s.GitHub.On("POST", Merges, Reply(409, """{ "message": "Merge conflict" }"""));
 
         var (exit, stdout, stderr) = _s.Merge();
 
         Assert.Equal(1, exit);
-        Assert.StartsWith(refusal, stderr, StringComparison.Ordinal);
+        Assert.Equal(["refused: 0123456789ab conflicts with feature/x; the change's own captain resolves it on its branch, and the resolution gets a new Review"],
+            Lines(stderr));
+        Assert.Empty(stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (a base gone when the merge arrives, 404, is refused; nothing merges)")]
+    public void ABaseGoneWhenTheMergeArrives_IsRefused()
+    {
+        _s.GitHub.On("POST", Merges, Reply(404, """{ "message": "Base does not exist" }"""));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.Equal(1, exit);
+        Assert.Equal(["refused: feature/x moved or no longer exists on acme/widgets; nothing merged - rerun"], Lines(stderr));
         Assert.Empty(stdout);
     }
 
@@ -180,8 +192,29 @@ public sealed class MergeLandingTests : IDisposable
 
         Assert.True(exit == 0, stderr);
         Assert.Equal([Receipt + marked], Lines(stdout));
-        Assert.Equal(pauses, _s.Waits.Count);
-        Assert.InRange(_s.Waits.Sum(wait => wait.TotalSeconds), 0, 4);
+        AssertRereads(_s.Waits, pauses, marked);
+        AssertLandedOnce();
+    }
+
+    /// <summary>
+    /// The pauses before each reread: <paramref name="pauses"/> real ones, and rereads that ran out took
+    /// about four seconds in all (delivery: "rereads a few times over about four seconds").
+    /// </summary>
+    internal static void AssertRereads(IReadOnlyList<TimeSpan> waits, int pauses, string marked)
+    {
+        Assert.Equal(pauses, waits.Count);
+        Assert.All(waits, wait => Assert.True(wait >= TimeSpan.FromMilliseconds(500), $"a pause of {wait}"));
+        var total = waits.Sum(wait => wait.TotalSeconds);
+        if (marked == "pending")
+            Assert.InRange(total, 3.5, 4.5);
+        else
+            Assert.InRange(total, 0, 4.5);
+    }
+
+    private void AssertLandedOnce()
+    {
+        var post = Assert.Single(_s.GitHub.Writes);
+        Assert.Equal(("POST", Merges), (post.Method, post.Path));
     }
 
     [Fact]

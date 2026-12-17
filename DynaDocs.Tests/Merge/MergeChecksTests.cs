@@ -215,21 +215,67 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (blacksmith-sh's suite in a known waiting status with a valid integer zero run count is ignored, and named); trap: DYD-1121, DYD-1105")]
-    [InlineData("queued")]
-    [InlineData("in_progress")]
-    [InlineData("pending")]
-    [InlineData("requested")]
-    [InlineData("waiting")]
-    public void AnInertAppsWaitingEmptySuite_IsIgnored_AndNamed(string status)
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (blacksmith-sh's suite in a known waiting status with a valid integer zero run count is ignored, and a merge or dry run names it); trap: DYD-1105")]
+    [InlineData("queued", true)]
+    [InlineData("in_progress", true)]
+    [InlineData("pending", true)]
+    [InlineData("requested", true)]
+    [InlineData("waiting", true)]
+    [InlineData("queued", false)]
+    [InlineData("waiting", false)]
+    public void AnInertAppsWaitingEmptySuite_IsIgnored_AndNamed(string status, bool dryRun)
     {
         SuitesAre(Blacksmith(status), Actions());
 
-        var (exit, stdout, stderr) = _s.Merge(dryRun: true);
+        var (exit, stdout, stderr) = _s.Merge(dryRun: dryRun);
 
         Assert.True(exit == 0, stderr);
-        Assert.Equal([$"note: ignored inert app blacksmith-sh ({status}, no runs)", "would merge 0123456789ab into feature/x at 111111111111 (PR #7)"],
+        Assert.Equal([$"note: ignored inert app blacksmith-sh ({status}, no runs)", dryRun
+                ? "would merge 0123456789ab into feature/x at 111111111111 (PR #7)"
+                : "merged PR #7 (0123456789ab) into feature/x at 111111111111 as 333333333333; PR marked merged: yes"],
             Lines(stdout));
+        Assert.Equal(dryRun ? 0 : 1, _s.GitHub.Writes.Count());
+    }
+
+    // The write path judges the checks as the dry run does: a refusal on a real merge writes nothing.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (a real merge whose checks are not green is refused, and nothing is written)")]
+    [InlineData("a failed run")]
+    [InlineData("an unfinished suite")]
+    [InlineData("a legacy status")]
+    [InlineData("a required check missing")]
+    [InlineData("no checks")]
+    [InlineData("an inert app outside the exception")]
+    public void ARealMergeWhoseChecksAreNotGreen_IsRefused_AndWritesNothing(string problem)
+    {
+        switch (problem)
+        {
+            case "a failed run":
+                RunsAre(Run("build", "completed", "failure"));
+                break;
+            case "an unfinished suite":
+                SuitesAre(Suite("GitHub Actions", "in_progress", null, runs: 1));
+                break;
+            case "a legacy status":
+                _s.GitHub.On("GET", Statuses, Reply(200, StatusPage(Status("ci/deploy", "error"))));
+                break;
+            case "a required check missing":
+                _s.GitHub.On("GET", Rules, Reply(200, """[ { "type": "required_status_checks", "parameters": { "required_status_checks": [ { "context": "lint" } ] } } ]"""));
+                break;
+            case "no checks":
+                SuitesAre();
+                break;
+            default:
+                SuitesAre(Blacksmith(runs: 1), Actions());
+                break;
+        }
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.Equal(1, exit);
+        Assert.StartsWith(problem == "no checks" ? NoChecks : NotGreen, stderr, StringComparison.Ordinal);
+        Assert.Empty(stdout);
+        Assert.Empty(_s.GitHub.Writes);
     }
 
     [Theory]
@@ -260,10 +306,11 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (only blacksmith-sh is inert: another app's waiting empty suite refuses, naming slug and status)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (only blacksmith-sh is inert: another app's waiting empty suite refuses, naming slug and status); trap: DYD-1121 (dytest-ci-balazsorg's queued empty suite is not exempt)")]
     [InlineData("circleci-checks", "queued")]
     [InlineData("circleci-checks", "requested")]
     [InlineData("blacksmith", "queued")]
+    [InlineData("dytest-ci-balazsorg", "queued")]
     public void AnotherAppsWaitingEmptySuite_IsNotGreen(string slug, string status)
     {
         SuitesAre(Suite("Other CI", status, null, runs: 0, slug: slug), Actions());

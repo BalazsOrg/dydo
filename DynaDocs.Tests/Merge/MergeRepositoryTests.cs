@@ -171,6 +171,7 @@ public sealed class MergeRepositoryTests : IDisposable
             "GH_REPO" => "mallory/evil",
             _ => "evil.example"
         };
+        var inherited = Environment.GetEnvironmentVariable(variable);
         Environment.SetEnvironmentVariable(variable, value);
         try
         {
@@ -186,7 +187,8 @@ public sealed class MergeRepositoryTests : IDisposable
         }
         finally
         {
-            Environment.SetEnvironmentVariable(variable, null);
+            // GH_HOST is not one the scenario swaps, so the runner's own value comes back (DYD-3339).
+            Environment.SetEnvironmentVariable(variable, inherited);
         }
     }
 
