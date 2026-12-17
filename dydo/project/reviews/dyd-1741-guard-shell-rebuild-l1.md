@@ -108,7 +108,7 @@ reach it only through push deletion; plants S3 and S4 below.
 
 ## Plants
 
-A driver kept out of the repo (posted on DYD-3446) makes each plant's exact source edit and runs
+A driver kept out of the repo makes each plant's exact source edit and runs
 the four L1 classes. It uses `run_tests.py` under the gate lock and an 8G cap. It records the red
 rows, then restores the bytes and checks them. The production tree was clean after every run.
 Every red run below is a test failure, not a build error.
