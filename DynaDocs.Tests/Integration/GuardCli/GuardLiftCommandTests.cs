@@ -133,6 +133,8 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
     [InlineData("../{N}-lint.json", "{T}-lint.json")]
     public async Task PathOutsideTheTier_IsRecorded(string path, string recorded)
     {
+        // A path outside the project is lifted in the repository holding it: none may hold the temp folder.
+        Assert.True(GuardLift.FindGitCommonDir(Path.GetDirectoryName(TestDir)!) == null, "a repository encloses the temp folder; this case would lift in it");
         await InitRepoAsync();
 
         (await LiftAsync(Now, "30", path.Replace("{N}", Path.GetFileName(TestDir)))).AssertSuccess();
