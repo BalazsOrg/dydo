@@ -13,6 +13,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-1734 guard-hook rebuild](./dyd-1734-guard-hook-rebuild.md) - The guard-hook tests rebuilt from the spec: the method, counts and red-check record
 - [DYD-1741 merge rebuild](./dyd-1741-merge-rebuild.md) - The `dydo merge` tests rebuilt from the spec: behaviours, traps, plants, hermeticity and counts
 - [DYD-1741 merge rebuild plants](./dyd-1741-merge-rebuild-plants.md) - Every plant of the merge rebuild, its tests and its red rows
+- [DYD-1741 modes, completions and clean rebuild](./dyd-1741-modes-completions-clean-rebuild.md) - The `dydo mode`, completions and `dydo clean` tests rebuilt from the spec: behaviours, traps, hermeticity and counts
+- [DYD-1741 modes, completions and clean rebuild plants](./dyd-1741-modes-completions-clean-rebuild-plants.md) - Every plant of that rebuild, its tests and its result
 
 ## Related
 
