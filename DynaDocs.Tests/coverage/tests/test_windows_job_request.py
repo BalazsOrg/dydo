@@ -14,6 +14,7 @@ import unittest
 from platform_fixtures import TOOLS, Scratch
 
 
+@unittest.skipUnless(sys.platform == 'linux', 'off Windows the owner refuses every request; on Windows it launches')
 class WindowsJobRequestTests(unittest.TestCase):
     def setUp(self):
         import windows_job

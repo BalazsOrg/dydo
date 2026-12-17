@@ -43,7 +43,13 @@ class StatechartCoverageRowTests(unittest.TestCase):
         """Job: contract: coverage-tools-statics.md and DR 068 amendment 2026-11-18, every selected Windows case
         must pass without a skip: a skipped one fails the row, exit 1, naming that case"""
         write(self.raw / 'suite.tap', 'ok 1 - job owns its child\nok 2 - handshake fails early # SKIP\n')
-        code, payload = self.published('windows', [])
+        # A measurement the platform scope accepts, so a row that let the skip pass would complete, exit 0.
+        write(self.root / 's/a.ts', 'export function f() {}\n')
+        measured = [{'path': 's/a.ts', 'language': 'typescript', 'executable': True, 'lines': {'1': 1},
+                     'branches': {}, 'methods': [{'id': 'a::f', 'kind': 'callable', 'line': 1, 'end_line': 1,
+                                                  'cc': 1, 'cognitive': 0, 'parameters': 0, 'constructor': False,
+                                                  'body_lines': {'1': 1}, 'covered': 1, 'total': 1}]}]
+        code, payload = self.published('windows', measured)
         self.assertEqual(1, code)
         self.assertEqual([['handshake fails early']], [finding['failingTests'] for finding in payload['findings']])
 
