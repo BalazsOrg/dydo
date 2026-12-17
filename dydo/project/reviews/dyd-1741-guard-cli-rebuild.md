@@ -37,15 +37,20 @@ entries name the old files.
 From `dydo/reference/dydo-commands-core.md` (`dydo guard`, `dydo guard lift`),
 `dydo/understand/guard-system-hook.md` (After a Write Lands), `dydo/understand/guard-system-paths.md`
 (the protected tier) and `dydo/understand/guard-system-denylist.md` (the force-push row). Each
-behaviour's case is named by method. Expected values come from the spec's words: `BLOCKED:`,
-`off-limits`, `protected`, `dydo merge`, the record fields and times, `every worktree`,
-`third-party-notices/`, `WARNING:` and `deadline`.
+behaviour's case is named by method. Expected values come from the spec's words: exit 0 and exit
+2, `BLOCKED:`, `off-limits`, `protected`, `dydo merge`, `every worktree`, `third-party-notices/`,
+`WARNING:` and `deadline`. The record's fields are read by meaning: the lift time and expiry as
+UTC instants, the path and the working directory, in any order. The report is read for the expiry's
+clock time in the user's zone and in UTC, not for its format. Two phrases are the command's own and
+no spec source's. The outside-git scope, `this checkout only`, answers the spec's "whether the lift
+covers every worktree". The 4 s and 5 s bounds are asserted with the tolerance their comments state.
 
 | Behaviour the spec promises | Case |
 |---|---|
-| Diagnostic mode: exit 0 allows, with nothing on stdout or stderr | `GuardArgumentModeTests.OrdinaryPath_IsAllowed` |
-| Diagnostic mode: exit 2 blocks, `BLOCKED:` on stderr, no hook decision on stdout; off-limits blocks every operation, reads included | `OffLimitsPath_IsRefusedForEveryOperation` |
+| Diagnostic mode: exit 0 allows | `GuardArgumentModeTests.OrdinaryPath_IsAllowed` |
+| Diagnostic mode: exit 2 blocks with `BLOCKED:` on stderr; off-limits blocks every operation, reads included | `OffLimitsPath_IsRefusedForEveryOperation` |
 | Protected paths: readable by any tool, writable by none | `ProtectedPath_IsReadableAndNeverWritable` |
+| A `--command` that no rule refuses exits 0 | `HarmlessCommandText_IsAllowed` |
 | `--command` is judged by the path tiers, the dangerous-command rules, the merge routes and the shipped nudges | `CommandText_MeetsTheShellRules` |
 | The project's own nudges bind | `ConfiguredBlockNudge_RefusesItsCommand` |
 | An argument starting with `@` is text and gets a verdict | `TextStartingWithAt_GetsAVerdict`, `AtNamingAnExistingFile_IsNeverRead` |
@@ -53,16 +58,16 @@ behaviour's case is named by method. Expected values come from the spec's words:
 | A path relative to the project root or absolute opens that one file | `PathLift_OpensThatOneFile` |
 | Without a path, the whole protected tier opens; off-limits stays closed | `WholeLift_OpensTheProtectedTier_NotOffLimits` |
 | Naming an off-limits path, `dydo/_system` or the record exits 2 | `OffLimitsPath_IsRefused` |
-| No lift opens a path that, named from the root of the checkout holding it, is off-limits to the project asking, under that checkout's `files-off-limits.md`, or in its `dydo/_system` | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed` |
+| No lift opens a path that, named from the root of the checkout holding it, is off-limits to the project asking, under that checkout's `files-off-limits.md`, or in its `dydo/_system`; a sibling's protected file none of these holds opens | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed` |
 | One JSON line appended per lift: path or `"whole": true`, lift time and expiry in UTC, working directory | `EachLift_AppendsOneRecordLine` |
 | It prints the paths opened, the expiry in local time and UTC, and that it covers every worktree | `Report_NamesWhatOpensUntilWhenAndItsScope` |
 | A path may lie outside the tier; one outside the repository is named absolutely | `PathOutsideTheTier_IsRecorded` |
 | The record sits in the git common dir and names the path from its checkout's root, so one lift covers every worktree | `LiftInALinkedWorktree_OpensTheFileInTheMainCheckout` |
-| Outside git: the record sits in `dydo/_system/.local/guard-lift/` under the project root whatever `structure.root` names; the lift covers this checkout only | `OutsideGit_RecordsUnderTheProjectsSystemFolder` |
+| Outside git: the record sits in `dydo/_system/.local/guard-lift/` under the project root whatever `structure.root` names; the command says the lift covers this checkout only | `OutsideGit_RecordsUnderTheProjectsSystemFolder` |
 | The post-write hook starts outside the full command tree, so it runs from a deleted working directory, on Claude's and Codex's argv | `GuardPostWriteProcessTests.FromADeletedWorkingDirectory_ExitsZeroAndStillNudges` |
-| It waits up to 4 s for its payload, on Claude's and Codex's argv | `APayloadThatArrivesLate_IsStillRead` |
+| It waits up to 4 s for its payload, on Claude's and Codex's argv: a payload at 3.5 s is read | `APayloadThatArrivesLate_IsStillRead` |
 | A file with no length (a FIFO) is not read | `AFifoUnderSkills_IsNotRead` |
-| The whole check runs under a 5 s deadline, abandoned with a warning, and still shows each comment whose marker it claimed | `ACheckPastItsDeadline_ShowsWhatItFound` |
+| The whole check runs under a 5 s deadline, abandoned with a warning, and still shows each comment whose marker it claimed: the process lives at least 5 s and under 8.5 s | `ACheckPastItsDeadline_ShowsWhatItFound` |
 | `--post-write` chooses the lane before the payload is read: no payload leads it into a refusal | `ThePostWriteHook_NeverRefuses` |
 
 Covered elsewhere, so not repeated here:
@@ -72,7 +77,9 @@ Covered elsewhere, so not repeated here:
 - A lift expires on its own: `GuardHookLiftTests.Lift_ExpiresOnItsOwn`.
 - Every write route opens under a lift: `GuardHookLiftTests.PathLift_OpensEveryWriteRouteToThatPath`.
 - The guard refuses `dydo guard lift` in any agent tool call: `GuardHookLiftTests.AgentRunningGuardLift_IsRefused`.
-- `--host claude` still reads its payload from stdin: every guard-hook row sends it.
+- `--host claude` still reads its payload from stdin: `GuardHookProcessTests.AllowedCall_ExitsZeroWithEmptyStdout`
+  spawns `guard --host claude` with its payload on stdin. The guard-hook area's daily-validation
+  rows send it in process (DYD-1734 method step 2).
 - A comment is shown once, with its own marker: `GuardHookSkillCommentTests`.
 
 The argument mode's diagnostic default (`--path` without `--action` reads as `edit`) is in no spec
@@ -85,13 +92,13 @@ Ported as boundary cases, each carrying the bug's input:
 | Trap | Old row | New case |
 |---|---|---|
 | DYD-675, `@` text read as a response file or spliced into the arguments | `GuardAtCommandTests` CLI rows; `GuardAtCommandProcessTests` `--path`, `--action` and existing-file rows | `TextStartingWithAt_GetsAVerdict`, `AtNamingAnExistingFile_IsNeverRead` (in-process; `RunAsync` parses through `CliParsing`, as Program.cs does) |
-| issue 0302, a `--command` without a tool name skipped the shell analyzer | `Guard_CommandOption_AppliesShellAnalysis` | `CommandText_MeetsTheShellRules` |
+| issue 0302, a `--command` without a tool name skipped the shell analyzer | `Guard_CommandOption_AppliesShellAnalysis` | `CommandText_MeetsTheShellRules`, whose rows are all refusals the bug let through. The harmless commands sit apart in `HarmlessCommandText_IsAllowed` |
 | DYD-2261, a lift held before it was made | `Lift_DoesNotHoldBeforeItWasMade` | `Lift_DoesNotHoldBeforeItWasMade`, through the diagnostic write |
 | DYD-2255 hop 1, a `.git` folder without `HEAD` took the record | `DotGitWithoutHead_IsNoRepository` | `DotGitWithoutHead_IsNoRepository`, through the command |
 | DYD-2272 round-4 blocker 3, the record followed `structure.root` | `OutsideGit_TheRecordIsOffLimitsWhateverTheDocsRoot` | `OutsideGit_RecordsUnderTheProjectsSystemFolder` (`handbook` row) |
 | DYD-2278 round 6, the command lifted a path an enclosing checkout marks off-limits | `PathAnEnclosingCheckoutMarksUnderItsSystemFolder_IsRefused` | the same, unchanged |
 | DYD-2262, a query read the record once | `Query_SeesALiftAppendedAfterItsFirstAnswer` | `PathLift_OpensThatOneFile`: each row asks before the lift and again after it |
-| DYD-2268 round-3 blocker 4, the holding checkout's own rules; DYD-2272, the asking project's rules; DYD-2266 blocker 6, the holding checkout's `dydo/_system` | `WholeLift_NeverOpensWhatTheSiblingCheckoutMarksOffLimits`, `…TheAskingCheckoutMarksOffLimits`, `…OffLimits_InASiblingWorktree` (all `IsLifted` calls) | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed`, through the diagnostic write into a sibling worktree. Run2 left them green in both areas (D02-D04); this row turned D03 and D04 red, and D07 for the `dydo/_system` row |
+| DYD-2268 round-3 blocker 4, the holding checkout's own rules; DYD-2272, the asking project's rules; DYD-2266 blocker 6, the holding checkout's `dydo/_system` | `WholeLift_NeverOpensWhatTheSiblingCheckoutMarksOffLimits`, `…TheAskingCheckoutMarksOffLimits`, `…OffLimits_InASiblingWorktree` (all `IsLifted` calls) | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed`, through the diagnostic write into a sibling worktree. In run1, before this theory existed, D02-D04 left both areas green. In run2, with it, D03 and D04 went red. D02 stayed green, and D07, which removes both of its paths, went red on the `dydo/_system` row |
 | DYD-1898, deleted working directory; payload after 500 ms | `GuardPostWriteProcessTests` | `FromADeletedWorkingDirectory_…`, `APayloadThatArrivesLate_…` (both argv forms) |
 | DYD-1892, a FIFO under `skills/` hung the read | the same | `AFifoUnderSkills_IsNotRead` |
 | DYD-1895/1898, a FIFO `dydo.json` hung the check and its timeout spent a marker unseen | the same | `ACheckPastItsDeadline_ShowsWhatItFound` |
@@ -141,9 +148,11 @@ directory, inside the repository. The rows add these inputs to the DYD-1734 chec
 | Input | Read by | Fixture control |
 |---|---|---|
 | The working directory a lift runs from | the command: relative paths, the record's `cwd` | Every row that moves it stays inside its project or its own worktree under the scratch folder |
+| Where the product resolves the record | `GuardLift`, after it collapses the path, a `\` included off Windows | Before every lift, `LiftAsync` asks `GuardLift` for the record folder of the project and path the command will use. The case stops unless that folder lies in the case's project or scratch folder (DYD-3359 blocker 1) |
 | An ancestor git checkout | the lift: the record's place and the path's name | Each git row runs `git init` in its project, which git finds first. Every row that needs a folder outside every repository (outside git, a sibling worktree, a path outside the project) first asserts that none encloses it |
 | The process clock and time zone | the record and the report | Record and report rows use a fixed clock in a fixed UTC+1 zone; the effect rows use the real clock and only ask "now" |
-| A FIFO, `sh`, `mkfifo`, a deletable directory | the three POSIX post-write rows | `SkippableFact` skipped on Windows; no CI job that fails on a skip selects the class (`guard-windows` lists its classes) |
+| A FIFO, `sh`, `mkfifo`, a deletable directory | the POSIX post-write cases: the deleted-directory `SkippableTheory` (2 rows), and the FIFO and deadline `SkippableFact`s (1 row each) | Skipped on Windows. No CI job that fails on a skip selects the class (`guard-windows` lists its classes) |
+| The host's speed | the 4 s wait and the 5 s deadline | The payload lands at 3.5 s, after process start; the deadline row allows 5 s to 8.5 s. A host whose startup and exit take over 3.5 s fails the deadline row: a should under DYD-1781 |
 
 Hostile runs, [the driver method of DYD-1734](./dyd-1734-guard-hook-rebuild.md#the-hermeticity-checklist).
 Each hostile folder was built fresh under `/var/tmp/dyd3321-hostile/<run>`, listed, and listed again
