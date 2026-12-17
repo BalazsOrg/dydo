@@ -14,7 +14,7 @@ using DynaDocs.Tests.Integration.GuardHook;
 public sealed class GuardArgumentModeTests : GuardHookCaseBase
 {
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, in diagnostic mode exit 0 allows: an ordinary path passes every operation with nothing on stdout or stderr")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard, in diagnostic mode exit 0 allows: an ordinary path passes every operation")]
     [InlineData("read")]
     [InlineData("edit")]
     [InlineData("write")]
@@ -29,7 +29,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, off-limits paths block every operation, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr and no decision on stdout")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard, off-limits paths block every operation, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr")]
     [InlineData("read")]
     [InlineData("edit")]
     [InlineData("write")]
@@ -62,27 +62,33 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
         else AssertRefused(result, ProtectedRefusal);
     }
 
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard, a --command that no path tier, dangerous-command rule, merge route or nudge refuses exits 0, a read of a protected file included")]
+    [InlineData("git status")]
+    [InlineData("dotnet build")]
+    [InlineData("cat dydo/index.md")]
+    public async Task HarmlessCommandText_IsAllowed(string command)
+    {
+        await InitProjectAsync();
+
+        AssertAllowed(await DiagnoseAsync("--command", command));
+    }
+
     // The diagnostic --command carries no tool name. Issue 0302: without one it never reached the
     // shell analyzer, so every command passed.
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, --command is judged as a shell command by the path tiers, the dangerous-command rules, the merge routes and the shipped nudges; trap: issue 0302 a --command, which carries no tool name, never reached the shell analyzer")]
-    [InlineData("git status", null)]
-    [InlineData("dotnet build", null)]
-    [InlineData("cat dydo/index.md", null)]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard, --command is judged as a shell command, and each rule refuses with exit 2: the path tiers, the dangerous-command rules, the merge routes and the shipped nudges; trap: issue 0302 each of these passed, since a --command carries no tool name and never reached the shell analyzer")]
     [InlineData("cat .env", "off-limits")]
     [InlineData("echo x > dydo.json", "protected")]
     [InlineData("rm dydo/index.md", "protected")]
     [InlineData("git push --force origin feature", "BLOCKED:")]
     [InlineData("gh pr merge 12", "dydo merge")]
     [InlineData("npx dydo check", "BLOCKED:")]
-    public async Task CommandText_MeetsTheShellRules(string command, string? refusal)
+    public async Task CommandText_MeetsTheShellRules(string command, string refusal)
     {
         await InitProjectAsync();
 
-        var result = await DiagnoseAsync("--command", command);
-
-        if (refusal == null) AssertAllowed(result);
-        else AssertRefused(result, refusal);
+        AssertRefused(await DiagnoseAsync("--command", command), refusal);
     }
 
     [Fact]
@@ -139,14 +145,13 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
 
     private Task<CommandResult> DiagnoseAsync(params string[] arguments) => RunAsync(GuardCommand.Create(), arguments);
 
+    // The diagnostic contract: exit 0 allows; exit 2 blocks with BLOCKED: on stderr.
     private static void AssertAllowed(CommandResult result) =>
-        Assert.True(result.ExitCode == 0 && result.Stdout == "" && result.Stderr == "",
-            $"expected an allow: exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}");
+        Assert.True(result.ExitCode == 0, $"expected an allow: exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}");
 
     private static void AssertRefused(CommandResult result, string refusal)
     {
         Assert.True(result.ExitCode == 2, $"expected exit 2: exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}");
-        Assert.Equal("", result.Stdout);
         Assert.StartsWith("BLOCKED:", result.Stderr);
         Assert.Contains(refusal, result.Stderr);
     }

@@ -59,7 +59,9 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.Contains("third-party-notices/", context);
     }
 
-    // The payload lands 1.5 s after the start: past a PreToolUse call's 500 ms, inside the lane's 4 s.
+    // The payload lands 3.5 s after the start. The lane's 4 s wait begins only once the process has
+    // started, so it always holds the payload; a wait of 2 s or less ends first unless startup
+    // itself takes 1.5 s.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md the post-write hook waits up to 4 seconds for its payload, on Claude's and Codex's argv; trap: DYD-1898 a payload arriving after the guard's 500 ms stdin wait dropped the nudge")]
     [InlineData("claude")]
@@ -69,7 +71,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         var project = Project();
         var skill = Write(project, "skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
 
-        var result = RunIn(project, PostWrite("Write", skill, project), TimeSpan.FromMilliseconds(1500), "dotnet", Dydo(host == "claude" ? Claude : Codex));
+        var result = RunIn(project, PostWrite("Write", skill, project), TimeSpan.FromMilliseconds(3500), "dotnet", Dydo(host == "claude" ? Claude : Codex));
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("skills/grill/SKILL.md:2:", Context(result));
@@ -91,6 +93,8 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     // A FIFO at the second project's dydo.json blocks the check in its config read, past the deadline.
+    // The process lives at least the 5 s deadline, and under 8.5 s: 3.5 s for startup and exit, so a
+    // deadline of 9 s fails it however fast the host.
     [SkippableFact]
     [Trait("Job", "contract: guard-system-hook.md the check runs under a 5-second deadline, past which it is abandoned with a warning and still shows each comment whose marker it claimed; trap: DYD-1895/DYD-1898 a FIFO at a second project's dydo.json hung the check, and its timeout spent the first file's marker unseen")]
     public void ACheckPastItsDeadline_ShowsWhatItFound()
@@ -109,7 +113,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.StartsWith("WARNING:", result.Stderr);
         Assert.Contains("deadline", result.Stderr);
         Assert.Contains("skills/grill/SKILL.md:2:", Context(result));
-        Assert.True(result.Elapsed < TimeSpan.FromSeconds(15), $"took {result.Elapsed}");
+        Assert.True(result.Elapsed >= TimeSpan.FromSeconds(5) && result.Elapsed < TimeSpan.FromSeconds(8.5), $"took {result.Elapsed}");
     }
 
     [Fact]

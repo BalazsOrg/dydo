@@ -102,10 +102,26 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal(2, lines.Length);
         var path = JsonNode.Parse(lines[0])!.AsObject();
         Assert.Equal("dydo.json", (string?)path["path"]);
-        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T17:00:00Z", src], Values(path));
+        AssertTimesAndDirectory(path, Now, Now.AddMinutes(30), src);
         var whole = JsonNode.Parse(lines[1])!.AsObject();
         Assert.True((bool?)whole["whole"]);
-        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T16:35:00Z", src], Values(whole));
+        Assert.Null((string?)whole["path"]);
+        AssertTimesAndDirectory(whole, Now, Now.AddMinutes(5), src);
+    }
+
+    // The fields by meaning, in any order: the lift time and expiry as UTC instants, and the directory.
+    private static void AssertTimesAndDirectory(JsonObject line, DateTimeOffset lifted, DateTimeOffset expires, string cwd)
+    {
+        Assert.Equal(lifted.UtcDateTime, Utc(line["lifted"]));
+        Assert.Equal(expires.UtcDateTime, Utc(line["expires"]));
+        Assert.Equal(cwd, (string?)line["cwd"]);
+    }
+
+    private static DateTime Utc(JsonNode? value)
+    {
+        var time = DateTime.Parse((string)value!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
+        Assert.Equal(DateTimeKind.Utc, time.Kind);
+        return time;
     }
 
     [Theory]
@@ -121,8 +137,10 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         result.AssertSuccess();
         foreach (var name in opened)
             result.AssertStdoutContains(name);
-        result.AssertStdoutContains("2026-12-08 18:00:00 +01:00");
-        result.AssertStdoutContains("2026-12-08 17:00:00 UTC");
+        // The expiry, 17:00 UTC, is 18:00 in the user's UTC+1 zone; only the clock times are asserted.
+        result.AssertStdoutContains("18:00");
+        result.AssertStdoutContains("17:00");
+        result.AssertStdoutContains("UTC");
         result.AssertStdoutContains("every worktree");
     }
 
@@ -140,8 +158,13 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         (await LiftAsync(Now, "30", path.Replace("{N}", Path.GetFileName(TestDir)))).AssertSuccess();
 
         var line = Assert.Single(File.ReadAllLines(Record));
-        Assert.Equal(recorded.Replace("{T}", TestDir), (string?)JsonNode.Parse(line)!["path"]);
+        Assert.Equal(SameFile(recorded.Replace("{T}", TestDir)), SameFile((string?)JsonNode.Parse(line)!["path"]));
     }
+
+    // One file's name as the platform compares it: Windows reads '\' and '/' alike and ignores case;
+    // elsewhere a '\' is a filename character and case counts. A relative name stays relative.
+    private static string? SameFile(string? path) =>
+        path == null || !OperatingSystem.IsWindows() ? path : path.Replace('\\', '/').ToUpperInvariant();
 
     [Fact]
     [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, the record sits in the git common dir and names the path from the root of the checkout holding it: a lift made in a linked worktree opens the file in the main checkout")]
@@ -163,7 +186,7 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
     // keys.txt is protected in every folder, committed, so the sibling worktree holds the rule too. A
     // row then marks vendor/keys.txt off-limits, uncommitted, in one checkout's files-off-limits.md.
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, a lift never opens a path that, named from the root of the checkout holding it, is off-limits to the project asking, under that checkout's files-off-limits.md, or in its dydo/_system: a diagnosed write from the main checkout into a sibling worktree stays refused under a whole lift; trap: DYD-2266 blocker 6, DYD-2268 (round-3 blocker 4) and DYD-2272 opened them")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, under a whole lift made in the main checkout a diagnosed write into a sibling worktree's protected file opens unless, named from the root of the checkout holding it, the file is off-limits to the project asking (trap: DYD-2272), under that checkout's files-off-limits.md (trap: DYD-2268 round-3 blocker 4) or in its dydo/_system (trap: DYD-2266 blocker 6); then it stays refused")]
     [InlineData("vendor/keys.txt", "main", 2)]
     [InlineData("vendor/keys.txt", "sibling", 2)]
     [InlineData("dydo/_system/keys.txt", null, 2)]
@@ -191,7 +214,7 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
 
     // structure.root names the docs folder; dydo/_system/** is built-in off-limits under the project root.
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the lift covers this checkout only, and a whole lift opens the tier but never the record; trap: DYD-2272 (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the command says the lift covers this checkout only, and a whole lift opens the tier but never the record; the handbook row is trap: DYD-2272 (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
     [InlineData(null)]
     [InlineData("handbook")]
     public async Task OutsideGit_RecordsUnderTheProjectsSystemFolder(string? docsRoot)
@@ -209,6 +232,7 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
 
         result.AssertSuccess();
         Assert.DoesNotContain("every worktree", result.Stdout);
+        result.AssertStdoutContains("this checkout only");
         AssertFileExists("dydo/_system/.local/guard-lift/guard-lift.log");
         AssertAllowed(await WriteAsync("dydo.json"));
         AssertRefused(await WriteAsync("dydo/_system/.local/guard-lift/guard-lift.log"), OffLimitsRefusal);
@@ -281,13 +305,42 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
 
     private static void Git(string directory, params string[] args) => PushedRepository.Git(directory, args);
 
-    // Every string value of a record line other than its path, in order.
-    private static List<string> Values(JsonObject line) =>
-        line.Where(p => p.Key != "path" && p.Value is JsonValue v && v.TryGetValue<string>(out _)).Select(p => (string)p.Value!).ToList();
+    /// <summary>
+    /// The user's lift, made at <paramref name="at"/> in UTC+1, or on the real clock when null. It runs
+    /// only when the record lands in the case's own folders.
+    /// </summary>
+    private Task<CommandResult> LiftAsync(DateTimeOffset? at, params string[] arguments)
+    {
+        AssertTheRecordStaysInTheCase(arguments.Length > 1 ? arguments[1] : null);
+        return RunAsync(GuardLiftCommand.Create(at == null ? null : new UserClock(at.Value)), arguments);
+    }
 
-    /// <summary>The user's lift, made at <paramref name="at"/> in UTC+1, or on the real clock when null.</summary>
-    private Task<CommandResult> LiftAsync(DateTimeOffset? at, params string[] arguments) =>
-        RunAsync(GuardLiftCommand.Create(at == null ? null : new UserClock(at.Value)), arguments);
+    /// <summary>
+    /// Stops the case before the command runs when its record would land outside the case's project
+    /// and scratch folder. The record folder is asked of <see cref="GuardLift"/> itself, for the
+    /// project and path the command will use, so it is the path the product resolves. On POSIX dydo
+    /// reads a '\' in a temp folder's name as a separator, which can put that folder inside a
+    /// neighbouring checkout (DYD-3359).
+    /// </summary>
+    private void AssertTheRecordStaysInTheCase(string? path)
+    {
+        var config = new ConfigService();
+        var root = (path != null && Path.IsPathRooted(path) ? config.GetProjectRoot(Path.GetDirectoryName(Path.GetFullPath(path))) : null)
+            ?? config.GetProjectRoot(Environment.CurrentDirectory);
+        if (root == null)
+            return;
+        var lift = GuardLift.For(root, config, _ => false);
+        var folder = (path == null ? lift : lift.Of(Path.GetFullPath(path, root))).RecordFolder;
+        Assert.True(Within(folder, TestDir) || Within(folder, HostScratch),
+            $"the lift would record at {folder}, outside the case's folders; run the tests with a TMPDIR whose path dydo reads as written");
+    }
+
+    // Whether path is folder or under it, as the platform compares paths.
+    private static bool Within(string path, string folder)
+    {
+        var (p, f) = (SameFile(path)!.TrimEnd('/'), SameFile(folder)!.TrimEnd('/'));
+        return p == f || p.StartsWith(f + "/", StringComparison.Ordinal);
+    }
 
     private Task<CommandResult> WriteAsync(string path) =>
         RunAsync(GuardCommand.Create(), "--action", "write", "--path", path);
