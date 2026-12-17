@@ -251,7 +251,6 @@ function landed(refresh: Refresh | null, shown: Layout | null, loaded: Layout['l
   return planCascade(refresh.diff, before.flow, after.flow, reduced);
 }
 
-/** Whether a card stays on the map with every plate collapsed. */
 function onTop(graph: Graph, id: string): boolean {
   return graph.external.some((issue) => issue.id === id) || (graph.issues.some((issue) => issue.id === id) && platesAbove(graph, id).length === 0);
 }

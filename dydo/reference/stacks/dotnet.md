@@ -43,11 +43,13 @@ stylecop.ordering.memberKindOrder = field, constructor, destructor, delegate, ev
 
 A project with its own trait order may keep it, in any sequence, if it contains `kind`; without
 `kind`, SA1201 checks no member kinds anyway. Other settings can override these. `elementOrder`
-or `memberKindOrder` under `orderingRules` in `stylecop.json` wins over `.editorconfig`, so set
-both there instead when the file has either. A nested `.editorconfig`, or a narrower section in
-the same file, wins for the files it matches; give each one both lines or remove its ordering
-lines. Don't run the fix until every file's effective settings hold both. Then apply the fixes
-from the folder that holds the project or solution:
+or `memberKindOrder` under `orderingRules` in a `stylecop.json` the project includes as an
+`AdditionalFiles` item wins over `.editorconfig`, so set both there instead when the file has
+either. Within one `.editorconfig`, the last matching line for a key wins, whichever section
+holds it, and an `.editorconfig` closer to the file wins over its parents. Give each matching
+section and nested file both lines, or remove its ordering lines. Don't run the fix until every
+file's effective settings hold both. Then apply the fixes from the folder that holds the project
+or solution:
 
 ```sh
 dotnet format analyzers --diagnostics SA1201 SA1202 SA1203 SA1204 --severity error
