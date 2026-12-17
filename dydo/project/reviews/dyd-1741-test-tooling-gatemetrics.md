@@ -29,7 +29,9 @@ This record is the author's; it claims no independent review. The plant table is
    folder, never touching `metrics/bin` or `metrics/obj`. One fixture project carries every compiled case and
    also builds once.
 4. **Tags.** Each method's docstring carries one `Job:`, true of every row.
-5. **Red check.** 49 plants in the producer's C#, all red; every method is named by one.
+5. **Red check.** 50 plants in the producer's C# on `c011d5f14`, all red; every one of the 20 methods is named
+   by at least one. An earlier run of the first 49, on `59a02ad87` before the catch-clause row and its plant
+   K18 existed, was also all red.
 
 ## Behaviours and where they are tested
 
@@ -80,7 +82,8 @@ Each fixture root carries empty `Directory.Build.props` and `Directory.Build.tar
 A temp folder whose path holds whitespace or a quote is refused at setup, naming it. The C# compiler's
 response file in the build's temp folder breaks on those (`CS2011`), as DYD-1734's record found for a quote.
 
-**Hostile run** on `59a02ad87`. The driver is kept out of the repository; its folder is
+**Hostile run** on the working tree committed as `59a02ad87`, with its 19 rows; the catch-clause row came
+later, at `c011d5f14`, and was not part of it. The driver is kept out of the repository; its folder is
 `/var/tmp/dyd3403-hostile`. The test process ran with:
 - hostile `HOME` and `XDG_CONFIG_HOME`, holding git configs with marker hooks;
 - `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`, `BASH_ENV`, `ENV`, proxies;
@@ -91,14 +94,22 @@ response file in the build's temp folder breaks on those (`CS2011`), as DYD-1734
 
 The area passed 19 of 19, and a SHA-256 listing of the hostile folder before and after differed in nothing.
 
-**Control.** With the fixture roots' blocking build files planted off, the same run failed 11 rows.
+**Control**, on the same working tree. With the fixture roots' blocking build files planted off, the same run
+failed 11 rows.
 
-**Refusal.** With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with the refusal message, and the
-hostile folder was unchanged. A clean `TMPDIR` is left empty after a run.
+**Refusal**, on the same working tree. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with the
+refusal message, and the hostile folder was unchanged. A clean `TMPDIR` is left empty after a run.
 
 ## Refusals
 
-None.
+Two stops, both on the shell edit that pointed these records at the final plant run:
+1. A `for` loop over the three record files was stopped as variable expansion. The prescribed route, literal
+   paths, was run once.
+2. That run was stopped as command substitution: its `sed` expressions held backtick-quoted commit IDs.
+
+The step stopped there, and the records were committed describing the 49-plant run. The Chief's 17 Dec
+correction of the refusal rule released this edit. It was then made with the guarded file editor, once per
+record, from the receipts of the 50-plant run in `/tmp/dyd3403/results-r3`. Nothing was rerun.
 
 ## Counts and times
 
@@ -106,7 +117,7 @@ None.
 |---|---|---|---|
 | Before (base `f0ba2c460`) | none | 0 | - |
 | Deleted earlier, read for traps (`6225915e4^`) | 1 | 35, of which 9 are out of area | not run |
-| New at the candidate | 3, plus 2 helpers | 20 | 9 to 15 s, the producer and fixture builds included |
+| New at `c011d5f14` | 3, plus 2 helpers | 20 | 9 to 15 s, the producer and fixture builds included |
 
 Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_gatemetrics_*.py'` under
 `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`.
