@@ -29,26 +29,35 @@ over `dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity
 If StyleCop is new to the project, the `none` lines in the SA1402 example let you start with
 only the rules you select. If the project already uses StyleCop, keep its category settings.
 
-StyleCop's own code fix applies SA1201 through SA1204. Use version 1.3.180 or later, and set
-the member kind order explicitly, in `.editorconfig` under `[*.cs]`. This is the predefined
-SA1201 order, so the check is unchanged:
+StyleCop's own code fix applies SA1201 through SA1204. Use version 1.3.180 or later. The fix
+keeps initializers in order only when two settings hold for every file it touches: the trait
+order contains `kind`, and the member kind order is set explicitly. Add both in `.editorconfig`
+under `[*.cs]`, below any ordering lines the project already has, so these win. They are
+StyleCop's default traits and the predefined SA1201 order, so a project on the defaults keeps
+the same check:
 
 ```ini
+stylecop.ordering.elementOrder = kind, accessibility, constant, static, readonly
 stylecop.ordering.memberKindOrder = field, constructor, destructor, delegate, event, enum, interface, extension, property, indexer, conversionOperator, operator, method, struct, class
 ```
 
-Then apply the fixes from the folder that holds the project or solution:
+A project with its own trait order may keep it, in any sequence, if it contains `kind`; without
+`kind`, SA1201 checks no member kinds anyway. Other settings can override these. `elementOrder`
+or `memberKindOrder` under `orderingRules` in `stylecop.json` wins over `.editorconfig`, so set
+both there instead when the file has either. A nested `.editorconfig`, or a narrower section in
+the same file, wins for the files it matches; give each one both lines or remove its ordering
+lines. Don't run the fix until every file's effective settings hold both. Then apply the fixes
+from the folder that holds the project or solution:
 
 ```sh
 dotnet format analyzers --diagnostics SA1201 SA1202 SA1203 SA1204 --severity error
 ```
 
-With that setting, the fix never moves a field, event or auto-property initializer across
+With both settings, the fix never moves a field, event or auto-property initializer across
 another in the same sequence, static or instance, so initializers keep their run order. It
 withholds any such move, and moves across preprocessor directives or regions, and leaves their
-diagnostics in place. Other moves in the same type still apply. Without the setting, the fix
-checks only direct field dependencies and can reorder initializers. A `memberKindOrder` in
-`stylecop.json` replaces this one.
+diagnostics in place. Other moves in the same type still apply. Without them, the fix checks
+only direct field dependencies and can reorder initializers.
 
 Move a withheld member by hand, keeping the relative order within each initializer sequence.
 For example, a public static field moved ahead of a private field it reads can capture the

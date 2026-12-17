@@ -12,8 +12,12 @@ using System.Text.RegularExpressions;
 [Trait("Job", "contract: DYD-3283 (the documented SA1201-SA1204 fix applies safe moves and withholds any that reorder initializers)")]
 public partial class DotnetMemberOrderFixTests
 {
-    [Fact]
-    public async Task DocumentedFix_AppliesSafeMoves_AndWithholdsInitializerReorders()
+    // A project may already set its own trait order; one without `kind` turns StyleCop's
+    // initializer guard off, so the documented settings must restore it when copied below it.
+    [Theory]
+    [InlineData("")]
+    [InlineData("stylecop.ordering.elementOrder = accessibility, constant, static, readonly")]
+    public async Task DocumentedFix_AppliesSafeMoves_AndWithholdsInitializerReorders(string existingOrder)
     {
         var record = File.ReadAllText(RepositoryFiles.Locate("dydo", "reference", "stacks", "dotnet.md"))
             .ReplaceLineEndings("\n");
@@ -22,11 +26,16 @@ public partial class DotnetMemberOrderFixTests
 
         try
         {
-            WriteFixture(fixture, record);
+            WriteFixture(fixture, record, existingOrder);
 
             var fix = await Run(fixture, command);
             Assert.True(fix.Exit == 0, fix.Output);
-            Assert.Equal(Fixed, File.ReadAllText(Path.Combine(fixture, "Types.cs")).ReplaceLineEndings("\n"));
+            var result = File.ReadAllText(Path.Combine(fixture, "Types.cs")).ReplaceLineEndings("\n");
+            Assert.True(result.IndexOf("First = ", StringComparison.Ordinal) < result.IndexOf("Second = ", StringComparison.Ordinal),
+                "StaticSequence's initializers were reordered:\n" + result);
+            Assert.True(result.IndexOf("Second { get; } = ", StringComparison.Ordinal) < result.IndexOf("Third = ", StringComparison.Ordinal),
+                "InstanceSequence's initializers were reordered:\n" + result);
+            Assert.Equal(Fixed, result);
 
             var check = await Run(fixture, [.. command, "--verify-no-changes"]);
             var remaining = RemainingDiagnostic().Matches(check.Output).Select(match => match.Value)
@@ -155,8 +164,9 @@ public partial class DotnetMemberOrderFixTests
         return line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..];
     }
 
-    // The record's ordering settings and SA1201-SA1204 severities, as a project would copy them.
-    private static void WriteFixture(string directory, string record)
+    // The record's ordering settings and SA1201-SA1204 severities, copied below the project's
+    // existing settings as the record says, so a later line overrides an earlier one.
+    private static void WriteFixture(string directory, string record, string existingOrder)
     {
         Directory.CreateDirectory(directory);
         var settings = record.Split('\n').Select(text => text.Trim())
@@ -166,7 +176,7 @@ public partial class DotnetMemberOrderFixTests
         Assert.Contains(settings, text => text.StartsWith("stylecop.ordering.memberKindOrder", StringComparison.Ordinal));
         Assert.Equal(4, settings.Count(text => OrderingSeverity().IsMatch(text)));
 
-        File.WriteAllText(Path.Combine(directory, ".editorconfig"), string.Join("\n", ["root = true", "[*.cs]", .. settings, ""]));
+        File.WriteAllText(Path.Combine(directory, ".editorconfig"), string.Join("\n", ["root = true", "[*.cs]", existingOrder, .. settings, ""]));
         File.WriteAllText(Path.Combine(directory, "Directory.Build.props"), "<Project />\n");
         File.WriteAllText(Path.Combine(directory, "Probe.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
@@ -208,7 +218,18 @@ public partial class DotnetMemberOrderFixTests
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-        await process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stop the formatter and its MSBuild children before cleanup deletes their folder.
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
+            throw new TimeoutException($"dotnet {string.Join(' ', arguments)} ran past 5 minutes:\n{await output}{await error}");
+        }
+
         return (process.ExitCode, await output + await error);
     }
 
