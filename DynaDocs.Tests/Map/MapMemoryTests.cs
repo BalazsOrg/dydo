@@ -227,6 +227,7 @@ public sealed class MapMemoryTests : IDisposable
         }
 
         Assert.Equal("Saved B", saved);
+        await Record.ExceptionAsync(() => waiting!.WaitAsync(TimeSpan.FromSeconds(30)));
         Assert.True(waiting!.IsCompleted);
     }
 }

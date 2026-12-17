@@ -58,6 +58,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     [InlineData("{4e6aa9da-f325-4b53-a318-deba4b1b4d26}")]
     [InlineData("https://example.com/x/project/map-25acbbb9a90b")]
     [InlineData("https://linear.app/x/issue/DYD-530/dydo-survey")]
+    [InlineData("https://linear.app/x/team/dyd-25acbbb9a90b")]
     [InlineData("https://linear.app/x/project")]
     [InlineData("https://linear.app/x/project/dydo-current-release")]
     public void AnythingElse_IsAUsageError_BeforeAnyRequest(params string[] arguments)

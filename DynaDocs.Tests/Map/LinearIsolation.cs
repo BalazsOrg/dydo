@@ -14,7 +14,8 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// off Windows.</item>
 /// <item><c>PATH</c> holds only a scratch folder whose <c>xdg-open</c> and <c>open</c> record the URL
 /// they get, so no case opens a real browser off Windows.</item>
-/// <item>Every proxy variable is cleared; the cases' own clients use no proxy.</item>
+/// <item>Every proxy variable is cleared, and the process-wide <see cref="HttpClient.DefaultProxy"/>, which
+/// .NET reads from them once, is no proxy until dispose, so dydo's own client reaches the fake directly.</item>
 /// </list>
 /// The working directory is the scratch project folder, so a case can show the command wrote nothing.
 /// </summary>
@@ -25,6 +26,7 @@ internal sealed class LinearIsolation : IDisposable
 
     private readonly Dictionary<string, string?> _saved = [];
     private readonly string _original = Environment.CurrentDirectory;
+    private readonly System.Net.IWebProxy _proxy = HttpClient.DefaultProxy;
 
     public LinearIsolation(Uri endpoint)
     {
@@ -47,6 +49,7 @@ internal sealed class LinearIsolation : IDisposable
             Set("PATH", bin);
             foreach (var proxy in Proxies)
                 Set(proxy, null);
+            HttpClient.DefaultProxy = new System.Net.WebProxy();
             Environment.CurrentDirectory = Project;
         }
         catch
@@ -92,6 +95,7 @@ internal sealed class LinearIsolation : IDisposable
     public void Dispose()
     {
         Environment.CurrentDirectory = _original;
+        HttpClient.DefaultProxy = _proxy;
         foreach (var (name, value) in _saved)
             Environment.SetEnvironmentVariable(name, value);
         _saved.Clear();

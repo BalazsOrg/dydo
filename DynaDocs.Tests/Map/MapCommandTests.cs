@@ -73,7 +73,8 @@ public sealed class MapCommandTests : IDisposable
 
         var (code, stdout, _) = await MapRun.Serve(async browser =>
         {
-            for (var waited = 0; !File.Exists(_env.Opened) && waited < 200; waited++)
+            // The opener's shell creates the file before it writes the line, so wait for the whole line.
+            for (var waited = 0; !(File.Exists(_env.Opened) && File.ReadAllText(_env.Opened).EndsWith('\n')) && waited < 200; waited++)
                 await Task.Delay(50);
             opened = File.Exists(_env.Opened) ? File.ReadAllText(_env.Opened).Trim() : null;
             Assert.Equal(browser.Url.AbsoluteUri, opened);
