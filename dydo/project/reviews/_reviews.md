@@ -14,6 +14,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-1741 merge rebuild](./dyd-1741-merge-rebuild.md) - The `dydo merge` tests rebuilt from the spec: behaviours, traps, plants, hermeticity and counts
 - [DYD-1741 merge rebuild plants](./dyd-1741-merge-rebuild-plants.md) - Every plant of the merge rebuild, its tests and its red rows
 - [DYD-3321 guard command-line rebuild](./dyd-1741-guard-cli-rebuild.md) - The guard's argument mode, `dydo guard lift` and post-write process tests rebuilt from the spec, with [its red-check record](./dyd-1741-guard-cli-rebuild-plants.md)
+- [DYD-3323 project-setup rebuild](./dyd-1741-setup-rebuild.md) - The init, adopt, validate and config tests rebuilt by the DYD-1734 method: behaviours, traps, findings, counts
+- [DYD-3323 setup rebuild plants](./dyd-1741-setup-rebuild-plants.md) - The red-check plant table of that rebuild, from fresh runs
 
 ## Related
 
