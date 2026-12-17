@@ -247,7 +247,7 @@ the row asserts the file never appears.
   both wait on Balazs's install approval (DYD-3389, DYD-3390). Hosted CI provisions both and passed
   them.
 - **Redundant checks.** Four single plants survive, each backed by a second check; their combined
-  plants are red. The plants record explains each one.
+  plants are red; see the plants record.
 - **Not plantable here.** The owner check needs a directory another user owns, which a non-root
   runner can't make. A leaf's `O_NOFOLLOW` adds nothing to `O_CREAT|O_EXCL`, which refuses links.
 
@@ -260,11 +260,11 @@ the row asserts the file never appears.
 
   Setup refuses a temp folder whose path holds the path separator, and a stub that cannot run.
   Everything is written under the row's temp folder.
-- **The other rows** run in-process and write only under their temp folder.
+- **The other rows** run in-process and write only under their temp folders.
 - **Hostile run, on `e72a84ce9`.** 38 of 38 green, with no marker written. `BASH_ENV` and `ENV`
   pointed at a marker script, and a decoy `dotnet` was first on `PATH`. `HOME`, XDG, git, dotnet,
   NuGet and `PYTHONPATH` pointed elsewhere, and four proxy variables were set.
-- **No real AltCover, build, network or gate lock.**
+- **No real AltCover, build, network, gate lock.**
 
 ## Refusals
 
