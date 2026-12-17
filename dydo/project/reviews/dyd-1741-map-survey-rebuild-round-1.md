@@ -83,5 +83,39 @@ Run as before ([the plant record](./dyd-1741-map-survey-rebuild-plants.md)), on 
 - **A plant that widens the bind.** No private network namespace here, as before.
 - **Windows.** The browser, colon, failed-write rows skip there. F03's Windows half, a name saved once
   in any case, is shown by the Unix plant that folds case everywhere, not by a Windows run.
-- **A write that fails after its temporary file exists.** No input makes the move fail with the
-  temporary file in place, so the cleanup in that path has no row.
+This section said a write failing after its temporary file exists had no row. That was wrong, and
+round 2 corrected it below.
+
+## Round 2's fixes and their red check
+
+Review round 2, [DYD-3382](https://linear.app/bodnar-balazs/issue/DYD-3382), failed `325c15a9` on two
+blockers:
+
+1. **Cleanup after a failed replacement.** `AnUnusableCache_IsAMiss_AndAFreshMapStillLoads`'s
+   unreadable row already reaches it: a folder stands where the snapshot goes, so the temporary file
+   is written in full and then cannot replace it. The row now asserts that no `.tmp` file remains, and
+   that the partition holds only that folder. The writer row starts three processes whose reads meet
+   at a rendezvous: no read is answered until all three are reading. It replaces the 50 ms delay, and
+   the row checks the winning snapshot's `fetchedAt` is UTC and inside the run.
+2. **The query shape.** The shape check now compares every argument the required shape names, and
+   `labels(first: 10)` is required (DR 063 §2). `LinearBoard` refuses to send more than ten labels.
+   `ATenthLabel_Counts` gives a Question, a Type and a nit each as an issue's tenth label. The parser
+   now drops `#` comments, so a field commented out is a field left out.
+
+Round 2's shoulds: [DYD-3384](https://linear.app/bodnar-balazs/issue/DYD-3384) is folded in.
+`MapProcess` runs the `dydo.dll` the test host loaded, from the active build, Debug or Release, under
+the test host's own `dotnet`. A Release build of the test project puts `dydo.dll` and its runtime
+config beside the tests. [DYD-3386](https://linear.app/bodnar-balazs/issue/DYD-3386)'s counts are
+corrected in the main record. DYD-3383 and DYD-3385 wait, as the dispatcher allowed.
+
+Run as before, on the working tree over `325c15a9e`:
+
+| Plant | What it breaks | Result | Rows red |
+|---|---|---|---|
+| R2-01 | a failed commit's temporary file is not deleted | RED | AnUnusableCache_IsAMiss_AndAFreshMapStillLoads ("unreadable": a `.tmp` remained) |
+| R2-02 | `fetchedAt` three hours early | RED | SeparateProcessesSavingAtOnce_LeaveOneCompleteMap, AFreshMap_IsSavedWhole_WithItsUtcTime_AndOutlivesARestart |
+| R2-03 | `labels(first: 1)` | RED | 81 rows: every read of an issue |
+| R2-04 | `archivedAt # priority` | RED | 81 rows |
+| R2-05 | only the first nine labels name a Question | RED | ATenthLabel_Counts |
+| R2-06 | only the first nine labels name a Type | RED | ATenthLabel_Counts |
+| R2-07 | only the first nine labels name a nit | RED | ATenthLabel_Counts |

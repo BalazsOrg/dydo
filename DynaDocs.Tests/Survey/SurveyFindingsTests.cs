@@ -129,6 +129,19 @@ public sealed class SurveyFindingsTests : IDisposable
         Assert.Equal(["DYD-1", "DYD-5"], Survey().KeysOf("question-no-priority"));
     }
 
+    [Fact]
+    [Trait("Job", "contract: DR 063 §2 (labels are read as the map reads them, the first ten per issue, so a tenth label counts)")]
+    public void ATenthLabel_Counts()
+    {
+        const string nine = "L1,L2,L3,L4,L5,L6,L7,L8,L9";
+        _board.Add(1, "backlog", "Ada", labels: nine + ",Question").Add(2, labels: nine + ",Feature").Add(3, labels: "Feature,L2,L3,L4,L5,L6,L7,L8,L9,nit");
+
+        var run = Survey();
+
+        Assert.Equal(["DYD-1"], run.KeysOf("question-no-priority"));
+        Assert.Equal(["DYD-2"], run.KeysOf("pickable"));
+    }
+
     [Theory]
     [Trait("Job", "contract: DYD-964 and DYD-1704 rulings (pickable and uncontracted offer only captain-held Types, never a nit)")]
     [InlineData("Feature", true)]

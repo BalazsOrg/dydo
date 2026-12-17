@@ -16,20 +16,22 @@ failed it with nine blockers; [Round 1's fixes](#round-1s-fixes) says what chang
 1. **Wipe.** `4d0eb3c42` deletes the six test files, their helpers (`FakeLinear`, `LinearCall`,
    `LinearJson`, `FakeLinearServer`, `KeptFindings`), `map-memory.feature`, `survey.feature` and
    their step bindings, which nothing else used. The trap pass read them at `7868e5111`.
-2. **Boundary cases.** Six test files under `DynaDocs.Tests/Map/` and `DynaDocs.Tests/Survey/` run
-   `dydo map` and `dydo survey` through the registered command line, in process. A map case starts
-   `dydo map`, waits for the URL it prints, browses it over HTTP, then stops it as Ctrl+C does
-   (`MapRun`). Two writer rows start the built CLI as separate processes (`MapProcess`). A survey
-   case runs `dydo survey <argument>` (`SurveyRun`). Linear is `FakeLinear`, an HTTP server on
-   `127.0.0.1` that dydo reaches through `DYDO_LINEAR_ENDPOINT`. The fake parses every query and
-   refuses one that does not select what its answer holds, or does not bind its cursors and ids
-   (`LinearQueries`, `GraphQLShape`), as Linear would leave the field out. Expected values come from
+2. **Boundary cases.** Eight test classes under `DynaDocs.Tests/Map/` and `DynaDocs.Tests/Survey/`.
+   Seven of them run `dydo map` and `dydo survey` through the registered command line, in process.
+   The eighth, `MapFixtureTests`, proves the fixture itself. A map case starts `dydo map`, waits for
+   the URL it prints, browses it over HTTP, then stops it as Ctrl+C does (`MapRun`). One writer row,
+   `SeparateProcessesSavingAtOnce_LeaveOneCompleteMap`, starts three `dydo map` processes from the
+   active build (`MapProcess`). A survey case runs `dydo survey <argument>` (`SurveyRun`). Linear is
+   `FakeLinear`, an HTTP server on `127.0.0.1` that dydo reaches through `DYDO_LINEAR_ENDPOINT`. The
+   fake parses every query, comments ignored. It refuses one that does not select what its answer
+   holds, bind its cursors and ids, or read labels ten at a time (`LinearQueries`, `GraphQLShape`), as
+   Linear would leave the field out. Expected values come from
    the spec text, exit values included: 0 and 2 are literals, not dydo's own constants. Messages the
    spec does not word are asserted by what they name.
 3. **Tags.** Each method carries one `Job`: `contract:` cites the spec source, `trap:` names the bug.
 4. **Red check.** 139 plants in two rounds, recorded in
-   [the red-check record](./dyd-1741-map-survey-rebuild-plants.md), then 34 for round 1's blockers in
-   [round 1's fixes](./dyd-1741-map-survey-rebuild-round-1.md).
+   [the red-check record](./dyd-1741-map-survey-rebuild-plants.md), then 34 for round 1's blockers
+   and 7 for round 2's in [round 1's fixes](./dyd-1741-map-survey-rebuild-round-1.md).
 
 ## Round 1's fixes
 
@@ -67,7 +69,8 @@ hosted static-gate failure's cause: `LinearJson.Issue` took eight parameters, pa
 | map; DR 052 §1 | `/api/graph` reads Linear afresh each time | `Graph_ReadsLinearAfresh_OnEveryRequest` |
 | DR 052 §1 §5; plan | every issue page; the Project's id, name and url; issue fields with state and label colours; `blocks` and `related` once each; external far ends with or without a Project; archived issues out with their relations; resolved blockers kept; relation overflow; an issue gone mid-read | `MapGraphTests` |
 | map; DR 052 amendment | saved maps: an explicit miss; the whole graph saved with a UTC `fetchedAt`, kept across a restart, kept on a failed fetch and replaced on success; per Project (saving B keeps A), key and endpoint; any UUID spelling; no key stored; unusable files are misses; same-Project reads take turns; a saved read answers while another fetch waits, and shutdown does not wait for Linear | `MapMemoryTests` |
-| DR 052 amendment | a failed write keeps the old snapshot and leaves no temporary file; separate processes saving at once leave one complete map, the whole graph one of them read | `MapWriterTests` |
+| DR 052 amendment | a failed write keeps the old snapshot and leaves no temporary file, whether the folder refuses the file or the snapshot cannot be replaced; separate processes saving at once leave one complete map, the whole graph one of them read, with a UTC `fetchedAt` from the run | `MapWriterTests`, the damaged-cache row |
+| DR 063 §2 | labels are the first ten per issue, and the tenth counts | `ATenthLabel_Counts` |
 | survey | UUID, slugId or Project URL; anything else is exit 2 before any request | `SurveyCommandTests` first two methods |
 | survey; DR 063 §1 | no key: dydo map's key help, byte for byte | `WithoutAKey_ItPrintsDydoMapsKeyHelp_BeforeAnyRequest` |
 | survey; DR 063 §5 | an unknown Project; an API or network failure, a missing or null field, a Linear that never answers; a ticket gone mid-read: exit 2, named | four methods |
@@ -137,7 +140,8 @@ through the hostile proxy. With the default proxy pinned, 126 of 126 passed. A s
 hostile folder differed only by `config/Reqnroll/userid`, Reqnroll's telemetry id, as the guard-hook
 record found. No browser marker appeared, and the real `~/.local/share/dydo/map` is unchanged. After
 round 1's fixes, on the working tree over `8f7a3af12`, the same run passed 136 of 136, the writer
-rows' `dydo map` processes included, with the same one-file difference.
+row's `dydo map` processes included, with the same one-file difference. After round 2's fixes, over
+`325c15a9e`, it passed 137 of 137, again differing by that one file.
 
 ## Not run
 
@@ -157,6 +161,7 @@ Same runner, `run_tests.py -- --filter <area>`, this host, 2026-12-17.
 | Old area at `7868e5111` | 43, 13 scenarios | 109 passed | 0.9 s | 15 s |
 | New area, round 0 | 52 | 126 passed | 1 s | 16 s |
 | New area after round 1 | 61 | 136 passed | 1 m 42 s | 119 s |
+| New area after round 2 | 62 | 137 passed | 1 m 42 s | 120 s |
 
 About 100 s of round 1's time is one row, `ALinearThatNeverAnswers_Exits2_NamingIt`, which waits out
 dydo's own 100-second client timeout; no input reaches that branch sooner. The full suite on

@@ -3,14 +3,15 @@ namespace DynaDocs.Tests.Map;
 /// <summary>
 /// What each query dydo sends must select, for <see cref="FakeLinear"/>'s answers to be what Linear would
 /// send it: every field the fake answers with and dydo reads, and every cursor and id bound to its
-/// variable. A query missing any of them is refused, as Linear would leave the field out.
+/// variable. A query missing any of them is refused, as Linear would leave the field out. An issue's
+/// labels are read ten at a time and never followed (DR 063 §2), so their <c>first: 10</c> is required.
 /// </summary>
 internal static class LinearQueries
 {
     private const string Issue = """
         id identifier title url archivedAt priority
         state { name type color } assignee { name } parent { id identifier }
-        team { id key } project { id name } labels { nodes { name color } }
+        team { id key } project { id name } labels(first: 10) { nodes { name color } }
         """;
 
     private const string PageInfo = "pageInfo { hasNextPage endCursor }";

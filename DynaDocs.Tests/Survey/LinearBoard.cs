@@ -25,6 +25,9 @@ internal sealed class LinearBoard
         int number, string type = "unstarted", string? assignee = null, string labels = "Feature",
         int priority = 0, string project = InMap, bool archived = false)
     {
+        // dydo reads labels(first: 10) and never pages them, so Linear never sends an eleventh (DR 063 §2).
+        if (labels.Split(',').Length > 10)
+            throw new ArgumentException("Linear sends at most the ten labels dydo asks for", nameof(labels));
         _issues[number] = new Item(number, type, assignee, labels, priority, project, archived);
         return this;
     }

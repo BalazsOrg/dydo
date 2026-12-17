@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Map;
 
 using System.Net;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using static LinearJson;
 
@@ -64,21 +63,29 @@ public sealed class MapWriterTests : IDisposable
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (across processes the last successful complete commit wins: one complete map, no temporary file)")]
     public async Task SeparateProcessesSavingAtOnce_LeaveOneCompleteMap()
     {
+        // A rendezvous: no read is answered until all three processes are reading at once, so their
+        // commits race rather than follow each other.
         var reads = 0;
+        var allReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Linear.Answer = async _ =>
         {
             var n = Interlocked.Increment(ref reads);
-            await Task.Delay(50);
+            if (n == 3)
+                allReading.TrySetResult();
+            await allReading.Task.WaitAsync(TimeSpan.FromSeconds(30));
             return (200, MapMemoryTests.Populated($"Writer {n}"));
         };
         var processes = new List<MapProcess>();
         var graphs = new List<string>();
+        DateTimeOffset started, ended;
         try
         {
             for (var i = 0; i < 3; i++)
                 processes.Add(await MapProcess.StartAsync(Env.Project));
-            using var browser = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(30) };
+            using var browser = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(60) };
+            started = DateTimeOffset.UtcNow;
             var answers = await Task.WhenAll(processes.Select(p => browser.GetAsync(new Uri(p.Url, $"/api/graph?project={ProjectId}"))));
+            ended = DateTimeOffset.UtcNow;
             foreach (var answer in answers)
             {
                 Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
@@ -93,7 +100,11 @@ public sealed class MapWriterTests : IDisposable
 
         Assert.Equal(3, reads);
         Assert.Single(Env.CacheFiles());
-        var saved = SavedGraph(await SavedInNewRun());
+        var winner = await SavedInNewRun();
+        var saved = SavedGraph(winner);
         Assert.Contains(graphs, graph => JsonNode.DeepEquals(JsonNode.Parse(graph), saved));
+        var fetchedAt = winner.Json.GetProperty("snapshot").GetProperty("fetchedAt").GetDateTimeOffset();
+        Assert.Equal(TimeSpan.Zero, fetchedAt.Offset);
+        Assert.InRange(fetchedAt, started.AddSeconds(-1), ended.AddSeconds(1));
     }
 }

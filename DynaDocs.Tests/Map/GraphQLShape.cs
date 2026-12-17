@@ -6,8 +6,9 @@ using System.Text.RegularExpressions;
 /// The selections and variable bindings a GraphQL query asks for, parsed from its text, so the fake can
 /// refuse a query that would not get from Linear the fields the fake answers with. A required shape is
 /// written as a query; the actual query covers it when every required field, at the same path, is
-/// selected with the same variable bindings, fragments expanded, and every required variable is
-/// declared with the same type. Page sizes (<c>first:</c>) are not compared.
+/// selected with every argument the shape names, fragments expanded and comments ignored, and every
+/// required variable is declared with the same type. An argument the shape leaves out, such as a
+/// transport page size, is not compared.
 /// </summary>
 internal static partial class GraphQLShape
 {
@@ -36,10 +37,10 @@ internal static partial class GraphQLShape
             var here = $"{path}/{child.Name}";
             if (actual.Children.FirstOrDefault(c => c.Name == child.Name) is not { } match)
                 return $"selection {here}";
-            foreach (var (arg, value) in child.Args.Where(pair => pair.Value.StartsWith('$')))
+            foreach (var (arg, value) in child.Args)
             {
                 if (match.Args.GetValueOrDefault(arg) != value)
-                    return $"binding {here}({arg}: {value})";
+                    return $"argument {here}({arg}: {value})";
             }
 
             if (Missing(match, child, here) is { } deeper)
@@ -51,7 +52,8 @@ internal static partial class GraphQLShape
 
     private static (Dictionary<string, string> Vars, Node Root) Parse(string text)
     {
-        var tokens = Token().Matches(text).Select(m => m.Value).ToList();
+        // A comment runs from '#' to the end of its line and selects nothing.
+        var tokens = Token().Matches(text).Select(m => m.Value).Where(token => !token.StartsWith('#')).ToList();
         var at = 0;
         var vars = new Dictionary<string, string>();
         var fragments = new Dictionary<string, Node>();
@@ -147,7 +149,7 @@ internal static partial class GraphQLShape
             Expand(child, fragments);
     }
 
-    [GeneratedRegex(@"\.\.\.|[{}():,!]|\$?[A-Za-z_][A-Za-z0-9_]*|""[^""]*""|-?[0-9]+")]
+    [GeneratedRegex(@"#[^\r\n]*|\.\.\.|[{}():,!]|\$?[A-Za-z_][A-Za-z0-9_]*|""[^""]*""|-?[0-9]+")]
     private static partial Regex Token();
 
     private sealed record Node(string Name, Dictionary<string, string> Args, List<Node> Children);

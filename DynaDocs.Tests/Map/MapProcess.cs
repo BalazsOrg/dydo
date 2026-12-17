@@ -2,11 +2,13 @@ namespace DynaDocs.Tests.Map;
 
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using DynaDocs.Tests.EndToEnd;
+using DynaDocs.Services.Map;
 
 /// <summary>
-/// One <c>dydo map --no-browser</c> run as its own process, the built CLI under <c>dotnet</c>, with the
-/// case's isolated environment and working directory. It serves on loopback until disposed, which kills it.
+/// One <c>dydo map --no-browser</c> run as its own process, with the case's isolated environment and
+/// working directory. It runs the very <c>dydo.dll</c> this test host loaded, from the active build
+/// (Debug or Release), under the <c>dotnet</c> host running the tests, so no <c>PATH</c> lookup and no
+/// other build is involved (DYD-3384). It serves on loopback until disposed, which kills it.
 /// </summary>
 internal sealed partial class MapProcess : IDisposable
 {
@@ -23,6 +25,9 @@ internal sealed partial class MapProcess : IDisposable
     public static async Task<MapProcess> StartAsync(string workingDirectory)
     {
         var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? Environment.ProcessPath!;
+        var dydo = typeof(MapServer).Assembly.Location;
+        if (!File.Exists(Path.ChangeExtension(dydo, ".runtimeconfig.json")))
+            throw new InvalidOperationException($"{dydo} has no runtimeconfig beside it, so it cannot run as the CLI");
         var start = new ProcessStartInfo(dotnet)
         {
             WorkingDirectory = workingDirectory,
@@ -30,7 +35,7 @@ internal sealed partial class MapProcess : IDisposable
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        start.ArgumentList.Add(new EndToEndFixture().DllPath);
+        start.ArgumentList.Add(dydo);
         start.ArgumentList.Add("map");
         start.ArgumentList.Add("--no-browser");
         var process = Process.Start(start)!;

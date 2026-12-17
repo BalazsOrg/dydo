@@ -190,6 +190,12 @@ public sealed class MapMemoryTests : IDisposable
         await MapRun.Serve(async browser => fresh = await browser.Graph(), "--no-browser");
         Assert.Equal(HttpStatusCode.OK, fresh!.Status);
         Assert.Equal("Fresh", fresh.Json.GetProperty("issues")[0].GetProperty("title").GetString());
+
+        // A failed commit leaves nothing behind. In the unreadable row the temporary file is written in
+        // full, then cannot replace the folder standing where the snapshot goes.
+        Assert.DoesNotContain(Env.CacheFiles(), path => path.EndsWith(".tmp", StringComparison.Ordinal));
+        if (damage == "unreadable")
+            Assert.Equal([file], Directory.GetFileSystemEntries(Path.GetDirectoryName(file)!));
     }
 
     [Fact]
