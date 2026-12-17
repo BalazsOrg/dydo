@@ -103,7 +103,8 @@ kind, _, value = mode.partition(":")
 folder = log_path.parent
 if os.environ.get(prefix + "MEMBER"):
     subprocess.Popen([sys.executable, "-c", os.environ["CHILD_MEMBER_CODE"], str(folder / (label + ".member.pid")),
-                      str(folder / (label + ".member.cleaned")), "1" if kind == "ignore" else "0"])
+                      str(folder / (label + ".member.cleaned")), "1" if kind == "ignore" else "0"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     while not (folder / (label + ".member.pid")).exists():
         time.sleep(0.02)
 if kind in ("exit", "sleep"):
