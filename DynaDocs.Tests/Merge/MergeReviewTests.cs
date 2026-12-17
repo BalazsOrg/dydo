@@ -55,9 +55,12 @@ public sealed class MergeReviewTests : IDisposable
     [InlineData("Round 1 FAILed on a nit.\n\n### Round 2\n\nPASS - rubric/type: code; candidate {0}; base {1}.")]
     public void APassLineForTheSha_Counts(string line)
     {
-        var (exit, _, stderr) = MergeWithBody(Body(string.Format(line, Sha, ReviewBase, Sha.ToUpperInvariant())));
+        var (exit, stdout, stderr) = MergeWithBody(Body(string.Format(line, Sha, ReviewBase, Sha.ToUpperInvariant())));
 
         Assert.True(exit == 0, stderr);
+        // Every row names its base, so the base was read and checked, not skipped.
+        Assert.DoesNotContain("names no base", stdout);
+        Assert.Contains(_s.GitHub.Calls, call => call.Path == Compare(ReviewBase, Tip));
     }
 
     [Theory]
