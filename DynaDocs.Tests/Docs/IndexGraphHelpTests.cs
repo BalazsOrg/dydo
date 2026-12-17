@@ -7,20 +7,35 @@ public sealed partial class IndexGraphHelpTests
 {
     private const string Guide = DocsCase.Guide;
 
-    [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo index and dydo index <path>, and files-off-limits.md (index overwrites dydo/index.md with a fixed navigation page, and that page passes check)")]
-    [InlineData]
-    [InlineData("dydo")]
-    [InlineData("{docs}")]
-    public void Index_RegeneratesTheRoot_ThatPassesCheck(params string[] path)
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo index and files-off-limits.md (index overwrites dydo/index.md with a fixed navigation page, and that page passes check)")]
+    public void Index_RegeneratesTheRoot_ThatPassesCheck()
     {
         using var docs = DocsCase.Initialised();
         docs.Write("index.md", "# Old Index\n\nOld content.\n");
 
-        docs.Expect(0, ["index", .. path.Select(p => p.Replace("{docs}", docs.Docs))]);
+        docs.Expect(0, "index");
 
         Assert.DoesNotContain("Old content", docs.Read("index.md"));
         docs.Expect(0, "check");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo index <path> (regenerates the index of the docs folder it names, not the current project's)")]
+    public void IndexWithAPath_RegeneratesOnlyThatFolder()
+    {
+        using var here = DocsCase.Initialised();
+        here.Write("index.md", "# Here\n\nHere's old index.\n");
+        using var other = DocsCase.Initialised();
+        other.Write("index.md", "# Other\n\nThe other old index.\n");
+        Environment.CurrentDirectory = here.Root;
+
+        here.Expect(0, "index", other.Docs);
+
+        Assert.Equal("# Here\n\nHere's old index.\n", here.Read("index.md"));
+        Assert.DoesNotContain("The other old index", other.Read("index.md"));
+        Environment.CurrentDirectory = other.Root;
+        other.Expect(0, "check");
     }
 
     [Fact]
@@ -159,11 +174,19 @@ public sealed partial class IndexGraphHelpTests
     private static DocsCase Linked()
     {
         var docs = new DocsCase();
-        docs.Write("guides/a.md", Guide + "\n# A\n\n[B](./b.md) [Ext](https://example.com/page)\n");
-        docs.Write("guides/b.md", Guide + "\n# B\n\n[C](./deep/c.md) [A](./a.md)\n");
-        docs.Write("guides/deep/c.md", Guide + "\n# C\n\nNo links.\n");
-        docs.Write("guides/d.md", Guide + "\n# D\n\n[B](./b.md)\n");
-        return docs;
+        try
+        {
+            docs.Write("guides/a.md", Guide + "\n# A\n\n[B](./b.md) [Ext](https://example.com/page)\n");
+            docs.Write("guides/b.md", Guide + "\n# B\n\n[C](./deep/c.md) [A](./a.md)\n");
+            docs.Write("guides/deep/c.md", Guide + "\n# C\n\nNo links.\n");
+            docs.Write("guides/d.md", Guide + "\n# D\n\n[B](./b.md)\n");
+            return docs;
+        }
+        catch
+        {
+            docs.Dispose();
+            throw;
+        }
     }
 
     [GeneratedRegex(@"^\s+\d+\s+\d+\s+\S+\.md\s*$", RegexOptions.Multiline)]

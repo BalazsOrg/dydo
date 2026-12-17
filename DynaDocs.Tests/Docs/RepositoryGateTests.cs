@@ -4,13 +4,19 @@ using System.Text;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 
-public sealed class RepositoryGateTests
+public sealed class RepositoryGateTests : IDisposable
 {
-    private static readonly Dictionary<string, string> IsolatedGit = new()
+    private readonly string _gitHome = FixtureRoot.CreateFolder("dydo-gate-git-");
+    private readonly Dictionary<string, string> _git;
+
+    public RepositoryGateTests()
     {
-        ["GIT_CONFIG_GLOBAL"] = Path.Combine(FixtureRoot.Path, "dydo-no-global-gitconfig"),
-        ["GIT_CONFIG_NOSYSTEM"] = "1",
-    };
+        var config = Path.Combine(_gitHome, "gitconfig");
+        File.WriteAllText(config, "");
+        _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
+    }
+
+    public void Dispose() => LinkSafeDelete.DeleteTree(_gitHome);
 
     [Fact]
     [Trait("Job", "contract: DR 074 and DYD-1909 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
@@ -51,7 +57,7 @@ public sealed class RepositoryGateTests
     [InlineData("SKILL.md", "No comment here: <!- or -> or <-- -->.", 0)]
     public void TheGate_FailsOnAComment_ButNotOnAMarkdownExample(string name, string text, int count)
     {
-        using var repo = new ScratchRepository();
+        using var repo = new ScratchRepository(_git);
         repo.Write("skills/s/" + name, "# Skill\n\n" + text + "\n");
 
         var (_, comments) = Scan(repo.Root);
@@ -63,7 +69,7 @@ public sealed class RepositoryGateTests
     [Trait("Job", "trap: DYD-1872/DYD-1875/DYD-1887/DYD-1910 the gate skipped an extensionless file, a UTF-16 file with or without a BOM in either byte order, a file under node_modules, and put a carriage-return file's comments on line 1")]
     public void TheGate_ReadsEveryListedFile_InAnyTextEncoding_OnItsLine()
     {
-        using var repo = new ScratchRepository();
+        using var repo = new ScratchRepository(_git);
         repo.Write("skills/grill/NOTES", "notes\n<!--\n  Adapted from someone/skills grill\n  at 0123 (MIT).\n-->\n");
         repo.Write("skills/grill/WIDE.md", "<!-- Credit: Synthetic upstream -->\n", new UnicodeEncoding(false, true));
         repo.Write("skills/grill/WIDE-LE.md", "# Ā\n<!-- Credit: Little upstream -->\n", new UnicodeEncoding(false, false));
@@ -94,8 +100,8 @@ public sealed class RepositoryGateTests
     [InlineData("root")]
     public void TheGate_FollowsNoLink(string where)
     {
-        using var repo = new ScratchRepository();
-        using var outside = new ScratchRepository();
+        using var repo = new ScratchRepository(_git);
+        using var outside = new ScratchRepository(_git);
         outside.Write("leak/grill/SKILL.md", "<!-- Credit: Outside secret -->\n");
         repo.Write("skills/grill/SKILL.md", "# Grill\n");
         repo.Git("add", "-A");
@@ -145,9 +151,9 @@ public sealed class RepositoryGateTests
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-    private static (List<string> Files, List<string> Comments) Scan(string root)
+    private (List<string> Files, List<string> Comments) Scan(string root)
     {
-        var listed = GitRunner.RunIsolated(root, IsolatedGit, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills");
+        var listed = GitRunner.RunIsolated(root, _git,"ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills");
         Assert.True(listed.Ok, listed.Error);
         var files = listed.Entries.Distinct().Where(path => !LinkOnPath(root, path)).ToList();
         var comments = files
@@ -173,8 +179,11 @@ public sealed class RepositoryGateTests
 
     private sealed class ScratchRepository : IDisposable
     {
-        public ScratchRepository()
+        private readonly IReadOnlyDictionary<string, string> _git;
+
+        public ScratchRepository(IReadOnlyDictionary<string, string> git)
         {
+            _git = git;
             Root = FixtureRoot.CreateFolder("dydo-skill-tree-");
             Git("init", "-q");
         }
@@ -188,7 +197,7 @@ public sealed class RepositoryGateTests
             File.WriteAllText(full, text, encoding ?? new UTF8Encoding(false));
         }
 
-        public void Git(params string[] arguments) => Assert.True(GitRunner.RunIsolated(Root, IsolatedGit, arguments).Ok, $"git {string.Join(' ', arguments)}");
+        public void Git(params string[] arguments) => Assert.True(GitRunner.RunIsolated(Root, _git, arguments).Ok, $"git {string.Join(' ', arguments)}");
 
         public void Dispose() => LinkSafeDelete.DeleteTree(Root);
     }
