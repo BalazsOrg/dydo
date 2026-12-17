@@ -60,7 +60,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     [InlineData("printf 'x' | uv run python tools/gen.py")]
     [InlineData("uv --directory run run python tools/x.py")]
     [InlineData("uv --directory run run python -m pytest")]
-    [InlineData("ls *.py | xargs uv run python")]
     [InlineData("gh run list")]
     public async Task RunSubcommandLookAlike_Passes(string command)
     {
@@ -69,28 +68,45 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
-    // An install names Python but feeds it no program. The install nudge may warn on the first
-    // try; the identical retry passes, so no hard refusal met it.
+    // Python counts only as the command's program or the program a run subcommand starts, so a
+    // python - that another command prints is no program (DYD-3462 round 1 counterexample).
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md uv pip install feeds no Python program and meets no hard refusal; an install nudge may warn once")]
-    [InlineData("uv pip install requests")]
-    [InlineData("pip install python-dateutil")]
-    [InlineData("uv run --with=requests tools/gen.py python -")]
-    public async Task InstallNamingPython_IsNoHardRefusal(string command)
+    [Trait("Job", "contract: guard-system-bash.md part 1 Python is read at command position or as the program a runner's run subcommand starts, so a python - that is another command's argument passes")]
+    [InlineData("echo example python -")]
+    [InlineData("echo uv run python -")]
+    public async Task PythonDashAsAnotherCommandsArgument_Passes(string command)
     {
         await InitProjectAsync();
 
-        await GuardWithStdinAsync(Bash(command));
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
+    // An install names Python but runs none. The install nudge may warn on the first try; the
+    // identical retry passes, so no hard refusal met it.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md a pipe feeds the first command of a ( ) or { } group and the inside of a $(...) or backtick substitution, quoted or not, and a comment after the feed hides nothing")]
+    [Trait("Job", "contract: guard-system-paths.md an install (uv pip install ...) runs no Python program and meets no hard refusal; an install nudge may warn once")]
+    [InlineData("uv pip install python-dotenv")]
+    [InlineData("pip install python-dateutil")]
+    public async Task InstallNamingPython_IsNoHardRefusal(string command) =>
+        await AssertNoHardRefusal(command);
+
+    [Fact]
+    [Trait("Job", "trap: DYD-509 look-alike, the first operand after run is a script, so the python - after it is that script's argument and meets no hard refusal")]
+    public async Task ScriptARunSubcommandStartsWithPythonAfterIt_IsNoHardRefusal() =>
+        await AssertNoHardRefusal("uv run --with=requests tools/gen.py python -");
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-paths.md a pipe feeds the first command of a ( ) or { } group and the inside of a $(...) or backtick substitution, quoted or not")]
     [InlineData("printf 'print(1)' | (python3)")]
     [InlineData("printf 'print(1)' | { python3; }")]
     [InlineData("echo \"$(printf 'print(1)' | python3)\"")]
     [InlineData("echo $(printf 'print(1)' | python3)")]
     [InlineData("echo \"`printf 'print(1)' | python3`\"")]
+    public async Task PipeIntoAGroupOrSubstitution_IsRefused(string command) =>
+        await AssertStdinRefusal(Bash(command));
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-paths.md the line is read as its shell reads it: a < inside a substitution feeds Python, and a comment after a real feed takes nothing away")]
     [InlineData("echo \"$(python3 < prog.py)\"")]
     [InlineData("printf 'print(1)' | python3 # feeds it")]
     public async Task FeedTheShellReads_IsRefused(string command) =>
@@ -104,7 +120,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     [InlineData("grep -n 'python -' notes.md")]
     [InlineData("git commit -m \"Refuse uv run python - on stdin\"")]
     [InlineData("cat > notes.md <<'EOF'\nuv run python - reads stdin\nEOF")]
-    [InlineData("echo uv run python -")]
     public async Task FeedOrPythonOnlyInACommentOrQuote_Passes(string command)
     {
         await InitProjectAsync();
@@ -113,16 +128,35 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: guard-system-bash.md part 1 nothing reads stdin when nothing feeds it: a bare python, command -v python3, xargs python3 and a search for python pass")]
+    [Trait("Job", "contract: guard-system-bash.md part 1 nothing reads stdin when nothing feeds it: a bare python prompts")]
     [InlineData("python")]
     [InlineData("python3 -q; echo done")]
+    public async Task UnfedPython_Passes(string command)
+    {
+        await InitProjectAsync();
+
+        (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 1 a command that only names python runs no Python program: command -v or -V looks it up, which and grep search for it, fed or not")]
     [InlineData("command -v python3")]
     [InlineData("command -V python3")]
     [InlineData("printf x | command -v python3")]
-    [InlineData("ls *.py | xargs python3")]
-    [InlineData("ps aux | grep python")]
     [InlineData("which python3")]
-    public async Task NothingFedToPython_Passes(string command)
+    [InlineData("ps aux | grep python")]
+    public async Task CommandThatOnlyNamesPython_Passes(string command)
+    {
+        await InitProjectAsync();
+
+        (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 1 xargs python3 gets its script from xargs, so the pipe into xargs feeds Python no program")]
+    [InlineData("ls *.py | xargs python3")]
+    [InlineData("ls *.py | xargs uv run python")]
+    public async Task XargsSuppliesThePythonScript_Passes(string command)
     {
         await InitProjectAsync();
 
@@ -162,12 +196,16 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     [InlineData("x=$(cat prog.py | python3)")]
     [InlineData("cat prog.py |& python3")]
     [InlineData("printf 'print(1)' | ( ( python3 ) )")]
-    [InlineData("pythonw -")]
     public async Task PythonFedWhereAShellHidesIt_IsRefused(string command) =>
         await AssertStdinRefusal(Bash(command));
 
+    [Fact]
+    [Trait("Job", "trap: DYD-406 GS-05, pythonw, the windowless Python launcher, reading its program from -")]
+    public async Task PythonwDash_IsRefused() =>
+        await AssertStdinRefusal(Bash("pythonw -"));
+
     [Theory]
-    [Trait("Job", "trap: DYD-509, the Python a run subcommand starts behind sudo, a shell's command string or a run-named option value")]
+    [Trait("Job", "trap: DYD-509, the Python a run subcommand starts behind sudo, inside a shell's command string, or after an option whose value is python or run")]
     [InlineData("sudo uv run python -")]
     [InlineData("bash -c \"cat x.py | uv run python\"")]
     [InlineData("uv run -p python3.12 python -")]
@@ -208,5 +246,14 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
             Assert.Contains("protected", reason, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("user", reason, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    // A warn may meet the first try; the identical retry passes, so no hard refusal did.
+    private async Task AssertNoHardRefusal(string command)
+    {
+        await InitProjectAsync();
+
+        await GuardWithStdinAsync(Bash(command));
+        (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 }

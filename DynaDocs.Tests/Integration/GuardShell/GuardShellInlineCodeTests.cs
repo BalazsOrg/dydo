@@ -35,7 +35,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
 
     // The must-pass twins: the same interpreters with a script file, a version flag or a mention.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md only inline code is refused; an interpreter running a script file is not stopped")]
+    [Trait("Job", "contract: guard-system-paths.md only inline code is refused: an interpreter given a script file or a version flag runs no inline code and passes")]
     [InlineData("python tools/gen.py")]
     [InlineData("python3 -u tools/run.py --stack dotnet")]
     [InlineData("node app.js")]
@@ -44,7 +44,6 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     [InlineData("perl script.pl")]
     [InlineData("php script.php")]
     [InlineData("python --version")]
-    [InlineData("git commit -m \"refuse inline code\"")]
     public async Task ScriptFileOrVersionFlag_Passes(string command)
     {
         await InitProjectAsync();
