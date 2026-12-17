@@ -14,7 +14,10 @@
       "DynaDocs.Tests.Integration.SafeDeleteTests.DetachedHead_RemainsDetached",
       "DynaDocs.Tests.Integration.SafeDeleteBoundaryTests.WindowsStreamMetadata_AcceptsDefaultStreamsAndRefusesAlternateStreams",
       "DynaDocs.Tests.Integration.SafeDeletePathsTests.UnsafePaths_RefuseTraversalAndForeignSeparators",
-      "DynaDocs.Tests.Integration.SafeDeletePathsTests.ColonPaths_AllowNativeNamesAndRefuseWindowsDrivesAndStreams"
+      "DynaDocs.Tests.Integration.SafeDeletePathsTests.ColonPaths_AllowNativeNamesAndRefuseWindowsDrivesAndStreams",
+      "DynaDocs.Tests.Docs.CheckCommandTests.AScopeSpelledInAnotherCase_ChecksTheStoredFolder",
+      "DynaDocs.Tests.Docs.FixCommandTests.AFileScopeSpelledInAnotherCase_SelectsTheStoredFile",
+      "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn"
     ]
   },
   "native": {
