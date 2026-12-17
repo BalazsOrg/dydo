@@ -7,7 +7,7 @@ type: reference
 
 [DYD-3403](https://linear.app/bodnar-balazs/issue/DYD-3403), part 3c of
 [DYD-3329](https://linear.app/bodnar-balazs/issue/DYD-3329) under
-[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741), on base `f0ba2c460`
+[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741), on base `f0ba2c460`, merged up to `ae39b3ccc`
 (`origin/feature/dydo-4-0-0`). It copies the method in [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md).
 This record is the author's; it claims no independent review. The plant table is in
 [the companion record](./dyd-1741-test-tooling-gatemetrics-plants.md).
@@ -16,22 +16,52 @@ This record is the author's; it claims no independent review. The plant table is
 
 1. **No wipe.** The area had no current tests. The trap pass read `test_csharp_metrics.py` from before its
    deletion in `6225915e4` (DYD-1199).
-2. **Install check.** The producer and every fixture restore from the existing locks and the local NuGet
-   cache: `Microsoft.NET.Test.Sdk` 18.0.1 is there for the package fixture. Every restore names an empty
-   folder as its only source, so a missing package fails instead of downloading. No new package is involved.
-3. **Boundary cases.** Three test files drive the built producer at its command line, with two helpers
-   (`gatemetrics_fixtures.py`, `gatemetrics_sources.py`) under `DynaDocs.Tests/coverage/tests/`:
+2. **Install check.** The producer restores its locked packages from the runner's NuGet cache, with an empty
+   folder as its only source, so it never downloads. Fixture projects need no outside package:
+   - their one package is a fixture package the fixtures pack into a scratch feed and restore into a scratch
+     packages folder;
+   - they target the running SDK's own framework, so no reference pack is fetched.
+
+   No new package is involved.
+3. **Boundary cases.** Four test files drive the built producer at its command line, with three helpers
+   (`gatemetrics_fixtures.py`, `gatemetrics_sources.py`, `pe_metadata.py`) under `DynaDocs.Tests/coverage/tests/`:
    - `--syntax` takes C# on stdin and returns each member's policy CC and cognitive complexity.
    - `--project` returns a compiled fixture project's source facts and origins.
    - `--assembly` returns the fixture's emitted methods, points, documents and identity facts.
 
-   The producer builds once per test process from the repository's sources into a private artifacts
-   folder, never touching `metrics/bin` or `metrics/obj`. One fixture project carries every compiled case and
-   also builds once.
+   The producer builds once per test process from the repository's sources into a private artifacts folder,
+   never touching `metrics/bin` or `metrics/obj`. Each fixture project builds once.
 4. **Tags.** Each method's docstring carries one `Job:`, true of every row.
-5. **Red check.** 50 plants in the producer's C# on `c011d5f14`, all red; every one of the 20 methods is named
-   by at least one. An earlier run of the first 49, on `59a02ad87` before the catch-clause row and its plant
-   K18 existed, was also all red.
+5. **Red check.** 66 plants on `600bd82d1`, all red; every one of the 28 methods is named by at least one.
+
+## Round 1
+
+[DYD-3425](https://linear.app/bodnar-balazs/issue/DYD-3425) failed `0d413b58` with six blockers. The fix
+`747923e5f` closes them, each with plants:
+1. **Identity facts are checked against the assembly itself.** `pe_metadata` reads the module MVID and the
+   MethodDef table with the standard library alone. Every token must be a MethodDef row whose name matches. The
+   signatures and the expression-body and side-by-side lambda spans come from the sources (A04-A07).
+2. **The legacy `--assembly` and full `--shadow` invocations run on the real assembly** (N14, N15).
+3. **Nested callables keep their own identities and Sonar cognitive complexity** (N16, N17). A multi-statement
+   top level is one member spanning its statements (N18, N19).
+4. **Each initializer is owned exactly by the two non-delegating constructors.** Each constructor's score and
+   fragments are pinned (I09, I10).
+5. **Origin ignores disk existence and finds an `obj` segment anywhere**, and a lookalike package layout
+   outside the locked package folders exits 2 (O09-O11).
+6. **Each fixture root shadows `Directory.Packages.props`.** A containment row puts an ancestor that redirects
+   `OutputPath` to a sentinel above a fixture; the build and the workspace evaluation stay inside (F01).
+
+DYD-3427, a should (the external path XML-escaped), is folded in. DYD-3426, the record refresh, was done
+before this round.
+
+**The hosted failures at `24cb4ba`.** Two causes, closed by `600bd82d1`:
+- **Linux.** The static gate passed; the suite failed. The runner's NuGet cache lacked
+  `Microsoft.NET.Test.Sdk`, and fixture restores are offline. The fixture package and the SDK's own
+  framework now make fixture builds independent of any cache.
+- **Windows.** NuGet failed under the scrubbed environment (`Value cannot be null. (Parameter 'path1')`). The
+  producer rows skip on Windows by name (16 Dec ruling).
+
+A failed fixture setup is now raised again for later rows, instead of cascading as `File exists`.
 
 ## Behaviours and where they are tested
 
@@ -39,19 +69,22 @@ This record is the author's; it claims no independent review. The plant table is
 |---|---|---|
 | coverage-tools-measurement.md, Roslyn policy CC | 1 plus one per listed node kind, each of the 17 kinds planted on its own | `test_each_listed_node_kind_adds_one` |
 | same | a construct the list omits (catch, its when filter, finally) adds nothing | `test_a_construct_the_list_omits_adds_nothing` |
-| same | the count never enters a nested callable; local functions and lambdas are measured on their own | `test_a_nested_callable_is_measured_on_its_own_control_flow` |
+| same | the count never enters a nested callable | `test_a_nested_callable_is_measured_on_its_own_control_flow` |
 | same | accessors, expression-bodied properties and indexers are each measured | `test_accessors_and_expression_bodied_members_are_each_measured` |
-| same | top-level statements are one `Program::<Main>$` member | `test_top_level_statements_are_one_synthetic_main_member` |
+| same | top-level statements, one or several, are one `Program::<Main>$` member | `test_top_level_statements_are_one_synthetic_main_member` |
 | coverage-tools-measurement.md, origins | maintained, generated and package documents, each with its identity, by origin and never by name or folder prefix | `test_each_document_is_classified_by_its_origin_with_its_identity`, `test_only_maintained_documents_are_measured_sources` |
-| same | anything else exits 2 ending `outside inventory root: <exact URL>` | `test_a_document_of_no_known_origin_exits_2_naming_its_url` |
-| coverage-tools-measurement.md, the C# campaign | the identity facts: assembly and PDB SHA-256, root-relative path, unique tokens | `test_the_assembly_facts_name_the_exact_assembly_and_pdb` |
+| same | never by on-disk existence; an obj segment anywhere | `test_origin_ignores_disk_existence_and_finds_an_obj_segment_anywhere` |
+| same | anything else exits 2 ending `outside inventory root: <exact URL>`, a package layout outside the locked folders included | `test_a_document_of_no_known_origin_exits_2_naming_its_url`, `test_a_package_layout_outside_the_locked_package_folders_is_no_package` |
+| coverage-tools-measurement.md, the C# campaign | assembly and PDB SHA-256 and path; MVID and MethodDef tokens; signatures; point spans | `test_the_assembly_facts_name_the_exact_assembly_and_pdb`, `IdentityTests` (3) |
+| DYD-1781's write boundary | an ancestor's central package file cannot move a fixture's output | `test_an_ancestors_central_package_file_cannot_move_a_fixtures_output` |
 
 ## Traps
 
 Ported from the old `test_csharp_metrics.py` as rows tagged `trap:`:
-- cognitive complexity follows SonarAnalyzer's rules (recursion, switch, boolean runs, nesting);
+- cognitive complexity follows SonarAnalyzer's rules, nested callables included;
 - overloads and same-named types keep distinct identities and parameter counts;
 - malformed source and unknown modes exit 2 with no facts;
+- the legacy `--assembly` and full `--shadow` invocations exit 2 against a real assembly;
 - an assembly without its portable PDB exits 2;
 - a producer missing its C# workspace services exits 2 rather than falling back;
 - field initializers are owned once by each constructor that runs them;
@@ -70,21 +103,20 @@ Ported from the old `test_csharp_metrics.py` as rows tagged `trap:`:
 
 ## Hermeticity
 
-Every dotnet child gets an environment built from nothing but three runner inputs: `PATH`, `DOTNET_ROOT`
-and the NuGet package folder (`NUGET_PACKAGES`, or the user's default). The rest is set:
+Every dotnet child gets an environment built from nothing but the runner's `PATH` and `DOTNET_ROOT`. The rest is set:
 - a scratch `HOME`, `DOTNET_CLI_HOME` and `TMPDIR`;
 - no telemetry, no first-run, no reused build nodes, no MSBuild server and no shared compilation;
-- every restore's only source is an empty folder.
+- for the producer, the runner's NuGet package folder, read only, with an empty folder as the only source;
+- for fixtures, a scratch packages folder and a scratch feed.
 
-Each fixture root carries empty `Directory.Build.props` and `Directory.Build.targets` files and a
-`NuGet.Config` that clears every source, so nothing above the temp folder reaches its build.
+Each fixture root carries empty `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
+files and a `NuGet.Config` that clears every source, so nothing above the temp folder reaches its build.
 
 A temp folder whose path holds whitespace or a quote is refused at setup, naming it. The C# compiler's
 response file in the build's temp folder breaks on those (`CS2011`), as DYD-1734's record found for a quote.
 
-**Hostile run** on the working tree committed as `59a02ad87`, with its 19 rows; the catch-clause row came
-later, at `c011d5f14`, and was not part of it. The driver is kept out of the repository; its folder is
-`/var/tmp/dyd3403-hostile`. The test process ran with:
+**Hostile run** on `600bd82d1`, with its 28 rows. The driver is kept out of the repository; its folder is
+`/var/tmp/dyd3403-hostile-r2`. The test process ran with:
 - hostile `HOME` and `XDG_CONFIG_HOME`, holding git configs with marker hooks;
 - `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`, `BASH_ENV`, `ENV`, proxies;
 - `MSBuildExtensionsPath` set to a hostile folder;
@@ -92,24 +124,23 @@ later, at `c011d5f14`, and was not part of it. The driver is kept out of the rep
 - a `NuGet.Config` there naming an unreachable feed;
 - `TMPDIR` set to `weird-tmp-é`.
 
-The area passed 19 of 19, and a SHA-256 listing of the hostile folder before and after differed in nothing.
+The area passed 28 of 28, and a SHA-256 listing of the hostile folder before and after differed in nothing.
 
-**Control**, on the same working tree. With the fixture roots' blocking build files planted off, the same run
-failed 11 rows.
+**Control**, on `600bd82d1`. With the fixture roots' blocking build files planted off, the same run failed 18 rows.
 
-**Refusal**, on the same working tree. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with the
-refusal message, and the hostile folder was unchanged. A clean `TMPDIR` is left empty after a run.
+Round 0's hostile run, on the 19-row working tree committed as `59a02ad87`, passed 19 of 19, and its control
+failed 11. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with the refusal message, and a clean
+`TMPDIR` was left empty after a run.
 
 ## Refusals
 
-Two stops, both on the shell edit that pointed these records at the final plant run:
-1. A `for` loop over the three record files was stopped as variable expansion. The prescribed route, literal
-   paths, was run once.
-2. That run was stopped as command substitution: its `sed` expressions held backtick-quoted commit IDs.
-
-The step stopped there, and the records were committed describing the 49-plant run. The Chief's 17 Dec
-correction of the refusal rule released this edit. It was then made with the guarded file editor, once per
-record, from the receipts of the 50-plant run in `/tmp/dyd3403/results-r3`. Nothing was rerun.
+1. **Round 0.** A shell edit pointing these records at the 50-plant run was stopped twice on its form. The
+   Chief's 17 Dec correction released it, and it was made with the file editor.
+2. **Round 1.** Provisioning the pinned static toolchain as the repository documents was stopped as an install
+   needing the user's permission: `python3.14 -m venv .static-gates/python`, then installing
+   `requirements.lock` with the venv's pip. The step stopped. The static gate was not run locally; this
+   round's code was checked with AST stand-ins for unused imports and names, unread arguments, the
+   7-parameter limit and nested ternaries.
 
 ## Counts and times
 
@@ -117,7 +148,8 @@ record, from the receipts of the 50-plant run in `/tmp/dyd3403/results-r3`. Noth
 |---|---|---|---|
 | Before (base `f0ba2c460`) | none | 0 | - |
 | Deleted earlier, read for traps (`6225915e4^`) | 1 | 35, of which 9 are out of area | not run |
-| New at `c011d5f14` | 3, plus 2 helpers | 20 | 9 to 15 s, the producer and fixture builds included |
+| Round 0 at `c011d5f14` | 3, plus 2 helpers | 20 | 9 to 15 s |
+| Round 1 at `600bd82d1` | 4, plus 3 helpers | 28 | 21 to 26 s, the producer and fixture builds included |
 
 Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_gatemetrics_*.py'` under
 `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`.
