@@ -15,6 +15,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-1741 merge rebuild plants](./dyd-1741-merge-rebuild-plants.md) - Every plant of the merge rebuild, its tests and its red rows
 - [DYD-1741 modes, completions and clean rebuild](./dyd-1741-modes-completions-clean-rebuild.md) - The `dydo mode`, completions and `dydo clean` tests rebuilt from the spec: behaviours, traps, hermeticity and counts
 - [DYD-1741 modes, completions and clean rebuild plants](./dyd-1741-modes-completions-clean-rebuild-plants.md) - Every plant of that rebuild, its tests and its result
+- [DYD-3378 C# campaign rebuild](./dyd-1741-test-tooling-csharp-campaign.md) - The C# campaign, dotnet coverage row and held-directory tests rebuilt by the DYD-1734 method: behaviours, traps, findings, counts
+- [DYD-3378 C# campaign rebuild plants](./dyd-1741-test-tooling-csharp-campaign-plants.md) - The red-check plant table of that rebuild, from one fresh run
 - [DYD-3323 project-setup rebuild](./dyd-1741-setup-rebuild.md) - The init, adopt, validate and config tests rebuilt by the DYD-1734 method: behaviours, traps, findings, counts
 - [DYD-3323 setup rebuild plants](./dyd-1741-setup-rebuild-plants.md) - The red-check plant table of that rebuild, from fresh runs
 
