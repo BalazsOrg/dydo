@@ -69,18 +69,25 @@ def build(root, argv, plan):
         (root / PRODUCER).parent.mkdir(parents=True, exist_ok=True)
         (root / PRODUCER).write_text('producer', encoding='utf-8')
         return status
-    for name in (('dydo', 'DynaDocs.Tests') if key == 'sln' else ('GateMetrics',)):
-        pdb = {'documents': {str(root / generated(name)): generated(name)},
-               'methods': methods(root, name, plan.get('maintained'))}
-        if plan.get('maintained') and name == 'dydo':
-            pdb['documents'][str(root / MAINTAINED)] = MAINTAINED
-        for index, home in enumerate(HOMES[name]):
-            folder = root / home
-            folder.mkdir(parents=True, exist_ok=True)
-            mvid = f'mvid-{name}' + ('-stale' if index and plan.get('conflicting_alias') else '')
-            write_json(folder / f'{name}.dll', {'name': name, 'mvid': mvid, 'instrumented': False, 'renumber': 0})
-            write_json(folder / f'{name}.pdb', pdb)
+    for name in {'sln': ('dydo', 'DynaDocs.Tests'), 'metrics': ('GateMetrics',)}[key]:
+        write_outputs(root, name, plan)
     return status
+
+
+def write_outputs(root, name, plan):
+    """One assembly and its PDB in each folder the build copies it to; `conflicting_alias` makes the
+    second copy a stale one with another MVID."""
+    pdb = {'documents': {str(root / generated(name)): generated(name)},
+           'methods': methods(root, name, plan.get('maintained'))}
+    if plan.get('maintained') and name == 'dydo':
+        pdb['documents'][str(root / MAINTAINED)] = MAINTAINED
+    for index, home in enumerate(HOMES[name]):
+        folder = root / home
+        folder.mkdir(parents=True, exist_ok=True)
+        stale = index > 0 and plan.get('conflicting_alias')
+        write_json(folder / f'{name}.dll', {'name': name, 'mvid': f'mvid-{name}' + ('-stale' if stale else ''),
+                                           'instrumented': False, 'renumber': 0})
+        write_json(folder / f'{name}.pdb', pdb)
 
 
 def drift(facts):
@@ -102,34 +109,48 @@ def drift(facts):
     return facts
 
 
+def project_name(root, path):
+    """The assembly a fixture project file builds, or None for any other path."""
+    project = Path(path)
+    if not project.is_relative_to(root) or not project.is_file():
+        return None
+    return PROJECTS.get(project.relative_to(root).as_posix())
+
+
+def assembly_facts(root, argv):
+    assembly = Path(argv[2])
+    if Path(argv[4]) != root or project_name(root, argv[6]) != assembly.stem:
+        return 2
+    dll, pdb = read_json(assembly), read_json(assembly.with_suffix('.pdb'))
+    facts = {'assembly_name': dll['name'], 'module_id': dll['mvid'], 'documents': pdb['documents'],
+             'sha256': hashlib.sha256(assembly.read_bytes()).hexdigest(),
+             'pdb_sha256': hashlib.sha256(assembly.with_suffix('.pdb').read_bytes()).hexdigest(),
+             'methods': [{**row, 'token': row['token'] + dll['renumber']} for row in pdb['methods']]}
+    print(json.dumps(drift(facts)))
+    return 0
+
+
+def source_facts(root, argv):
+    name = project_name(root, argv[2])
+    if name is None or Path(argv[4]) != root:
+        return 2
+    files = []
+    if name == 'dydo' and (root / MAINTAINED).is_file():
+        files = [{'path': MAINTAINED, 'methods': [{'id': 'A.G()', **SPAN, 'cognitive': 0, 'policy_cc': 1,
+                                                   'parameters': 0, 'constructor': False}]}]
+    print(json.dumps({'files': files, 'generated_files': [generated(name)],
+                      'behavior': {'constructors': [], 'fragments': [], 'structural_methods': [],
+                                   'declared_methods': []}}))
+    return 0
+
+
 def produce(root, argv):
     if Path(argv[0]) != root / PRODUCER or not Path(argv[0]).is_file():
         return 2  # dotnet cannot launch a producer that is not the one the campaign built
     if len(argv) == 7 and argv[1::2] == ['--assembly', '--root', '--project']:
-        assembly, project = Path(argv[2]), Path(argv[6])
-        relative = project.relative_to(root).as_posix() if project.is_relative_to(root) else None
-        if Path(argv[4]) != root or not project.is_file() or PROJECTS.get(relative) != assembly.stem:
-            return 2
-        dll, pdb = read_json(assembly), read_json(assembly.with_suffix('.pdb'))
-        facts = {'assembly_name': dll['name'], 'module_id': dll['mvid'], 'documents': pdb['documents'],
-                 'sha256': hashlib.sha256(assembly.read_bytes()).hexdigest(),
-                 'pdb_sha256': hashlib.sha256(assembly.with_suffix('.pdb').read_bytes()).hexdigest(),
-                 'methods': [{**row, 'token': row['token'] + dll['renumber']} for row in pdb['methods']]}
-        print(json.dumps(drift(facts)))
-        return 0
-    if len(argv) == 5 and argv[1::2] == ['--project', '--root'] and Path(argv[4]) == root:
-        project = Path(argv[2])
-        name = PROJECTS.get(project.relative_to(root).as_posix()) if project.is_relative_to(root) else None
-        if name is None or not project.is_file():
-            return 2
-        files = []
-        if name == 'dydo' and (root / MAINTAINED).is_file():
-            files = [{'path': MAINTAINED, 'methods': [{'id': 'A.G()', **SPAN, 'cognitive': 0, 'policy_cc': 1,
-                                                       'parameters': 0, 'constructor': False}]}]
-        print(json.dumps({'files': files, 'generated_files': [generated(name)],
-                          'behavior': {'constructors': [], 'fragments': [], 'structural_methods': [],
-                                       'declared_methods': []}}))
-        return 0
+        return assembly_facts(root, argv)
+    if len(argv) == 5 and argv[1::2] == ['--project', '--root']:
+        return source_facts(root, argv)
     return 2
 
 
