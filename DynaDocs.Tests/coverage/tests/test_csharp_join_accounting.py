@@ -5,27 +5,42 @@ Coverage is read from the made-up report by `coverage_methods` with the structur
 campaign reads it, then joined."""
 import unittest
 
-from csharp_join_fixtures import M, N, SIGNATURES, Project, standard_methods
+from csharp_join_fixtures import M, N, SIGNATURES, Project, report
 from test_csharp_join_ownership import Join, authored, behavior, point
 
 
 class AccountingTests(unittest.TestCase):
-    def test_a_structural_member_the_report_omits_is_audited_with_its_evidence_and_not_counted(self):
-        """Job: contract: coverage-tools-measurement.md, a SourceBehavior structural member is not eligible, so the
-        campaign reads its report without it, and the join accounts for it with its evidence instead of counting it"""
-        from csharp_join import excluded_physical_tokens
-        join = Join(Project(self))
-        join.source['behavior'] = behavior(structural_methods=[{'key': 'A::N()', 'reason': 'synthesized accessor'}])
-        join.source['files'][0]['methods'] = join.source['files'][0]['methods'][:1]  # nothing authored N
-        methods = standard_methods()
-        del methods[N]  # AltCover reports no visits for it
-        coverage = join.read(methods, excluded_physical_tokens(join.source, join.assembly()))
-        joined = join.run(coverage)
-        [audit] = [row for row in joined['accounting'] if row.get('token') == N]
-        self.assertEqual('synthesized accessor', audit['sourceBehavior']['reason'])
-        self.assertEqual([4], [row['line'] for row in audit['evidence']])
-        self.assertEqual({'3': 2}, joined['modules'][0]['lines'])
-        self.assertEqual(1, joined['accountingSummary']['total'])
+    def test_a_records_synthesized_getter_and_copy_constructor_are_audited_and_not_counted(self):
+        """Job: contract: coverage-tools-measurement.md, a SourceBehavior structural member, here a record's
+        synthesized auto getter and copy constructor, is not eligible, so the campaign reads its report without
+        them, and the join accounts for each with its evidence instead of counting it"""
+        from csharp_join import coverage_methods, excluded_physical_tokens, join_methods
+        project = Project(self)
+        record = project.root / 'src/R.cs'
+        record.write_text('record R { public int Auto { get; set; } }', encoding='utf-8')
+        project.urls['src/R.cs'] = str(record)
+        join = Join(project)
+        join.source['files'].append({'path': 'src/R.cs', 'methods': []})
+        join.source['behavior'] = behavior(structural_methods=[
+            {'key': 'R::get_Auto()', 'reason': 'semantic synthesized auto accessor'},
+            {'key': 'R::.ctor(R)', 'reason': 'semantic synthesized record copy constructor'}])
+        evidence = [point(project, 'src/R.cs', 1, 11, 41)]
+        methods = [*join.assembly()['methods'],
+                   {'token': 201, 'identity': 'System.Int32 R::get_Auto()', 'key': 'R::get_Auto()', 'points': evidence},
+                   {'token': 202, 'identity': 'System.Void R::.ctor(R)', 'key': 'R::.ctor(R)', 'points': evidence}]
+        excluded = excluded_physical_tokens(join.source, {'methods': methods})
+        self.assertEqual({201, 202}, excluded)
+        # AltCover's report holds no visits for either synthesized member.
+        coverage = coverage_methods(report(project), project.root, {**project.assembly(), 'methods': methods},
+                                    ['bin/A.dll'], excluded)
+        joined = join_methods(project.root, join.source, {'assembly_name': 'A', 'methods': methods}, coverage)
+        audits = {row['token']: row for row in joined['accounting'] if row.get('token') in (201, 202)}
+        self.assertEqual({201: 'semantic synthesized auto accessor', 202: 'semantic synthesized record copy constructor'},
+                         {token: row['sourceBehavior']['reason'] for token, row in audits.items()})
+        self.assertEqual({'src/R.cs'}, {item['path'] for row in audits.values() for item in row['evidence']})
+        modules = {module['path']: module for module in joined['modules']}
+        self.assertEqual(({'3': 2, '4': 0}, {}), (modules['src/A.cs']['lines'], modules['src/R.cs']['lines']))
+        self.assertEqual(2, joined['accountingSummary']['total'])
 
     def test_a_generated_member_without_source_behavior_is_never_excused(self):
         """Job: trap: the old test_csharp_join.py row, a getter or constructor the compiler generated, with no
