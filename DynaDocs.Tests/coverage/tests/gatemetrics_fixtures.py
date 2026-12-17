@@ -31,6 +31,10 @@ def _scratch():
         temp = Path(tempfile.gettempdir()).resolve()
         if temp.parent == temp:  # checked before anything is allocated there
             raise RuntimeError(f'the temp folder resolves to the filesystem root {temp}')
+        if any(char.isspace() or char in '"\'' for char in str(temp)):
+            # The C# compiler's response file in a build's temp folder breaks on these (CS2011).
+            raise RuntimeError(f'the temp folder {temp} holds whitespace or a quote, which C# builds cannot take; '
+                               'run the tests with a TMPDIR without them')
         base = Path(tempfile.mkdtemp(prefix='dydo-gatemetrics-', dir=temp)).resolve()
         atexit.register(shutil.rmtree, base, True)
         for name in ('home', 'tmp', 'empty-feed'):
