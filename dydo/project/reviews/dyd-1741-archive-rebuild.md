@@ -11,8 +11,10 @@ type: reference
 [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md). The area is cut into four parts on one branch,
 `dyd-3322-archive-rebuild`. This record is the authors'; it claims no independent review. Part 1 is
 [DYD-3372](https://linear.app/bodnar-balazs/issue/DYD-3372): the wipe, this behaviour list, the
-isolated base, and the command-line and guard rows. Parts 2 to 4 add their sections. The plant
-table is in [the companion record](./dyd-1741-archive-rebuild-plants.md).
+isolated base, and the command-line and guard rows. Part 1's plant table is in
+[the companion record](./dyd-1741-archive-rebuild-plants.md). Part 2,
+[DYD-3393](https://linear.app/bodnar-balazs/issue/DYD-3393), has a record of its own:
+[part 2](./dyd-1741-archive-rebuild-part2.md).
 
 ## Wipe
 
@@ -41,7 +43,7 @@ behaviour; parts 2 to 4 may refine their own rows.
 | B11 | 30 s, 8 MiB and 100 pages per connection; exhaustion refuses | 4 |
 | B12 | Identity, visibility, fork metadata, OID and eligibility rechecked before each destructive step; metadata reread after paging, before the leased push | 4 |
 | B13 | After its own leased delete, a recreated ref (even at the old OID), changed metadata or a failed lookup stops the remaining deletions and keeps the archive; the recreated ref is never deleted | 4 |
-| B14 | Remote history is fetched into a temporary ref before a real archive | 2 |
+| B14 | Remote history is fetched into a temporary ref before a real archive | 4 (moved from 2: it needs a remote) |
 | B15 | Dry-run prints intent and estimates; it fetches, archives and purges nothing and labels missing remote objects unknown/lower-bound | 1 |
 | B16 | Entries live in `<absolute git common dir>/dydo/safe-delete-archive/<id>/`, shared by linked worktrees | 1 (the path), 3 |
 | B17 | A versioned manifest, a nonempty self-contained bundle, every tip's ID and OID, reflog and per-worktree metadata, payload hashes | 2 |
