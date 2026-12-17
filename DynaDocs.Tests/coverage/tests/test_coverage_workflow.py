@@ -1,7 +1,6 @@
 """The manual Coverage workflow, read as GitHub reads it: a leg's tests decide it, its coverage report never does, and
 its evidence reaches its union."""
 import json
-import os
 import re
 import subprocess
 import sys
@@ -9,12 +8,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from workflow_fixtures import RESULTS, ROOT, WINDOWS_RUNNER, bare_environment, contained, step_environment, within
+from workflow_fixtures import checkout as private_checkout
+from workflow_fixtures import trx as trx_report
 from workflow_reading import command, jobs, runs
 
-ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / '.github/workflows/coverage.yml'
 CI = ROOT / '.github/workflows/ci.yml'
-RESULTS = 'DynaDocs.Tests/coverage/results'
 
 # Each native leg, its stack and the platforms the spec runs it on (coverage-tools-platforms: Python and .NET on
 # Linux and Windows; statechart's Windows and Linux partitions; the viewer on Linux).
@@ -75,34 +75,6 @@ def _tests(step, stack):
                                  and bare.startswith('DynaDocs.Tests/coverage/statechart_windows_tests.py '))
 
 
-def _bare_environment():
-    return {'SYSTEMROOT': os.environ['SYSTEMROOT']} if sys.platform == 'win32' else {}
-
-
-def _trx(passed, skipped=()):
-    tests = [*passed, *skipped]
-    results = ''.join(f'<UnitTestResult testId="t{index}" testName="{name}" outcome="'
-                      f'{"Passed" if name in passed else "NotExecuted"}" />' for index, name in enumerate(tests))
-    definitions = ''.join(f'<UnitTest id="t{index}" name="{name}"><TestMethod className="{name.rsplit(".", 1)[0]}" '
-                          f'name="{name.rsplit(".", 1)[1]}" /></UnitTest>' for index, name in enumerate(tests))
-    return ('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">'
-            f'<Results>{results}</Results><TestDefinitions>{definitions}</TestDefinitions></TestRun>')
-
-
-def _checkout(folder, selection):
-    """A private checkout holding copies, never links, of what the check reads: the coverage tools, the selection and
-    each native source the selection pins, with an empty results folder of its own."""
-    checkout = Path(folder) / 'checkout'
-    tools = ROOT / 'DynaDocs.Tests/coverage'
-    files = [*tools.glob('*.py'), tools / 'dotnet-platforms.json', *(ROOT / path for path in selection['native'])]
-    for source in files:
-        copy = checkout / source.relative_to(ROOT)
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        copy.write_bytes(source.read_bytes())
-    (checkout / RESULTS).mkdir()
-    return checkout
-
-
 class CoverageWorkflowTests(unittest.TestCase):
 
     def test_each_leg_is_decided_by_its_own_tests_on_every_platform(self):
@@ -121,6 +93,7 @@ class CoverageWorkflowTests(unittest.TestCase):
             for platform in sorted(platforms):
                 with self.subTest(leg=name, platform=platform):
                     self.assertTrue(runs(workflow[name], platform))
+                    self.assertNotIn('continue-on-error', workflow[name])
                     deciding = [step for step in steps[:_report(steps, stack)]
                                 if _tests(step, stack) and runs(step, platform)]
                     self.assertEqual(1, len(deciding), f'{name} on {platform}: {[s.get("name") for s in deciding]}')
@@ -190,8 +163,9 @@ class CoverageWorkflowTests(unittest.TestCase):
                 self.assertEqual([], [step.get('name', step.get('uses')) for step in steps if not runs(step, 'linux')])
                 self.assertEqual([CANDIDATE], [step['with']['ref'] for step in steps
                                                if step.get('uses', '').startswith('actions/checkout')])
-                self.assertEqual([f'{leg}-*-attempt-*'], [step['with']['pattern'] for step in steps
-                                                          if step.get('uses', '').startswith('actions/download')])
+                downloads = [index for index, step in enumerate(steps) if step.get('uses', '').startswith('actions/download')]
+                self.assertEqual(1, len(downloads))
+                self.assertEqual(f'{leg}-*-attempt-*', steps[downloads[0]]['with']['pattern'])
                 recorded = [step for step in steps if 'native-job-result.txt' in step.get('run', '')]
                 self.assertEqual(1, len(recorded))
                 self.assertTrue(runs(recorded[0], 'linux', failed=True))
@@ -202,24 +176,29 @@ class CoverageWorkflowTests(unittest.TestCase):
                 self.assertEqual(1, len(selected))
                 select = steps[selected[0]]['run']
                 self.assertIn(f'--expected-commit {CANDIDATE} ', select)
+                self.assertEqual(steps[downloads[0]]['with']['path'], re.search(r'--staging (\S+)', select)[1])
                 legs = {platform: re.search(rf'--{platform} (\S+)', select)[1] for platform in ('linux', 'windows')}
-                combined = [re.fullmatch(rf'DynaDocs\.Tests/coverage/{stack}_platform\.py --linux (\S+) --windows (\S+)'
-                                         r' --output (\S+)', command(step.get('run', '')) or '')
-                            for step in steps[selected[0] + 1:]]
-                combined = [match for match in combined if match]
+                combined = [(index, re.fullmatch(rf'DynaDocs\.Tests/coverage/{stack}_platform\.py --linux (\S+) --windows '
+                                                 r'(\S+) --output (\S+)', command(step.get('run', '')) or ''))
+                            for index, step in enumerate(steps)]
+                combined = [(index, match) for index, match in combined if match]
                 self.assertEqual(1, len(combined))
                 report = f'adapters/{stack}-coverage.json'
-                self.assertEqual((f'{legs["linux"]}/{report}', f'{legs["windows"]}/{report}'), combined[0].groups()[:2])
-                uploads = [step for step in steps if step.get('uses', '').startswith('actions/upload-artifact')]
+                self.assertEqual((f'{legs["linux"]}/{report}', f'{legs["windows"]}/{report}'), combined[0][1].groups()[:2])
+                uploads = [index for index, step in enumerate(steps) if step.get('uses', '').startswith('actions/upload-artifact')]
                 self.assertEqual(1, len(uploads))
-                self.assertTrue(_always(uploads[0], {'linux'}))
-                folder = uploads[0]['with']['path']
-                self.assertTrue(combined[0][3] == folder or combined[0][3].startswith(folder + '/'), combined[0][3])
+                self.assertTrue(_always(steps[uploads[0]], {'linux'}))
+                folder, output = steps[uploads[0]]['with']['path'], combined[0][1][3]
+                self.assertTrue(output == folder or output.startswith(folder + '/'), output)
+                # The download feeds the selection, which feeds the combine, whose folder is then uploaded.
+                self.assertEqual(sorted([downloads[0], selected[0], combined[0][0], uploads[0]]),
+                                 [downloads[0], selected[0], combined[0][0], uploads[0]])
 
     def test_the_windows_dotnet_leg_runs_its_selection_and_requires_each_selected_test_to_pass(self):
         """Job: contract: DR 068 amendment 2026-11-18 and coverage-tools-platforms (a skipped selected test fails the
         Windows run), on Windows the .NET leg runs the preflight's selection filter through the facade into one TRX,
-        then a step that does not continue on error passes that TRX only when every selected test ran and passed"""
+        then a step that does not continue on error passes that TRX only when every selected test ran and passed. The
+        preflight, run on a modelled Windows runner, writes that filter: exactly the selected tests"""
         steps = jobs(WORKFLOW)['dotnet-coverage']['steps']
         selected = [index for index, step in enumerate(steps) if _tests(step, 'dotnet') and runs(step, 'windows')
                     and not runs(step, 'linux')]
@@ -229,26 +208,41 @@ class CoverageWorkflowTests(unittest.TestCase):
         producer, output = re.fullmatch(r'\$\{\{ steps\.(\w+)\.outputs\.(\w+) \}\}', run['env']['WINDOWS_FILTER']).groups()
         preflight = [step for step in steps[:selected[0]] if step.get('id') == producer and runs(step, 'windows')]
         self.assertEqual(1, len(preflight))
-        self.assertIn('GITHUB_OUTPUT', preflight[0]['run'])
-        self.assertRegex(preflight[0]['run'], rf"f'{output}=\{{windows_filter\(selection\)\}}\\n'")
         folder = re.search(r"--results-directory '\$\{\{ github\.workspace \}\}/([^']+)'", run['run'])[1]
         trx = f"{folder}/{re.search(r'LogFileName=([^;\'\"]+\.trx)', run['run'])[1]}"
-        self.assertTrue(trx.startswith(RESULTS + '/') and '..' not in trx.split('/'), f'{trx} is outside {RESULTS}')
+        self.assertTrue(contained(trx, RESULTS), f'{trx} is outside {RESULTS}')
         checks = [step for step in steps[selected[0] + 1:] if runs(step, 'windows') and not runs(step, 'linux')]
         self.assertEqual(1, len(checks))
         self.assertNotIn('continue-on-error', checks[0])
         selection = json.loads((ROOT / 'DynaDocs.Tests/coverage/dotnet-platforms.json').read_text(encoding='utf-8'))
         declared = selection['windows_tests']['tests']
+        sdk = [step['with']['dotnet-version'] for step in steps if step.get('uses', '').startswith('actions/setup-dotnet')]
+        with tempfile.TemporaryDirectory() as folder_name:
+            checkout = private_checkout(folder_name, selection, tests=True)
+            outputs = Path(folder_name) / 'github-output'
+            outputs.touch()
+            sha = 'c0ffee' * 6 + 'c0ff'
+            env = {**bare_environment(), **step_environment(preflight[0], {
+                'matrix.platform': 'windows', 'github.sha': sha, 'github.event.pull_request.head.sha': sha}),
+                   'GITHUB_OUTPUT': str(outputs)}
+            produced = subprocess.run([sys.executable, '-B', '-E', '-s', '-c', WINDOWS_RUNNER, sdk[0], sha],
+                                      input=re.search(r"<<'PY'\n(.*)\nPY", preflight[0]['run'], re.S)[1], cwd=checkout,
+                                      env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(0, produced.returncode, produced.stdout + produced.stderr)
+            written = dict(line.split('=', 1) for line in outputs.read_text(encoding='utf-8').splitlines() if '=' in line)
+        # dotnet test's own filter syntax: any one of the selected fully qualified names.
+        self.assertEqual('|'.join(f'FullyQualifiedName={name}' for name in declared), written.get(output))
         script = re.search(r"<<'PY'\n(.*)\nPY", checks[0]['run'], re.S)[1]
-        for label, report, passes in (('every selected test passed', _trx(declared), True),
-                                      ('one selected test missing', _trx(declared[1:]), False),
-                                      ('one selected test skipped', _trx(declared[1:], declared[:1]), False)):
+        for label, report, passes in (('every selected test passed', trx_report(declared), True),
+                                      ('one selected test missing', trx_report(declared[1:]), False),
+                                      ('one selected test skipped', trx_report(declared[1:], declared[:1]), False)):
             with self.subTest(label), tempfile.TemporaryDirectory() as folder_name:
-                checkout = _checkout(folder_name, selection)
+                checkout = private_checkout(folder_name, selection)
+                self.assertTrue(within(checkout / trx, checkout / RESULTS), f'{trx} resolves outside {RESULTS}')
                 (checkout / trx).parent.mkdir(parents=True)
                 (checkout / trx).write_text(report, encoding='utf-8')
                 checked = subprocess.run([sys.executable, '-B', '-E', '-s', '-'], input=script, cwd=checkout,
-                                         env=_bare_environment(), capture_output=True, text=True, timeout=120)
+                                         env=bare_environment(), capture_output=True, text=True, timeout=120)
                 self.assertEqual(passes, checked.returncode == 0, checked.stdout + checked.stderr)
 
     def test_the_windows_statechart_leg_runs_cis_selected_by_name_check(self):
@@ -281,7 +275,7 @@ class CoverageWorkflowTests(unittest.TestCase):
                                      command(prints[0]['run']))
                     script = ROOT / 'DynaDocs.Tests/coverage/report.py'
                     shown = subprocess.run([sys.executable, '-E', '-s', str(script), str(adapter)], cwd=folder,
-                                           env=_bare_environment(), capture_output=True, text=True, timeout=60)
+                                           env=bare_environment(), capture_output=True, text=True, timeout=60)
                     self.assertNotIn('Traceback', shown.stderr)
                     self.assertIn('the fixture campaign never ran', shown.stdout)
 
