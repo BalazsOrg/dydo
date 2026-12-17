@@ -293,6 +293,32 @@ Area after Hop B: 83 Python tests and 18 C# rows, all green.
   with `.static-gates/python` provisioned from the lock) passes on the final tree with every area
   file in its inventory. C# analyzers run in the build, with warnings as errors.
 
+## Round 2 fix
+
+[DYD-3430](https://linear.app/bodnar-balazs/issue/DYD-3430) failed `b638dea4` with three blockers.
+`2eed03e9` merged `ae39b3cc`, and `bf2c9166` and `3fa67cd6` close the blockers:
+- **B3.** The runner's interrupt row waits for the runner, with its output going to a file instead
+  of a pipe, and reads liveness before any cleanup. Readiness and signalling sit inside the cleanup
+  scope. Both the suite's grandchild and the adapter group's second member have their streams
+  detached, so no survivor holds a pipe. I8 and H9 now fail on the liveness assertion. H2 fails on
+  the member's missing cleanup marker, and H3 on the member's liveness.
+- **B7.** The content-only row writes equal-length bytes, then checks that size, inode and times
+  are unchanged. H5b, a digest dropped for a standalone file only, reddens it.
+- **B10.** Each plant row now carries its first failing test's own exception line, and each edit
+  shows the context after it. G9 (a bare runner resolved under the configuration folder) reddens
+  `GapCheck_ResolvesABareOrAbsoluteRunner`, so every C# method has a plant.
+- **DYD-3417.** Teardown recognises its processes by the `CHILD_SCRATCH` marker in their
+  environment. A row proves a bounded teardown with no survivor, red-checked by H13.
+- **DYD-3431.** The viewer and statechart mutation rows must give their own reason.
+
+On `3fa67cd6`:
+- all 145 Python and 10 C# plants are red;
+- the area's 84 Python tests and 18 C# rows are green;
+- the six hostile runs behave as recorded;
+- the Python static gate passes;
+- the full .NET suite, through `run_tests.py` under the gate lock and the cap, reports
+  `Passed: 4787, Skipped: 39, Failed: 0`, 6 m 17 s.
+
 ## Counts and times
 
 | | Tests | Time |

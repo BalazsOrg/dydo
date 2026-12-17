@@ -24,15 +24,18 @@ that failed and the first assertion message, restores the bytes, and kills any p
 case's scratch folder. Every run is capped (`systemd-run --user --scope -p MemoryMax=8G -p
 MemorySwapMax=0`).
 
-The edits are shown as the changed span only, after a few characters of context. A `·` is a space,
-so no edit reads as an identity (round 1 found A1 printed as one). Every plant in `gap_check.py`
-also reddens `test_the_repository_example_is_the_canonical_runner`, because the edit makes the
-canonical runner differ from its derived copy; the tables leave that test out of their lists.
+The edits are shown as the changed span in brackets, between a few characters of context before
+and after it. A `·` is a space, so no edit reads as an identity (round 1 found A1 printed as one).
+Every plant in `gap_check.py` also reddens `test_the_repository_example_is_the_canonical_runner`,
+because the edit makes the canonical runner differ from its derived copy. The tables leave that test
+out of their lists, and each row's message is the first failing test's own exception line, not the
+first assertion anywhere in the run (round 2 found the byte comparison of that sync test printed
+for C16 and V1–V9).
 
-**Runs on the final head.** P1–C17 ran on `10740bf6`. The Windows fix `844d63ea` changed only how
-two test files write their fixtures, and A1–A10, H1 and C13 reran on it. C18 ran on `10740bf6` with
-the fix's tree. Result: 143 of 143 Python plants turned at least one named test red, and every one
-of the area's 83 Python test methods is reddened by at least one plant.
+**Runs on the round 2 head.** All 145 Python plants ran on `3fa67cd6`, and all are red: each turned
+at least one named test red. Every one of the area's 84 Python test methods is reddened by at least
+one plant. The 10 C# plants ran on `bf2c9166`, whose C# tree is unchanged at `3fa67cd6`, and all
+are red; every one of the 6 C# methods is reddened by at least one.
 
 ## Python tests and the plants that redden them
 
@@ -52,7 +55,7 @@ of the area's 83 Python test methods is reddened by at least one plant.
 | `test_row_state_follows_the_child_exit_and_capability` | `test_facade_rows.py` | R1, R2 |
 | `test_an_unavailable_capability_is_a_failed_closed_row_with_its_reason` | `test_facade_rows.py` | C11 |
 | `test_a_required_artifact_must_be_created_or_refreshed_by_the_child` | `test_facade_rows.py` | R3, H4 |
-| `test_a_change_of_content_alone_or_of_metadata_alone_is_a_refresh` | `test_facade_rows.py` | H6 |
+| `test_a_change_of_content_alone_or_of_metadata_alone_is_a_refresh` | `test_facade_rows.py` | H5, H6, H5b |
 | `test_every_required_artifact_must_be_refreshed` | `test_facade_rows.py` | H7 |
 | `test_a_directory_artifact_is_compared_recursively` | `test_facade_rows.py` | R3, R4, H5 |
 | `test_the_aggregate_is_the_highest_priority_row_exit` | `test_facade_rows.py` | R1, R5 |
@@ -81,6 +84,7 @@ of the area's 83 Python test methods is reddened by at least one plant.
 | `test_check_exits_2_until_the_example_carries_the_canonical_bytes` | `test_facade_suite_verdict.py` | S1, S2 |
 | `test_the_repository_example_is_the_canonical_runner` | `test_facade_suite_verdict.py` | C12 |
 | `test_a_scratch_folder_named_with_equals_or_newline_keeps_its_siblings` | `test_facade_fixture_safety.py` | C13 |
+| `test_teardown_ends_a_hung_facade_and_every_process_it_started_within_its_bound` | `test_facade_fixture_safety.py` | H13 |
 | `test_a_stand_in_refuses_a_write_outside_its_scratch_folder` | `test_facade_fixture_safety.py` | H1 |
 | `test_the_suites_exit_code_is_the_runners` | `test_isolated_runner.py` | C14 |
 | `test_the_run_sees_the_working_state_in_a_snapshot_of_its_own` | `test_isolated_runner.py` | I1, I2 |
@@ -124,28 +128,44 @@ of the area's 83 Python test methods is reddened by at least one plant.
 
 ## C# plants: `Commands/GapCheckCommand.cs` and the runner script
 
-Each ran `GapCheckProcessTests` through `run_tests.py` under the gate lock and the cap, on the final
-head's tree. All nine are red.
+Each ran `GapCheckProcessTests` through `run_tests.py` under the gate lock and the cap. The table is
+generated from that run: the failed methods, and the first one's own error message.
 
-| Plant | Edit | Failed test |
-|---|---|---|
-| G1 | the runner's working directory is the caller's, not the configuration's | StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments |
-| G2 | only the first caller argument is appended | StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments |
-| G3 | the exit code collapses to 0 or 1 | ExitsWithTheRunnersExitCode |
-| G4 | a start failure returns 1 | ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing |
-| G5 | `Kill(entireProcessTree: false)` | Cancelled_EndsTheRunnerAndExitsTwo |
-| G5b | no kill on cancel | Cancelled_EndsTheRunnerAndExitsTwo |
-| G6 | a relative runner resolves from the caller's folder | StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments |
-| G7 | `LoadConfig` in place of `LoadConfigStrict` | ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing (the null element) |
-| G8 | the runner script embeds the absolute `seen.txt` path in single quotes | AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched |
+| Plant | Edit | Failed tests | First failing assertion |
+|---|---|---|---|
+| G1 | the runner's working directory is the caller's, not the configuration's | GapCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments | System.IO.FileNotFoundException : Could not find file '/tmp… |
+| G2 | only the first caller argument is appended | GapCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments | Assert.Equal() Failure: Collections differ |
+| G3 | the exit code collapses to 0 or 1 | GapCheck_ExitsWithTheRunnersExitCode | runner exit 2: dydo exit 1 |
+| G4 | a start failure returns 1 | GapCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing | a missing executable: exit 1 |
+| G5 | `Kill(entireProcessTree: false)` | GapCheck_Cancelled_EndsTheRunnerAndExitsTwo | a process the runner started outlived the cancelled gap-che… |
+| G5b | no kill on cancel | GapCheck_Cancelled_EndsTheRunnerAndExitsTwo | dydo gap-check did not exit after the interrupt |
+| G6 | a relative runner resolves from the caller's folder | GapCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments | exit 2 |
+| G7 | `LoadConfig` in place of `LoadConfigStrict` | GapCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing | a null executable: exit 134 |
+| G9 | a bare runner name resolves under the configuration folder, not the platform search | GapCheck_ResolvesABareOrAbsoluteRunner | sh: exit 2 |
+| G8 | the runner script embeds the absolute `seen.txt` path in single quotes | GapCheck_AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched, GapCheck_Cancelled_EndsTheRunnerAndExitsTwo, GapCheck_ExitsWithTheRunnersExitCode, GapCheck_ResolvesABareOrAbsoluteRunner, GapCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments | exit 2 |
 
-## Plants that first stayed green, and what changed
+## Plants that first stayed green or failed for the wrong reason, and what changed
 
 - **G5.** The `sleep` inherited the CLI's stderr, and the row's message read it on success. So the
   row waited on the pipe until the `sleep` ended by itself. The `sleep` now has its streams detached,
   and the row reads liveness before any drain.
 - **G7.** No row had a null element. The `[null]` rows reach a null dereference that strict
   validation refuses.
+- **G9** (round 2). No plant reddened `GapCheck_ResolvesABareOrAbsoluteRunner`. G9 resolves a bare
+  runner name under the configuration folder instead of by the platform search, and reddens it.
+- **I8 and H9** (round 2). The runner's grandchild inherited the runner's pipes, so the interrupt
+  row timed out on EOF before it read liveness. The grandchild now has its streams detached, and the
+  row waits for the runner itself. Both plants now fail on the liveness assertion.
+- **H2 and H3** (round 2). The adapter group's second member inherited its leader's pipes, so a
+  surviving member made the facade's reader time out. The member's streams are now detached. H2 (a
+  SIGINT to the leader alone) now fails on the member's missing cleanup marker, and H3 (a SIGKILL to
+  the leader alone) on the member's liveness.
+- **H5b** (round 2). The content-only row changed the size, so a digest dropped for a standalone
+  file went unseen. The row now writes equal-length bytes under unchanged size, inode and times, and
+  H5b reddens it.
+- **H13** (round 2, DYD-3417). Teardown matched its processes by command line, which a stand-in
+  leader started as `tools/child.py` does not carry. It now reads the `CHILD_SCRATCH` marker from
+  each process's environment, and a row proves a bounded teardown with no survivor.
 - **V4, I8 and I14** (round 0) each became a row: a string exit beside a failure; a suite with a
   child of its own; a direct run's cap hit.
 - **D3** (Hop B). Editing the hook also changed a generated file's hash, so the fixture check refused
