@@ -167,26 +167,36 @@ def method_xml(token, identity, maintained, hits):
     return f'<Method><MetadataToken>{escape(token)}</MetadataToken><Name>{escape(identity)}</Name>{points}</Method>'
 
 
+def edited_rows(rows, edits):
+    """The dydo module's (token, signature) rows with the scenario's edits applied."""
+    if 'unknown_token' in edits:
+        rows[0] = (str(TOKEN + 50), rows[0][1])
+    if 'wrong_name' in edits:
+        rows[0] = (rows[0][0], rows[0][1] + ' ')
+    if 'duplicate_token' in edits:
+        rows.append(rows[0])
+    if 'non_decimal' in edits:
+        rows[0] = (hex(int(rows[0][0])), rows[0][1])  # the same token, not in decimal
+    if 'drop_method' in edits:
+        rows = rows[1:]
+    return rows
+
+
+def module_hash(text):
+    """AltCover's form of a module's SHA-1: upper-case byte pairs joined by dashes."""
+    digest = hashlib.sha1(text.encode('utf-8')).hexdigest().upper()
+    return '-'.join(digest[index:index + 2] for index in range(0, len(digest), 2))
+
+
 def module_xml(root, name, original, plan, edits, hits):
     home = HOMES[name][0]
     path = {'canonical': root / home / f'{name}.dll', 'saved': root / home / '__Saved' / f'{name}.dll',
             'foreign': root / 'elsewhere' / f'{name}.dll'}[plan.get('module_path', 'canonical')]
-    digest = hashlib.sha1(original['bytes'].encode('utf-8')).hexdigest().upper()
-    digest = '-'.join(digest[index:index + 2] for index in range(0, len(digest), 2))
+    digest = module_hash(original['bytes'])
     rows = [(str(row['token']), row['identity']) for row in original['methods']]
     if name == 'dydo':
-        if 'unknown_token' in edits:
-            rows[0] = (str(TOKEN + 50), rows[0][1])
-        if 'wrong_name' in edits:
-            rows[0] = (rows[0][0], rows[0][1] + ' ')
-        if 'duplicate_token' in edits:
-            rows.append(rows[0])
-        if 'non_decimal' in edits:
-            rows[0] = (hex(int(rows[0][0])), rows[0][1])  # the same token, not in decimal
-        if 'drop_method' in edits:
-            rows = rows[1:]
-        if 'bad_hash' in edits:
-            digest = '00' + digest[2:]
+        rows = edited_rows(rows, edits)
+        digest = '00' + digest[2:] if 'bad_hash' in edits else digest
     files = ''
     if name == 'dydo' and plan.get('maintained'):
         files = f'<File uid="1" fullPath={quoteattr(str(root / MAINTAINED))} />'
@@ -208,43 +218,58 @@ def report(root, plan, edits, target, hits=0):
     Path(target).write_text(f'<CoverageSession><Modules>{body}</Modules></CoverageSession>', encoding='utf-8')
 
 
+def change_pdb(root, pdb_path, change):
+    """The scenario's change to dydo's PDB during instrumentation, if it names one."""
+    if change == 'pdb':
+        pdb_path.write_text(pdb_path.read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    if change not in ('documents', 'point'):
+        return
+    pdb = read_json(pdb_path)
+    if change == 'documents':
+        pdb['documents'][str(root / 'obj/extra.g.cs')] = 'obj/extra.g.cs'
+    else:
+        pdb['methods'][0]['points'][0]['line'] += 1
+    write_json(pdb_path, pdb)
+
+
 def instrument(root, dll, change):
     facts = read_json(dll)
     facts['instrumented'] = True
     if facts['name'] == 'dydo':
-        if change == 'mvid':
-            facts['mvid'] += '-instrumented'
-        if change == 'renumber':
-            facts['renumber'] = 1000
-        pdb_path = dll.with_suffix('.pdb')
-        if change in ('documents', 'point'):
-            pdb = read_json(pdb_path)
-            if change == 'documents':
-                pdb['documents'][str(root / 'obj/extra.g.cs')] = 'obj/extra.g.cs'
-            else:
-                pdb['methods'][0]['points'][0]['line'] += 1
-            write_json(pdb_path, pdb)
-        if change == 'pdb':
-            pdb_path.write_text(pdb_path.read_text(encoding='utf-8') + ' ', encoding='utf-8')
+        facts['mvid'] += '-instrumented' if change == 'mvid' else ''
+        facts['renumber'] = 1000 if change == 'renumber' else facts['renumber']
+        change_pdb(root, dll.with_suffix('.pdb'), change)
     write_json(dll, facts)
+
+
+def remember_originals(root, inputs):
+    """What the outputs held before instrumenting: each assembly's text and methods, and every
+    output file's bytes, for the rows that check restoration."""
+    originals = {name: {'bytes': (root / HOMES[name][0] / f'{name}.dll').read_text(encoding='utf-8'),
+                        'methods': read_json(root / HOMES[name][0] / f'{name}.pdb')['methods']} for name in NAMES}
+    files = {}
+    for folder in inputs:
+        files.update({path.relative_to(root).as_posix(): path.read_text(encoding='utf-8')
+                      for path in sorted(folder.iterdir()) if path.suffix in ('.dll', '.pdb')})
+    write_json(here('state.json'), {'originals': originals, 'files': files})
+
+
+def instrument_folder(root, folder, change):
+    """AltCover's --inplace: keep each original in the `__Saved` sibling, then instrument it."""
+    for dll in (folder / f'{name}.dll' for name in NAMES):
+        if dll.is_file():
+            (folder / '__Saved').mkdir(exist_ok=True)
+            (folder / '__Saved' / dll.name).write_bytes(dll.read_bytes())
+            instrument(root, dll, change)
 
 
 def prepare(root, argv, plan):
     inputs = [Path(item) for item in option(argv, 'inputDirectory')]
     if not inputs or any(not folder.is_dir() for folder in inputs) or '--inplace' not in argv:
         return 1
-    originals = {name: {'bytes': (root / HOMES[name][0] / f'{name}.dll').read_text(encoding='utf-8'),
-                        'methods': read_json(root / HOMES[name][0] / f'{name}.pdb')['methods']} for name in NAMES}
-    files = {path.relative_to(root).as_posix(): path.read_text(encoding='utf-8')
-             for folder in inputs for path in sorted(folder.iterdir()) if path.suffix in ('.dll', '.pdb')}
-    write_json(here('state.json'), {'originals': originals, 'files': files})
+    remember_originals(root, inputs)
     for folder in inputs:
-        for name in NAMES:
-            dll = folder / f'{name}.dll'
-            if dll.is_file():
-                (folder / '__Saved').mkdir(exist_ok=True)
-                (folder / '__Saved' / dll.name).write_bytes(dll.read_bytes())
-                instrument(root, dll, plan.get('prepare_change'))
+        instrument_folder(root, folder, plan.get('prepare_change'))
     if plan.get('prepare_change') == 'source':
         (root / MAINTAINED).write_text('// rewritten\n', encoding='utf-8')
     results = Path(option(argv, 'report')[0]).parent
