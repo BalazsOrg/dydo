@@ -82,8 +82,7 @@ Covered elsewhere, so not repeated here:
   rows send it in process (DYD-1734 method step 2).
 - A comment is shown once, with its own marker: `GuardHookSkillCommentTests`.
 
-The argument mode's diagnostic default (`--path` without `--action` reads as `edit`) is in no spec
-source, so no case asserts it.
+No spec source names the default `--action` (`edit`), so no case asserts it.
 
 ## Traps
 
@@ -98,7 +97,7 @@ Ported as boundary cases, each carrying the bug's input:
 | DYD-2272 round-4 blocker 3, the record followed `structure.root` | `OutsideGit_TheRecordIsOffLimitsWhateverTheDocsRoot` | `OutsideGit_RecordsUnderTheProjectsSystemFolder` (`handbook` row) |
 | DYD-2278 round 6, the command lifted a path an enclosing checkout marks off-limits | `PathAnEnclosingCheckoutMarksUnderItsSystemFolder_IsRefused` | the same, unchanged |
 | DYD-2262, a query read the record once | `Query_SeesALiftAppendedAfterItsFirstAnswer` | `PathLift_OpensThatOneFile`: each row asks before the lift and again after it |
-| DYD-2268 round-3 blocker 4, the holding checkout's own rules; DYD-2272, the asking project's rules; DYD-2266 blocker 6, the holding checkout's `dydo/_system` | `WholeLift_NeverOpensWhatTheSiblingCheckoutMarksOffLimits`, `…TheAskingCheckoutMarksOffLimits`, `…OffLimits_InASiblingWorktree` (all `IsLifted` calls) | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed`, through the diagnostic write into a sibling worktree. In run1, before this theory existed, D02-D04 left both areas green. In run2, with it, D03 and D04 went red. D02 stayed green, and D07, which removes both of its paths, went red on the `dydo/_system` row |
+| DYD-2268 round-3 blocker 4, the holding checkout's own rules; DYD-2272, the asking project's rules; DYD-2266 blocker 6, the holding checkout's `dydo/_system` | `WholeLift_NeverOpensWhatTheSiblingCheckoutMarksOffLimits`, `…TheAskingCheckoutMarksOffLimits`, `…OffLimits_InASiblingWorktree` (all `IsLifted` calls) | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed`, a diagnosed write into a sibling worktree. D02-D04 were green in run1, before it; D03, D04 and D07 are red with it |
 | DYD-1898, deleted working directory; payload after 500 ms | `GuardPostWriteProcessTests` | `FromADeletedWorkingDirectory_…`, `APayloadThatArrivesLate_…` (both argv forms) |
 | DYD-1892, a FIFO under `skills/` hung the read | the same | `AFifoUnderSkills_IsNotRead` |
 | DYD-1895/1898, a FIFO `dydo.json` hung the check and its timeout spent a marker unseen | the same | `ACheckPastItsDeadline_ShowsWhatItFound` |
@@ -118,13 +117,11 @@ Dropped with no named bug and no spec promise:
 - `MalformedRecordLine_IsSkipped` (an edge row). A record the guard cannot read opens nothing:
   `GuardHookLiftTests.UnreadableRecord_OpensNothing`.
 - `OutsideAProject_IsRefused`: no spec source says what the command does outside a project.
-- `PathLiftOutsideTheTier_AnswersTheLiftQuery` and `WholeLift_AnswersTheLiftQueryForAnyPath`
-  called `GuardLift.IsLifted` directly. No hook asks about a path outside the tier yet (DR 075 §10's
-  lint-config check is unbuilt). The boundary keeps what the command does: `PathOutsideTheTier_IsRecorded`.
+- `PathLiftOutsideTheTier_AnswersTheLiftQuery`, `WholeLift_AnswersTheLiftQueryForAnyPath`: direct
+  `IsLifted` calls about paths no hook asks about yet (DR 075 §10 is unbuilt); see `PathOutsideTheTier_IsRecorded`.
 - `GitCommonDir_IsWhatGitReports_…`: the common dir is observed through the record of a lift made in a
   linked worktree, `LiftInALinkedWorktree_…` (plant L22).
-- `PathLift_PrintsWhatOpensUntilWhenAndItsScope` asserted code text (`Open: dydo.json`); the new
-  report row asserts the spec's items.
+- `PathLift_PrintsWhatOpensUntilWhenAndItsScope` asserted code text; the new report row asserts the spec's items.
 
 ## Out of area, and where each cut goes
 
@@ -134,16 +131,14 @@ Dropped with no named bug and no spec promise:
 | `GuardAtCommandProcessTests.GuardHookLane_HereStringOnStdin_IsDenied` | the same, spawned | guard-shell (DYD-3319) |
 | `GuardIntegrationTests` stdin-hook rows beside the argument-mode ones | the hook | guard-hook, already rebuilt (DYD-1734) |
 
-PR #474 (DYD-342, unmerged) adds a second post-write nudge in its own `GuardHook/` files and
-touches none of this area's. No row here asserts that the lane carries only one nudge.
+PR #474 (DYD-342) adds a second post-write nudge in other files; no row here assumes one nudge.
 
 ## Hermeticity
 
 Every in-process case derives from `GuardHookCaseBase`: its project sits under `FixtureRoot`, the
 setup refuses a `dydo.json` above it, and the homes, `XDG_CONFIG_HOME`, `GH_REPO` and every `GIT_*`
-are swapped (`HostIsolation`). The spawned cases get the same set and run every process in a
-folder of their own under `FixtureRoot`; the old post-write cases ran in the test runner's
-directory, inside the repository. The rows add these inputs to the DYD-1734 checklist:
+are swapped (`HostIsolation`). The spawned cases get the same set and run each process in a folder
+of their own (the old ones ran in the runner's directory). Inputs added to the DYD-1734 checklist:
 
 | Input | Read by | Fixture control |
 |---|---|---|
@@ -157,24 +152,29 @@ directory, inside the repository. The rows add these inputs to the DYD-1734 chec
 Hostile runs, [the driver method of DYD-1734](./dyd-1734-guard-hook-rebuild.md#the-hermeticity-checklist).
 Each hostile folder was built fresh under `/var/tmp/dyd3321-hostile/<run>`, listed, and listed again
 after the area ran under the gate lock and the 8G cap. The hostile values reached the test host and
-its children through a `.runsettings` file's `EnvironmentVariables`. These runs used the tree of
-`12aee859c`.
+its children through a `.runsettings` file's `EnvironmentVariables`. These runs used the merged
+head `76e3facb2`. H5 is the round-1 reviewer's reproduction (DYD-3359 blocker 1): a git checkout
+at `P/a` and the temp folder `P/a\b`, one literal backslash.
 
 | Run | The test host's environment | Area | Exit | Hostile folders after the run | Result |
 |---|---|---|---|---|---|
-| Ra | `TMPDIR` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 76 fail loudly at setup, naming `…/a/tmp/dydo.json` | 1 | unchanged | `run-1797498074357-e2ce1f35` |
-| Rb | `TMPDIR` is a git checkout with one commit | 67 passed; 9 refuse at their own check, "a repository encloses the … folder" | 1 | unchanged | `run-1797498092719-4e15a6a8` |
-| Rd | hostile `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` (settings naming the hostile root as `autoMemoryDirectory`), `XDG_CONFIG_HOME`, `GH_REPO`, `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout, a `~/.gitconfig` with `init.defaultBranch`, `commit.gpgsign=true` and a failing `core.hooksPath` | 76 passed | 0 | one file added, `xdg/Reqnroll/userid` (Reqnroll's telemetry id); no hook marker | `run-1797498122216-b22250bb` |
+| Ra | `TMPDIR` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 77 fail loudly at setup, naming `…/a/tmp/dydo.json` | 1 | unchanged | `run-1797502648886-951ab22d` |
+| Rb | `TMPDIR` is a git checkout with one commit | 68 passed; 9 refuse at their own check, "a repository encloses the … folder" | 1 | unchanged | `run-1797502665023-4deb76d7` |
+| Rd | hostile `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` (settings naming the hostile root as `autoMemoryDirectory`), `XDG_CONFIG_HOME`, `GH_REPO`, `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout, a `~/.gitconfig` with `init.defaultBranch`, `commit.gpgsign=true` and a failing `core.hooksPath` | 77 passed | 0 | one file added, `xdg/Reqnroll/userid` (Reqnroll's telemetry id); no hook marker | `run-1797502702805-c9d9bec8` |
+| H5 | `TMPDIR` is `P/a\b`, beside the checkout `P/a` | 45 passed; all 32 lift rows stop before the command, "the lift would record at …, outside the case's folders"; 21 of them name `P/a/.git/dydo` | 1 | `P/a` unchanged; no `P/a/.git/dydo` | `run-1797502738854-66bec064` |
 
 - **Rb found one leak, now fixed.** On the first Rb run, `PathOutsideTheTier_IsRecorded`'s `../`
   row lifted a path outside its project in the repository holding it, the hostile checkout. It
   wrote `…/b/tmp/.git/dydo/guard-lift.log`. The row now refuses first when a repository encloses
-  the temp folder (`12aee859c`), and the rerun above left the folder unchanged.
-- **Rb's 9 refusals are by design.** Those rows need a folder outside every repository: the
-  outside-git rows, the sibling-worktree rows and the outside-repository rows. Each checks for an
-  enclosing repository before it writes anything. Under the DYD-1781 bar a temp folder inside a
-  checkout is a host difference, not a sandbox escape.
-- **Ra fails loudly, by design**, at `FixtureRoot`, before anything is allocated (DYD-1734 step 13).
+  the temp folder (`12aee859c`).
+- **H5 found a second leak, now fixed.** On `98fec9755` the lift rows passed every check made on
+  the path as written. dydo collapses the path first, reading the `\` as a separator, so it found
+  the neighbouring checkout and wrote two records into `P/a/.git/dydo/guard-lift.log`. Since
+  `db2ab7883`, the fixture asks `GuardLift` itself where the record lands before every lift. The
+  product's reading of a `\` is DYD-3363's.
+- **Rb's 9 refusals and Ra's are by design.** Rb's rows need a folder outside every repository and
+  check for one before writing: a host difference under DYD-1781, not an escape. Ra stops at
+  `FixtureRoot` before anything is allocated (DYD-1734 step 13).
 
 ## Counts and times
 
@@ -183,15 +183,35 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | | Cases (rows) | Test duration | Wall (facade) |
 |---|---|---|---|
 | Old area | 33 methods, 46 rows, in 3 classes | 9 s | 27 s |
-| New area | 26 methods, 77 rows, in 3 classes (argument mode 7/34, lift 13/32, post-write process 6/11) | 14 s | 28 s |
+| New area, round 1 (`de817cfc3`) | 26 methods, 77 rows | 14 s | 28 s |
+| New area, round-1 fix (`76e3facb2`) | 27 methods, 77 rows, in 3 classes (argument mode 8/34, lift 13/32, post-write process 6/11) | 16 s | 28 s |
 
-The old area ran on `51d4bdaa8` (`run-1797495083817-df204a55`), the new one on `de817cfc3`
-(`run-1797498753228-860c1f21`). The rows grew: the old area covered the lift and the post-write
-process, and the carried-in argument-mode and `@` rows now sit here too.
+The old area ran on `51d4bdaa8` (`run-1797495083817-df204a55`), round 1 on `de817cfc3`
+(`run-1797498753228-860c1f21`), the fix on `76e3facb2` (`run-1797502273462-8a5d92e2`). The rows
+grew: the old area covered the lift and the post-write process, and the carried-in argument-mode and
+`@` rows now sit here too. The post-write rows now wait 3.5 s for the late payload and at least 5 s
+for the deadline.
 
-The full suite on `12aee859c`: 4874 passed, 39 skipped (none in this area), 0 failed, 5 m 1 s test
-duration, 317 s wall, exit 0 (`run-1797498201056-7fe176bc`). `de817cfc3` changed only one area
-method after it, and the area ran green on it.
+The full suite on `12aee859c`: 4874 passed, 39 skipped, 0 failed, 5 m 1 s, 317 s wall, exit 0
+(`run-1797498201056-7fe176bc`). On the merged head `76e3facb2`: 4751 passed, 39 skipped (none in
+this area), 0 failed, 5 m 36 s test duration, 348 s wall, exit 0 (`run-1797502300960-5715fe6d`).
+The total fell because the feature branch's setup and merge rebuilds landed in between.
+
+## Review round 1 (DYD-3359, FAIL at `98fec9755`)
+
+| Blocker | Closed by (`db2ab7883`) | Plant |
+|---|---|---|
+| 1. A literal-backslash temp folder beside a checkout put lift records in that checkout | `LiftAsync` asks `GuardLift` for the record folder before every lift and stops the case unless it lies in the case's folders | H5 above |
+| 2. A 2 s payload wait and a 9 s deadline passed | Payload at 3.5 s; deadline row between 5 s and 8.5 s | W12, W13, W14 |
+| 3. Outside git the report could omit its scope | The row requires `this checkout only` | L30, beside L20 |
+| 4. Record fields read by JSON order; an unsourced timestamp format; silence asserted on allows | Fields read by name, times as UTC instants; the report read for its clock times; diagnostic allows by exit code. A14 is withdrawn | L13-L17, A15 |
+| 5. Job tags untrue of some rows | The sibling theory's tag names when the control opens; the harmless `--command` rows moved to `HarmlessCommandText_IsAllowed`, leaving issue 0302's tag on refusals only. The outside-git tag names its trap row | L31, A16 |
+
+Shoulds: DYD-3361 is folded in. The outside-repository row and the record-folder check compare
+paths as the platform does: `\` and `/` alike and case-blind on Windows; exact elsewhere. No
+Windows run has checked it; no CI job selects the class there. DYD-3362 is folded in: this record's
+chronology, the POSIX case counts and the `--host claude` example. DYD-3363, the product's reading
+of `\`, stays out of this test-only change.
 
 ## Host refusals on the way
 
