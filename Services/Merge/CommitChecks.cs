@@ -24,13 +24,21 @@ internal static class CommitChecks
     /// </summary>
     private static readonly HashSet<string> InertApps = ["blacksmith-sh"];
 
-    /// <summary>Null when the checks are green, else the refusal reason.</summary>
-    public static string? Refusal(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
+    /// <summary>
+    /// Null when the checks are green, else the refusal reason. <paramref name="ignored"/> names each
+    /// inert app's suite the rule ignored, so no suite is hidden silently (DYD-1105); a refusal names
+    /// them too.
+    /// </summary>
+    public static string? Refusal(IGitHubApi github, string repo, string sha, string target, JsonNode branch,
+        out IReadOnlyList<string> ignored)
     {
         var commit = $"{repo}/commits/{sha}";
-        var suites = Pages(github, $"{commit}/check-suites", sha, "check_suites").Where(suite => !IsInert(suite)).ToList();
+        var all = Pages(github, $"{commit}/check-suites", sha, "check_suites").ToList();
+        ignored = [.. all.Where(IsInert).Select(suite => $"inert app {Text(suite, "app", "slug")} ({Text(suite, "status")}, no runs)")];
+        var named = string.Concat(ignored.Select(suite => $"; ignored {suite}"));
+        var suites = all.Where(suite => !IsInert(suite)).ToList();
         if (suites.Count == 0)
-            return $"no checks reported on {Short(sha)}; wait for CI, or this repo runs no CI for PRs into {target}";
+            return $"no checks reported on {Short(sha)}; wait for CI, or this repo runs no CI for PRs into {target}{named}";
 
         var runs = Pages(github, $"{commit}/check-runs?filter=latest", sha, "check_runs").ToList();
         var statuses = Pages(github, $"{commit}/status", sha, "statuses").ToList();
@@ -43,7 +51,7 @@ internal static class CommitChecks
                 .Select(status => $"{Text(status, "context")} {Text(status, "state") ?? "unknown"}"),
             .. Required(github, repo, sha, target, branch).Where(name => !present.Contains(name)).Select(name => $"{name} missing")
         ];
-        return problems.Count == 0 ? null : $"checks on {Short(sha)} are not green: {string.Join("; ", problems)}";
+        return problems.Count == 0 ? null : $"checks on {Short(sha)} are not green: {string.Join("; ", problems)}{named}";
     }
 
     // Only recognized unfinished states and a valid zero run count establish the listed-app exception.
