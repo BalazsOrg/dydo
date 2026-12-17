@@ -6,8 +6,9 @@ own sources into a private artifacts folder, restoring its locked packages from 
 an empty folder as its only source, so it never downloads and `metrics/bin` and `metrics/obj` are never
 written. Fixture projects restore only from a scratch feed into a scratch packages folder: their one package
 is a fixture package packed here, so no fixture build reads or writes the runner's cache. Each fixture root
-carries empty Directory.Build and Directory.Packages files and a NuGet.Config that clears every source, so
-nothing above the temp folder reaches its build. The rows run on Linux only (16 Dec ruling)."""
+carries empty Directory.Build and Directory.Packages files and a NuGet.Config that clears every source, and
+every build and restore passes -noAutoResponse, so no Directory.Build.rsp is read either: nothing above the
+temp folder reaches a build. The rows run on Linux only (16 Dec ruling)."""
 import atexit
 import json
 import os
@@ -33,10 +34,8 @@ PACKAGE_REFERENCE = '<PackageReference Include="Dydo.Fixture.Source" Version="1.
 _STATE = {}
 
 
-def linux_only():
-    """Each module's setUpModule: the producer rows hold on Linux only, and skip elsewhere by name."""
-    if sys.platform != 'linux':
-        raise unittest.SkipTest('GateMetrics producer rows run on Linux only (16 Dec ruling)')
+# Each test class's decorator: the producer rows hold on Linux only, and each skips elsewhere by its own name.
+LINUX_ONLY = unittest.skipUnless(sys.platform == 'linux', 'GateMetrics producer rows run on Linux only (16 Dec ruling)')
 
 
 def _scratch():
@@ -96,7 +95,8 @@ def producer():
         artifacts = _scratch() / 'producer'
         build = dotnet('build', TOOLS / 'metrics/GateMetrics.csproj', '-c', 'Release', '--artifacts-path', artifacts,
                        '-p:RunAnalyzers=false', '-p:RestoreLockedMode=true', '-p:NuGetAudit=false',
-                       f'-p:RestoreSources={_scratch() / "empty-feed"}', '--verbosity', 'quiet', packages=RUNNER_PACKAGES)
+                       f'-p:RestoreSources={_scratch() / "empty-feed"}', '-noAutoResponse', '--verbosity', 'quiet',
+                       packages=RUNNER_PACKAGES)
         if build.returncode:
             raise RuntimeError('GateMetrics build failed:\n' + build.stdout + build.stderr)
         [dll] = artifacts.glob('bin/GateMetrics/release*/GateMetrics.dll')
@@ -163,7 +163,7 @@ def output_assembly(root):
 
 def build(project, restore_only=False):
     result = dotnet('restore' if restore_only else 'build', project, f'-p:RestoreSources={_fixture_feed()}',
-                    '-p:NuGetAudit=false', '--verbosity', 'quiet')
+                    '-p:NuGetAudit=false', '-noAutoResponse', '--verbosity', 'quiet')
     if result.returncode:
         raise RuntimeError(f'fixture {"restore" if restore_only else "build"} failed:\n' + result.stdout + result.stderr)
 

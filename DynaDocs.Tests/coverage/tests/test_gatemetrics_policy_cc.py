@@ -5,11 +5,7 @@ Expected values come from the spec: policy CC is 1 plus one per listed node kind
 callable; cognitive complexity is SonarAnalyzer's metric, so its values follow Sonar's published rules."""
 import unittest
 
-from gatemetrics_fixtures import linux_only, measure, run
-
-
-def setUpModule():
-    linux_only()
+from gatemetrics_fixtures import LINUX_ONLY, measure, run
 
 # One method per node kind the spec lists, each holding exactly one such node.
 KINDS = {
@@ -37,6 +33,7 @@ def by_member(rows):
     return {row['member']: row for row in rows}
 
 
+@LINUX_ONLY
 class PolicyCcTests(unittest.TestCase):
     def test_each_listed_node_kind_adds_one(self):
         """Job: contract: coverage-tools-measurement.md, policy CC is 1 plus the number of if, conditional,
@@ -93,6 +90,7 @@ class PolicyCcTests(unittest.TestCase):
                          (row['member'], row['line'], row['end_line'], row['policy_cc'], row['cognitive']))
 
 
+@LINUX_ONLY
 class CognitiveTests(unittest.TestCase):
     def test_cognitive_complexity_is_sonars_metric(self):
         """Job: trap: the old test_csharp_metrics.py rows, cognitive complexity follows SonarAnalyzer's rules for
@@ -105,6 +103,7 @@ class CognitiveTests(unittest.TestCase):
         self.assertEqual(4, rows['S']['policy_cc'])
 
 
+@LINUX_ONLY
 class SyntaxModeTests(unittest.TestCase):
     def test_overloads_and_same_short_types_keep_distinct_identities_and_counts(self):
         """Job: trap: the old test_csharp_metrics.py row, overloads and same-named types in two namespaces keep

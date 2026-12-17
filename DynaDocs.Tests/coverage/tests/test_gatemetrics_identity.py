@@ -6,17 +6,14 @@ Every row here ports a trap of the old `test_csharp_metrics.py`. Each one is a s
 equal its emitted key, or whose behaviour must be owned once, for the join to match it."""
 import unittest
 
-from gatemetrics_fixtures import compiled, linux_only
-
-
-def setUpModule():
-    linux_only()
+from gatemetrics_fixtures import LINUX_ONLY, compiled
 
 
 def emitted_keys():
     return {row['key'] for row in compiled()['emitted']['methods']}
 
 
+@LINUX_ONLY
 class ConstructorTests(unittest.TestCase):
     def test_field_initializers_are_owned_once_by_each_constructor_that_runs_them(self):
         """Job: trap: the old test_csharp_metrics.py row, a partial class's field initializers are distinct
@@ -57,6 +54,7 @@ class ConstructorTests(unittest.TestCase):
         self.assertFalse(any('get_Explicit' in key for key in structural))
 
 
+@LINUX_ONLY
 class KeyTests(unittest.TestCase):
     def test_every_declared_member_key_is_an_emitted_key(self):
         """Job: trap: the old test_csharp_metrics.py rows, nested generic metadata, dynamic parameters and

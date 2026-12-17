@@ -7,12 +7,8 @@ columns from the source text."""
 import unittest
 
 import pe_metadata
-from gatemetrics_fixtures import compiled, linux_only, run
+from gatemetrics_fixtures import LINUX_ONLY, compiled, run
 from gatemetrics_sources import SOURCES
-
-
-def setUpModule():
-    linux_only()
 
 
 def methods_by_identity():
@@ -25,6 +21,7 @@ def span(path, text, length):
     return (1, column, 1, column + length)
 
 
+@LINUX_ONLY
 class IdentityTests(unittest.TestCase):
     def test_the_module_mvid_and_every_methoddef_token_are_the_assemblys_own(self):
         """Job: contract: coverage-tools-measurement.md "The C# campaign", the identity the campaign compares
@@ -60,6 +57,7 @@ class IdentityTests(unittest.TestCase):
                                               for point in by_identity[identity]['points']])
 
 
+@LINUX_ONLY
 class InvocationTests(unittest.TestCase):
     def test_the_retired_invocations_exit_2_against_a_real_assembly(self):
         """Job: trap: the old test_csharp_metrics.py rows, the legacy `--assembly` without its project and the
