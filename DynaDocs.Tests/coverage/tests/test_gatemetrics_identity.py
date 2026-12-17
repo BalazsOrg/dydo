@@ -19,11 +19,21 @@ class ConstructorTests(unittest.TestCase):
         fragments shared by its two non-delegating constructors; the constructor that delegates with this(...)
         runs none, and every constructor's key is an emitted key"""
         behavior = compiled()['source']['behavior']
+        flag, value, delegating = ('Shared::.ctor`0(System.Boolean)', 'Shared::.ctor`0(System.Int32)',
+                                   'Shared::.ctor`0()')
         fields = [row for row in behavior['fragments'] if row['kind'] == 'initializer' and row['path'].startswith('Partial')]
+        self.assertEqual(['PartialA.cs', 'PartialB.cs'], sorted(row['path'] for row in fields))
         self.assertEqual(2, len({row['id'] for row in fields}))
-        self.assertTrue(all(len(row['owners']) == 2 for row in fields))
+        for row in fields:
+            with self.subTest(row['path']):
+                self.assertEqual([flag, value], sorted(row['owners']))
         constructors = {row['key']: row for row in behavior['constructors'] if row['key'].startswith('Shared::')}
-        self.assertEqual([0, 2, 3], sorted(row['cognitive'] for row in constructors.values()))
+        # Each scores its own body plus the two initializers it runs; the delegating one runs neither.
+        self.assertEqual({flag: 3, value: 2, delegating: 0},
+                         {key: row['cognitive'] for key, row in constructors.items()})
+        initializers = {row['id'] for row in fields}
+        self.assertEqual({flag: initializers, value: initializers, delegating: set()},
+                         {key: initializers & set(row['fragments']) for key, row in constructors.items()})
         self.assertTrue(set(constructors) <= emitted_keys())
 
     def test_a_records_base_arguments_are_a_constructor_clause(self):

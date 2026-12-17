@@ -4,10 +4,13 @@
 One compiled fixture project holds maintained sources, a compiled file under an `obj` segment, a maintained
 file whose folder and name only look generated, and Microsoft.NET.Test.Sdk's package source."""
 import hashlib
+import json
 import shutil
 import unittest
+from xml.sax.saxutils import escape, quoteattr
 
-from gatemetrics_fixtures import PACKAGES, TEST_SDK, build, compiled, producer, project_root, run, write_project
+from gatemetrics_fixtures import (PACKAGES, TEST_SDK, build, built, compiled, producer, project_root, run,
+                                  write_project)
 
 PACKAGE_FILE = f'{TEST_SDK}/build/net8.0/Microsoft.NET.Test.Sdk.Program.cs'
 PACKAGE_IDENTITY = f'nuget:{PACKAGE_FILE}'
@@ -58,7 +61,7 @@ class OriginTests(unittest.TestCase):
         external = outside_root.parent / 'external' / 'External.cs'
         external.parent.mkdir()
         external.write_text('public class External { }', encoding='utf-8')
-        outside = write_project(outside_root, items=f'<Compile Include="{external}" />',
+        outside = write_project(outside_root, items=f'<Compile Include={quoteattr(str(external))} />',
                                 properties='<EnableDefaultCompileItems>false</EnableDefaultCompileItems>')
         build(outside, restore_only=True)
         cases = {'assets of another project': (('--assembly', facts['assembly'], '--root', facts['root'], '--project', restored), url),
@@ -69,6 +72,58 @@ class OriginTests(unittest.TestCase):
                 result = run(*args)
                 self.assertEqual((2, ''), (result.returncode, result.stdout.strip()))
                 self.assertTrue(result.stderr.strip().endswith(f'outside inventory root: {named}'), result.stderr)
+
+
+    def test_origin_ignores_disk_existence_and_finds_an_obj_segment_anywhere(self):
+        """Job: contract: coverage-tools-measurement.md, origin is never on-disk existence: a maintained source
+        deleted after compilation keeps its origin; and any obj path segment, not only the first, is generated"""
+        def remove_source(root):
+            (root / 'Gone.cs').unlink()
+
+        sources = {'Gone.cs': 'public sealed class Gone { public int Value() => 1; }',
+                   'deep/obj/Nested.cs': 'public sealed class Nested { public int Value() => 2; }'}
+        items = ''.join(f'<Compile Include="{path}" />' for path in sources)
+        facts = built('shifted', sources, items, remove_source)
+        result = facts['run']
+        self.assertEqual(0, result.returncode, result.stderr)
+        emitted = json.loads(result.stdout)
+        for part, origin, path in (('Gone::', 'maintained', 'Gone.cs'), ('Nested::', 'generated', 'deep/obj/Nested.cs')):
+            with self.subTest(part):
+                points = points_of(emitted, part)
+                self.assertTrue(points)
+                self.assertEqual({(origin, path)}, {(point['origin'], point['path']) for point in points})
+
+    def test_a_package_layout_outside_the_locked_package_folders_is_no_package(self):
+        """Job: contract: coverage-tools-measurement.md, package origin needs a document under a packageFolders
+        entry of the owning project's locked assets: a file laid out as a locked library's, but elsewhere, exits 2
+        naming its URL"""
+        lookalike = project_root('lookalike-feed') / TEST_SDK / 'build/net8.0/Lookalike.cs'
+        lookalike.parent.mkdir(parents=True)
+        lookalike.write_text('public sealed class Lookalike { public int Value() => 3; }', encoding='utf-8')
+        items = (f'<Compile Include={quoteattr(str(lookalike))} />'
+                 f'<PackageReference Include="Microsoft.NET.Test.Sdk" Version="{TEST_SDK.split("/")[1]}" />')
+        result = built('lookalike', {'Own.cs': 'public sealed class Own { }'}, items)['run']
+        self.assertEqual((2, ''), (result.returncode, result.stdout.strip()))
+        self.assertTrue(result.stderr.strip().endswith(f'outside inventory root: {lookalike}'), result.stderr)
+
+
+class ContainmentTests(unittest.TestCase):
+    def test_an_ancestors_central_package_file_cannot_move_a_fixtures_output(self):
+        """Job: contract: DYD-1781's write boundary, a Directory.Packages.props above a fixture, which MSBuild's
+        NuGet import would find by walking up, cannot redirect its build or workspace evaluation outside it"""
+        ancestor = project_root('ancestor')
+        sentinel = ancestor.parent / 'sentinel'
+        (ancestor / 'Directory.Packages.props').write_text(
+            f'<Project><PropertyGroup><OutputPath>{escape(str(sentinel))}/</OutputPath></PropertyGroup></Project>',
+            encoding='utf-8')
+        root = project_root('contained', parent=ancestor)
+        project = write_project(root, sources={'Only.cs': 'public sealed class Only { }'})
+        build(project)
+        facts = run('--project', project, '--root', root)
+        self.assertEqual(0, facts.returncode, facts.stderr)
+        self.assertFalse(sentinel.exists(), 'the build wrote outside its fixture')
+        self.assertTrue((root / 'bin/Debug/net10.0/Subject.dll').is_file())
+        self.assertTrue(json.loads(facts.stdout)['assembly'].startswith(str(root) + '/'))
 
 
 class IdentityFactTests(unittest.TestCase):

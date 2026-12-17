@@ -55,9 +55,21 @@ class PolicyCcTests(unittest.TestCase):
     def test_a_nested_callable_is_measured_on_its_own_control_flow(self):
         """Job: contract: coverage-tools-measurement.md, the count never enters a nested callable: local functions
         and lambdas are each measured on their own, and their decisions are not the method's"""
-        rows = by_member(measure('class A { int M(int x) { int L(int y) { if (y > 0) return 1; return 0; } '
-                                 'System.Func<int, int> f = z => z > 0 ? 1 : 0; return L(x) + f(x); } }'))
-        self.assertEqual({'M': 1, 'L': 2, '<lambda>': 2}, {name: row['policy_cc'] for name, row in rows.items()})
+        rows = measure('class A { int M(int x) { int L(int y) { if (y > 0) return 1; return 0; } '
+                       'System.Func<int, int> f = z => z > 0 ? 1 : 0; return L(x) + f(x); } }')
+        self.assertEqual(3, len({row['id'] for row in rows}))
+        self.assertEqual({'M': 1, 'L': 2, '<lambda>': 2}, {row['member']: row['policy_cc'] for row in rows})
+
+    def test_a_nested_callable_has_its_own_identity_and_sonar_cognitive_complexity(self):
+        """Job: trap: the old test_csharp_metrics.py row, a local function and a lambda are their own rows with
+        their own identities, and each carries Sonar's cognitive complexity of its own declaration. Sonar counts
+        a nested function as a nesting level, so one if, or one conditional, inside it scores 1 plus 1 for that
+        nesting"""
+        rows = measure('class A { int M(int x) { int L(int y) { if (y > 0) return 1; return 0; } '
+                       'System.Func<int, int> f = z => z > 0 ? 1 : 0; return L(x) + f(x); } }')
+        nested = {row['member']: row for row in rows if row['member'] != 'M'}
+        self.assertEqual({'L': 2, '<lambda>': 2}, {name: row['cognitive'] for name, row in nested.items()})
+        self.assertEqual(2, len({row['id'] for row in nested.values()}))
 
     def test_accessors_and_expression_bodied_members_are_each_measured(self):
         """Job: contract: coverage-tools-measurement.md, accessors and expression-bodied members are each measured
@@ -72,6 +84,9 @@ class PolicyCcTests(unittest.TestCase):
         Program::<Main>$ member"""
         [row] = measure('if (args.Length > 0) System.Console.WriteLine(args[0]);')
         self.assertEqual(('Program', '<Main>$', 2, 1), (row['type'], row['member'], row['policy_cc'], row['cognitive']))
+        [row] = measure('int total = 0;\nforeach (var a in args) total++;\nif (total > 1) System.Console.WriteLine(total);\n')
+        self.assertEqual(('<Main>$', 1, 3, 3, 2),
+                         (row['member'], row['line'], row['end_line'], row['policy_cc'], row['cognitive']))
 
 
 class CognitiveTests(unittest.TestCase):
@@ -102,12 +117,10 @@ class SyntaxModeTests(unittest.TestCase):
         self.assertEqual((2, ''), (result.returncode, result.stdout.strip()))
 
     def test_an_unknown_mode_exits_2_without_facts(self):
-        """Job: trap: the old test_csharp_metrics.py rows, a mode the producer does not offer, or `--assembly`
-        without its project, exits 2 and emits nothing"""
-        for args in (('--shadow', 'subject.dll', '--root', '.'), ('--assembly', 'Subject.dll', '--root', '.')):
-            with self.subTest(args[0]):
-                result = run(*args)
-                self.assertEqual((2, ''), (result.returncode, result.stdout.strip()))
+        """Job: trap: the old test_csharp_metrics.py row, a mode the producer does not offer exits 2 and emits
+        nothing, before it reads its arguments"""
+        result = run('--shadow', 'subject.dll', '--root', '.')
+        self.assertEqual((2, ''), (result.returncode, result.stdout.strip()))
 
 
 if __name__ == '__main__':

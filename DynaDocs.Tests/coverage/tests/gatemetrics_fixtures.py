@@ -89,11 +89,12 @@ def measure(source):
     return json.loads(result.stdout)['methods']
 
 
-def project_root(name):
-    """A fresh fixture root that no build file or NuGet config above it can reach."""
-    root = _scratch() / name
+def project_root(name, parent=None):
+    """A fresh fixture root that no build file or NuGet config above it can reach: MSBuild's walk-up imports
+    (Directory.Build.props and .targets, and NuGet's Directory.Packages.props) each stop at an empty file here."""
+    root = (parent or _scratch()) / name
     root.mkdir()
-    for build_file in ('Directory.Build.props', 'Directory.Build.targets'):
+    for build_file in ('Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props'):
         (root / build_file).write_text('<Project />', encoding='utf-8')
     (root / 'NuGet.Config').write_text('<configuration><packageSources><clear /></packageSources></configuration>',
                                        encoding='utf-8')
@@ -113,6 +114,23 @@ def build(project, restore_only=False):
     result = dotnet('restore' if restore_only else 'build', project, *_offline(), '--verbosity', 'quiet')
     if result.returncode:
         raise RuntimeError(f'fixture {"restore" if restore_only else "build"} failed:\n' + result.stdout + result.stderr)
+
+
+def built(name, sources, items='', after_build=None):
+    """A fixture project of explicit compile items, built once per process, and its `--assembly` run.
+    `after_build(root)` runs between the build and the measurement."""
+    key = 'built:' + name
+    if key not in _STATE:
+        root = project_root(name)
+        project = write_project(root, items=items, sources=sources,
+                                properties='<EnableDefaultCompileItems>false</EnableDefaultCompileItems>')
+        build(project)
+        if after_build:
+            after_build(root)
+        assembly = root / 'bin/Debug/net10.0/Subject.dll'
+        _STATE[key] = {'root': root, 'project': project, 'assembly': assembly,
+                       'run': run('--assembly', assembly, '--root', root, '--project', project)}
+    return _STATE[key]
 
 
 def compiled():
