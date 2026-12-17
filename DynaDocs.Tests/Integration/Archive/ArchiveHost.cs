@@ -75,7 +75,7 @@ internal sealed class ArchiveHost : IDisposable
     /// <summary>The one PATH folder: the fake gh, the fake ssh and a link to git.</summary>
     public string Bin => Path.Combine(Scratch, "bin");
 
-    /// <summary>The bare repositories the fake ssh serves, at <c>&lt;owner&gt;/&lt;repo&gt;.git</c>.</summary>
+    /// <summary>The bare repositories the fake ssh serves, at <c>&lt;host&gt;/&lt;owner&gt;/&lt;repo&gt;.git</c>.</summary>
     public string Remotes => Path.Combine(Scratch, "remotes");
 
     public string FakeSsh => Path.Combine(Bin, "fake-ssh");
@@ -127,11 +127,14 @@ internal sealed class ArchiveHost : IDisposable
     }
 
     // git runs: <ssh> git@github.com "git-upload-pack 'owner/repo.git'". The fake serves that path from
-    // Remotes, logs the request, and refuses any other service; nothing leaves the machine.
+    // the host's own folder under Remotes, as a real host serves only its own repositories; it logs
+    // the request, and refuses any other service or form; nothing leaves the machine.
     private const string SshScript = """
         #!/bin/sh
         bin=${0%/*}
-        for last in "$@"; do :; done
+        if [ "$#" -ne 2 ]; then echo "fake ssh: expected <host> <command>" >&2; exit 97; fi
+        host=${1#*@}
+        last=$2
         printf '%s\n' "$last" >> "$bin/ssh.log"
         service=${last%% *}
         repo=${last#* }
@@ -142,9 +145,9 @@ internal sealed class ArchiveHost : IDisposable
           git-upload-pack|git-receive-pack) ;;
           *) echo "fake ssh: refused $last" >&2; exit 97 ;;
         esac
-        case "$repo" in
-          *..*) echo "fake ssh: refused $repo" >&2; exit 97 ;;
+        case "$host/$repo" in
+          *..*|/*|*/|.*) echo "fake ssh: refused $host/$repo" >&2; exit 97 ;;
         esac
-        exec git "${service#git-}" "$bin/../remotes/$repo"
+        exec git "${service#git-}" "$bin/../remotes/$host/$repo"
         """;
 }

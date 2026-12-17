@@ -35,8 +35,8 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         GitHub.Answer("heads", "c2", FakeGitHub.Page([], 3, "c3", hasNext: true));
 
         var metadata = Gh("api", "--hostname", "github.com", "repos/owner/repo");
-        var page = Gh("api", "graphql", "-f", "query=query { repository { ref { associatedPullRequests { totalCount } } } }", "-f", "endCursor=c2");
-        var unscripted = Gh("api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-F", "endCursor=null");
+        var page = Gh("api", "graphql", "-f", "query=query { repository { ref { associatedPullRequests { totalCount } } } }", "-f", "owner=owner", "-f", "name=repo", "-f", "endCursor=c2");
+        var unscripted = Gh("api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-F", "endCursor=null");
 
         Assert.Equal(0, metadata.Exit);
         Assert.Equal("owner/repo", (string?)JsonNode.Parse(metadata.Out)!["full_name"]);
@@ -45,6 +45,20 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Equal(98, unscripted.Exit);
         Assert.Equal(3, GitHub.Calls().Count);
         Assert.Equal("repos/owner/repo", GitHub.Calls()[0][^1]);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-3322 hermetic (the fake gh, like GitHub, answers only for the repository and ref it was asked about)")]
+    [InlineData("the scripted repository and ref", 0, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-f", "qualifiedName=refs/heads/topic", "-F", "endCursor=null" })]
+    [InlineData("another repository's metadata", 98, new[] { "api", "--hostname", "github.com", "repos/owner/other" })]
+    [InlineData("another owner", 98, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=someone", "-f", "name=repo", "-f", "qualifiedName=refs/heads/topic", "-F", "endCursor=null" })]
+    [InlineData("another ref", 98, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-f", "qualifiedName=refs/heads/main", "-F", "endCursor=null" })]
+    [InlineData("no ref named", 98, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-F", "endCursor=null" })]
+    public void FakeGh_AnswersOnlyForTheScriptedRepositoryAndRef(string why, int exit, string[] args)
+    {
+        GitHub.NoOpenPullRequests("owner/repo", "topic", null);
+
+        Assert.True(Gh(args).Exit == exit, why);
     }
 
     [Fact]

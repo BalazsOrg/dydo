@@ -166,15 +166,16 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
         [.. Directory.EnumerateDirectories(ArchiveRoot).Select(Path.GetFileName).Where(id => !id!.StartsWith('.')).Cast<string>()];
 
     /// <summary>
-    /// A remote named <paramref name="name"/> at <c>git@github.com:&lt;slug&gt;.git</c>, which the
-    /// fake ssh serves from a fresh bare repository; main is pushed to it. Returns the bare folder.
+    /// A remote named <paramref name="name"/> at <c>git@&lt;host&gt;:&lt;slug&gt;.git</c>, GitHub
+    /// unless another host is named, which the fake ssh serves from a fresh bare repository; main is
+    /// pushed to it. Returns the bare folder.
     /// </summary>
-    protected string GitHubRemote(string name, string slug)
+    protected string GitHubRemote(string name, string slug, string host = "github.com")
     {
-        var bare = Path.Combine(Host.Remotes, slug + ".git");
+        var bare = Path.Combine(Host.Remotes, host, slug + ".git");
         Directory.CreateDirectory(Path.GetDirectoryName(bare)!);
         GitIn(Host.Scratch, "init", "-q", "--bare", "-b", "main", bare);
-        Git("remote", "add", name, $"git@github.com:{slug}.git");
+        Git("remote", "add", name, $"git@{host}:{slug}.git");
         // Set here, in the checkout's own config, which outranks every user and system file.
         Git("config", "core.sshCommand", ShellQuoted(Host.FakeSsh));
         Git("config", "ssh.variant", "simple");
