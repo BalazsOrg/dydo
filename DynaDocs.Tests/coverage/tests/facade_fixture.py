@@ -175,11 +175,16 @@ class FacadeRepository:
                                    stderr=subprocess.PIPE, text=True, encoding="utf-8")
         if not wait:
             return process
-        stdout, stderr = process.communicate(timeout=timeout)
-        return Outcome(process.returncode, stdout, stderr, self)
+        return self.finish(process, timeout)
 
     def finish(self, process, timeout=120):
-        stdout, stderr = process.communicate(timeout=timeout)
+        """The outcome; a facade still running at the timeout is killed, so no case leaks it."""
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise
         return Outcome(process.returncode, stdout, stderr, self)
 
     def await_file(self, path, seconds=30):

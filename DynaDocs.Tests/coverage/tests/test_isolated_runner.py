@@ -207,6 +207,24 @@ class IsolatedRunnerTests(unittest.TestCase):
         self.assertEqual({"MSBUILDDISABLENODEREUSE": "1", "DOTNET_CLI_USE_MSBUILD_SERVER": "0", "UseSharedCompilation": "false"},
                          {key: seen["env"][key] for key in ("MSBUILDDISABLENODEREUSE", "DOTNET_CLI_USE_MSBUILD_SERVER", "UseSharedCompilation")})
 
+    def test_a_campaign_that_leaves_no_report_does_not_say_its_tests_failed(self):
+        """Job: trap: DYD-2499, a C# campaign that ends without a report exits 2 and says so, never that its tests failed"""
+        for name in ("held_directory.py", "windows_job.py"):
+            shutil.copy2(COVERAGE / name, self.repo / "DynaDocs.Tests/coverage" / name)
+        (self.repo / "DynaDocs.Tests/coverage/csharp_coverage.py").write_text(
+            "import sys\n\ndef snapshot_artifacts(worktree, artifacts):\n    return []\n\n"
+            "if __name__ == '__main__':\n    sys.exit(2)\n")
+        git(self.repo, "add", ".", environment=self.env)
+        git(self.repo, "commit", "--quiet", "-m", "campaign stand-in", environment=self.env)
+        output = self.fixture.scratch / "assurance"
+
+        result, _ = self.run_tests("--assurance-output", str(output))
+
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertNotRegex(result.stdout + result.stderr, r"(?i)tests? failed")
+        self.assertTrue((output / "identities.json").is_file())
+        self.assertEqual([], self.snapshots())
+
     def test_a_direct_run_takes_the_facades_cap_and_refuses_a_raised_one(self):
         """Job: contract: coverage-tools-running.md Memory cap, run_tests.py applies the facade's cap when run directly; a raised DYDO_MEMORY_MAX exits 2 before the suite runs"""
         refused, refused_seen = self.run_tests(DYDO_MEMORY_MAX="16G")
