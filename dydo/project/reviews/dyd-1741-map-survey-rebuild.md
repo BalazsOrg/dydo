@@ -160,4 +160,5 @@ Same runner, `run_tests.py -- --filter <area>`, this host, 2026-12-17.
 
 About 100 s of round 1's time is one row, `ALinearThatNeverAnswers_Exits2_NamingIt`, which waits out
 dydo's own 100-second client timeout; no input reaches that branch sooner. The full suite on
-`419bdb38e`: 4774 passed, 39 skipped, 0 failed, 4 m 52 s, exit 0.
+`419bdb38e`: 4774 passed, 39 skipped, 0 failed, 4 m 52 s, exit 0. On `ab4947ccb`, after merging
+`107394ce`, whose setup rebuild changed the suite: 4747 passed, 39 skipped, 0 failed, 6 m 18 s, exit 0.
