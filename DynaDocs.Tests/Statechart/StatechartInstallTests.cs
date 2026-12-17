@@ -81,9 +81,10 @@ public sealed class StatechartInstallTests : IDisposable
         {
             "a path that climbs out" => Archive(("node/x", "/"), ("../../../../../../outside/escape", "escaped")),
             "an absolute path" => Archive(("node/x", "/"), (outside + "/escape", "escaped")),
-            "a link that leaves the archive" => Archive(("node/x", "/"), ("node/out", "@../../../../../outside")),
+            // Each link row holds a decoy named like the outside target, so only the escape itself can refuse it.
+            "a link that leaves the archive" => Archive(("node/x", "/"), ("outside", "decoy"), ("node/out", "@../../../../../outside")),
             // trap: the filesystem follows a link before it applies "..", so a lexically contained target can leave.
-            _ => Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"),
+            _ => Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"), ("outside", "decoy"),
                 ("a/b/l", "@../../d"), ("escape", "@a/b/l/../../outside")),
         };
         var managed = Managed(new StatechartDownload("node", _sandbox.Server.Serve(Served, bytes), Sha256(bytes), 1024 * 1024));

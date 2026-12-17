@@ -132,6 +132,22 @@ Filled by the trap passes of parts 2 and 3.
 
 | Trap | Old test | Ported as | Or dropped because |
 |---|---|---|---|
+| A framework-dependent dydo's continuation must start its own dotnet host and assembly | `StatechartPublicFlowTests.AFrameworkDependentLaunchContinuesThroughTheSameHostAndAssembly` | `MissingPrerequisites_*`, the continuation assert (P40) | |
+| A JetBrains runtime in the caller's folder was taken for Java outside Windows | `StatechartPublicFlowTests.AnIdeJavaIsNeverLookedForOutsideWindows` | `AJetBrainsRuntimeInTheCallersFolder_*` (P39) | |
+| A link through another link leaves the root although its lexical target stays inside | `StatechartArchiveTests.ComposedLinksThatLeaveTheRootRejectBeforeAnyLinkExists` | `ALockedArchiveThatWouldWriteOutside_*`, the composed-link row (P37) | |
+| Archive entry and expanded-byte bounds | `StatechartArchiveTests.ExpandedBytesAndEntryCountAreStreamedBounds` | | no real bug carried; a row through the install needs a 20,001-entry or 1 GiB archive, and every archive is pinned by its lock's hash first |
+| Duplicate and case-colliding entries | `StatechartArchiveTests.DuplicateCaseCollisionAndFileAncestorReject` | | no real bug carried; a lock-pinned archive cannot change between releases |
+| Mac JRE layout and hard links | `StatechartArchiveTests.GzipTarRetainsMacJreLayoutAndMaterializesOnlyContainedHardlinkContent` | | macOS is not a supported platform (B01); hard links go with B11's ready install in part 3 |
+| A waiting re-stamp finds the holder's re-stamp | `StatechartManagedTests.ARestampThatWaitedOnTheLock_FindsTheHoldersRestamp_AndDoesNothing` | | moved to part 3 with B18 |
+| A managed runtime that lost its execute bit is not ready | `StatechartManagedTests.AManagedRuntimeThatCannotExecute_IsNotReady_AndIsLeftInPlace` | | moved to part 3 with B11: it needs a store whose receipts match a lock |
+| Crash-left stages and receipt temp files are swept | `StatechartManagedTests.CrashLeftStagesAndReceiptTempFiles_*` | | moved to part 3 with B11: a sweep shows only in an install that reaches placement |
+
+Every other old row in `StatechartPublicFlowTests`, `StatechartPrerequisitesTests`,
+`StatechartDownloadsTests`, `StatechartArchiveTests`, `StatechartLockTests` and
+`StatechartManagedTests` stays deleted: a part 2 boundary row covers its behaviour, or it tested an
+internal seam (the lock primitive's own bound, version parsing, archive staging) that no user meets
+apart from the rows above. Publication rows (`OnlyACompleteVerdict*`, `AnIncompleteStage*`,
+`PublicationReplaces*`) are part 3's B07.
 
 ## Counts and times
 
@@ -141,6 +157,7 @@ Same runner, `gap_check.py test --stack dotnet -- --filter FullyQualifiedName~Dy
 |---|---|---|---|
 | Old area | about 225 rows in 16 classes | | |
 | Part 1 | 10 methods, 14 rows (10 command rows, 4 fixture rows), 0 skipped | 2 s | |
+| Part 2 | 29 methods, 42 rows (part 1's 14 plus 28: plan 11, resume 9, install 8), 0 skipped | 10 s | |
 
 Part 1's green run: `run-1797491081369-2a30ab57`, 14 passed, exit 0, on `d79cb3790` plus part 1's
 uncommitted files. Old-area times and wall times come with part 3's full run.
@@ -179,6 +196,9 @@ says. Every red below is a test failure, not a compile error.
 F2 leaves the doctor rows green: doctor makes no request, so only the fixture row guards the
 proxy. P12 shows the proxy fence end to end while it is in place.
 
+Part 2's 29 plants (P14-P41, F5) are in [its own red-check record](./dyd-1741-statechart-plants-part2.md).
+
 ## Related
 
 - [The guard-hook rebuild](./dyd-1734-guard-hook-rebuild.md)
+- [Part 2's red-check record](./dyd-1741-statechart-plants-part2.md)
