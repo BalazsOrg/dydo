@@ -47,7 +47,18 @@ files: `dydo guard --host claude --post-write` on `Write|Edit|MultiEdit` on Clau
 `dydo guard --post-write` on `apply_patch|Edit|Write` on Codex. `--post-write` chooses the lane
 before the payload is read, so no payload, however malformed or deeply nested, can lead it into a
 refusal. A PostToolUse payload sent without the flag also takes this lane when it parses. That
-lane carries one nudge, the skill-comment nudge (DYD-1885, widened from credits to every comment by
+lane carries two nudges.
+
+The token nudge (DYD-342, [DR 069](../project/decisions/069-file-token-limit.md)) looks at each
+written file's size. When it is past the token limit (`tokenLimit` in `dydo.json`, 5,000 tokens,
+bytes ÷ 4), it asks the agent whether the file is still one thing and where its seams are, rather
+than demanding a split. A marker in `dydo/_system/.local/`, keyed by the path, keeps the size at the
+last nudge across sessions. The nudge fires again only once the file has grown 1,000 tokens past it
+(`GuardCommand.TokenRenudgeGrowth`), so a file hovering at the limit is not nudged on every edit.
+Agent scratch (`dydo/agents/`, `artifacts/`), git-ignored files and entries of the limit's ignore
+file get no nudge. The changed-file gate in `dydo pr-ready` enforces the same limit.
+
+The other is the skill-comment nudge (DYD-1885, widened from credits to every comment by
 DYD-1909). For each file the call wrote, it follows
 every link on the path, so a write through `.claude/skills/<name>` counts where it landed. It reads
 the file from disk if the file lies under `skills/` in the project of the nearest `dydo.json`. It

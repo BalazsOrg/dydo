@@ -25,11 +25,11 @@ public static partial class PrReadyCommand
         };
 
         var command = new Command("pr-ready",
-            "Check a PR can be opened: clean tree, HEAD equal to its upstream, and with --body a ticket key and PASS review");
+            "Check a PR can be opened: clean tree, HEAD equal to its upstream, changed files within the token limit, and with --body a ticket key and PASS review");
         command.Arguments.Add(pathArgument);
         var baseOption = new Option<string?>("--base")
         {
-            Description = "Merge target for explained-code warnings (default: local origin/HEAD; nothing is fetched)"
+            Description = "Merge target for explained-code warnings and the token-limit gate (default: local origin/HEAD; nothing is fetched)"
         };
         command.Options.Add(bodyOption);
         command.Options.Add(baseOption);
@@ -45,11 +45,16 @@ public static partial class PrReadyCommand
         if (bodyFile != null)
             problems = [.. problems, .. BodyFileProblems(bodyFile)];
 
-        // The explained-code scan reads dydo.json; one it cannot parse makes the tree not ready.
+        // The explained-code scan and the token-limit gate read dydo.json; one they cannot parse makes
+        // the tree not ready.
         try
         {
             foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
                 Console.Error.WriteLine($"warning: {warning}");
+            var (overLimit, gateWarnings) = TokenLimitGate.Check(directory, baseRef);
+            foreach (var warning in gateWarnings)
+                Console.Error.WriteLine($"warning: {warning}");
+            problems = [.. problems, .. overLimit];
         }
         catch (InvalidDataException ex)
         {

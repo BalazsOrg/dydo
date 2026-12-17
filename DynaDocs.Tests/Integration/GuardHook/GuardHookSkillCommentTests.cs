@@ -107,7 +107,9 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
 
         var result = await AfterWriteAsync(PostWrite("Write", path));
 
-        Assert.Null(Context(result));
+        // The file over 8 MiB is past the token limit too, so only its token nudge may speak (DYD-342).
+        var context = Context(result);
+        Assert.True(context == null || !context.Contains("skill file", StringComparison.Ordinal), context);
     }
 
     [Fact]

@@ -20,8 +20,19 @@ dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR 
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
-whose explanatory doc was not updated. It defaults to local `origin/HEAD`; nothing is
-fetched. Warnings name the doc and paths and do not affect readiness.
+whose explanatory doc was not updated, and for the token-limit gate. It defaults to local
+`origin/HEAD`; nothing is fetched. Explains warnings name the doc and paths and do not affect readiness.
+
+The token-limit gate ([DR 069](../project/decisions/069-file-token-limit.md)) checks every file the
+branch adds or changes against the merge base with that target, committed, uncommitted or
+untracked, tests included. A file over the limit (5,000 tokens by default, counted as bytes ÷ 4)
+is a problem; an unchanged file is not checked. The ignore file (`token-limit.ignore` at the
+project root by default) skips a file nobody writes by hand. Each entry is an exact path from the
+project root, or a generated-directory glob ending in `/**`, under its own `#` reason line; a blank
+line ends a reason. An entry without a reason, of another shape, or matching no file is a problem
+too. Both numbers are [configuration](./configuration.md#fields). With no `--base` and no
+`origin/HEAD`, the gate has no target and says nothing; an explicit `--base` it cannot resolve
+prints a warning.
 
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
