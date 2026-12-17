@@ -165,9 +165,11 @@ class OwnershipTests(unittest.TestCase):
                 join.source['behavior'] = behavior(declared_methods=declared)
                 with self.assertRaises(ValueError):
                     join.run()
+        # The second candidate is a constructor, which needs no emitted body of its own, so only the
+        # ambiguity can stop the join.
         join = Join(Project(self))
-        join.source['files'][0]['methods'].append(authored('A.N2', 4, 4, 16))
-        with self.assertRaises(ValueError):
+        join.source['files'][0]['methods'].append(authored('A.N2', 4, 4, 16, constructor=True))
+        with self.subTest('two equal candidate owners'), self.assertRaises(ValueError):
             join.run()
 
 

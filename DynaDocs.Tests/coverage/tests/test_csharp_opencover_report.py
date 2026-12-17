@@ -76,10 +76,13 @@ class RejectedReportTests(unittest.TestCase):
         assembly's PDB document table"""
         project = Project(self)
         url = project.urls['src/A.cs']
+        files = [('1', url), ('2', project.urls['obj/G.cs']), ('3', project.urls['nuget:p/1.0/build/P.cs'])]
+        # Each extra row is one no point refers to, so only the file rule can refuse it.
         self.assert_rejected({
-            'a duplicate uid': (project, report(project, files=[('1', url), ('1', project.urls['obj/G.cs'])]), ALIASES),
-            'no fullPath': (project, report(project, files=[('1', None)]), ALIASES),
-            'outside the PDB documents': (project, report(project, files=[('1', url.replace('A.cs', 'B.cs'))]), ALIASES)})
+            'a duplicate uid': (project, report(project, files=[*files, ('1', url)]), ALIASES),
+            'no fullPath': (project, report(project, files=[*files, ('9', None)]), ALIASES),
+            'outside the PDB documents': (project, report(project, files=[*files, ('9', url.replace('A.cs', 'B.cs'))]),
+                                          ALIASES)})
 
     def test_each_method_must_carry_a_known_unique_token_and_its_signature(self):
         """Job: contract: coverage-tools-measurement.md, a decimal MetadataToken and the original emitted
@@ -87,10 +90,10 @@ class RejectedReportTests(unittest.TestCase):
         project = Project(self)
         renamed, hexadecimal, twice = standard_methods(), standard_methods(), standard_methods()
         renamed[M] = method_xml(M, [sequence(1, 3)], name='System.Int32 A::Other(System.Boolean)')
-        hexadecimal[M] = hexadecimal[M].replace(f'<MetadataToken>{M}<', '<MetadataToken>0x6000001<')
+        hexadecimal[M] = hexadecimal[M].replace(f'<MetadataToken>{M}<', f'<MetadataToken>+{M}<')
         twice = [*twice.values(), method_xml(M, [sequence(1, 3, uspid=40)])]
         self.assert_rejected({'a signature mismatch': (project, report(project, renamed), ALIASES),
-                              'a token that is not decimal': (project, report(project, hexadecimal), ALIASES),
+                              'a signed token': (project, report(project, hexadecimal), ALIASES),
                               'a duplicate token': (project, report(project, twice), ALIASES)})
 
     def test_each_sequence_point_must_be_complete_nonnegative_owned_and_unique(self):
