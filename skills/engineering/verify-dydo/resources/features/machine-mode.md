@@ -25,7 +25,9 @@ For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `Guar
 the existing .NET test harness. `ModeTests` runs `dydo mode` and `dydo guard` through the registered
 command line on a scratch `HOME`: it checks that the warning and the retry leave the store's bytes
 unchanged, then runs the setter and reads back both on and off. `GuardModeSetTests` proves
-warning/retry on every lane and host. This is in-process evidence, separate from real CLI and
+warning/retry for Bash, PowerShell and Codex shell calls, a payload without a permission mode,
+another hook event and the CLI's `--command`. It sends no `agent_id`: the sub-agent lane belongs to
+the guard-routes rebuild (DYD-3320). This is in-process evidence, separate from real CLI and
 synthetic hook-protocol evidence.
 
 The officer's instruction-following is a separate observation. At an authorized muster or
