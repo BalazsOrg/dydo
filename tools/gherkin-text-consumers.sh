@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# The changed-file Gherkin text-read report (DYD-1613). It lists where the repository demonstrably
-# reads a Gherkin .feature file as text. It never decides execution: no inventory of execution
+# The changed-file Gherkin text-read report (DYD-1613). A heuristic, not a verifier: it lists lines
+# that look like a read of a Gherkin .feature file as text, as `possible text read (heuristic, not
+# verified)`. Line matching cannot parse code, so it has false positives (a call in a trailing
+# comment or a string) and misses (built paths, multi-line calls; an absolute path is also resolved
+# against the consumer's directory, DYD-3305). It never decides execution: no inventory of execution
 # routes is complete (a runner may be started from CI, by convention, or by another tool), so every
 # feature ends `execution unknown`. Informational. Run from the repository root:
 #
@@ -10,7 +13,7 @@
 # uncommitted or untracked), and every .feature file named on a line of a changed non-feature file,
 # so a change to the consumer alone brings its unchanged feature in.
 #
-# A line is a read of feature F only when it is no comment (//, /*, *, # leader) and a read call
+# A line is listed as a possible read of feature F only when it is no comment (//, /*, *, # leader) and a read call
 # (read...(, Read...(, open() takes as its whole first argument one string literal that resolves to
 # F and to no other feature, relative to the repository root or to the reading file's directory.
 # That literal must close the call, or be followed only by an encoding (read...) or a read-only
@@ -85,8 +88,6 @@ features_named() { # features_named <reading file> <literal>: sets hits to the f
   [ -z "$out" ] || mapfile -t hits <<< "$out"
 }
 
-join() { local out=$1; shift; for site in "$@"; do out+=", $site"; done; printf '%s' "$out"; }
-
 report=() scoped=0 names=()
 if [ "${#feature[@]}" -gt 0 ]; then
   printf '%s\0' "${!feature[@]}" | sort -z > "$tmp/names" || incomplete 'sorting feature paths failed'
@@ -125,13 +126,16 @@ for f in "${names[@]}"; do
   done < "$tmp/hits"
   [ -n "$in_scope" ] || continue
   scoped=$((scoped + 1))
-  entry="$f:"
-  [ "${#reads[@]}" -gt 0 ] && entry+=" read as text at $(join "${reads[@]}");"
-  [ "${#unattributed[@]}" -gt 0 ] && entry+=" unattributed at $(join "${unattributed[@]}");"
-  [ "${#reads[@]}" -gt 0 ] || [ "${#unattributed[@]}" -gt 0 ] || entry+=" no read found;"
-  report+=("$entry execution unknown")
+  report+=("$f: execution unknown")
+  for site in "${reads[@]}"; do report+=("  possible text read (heuristic, not verified): $site"); done
+  for site in "${unattributed[@]}"; do report+=("  unattributed mention: $site"); done
+  [ "${#reads[@]}" -gt 0 ] || [ "${#unattributed[@]}" -gt 0 ] || report+=('  no possible text read found')
 done
 
 echo "gherkin text reads against $base (merge base ${fork:0:8}): $scoped feature files in scope"
+echo "heuristic, not verified: line matching cannot parse code, so it has false positives (a read" \
+  "call inside a trailing comment or a string) and misses (paths built at run time, multi-line" \
+  "calls, absolute paths, which it also resolves against the consumer's directory); execution is" \
+  "always unknown"
 [ "${#report[@]}" -eq 0 ] || printf '%s\n' "${report[@]}"
 exit 0
