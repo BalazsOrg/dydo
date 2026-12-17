@@ -96,6 +96,22 @@ public sealed class CheckDocumentTests
             Assert.Contains(shown, output);
     }
 
+    [Theory]
+    [Trait("Job", "contract: writing-docs.md Links (an absolute path or a wikilink is reported as such, even when it names an existing doc)")]
+    [InlineData("[Absolute](/guides/target.md)", "absolute")]
+    [InlineData("[Absolute](/dydo/guides/target.md)", "absolute")]
+    [InlineData("[[target]]", "wikilink")]
+    public void ANonRelativeLink_IsNamedForWhatItIs(string link, string word)
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/target.md", Guide + "\n# Target\n");
+        docs.Write("guides/doc.md", Guide + Body + "\n" + link + "\n");
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains(word, output, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     [Trait("Job", "trap: a link target Path.GetFullPath rejects (a NUL, or past 32,767 characters on Windows) stopped check with a tool error instead of a broken link, and hid the other docs' findings")]
     public void UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn()

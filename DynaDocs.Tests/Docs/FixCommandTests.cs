@@ -99,12 +99,13 @@ public sealed class FixCommandTests
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-134 a dydo fix that failed, or changed nothing in it, still rewrote dydo.json and dropped members it does not model")]
+    [Trait("Job", "trap: DYD-134 a dydo fix that failed, even with a scan exclusion to restore, or one that changed nothing in it, still rewrote dydo.json and dropped members it does not model")]
     [InlineData(false)]
     [InlineData(true)]
     public void AFixThatFailsOrChangesNothing_KeepsTheConfigBytes(bool fails)
     {
-        using var docs = new DocsCase("{\"version\":1,\"structure\":{\"root\":\"dydo\"},\"scanExclude\":[\"_system/.local/\",\"agents/\"],"
+        var excludes = fails ? "\"agents/\"" : "\"_system/.local/\",\"agents/\"";
+        using var docs = new DocsCase("{\"version\":1,\"structure\":{\"root\":\"dydo\"},\"scanExclude\":[" + excludes + "],"
             + "\"models\":{\"agents\":{\"reviewer\":\"strong\"}},\"unrelated\":{\"sentinel\":[3,1,4]}}");
         if (fails)
         {

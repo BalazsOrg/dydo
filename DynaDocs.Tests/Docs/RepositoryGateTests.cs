@@ -6,6 +6,12 @@ using DynaDocs.Tests.Integration.GuardHook;
 
 public sealed class RepositoryGateTests
 {
+    private static readonly Dictionary<string, string> IsolatedGit = new()
+    {
+        ["GIT_CONFIG_GLOBAL"] = Path.Combine(FixtureRoot.Path, "dydo-no-global-gitconfig"),
+        ["GIT_CONFIG_NOSYSTEM"] = "1",
+    };
+
     [Fact]
     [Trait("Job", "contract: DR 074 and DYD-1909 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
     public void NoSkillFileCarriesAComment()
@@ -141,7 +147,7 @@ public sealed class RepositoryGateTests
 
     private static (List<string> Files, List<string> Comments) Scan(string root)
     {
-        var listed = GitRunner.Run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills");
+        var listed = GitRunner.RunIsolated(root, IsolatedGit, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills");
         Assert.True(listed.Ok, listed.Error);
         var files = listed.Entries.Distinct().Where(path => !LinkOnPath(root, path)).ToList();
         var comments = files
@@ -182,7 +188,7 @@ public sealed class RepositoryGateTests
             File.WriteAllText(full, text, encoding ?? new UTF8Encoding(false));
         }
 
-        public void Git(params string[] arguments) => Assert.True(GitRunner.Run(Root, arguments).Ok, $"git {string.Join(' ', arguments)}");
+        public void Git(params string[] arguments) => Assert.True(GitRunner.RunIsolated(Root, IsolatedGit, arguments).Ok, $"git {string.Join(' ', arguments)}");
 
         public void Dispose() => LinkSafeDelete.DeleteTree(Root);
     }

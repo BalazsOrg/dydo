@@ -16,25 +16,34 @@ internal sealed class DocsCase : IDisposable
     public const string Guide = "---\narea: guides\ntype: guide\n---\n";
 
     private readonly string _original = Environment.CurrentDirectory;
+    private readonly DocsIsolation? _isolation;
 
-    public DocsCase(string config = Config, string name = "project")
+    public DocsCase(string config = Config)
+        : this(initialised: false)
     {
-        Scratch = FixtureRoot.CreateFolder("dydo-docs-");
-        Root = Path.Combine(Scratch, name);
-        Directory.CreateDirectory(Path.Combine(Root, "dydo", "_system"));
-        File.WriteAllText(Path.Combine(Root, "dydo.json"), config);
-        Write("index.md", Hub);
-        Write("files-off-limits.md", OffLimits);
-        Environment.CurrentDirectory = Root;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(Root, "dydo", "_system"));
+            File.WriteAllText(Path.Combine(Root, "dydo.json"), config);
+            Write("index.md", Hub);
+            Write("files-off-limits.md", OffLimits);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     private DocsCase(bool initialised)
     {
         Scratch = FixtureRoot.CreateFolder("dydo-docs-");
-        Root = Directory.CreateDirectory(Path.Combine(Scratch, "project")).FullName;
-        Environment.CurrentDirectory = Root;
+        Root = Path.Combine(Scratch, "project");
         try
         {
+            _isolation = new DocsIsolation(Scratch);
+            Directory.CreateDirectory(Root);
+            Environment.CurrentDirectory = Root;
             if (initialised) Expect(0, "init", "none");
         }
         catch
@@ -45,6 +54,8 @@ internal sealed class DocsCase : IDisposable
     }
 
     public static DocsCase Initialised() => new(initialised: true);
+
+    public DocsIsolation Isolation => _isolation!;
 
     public string Scratch { get; }
 
@@ -90,44 +101,44 @@ internal sealed class DocsCase : IDisposable
             .ToDictionary(path => Path.GetRelativePath(Root, path), path => Convert.ToBase64String(File.ReadAllBytes(path))),
         StringComparer.Ordinal);
 
-    public void Publish()
+    public void Publish() => Publish(Root, Path.Combine(Scratch, "origin.git"));
+
+    public void Publish(string tree, string origin)
     {
-        var origin = Path.Combine(Scratch, "origin.git");
         var hooks = Directory.CreateDirectory(Path.Combine(Scratch, "no-hooks")).FullName;
-        Git(Scratch, "init", "-q", "--bare", "-b", "master", origin);
-        Git(Root, "init", "-q", "-b", "feature");
-        Git(Root, "config", "user.name", "Test");
-        Git(Root, "config", "user.email", "test@example.com");
-        Git(Root, "config", "commit.gpgsign", "false");
-        Git(Root, "config", "core.hooksPath", hooks);
-        File.WriteAllText(Path.Combine(Root, ".gitignore"), "dydo/_system/.local/\ndydo/agents/\n");
-        Commit("seed");
-        Git(Root, "remote", "add", "origin", origin);
-        Git(Root, "push", "-q", "-u", "origin", "feature");
+        GitIn(Scratch, "init", "-q", "--bare", "-b", "master", origin);
+        GitIn(tree, "init", "-q", "-b", "feature");
+        GitIn(tree, "config", "user.name", "Test");
+        GitIn(tree, "config", "user.email", "test@example.com");
+        GitIn(tree, "config", "commit.gpgsign", "false");
+        GitIn(tree, "config", "core.hooksPath", hooks);
+        File.AppendAllText(Path.Combine(tree, ".gitignore"), "dydo/_system/.local/\ndydo/agents/\n");
+        GitIn(tree, "add", "-A");
+        GitIn(tree, "commit", "-q", "-m", "seed");
+        GitIn(tree, "remote", "add", "origin", origin);
+        GitIn(tree, "push", "-q", "-u", "origin", "feature");
     }
 
     public void Commit(string message)
     {
-        Git(Root, "add", "-A");
-        Git(Root, "commit", "-q", "-m", message);
+        Git("add", "-A");
+        Git("commit", "-q", "-m", message);
     }
 
     public void Push(string message)
     {
         Commit(message);
-        Git(Root, "push", "-q");
+        Git("push", "-q");
     }
 
-    public static GitResult Git(string directory, params string[] args)
-    {
-        var result = GitRunner.Run(directory, args);
-        Assert.True(result.Ok, $"git {string.Join(' ', args)}: {result.Error}");
-        return result;
-    }
+    public GitResult GitIn(string directory, params string[] args) => Isolation.Run(directory, args);
+
+    public GitResult Git(params string[] args) => GitIn(Root, args);
 
     public void Dispose()
     {
         Environment.CurrentDirectory = _original;
+        _isolation?.Dispose();
         LinkSafeDelete.DeleteTree(Scratch);
     }
 }

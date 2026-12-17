@@ -41,6 +41,19 @@ public sealed class CheckCommandTests
         Assert.DoesNotContain("target.md:", output);
     }
 
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo check <path> (a link from inside the path to a doc outside it resolves against the whole tree)")]
+    public void AScopedLink_ResolvesOutsideTheScope()
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/source.md", Guide + Body + "\n[Reference](../reference/target.md#part)\n");
+        docs.Write("reference/target.md", "---\narea: reference\ntype: reference\n---\n\n# Target\n\n## Part\n");
+
+        var (_, output) = docs.Expect(0, "check", "dydo/guides");
+
+        Assert.DoesNotContain("target.md", output);
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-core.md dydo check --root (the project containing <dir> or a file in it; a --root in no dydo project is exit 2; <path> stays cwd-relative)")]
     [InlineData(1, "gone.md", "--root", "{other}")]
@@ -129,19 +142,21 @@ public sealed class CheckCommandTests
 
     [Theory]
     [Trait("Job", "contract: configuration.md scanExclude (a listed folder is not documentation; _system/.local/ and agents/ are excluded even when the config drops them)")]
-    [InlineData(DocsCase.Config, "agents/workspace/Scratch Notes.md")]
-    [InlineData(DocsCase.Config, "_system/.local/worktrees/foo/Bar.md")]
-    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["agents/"]}""", "_system/.local/worktrees/foo/Bar.md")]
-    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["_system/.local/","agents/","drafts/"]}""", "drafts/Bad Name.md")]
-    public void AnExcludedFolder_IsNotDocumentation(string config, string path)
+    [InlineData(DocsCase.Config, "agents/workspace/Scratch Notes.md", 0, null)]
+    [InlineData(DocsCase.Config, "_system/.local/worktrees/foo/Bar.md", 0, null)]
+    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["agents/"]}""", "_system/.local/worktrees/foo/Bar.md", 1, "_system/.local/")]
+    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["_system/.local/"]}""", "agents/workspace/Scratch Notes.md", 1, "agents/")]
+    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["_system/.local/","agents/","drafts/"]}""", "drafts/Bad Name.md", 0, null)]
+    public void AnExcludedFolder_IsNotDocumentation(string config, string path, int exit, string? configError)
     {
         using var docs = new DocsCase(config);
         docs.Write(path, "[Missing](./missing.md)\n");
 
-        var (_, output) = docs.Run("check");
+        var (_, output) = docs.Expect(exit, "check");
 
         Assert.DoesNotContain("missing.md", output);
         Assert.DoesNotContain(Path.GetFileName(path), output);
+        if (configError is not null) Assert.Contains(configError, output);
     }
 
     [SkippableFact]

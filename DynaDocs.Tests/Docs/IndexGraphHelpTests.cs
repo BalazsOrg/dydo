@@ -1,21 +1,23 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text.RegularExpressions;
-using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
 public sealed partial class IndexGraphHelpTests
 {
     private const string Guide = DocsCase.Guide;
 
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo index and files-off-limits.md (index overwrites dydo/index.md with a fixed navigation page, and that page passes check)")]
-    public void Index_RegeneratesTheRoot_ThatPassesCheck()
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo index and dydo index <path>, and files-off-limits.md (index overwrites dydo/index.md with a fixed navigation page, and that page passes check)")]
+    [InlineData]
+    [InlineData("dydo")]
+    [InlineData("{docs}")]
+    public void Index_RegeneratesTheRoot_ThatPassesCheck(params string[] path)
     {
         using var docs = DocsCase.Initialised();
         docs.Write("index.md", "# Old Index\n\nOld content.\n");
 
-        docs.Expect(0, "index");
+        docs.Expect(0, ["index", .. path.Select(p => p.Replace("{docs}", docs.Docs))]);
 
         Assert.DoesNotContain("Old content", docs.Read("index.md"));
         docs.Expect(0, "check");
@@ -51,7 +53,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo graph and graph stats (an unknown file, or no dydo project, is a tool error)")]
+    [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes 2 (dydo graph on an unknown file, and dydo graph stats or dydo index with no dydo project, are tool errors that write nothing)")]
     [InlineData(true, "graph", "guides/missing.md")]
     [InlineData(false, "graph", "stats")]
     [InlineData(false, "index")]
@@ -98,6 +100,24 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo graph <file> --root (the project containing <dir> or a file in it, read from outside any project)")]
+    [InlineData("{root}")]
+    [InlineData("{root}/dydo/guides")]
+    [InlineData("{root}/dydo/guides/a.md")]
+    public void Graph_WithARoot_ReadsThatProject(string root)
+    {
+        using var docs = Linked();
+        var elsewhere = Path.Combine(docs.Scratch, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        Environment.CurrentDirectory = elsewhere;
+
+        var (_, output) = docs.Expect(0, "graph", "guides/b.md", "--incoming", "--root", root.Replace("{root}", docs.Root));
+
+        Assert.Contains("guides/a.md", output);
+        Assert.Contains("guides/d.md", output);
+    }
+
+    [Theory]
     [Trait("Job", "trap: #0187 check and graph resolved the same relative link to different documents")]
     [InlineData("a/source.md", "./sibling.md", "a/sibling.md")]
     [InlineData("a/source.md", "./_index.md", "a/_index.md")]
@@ -118,13 +138,14 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo help (lists every command dydo registers)")]
-    public void Help_ListsEveryRegisteredCommand()
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo help and dydo-commands.md (help lists every command the reference documents)")]
+    public void Help_ListsEveryDocumentedCommand()
     {
-        var registered = DydoRootCommand.Create().Subcommands
-            .Select(command => command.Name)
-            .Where(name => !name.StartsWith('_'))
-            .ToList();
+        string[] documented =
+        [
+            "init", "adopt", "check", "fix", "index", "graph", "guard", "map", "survey", "mode", "archive",
+            "clean", "pr-ready", "merge", "validate", "gap-check", "statechart", "completions", "version", "help",
+        ];
 
         var (code, stdout, _) = DydoCli.Run("help");
 
@@ -132,8 +153,7 @@ public sealed partial class IndexGraphHelpTests
         var listed = stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.TrimStart().Split(' ')[0])
             .ToHashSet();
-        Assert.NotEmpty(registered);
-        Assert.All(registered, name => Assert.Contains(name, listed));
+        Assert.All(documented, name => Assert.Contains(name, listed));
     }
 
     private static DocsCase Linked()
