@@ -7,13 +7,13 @@ type: reference
 
 The plant table of [the platform tooling rebuild record](./dyd-1741-test-tooling-platforms.md), kept
 apart for size. Every row comes from one fresh run of the driver (kept out of the repository) on
-`581be7942`, the round-1 candidate. For each plant the driver:
+`0f7fa8ec6`, the round-2 fix. For each plant the driver:
 
 1. checks each edit's old text occurs exactly once;
 2. applies the edit;
 3. runs the named rows with `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p <file> -k <name>`
    under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`;
-4. keeps the raw log (`/tmp/dyd3379/results-r5/<plant>.log`);
+4. keeps the raw log (`/tmp/dyd3379/results-r6/<plant>.log`);
 5. restores the bytes and asserts their SHA-256.
 
 Before the plants run, the driver lists every test method of the seven files that no plant names; the list
@@ -32,7 +32,8 @@ A plant's prefix names what was planted:
 B07a makes two edits, the two places that check the TLC jar's pin; every other plant makes one.
 
 Round 0 ran 61 plants on `bec55a71e`; round 1 reruns all of them fresh, B07 split into B07a and B07b, and
-adds 28 for its blockers.
+adds 28 for its blockers. Round 2 reruns all 89. G02's row now holds a measurement the platform scope
+accepts, so G02 fails on the row's exit (`1 != 0`), not on module inventory drift as in round 1.
 
 Notes on first failures:
 - **Q01** fails with a `TypeError`: with every point Linux-owned the Windows portion holds no module.
@@ -125,7 +126,7 @@ Notes on first failures:
 | S13-statechart-selection-hash-constant | `statechart_platform.py` | test_the_receipt_pins_every_source_and_every_points_owner | RED FAILED (failures=1) | AssertionError: '2d711642b726b04401627ca9fbac32f5c8530fb1903 |
 | W05-run-instrumented | `statechart_windows_tests.py` | test_the_selected_run_is_an_uninstrumented_test_run | RED FAILED (failures=1) | AssertionError: Lists differ: [] != ['--experimental-test-co |
 | W06-test-switch-dropped | `statechart_platform.py` | test_the_selected_run_is_an_uninstrumented_test_run | RED FAILED (failures=1) | AssertionError: 0 != 1 |
-| G02-skipped-windows-case-passes | `gate_adapter.py` | test_a_selected_windows_case_that_skipped_fails_the_row_by_name | RED FAILED (errors=1) | ValueError: Platform selection module inventory drift |
+| G02-skipped-windows-case-passes | `gate_adapter.py` | test_a_selected_windows_case_that_skipped_fails_the_row_by_name | RED FAILED (failures=1) | AssertionError: 1 != 0 |
 | G03-pointless-module-unnoted | `gate_adapter.py` | test_a_module_with_a_callable_and_no_measured_line_is_noted_though_the_scope_drops_it | RED FAILED (failures=1) | AssertionError: Lists differ: [('s/b.ts', 'no-points')] != [ |
 | J01-owner-keys-unchecked | `windows_job.py` | test_a_request_whose_configuration_does_not_verify_is_refused_for_it | RED FAILED (failures=3) | AssertionError: 'Owner requires Windows CPython 3.14' == 'Ow |
 | J02-owner-version-type-unchecked | `windows_job.py` | test_a_request_whose_configuration_does_not_verify_is_refused_for_it | RED FAILED (failures=2) | AssertionError: 'Owner requires Windows CPython 3.14' == 'Ow |

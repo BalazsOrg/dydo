@@ -39,6 +39,17 @@ Both shoulds overlapped the fixture and are folded in:
 - **DYD-3405:** the temp root is checked before allocation.
 - **DYD-3406:** stand-ins launch through `/bin/sh` with a quoted interpreter.
 
+**Round 2.** [DYD-3408](https://linear.app/bodnar-balazs/issue/DYD-3408) failed `093498673` with three
+blockers. The fix at `0f7fa8ec6` closes two of them, as the officer directed:
+- **Owner rows, Linux only.** The owner's request rows run only on Linux. On a Windows runner a correct
+  owner launches an intact request and passes its preflight, so those rows must not run there. J01-J06 stay
+  red on Linux.
+- **G02's own verdict.** The skipped-case row now hands the scope a measurement it accepts. G02 fails on the
+  row's exit, not on inventory drift.
+
+Blocker 2, the unused `import json`, waits for Balazs's word (see Refusals). Should DYD-3410 is folded into
+the hermeticity table. All 89 plants were rerun on `0f7fa8ec6`.
+
 **Corrected:** round 0's "Dropped: none" was wrong. The old rows' receipt-digest check and their refusal of
 a coverage switch were lost; round 1 restores both.
 
@@ -163,7 +174,7 @@ Fixture git also passes an empty `core.hooksPath`. Children run Python with `-E 
 | Input | Read by | Control |
 |---|---|---|
 | `HOME`, `XDG_CONFIG_HOME`, git's global and system config, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` | fixture git; the union's `git rev-parse`/`status` | not passed; scratch `HOME`, empty global config, system config off, empty hooks path |
-| `BASH_ENV`, `ENV` | shells | not passed; no row starts a shell |
+| `BASH_ENV`, `ENV` | `/bin/sh`, which starts every stand-in (`node`, the JDK's `javac` and `jar`) since round 1 | not passed: the child environment is built without them, so the shell that starts a stand-in reads neither; the hostile run sets both to marker scripts and no marker appears |
 | `PYTHONPATH` and the user site | child Python | not passed, and `-E -s` |
 | `CLASSPATH`, `JAVA_TOOL_OPTIONS` | the stand-in JDK, via build.py's child | not passed |
 | `TMPDIR` | the fixtures' allocation | read once by `tempfile`, resolved; children get a scratch one |
