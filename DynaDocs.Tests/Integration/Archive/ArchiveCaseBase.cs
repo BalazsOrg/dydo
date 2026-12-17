@@ -66,6 +66,53 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
         return new CommandResult(exit, stdout, stderr);
     }
 
+    /// <summary>Runs <c>dydo &lt;args&gt;</c> with <paramref name="directory"/> as the working folder, as a user who cd'd there.</summary>
+    protected async Task<CommandResult> DydoInAsync(string directory, params string[] args)
+    {
+        Environment.CurrentDirectory = directory;
+        try
+        {
+            return await DydoAsync(args);
+        }
+        finally
+        {
+            Environment.CurrentDirectory = TestDir;
+        }
+    }
+
+    /// <summary>
+    /// <c>dydo archive &lt;args&gt;</c> in the checkout through the command's dependency seam, where a
+    /// row must act between two of its steps: <see cref="SafeDeleteDependencies.Checkpoint"/> is
+    /// called by name before each, so a row can move a ref or change a file there.
+    /// </summary>
+    private protected async Task<CommandResult> ArchiveWithAsync(SafeDeleteDependencies dependencies, params string[] args)
+    {
+        var (exit, stdout, stderr) = await ConsoleCapture.AllAsync(async () =>
+            await CliParsing.Parse(ArchiveCommand.Create(TestDir, dependencies, Console.Out), args).InvokeAsync());
+        return new CommandResult(exit, stdout, stderr);
+    }
+
+    /// <summary>Drops every unreferenced object from the checkout, so a restore can use only what the archive holds.</summary>
+    protected void CollectGarbage()
+    {
+        Git("reflog", "expire", "--expire=now", "--all");
+        Git("gc", "-q", "--prune=now");
+    }
+
+    /// <summary>The targets a refusal must leave: every ref with its object and the registered worktrees.</summary>
+    protected string Targets() => TargetsIn(TestDir);
+
+    protected static string TargetsIn(string repository) =>
+        GitIn(repository, "for-each-ref", "--format=%(refname) %(objectname)") + "\n--\n" + GitIn(repository, "worktree", "list", "--porcelain");
+
+    /// <summary>The entries published in the repository at <paramref name="repository"/>, by identity.</summary>
+    protected static List<string> PublishedIn(string repository)
+    {
+        var root = Path.Combine(GitIn(repository, "rev-parse", "--path-format=absolute", "--git-common-dir"), "dydo", "safe-delete-archive");
+        return !Directory.Exists(root) ? [] :
+            [.. Directory.EnumerateDirectories(root).Select(Path.GetFileName).Where(id => !id!.StartsWith('.')).Cast<string>()];
+    }
+
     protected string Git(params string[] args) => GitIn(TestDir, args);
 
     /// <summary>Runs git in <paramref name="directory"/>, which must succeed; returns its output, trimmed.</summary>
