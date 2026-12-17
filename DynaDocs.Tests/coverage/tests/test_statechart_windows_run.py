@@ -2,9 +2,10 @@
 (coverage-tools-statics.md Statechart platform measurement, DYD-1737).
 
 Each case is a fixture project with its own map and package script. A stand-in `node` goes first on the
-child PATH: like node, it fails on a test file that does not exist and needs the package folder as its
-working folder; it then writes the TAP report the case plans and exits as planned. Each row decides the
-by-name verdict over that report."""
+child PATH. Like node, it fails on a test file that does not exist, needs the package folder as its working
+folder, and runs tests (writing TAP) only under `--test`; without it node would run the file as a script.
+It then writes the TAP report the case plans and exits as planned. The selected names hold regular
+expression metacharacters, so the name filter must match them literally."""
 import json
 import os
 import re
@@ -14,14 +15,13 @@ import unittest
 
 from platform_fixtures import TOOLS, Scratch, write, write_json
 
-NAMES = ['Windows job owns its child', 'TLC handshake fails early']
+NAMES = ['Windows job (native) owns its child', 'TLC v1.2 handshake fails early']
 FILES = ['test/job.test.ts', 'test/tlc.test.ts']
 PACKAGE = 'skills/engineering/statechart/scripts'
 
 NODE = '''import json
-import sys
 from pathlib import Path
-here = Path(__file__).resolve().parent
+here = Path(sys.argv[0]).resolve().parent
 args = sys.argv[1:]
 (here / 'node-calls.jsonl').open('a', encoding='utf-8').write(json.dumps({'argv': args, 'cwd': str(Path.cwd())}) + '\\n')
 if not Path('package.json').is_file():
@@ -30,6 +30,8 @@ for item in args:
     if not item.startswith('-') and not Path(item).is_file():
         print(f'Could not find {item}', file=sys.stderr)
         sys.exit(1)
+if '--test' not in args:
+    sys.exit(0)
 plan = json.loads((here / 'plan.json').read_text(encoding='utf-8'))
 taps = [item.split('=', 1)[1] for item in args if item.startswith('--test-reporter-destination=')
         and item != '--test-reporter-destination=stdout']
@@ -44,7 +46,7 @@ def ok(names):
     return [f'ok {index} - {name}' for index, name in enumerate(names, 1)]
 
 
-@unittest.skipUnless(os.name == 'posix', 'the stand-in node is a script started through its shebang')
+@unittest.skipUnless(os.name == 'posix', 'the stand-in node is a script that /bin/sh starts')
 class WindowsStatechartRunTests(unittest.TestCase):
     def setUp(self):
         self.scratch = Scratch(self)
@@ -56,10 +58,11 @@ class WindowsStatechartRunTests(unittest.TestCase):
         for name in [*FILES, 'test/posix.test.ts']:
             write(self.root / PACKAGE / name, "import test from 'node:test';\n")
         self.scratch.program('node', NODE)
+        self.runs = 0
 
     def run_selection(self, lines, exit_code=0):
         write_json(self.scratch.path / 'bin' / 'plan.json', {'lines': lines, 'exit': exit_code})
-        self.runs = getattr(self, 'runs', 0) + 1
+        self.runs += 1
         tap = self.scratch.folder(f'report-{self.runs}') / 'selection.tap'
         return subprocess.run([sys.executable, '-E', '-s', str(TOOLS / 'statechart_windows_tests.py'), str(tap)],
                               cwd=self.root, env=self.scratch.environment(),
@@ -79,23 +82,32 @@ class WindowsStatechartRunTests(unittest.TestCase):
         self.assertEqual(FILES, [item for item in call['argv'] if not item.startswith('-')])
         self.assertIn('--test-reporter=tap', call['argv'])
 
+    def test_the_selected_run_is_an_uninstrumented_test_run(self):
+        """Job: contract: coverage-tools-statics.md, push and pull-request CI runs the Windows selection
+        uninstrumented: node runs it as tests, with no coverage switch"""
+        self.assertEqual(0, self.run_selection(ok(NAMES)).returncode)
+        [call] = self.calls()
+        self.assertIn('--test', call['argv'])
+        self.assertEqual([], [item for item in call['argv'] if 'coverage' in item])
+
     def test_the_name_filter_matches_exactly_the_selected_names(self):
-        """Job: contract: coverage-tools-statics.md, the run is filtered to the map's exact names: a name that only
-        contains, extends or is a prefix of a selected one does not run"""
+        """Job: contract: coverage-tools-statics.md, the run is filtered to the map's exact names, taken
+        literally: a near match, an extension or a prefix of a selected name does not run"""
         self.run_selection(ok(NAMES))
         [pattern] = [item.split('=', 1)[1] for item in self.calls()[0]['argv']
                      if item.startswith('--test-name-pattern=')]
         for name in NAMES:
             self.assertRegex(name, pattern)
-        for other in ('Windows job owns its child twice', 'TLC handshake', 'a TLC handshake fails early',
-                      'TLC handshake fails early (slow)'):
+        for other in ('Windows job native owns its child', 'TLC v1x2 handshake fails early',
+                      'Windows job (native) owns its child twice', 'TLC v1.2 handshake',
+                      'a TLC v1.2 handshake fails early'):
             self.assertIsNone(re.search(pattern, other), other)
 
     def test_a_selected_case_that_did_not_run_once_and_pass_fails_the_run(self):
         """Job: contract: coverage-tools-statics.md, every named case must appear once and pass, with no skip:
         a missing, renamed, skipped, failed or repeated case fails, though node passed"""
         cases = {'missing': ok(NAMES[:1]),
-                 'renamed, same count': ok([NAMES[0], 'TLC handshake fails late']),
+                 'renamed, same count': ok([NAMES[0], 'TLC v1.2 handshake fails late']),
                  'skipped': [*ok(NAMES[:1]), f'ok 2 - {NAMES[1]} # SKIP'],
                  'failed': [*ok(NAMES[:1]), f'not ok 2 - {NAMES[1]}'],
                  'twice': ok([*NAMES, NAMES[1]])}

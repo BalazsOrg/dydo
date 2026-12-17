@@ -155,7 +155,9 @@ class PartitionTests(unittest.TestCase):
                 self.assertEqual([int(line)], [method['line'] for method in module['methods']])
         owners = portions['linux'][1]['denominators'][SOURCE_PATH]
         self.assertEqual({'4': 'windows', '5': 'linux'}, owners['lines'])
-        self.assertEqual(['windows', 'linux'], list(owners['methods'].values()))
+        self.assertEqual({f'{SOURCE_PATH}:4:0:0:1:0': 'windows', f'{SOURCE_PATH}:5:0:0:1:0': 'linux'},
+                         owners['branches'])
+        self.assertEqual({'Demo/Native::Run|()': 'windows', 'Demo/Native::Plain|()': 'linux'}, owners['methods'])
 
     def test_the_receipt_pins_the_source_and_the_selection(self):
         """Job: contract: coverage-tools-platforms.md, the receipt holds each source's LF-normalized SHA-256 and a

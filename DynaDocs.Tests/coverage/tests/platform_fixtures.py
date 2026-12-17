@@ -39,11 +39,12 @@ class Scratch:
     """One case's scratch folder, removed when the case ends."""
 
     def __init__(self, case):
-        holder = tempfile.TemporaryDirectory(prefix='dydo-platforms-')
+        temp = Path(tempfile.gettempdir()).resolve()
+        if temp.parent == temp:  # checked before anything is allocated there
+            raise RuntimeError(f'the temp folder resolves to the filesystem root {temp}')
+        holder = tempfile.TemporaryDirectory(prefix='dydo-platforms-', dir=temp)
         case.addCleanup(holder.cleanup)
         self.path = Path(holder.name).resolve()
-        if self.path.parent == self.path:
-            raise RuntimeError(f'the temp folder resolves to the filesystem root {self.path}')
         if os.pathsep in str(self.path):
             raise RuntimeError(f'the temp folder {self.path} holds {os.pathsep!r}; it cannot go on PATH')
         for name in ('home', 'tmp', 'bin'):
@@ -65,10 +66,7 @@ class Scratch:
 
     def program(self, name, body):
         """A stand-in executable `name` on the child PATH, run by this interpreter in isolated mode."""
-        path = self.path / 'bin' / name
-        path.write_text(f'#!{sys.executable} -I\n{body}', encoding='utf-8')
-        path.chmod(0o755)
-        return path
+        return write_program(self.path / 'bin' / name, body)
 
     def git(self, root, *args):
         return subprocess.run(['git', '-c', 'core.hooksPath=', *args], cwd=root, env=self.environment(),
@@ -81,3 +79,20 @@ class Scratch:
         self.git(root, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid',
                  '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'fixture')
         return self.git(root, 'rev-parse', 'HEAD')
+
+
+def launcher(body):
+    """An executable script's bytes: /bin/sh runs this interpreter in isolated mode on `body`, read from a
+    here-document, so an interpreter path holding spaces or quotes still launches. In `body`,
+    `sys.argv[0]` is the script's own path and `sys.argv[1:]` its arguments."""
+    interpreter = "'" + sys.executable.replace("'", "'\\''") + "'"
+    preamble = 'import sys\nsys.argv = sys.argv[1:]\n'
+    return (f"#!/bin/sh\nexec {interpreter} -I - \"$0\" \"$@\" <<'DYDO_STAND_IN'\n{preamble}{body}\n"
+            "DYDO_STAND_IN\n").encode('utf-8')
+
+
+def write_program(path, body):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(launcher(body))
+    path.chmod(0o755)
+    return path

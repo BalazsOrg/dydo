@@ -14,7 +14,7 @@ import tarfile
 import unittest
 import zipfile
 
-from platform_fixtures import REPOSITORY, Scratch
+from platform_fixtures import REPOSITORY, Scratch, launcher
 
 RECIPE = REPOSITORY / 'skills/engineering/statechart/scripts/java'
 SOURCES = ['src/dydo/statechart/LoopbackTlc.java', 'src/dydo/statechart/LoopbackSockets.java']
@@ -29,7 +29,10 @@ with open(MARK, 'a') as mark: mark.write('javac\\n')
 out = Path(args[args.index('-d') + 1])
 if args[args.index('--release') + 1] != '11' or not out.is_dir() or not Path(args[args.index('-classpath') + 1]).is_dir():
     sys.exit(2)
-if not all(Path(item).is_file() for item in args if item.endswith('.java')):
+given = [item for item in args if item.endswith('.java')]
+if sorted(Path(item).name for item in given) != sorted(Path(name).name for name in SOURCES):
+    sys.exit(2)
+if not all(Path(item).is_file() for item in given):
     sys.exit(2)
 for name in CLASSES:
     (out / name).parent.mkdir(parents=True, exist_ok=True)
@@ -57,9 +60,9 @@ class StatechartHelperBuildTests(unittest.TestCase):
         self.root = self.scratch.folder('build')
         self.mark = self.root / 'javac-ran'
 
-    def program(self, body, noise=b''):
-        return (f'#!{sys.executable} -I\nMARK = {str(self.mark)!r}\nCLASSES = {CLASSES!r}\n'
-                f'NOISE = {noise!r}\n' + body).encode()
+    def program(self, body):
+        return launcher(f'MARK = {str(self.mark)!r}\nCLASSES = {CLASSES!r}\nSOURCES = {SOURCES!r}\n'
+                        "NOISE = b''\n" + body)
 
     def toolchain(self, **changes):
         files = {'release': RELEASE, 'bin/javac': self.program(JAVAC), 'bin/jar': self.program(JAR),
@@ -67,7 +70,8 @@ class StatechartHelperBuildTests(unittest.TestCase):
         return dict(files, **changes)
 
     def reset(self):
-        for name in ('jdk', 'recipe', 'work', 'artifact.jar', 'receipt.json', 'jdk.tar.gz', 'tla2tools.jar'):
+        for name in ('jdk', 'recipe', 'work', 'artifact.jar', 'receipt.json', 'jdk.tar.gz', 'tla2tools.jar',
+                     'javac-ran'):
             path = self.root / name
             shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
 
@@ -99,7 +103,7 @@ class StatechartHelperBuildTests(unittest.TestCase):
                    expandedBytes=sum(row['bytes'] for row in rows), membersSha256=hashlib.sha256(canonical).hexdigest())
         return jar, pin
 
-    def build(self, jdk, archive, archive_pin=None, artifact=None, change=None, paths=None):
+    def build(self, jdk, archive, archive_pin=None, artifact=None, change=None, paths=None, pins=None):
         """Copy build.py into a recipe of its own, pin its inputs in the recipe's lock, and run it."""
         here = self.root / 'recipe'
         here.mkdir()
@@ -113,6 +117,8 @@ class StatechartHelperBuildTests(unittest.TestCase):
         lock = dict(schema=1, bytecodeMajor=55, classes=CLASSES, sources=sources, compilerInput=compiler_input,
                     tlc=dict(sha256=sha(tlc)), jdk=dict(archiveSha256=archive_pin or sha(archive)),
                     artifact=artifact or dict(state='unbuilt', sha256=None))
+        if pins:
+            pins(lock)
         (here / 'build-lock.json').write_text(json.dumps(lock), encoding='utf-8')
         if change:
             change(here, tlc)
@@ -138,8 +144,19 @@ class StatechartHelperBuildTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         with zipfile.ZipFile(self.artifact) as bundle:
             self.assertEqual(sorted(CLASSES), sorted(bundle.namelist()))
-        self.assertTrue(self.receipt.is_file())
+        receipt = json.loads(self.receipt.read_text(encoding='utf-8'))
+        self.assertEqual(sha(self.artifact), receipt['artifactSha256'])
         self.assertEqual(2, self.mark.read_text(encoding='utf-8').count('javac'))
+
+    def test_a_build_matching_the_sealed_artifact_publishes_it(self):
+        """Job: contract: java/readme.md, a build whose jar is the lock's sealed artifact identity publishes it"""
+        first = self.build(*self.jdk())
+        self.assertEqual(0, first.returncode, first.stderr)
+        sealed = dict(state='sealed-build', sha256=sha(self.artifact))
+        self.reset()
+        result = self.build(*self.jdk(), artifact=sealed)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(sealed['sha256'], sha(self.artifact))
 
     def test_two_fresh_builds_that_differ_publish_nothing(self):
         """Job: contract: java/readme.md, two fresh builds must match byte for byte"""
@@ -166,18 +183,22 @@ class StatechartHelperBuildTests(unittest.TestCase):
                 self.assertFalse((jdk / 'artifact.jar').exists())
 
     def test_a_source_or_tlc_unlike_the_lock_is_refused_before_javac_runs(self):
-        """Job: contract: java/readme.md, build.py verifies every input against the lock"""
+        """Job: contract: java/readme.md, build.py verifies every input against the lock: each source, the TLC
+        jar's own pin, and the lock's independent pin of the TLC members, each checked on its own"""
         def source(here, _tlc):
             (here / SOURCES[1]).write_bytes(b'// changed')
 
-        def tlc(_here, jar):
-            with zipfile.ZipFile(jar, 'a') as bundle:
-                bundle.writestr('tlc2/Extra.class', b'extra')
+        def jar_pin(lock):
+            lock['tlc'] = dict(sha256=hashlib.sha256(b'another TLC jar').hexdigest())
 
-        for name, change in (('source', source), ('TLC', tlc)):
+        def member_pin(lock):
+            lock['compilerInput'] = dict(lock['compilerInput'], membersSha256=hashlib.sha256(b'other').hexdigest())
+
+        for name, options in (('source', dict(change=source)), ('TLC jar pin', dict(pins=jar_pin)),
+                              ('TLC member pin', dict(pins=member_pin))):
             with self.subTest(name):
                 self.reset()
-                self.assert_refused(self.build(*self.jdk(), change=change))
+                self.assert_refused(self.build(*self.jdk(), **options))
 
     def test_a_tampered_archive_is_refused_before_its_javac_runs(self):
         """Job: trap: DYD-415, a JDK archive differing from its lock pin is never executed"""

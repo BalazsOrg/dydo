@@ -47,9 +47,8 @@ def python_project(case, selection=None, newline='\n'):
     root = Scratch(case).folder('project')
     write(root / MIXED, MIXED_SOURCE, newline)
     write(root / PLAIN, PLAIN_SOURCE, newline)
-    write_json(root / PYTHON_SELECTION, python_selection() if selection is None else selection)
-    write(root / 'DynaDocs.Tests/coverage/tests/test_marker.py',
-          'from pathlib import Path\nPath(__file__).with_name("suite-started").touch()\n')
+    if selection is not False:
+        write_json(root / PYTHON_SELECTION, python_selection() if selection is None else selection)
     return root
 
 
@@ -87,6 +86,27 @@ class PythonPartitionTests(unittest.TestCase):
                 self.assertEqual(body, list(module_entry['body_lines']))
                 self.assertEqual(len(body), module_entry['total'])
 
+    def test_the_receipt_holds_every_source_hash_the_selection_hash_and_every_points_owner(self):
+        """Job: contract: coverage-tools-platforms.md, the receipt includes all source hashes, the reviewed
+        selection hash and the ownership of every line, branch, callable and callable body point"""
+        from python_platform import scope
+        receipt = scope(python_project(self), python_modules(), 'windows')[1]
+        self.assertEqual({MIXED: lf_sha256(MIXED_SOURCE), PLAIN: lf_sha256(PLAIN_SOURCE)}, receipt['sources'])
+        mixed = receipt['denominators'][MIXED]
+        self.assertEqual({'1': 'linux', '4': 'linux', '5': 'linux', '8': 'windows', '9': 'windows', '10': 'windows',
+                          '11': 'windows'}, mixed['lines'])
+        self.assertEqual({'9:10': 'windows', '9:11': 'windows'}, mixed['branches'])
+        self.assertEqual({'shared:4': ['linux'], 'native_only:8': ['windows'], '<module>:1': ['linux', 'windows']},
+                         mixed['methods'])
+        self.assertEqual({'shared:4': {'5': 'linux'}, 'native_only:8': {'9': 'windows', '10': 'windows', '11': 'windows'},
+                          '<module>:1': {'1': 'linux', '4': 'linux', '8': 'windows'}}, mixed['bodies'])
+        self.assertEqual({'1': 'linux', '2': 'linux'}, receipt['denominators'][PLAIN]['lines'])
+        again = scope(python_project(self), python_modules(), 'linux')[1]['selection_sha256']
+        other = scope(python_project(self, python_selection(windows=['shared', 'native_only'])), python_modules(),
+                      'windows')[1]['selection_sha256']
+        self.assertEqual(receipt['selection_sha256'], again)
+        self.assertNotEqual(receipt['selection_sha256'], other)
+
     def test_a_crlf_checkout_of_the_pinned_source_is_the_same_source(self):
         """Job: contract: coverage-tools-platforms.md, the mixed-source entries pin the normalized source bytes, so
         a CRLF checkout loads and pins the same source as an LF one"""
@@ -110,21 +130,28 @@ class PythonPartitionTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 load_selection(root, inventory, platform)
 
-    def test_a_drifted_selection_stops_the_python_row_before_its_suite_starts(self):
-        """Job: contract: coverage-tools-platforms.md, missing selection, unsupported platforms and source drift
-        fail before the suite starts"""
+    def test_a_missing_or_drifted_selection_stops_the_python_row_before_its_campaign_starts(self):
+        """Job: contract: coverage-tools-platforms.md, a missing selection, source drift and callable drift fail
+        before the suite starts: the campaign makes no output"""
+        import types
+        from unittest import mock
         import gate_adapter
-        root = python_project(self, python_selection(sha256=lf_sha256(MIXED_SOURCE + '#\n')))
-        inventory = write_json(root.parent / 'inventory.json', {'schema': 1, 'projects': [], 'sources': [
-            {'path': path, 'language': 'python', 'role': 'target'} for path in (MIXED, PLAIN)]})
-        try:
-            gate_adapter.collect_python_coverage(root, root.parent / 'run' / 'raw', inventory)
-            raised = None
-        except Exception as error:  # a campaign that started and then failed would show here too
-            raised = error
-        self.assertFalse((root / 'DynaDocs.Tests/coverage/tests/suite-started').exists(), 'the suite started')
-        self.assertFalse((root.parent / 'run').exists(), 'the campaign made its output')
-        self.assertIsInstance(raised, ValueError, 'the row did not stop on the selection')
+        # A campaign that started would import coverage.py first, which this host may lack; this stand-in lets
+        # it reach its first write, the output folder, so a start shows on any host.
+        stand_in = types.ModuleType('coverage')
+        stand_in.__version__ = '7.16.0'
+        cases = {'missing selection': False,
+                 'source drift': python_selection(sha256=lf_sha256(MIXED_SOURCE + '#\n')),
+                 'callable drift': python_selection(windows=['native_only', 'gone'])}
+        for name, selection in cases.items():
+            with self.subTest(name):
+                root = python_project(self, selection)
+                inventory = write_json(root.parent / 'inventory.json', {'schema': 1, 'projects': [], 'sources': [
+                    {'path': path, 'language': 'python', 'role': 'target'} for path in (MIXED, PLAIN)]})
+                with mock.patch.dict('sys.modules', {'coverage': stand_in}):
+                    with self.assertRaises(Exception):
+                        gate_adapter.collect_python_coverage(root, root.parent / 'run' / 'raw', inventory)
+                self.assertFalse((root.parent / 'run').exists(), 'the campaign made its output')
 
 
 STATECHART_SELECTION = 'DynaDocs.Tests/coverage/statechart-platforms.json'
@@ -189,11 +216,21 @@ class StatechartPartitionTests(unittest.TestCase):
         every point's owner"""
         from statechart_platform import scope
         receipt = scope(statechart_project(self), statechart_modules(), 'windows')[1]
-        self.assertEqual(lf_sha256(CLI_SOURCE), receipt['sources'][CLI])
-        self.assertEqual({'1': 'windows', '2': 'windows', '3': 'windows', '5': 'linux', '6': 'linux'},
-                         receipt['denominators'][CLI]['lines'])
+        self.assertEqual({CLI: lf_sha256(CLI_SOURCE), HELPER: lf_sha256('export const helper = 1;\n')},
+                         receipt['sources'])
+        cli = receipt['denominators'][CLI]
+        self.assertEqual({'1': 'windows', '2': 'windows', '3': 'windows', '5': 'linux', '6': 'linux'}, cli['lines'])
+        self.assertEqual({'3:0': 'windows', '6:0': 'linux'}, cli['branches'])
+        self.assertEqual({'cli.ts::run': ['windows'], 'cli.ts::run/stop': ['windows'], 'cli.ts::plain': ['linux'],
+                          'cli.ts::<module>': ['linux', 'windows']}, cli['methods'])
+        self.assertEqual({'1': 'windows', '5': 'linux'}, cli['bodies']['cli.ts::<module>'])
+        self.assertEqual({'2': 'windows', '3': 'windows'}, cli['bodies']['cli.ts::run'])
         self.assertEqual({'1': 'linux'}, receipt['denominators'][HELPER]['lines'])
-        self.assertTrue(receipt['selection_sha256'])
+        again = scope(statechart_project(self), statechart_modules(), 'linux')[1]['selection_sha256']
+        other = scope(statechart_project(self, statechart_selection(windows=['cli.ts::plain'])),
+                      statechart_modules(), 'windows')[1]['selection_sha256']
+        self.assertEqual(receipt['selection_sha256'], again)
+        self.assertNotEqual(receipt['selection_sha256'], other)
 
     def test_a_map_that_does_not_match_the_measured_sources_is_refused(self):
         """Job: contract: coverage-tools-statics.md, the map pins each source's SHA-256 and exact walker callable

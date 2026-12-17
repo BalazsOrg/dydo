@@ -59,7 +59,7 @@ class DotnetUnionTests(unittest.TestCase):
         if platform == 'windows' if tests is None else tests:
             receipt['tests'] = {'passed': 1, 'total': 1}
         if change:
-            change(modules)
+            change(modules, receipt)
         report = {'schema': 1, 'stack': 'dotnet', 'gate': 'coverage',
                   'candidate': {'commit': self.commit, 'dirty': False},
                   'collectors': {'csharp-coverage': {'facts': {'modules': modules, 'platform_selection': receipt}}},
@@ -95,18 +95,44 @@ class DotnetUnionTests(unittest.TestCase):
         """Job: contract: coverage-tools-platforms.md, a report that does not hold exactly its platform's lines,
         branches and callables, or a Windows report without its selected-test count, is a note and the union
         still exits 0"""
-        def drop_line(modules):
+        def drop_line(modules, _receipt):
             modules[0]['lines'].clear()
 
-        def extra_branch(modules):
+        def extra_branch(modules, _receipt):
             modules[0]['branches'][f'{SOURCE_PATH}:5:0:0:1:0'] = 0
+
+        def drop_callable(modules, _receipt):
+            modules[0]['methods'].clear()
 
         cases = {'Windows without its test count': ('windows', {'tests': False}),
                  'a line missing': ('windows', {'change': drop_line}),
                  'a branch of the other platform': ('windows', {'change': extra_branch}),
-                 'Linux with a test count': ('linux', {'tests': True}),
-                 'another selection': ('windows', {'reviewed': selection(
-                     windows_tests={'reason': 'another reason', 'tests': selection()['windows_tests']['tests']})})}
+                 'a callable missing': ('windows', {'change': drop_callable}),
+                 'Linux with a test count': ('linux', {'tests': True})}
+        self.assert_noted(cases)
+
+    def test_a_receipt_unlike_the_rebuilt_one_is_a_note(self):
+        """Job: contract: coverage-tools-platforms.md, a report must hold its platform's points under the same
+        source and selection hashes and owners as the rebuilt denominator: a different source hash, line owner,
+        branch owner or selection is a note"""
+        def source_hash(_modules, receipt):
+            receipt['sources'][SOURCE_PATH] = '0' * 64
+
+        def line_owner(_modules, receipt):
+            receipt['denominators'][SOURCE_PATH]['lines']['4'] = 'linux'
+
+        def branch_owner(_modules, receipt):
+            receipt['denominators'][SOURCE_PATH]['branches'][f'{SOURCE_PATH}:4:0:0:1:0'] = 'linux'
+
+        self.assert_noted({'a source hash': ('windows', {'change': source_hash}),
+                           'a line owner': ('windows', {'change': line_owner}),
+                           'a branch owner': ('linux', {'change': branch_owner}),
+                           'another selection': ('windows', {'reviewed': selection(
+                               windows_tests={'reason': 'another reason',
+                                              'tests': selection()['windows_tests']['tests']})})})
+
+    def assert_noted(self, cases):
+        """Each case changes one platform's report; that platform alone is a note and is not combined."""
         for name, (platform, options) in cases.items():
             with self.subTest(name):
                 self.denominator()
