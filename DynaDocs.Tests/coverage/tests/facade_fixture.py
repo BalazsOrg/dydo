@@ -116,7 +116,9 @@ class FacadeRepository:
     """One case's repository. `stack()` builds manifest stacks whose rows run the stand-in child."""
 
     def __init__(self, case):
-        scope = tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=fixture_parent())
+        if os.name == "nt":
+            case.skipTest("the fixture's stand-ins are POSIX scripts; Windows is not tested (Balazs, 16 Dec)")
+        scope =tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=fixture_parent())
         case.addCleanup(scope.cleanup)
         self.scratch = Path(scope.name)
         self.repo, self.bin = self.scratch / "repo", self.scratch / "bin"
