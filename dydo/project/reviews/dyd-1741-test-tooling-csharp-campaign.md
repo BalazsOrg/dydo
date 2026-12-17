@@ -7,13 +7,19 @@ type: reference
 
 [DYD-3378](https://linear.app/bodnar-balazs/issue/DYD-3378), part 3a of
 [DYD-3329](https://linear.app/bodnar-balazs/issue/DYD-3329), one area of
-[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741). Base
-`46f490ded5814d9ebedc41f8d8e53db3edefbec6`; merged with `f0ba2c460` (`eea577f95`). It copies the method in
+[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741). The base was
+`46f490ded5814d9ebedc41f8d8e53db3edefbec6`. The branch merged `f0ba2c460` (`eea577f95`), then
+`ae39b3ccc` (`8ec723e8b`). It copies the method in
 [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md). This record is the author's; it claims no
-independent review. The wipe is `68fa2529e`; the first rows were `b9db2b258`. Round 1 of review,
-[DYD-3411](https://linear.app/bodnar-balazs/issue/DYD-3411), failed `eea577f95` with six blockers and
-two shoulds. This record describes the fix: `56cb33872`, then `adbf9d6c2`, which splits two of the
-fake's functions without changing its behaviour. The plant table is in
+independent review. The wipe is `68fa2529e`; the first rows were `b9db2b258`.
+- Round 1, [DYD-3411](https://linear.app/bodnar-balazs/issue/DYD-3411), failed `eea577f95` with six
+  blockers and two shoulds. The fix is `56cb33872`, then `adbf9d6c2`, which splits two of the fake's
+  functions without changing its behaviour.
+- Round 2, [DYD-3423](https://linear.app/bodnar-balazs/issue/DYD-3423), failed `085521dd8` with two
+  blockers and one should. The fix is `4d851cc86`, then `e72a84ce9`, which splits three more of the
+  fake's functions without changing its behaviour.
+
+The plant table is in
 [the companion record](./dyd-1741-test-tooling-csharp-campaign-plants.md).
 
 ## Scope
@@ -41,12 +47,17 @@ Sources:
 Expected values come from that text, never from the code. Two exceptions are ruled on the ticket
 and cited below.
 
-- **The campaign** (`tests/test_csharp_campaign.py`, 9 methods, 20 rows, and
+- **The campaign** (`tests/test_csharp_campaign.py`, 12 methods, 23 rows, and
   `tests/test_csharp_campaign_identity.py`, 13 methods, 30 rows). Each row runs
   `csharp_coverage.py --root --result-root --extra-json` as `run_tests.py` does: in a copy of the
-  checkout (`tests/csharp_campaign_fixture.py`), with a fake `dotnet` (`tests/csharp_campaign_fake.py`)
-  first on a scratch `PATH`. The fake stands in for the SDK's build and test, AltCover's prepare and
-  runner, and the GateMetrics producer, over JSON stand-ins for assemblies and PDBs.
+  checkout (`tests/csharp_campaign_fixture.py`), with a copy of the fake `dotnet`
+  (`tests/csharp_campaign_fake.py`) in a scratch folder that is alone on `PATH`. The fake stands in
+  for the SDK's build and test, AltCover's prepare and runner, and the GateMetrics producer, over
+  JSON stand-ins for assemblies and PDBs.
+  - **The launcher:** its stub takes the interpreter and the fake's path as environment data, never
+    as shell source. A temp path holding a quote and a command substitution still measures, and the
+    substitution never runs. A stub that cannot run is exit 2, with no other `dotnet` reached; setup
+    refuses such a stub, naming it.
   - **What the fake refuses:** anything the real tools would refuse. That covers:
     - a project that is not the fixture's own file;
     - a producer that is not the one the campaign built, at its exact path;
@@ -84,7 +95,8 @@ and cited below.
     A collected report that changes the map, or is missing, is exit 2.
   - **Restoration:**
     - a restored campaign reports the hash, PDB hash, MVID, document table, tokens, signatures and
-      points it started with;
+      points it started with, and both published identities carry the fixture's maintained method
+      by its known token, signature and point;
     - a changed source or staged assembly is exit 2 with no join;
     - so is an MVID, token, signature, document table or point that the producer alone reports
       differently.
@@ -177,14 +189,43 @@ restore and join code the old rows skipped is now on the path.
 **Hosted `python-tests` at `eea577f95`.** These are two causes, both in this leaf's files:
 - **Windows:** 40 errors. Each was a campaign row refusing the `C:\…` temp folder in its `:` check,
   before any campaign ran. The campaign classes now skip on Windows, as above.
-- **Linux:** the tests passed, 102 of 102, but `gate static --stack python` exited 1. The job
-  prints no finding, no artifact keeps the report, and this host cannot run the gate: ruff,
-  vulture, radon and complexipy are not installed here, and installing them is refused. The base
-  commit's run passed this gate, so the finding is in these files. Read against the gate's limits,
-  two of them break it at `eea577f95`. Vulture flags the unused attribute `Campaign.base`, which is
-  now gone. The fake's single `prepare` was far over cognitive complexity 20; it is now split into
-  `prepare`, `instrument` and `report`. `produce` and `build` were split too, to stay well under the
-  limit. Hosted CI on the fix's head is the proof.
+- **Linux:** the tests passed, 102 of 102, but `gate static --stack python` exited 1.
+  - **No finding reached us.** It failed again on `085521dd8`, in the step "Canonical Python static
+    gate". Neither run printed a finding. The full step log ends at `python static: FAILED (child
+    exit 1)`. The runs' only artifacts are `viewer-dist` and `statechart-config-oracle-attempt-1`.
+  - **Exit 1 means findings.** A collector error would be exit 2.
+  - **What the gate checks** (`gate_collect.python_source`, `python_dead_code`,
+    `python_dependencies`): cognitive complexity over 20 per callable and per module (complexipy);
+    parameters over 7; nested ternaries; ruff `--select F`; vulture at every confidence, bar three
+    whitelisted uses; local-import cycles.
+  - **Checked exactly** with the gate's own stdlib code (`parameter_count`, `nested_ternaries`,
+    `import_edges`, plus a cycle search): parameters, nested ternaries, dynamic imports and cycles.
+    The six new files and the trimmed `test_coverage_metric.py` are clean at `085521dd8` and the head.
+  - **Checked approximately**, stdlib only. Ruff F (unused imports and locals, undefined and
+    redefined names, bare f-strings): nothing. Vulture (names never read across the tools tree):
+    nothing new against the base but TestCase classes, which vulture ignores in test files.
+    Cognitive (Sonar rules): at `085521dd8` the fake's `module_xml` scored about 18 and `prepare`
+    about 17; the head's highest is about 10. This estimator overcounts: it scores the base's
+    `_workflow_steps` at 22, and the base passed.
+  - **Not checkable here:** complexipy's exact scores and vulture's exact rules. Ruff, vulture,
+    radon and complexipy are not installed on this host, and installing them is refused.
+  - **What changed.** The unused `Campaign.base` attribute went in round 1. Every fake function
+    near the limit is now split: `prepare`, `instrument`, `module_xml`, `produce` and `build`.
+  - **The cause is not proven.** The rule that failed is unidentified. Hosted CI on the head is the
+    proof.
+
+## Round 2 (DYD-3423) and its fix
+
+| Finding | Fix | Plants that now go red |
+|---|---|---|
+| Blocker 1: the positive restoration row had no red check, and compared opaque method lists | The row also checks the fixture's maintained method, by token, signature and point, in both published identities | C46 (post identity published without methods), C47 (method details dropped from both) |
+| Blocker 2: the stub put the checkout path into shell source | The stub reads `$FAKE_DOTNET_PYTHON` and `$FAKE_DOTNET_SCRIPT`, and runs a copy of the fake inside the scratch tree; a row runs under `…/O'Brien $(touch INJECTED)/…` | F01 (paths written into the stub as shell source) |
+| Should [DYD-3424](https://linear.app/bodnar-balazs/issue/DYD-3424): a stub that cannot run fell through to the system `dotnet` | `PATH` is the scratch folder alone; setup probes the stub and refuses one that cannot run | F02 (system folders back on `PATH`), F03 (refusal dropped) |
+
+The F plants edit the fixture: the finding was in the test's own launcher, so its red check plants
+the launcher's old form. The quote row ran against the real launcher on this host, under the 4G cap.
+The only command its path could inject, `touch INJECTED`, is confined to the row's temp folder, and
+the row asserts the file never appears.
 
 ## Out of area
 
@@ -205,27 +246,25 @@ restore and join code the old rows skipped is now on the path.
   wipe on this host. The Python rows need `coverage` and the c8 rows need the coverage pnpm store;
   both wait on Balazs's install approval (DYD-3389, DYD-3390). Hosted CI provisions both and passed
   them.
-- **Redundant checks.** C14, C16 and C18 each remove one identity comparison after instrumentation:
-  the PDB hash, the document table, or the point multiset. The fake rewrites the PDB to change any
-  of the three, so with C16 or C18 alone the PDB hash still catches the change. With C14 alone the
-  byte comparison catches it. Each survives alone, and goes red with every masking check removed:
-  C15 removes the PDB hash and bytes, C17 and C19 the comparison, the PDB hash and bytes. C27 lets
-  an ambiguous template module through, and the module count still refuses it; C27b is red.
-- **Not plantable here.** `_posix_directory`'s owner check needs a directory another user owns,
-  which a non-root runner cannot make. A leaf's `O_NOFOLLOW` is indistinguishable from its
-  `O_EXCL`: `O_CREAT|O_EXCL` refuses any existing name, a link included.
+- **Redundant checks.** Four single plants survive, each backed by a second check; their combined
+  plants are red. The plants record explains each one.
+- **Not plantable here.** The owner check needs a directory another user owns, which a non-root
+  runner can't make. A leaf's `O_NOFOLLOW` adds nothing to `O_CREAT|O_EXCL`, which refuses links.
 
 ## Hermeticity
 
-- **The campaign rows** build their environment from nothing: a scratch `PATH` (the fake's folder,
-  `/usr/bin`, `/bin`), `HOME`, `TMPDIR`, `LANG` and the fake's scenario. Setup refuses a temp folder
-  whose path holds the path separator or `'`. Everything is written under the row's temp folder.
-- **The row and held-directory rows** run in-process and write only under their temp folder.
-- **Hostile run, on the fix.** 35 of 35 green with `BASH_ENV` and `ENV` pointing at a marker script
-  and a decoy `dotnet` first on `PATH`. `HOME`, `XDG_CONFIG_HOME`, `GIT_DIR`, `GIT_CONFIG_GLOBAL`,
-  `DOTNET_ROOT`, `NUGET_PACKAGES` and `PYTHONPATH` pointed elsewhere, and four proxy variables were
-  set. No marker was written.
-- **No real AltCover, no real build, no network, no gate lock.**
+- **The campaign rows** build their environment from nothing:
+  - `PATH`, which is the stub's scratch folder alone;
+  - `HOME`, `TMPDIR` and `LANG`;
+  - the fake's scenario, interpreter and script.
+
+  Setup refuses a temp folder whose path holds the path separator, and a stub that cannot run.
+  Everything is written under the row's temp folder.
+- **The other rows** run in-process and write only under their temp folder.
+- **Hostile run, on `e72a84ce9`.** 38 of 38 green, with no marker written. `BASH_ENV` and `ENV`
+  pointed at a marker script, and a decoy `dotnet` was first on `PATH`. `HOME`, XDG, git, dotnet,
+  NuGet and `PYTHONPATH` pointed elsewhere, and four proxy variables were set.
+- **No real AltCover, build, network or gate lock.**
 
 ## Refusals
 
@@ -236,6 +275,9 @@ prescribed route:
 - **Build:** one more `cd` chain. A read batched with it raced the `cd` and found no file; the same
   read, sent after it, succeeded.
 - **Round-1 fix:** one inline `python3 -c` inside a tool check, replaced by a script file.
+- **Round-2 fix:** none from the hook. `gh api` refused to print a job log holding terminal escape
+  sequences and named `--allow-escape-sequences`; that flag was used once. A tool other than the
+  hook gave that instruction.
 
 No other refusal.
 
@@ -249,6 +291,7 @@ this host. Test duration is unittest's.
 | Old 3a tests at `46f490ded` | 10 methods, the two loops with all five stacks | 0.089 s (3 Python subtests fail: no `coverage`, inherited) |
 | First rows at `b9db2b258` | 26 methods, 67 rows | 16.6 s |
 | Round-1 fix at `adbf9d6c2` | 35 methods, 81 rows | 29.8 s |
+| Round-2 fix at `e72a84ce9` | 38 methods, 84 rows | 42.5 s |
 
 The new rows run real processes. Each campaign row runs the campaign, its fake `dotnet` and its
 subject; the old rows replaced all three with in-process patches.
