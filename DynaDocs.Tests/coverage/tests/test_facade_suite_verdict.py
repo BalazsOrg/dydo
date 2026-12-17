@@ -1,0 +1,156 @@
+"""A test row derived from its stack's coverage run under --force-run, and the facade's derived
+example copy.
+
+Spec: dydo/reference/coverage-tools-results.md (Row states, the derived test row),
+dydo/reference/coverage-tools-running.md (Operations) and dydo/guides/testing-facade.md (Stable
+grammar; Manifest and adaptation, the derived copy). Every expected value is the spec's."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+
+from facade_fixture import COVERAGE, FacadeRepository, clean_environment
+
+VERDICT = {"exit": ["collectors", "suite", "facts", "suite_exit"],
+           "failure": ["collectors", "suite", "findings", {"gate": "functional"}]}
+
+
+def report(suite_exit, findings):
+    return {"collectors": {"suite": {"facts": {"suite_exit": suite_exit}, "findings": findings}}}
+
+
+class SuiteVerdictTests(unittest.TestCase):
+    def setUp(self):
+        self.facade = FacadeRepository(self)
+        coverage = FacadeRepository.row("one-coverage")
+        coverage["suiteVerdict"] = VERDICT
+        self.facade.manifest({"schema": 1, "artifactRoot": "results", "stacks": [self.facade.stack("one", coverage=coverage)]})
+        self.facade.refresh("one-static")
+        self.artifact = self.facade.repo / "results/adapters/one-coverage.json"
+
+    def coverage_writes(self, value):
+        text = value if isinstance(value, str) else json.dumps(value)
+        self.facade.environment["CHILD_ONE-COVERAGE_WRITE"] = f"{self.artifact}={text}"
+
+    def rows(self, outcome):
+        return {row["capability"]: row for row in outcome.result["results"]}
+
+    def test_force_run_takes_the_test_verdict_from_the_one_coverage_run(self):
+        """Job: contract: coverage-tools-results.md Row states, a derived test row launches nothing and passes on suite exit 0 with no functional finding, or fails on a finding"""
+        failing = {"gate": "functional", "failingTestsSummary": "2 failed", "failingTests": ["A.b", "C.d"]}
+        cases = [(report(0, []), "passed", 0), (report(0, [{"gate": "complexity"}]), "passed", 0),
+                 (report(1, [failing]), "failed", 1), (report(0, [failing]), "failed", 1)]
+        for value, state, code in cases:
+            with self.subTest(report=value):
+                self.facade.log.unlink(missing_ok=True)
+                self.coverage_writes(value)
+                self.facade.mode("one-coverage", f"exit:{code}")
+
+                outcome = self.facade.run("--force-run")
+
+                test = self.rows(outcome)["test"]
+                self.assertEqual((state, code, []), (test["state"], test["resultExit"], test["argv"]), outcome)
+                self.assertEqual(["one-coverage", "one-static"], sorted(launch["label"] for launch in self.facade.launches()), outcome)
+                self.assertIn("results/adapters/one-coverage.json", test["reason"])
+                if state == "failed":
+                    self.assertIn("A.b, C.d", test["reason"])
+
+    def test_a_verdict_the_report_does_not_establish_is_invalid(self):
+        """Job: contract: coverage-tools-results.md Row states, an unestablished verdict is invalid 2 with a reason naming the coverage report"""
+        cases = [("not json", 0), ({"collectors": {}}, 0), (report("0", []), 0), (report(0, None), 0),
+                 (report(0, ["text"]), 0), (report(3, []), 1)]
+        for value, code in cases:
+            with self.subTest(report=value):
+                self.coverage_writes(value)
+                self.facade.mode("one-coverage", f"exit:{code}")
+
+                outcome = self.facade.run("--force-run")
+
+                test = self.rows(outcome)["test"]
+                self.assertEqual(("invalid", 2), (test["state"], test["resultExit"]), outcome)
+                self.assertIn("suite verdict not established", test["reason"])
+                self.assertEqual(2, outcome.code)
+
+    def test_a_coverage_row_that_was_interrupted_or_never_ran_leaves_the_test_row_interrupted(self):
+        """Job: contract: coverage-tools-results.md Row states, the derived row is interrupted 130 when the coverage row never ran"""
+        self.facade.mode("one-static", "ignore")
+
+        outcome = self.facade.run("--force-run", factor=1000, timeout=60)
+
+        test = self.rows(outcome)["test"]
+        self.assertEqual(130, outcome.code, outcome)
+        self.assertEqual(("interrupted", 130), (test["state"], test["resultExit"]))
+        self.assertIn("coverage", test["reason"])
+        self.assertNotIn("one-coverage", [launch["label"] for launch in self.facade.launches()])
+
+    def test_without_force_run_the_test_row_runs_its_own_suite(self):
+        """Job: contract: testing-facade.md Stable grammar, only --force-run derives the test row; test and all launch it"""
+        for arguments in (("all",), ("test", "--stack", "one")):
+            with self.subTest(arguments=arguments):
+                self.facade.log.unlink(missing_ok=True)
+
+                outcome = self.facade.run(*arguments)
+
+                self.assertEqual(0, outcome.code, outcome)
+                self.assertEqual(["one-test"], [launch["label"] for launch in self.facade.launches()])
+
+    def test_a_suite_verdict_needs_one_required_artifact_and_a_coverage_row(self):
+        """Job: contract: testing-facade.md Manifest and adaptation, suiteVerdict is valid only on a configured coverage row with its one required report"""
+        two = FacadeRepository.row("one-coverage")
+        two["artifacts"].append({"path": "results/other.json", "required": True})
+        on_static = {**FacadeRepository.row("one-static"), "suiteVerdict": VERDICT}
+        cases = [{"coverage": {**two, "suiteVerdict": VERDICT}}, {"static": on_static},
+                 {"coverage": {**FacadeRepository.row("one-coverage"), "suiteVerdict": {"exit": [], "failure": VERDICT["failure"]}}},
+                 {"coverage": {**FacadeRepository.row("one-coverage"), "suiteVerdict": {"exit": VERDICT["exit"], "failure": ["findings"]}}}]
+        for capabilities in cases:
+            with self.subTest(capabilities=list(capabilities)):
+                self.facade.manifest({"schema": 1, "artifactRoot": "results", "stacks": [self.facade.stack("one", **capabilities)]})
+
+                outcome = self.facade.run("capabilities")
+
+                self.assertEqual(2, outcome.code, outcome)
+
+
+class ExampleSyncTests(unittest.TestCase):
+    """sync_testing_example.py, copied with a canonical runner into a scratch tree, so the repository's
+    own derived example is neither read nor written."""
+
+    def setUp(self):
+        self.facade = FacadeRepository(self)
+        self.tools = self.facade.scratch / "sync"
+        self.tools.mkdir()
+        shutil.copy2(COVERAGE / "sync_testing_example.py", self.tools / "sync_testing_example.py")
+        self.source = self.tools / "gap_check.py"
+        self.source.write_bytes(b"canonical\r\nrunner\n")
+        self.target = self.facade.scratch / "reference/gap-check.example.py"
+
+    def sync(self, *arguments):
+        command = [sys.executable, "-I", str(self.tools / "sync_testing_example.py"), "--source", str(self.source),
+                   "--target", str(self.target), *arguments]
+        return subprocess.run(command, capture_output=True, text=True, timeout=60,
+                              env=clean_environment(self.facade.scratch, self.facade.bin))
+
+    def test_check_exits_2_until_the_example_carries_the_canonical_bytes(self):
+        """Job: contract: testing-facade.md Manifest and adaptation, --check exits 2 when the example differs or is missing; a sync writes the canonical bytes, after which --check exits 0"""
+        missing = self.sync("--check")
+        self.target.parent.mkdir()
+        self.target.write_bytes(b"canonical\nrunner\n")
+        differs = self.sync("--check")
+        written = self.sync()
+        matches = self.sync("--check")
+
+        self.assertEqual((2, 2, 0, 0), (missing.returncode, differs.returncode, written.returncode, matches.returncode))
+        self.assertEqual(b"canonical\r\nrunner\n", self.target.read_bytes())
+        self.assertEqual(["gap-check.example.py"], sorted(path.name for path in self.target.parent.iterdir()))
+
+    def test_the_repository_example_is_the_canonical_runner(self):
+        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/gap-check.example.py is the derived copy of the canonical runner"""
+        example = Path(COVERAGE).parents[1] / "dydo/reference/gap-check.example.py"
+
+        self.assertEqual((COVERAGE / "gap_check.py").read_bytes(), example.read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
