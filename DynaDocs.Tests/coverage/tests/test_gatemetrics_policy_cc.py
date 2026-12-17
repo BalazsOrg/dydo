@@ -44,6 +44,14 @@ class PolicyCcTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(2, rows[name]['policy_cc'])
 
+    def test_a_construct_the_list_omits_adds_nothing(self):
+        """Job: contract: coverage-tools-measurement.md, only the listed kinds count: a try with a catch clause, its
+        when filter and a finally adds nothing, while a && inside the filter still adds one"""
+        rows = by_member(measure('class T { int Plain() { try { return 1; } catch when (System.Environment.TickCount > 0) '
+                                 '{ return 2; } finally { } } int Filtered(bool a, bool b) { try { return 1; } '
+                                 'catch when (a && b) { return 2; } } }'))
+        self.assertEqual({'Plain': 1, 'Filtered': 2}, {name: row['policy_cc'] for name, row in rows.items()})
+
     def test_a_nested_callable_is_measured_on_its_own_control_flow(self):
         """Job: contract: coverage-tools-measurement.md, the count never enters a nested callable: local functions
         and lambdas are each measured on their own, and their decisions are not the method's"""
