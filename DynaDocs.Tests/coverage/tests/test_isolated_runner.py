@@ -173,15 +173,20 @@ class IsolatedRunnerTests(unittest.TestCase):
         process.send_signal(signal.SIGINT)
         try:
             stdout, stderr = process.communicate(timeout=60)
+            survivors = (alive(seen["pid"]), alive(nested))
         finally:
+            # Liveness is read above, before this cleanup ends whatever the run left behind.
             for pid in (seen["pid"], nested):
                 if alive(pid):
                     os.kill(pid, signal.SIGKILL)
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=10)
 
+        self.assertEqual((False, False), survivors, "a process of the suite outlived the run")
         self.assertEqual(130, process.returncode, stdout + stderr)
         self.assertEqual([], self.snapshots())
         self.assertEqual([], self.registered())
-        self.assertEqual((False, False), (alive(seen["pid"]), alive(nested)), "a process of the suite outlived the run")
 
     def test_startup_prunes_only_marked_snapshots_older_than_the_configured_age(self):
         """Job: contract: coverage-tools-running.md Declared rows, startup prunes a marked dydo-test-* snapshot older than a configurable age, never an unmarked or a young one"""
@@ -221,7 +226,7 @@ class IsolatedRunnerTests(unittest.TestCase):
                          {key: seen["env"][key] for key in ("MSBUILDDISABLENODEREUSE", "DOTNET_CLI_USE_MSBUILD_SERVER", "UseSharedCompilation")})
 
     def test_a_campaign_that_leaves_no_report_does_not_say_its_tests_failed(self):
-        """Job: trap: DYD-2499, a C# campaign that ends without a report exits 2 and says so, never that its tests failed"""
+        """Job: trap: DYD-2499, a C# campaign that ends without a report exits 2 and says its measurement or collection failed, never that its tests failed"""
         for name in ("held_directory.py", "windows_job.py"):
             shutil.copy2(COVERAGE / name, self.repo / "DynaDocs.Tests/coverage" / name)
         (self.repo / "DynaDocs.Tests/coverage/csharp_coverage.py").write_text(
@@ -235,6 +240,7 @@ class IsolatedRunnerTests(unittest.TestCase):
 
         self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertNotRegex(result.stdout + result.stderr, r"(?i)tests? failed")
+        self.assertRegex(result.stdout + result.stderr, r"(?i)\b(measurement|collection)\b[^\n]*\bfailed\b[^\n]*\bno report\b")
         self.assertTrue((output / "identities.json").is_file())
         self.assertEqual([], self.snapshots())
 

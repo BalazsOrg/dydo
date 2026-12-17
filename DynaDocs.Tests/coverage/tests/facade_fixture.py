@@ -8,11 +8,15 @@ only the case's own bin folder. Nothing of the developer's shell, Git or proxy s
 The one input no fixture can supply from outside is the kernel's: the facade reads its cgroup from
 `/proc/self/cgroup` and `/sys/fs/cgroup`. A bootstrap points those two at fixture files before it
 calls the facade's own `main`; by default they do not exist, so no host cgroup decides a row.
+
+Every process a case starts is the fixture's to end: the facade runs in a session of its own, each
+stand-in records its pid, and teardown kills every one of them, bounded, whatever the case did.
 """
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -40,46 +44,85 @@ if float(factor) != 1:
 sys.exit(gap_check.main())
 """
 
-# A stand-in adapter. It records what it saw to $CHILD_LOG (one JSON line per launch), may write
-# files, and then behaves as $CHILD_<label>_MODE says: exit N, sleep N then exit 0, hang ignoring SIGINT, or hang until
-# SIGINT and then clean up. The label is its first argument.
-CHILD = """import json, os, signal, sys, time
+# A second member of a stand-in's process group: it records its pid, then waits. On SIGINT it
+# writes its marker and exits, unless it was told to ignore the interrupt.
+MEMBER = """import signal, sys, time
 from pathlib import Path
+pid_file, marker, ignore = sys.argv[1:4]
+if ignore == "1":
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+Path(pid_file).write_text(str(__import__("os").getpid()))
+try:
+    while True:
+        time.sleep(0.05)
+except KeyboardInterrupt:
+    Path(marker).write_text("cleaned")
+"""
+
+# A stand-in adapter. It logs what it saw to $CHILD_LOG as one JSON line, starting the monotonic
+# time, then carries out $CHILD_<label>_ACTIONS: a JSON list of file actions, each refused unless its
+# path lies inside $CHILD_SCRATCH. Then it behaves as $CHILD_<label>_MODE says: exit N, sleep N then
+# exit 0, hang ignoring SIGINT, or hang until SIGINT and clean up for N seconds. With
+# $CHILD_<label>_MEMBER set it first starts a second member of its process group. Before it exits
+# on its own it logs an end time.
+CHILD = """import json, os, signal, subprocess, sys, time
+from pathlib import Path
+start = time.monotonic()
 label, *rest = sys.argv[1:]
-mode = os.environ.get("CHILD_" + label.upper() + "_MODE", "exit:0")
-seen = {"label": label, "argv": rest, "cwd": os.getcwd(), "pid": os.getpid(),
-        "remaining": float(os.environ["DYDO_ROW_DEADLINE"]) - time.monotonic() if "DYDO_ROW_DEADLINE" in os.environ else None,
+prefix = "CHILD_" + label.upper() + "_"
+mode = os.environ.get(prefix + "MODE", "exit:0")
+log_path = Path(os.environ["CHILD_LOG"])
+scratch = Path(os.environ["CHILD_SCRATCH"]).resolve()
+seen = {"label": label, "argv": rest, "cwd": os.getcwd(), "pid": os.getpid(), "start": start,
+        "deadline": float(os.environ["DYDO_ROW_DEADLINE"]) if "DYDO_ROW_DEADLINE" in os.environ else None,
         "env": {key: os.environ.get(key) for key in ("PYTHON", "DYDO_ROW_DEADLINE", "MSBUILDDISABLENODEREUSE",
                 "DOTNET_CLI_USE_MSBUILD_SERVER", "UseSharedCompilation", "PROBE")}}
-with open(os.environ["CHILD_LOG"], "a", encoding="utf-8") as log:
-    log.write(json.dumps(seen) + "\\n")
-for item in os.environ.get("CHILD_" + label.upper() + "_WRITE", "").split("\\n"):
-    if item:
-        path, _, text = item.partition("=")
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(text or str(time.time_ns()), encoding="utf-8")
-oom = os.environ.get("CHILD_" + label.upper() + "_OOM")
+seen["remaining"] = seen["deadline"] - start if seen["deadline"] is not None else None
+
+def log(record):
+    with open(log_path, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record) + "\\n")
+
+log(seen)
+for action in json.loads(os.environ.get(prefix + "ACTIONS", "[]")):
+    path = Path(action["path"])
+    if not path.resolve().is_relative_to(scratch):
+        sys.exit(f"stand-in {label}: refusing to touch {path!r} outside the case's scratch folder")
+    if action.get("touch"):
+        os.utime(path)
+        continue
+    before = path.stat() if path.exists() else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(action["text"] if action.get("text") is not None else str(time.time_ns()), encoding="utf-8")
+    if action.get("keep_times") and before is not None:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+oom = os.environ.get(prefix + "OOM")
 if oom:
     Path(oom).write_text("oom 1\\noom_kill 1\\n", encoding="ascii")
 kind, _, value = mode.partition(":")
-if kind == "exit":
-    sys.exit(int(value))
-if kind == "sleep":
-    time.sleep(float(value))
-    sys.exit(0)
-marker = Path(os.environ["CHILD_LOG"]).with_name(label + ".cleaned")
+folder = log_path.parent
+if os.environ.get(prefix + "MEMBER"):
+    subprocess.Popen([sys.executable, "-c", os.environ["CHILD_MEMBER_CODE"], str(folder / (label + ".member.pid")),
+                      str(folder / (label + ".member.cleaned")), "1" if kind == "ignore" else "0"])
+    while not (folder / (label + ".member.pid")).exists():
+        time.sleep(0.02)
+if kind in ("exit", "sleep"):
+    if kind == "sleep":
+        time.sleep(float(value))
+    log({"label": label, "event": "end", "end": time.monotonic()})
+    sys.exit(int(value) if kind == "exit" else 0)
 if kind == "ignore":
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    Path(os.environ["CHILD_LOG"]).with_name(label + ".started").write_text("x")
+    (folder / (label + ".started")).write_text("x")
     while True:
         time.sleep(0.05)
 try:
-    Path(os.environ["CHILD_LOG"]).with_name(label + ".started").write_text("x")
+    (folder / (label + ".started")).write_text("x")
     while True:
         time.sleep(0.05)
 except KeyboardInterrupt:
     time.sleep(float(value or 0))
-    marker.write_text("cleaned")
+    (folder / (label + ".cleaned")).write_text("cleaned")
     sys.exit(3)
 """
 
@@ -112,23 +155,39 @@ def git(repo, *arguments, environment):
                    check=True, capture_output=True, env=environment)
 
 
+def alive(pid):
+    """Running, and not a zombie its parent has yet to reap."""
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    status = Path(f"/proc/{pid}/stat")
+    try:
+        return not status.read_text().split(") ")[-1].startswith("Z")
+    except OSError:
+        return False
+
+
 class FacadeRepository:
     """One case's repository. `stack()` builds manifest stacks whose rows run the stand-in child."""
 
-    def __init__(self, case):
+    def __init__(self, case, parent=None):
         if os.name == "nt":
             case.skipTest("the fixture's stand-ins are POSIX scripts; Windows is not tested (Balazs, 16 Dec)")
-        scope =tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=fixture_parent())
+        scope = tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=parent or fixture_parent())
         case.addCleanup(scope.cleanup)
+        case.addCleanup(self.end_owned)
+        self.processes = []
         self.scratch = Path(scope.name)
         self.repo, self.bin = self.scratch / "repo", self.scratch / "bin"
         for folder in (self.repo / "tools", self.bin, self.scratch / "home", self.scratch / "tmp", self.scratch / "cgroup"):
             folder.mkdir(parents=True)
-        os.symlink(shutil.which("git"), self.bin / ("git.exe" if os.name == "nt" else "git"))
+        os.symlink(shutil.which("git"), self.bin / "git")
         shutil.copy2(FACADE, self.repo / "tools/gap_check.py")
         (self.repo / "tools/child.py").write_text(CHILD, encoding="utf-8")
         self.log = self.scratch / "child.log"
-        self.environment = clean_environment(self.scratch, self.bin, CHILD_LOG=str(self.log))
+        self.environment = clean_environment(self.scratch, self.bin, CHILD_LOG=str(self.log),
+                                             CHILD_SCRATCH=str(self.scratch), CHILD_MEMBER_CODE=MEMBER)
         git(self.repo, "init", "--quiet", environment=self.environment)
         self.self_cgroup = self.scratch / "cgroup/absent"
         self.cgroup_root = self.scratch / "cgroup"
@@ -158,9 +217,14 @@ class FacadeRepository:
     def manifest(self, value):
         (self.repo / "tools/gap_check.json").write_text(json.dumps(value), encoding="utf-8")
 
+    def actions(self, label, *actions):
+        """The file actions the child for `label` carries out: dicts of path and text, keep_times or touch."""
+        self.environment[f"CHILD_{label.upper()}_ACTIONS"] = json.dumps(
+            [{**action, "path": str(action["path"])} for action in actions])
+
     def refresh(self, label):
         """The child for `label` writes its declared artifact, as a successful adapter does."""
-        self.environment[f"CHILD_{label.upper()}_WRITE"] = str(self.repo / f"results/adapters/{label}.json")
+        self.actions(label, {"path": self.repo / f"results/adapters/{label}.json"})
 
     def refresh_all(self, *names):
         for name in names:
@@ -174,20 +238,50 @@ class FacadeRepository:
         command = [sys.executable, "-c", BOOTSTRAP, str(self.repo / "tools"), str(self.cgroup_root),
                    str(self.self_cgroup), str(factor), *arguments]
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, text=True, encoding="utf-8")
+                                   stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
+        self.processes.append(process)
         if not wait:
             return process
         return self.finish(process, timeout)
 
     def finish(self, process, timeout=120):
-        """The outcome; a facade still running at the timeout is killed, so no case leaks it."""
+        """The outcome. A facade still running at the timeout is ended with everything it started,
+        and the case fails on the timeout."""
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.communicate()
+            self.end_owned()
             raise
         return Outcome(process.returncode, stdout, stderr, self)
+
+    def owned_pids(self):
+        pids = [record["pid"] for record in self.launches()]
+        pids += [int(path.read_text()) for path in self.scratch.glob("*.member.pid") if path.read_text().strip()]
+        return pids
+
+    def owns(self, pid):
+        """Whether `pid` is still one of this case's processes: its command line names the scratch
+        folder, so a pid the system reused for another process is never signalled."""
+        try:
+            return str(self.scratch).encode() in Path(f"/proc/{pid}/cmdline").read_bytes()
+        except OSError:
+            return False
+
+    def end_owned(self):
+        """Kill each facade and stand-in this case started, then reap the facades, bounded."""
+        for pid in [process.pid for process in self.processes] + self.owned_pids():
+            if not self.owns(pid):
+                continue
+            for kill in (os.killpg, os.kill):
+                try:
+                    kill(pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+        for process in self.processes:
+            try:
+                process.communicate(timeout=10)
+            except (subprocess.TimeoutExpired, ValueError):
+                pass
 
     def await_file(self, path, seconds=30):
         deadline = time.monotonic() + seconds
@@ -196,10 +290,16 @@ class FacadeRepository:
                 raise AssertionError(f"{path} never appeared")
             time.sleep(0.05)
 
-    def launches(self):
+    def records(self):
         if not self.log.exists():
             return []
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def launches(self):
+        return [record for record in self.records() if "event" not in record]
+
+    def ends(self):
+        return {record["label"]: record["end"] for record in self.records() if record.get("event") == "end"}
 
     def results(self):
         return sorted((self.repo / "results").glob("run-*/result.json"))

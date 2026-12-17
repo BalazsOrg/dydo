@@ -227,7 +227,8 @@ class FacadeMemoryCapTests(unittest.TestCase):
         coverage = FacadeRepository.row("one-coverage")
         coverage["suiteVerdict"] = {"exit": ["suite", "exit"], "failure": ["findings", {"gate": "functional"}]}
         self.facade.manifest({"schema": 1, "artifactRoot": "results", "stacks": [self.facade.stack("one", coverage=coverage)]})
-        self.facade.environment["CHILD_ONE-COVERAGE_WRITE"] = str(self.facade.repo / "results/adapters/one-coverage.json") + "=" + json.dumps({"suite": {"exit": 0}, "findings": []})
+        self.facade.actions("one-coverage", {"path": self.facade.repo / "results/adapters/one-coverage.json",
+                                             "text": json.dumps({"suite": {"exit": 0}, "findings": []})})
         self.facade.environment["CHILD_ONE-COVERAGE_OOM"] = str(self.facade.cgroup_root / scope / "memory.events")
 
         outcome = self.facade.run("--force-run")

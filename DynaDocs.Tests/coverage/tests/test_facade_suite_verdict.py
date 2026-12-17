@@ -32,7 +32,7 @@ class SuiteVerdictTests(unittest.TestCase):
 
     def coverage_writes(self, value):
         text = value if isinstance(value, str) else json.dumps(value)
-        self.facade.environment["CHILD_ONE-COVERAGE_WRITE"] = f"{self.artifact}={text}"
+        self.facade.actions("one-coverage", {"path": self.artifact, "text": text})
 
     def rows(self, outcome):
         return {row["capability"]: row for row in outcome.result["results"]}

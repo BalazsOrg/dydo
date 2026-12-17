@@ -15,6 +15,11 @@ using DynaDocs.Tests.Integration.Setup;
 [Collection("EndToEnd")]
 public sealed class GapCheckProcessTests : IDisposable
 {
+    // The project folder's name holds an apostrophe and spaces, beside sibling sentinels, so a runner
+    // that built a path into shell text would write beside the project (DYD-3413 B2).
+    private const string ProjectName = "it's a b";
+    private static readonly string[] Sentinels = ["it", "its a b", "s a b"];
+    private readonly string _caseDir;
     private readonly string _projectDir;
     private readonly string _dllPath;
     private readonly HostIsolation _host = new(FixtureRoot.Path);
@@ -24,10 +29,13 @@ public sealed class GapCheckProcessTests : IDisposable
         _dllPath = fixture.DllPath;
         try
         {
-            _projectDir = FixtureRoot.CreateFolder("dydo-e2e-gapcheck-");
+            _caseDir = FixtureRoot.CreateFolder("dydo-e2e-gapcheck-");
+            _projectDir = Path.Combine(_caseDir, ProjectName);
+            Directory.CreateDirectory(Path.Combine(_projectDir, "nested", "deeper"));
+            foreach (var sentinel in Sentinels)
+                File.WriteAllText(Path.Combine(_caseDir, sentinel), "sentinel");
             var foreign = FixtureRoot.ConfigsDeciding(_projectDir).ToList();
             Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
-            Directory.CreateDirectory(Path.Combine(_projectDir, "nested", "deeper"));
         }
         catch
         {
@@ -38,7 +46,7 @@ public sealed class GapCheckProcessTests : IDisposable
 
     public void Dispose()
     {
-        try { if (_projectDir != null) Directory.Delete(_projectDir, true); }
+        try { if (_caseDir != null) Directory.Delete(_caseDir, true); }
         catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
         _host.Dispose();
         GC.SuppressFinalize(this);
@@ -48,15 +56,19 @@ public sealed class GapCheckProcessTests : IDisposable
 
     private string Pid => Path.Combine(_projectDir, "runner.pid");
 
+    private string ChildPid => Path.Combine(_projectDir, "child.pid");
+
+    /// <summary>The stand-in runner. It names only fixed relative files: the runner starts in the
+    /// configuration folder, and no path is ever written into its shell text.</summary>
     private void WriteRunner(int exitCode, bool hang = false)
     {
         var path = Path.Combine(_projectDir, "run.sh");
         File.WriteAllText(path,
             "#!/bin/sh\n" +
-            $"echo $$ > '{Pid}'\n" +
-            $"pwd -P > '{Seen}'\n" +
-            $"for argument in \"$@\"; do printf '%s\\n' \"$argument\" >> '{Seen}'; done\n" +
-            (hang ? $"sleep 600 &\necho $! > '{Pid}.child'\nwait\n" : "") +
+            "echo $$ > runner.pid\n" +
+            "pwd -P > seen.txt\n" +
+            "for argument in \"$@\"; do printf '%s\\n' \"$argument\" >> seen.txt; done\n" +
+            (hang ? "sleep 600 </dev/null >/dev/null 2>&1 &\necho $! > child.pid\nwait\n" : "") +
             $"exit {exitCode}\n");
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(path,UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -160,6 +172,8 @@ public sealed class GapCheckProcessTests : IDisposable
         { "a runner that is a string", """{"testing":{"runner":"./run.sh"}}""" },
         { "a number in the runner", """{"testing":{"runner":["./run.sh",1]}}""" },
         { "an empty executable", """{"testing":{"runner":[""]}}""" },
+        { "a null executable", """{"testing":{"runner":[null]}}""" },
+        { "a null argument", """{"testing":{"runner":["./run.sh",null]}}""" },
         { "a missing executable", """{"testing":{"runner":["./missing.sh"]}}""" },
         { "a missing bare executable", """{"testing":{"runner":["dydo-no-such-runner"]}}""" },
         { "unparsable JSON", """{"testing":""" },
@@ -170,6 +184,8 @@ public sealed class GapCheckProcessTests : IDisposable
     [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a configuration or startup failure exits 2 and starts no runner")]
     public void GapCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config)
     {
+        // A working runner sits where the malformed rows point, so only the refusal keeps it from starting.
+        WriteRunner(0);
         if (config.Length > 0) File.WriteAllText(Path.Combine(_projectDir, "dydo.json"), config);
 
         var result = Run(_projectDir, "--force-run");
@@ -187,27 +203,51 @@ public sealed class GapCheckProcessTests : IDisposable
         WriteConfig(new JsonArray("./run.sh"));
         using var process = Start(_projectDir);
         var stderr = process.StandardError.ReadToEndAsync();
-        var deadline = DateTime.UtcNow.AddSeconds(60);
-        while (!(File.Exists(Pid + ".child") && File.ReadAllText(Pid + ".child").Trim().Length > 0) && DateTime.UtcNow < deadline)
-            Thread.Sleep(50);
-        var runner = ReadPid(Pid);
-        var child = ReadPid(Pid + ".child");
-
+        int? runner = null, child = null;
         try
         {
+            var deadline = DateTime.UtcNow.AddSeconds(60);
+            while (!(File.Exists(ChildPid) && File.ReadAllText(ChildPid).Trim().Length > 0) && DateTime.UtcNow < deadline)
+                Thread.Sleep(50);
+            runner = ReadPid(Pid);
+            child = ReadPid(ChildPid);
+
             using (var signal = Process.Start(new ProcessStartInfo("kill") { ArgumentList = { "-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, UseShellExecute = false })!)
                 signal.WaitForExit();
-            Assert.True(process.WaitForExit(60_000), "dydo gap-check did not exit after the interrupt");
+            var exited = process.WaitForExit(60_000);
+            // Liveness is read before any stream is drained and before the cleanup below.
+            var survivors = (Runner: Alive(runner.Value), Child: Alive(child.Value));
 
-            Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{stderr.Result}");
-            Assert.False(Alive(runner), "the runner outlived the cancelled gap-check");
-            Assert.False(Alive(child), "a process the runner started outlived the cancelled gap-check");
+            Assert.True(exited, "dydo gap-check did not exit after the interrupt");
+            Assert.False(survivors.Runner, "the runner outlived the cancelled gap-check");
+            Assert.False(survivors.Child, "a process the runner started outlived the cancelled gap-check");
+            var error = stderr.Wait(TimeSpan.FromSeconds(10)) ? stderr.Result : "(stderr still open after 10 s)";
+            Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{error}");
         }
         finally
         {
             foreach (var pid in new[] { runner, child })
-                if (Alive(pid)) Process.GetProcessById(pid).Kill();
+                if (pid is int live && Alive(live)) Process.GetProcessById(live).Kill();
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
         }
+    }
+
+    [PosixFact]
+    [Trait("Job", "trap: DYD-3413 B2, a project whose folder name holds an apostrophe and spaces keeps every runner write inside it and its sibling sentinels untouched")]
+    public void GapCheck_AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched()
+    {
+        WriteRunner(0);
+        WriteConfig(new JsonArray("./run.sh", "x"));
+
+        var result = Run(_projectDir);
+
+        Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}\n{result.Stderr}");
+        Assert.Equal(Path.GetFullPath(_projectDir), File.ReadAllText(Seen).Split('\n')[0]);
+        Assert.Equal(
+            Sentinels.Append(ProjectName).Order(StringComparer.Ordinal),
+            Directory.EnumerateFileSystemEntries(_caseDir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        foreach (var sentinel in Sentinels)
+            Assert.Equal("sentinel", File.ReadAllText(Path.Combine(_caseDir, sentinel)));
     }
 
     private static int ReadPid(string path) =>
