@@ -200,24 +200,29 @@ public partial class DotnetMemberOrderFixTests
         return StyleCopReference().Match(props).Groups[1].Value;
     }
 
-    private static async Task<(int Exit, string Output)> Run(string directory, string[] arguments)
+    private static Task<(int Exit, string Output)> Run(string directory, string[] arguments)
     {
-        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet");
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         start.Environment["UseSharedCompilation"] = "false";
+        return Run(start, directory, arguments, TimeSpan.FromMinutes(5));
+    }
+
+    // The process boundary: a run past its limit has its whole tree stopped and its output drained
+    // before the caller's cleanup deletes the folder it works in.
+    internal static async Task<(int Exit, string Output)> Run(ProcessStartInfo start, string directory, string[] arguments, TimeSpan limit)
+    {
+        start.WorkingDirectory = directory;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var timeout = new CancellationTokenSource(limit);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -227,7 +232,7 @@ public partial class DotnetMemberOrderFixTests
             // Stop the formatter and its MSBuild children before cleanup deletes their folder.
             process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync(CancellationToken.None);
-            throw new TimeoutException($"dotnet {string.Join(' ', arguments)} ran past 5 minutes:\n{await output}{await error}");
+            throw new TimeoutException($"{Path.GetFileName(start.FileName)} {string.Join(' ', arguments)} ran past {limit}:\n{await output}{await error}");
         }
 
         return (process.ExitCode, await output + await error);
