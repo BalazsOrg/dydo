@@ -21,6 +21,9 @@ public sealed class DownstreamJoinTests : SetupCaseBase
         "Edit|Write|Read|Bash|Glob|Grep|Agent|EnterPlanMode|ExitPlanMode|PowerShell|NotebookEdit|AskUserQuestion";
     private const string OldCodexMatcher = OldClaudeMatcher + "|apply_patch|shell_command|exec|local_shell|unified_exec";
 
+    // A write time no run produces: a file that keeps it was not written.
+    private static readonly DateTime Stamp = new(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
     private static readonly string Fixture = Path.Combine(AppContext.BaseDirectory, "TestData", "downstream-lc");
 
     public static TheoryData<string> BomEncodings => ["utf-16le", "utf-8", "utf-16be", "utf-32le", "utf-32be"];
@@ -99,6 +102,8 @@ public sealed class DownstreamJoinTests : SetupCaseBase
         CopyFixture();
         await InitAsync("all", "--join");
         (await DydoAsync("adopt", "3.5.0")).AssertSuccess();
+        string[] files = [ClaudeSettings, ClaudeLocal, CodexHooks, CodexConfig, "dydo.json"];
+        foreach (var file in files) File.SetLastWriteTimeUtc(PathOf(file), Stamp);
         var before = Snapshot();
 
         await InitAsync("all", "--join");
@@ -106,6 +111,8 @@ public sealed class DownstreamJoinTests : SetupCaseBase
 
         adopt.AssertSuccess();
         AssertUnchanged(before, adopt);
+        var written = files.Where(f => File.GetLastWriteTimeUtc(PathOf(f)) != Stamp).ToList();
+        Assert.True(written.Count == 0, $"Written with nothing to change: {string.Join(", ", written)}");
     }
 
     [Fact]
@@ -135,10 +142,12 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     {
         var bytes = Encode(encoding, "{\"version\":1,\"dydoVersion\":\"3.5.0\",\"projectTag\":\"keep\"}\r\n");
         WriteBytes("dydo.json", bytes);
+        File.SetLastWriteTimeUtc(PathOf("dydo.json"), Stamp);
 
         (await DydoAsync("adopt", "3.5.0")).AssertSuccess();
 
         Assert.Equal(bytes, Bytes("dydo.json"));
+        Assert.True(File.GetLastWriteTimeUtc(PathOf("dydo.json")) == Stamp, "dydo.json was written with nothing to change");
     }
 
     [Theory]
