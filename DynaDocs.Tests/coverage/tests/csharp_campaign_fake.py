@@ -2,35 +2,41 @@
 and the GateMetrics identity producer, over JSON stand-ins for assemblies and PDBs.
 
 It refuses what the real tools would refuse, so a campaign that calls them wrongly fails here too:
-an unknown verb, a producer call without its exact arguments, a runner without its subject, an
-input directory that does not exist. Each call is appended to the log; a scenario file steers it."""
+an unknown verb, a project or producer that is not the fixture's own file, a producer call without
+its exact arguments, a runner without its subject, an input directory that does not exist. Each call
+is appended to the log; a scenario file steers it. XML text and attributes are escaped."""
 import hashlib
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
 
 NAMES = ('dydo', 'DynaDocs.Tests', 'GateMetrics')
-PROJECTS = {'DynaDocs.csproj': 'dydo', 'DynaDocs.Tests.csproj': 'DynaDocs.Tests', 'GateMetrics.csproj': 'GateMetrics'}
+PROJECTS = {'DynaDocs.csproj': 'dydo', 'DynaDocs.Tests/DynaDocs.Tests.csproj': 'DynaDocs.Tests',
+            'DynaDocs.Tests/coverage/metrics/GateMetrics.csproj': 'GateMetrics'}
 HOMES = {'dydo': ('bin/Debug/net10.0', 'DynaDocs.Tests/bin/Debug/net10.0'),
          'DynaDocs.Tests': ('DynaDocs.Tests/bin/Debug/net10.0',),
          'GateMetrics': ('DynaDocs.Tests/coverage/metrics/bin/Debug/net10.0',)}
+PRODUCER = 'DynaDocs.Tests/coverage/metrics/bin/Release/net10.0/GateMetrics.dll'
 TOKEN = 100663297
 MAINTAINED = 'src/A.cs'
+# The maintained method's one point and its source span (one-based lines, UTF-16 columns).
+POINT = {'line': 1, 'column': 19, 'end_line': 1, 'end_column': 22}
+SPAN = {'line': 1, 'column': 10, 'end_line': 1, 'end_column': 22}
 
 
-def scenario():
-    return json.loads(Path(os.environ['FAKE_DOTNET_SCENARIO']).read_text(encoding='utf-8'))
+def here(name):
+    return Path(os.environ['FAKE_DOTNET_SCENARIO']).with_name(name)
 
 
-def state_path():
-    return Path(os.environ['FAKE_DOTNET_SCENARIO']).with_name('state.json')
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
-def log(argv):
-    with Path(os.environ['FAKE_DOTNET_SCENARIO']).with_name('calls.jsonl').open('a', encoding='utf-8') as out:
-        out.write(json.dumps({'argv': argv, 'cwd': os.getcwd()}) + '\n')
+def write_json(path, value):
+    Path(path).write_text(json.dumps(value, sort_keys=True), encoding='utf-8')
 
 
 def generated(name):
@@ -42,15 +48,17 @@ def methods(root, name, maintained):
              'points': [{'path': generated(name), 'origin': 'generated', 'checksum_algorithm': 'SHA256',
                          'checksum': '00', 'line': 1, 'column': 1, 'end_line': 1, 'end_column': 9}]}]
     if maintained and name == 'dydo':
-        digest = hashlib.sha256((Path(root) / MAINTAINED).read_bytes()).hexdigest()
+        digest = hashlib.sha256((root / MAINTAINED).read_bytes()).hexdigest()
         rows.append({'token': TOKEN + 1, 'identity': 'System.Void dydo.A::G()', 'key': 'dydo.A::G',
                      'points': [{'path': MAINTAINED, 'origin': 'maintained', 'checksum_algorithm': 'SHA256',
-                                 'checksum': digest, 'line': 2, 'column': 5, 'end_line': 2, 'end_column': 9}]})
+                                 'checksum': digest, **POINT}]})
     return rows
 
 
 def build(root, argv, plan):
     project, configuration = argv[1], argv[argv.index('-c') + 1]
+    if not (root / project).is_file():
+        return 1
     key = {('DynaDocs.sln', 'Debug'): 'sln', ('DynaDocs.Tests/coverage/metrics/GateMetrics.csproj', 'Debug'): 'metrics',
            ('DynaDocs.Tests/coverage/metrics/GateMetrics.csproj', 'Release'): 'producer'}.get((project, configuration))
     if key is None:
@@ -58,49 +66,67 @@ def build(root, argv, plan):
     # A failed incremental build may leave the outputs of an earlier one: only its exit says it failed.
     status = 1 if key in plan.get('build_fail', []) else 0
     if key == 'producer':
-        out = root / 'DynaDocs.Tests/coverage/metrics/bin/Release/net10.0'
-        out.mkdir(parents=True, exist_ok=True)
-        (out / 'GateMetrics.dll').write_text('producer', encoding='utf-8')
+        (root / PRODUCER).parent.mkdir(parents=True, exist_ok=True)
+        (root / PRODUCER).write_text('producer', encoding='utf-8')
         return status
     for name in (('dydo', 'DynaDocs.Tests') if key == 'sln' else ('GateMetrics',)):
         pdb = {'documents': {str(root / generated(name)): generated(name)},
                'methods': methods(root, name, plan.get('maintained'))}
         if plan.get('maintained') and name == 'dydo':
             pdb['documents'][str(root / MAINTAINED)] = MAINTAINED
-        for home in HOMES[name]:
+        for index, home in enumerate(HOMES[name]):
             folder = root / home
             folder.mkdir(parents=True, exist_ok=True)
-            write_json(folder / f'{name}.dll', {'name': name, 'mvid': f'mvid-{name}', 'instrumented': False, 'renumber': 0})
+            mvid = f'mvid-{name}' + ('-stale' if index and plan.get('conflicting_alias') else '')
+            write_json(folder / f'{name}.dll', {'name': name, 'mvid': mvid, 'instrumented': False, 'renumber': 0})
             write_json(folder / f'{name}.pdb', pdb)
     return status
 
 
-def write_json(path, value):
-    Path(path).write_text(json.dumps(value, sort_keys=True), encoding='utf-8')
-
-
-def read_json(path):
-    return json.loads(Path(path).read_text(encoding='utf-8'))
+def drift(facts):
+    """The identity field the runner asked the producer to misreport after restoration, if any."""
+    marker = here('post-drift')
+    if facts['assembly_name'] != 'dydo' or not marker.exists():
+        return facts
+    field, method = marker.read_text(encoding='utf-8'), facts['methods'][0]
+    if field == 'mvid':
+        facts['module_id'] += '-drift'
+    if field == 'token':
+        method['token'] += 7
+    if field == 'signature':
+        method['identity'] += ' '
+    if field == 'documents':
+        facts['documents'] = {**facts['documents'], '/drift.g.cs': 'obj/drift.g.cs'}
+    if field == 'points':
+        method['points'][0]['end_column'] += 1
+    return facts
 
 
 def produce(root, argv):
+    if Path(argv[0]) != root / PRODUCER or not Path(argv[0]).is_file():
+        return 2  # dotnet cannot launch a producer that is not the one the campaign built
     if len(argv) == 7 and argv[1::2] == ['--assembly', '--root', '--project']:
-        assembly = Path(argv[2])
-        if Path(argv[4]) != root or Path(argv[6]).name not in PROJECTS or PROJECTS[Path(argv[6]).name] != assembly.stem:
+        assembly, project = Path(argv[2]), Path(argv[6])
+        relative = project.relative_to(root).as_posix() if project.is_relative_to(root) else None
+        if Path(argv[4]) != root or not project.is_file() or PROJECTS.get(relative) != assembly.stem:
             return 2
         dll, pdb = read_json(assembly), read_json(assembly.with_suffix('.pdb'))
-        mvid = dll['mvid'] + ('-post' if (root / '.fake-post-mvid').exists() and dll['name'] == 'dydo' else '')
-        facts = {'assembly_name': dll['name'], 'module_id': mvid, 'documents': pdb['documents'],
+        facts = {'assembly_name': dll['name'], 'module_id': dll['mvid'], 'documents': pdb['documents'],
                  'sha256': hashlib.sha256(assembly.read_bytes()).hexdigest(),
                  'pdb_sha256': hashlib.sha256(assembly.with_suffix('.pdb').read_bytes()).hexdigest(),
                  'methods': [{**row, 'token': row['token'] + dll['renumber']} for row in pdb['methods']]}
-        print(json.dumps(facts))
+        print(json.dumps(drift(facts)))
         return 0
     if len(argv) == 5 and argv[1::2] == ['--project', '--root'] and Path(argv[4]) == root:
-        name = PROJECTS.get(Path(argv[2]).name)
-        if name is None:
+        project = Path(argv[2])
+        name = PROJECTS.get(project.relative_to(root).as_posix()) if project.is_relative_to(root) else None
+        if name is None or not project.is_file():
             return 2
-        print(json.dumps({'files': [], 'generated_files': [generated(name)],
+        files = []
+        if name == 'dydo' and (root / MAINTAINED).is_file():
+            files = [{'path': MAINTAINED, 'methods': [{'id': 'A.G()', **SPAN, 'cognitive': 0, 'policy_cc': 1,
+                                                       'parameters': 0, 'constructor': False}]}]
+        print(json.dumps({'files': files, 'generated_files': [generated(name)],
                           'behavior': {'constructors': [], 'fragments': [], 'structural_methods': [],
                                        'declared_methods': []}}))
         return 0
@@ -108,11 +134,19 @@ def produce(root, argv):
 
 
 def option(argv, name):
-    values = [item.split('=', 1)[1] for item in argv if item.startswith(f'--{name}=')]
-    return values
+    return [item.split('=', 1)[1] for item in argv if item.startswith(f'--{name}=')]
 
 
-def module_xml(root, name, original, plan, edits):
+def method_xml(token, identity, maintained, hits):
+    points = ''
+    if maintained:
+        points = (f'<SequencePoints><SequencePoint vc="{hits}" uspid="1" ordinal="0" offset="0" '
+                  f'sl="{POINT["line"]}" sc="{POINT["column"]}" el="{POINT["end_line"]}" '
+                  f'ec="{POINT["end_column"]}" fileid="1" /></SequencePoints>')
+    return f'<Method><MetadataToken>{escape(token)}</MetadataToken><Name>{escape(identity)}</Name>{points}</Method>'
+
+
+def module_xml(root, name, original, plan, edits, hits):
     home = HOMES[name][0]
     path = {'canonical': root / home / f'{name}.dll', 'saved': root / home / '__Saved' / f'{name}.dll',
             'foreign': root / 'elsewhere' / f'{name}.dll'}[plan.get('module_path', 'canonical')]
@@ -132,60 +166,65 @@ def module_xml(root, name, original, plan, edits):
             rows = rows[1:]
         if 'bad_hash' in edits:
             digest = '00' + digest[2:]
-    methods_xml = ''.join(f'<Method><MetadataToken>{token}</MetadataToken><Name>{identity}</Name></Method>'
-                          for token, identity in rows)
-    return (f'<Module hash="{digest}"><ModulePath>{path}</ModulePath><ModuleName>{name}</ModuleName>'
-            f'<Files /><Classes><Class><Methods>{methods_xml}</Methods></Class></Classes></Module>')
+    files = ''
+    if name == 'dydo' and plan.get('maintained'):
+        files = f'<File uid="1" fullPath={quoteattr(str(root / MAINTAINED))} />'
+    body = ''.join(method_xml(token, identity, token == str(TOKEN + 1), hits) for token, identity in rows)
+    return (f'<Module hash={quoteattr(digest)}><ModulePath>{escape(str(path))}</ModulePath>'
+            f'<ModuleName>{escape(name)}</ModuleName><Files>{files}</Files>'
+            f'<Classes><Class><Methods>{body}</Methods></Class></Classes></Module>')
 
 
-def report(root, plan, edits, target):
-    originals = read_json(state_path())
+def report(root, plan, edits, target, hits=0):
+    originals = read_json(here('state.json'))['originals']
     names = [name for name in NAMES if not (name == 'dydo' and 'missing_module' in edits)]
     if 'ambiguous_module' in edits:
         names.append('dydo')
-    body = ''.join(module_xml(root, name, originals[name], plan, edits) for name in names)
+    body = ''.join(module_xml(root, name, originals[name], plan, edits, hits) for name in names)
     if 'extra_module' in edits:  # a module no original assembly accounts for
-        body += module_xml(root, 'GateMetrics', originals['GateMetrics'], plan, edits).replace(
+        body += module_xml(root, 'GateMetrics', originals['GateMetrics'], plan, edits, hits).replace(
             '<ModuleName>GateMetrics</ModuleName>', '<ModuleName>Stray</ModuleName>')
     Path(target).write_text(f'<CoverageSession><Modules>{body}</Modules></CoverageSession>', encoding='utf-8')
+
+
+def instrument(root, dll, change):
+    facts = read_json(dll)
+    facts['instrumented'] = True
+    if facts['name'] == 'dydo':
+        if change == 'mvid':
+            facts['mvid'] += '-instrumented'
+        if change == 'renumber':
+            facts['renumber'] = 1000
+        pdb_path = dll.with_suffix('.pdb')
+        if change in ('documents', 'point'):
+            pdb = read_json(pdb_path)
+            if change == 'documents':
+                pdb['documents'][str(root / 'obj/extra.g.cs')] = 'obj/extra.g.cs'
+            else:
+                pdb['methods'][0]['points'][0]['line'] += 1
+            write_json(pdb_path, pdb)
+        if change == 'pdb':
+            pdb_path.write_text(pdb_path.read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    write_json(dll, facts)
 
 
 def prepare(root, argv, plan):
     inputs = [Path(item) for item in option(argv, 'inputDirectory')]
     if not inputs or any(not folder.is_dir() for folder in inputs) or '--inplace' not in argv:
         return 1
-    originals = {}
-    for name in NAMES:
-        dll = root / HOMES[name][0] / f'{name}.dll'
-        originals[name] = {'bytes': dll.read_text(encoding='utf-8'), 'methods': read_json(dll.with_suffix('.pdb'))['methods']}
-    write_json(state_path(), originals)
-    change = plan.get('prepare_change')
+    originals = {name: {'bytes': (root / HOMES[name][0] / f'{name}.dll').read_text(encoding='utf-8'),
+                        'methods': read_json(root / HOMES[name][0] / f'{name}.pdb')['methods']} for name in NAMES}
+    files = {path.relative_to(root).as_posix(): path.read_text(encoding='utf-8')
+             for folder in inputs for path in sorted(folder.iterdir()) if path.suffix in ('.dll', '.pdb')}
+    write_json(here('state.json'), {'originals': originals, 'files': files})
     for folder in inputs:
         for name in NAMES:
             dll = folder / f'{name}.dll'
-            if not dll.is_file():
-                continue
-            (folder / '__Saved').mkdir(exist_ok=True)
-            (folder / '__Saved' / dll.name).write_bytes(dll.read_bytes())
-            facts = read_json(dll)
-            facts['instrumented'] = True
-            if name == 'dydo':
-                if change == 'mvid':
-                    facts['mvid'] += '-instrumented'
-                if change == 'renumber':
-                    facts['renumber'] = 1000
-                pdb = read_json(dll.with_suffix('.pdb'))
-                if change == 'documents':
-                    pdb['documents'][str(root / 'obj/extra.g.cs')] = 'obj/extra.g.cs'
-                if change == 'point':
-                    pdb['methods'][0]['points'][0]['line'] += 1
-                if change in ('documents', 'point'):
-                    write_json(dll.with_suffix('.pdb'), pdb)
-                if change == 'pdb':
-                    dll.with_suffix('.pdb').write_text(dll.with_suffix('.pdb').read_text(encoding='utf-8') + ' ',
-                                                       encoding='utf-8')
-            write_json(dll, facts)
-    if change == 'source':
+            if dll.is_file():
+                (folder / '__Saved').mkdir(exist_ok=True)
+                (folder / '__Saved' / dll.name).write_bytes(dll.read_bytes())
+                instrument(root, dll, plan.get('prepare_change'))
+    if plan.get('prepare_change') == 'source':
         (root / MAINTAINED).write_text('// rewritten\n', encoding='utf-8')
     results = Path(option(argv, 'report')[0]).parent
     if plan.get('verdict_unwritable'):
@@ -210,21 +249,25 @@ def runner(root, argv, plan):
     if after == 'staged_dll':
         staged = Path(output[0]).parent / 'originals/bin/Debug/net10.0/dydo.dll'
         staged.write_text(staged.read_text(encoding='utf-8') + ' ', encoding='utf-8')
-    if after == 'producer_mvid':
-        (root / '.fake-post-mvid').write_text('', encoding='utf-8')
+    if after == 'pdb':  # the instrumented output's PDB, which restoration must put back
+        pdb = root / 'bin/Debug/net10.0/dydo.pdb'
+        pdb.write_text(pdb.read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    if plan.get('post_drift'):
+        here('post-drift').write_text(plan['post_drift'], encoding='utf-8')
     if plan.get('collected', True):
-        report(root, plan, plan.get('collected_edits', []), output[0])
+        report(root, plan, plan.get('collected_edits', []), output[0], plan.get('hits', 0))
     return plan.get('runner_exit', status)
 
 
 def main(argv):
-    log(argv)
-    root, plan = Path(os.getcwd()).resolve(), scenario()
+    with here('calls.jsonl').open('a', encoding='utf-8') as out:
+        out.write(json.dumps({'argv': argv, 'cwd': os.getcwd()}) + '\n')
+    root, plan = Path(os.getcwd()).resolve(), read_json(os.environ['FAKE_DOTNET_SCENARIO'])
     if argv and argv[0] == 'build':
         return build(root, argv, plan)
-    if argv and argv[0].endswith('GateMetrics.dll'):
+    if argv and argv[0].endswith('.dll'):
         return produce(root, argv)
-    if argv and argv[0] == 'test':
+    if argv[:2] == ['test', 'DynaDocs.sln'] and (root / 'DynaDocs.sln').is_file():
         return plan.get('test_exit', 0)
     if argv[:4] == ['tool', 'run', 'altcover', '--']:
         return runner(root, argv[5:], plan) if argv[4:5] == ['runner'] else prepare(root, argv[4:], plan)

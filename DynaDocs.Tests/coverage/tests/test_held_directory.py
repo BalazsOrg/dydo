@@ -45,18 +45,48 @@ class HeldDirectoryTests(unittest.TestCase):
             os.rename(self.foreign, self.output)
             self.foreign = self.output
 
+    def source_tree(self):
+        """A tree two levels deep, so a copy recurses twice below its root."""
+        source = self.base / 'source'
+        (source / 'nested' / 'deeper').mkdir(parents=True)
+        (source / 'top.txt').write_text('top', encoding='utf-8')
+        (source / 'nested' / 'a.txt').write_text('a', encoding='utf-8')
+        (source / 'nested' / 'deeper' / 'b.txt').write_text('b', encoding='utf-8')
+        return source
+
+    def assert_tree(self, folder):
+        self.assertEqual('top', (folder / 'top.txt').read_text(encoding='utf-8'))
+        self.assertEqual('a', (folder / 'nested' / 'a.txt').read_text(encoding='utf-8'))
+        self.assertEqual('b', (folder / 'nested' / 'deeper' / 'b.txt').read_text(encoding='utf-8'))
+        self.assertEqual(['a.txt', 'deeper'], sorted(os.listdir(folder / 'nested')))
+
     def test_a_held_directory_receives_its_files_and_trees(self):
         """Job: contract: DYD-664 acceptance 1, the run creates the output, and a file and a copied
-        tree written through the handle land in it"""
+        tree written through the handle land in it with their contents, every level of the tree"""
         import held_directory
-        source = self.base / 'source'
-        (source / 'nested').mkdir(parents=True)
-        (source / 'nested' / 'a.txt').write_text('a', encoding='utf-8')
+        source = self.source_tree()
         with held_directory.create(self.output) as published:
             published.write_text('identities.json', '{}')
             published.copy_tree(source, 'raw')
         self.assertEqual('{}', (self.output / 'identities.json').read_text(encoding='utf-8'))
-        self.assertEqual('a', (self.output / 'raw' / 'nested' / 'a.txt').read_text(encoding='utf-8'))
+        self.assert_tree(self.output / 'raw')
+        self.assertEqual(['identities.json', 'raw'], sorted(os.listdir(self.output)))
+
+    def test_a_tree_copied_after_replacement_lands_in_the_held_directory(self):
+        """Job: contract: DYD-664 acceptance 1, 3 and 5(b), a tree copied once the path was replaced by
+        a link or a foreign directory lands, every level of it, in the held directory, and the run
+        raises naming the path"""
+        import held_directory
+        for kind in ('link', 'directory'):
+            with self.subTest(kind):
+                self.setUp()
+                source = self.source_tree()
+                with self.assertRaises(OSError) as raised, held_directory.create(self.output) as published:
+                    self.replace(kind)
+                    published.copy_tree(source, 'raw')
+                self.assertIn(str(self.output), str(raised.exception))
+                self.foreign_untouched()
+                self.assert_tree(self.base / 'moved-away' / 'raw')
 
     def test_an_existing_output_is_never_adopted(self):
         """Job: contract: DYD-664 acceptance 2, the run owns only a directory it created: an output that
