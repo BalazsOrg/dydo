@@ -25,7 +25,7 @@ This record is the author's; it claims no independent review. The plant table is
      campaign excludes them.
    - Expected values come from the spec text; no message wording is asserted.
 3. **Tags.** Each method's docstring carries one `Job:`, true of every row.
-4. **Red check.** 51 plants; every method is named by one. 50 are red. J02 survives by design, and J23 is that
+4. **Red check.** 53 plants; every method is named by one. 52 are red. J02 survives by design, and J23 is that
    row's red check (see Findings).
 
 Each rejection subcase changes one element of a report the reader accepts, chosen so only the rule it breaks
@@ -51,6 +51,22 @@ were changed until they did not.
 
 DYD-3419, a should (the temp root checked before allocation), is folded into the fixture.
 
+## Round 2
+
+[DYD-3420](https://linear.app/bodnar-balazs/issue/DYD-3420) failed `8eb767d8` with two blockers. The fix
+`a0e915d0d` closes them:
+1. **The property's refusal twin is red-checked.** J18 reddens the method on its first call, before the
+   twin runs. J24 reads the declaration check as overlap instead of containment: the declaration ending at
+   20:30 overlaps the owner, so the twin is no longer refused and the row fails for that.
+2. **A realistic structural case.** The structural row now uses a record's synthesized auto getter
+   (`R::get_Auto()`) and copy constructor (`R::.ctor(R)`), as the old row did, read through the reader
+   without coverage. Two plants check it:
+   - J19 is now the faithful move: each method's coverage is read before the structural check, and the
+     excluded getter fails on missing coverage.
+   - J25 requires coverage only for the copy constructor, and fails on it.
+
+All 53 plants were rerun on `a0e915d0d`.
+
 **Corrected:** round 0 said the property row was "covered" and that nothing was dropped. Neither held. The
 property trap, the generated-flag rows, the hidden-point row and the native-complexity check had been lost;
 round 1 restores all four.
@@ -72,7 +88,7 @@ the four files at `6e6a139a7`.
 | same, each element | Module, File, Method, SequencePoint, BranchPoint rejections | `RejectedReportTests` (6) |
 | coverage-tools-measurement.md origins | only maintained points count; mixed origin refused; checksums | `OriginTests` (3) |
 | testing-measurements.md .NET | a point and a branch go to the member whose emitted body owns them; a field initializer to its constructor | `OwnershipTests` (2) |
-| coverage-tools-measurement.md | a structural member the report omits is audited, not counted | `test_a_structural_member_the_report_omits_is_audited_with_its_evidence_and_not_counted` |
+| coverage-tools-measurement.md | a record's synthesized getter and copy constructor, absent from the report, are audited, not counted | `test_a_records_synthesized_getter_and_copy_constructor_are_audited_and_not_counted` |
 
 ## Traps
 
@@ -123,6 +139,7 @@ The rows run in process and start no child, so the only environment input is the
 - `TMPDIR` set to `we"ird tmp é`.
 
 The area passed 24 of 24, and a SHA-256 listing of the hostile folder before and after differed in nothing.
+Round 2 reran it on `a0e915d0d` (`/var/tmp/dyd3402-hostile-r3`): 24 of 24, again no difference.
 
 ## Refusals
 
@@ -136,6 +153,7 @@ None.
 | Deleted earlier, read for traps (`6225915e4^`) | 1 | 9 | not run |
 | Round 0 at `6230f75c4` | 2, plus `csharp_join_fixtures.py` | 19 | about 0.02 s |
 | Round 1 at `6e6a139a7` | 3, plus `csharp_join_fixtures.py` | 24 | about 0.02 s |
+| Round 2 at `a0e915d0d` | 3, plus `csharp_join_fixtures.py` | 24 | about 0.02 s |
 
 Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_csharp_*.py'` under
 `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0`.
