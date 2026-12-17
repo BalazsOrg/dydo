@@ -32,6 +32,11 @@ public class InstallNudgeTests : GuardHookTestBase
         "pnpm add -g x", "pip install -r requirements.lock requests", "pip install --target /tmp/py requests",
         "pip install -U requests", "python -m pip install -e .", "pip install -i https://example.test/simple -r r.lock",
         "python -m pip install --cache-dir /tmp/c x",
+        "pnpm install --frozen-lockfile --store-dir=/tmp/s left-pad", "pnpm install --frozen-lockfile --cache=/tmp/c left-pad",
+        "npm install --cache /tmp/c left-pad", "npm install --cache=/tmp/c left-pad",
+        // DYD-3270: a hook can't read a requirements file, so a pip restore stays the user's call.
+        "pip install -r DynaDocs.Tests/coverage/requirements.lock",
+        "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
     ];
 
     private static readonly string[] NoInstalls =
@@ -48,10 +53,9 @@ public class InstallNudgeTests : GuardHookTestBase
         "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store",
         "pnpm install --frozen-lockfile --store-dir=.pnpm-store", "pnpm --store-dir /tmp/s install --frozen-lockfile",
         "npm ci --cache /tmp/npm-cache", "yarn install --frozen-lockfile --cache-folder /tmp/yarn",
-        "dotnet restore --packages /tmp/nuget", "pip install -r DynaDocs.Tests/coverage/requirements.lock",
-        "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
-        ".static-gates/python/bin/python -m pip install -r requirements.lock --target /tmp/dyd-3270-py",
-        "pip install --cache-dir .cache/pip --requirement=requirements.txt 2>&1 | tail -3",
+        "dotnet restore --packages /tmp/nuget",
+        "pnpm install --frozen-lockfile --store-dir /tmp/s", "pnpm install --frozen-lockfile --store-dir=/tmp/s",
+        "pnpm install --frozen-lockfile --cache /tmp/c", "pnpm install --frozen-lockfile --cache=/tmp/c",
     ];
 
     public static TheoryData<string> InstallCommands => [.. Installs];

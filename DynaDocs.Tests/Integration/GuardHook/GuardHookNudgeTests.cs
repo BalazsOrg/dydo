@@ -186,7 +186,9 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     [InlineData("npm ci", "allow")]
     [InlineData("dotnet restore", "allow")]
     [InlineData("pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store", "allow")]
-    [InlineData("python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock --target /tmp/py", "allow")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s", "allow")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s left-pad", "deny")]
+    [InlineData("python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock", "deny")]
     [InlineData("pnpm install --frozen-lockfile --store-dir /tmp/s left-pad", "deny")]
     [InlineData("pip install -r requirements.lock requests", "deny")]
     public async Task InstallNudge_WarnsAnInstall_NotARestore(string command, string decision)
