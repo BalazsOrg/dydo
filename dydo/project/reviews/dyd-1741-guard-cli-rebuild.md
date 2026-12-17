@@ -39,9 +39,10 @@ From `dydo/reference/dydo-commands-core.md` (`dydo guard`, `dydo guard lift`),
 (the protected tier) and `dydo/understand/guard-system-denylist.md` (the force-push row). Each
 behaviour's case is named by method. Expected values come from the spec's words: exit 0 and exit
 2, `BLOCKED:`, `off-limits`, `protected`, `dydo merge`, `every worktree`, `third-party-notices/`,
-`WARNING:` and `deadline`. The record's fields are read by meaning: the lift time and expiry as
-UTC instants, the path and the working directory, in any order. The report is read for the expiry's
-clock time in the user's zone and in UTC, not for its format. Two phrases are the command's own and
+`WARNING:` and `deadline`. The record's fields are read by meaning, in any order: the path, the
+working directory, and the lift time and expiry as instants. Each time must carry a zero UTC
+offset, written `Z` or `±00:00`. The report is read for the clock time each zone label names,
+`local` or `UTC`, in either order and wording. Two phrases are the command's own and
 no spec source's. The outside-git scope, `this checkout only`, answers the spec's "whether the lift
 covers every worktree". The 4 s and 5 s bounds are asserted with the tolerance their comments state.
 
@@ -60,12 +61,12 @@ covers every worktree". The 4 s and 5 s bounds are asserted with the tolerance t
 | Naming an off-limits path, `dydo/_system` or the record exits 2 | `OffLimitsPath_IsRefused` |
 | No lift opens a path that, named from the root of the checkout holding it, is off-limits to the project asking, under that checkout's `files-off-limits.md`, or in its `dydo/_system`; a sibling's protected file none of these holds opens | `WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed` |
 | One JSON line appended per lift: path or `"whole": true`, lift time and expiry in UTC, working directory | `EachLift_AppendsOneRecordLine` |
-| It prints the paths opened, the expiry in local time and UTC, and that it covers every worktree | `Report_NamesWhatOpensUntilWhenAndItsScope` |
+| It prints the paths opened, the expiry in local time and in UTC, each under its own label, and that it covers every worktree | `Report_NamesWhatOpensUntilWhenAndItsScope` |
 | A path may lie outside the tier; one outside the repository is named absolutely | `PathOutsideTheTier_IsRecorded` |
 | The record sits in the git common dir and names the path from its checkout's root, so one lift covers every worktree | `LiftInALinkedWorktree_OpensTheFileInTheMainCheckout` |
 | Outside git: the record sits in `dydo/_system/.local/guard-lift/` under the project root whatever `structure.root` names; the command says the lift covers this checkout only | `OutsideGit_RecordsUnderTheProjectsSystemFolder` |
 | The post-write hook starts outside the full command tree, so it runs from a deleted working directory, on Claude's and Codex's argv | `GuardPostWriteProcessTests.FromADeletedWorkingDirectory_ExitsZeroAndStillNudges` |
-| It waits up to 4 s for its payload, on Claude's and Codex's argv: a payload at 3.5 s is read | `APayloadThatArrivesLate_IsStillRead` |
+| It waits up to 4 s for its payload, on Claude's and Codex's argv: a payload at 3.5 s is read, and an open stdin with no payload ends inside the 5 s deadline, with no warning | `APayloadThatArrivesLate_IsStillRead`, `AnOpenStdinWithNoPayload_EndsTheWaitBeforeTheDeadline` |
 | A file with no length (a FIFO) is not read | `AFifoUnderSkills_IsNotRead` |
 | The whole check runs under a 5 s deadline, abandoned with a warning, and still shows each comment whose marker it claimed: the process lives at least 5 s and under 8.5 s | `ACheckPastItsDeadline_ShowsWhatItFound` |
 | `--post-write` chooses the lane before the payload is read: no payload leads it into a refusal | `ThePostWriteHook_NeverRefuses` |
@@ -152,16 +153,16 @@ of their own (the old ones ran in the runner's directory). Inputs added to the D
 Hostile runs, [the driver method of DYD-1734](./dyd-1734-guard-hook-rebuild.md#the-hermeticity-checklist).
 Each hostile folder was built fresh under `/var/tmp/dyd3321-hostile/<run>`, listed, and listed again
 after the area ran under the gate lock and the 8G cap. The hostile values reached the test host and
-its children through a `.runsettings` file's `EnvironmentVariables`. These runs used the merged
-head `76e3facb2`. H5 is the round-1 reviewer's reproduction (DYD-3359 blocker 1): a git checkout
-at `P/a` and the temp folder `P/a\b`, one literal backslash.
+its children through a `.runsettings` file's `EnvironmentVariables`. These runs used `5c578b851`.
+H5 is the round-1 reviewer's reproduction (DYD-3359 blocker 1): a git checkout at `P/a` and the
+temp folder `P/a\b`, one literal backslash.
 
 | Run | The test host's environment | Area | Exit | Hostile folders after the run | Result |
 |---|---|---|---|---|---|
-| Ra | `TMPDIR` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 77 fail loudly at setup, naming `…/a/tmp/dydo.json` | 1 | unchanged | `run-1797502648886-951ab22d` |
-| Rb | `TMPDIR` is a git checkout with one commit | 68 passed; 9 refuse at their own check, "a repository encloses the … folder" | 1 | unchanged | `run-1797502665023-4deb76d7` |
-| Rd | hostile `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` (settings naming the hostile root as `autoMemoryDirectory`), `XDG_CONFIG_HOME`, `GH_REPO`, `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout, a `~/.gitconfig` with `init.defaultBranch`, `commit.gpgsign=true` and a failing `core.hooksPath` | 77 passed | 0 | one file added, `xdg/Reqnroll/userid` (Reqnroll's telemetry id); no hook marker | `run-1797502702805-c9d9bec8` |
-| H5 | `TMPDIR` is `P/a\b`, beside the checkout `P/a` | 45 passed; all 32 lift rows stop before the command, "the lift would record at …, outside the case's folders"; 21 of them name `P/a/.git/dydo` | 1 | `P/a` unchanged; no `P/a/.git/dydo` | `run-1797502738854-66bec064` |
+| Ra | `TMPDIR` holds `{"structure":{"root":"foreign-dydo"}}` as `dydo.json` | 79 fail loudly at setup, naming `…/a/tmp/dydo.json` | 1 | unchanged | `run-1797507311260-87792c7b` |
+| Rb | `TMPDIR` is a git checkout with one commit | 70 passed; 9 refuse at their own check, "a repository encloses the … folder" | 1 | unchanged | `run-1797507327060-def8183d` |
+| Rd | hostile `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` (settings naming the hostile root as `autoMemoryDirectory`), `XDG_CONFIG_HOME`, `GH_REPO`, `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout, a `~/.gitconfig` with `init.defaultBranch`, `commit.gpgsign=true` and a failing `core.hooksPath` | 79 passed | 0 | one file added, `xdg/Reqnroll/userid` (Reqnroll's telemetry id); no hook marker | `run-1797507373926-ffbb0a57` |
+| H5 | `TMPDIR` is `P/a\b`, beside the checkout `P/a` | 47 passed; all 32 lift rows stop before the command, "the lift would record at …, outside the case's folders"; 21 of them name `P/a/.git/dydo` | 1 | `P/a` unchanged; no `P/a/.git/dydo` | `run-1797507417245-20283e3a` |
 
 - **Rb found one leak, now fixed.** On the first Rb run, `PathOutsideTheTier_IsRecorded`'s `../`
   row lifted a path outside its project in the repository holding it, the hostile checkout. It
@@ -184,34 +185,33 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 |---|---|---|---|
 | Old area | 33 methods, 46 rows, in 3 classes | 9 s | 27 s |
 | New area, round 1 (`de817cfc3`) | 26 methods, 77 rows | 14 s | 28 s |
-| New area, round-1 fix (`76e3facb2`) | 27 methods, 77 rows, in 3 classes (argument mode 8/34, lift 13/32, post-write process 6/11) | 16 s | 28 s |
+| New area, round-2 fix (`5c578b851`) | 28 methods, 79 rows, in 3 classes (argument mode 8/34, lift 13/32, post-write process 7/13) | 25 s | 40 s |
 
-The old area ran on `51d4bdaa8` (`run-1797495083817-df204a55`), round 1 on `de817cfc3`
-(`run-1797498753228-860c1f21`), the fix on `76e3facb2` (`run-1797502273462-8a5d92e2`). The rows
-grew: the old area covered the lift and the post-write process, and the carried-in argument-mode and
-`@` rows now sit here too. The post-write rows now wait 3.5 s for the late payload and at least 5 s
-for the deadline.
+Run results:
 
-The full suite on `12aee859c`: 4874 passed, 39 skipped, 0 failed, 5 m 1 s, 317 s wall, exit 0
-(`run-1797498201056-7fe176bc`). On the merged head `76e3facb2`: 4751 passed, 39 skipped (none in
-this area), 0 failed, 5 m 36 s test duration, 348 s wall, exit 0 (`run-1797502300960-5715fe6d`).
+- old area on `51d4bdaa8`: `run-1797495083817-df204a55`;
+- round 1 on `de817cfc3`: `run-1797498753228-860c1f21`;
+- the round-2 fix on `5c578b851`: `run-1797506946668-7475f237`.
+
+The carried-in argument-mode and `@` rows now sit here too. The post-write rows take longer by
+design: they wait 3.5 s for the late payload, up to 4 s with stdin held open, and at least 5 s for
+the deadline.
+
+Full suite:
+
+- on `12aee859c`: 4874 passed, 39 skipped, 0 failed, exit 0 (`run-1797498201056-7fe176bc`);
+- on `76e3facb2`: 4751 passed, 0 failed (`run-1797502300960-5715fe6d`);
+- on `5c578b851`: 4753 passed, 39 skipped (none in this area), 0 failed, 5 m 10 s, 325 s wall,
+  exit 0 (`run-1797506986234-72a6f0e0`).
+
 The total fell because the feature branch's setup and merge rebuilds landed in between.
 
-## Review round 1 (DYD-3359, FAIL at `98fec9755`)
-
-| Blocker | Closed by (`db2ab7883`) | Plant |
-|---|---|---|
-| 1. A literal-backslash temp folder beside a checkout put lift records in that checkout | `LiftAsync` asks `GuardLift` for the record folder before every lift and stops the case unless it lies in the case's folders | H5 above |
-| 2. A 2 s payload wait and a 9 s deadline passed | Payload at 3.5 s; deadline row between 5 s and 8.5 s | W12, W13, W14 |
-| 3. Outside git the report could omit its scope | The row requires `this checkout only` | L30, beside L20 |
-| 4. Record fields read by JSON order; an unsourced timestamp format; silence asserted on allows | Fields read by name, times as UTC instants; the report read for its clock times; diagnostic allows by exit code. A14 is withdrawn | L13-L17, A15 |
-| 5. Job tags untrue of some rows | The sibling theory's tag names when the control opens; the harmless `--command` rows moved to `HarmlessCommandText_IsAllowed`, leaving issue 0302's tag on refusals only. The outside-git tag names its trap row | L31, A16 |
-
-Shoulds: DYD-3361 is folded in. The outside-repository row and the record-folder check compare
-paths as the platform does: `\` and `/` alike and case-blind on Windows; exact elsewhere. No
-Windows run has checked it; no CI job selects the class there. DYD-3362 is folded in: this record's
-chronology, the POSIX case counts and the `--host claude` example. DYD-3363, the product's reading
-of `\`, stays out of this test-only change.
+`417763053` moves the lift tests' fixture, unchanged, into `GuardLiftCommandTests.Fixture.cs`, a
+partial class, so every file stays under 20,000 bytes. The area ran 79/79 on it
+(`run-1797507578326-e2f9d580`). The plants, the hostile runs and the full suite above ran on the
+same tests one file earlier. How each
+review round's blockers were closed, with their plants, is in
+[the red-check record](./dyd-1741-guard-cli-rebuild-plants.md#review-rounds).
 
 ## Host refusals on the way
 
@@ -224,3 +224,5 @@ of `\`, stays out of this test-only change.
   The identical loop ran once as a script file outside the repository, by its literal path.
 - The guard refused a `cd` chained before the full-suite command and printed the command without
   it. That command ran once, as printed, from the repository root.
+- In round 2 the guard refused the fixture move for a `$f` variable and prescribed literal paths.
+  The identical commands ran once with the literal paths.
