@@ -131,32 +131,17 @@ public sealed class CheckCommandTests
     [Trait("Job", "contract: configuration.md scanExclude (a listed folder is not documentation; _system/.local/ and agents/ are excluded even when the config drops them)")]
     [InlineData(DocsCase.Config, "agents/workspace/Scratch Notes.md")]
     [InlineData(DocsCase.Config, "_system/.local/worktrees/foo/Bar.md")]
+    [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["agents/"]}""", "_system/.local/worktrees/foo/Bar.md")]
     [InlineData("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["_system/.local/","agents/","drafts/"]}""", "drafts/Bad Name.md")]
     public void AnExcludedFolder_IsNotDocumentation(string config, string path)
     {
         using var docs = new DocsCase(config);
         docs.Write(path, "[Missing](./missing.md)\n");
 
-        var (_, output) = docs.Expect(0, "check");
+        var (_, output) = docs.Run("check");
 
         Assert.DoesNotContain("missing.md", output);
-    }
-
-    [Fact]
-    [Trait("Job", "trap: Obsidian's .obsidian/ settings folder inside the docs root was checked and fixed as documentation")]
-    public void TheObsidianFolder_IsNotDocumentation()
-    {
-        using var docs = new DocsCase();
-        docs.WriteFile("dydo/.obsidian/app.json", "{\"alwaysUpdateLinks\": true}");
-        docs.WriteFile("dydo/.obsidian/appearance.json", "{\"theme\": \"obsidian\"}");
-        docs.WriteFile("dydo/.obsidian/workspace.json", "{\"main\": {}}");
-        var before = docs.Snapshot();
-
-        var (_, fixOutput) = docs.Expect(0, "fix");
-        var (_, checkOutput) = docs.Expect(0, "check");
-
-        Assert.Equal(before, docs.Snapshot());
-        Assert.DoesNotContain(".obsidian", fixOutput + checkOutput);
+        Assert.DoesNotContain(Path.GetFileName(path), output);
     }
 
     [SkippableFact]

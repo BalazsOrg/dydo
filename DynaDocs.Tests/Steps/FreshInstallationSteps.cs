@@ -27,6 +27,18 @@ public class FreshInstallationSteps(CliScenario scenario)
         Assert.Equal(expected, enabled);
     }
 
+    [When("I check the documentation")]
+    public Task Check() => scenario.RunAsync("check");
+
+    [Then("the documentation has no validation errors or warnings")]
+    public void ValidDocumentation()
+    {
+        var result = scenario.Result;
+        Assert.True(result.ExitCode == 0, result.Stdout + result.Stderr);
+        Assert.DoesNotContain("WARNINGS:", result.Stdout);
+        Assert.DoesNotContain("ERRORS:", result.Stdout);
+    }
+
     [Then("the documentation has no validation errors but has warnings")]
     public void WarningsOnly()
     {
