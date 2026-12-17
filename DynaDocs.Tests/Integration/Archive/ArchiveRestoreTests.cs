@@ -33,7 +33,9 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
                 File.WriteAllText(Path.Combine(tree, "mine.txt"), "made after the archive\n");
                 break;
             default:
-                Git("update-ref", $"refs/dydo-restored/{id}/tip-0000", Git("rev-parse", "main"));
+                // A commit no tip can be: main itself is one, since a new branch's reflog starts there.
+                var unrelated = Git("commit-tree", Git("rev-parse", "main^{tree}"), "-m", "not archived");
+                Git("update-ref", $"refs/dydo-restored/{id}/tip-0000", unrelated);
                 break;
         }
         var before = Targets();
@@ -77,6 +79,27 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         (await DydoAsync("archive", "restore", id)).AssertSuccess();
         Assert.Equal(tip, Ref("refs/heads/topic"));
         Assert.Equal([id], ArchiveIds());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1133, the old ChangedRestoreInputs rows (a changed repository exclude refuses the restore before any ref, and is not rewritten)")]
+    public async Task ChangedRepositoryExclude_RefusesTheRestore_BeforeAnyRef()
+    {
+        var exclude = Path.Combine(TestDir, ".git", "info", "exclude");
+        Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
+        File.WriteAllText(exclude, "local-only.log\n");
+        var tree = Worktree("topic");
+        File.WriteAllText(Path.Combine(tree, "local-only.log"), "ignored by the repository's exclude\n");
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+        File.WriteAllText(exclude, "something-else.log\n");
+        var before = Targets();
+
+        var restore = await DydoAsync("archive", "restore", ArchiveIds().Single());
+
+        restore.AssertExitCode(2);
+        Assert.Equal(before, Targets());
+        Assert.Equal("something-else.log\n", File.ReadAllText(exclude));
+        Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
     }
 
     [Fact]
