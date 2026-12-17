@@ -109,6 +109,30 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         AssertTimesAndDirectory(whole, Now, Now.AddMinutes(5), src);
     }
 
+    // The clock time each zone label names on the line that gives both, in either order and wording:
+    // the line splits into clauses at ',' or ';', and a clause's label is "UTC" or "local", its time
+    // the first hh:mm not part of a +hh:mm offset.
+    private static Dictionary<string, string> ExpiryByLabel(string stdout)
+    {
+        var line = stdout.Split('\n').Single(l => l.Contains("UTC", StringComparison.Ordinal) && l.Contains("local", StringComparison.OrdinalIgnoreCase));
+        var times = new Dictionary<string, string>();
+        foreach (var clause in line.Split(',', ';'))
+        {
+            var label = ZoneLabel(clause);
+            var time = System.Text.RegularExpressions.Regex.Match(clause, @"(?<![+\-\d:])(\d{1,2}:\d{2})");
+            if (label != null && time.Success)
+                times[label] = time.Groups[1].Value.PadLeft(5, '0');
+        }
+        return times;
+    }
+
+    private static string? ZoneLabel(string clause)
+    {
+        if (clause.Contains("UTC", StringComparison.Ordinal))
+            return "UTC";
+        return clause.Contains("local", StringComparison.OrdinalIgnoreCase) ? "local" : null;
+    }
+
     // The fields by meaning, in any order: the lift time and expiry as UTC instants, and the directory.
     private static void AssertTimesAndDirectory(JsonObject line, DateTimeOffset lifted, DateTimeOffset expires, string cwd)
     {
@@ -117,11 +141,12 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal(cwd, (string?)line["cwd"]);
     }
 
+    // A UTC timestamp in either zero-offset spelling, Z or ±00:00; an absent or nonzero offset fails.
     private static DateTime Utc(JsonNode? value)
     {
-        var time = DateTime.Parse((string)value!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
-        Assert.Equal(DateTimeKind.Utc, time.Kind);
-        return time;
+        var text = (string)value!;
+        Assert.Matches(@"(Z|[+-]00:?00)$", text);
+        return DateTimeOffset.Parse(text, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime;
     }
 
     [Theory]
@@ -137,10 +162,8 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         result.AssertSuccess();
         foreach (var name in opened)
             result.AssertStdoutContains(name);
-        // The expiry, 17:00 UTC, is 18:00 in the user's UTC+1 zone; only the clock times are asserted.
-        result.AssertStdoutContains("18:00");
-        result.AssertStdoutContains("17:00");
-        result.AssertStdoutContains("UTC");
+        // The expiry, 17:00 UTC, is 18:00 in the user's UTC+1 zone.
+        Assert.Equal(new Dictionary<string, string> { ["local"] = "18:00", ["UTC"] = "17:00" }, ExpiryByLabel(result.Stdout));
         result.AssertStdoutContains("every worktree");
     }
 

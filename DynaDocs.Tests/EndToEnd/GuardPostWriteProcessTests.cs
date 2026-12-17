@@ -77,6 +77,23 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.Contains("skills/grill/SKILL.md:2:", Context(result));
     }
 
+    // stdin stays open with no payload until the process is gone. The 4 s wait ends inside the 5 s
+    // deadline, so the hook completes normally; a longer wait runs into the deadline and warns.
+    [Theory]
+    [Trait("Job", "contract: guard-system-hook.md the post-write hook waits at most 4 seconds for its payload, inside the 5-second deadline: with stdin held open and no payload it exits 0 with no notice and no deadline warning, on Claude's and Codex's argv")]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    public void AnOpenStdinWithNoPayload_EndsTheWaitBeforeTheDeadline(string host)
+    {
+        var project = Project();
+
+        var result = RunIn(project, "", Bound, "dotnet", Dydo(host == "claude" ? Claude : Codex));
+
+        Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}\n{result.Stderr}");
+        Assert.Null(Context(result));
+        Assert.DoesNotContain("deadline", result.Stderr);
+    }
+
     [SkippableFact]
     [Trait("Job", "contract: guard-system-hook.md a written file with no length, such as a FIFO, is not read; trap: DYD-1892 a FIFO under skills/ hung the hook in its read")]
     public void AFifoUnderSkills_IsNotRead()
