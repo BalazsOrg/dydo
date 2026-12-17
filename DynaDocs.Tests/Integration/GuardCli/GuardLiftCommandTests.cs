@@ -1,0 +1,279 @@
+namespace DynaDocs.Tests.Integration.GuardCli;
+
+using System.Text.Json.Nodes;
+using DynaDocs.Commands;
+using DynaDocs.Services;
+using DynaDocs.Tests.Integration.GuardHook;
+
+/// <summary>
+/// <c>dydo guard lift &lt;minutes&gt; [path]</c> as the user runs it (dydo/reference/dydo-commands-core.md,
+/// dydo guard lift; DR 075 §9): what it accepts and refuses, the record line it appends and where,
+/// what it prints, and what it opens, read back through the diagnostic <c>dydo guard --action write</c>.
+/// The hook's write routes under a lift are the guard-hook area's (<c>GuardHookLiftTests</c>).
+/// </summary>
+[Collection("Integration")]
+public sealed class GuardLiftCommandTests : GuardHookCaseBase
+{
+    // 2026-12-08 16:30 UTC; the user's zone is UTC+1.
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
+
+    private string Record => Path.Combine(TestDir, ".git", "dydo", "guard-lift.log");
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, <minutes> is a positive whole number; anything else, or none, exits non-zero and records no lift")]
+    [InlineData("0 dydo.json")]
+    [InlineData("-5")]
+    [InlineData("1.5 dydo.json")]
+    [InlineData("ten")]
+    [InlineData("")]
+    public async Task Minutes_NotAPositiveWholeNumber_IsRefused(string arguments)
+    {
+        await InitRepoAsync();
+
+        var result = await LiftAsync(Now, arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.False(File.Exists(Record), "a refused lift records nothing");
+    }
+
+    // {T} is the project. A row with a folder runs the lift from that subfolder.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, a path relative to the project root or absolute opens that one file: a diagnosed write to it passes where it was refused before, and the rest of the tier stays refused")]
+    [InlineData("dydo.json", null)]
+    [InlineData("./src/../dydo.json", null)]
+    [InlineData("{T}/dydo.json", null)]
+    [InlineData("dydo.json", "src")]
+    public async Task PathLift_OpensThatOneFile(string path, string? folder)
+    {
+        await InitRepoAsync();
+        AssertRefused(await WriteAsync("dydo.json"), ProtectedRefusal);
+        if (folder != null) Environment.CurrentDirectory = Directory.CreateDirectory(Path.Combine(TestDir, folder)).FullName;
+
+        (await LiftAsync(null, "30", path.Replace("{T}", TestDir))).AssertSuccess();
+
+        AssertAllowed(await WriteAsync(Path.Combine(TestDir, "dydo.json")));
+        AssertRefused(await WriteAsync(Path.Combine(TestDir, "dydo", "index.md")), ProtectedRefusal);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, without a path the lift opens the whole protected tier and never off-limits: dydo.json, dydo/index.md and dydo/files-off-limits.md open, .env and dydo/_system stay refused")]
+    public async Task WholeLift_OpensTheProtectedTier_NotOffLimits()
+    {
+        await InitRepoAsync();
+
+        (await LiftAsync(null, "30")).AssertSuccess();
+
+        foreach (var path in new[] { "dydo.json", "dydo/index.md", "dydo/files-off-limits.md" })
+            AssertAllowed(await WriteAsync(path));
+        AssertRefused(await WriteAsync(".env"), OffLimitsRefusal);
+        AssertRefused(await WriteAsync("dydo/_system/types.json"), OffLimitsRefusal);
+    }
+
+    // {R} is the lift record.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, a lift never opens off-limits: naming an off-limits path, dydo/_system or the lift record exits 2 and records nothing")]
+    [InlineData(".env")]
+    [InlineData("dydo/_system/types.json")]
+    [InlineData(".git/dydo/guard-lift.log")]
+    [InlineData("{R}")]
+    public async Task OffLimitsPath_IsRefused(string path)
+    {
+        await InitRepoAsync();
+
+        var result = await LiftAsync(Now, "30", path.Replace("{R}", Record));
+
+        result.AssertExitCode(2);
+        Assert.Contains("off-limits", result.Stderr);
+        Assert.False(File.Exists(Record), "a refused lift records nothing");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, each lift appends one JSON line to <git common dir>/dydo/guard-lift.log with its path or \"whole\": true, the lift time and expiry in UTC, and the working directory")]
+    public async Task EachLift_AppendsOneRecordLine()
+    {
+        await InitRepoAsync();
+
+        (await LiftAsync(Now, "30", "dydo.json")).AssertSuccess();
+        (await LiftAsync(Now, "5")).AssertSuccess();
+
+        var lines = File.ReadAllLines(Record);
+        Assert.Equal(2, lines.Length);
+        var path = JsonNode.Parse(lines[0])!.AsObject();
+        Assert.Equal("dydo.json", (string?)path["path"]);
+        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T17:00:00Z", TestDir], Values(path));
+        var whole = JsonNode.Parse(lines[1])!.AsObject();
+        Assert.True((bool?)whole["whole"]);
+        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T16:35:00Z", TestDir], Values(whole));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, the command prints the paths it opened, the expiry in local time and UTC, and that the lift covers every worktree")]
+    [InlineData("dydo.json", new[] { "dydo.json" })]
+    [InlineData(null, new[] { "dydo.json", "dydo/index.md", "dydo/files-off-limits.md" })]
+    public async Task Report_NamesWhatOpensUntilWhenAndItsScope(string? path, string[] opened)
+    {
+        await InitRepoAsync();
+
+        var result = await LiftAsync(Now, path == null ? ["30"] : ["30", path]);
+
+        result.AssertSuccess();
+        foreach (var name in opened)
+            result.AssertStdoutContains(name);
+        result.AssertStdoutContains("2026-12-08 18:00:00 +01:00");
+        result.AssertStdoutContains("2026-12-08 17:00:00 UTC");
+        result.AssertStdoutContains("every worktree");
+    }
+
+    // {T} is the project; {N} its folder's name. The second path leaves the repository through '..'.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, a path may lie outside the protected tier and is lifted as named from the checkout's root; one outside the repository is named absolutely")]
+    [InlineData("src/.eslintrc.json", "src/.eslintrc.json")]
+    [InlineData("../{N}-lint.json", "{T}-lint.json")]
+    public async Task PathOutsideTheTier_IsRecorded(string path, string recorded)
+    {
+        await InitRepoAsync();
+
+        (await LiftAsync(Now, "30", path.Replace("{N}", Path.GetFileName(TestDir)))).AssertSuccess();
+
+        var line = Assert.Single(File.ReadAllLines(Record));
+        Assert.Equal(recorded.Replace("{T}", TestDir), (string?)JsonNode.Parse(line)!["path"]);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, the record sits in the git common dir and names the path from the root of the checkout holding it: a lift made in a linked worktree opens the file in the main checkout")]
+    public async Task LiftInALinkedWorktree_OpensTheFileInTheMainCheckout()
+    {
+        await InitRepoAsync();
+        Assert.True(GuardLift.FindGitCommonDir(HostScratch) == null, "a repository encloses the scratch folder; this case would write in it");
+        var worktree = Path.Combine(HostScratch, "wt");
+        Git(TestDir, "worktree", "add", "-b", "wt", worktree);
+        Environment.CurrentDirectory = worktree;
+
+        (await LiftAsync(null, "30", "dydo.json")).AssertSuccess();
+
+        Assert.Equal("dydo.json", (string?)JsonNode.Parse(Assert.Single(File.ReadAllLines(Record)))!["path"]);
+        Environment.CurrentDirectory = TestDir;
+        AssertAllowed(await WriteAsync("dydo.json"));
+    }
+
+    // structure.root names the docs folder; dydo/_system/** is built-in off-limits under the project root.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the lift covers this checkout only, and a whole lift opens the tier but never the record; trap: DYD-2272 (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
+    [InlineData(null)]
+    [InlineData("handbook")]
+    public async Task OutsideGit_RecordsUnderTheProjectsSystemFolder(string? docsRoot)
+    {
+        Assert.True(GuardLift.FindGitCommonDir(TestDir) == null, "a repository encloses the temp folder; this case would lift in it");
+        await InitProjectAsync();
+        if (docsRoot != null)
+        {
+            var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
+            config["structure"] = new JsonObject { ["root"] = docsRoot };
+            WriteFile("dydo.json", config.ToJsonString());
+        }
+
+        var result = await LiftAsync(null, "30");
+
+        result.AssertSuccess();
+        Assert.DoesNotContain("every worktree", result.Stdout);
+        AssertFileExists("dydo/_system/.local/guard-lift/guard-lift.log");
+        AssertAllowed(await WriteAsync("dydo.json"));
+        AssertRefused(await WriteAsync("dydo/_system/.local/guard-lift/guard-lift.log"), OffLimitsRefusal);
+    }
+
+    // Lifted ten minutes ahead of the clock the diagnosed write runs on.
+    [Fact]
+    [Trait("Job", "trap: DYD-2261 a lift held before the moment the user made it")]
+    public async Task Lift_DoesNotHoldBeforeItWasMade()
+    {
+        await InitRepoAsync();
+
+        (await LiftAsync(DateTimeOffset.UtcNow.AddMinutes(10), "30", "dydo.json")).AssertSuccess();
+
+        AssertRefused(await WriteAsync("dydo.json"), ProtectedRefusal);
+    }
+
+    // A stray empty /tmp/.git on a shared machine once took a test's record (DYD-2255 hop 1).
+    [Fact]
+    [Trait("Job", "trap: DYD-2255 a .git folder with no HEAD, which git does not read as a repository, took the lift record")]
+    public async Task DotGitWithoutHead_IsNoRepository()
+    {
+        await InitRepoAsync();
+        var inner = Path.Combine(TestDir, "inner");
+        Directory.CreateDirectory(Path.Combine(inner, ".git"));
+        File.WriteAllText(Path.Combine(inner, "dydo.json"), "{}");
+        Environment.CurrentDirectory = inner;
+
+        (await LiftAsync(Now, "30", "dydo.json")).AssertSuccess();
+
+        Assert.Equal("inner/dydo.json", (string?)JsonNode.Parse(Assert.Single(File.ReadAllLines(Record)))!["path"]);
+        Assert.False(Directory.Exists(Path.Combine(inner, ".git", "dydo")), "the empty .git took the record");
+    }
+
+    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release. Only the main
+    // checkout's files-off-limits.md names a worktree's dydo.json, from the main checkout's root. The
+    // user lifts the release worktree's dydo.json from the main checkout, or from inside that worktree.
+    [Theory]
+    [Trait("Job", "trap: DYD-2278 (round-6 blocker), a path lift is refused with exit 2 when an enclosing checkout's explicit files-off-limits.md rule marks the path under that checkout's dydo/_system, however the user names it; a rule naming another worktree leaves it open")]
+    [InlineData("dydo/_system/.local/worktrees/release/dydo.json", false, 2)]
+    [InlineData("dydo/_system/.local/worktrees/release/dydo.json", true, 2)]
+    [InlineData("dydo/_system/.local/worktrees/other/dydo.json", false, 0)]
+    [InlineData("dydo/_system/.local/worktrees/other/dydo.json", true, 0)]
+    public async Task PathAnEnclosingCheckoutMarksUnderItsSystemFolder_IsRefused(string rule, bool fromWorktree, int exitCode)
+    {
+        await InitRepoAsync();
+        var nested = Path.Combine(TestDir, "dydo", "_system", ".local", "worktrees", "release");
+        Git(TestDir, "worktree", "add", "-b", "release", nested);
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Off-Limits\n```\n{rule}\n```\n");
+        Environment.CurrentDirectory = fromWorktree ? nested : TestDir;
+
+        var result = await LiftAsync(Now, "30", fromWorktree ? "dydo.json" : "dydo/_system/.local/worktrees/release/dydo.json");
+
+        result.AssertExitCode(exitCode);
+        Assert.Equal(exitCode == 0, File.Exists(Record));
+    }
+
+    // ---- Fixture ----
+
+    private async Task InitRepoAsync()
+    {
+        await InitProjectAsync();
+        Git(TestDir, "init", "-b", "main");
+        Git(TestDir, "config", "user.name", "Test");
+        Git(TestDir, "config", "user.email", "test@example.com");
+        Git(TestDir, "config", "commit.gpgsign", "false");
+        Git(TestDir, "add", "-A");
+        Git(TestDir, "commit", "-m", "seed");
+    }
+
+    private static void Git(string directory, params string[] args) => PushedRepository.Git(directory, args);
+
+    // Every string value of a record line other than its path, in order.
+    private static List<string> Values(JsonObject line) =>
+        line.Where(p => p.Key != "path" && p.Value is JsonValue v && v.TryGetValue<string>(out _)).Select(p => (string)p.Value!).ToList();
+
+    /// <summary>The user's lift, made at <paramref name="at"/> in UTC+1, or on the real clock when null.</summary>
+    private Task<CommandResult> LiftAsync(DateTimeOffset? at, params string[] arguments) =>
+        RunAsync(GuardLiftCommand.Create(at == null ? null : new UserClock(at.Value)), arguments);
+
+    private Task<CommandResult> WriteAsync(string path) =>
+        RunAsync(GuardCommand.Create(), "--action", "write", "--path", path);
+
+    private static void AssertAllowed(CommandResult result) =>
+        Assert.True(result.ExitCode == 0, $"expected an allow: exit {result.ExitCode}\n{result.Stderr}");
+
+    private static void AssertRefused(CommandResult result, string refusal)
+    {
+        Assert.True(result.ExitCode == 2, $"expected exit 2: exit {result.ExitCode}\n{result.Stderr}");
+        Assert.StartsWith(refusal, result.Stderr);
+    }
+
+    private sealed class UserClock(DateTimeOffset now) : TimeProvider
+    {
+        private static readonly TimeZoneInfo PlusOne = TimeZoneInfo.CreateCustomTimeZone("dydo-test+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1");
+
+        public override DateTimeOffset GetUtcNow() => now;
+
+        public override TimeZoneInfo LocalTimeZone => PlusOne;
+    }
+}
