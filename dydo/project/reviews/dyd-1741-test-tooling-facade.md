@@ -210,5 +210,8 @@ No other refusal.
 | New C# area | 5 methods, 15 rows | 1 s |
 | Python test row, whole | 83 → 132, with 9 failures on both, identical at base and head | 3.7 s → 28.8 s |
 
+The full .NET suite ran once, on `4d5b6a8a`, through `run_tests.py` under the gate lock and the cap:
+`Passed: 4735, Skipped: 39, Failed: 0`, 5 m 4 s.
+
 The nine inherited failures are in `test_coverage_metric.py` and the c8 tests (parts 2a, 2b and 3).
 They need the pinned `.static-gates/python` and the coverage pnpm store, which this host lacks.
