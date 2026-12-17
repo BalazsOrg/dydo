@@ -25,10 +25,10 @@ GitHub, or where the target ref ended. Each method carries one `Job` trait.
 | Both pins are full 40-character hex SHAs, checked before any call, head first; `--dry-run` writes nothing | `MergeCommandLineTests` |
 | The repository is the one origin names (HTTPS, scp, `ssh://`, ports, credentials, `insteadOf`); refusals for no origin, no project, a nested repository and a top level that is not the `dydo.json` folder; an SSH alias host and an unreachable GitHub are tool errors; `GIT_*`, `GH_REPO` and `GH_HOST` change nothing; the PR is in that repository | `MergeRepositoryTests` |
 | A closed PR first (already integrated whatever the pin, else refused); draft and fork refused; Base (feature pattern, git's branch-name rule, default branch read fresh in any case, `origin/HEAD`, master/main, unreadable default); Head; the tip from the ref equals the pin, dry run or real | `MergeTargetTests` |
-| The Independent review section and its bounds, the PASS line grammar, abbreviations GitHub resolves, the rubric, a FAIL for the SHA, the reviewed base, the no-base note, the `found PASS` lines | `MergeReviewTests` |
-| Suites, runs and statuses to the last page; green conclusions; required checks from protection and rulesets; the `blacksmith-sh` exception in every form; ignored suites named; unreadable checks are tool errors | `MergeChecksTests` |
-| `POST /merges` with the validated base and SHA after a re-read of the ref; the commit message and trailers; 409, 404, 204, 403 and 422; the first-parent check; the receipt; `yes`, `pending` or `unverified`, never `no`; the default-branch warning; a safe rerun | `MergeLandingTests` |
-| The two-parent commit and the unforced `updateRefs` from the pin; a base that moved, a base that is gone, a failed move, a lost answer; every write on the pin | `MergeTwoParentTests` |
+| The Independent review section and its bounds, the PASS line grammar, abbreviations GitHub resolves, the rubric, a FAIL for the SHA, the reviewed base, the no-base note for a missing or unparsed base (`; base nope`), the `found PASS` lines; a real merge without a usable PASS writes nothing | `MergeReviewTests` |
+| Suites, runs and statuses to the last page; green conclusions; required checks from protection and rulesets; the `blacksmith-sh` exception in every form; ignored suites named on a merge and a dry run; unreadable checks are tool errors; a real merge whose checks are not green writes nothing | `MergeChecksTests` |
+| `POST /merges` with the validated base and SHA after a re-read of the ref; the commit message and trailers; 409, 404, 204, 403 and 422; the first-parent check; the receipt; `yes`, `pending` after about four seconds, or `unverified`, never `no`; the default-branch warning; a safe rerun | `MergeLandingTests` |
+| The two-parent commit and the unforced `updateRefs` from the pin; a base that moved, a base that is gone, a failed move, a lost answer; every write on the pin; the receipt's rereads after the hand-built merge | `MergeTwoParentTests` |
 
 `MergeScenario`, `FakeGitHub` and `TargetBranch` stay as fixtures. The scenario now allocates under
 `FixtureRoot` and swaps the homes through `HostIsolation`.
@@ -37,8 +37,8 @@ GitHub, or where the target ref ended. Each method carries one `Job` trait.
 say `dydo merge` accepts a PASS on an ancestor reached by clean syncs, needs a green DYTEST receipt keyed by
 the combined tree, and refuses a hand-shaped merge. None of these is built: the command reads only a PASS on
 the head and has no receipt or merge-tree check. The command contract
-(`dydo-commands-delivery.md`) promises none of them. No case was written for them. They are reported to the
-captain as a spec-code gap and not fixed here.
+(`dydo-commands-delivery.md`) promises none of them. No case was written for them.
+[DYD-3336](https://linear.app/bodnar-balazs/issue/DYD-3336) owns them.
 
 ## Traps
 
@@ -46,9 +46,13 @@ Ported as boundary cases, each tagged `trap:`:
 - **DYD-523:** a stale `base.sha` with the pin on the ref lands on the ref; a pin off the ref is refused,
   dry run or real; the ref is re-read before the POST.
 - **DYD-523 r1:** a base moved into the SHA's history fails the two-parent move.
-- **DYD-535:** the receipt never says `no` after a successful write.
-- **DYD-618, DYD-624:** colon fields. The pr-ready half of the shared-grammar scenario goes to guard-routes.
-- **DYD-1105, DYD-1121:** the inert app's suite is ignored only in its exact form, and named.
+- **DYD-535:** the receipt never says `no` after a successful write. Its rows cover delayed, persistently
+  false and failed rereads on the hand-built two-parent path, where it was found, and on the POST path.
+  Rereads that run out take about four seconds.
+- **DYD-618, DYD-624:** colon fields, and a base field that names no SHA (`; base nope`), merged with the
+  skipped-base note. The pr-ready half of the shared-grammar scenario goes to guard-routes.
+- **DYD-1105:** the inert app's ignored suite is named on a dry run and on a real merge.
+- **DYD-1121:** `dytest-ci-balazsorg`'s queued empty suite is not exempt.
 - **LC on a free plan:** the rulesets read answers `403 Upgrade to GitHub`, and nothing is required.
 
 Dropped, since they test what never happens in practice:
@@ -64,7 +68,7 @@ Dropped, since they test what never happens in practice:
 |---|---|---|
 | `review-pass-grammar.feature`, the `pr-ready` half | `dydo pr-ready` reading the same PASS grammar | guard-routes |
 | `ReviewPassGrammarSteps.cs` | step bindings only the deleted feature used | deleted with it |
-| The DR 065 ancestor-PASS, DYTEST-receipt and hand-shaped rules | unbuilt behaviour | the captain, as a spec-code gap |
+| The DR 065 ancestor-PASS, DYTEST-receipt and hand-shaped rules | unbuilt behaviour | DYD-3336 |
 
 ## Red-check record
 
@@ -76,126 +80,18 @@ production tree clean. 110 plants: 109 red, 1 equivalent. Three first went to a 
 (IDE0051, IDE0052, IDE0060 on an orphaned member). They were rewritten to keep the member referenced and
 re-run red: P12, P57 and P60. Most reds are an assertion on the exit, line or write. Some show the fake
 GitHub refusing an unserved call, where the plant took the run past the check it removed, or to the wrong
-repository: P08, P14, P36-P38 and P53.
+repository: P08, P14, P36-P38, P53 and R11.
 
 P32 is equivalent. `git check-ref-format --branch` refuses `feature//x`, `feature/x/` and `feature/x/.y` on
 its own, so the regex's empty-segment rule has no outcome of its own.
 
-Tests are named by class and the method's first part (`CommandLine.AnythingButTwoFullPins` is
-`MergeCommandLineTests.AnythingButTwoFullPins_IsRefusedBeforeAnyCall`). Red rows are failed of total.
+Review round 1 ([DYD-3337](https://linear.app/bodnar-balazs/issue/DYD-3337)) failed `1f4faf8e2` on four
+blockers. The fix added the rows above and 18 plants, R01-R18, run the same way on the fix's tree. All 18
+went red. R01-R07 plant the write-path, DYD-535, DYD-1121 and unparsed-base gaps. R08 and R09 replace P93
+and P94, whose method was split so that each tag is true. R10-R18 cover the seven methods no earlier plant
+selected. A script lists every test method and the red plants that selected it: 72 of 72 are covered.
 
-| Plant | Planted in | Tests selected | Red rows |
-|---|---|---|---|
-| P01-head-pin-any-text | `PullRequestMerge.cs` | CommandLine.AnythingButTwoFullPins | 5/13 |
-| P02-base-pin-any-text | `PullRequestMerge.cs` | CommandLine.AnythingButTwoFullPins | 5/13 |
-| P03-base-pin-first | `PullRequestMerge.cs` | CommandLine.AnythingButTwoFullPins | 2/13 |
-| P04-head-pin-case-kept | `PullRequestMerge.cs` | CommandLine.UpperCasePins | 2/3 |
-| P05-base-pin-case-kept | `PullRequestMerge.cs` | CommandLine.UpperCasePins | 2/3 |
-| P06-dry-run-merges | `PullRequestMerge.cs` | CommandLine.TheDryRunOption | 1/1 |
-| P07-host-case-kept | `OriginRepository.cs` | Repository.OriginsUrl | 1/9 |
-| P08-dot-git-kept | `OriginRepository.cs` | Repository.OriginsUrl | 5/9 |
-| P09-scp-form-unread | `OriginRepository.cs` | Repository.OriginsUrl, Repository.AnOriginOnAnSshAliasHost | 3/11 |
-| P10-https-port-unread | `OriginRepository.cs` | Repository.OriginsUrl | 2/9 |
-| P11-ssh-alias-passes | `MergeCheckout.cs` | Repository.AnOriginOnAnSshAliasHost | 2/2 |
-| P12-any-top-level | `MergeCheckout.cs` | Repository.AnythingButTheProjectsOwnCheckout | 2/3 |
-| P13-no-project-uses-cwd | `MergeCheckout.cs` | Repository.AnythingButTheProjectsOwnCheckout | 1/3 |
-| P14-git-inherits-env | `MergeCheckout.cs` | Repository.AnEnvironmentPointingElsewhere | 1/4 |
-| P15-gh-keeps-gh-repo | `GhApi.cs` | Repository.AnEnvironmentPointingElsewhere | 1/4 |
-| P16-gh-keeps-gh-host | `GhApi.cs` | Repository.AnEnvironmentPointingElsewhere | 1/4 |
-| P17-pr-any-repository | `PullRequestMerge.cs` | Repository.APrOutsideOriginsRepository | 1/2 |
-| P18-pr-404-tool-error | `PullRequestMerge.cs` | Repository.APrOutsideOriginsRepository | 1/2 |
-| P19-ssh-hint-gone | `PullRequestMerge.cs` | Repository.GhThatCannotReachGitHub | 1/2 |
-| P20-reconcile-compares-pin | `PullRequestMerge.cs` | Target.AClosedPrAlreadyInItsFeatureBase | 2/3 |
-| P21-reconcile-any-base | `PullRequestMerge.cs` | Target.AnyOtherClosedPr | 3/5 |
-| P22-reconcile-any-sha | `PullRequestMerge.cs` | Target.AnyOtherClosedPr | 1/5 |
-| P23-draft-passes | `PullRequestMerge.cs` | Target.ADraftOrAForkPr | 1/3 |
-| P24-fork-passes | `PullRequestMerge.cs` | Target.ADraftOrAForkPr | 2/3 |
-| P25-default-passes | `PullRequestMerge.cs` | Target.TheDefaultBranch, Target.TheLocalOriginHeadsBranch | 5/8 |
-| P26-default-case-sensitive | `PullRequestMerge.cs` | Target.TheDefaultBranch, Target.TheLocalOriginHeadsBranch | 2/8 |
-| P27-origin-head-unread | `PullRequestMerge.cs` | Target.TheLocalOriginHeadsBranch | 2/2 |
-| P28-master-main-pass | `PullRequestMerge.cs` | Target.TheDefaultBranch | 3/6 |
-| P29-master-main-case-sensitive | `PullRequestMerge.cs` | Target.TheDefaultBranch | 1/6 |
-| P30-feature-any-case | `FeatureBranch.cs` | Target.ABaseOutsideTheFeaturePattern | 1/15 |
-| P31-segment-any-start | `FeatureBranch.cs` | Target.ABaseOutsideTheFeaturePattern | 2/15 |
-| P32-empty-segments | `FeatureBranch.cs` | Target.ABaseOutsideTheFeaturePattern | 0/15 (equivalent) |
-| P33-no-check-ref-format | `FeatureBranch.cs` | Target.ABaseOutsideTheFeaturePattern | 2/15 |
-| P34-unreadable-default-assumed | `PullRequestMerge.cs` | Target.AnUnreadableDefaultBranch | 4/4 |
-| P35-head-unchecked | `PullRequestMerge.cs` | Target.AHeadThatMovedPastTheReview | 1/1 |
-| P36-pin-unchecked | `PullRequestMerge.cs` | Target.ABranchOffThePin, TwoParent.EveryWrite, Landing.ATipThatMovedBeforeThePost | 7/9 |
-| P37-dyd523-trusts-base-sha | `PullRequestMerge.cs` | Target.AStaleBaseShaWithThePinOnTheRef, Target.ABranchOffThePin, TwoParent.EveryWrite | 8/10 |
-| P38-dry-run-skips-pin | `PullRequestMerge.cs` | Target.ABranchOffThePin | 2/4 |
-| P39-no-reread-before-post | `PullRequestMerge.cs` | Landing.ATipThatMovedBeforeThePost, Landing.AReviewedGreenPr | 2/2 |
-| P40-base-gone-tool-error | `PullRequestMerge.cs` | Target.ABaseGoneBeforeTheChecks | 1/1 |
-| P41-base-gone-at-move-tool-error | `PullRequestMerge.cs` | TwoParent.ABaseGoneBeforeTheRefMove | 1/1 |
-| P42-section-ends-only-at-h2 | `IndependentReview.cs` | Review.AnythingButAPassLineForTheSha | 1/10 |
-| P43-section-unbounded | `IndependentReview.cs` | Review.AnythingButAPassLineForTheSha | 2/10 |
-| P44-h3-ends-section | `IndependentReview.cs` | Review.APassLineForTheSha | 1/13 |
-| P45-whole-body-read | `IndependentReview.cs` | Review.AnythingButAPassLineForTheSha | 3/10 |
-| P46-hyphen-only | `IndependentReview.cs` | Review.APassLineForTheSha | 3/13 |
-| P47-fences-dropped | `IndependentReview.cs` | Review.APassLineForTheSha | 1/13 |
-| P48-candidate-colon | `IndependentReview.cs` | Review.APassLineForTheSha | 2/13 |
-| P49-base-colon | `IndependentReview.cs` | Review.APassLineForTheSha | 2/13 |
-| P50-candidate-backtick | `IndependentReview.cs` | Review.APassLineForTheSha | 1/13 |
-| P51-base-backtick | `IndependentReview.cs` | Review.APassLineForTheSha | 1/13 |
-| P52-candidate-anywhere | `IndependentReview.cs` | Review.AnythingButAPassLineForTheSha | 1/10 |
-| P53-six-hex | `IndependentReview.cs` | Review.AnythingButAPassLineForTheSha | 1/10 |
-| P54-case-kept | `IndependentReview.cs` | Review.APassLineForTheSha | 1/13 |
-| P55-prefix-trusted | `PullRequestMerge.cs` | Review.AnAbbreviatedCandidate | 2/4 |
-| P56-ambiguous-tool-error | `PullRequestMerge.cs` | Review.AnAbbreviatedCandidate | 1/4 |
-| P57-any-rubric | `PullRequestMerge.cs` | Review.APassOfAnotherRubric, Review.ACodeDocsOrPass | 6/6 |
-| P58-fail-ignored | `PullRequestMerge.cs` | Review.AFailForTheSha | 2/2 |
-| P59-any-fail-refuses | `PullRequestMerge.cs` | Review.AFailForAnotherCandidate | 1/1 |
-| P60-base-unchecked | `PullRequestMerge.cs` | Review.APassNamingABase | 3/5 |
-| P61-contains-any-relation | `PullRequestMerge.cs` | Review.APassNamingABase | 2/5 |
-| P62-contains-not-identical | `PullRequestMerge.cs` | Review.APassNamingABase, Target.AClosedPrAlreadyInItsFeatureBase | 2/8 |
-| P63-no-base-note-gone | `PullRequestMerge.cs` | Review.APassNamingNoBase | 1/1 |
-| P64-found-lists-fails | `PullRequestMerge.cs` | Review.AMissingPass | 1/1 |
-| P65-found-repeats | `PullRequestMerge.cs` | Review.AMissingPass | 1/1 |
-| P66-neutral-red | `CommitChecks.cs` | Checks.AGreenConclusion | 1/3 |
-| P67-skipped-red | `CommitChecks.cs` | Checks.AGreenConclusion | 1/3 |
-| P68-statuses-pending-green | `CommitChecks.cs` | Checks.ALegacyStatusThatIsNotSuccess | 2/4 |
-| P69-runs-unjudged | `CommitChecks.cs` | Checks.ARunWithAnyOtherConclusion, Checks.AnUnfinishedCheck, Checks.EveryProblem | 13/17 |
-| P70-suites-unjudged | `CommitChecks.cs` | Checks.AnUnfinishedCheck, Checks.AnInertAppsSuiteOutsideTheException, Checks.ACompletedSuiteWithNoRuns | 21/26 |
-| P71-first-page-only | `CommitChecks.cs` | Checks.AProblemBeyondPageOne | 3/3 |
-| P72-protection-ignored | `CommitChecks.cs` | Checks.ARequiredCheckMissing | 1/2 |
-| P73-protection-always-on | `CommitChecks.cs` | Checks.ProtectionThatIsOff | 1/1 |
-| P74-rulesets-ignored | `CommitChecks.cs` | Checks.ARequiredCheckMissing | 1/2 |
-| P75-free-plan-403-error | `CommitChecks.cs` | Checks.APrivateFreePlanRepositorysRulesets | 1/1 |
-| P76-any-403-no-rulesets | `CommitChecks.cs` | Checks.UnreadableChecks | 1/3 |
-| P77-inert-statuses-narrowed | `CommitChecks.cs` | Checks.AnInertAppsWaitingEmptySuite | 2/5 |
-| P78-inert-any-status | `CommitChecks.cs` | Checks.AnInertAppsSuiteOutsideTheException, Checks.ACompletedSuiteWithNoRuns | 8/18 |
-| P79-inert-negative-count | `CommitChecks.cs` | Checks.AnInertAppsSuiteOutsideTheException | 1/14 |
-| P80-inert-missing-count | `CommitChecks.cs` | Checks.AnInertAppsSuiteOutsideTheException | 3/14 |
-| P81-inert-any-count | `CommitChecks.cs` | Checks.AnInertAppsSuiteOutsideTheException | 1/14 |
-| P82-more-inert-apps | `CommitChecks.cs` | Checks.AnotherAppsWaitingEmptySuite | 3/3 |
-| P83-inert-by-name | `CommitChecks.cs` | Checks.AnInertAppsWaitingEmptySuite | 5/5 |
-| P84-ignored-not-noted | `PullRequestMerge.cs` | Checks.AnInertAppsWaitingEmptySuite | 5/5 |
-| P85-not-green-hides-ignored | `CommitChecks.cs` | Checks.ARefusalBesideAnIgnoredSuite | 1/2 |
-| P86-no-checks-hides-ignored | `CommitChecks.cs` | Checks.ARefusalBesideAnIgnoredSuite | 1/2 |
-| P87-suite-named-by-app | `CommitChecks.cs` | Checks.AnotherAppsWaitingEmptySuite | 3/3 |
-| P88-unreadable-checks-refused | `CommitChecks.cs` | Checks.UnreadableChecks | 3/3 |
-| P89-target-tip-trailer-gone | `PullRequestMerge.cs` | Landing.TheCommitMessage, TwoParent.APinInTheShasHistory | 2/2 |
-| P90-review-untruncated | `PullRequestMerge.cs` | Landing.TheCommitMessage, TwoParent.APinInTheShasHistory | 2/2 |
-| P91-first-parent-unchecked | `PullRequestMerge.cs` | Landing.AWhoseFirstParentIsNotThePin | 2/3 |
-| P92-merge-commit-unread | `PullRequestMerge.cs` | Landing.AWhoseFirstParentIsNotThePin | 1/3 |
-| P93-conflict-tool-error | `PullRequestMerge.cs` | Landing.GitHubRefusingThePost | 1/2 |
-| P94-post-404-tool-error | `PullRequestMerge.cs` | Landing.GitHubRefusingThePost | 1/2 |
-| P95-204-error | `PullRequestMerge.cs` | Landing.AShaAlreadyInTheBase, Landing.ARerunAfterALostAnswer | 2/3 |
-| P96-unexpected-refused | `PullRequestMerge.cs` | Landing.AnUnexpectedAnswer | 4/4 |
-| P97-dyd535-prints-no | `PullRequestMerge.cs` | Landing.AfterALanding | 1/5 |
-| P98-failed-reread-no | `PullRequestMerge.cs` | Landing.AfterALanding | 2/5 |
-| P99-one-reread | `PullRequestMerge.cs` | Landing.AfterALanding | 3/5 |
-| P100-default-switch-unwarned | `PullRequestMerge.cs` | Landing.ADefaultBranchSwitchedDuringTheRun | 1/1 |
-| P101-receipt-names-pr-base-sha | `PullRequestMerge.cs` | Landing.AReviewedGreenPr | 1/1 |
-| P102-never-two-parent | `PullRequestMerge.cs` | TwoParent.APinInTheShasHistory | 1/1 |
-| P103-parents-swapped | `PullRequestMerge.cs` | TwoParent.APinInTheShasHistory, TwoParent.EveryWrite | 2/5 |
-| P104-wrong-tree | `PullRequestMerge.cs` | TwoParent.APinInTheShasHistory | 1/1 |
-| P105-forced-move | `PullRequestMerge.cs` | TwoParent.APinInTheShasHistory, TwoParent.ABaseThatMovedBeforeTheRefMove | 1/3 |
-| P106-dyd523r1-no-before-oid | `PullRequestMerge.cs` | TwoParent.ABaseThatMovedBeforeTheRefMove, TwoParent.EveryWrite | 2/6 |
-| P107-unmoved-failure-refused | `PullRequestMerge.cs` | TwoParent.AFailedMoveFromAnUnmovedBase | 7/7 |
-| P108-lost-but-landed-error | `PullRequestMerge.cs` | TwoParent.AMoveWhoseAnswerWasLostButLanded | 1/1 |
-| P109-errors-ignored-on-data | `PullRequestMerge.cs` | TwoParent.AFailedMoveFromAnUnmovedBase | 1/7 |
-| P110-moved-tool-error | `PullRequestMerge.cs` | TwoParent.ABaseThatMovedBeforeTheRefMove | 2/2 |
+The plant tables are in [the plant record](./dyd-1741-merge-rebuild-plants.md).
 
 ## Hermeticity
 
@@ -222,6 +118,10 @@ file, runs the area under the gate lock and the cap, and diffs a listing of the 
 | Hc | 242 passed | 0 | unchanged | `run-1797491650092-170aada3` |
 | Hd | 242 passed | 0 | `xdg/Reqnroll/userid` only (the framework's); no hook marker | `run-1797491670929-f45ede96` |
 | Hd with the scenario's isolation planted off | 242 failed: the hostile `GIT_DIR` took over the scenario's own git | 1 | `xdg/Reqnroll/userid` only | `run-1797491708098-aa010f7e` |
+| Hd on the round-1 fix | 264 passed | 0 | `xdg/Reqnroll/userid` only; no hook marker | `run-1797493072044-6dccf740` |
+
+The repository rows set `GIT_DIR`, `GIT_WORK_TREE`, `GH_REPO` or `GH_HOST` and restore the value they
+found. `GH_HOST` is not one the scenario swaps, so a runner's own value comes back (DYD-3339).
 
 ## Counts and times
 
@@ -231,9 +131,11 @@ Same runner and host, 2026-12-17, `gap_check.py test --stack dotnet -- --filter 
 |---|---|---|---|
 | Old area at `51d4bdaa8` | 82 methods in 6 classes + 3 scenario outlines, 260 rows | 2 s | 20 s |
 | New area | 68 methods in 7 classes, 242 rows | 2 s | 23 s |
+| New area after the round-1 fix | 72 methods in 7 classes, 264 rows | 2 s | 19 s |
 
-Full suite on the candidate's tree: 4826 passed, 39 skipped, 0 failed, 4865 total, 5 m 25 s test
-duration, 374 s wall, exit 0 (`run-1797491825941-b1416527`).
+Full suite on the first candidate's tree: 4826 passed, 39 skipped, 0 failed, 5 m 25 s, exit 0
+(`run-1797491825941-b1416527`). On the round-1 fix's tree: 4848 passed, 39 skipped, 0 failed, 4887 total,
+4 m 51 s test duration, 305 s wall, exit 0 (`run-1797493087102-2e8ac88b`).
 
 ## Host refusals
 
@@ -242,8 +144,13 @@ These are recorded, not retried:
   expansion. That step was not run.
 - `git worktree remove` of the timing checkout `/tmp/dyd3327/before` was refused as a destructive git
   deletion. It is left for its owner to archive.
+- A `grep` of `.github/workflows/ci.yml` was refused as a test run. Which classes the Windows CI job
+  selects was not checked here; hosted CI shows it.
+- Two cd-chain blocks and one Python-on-stdin block named their supported route: no `cd`, and a file
+  edit to the scratch driver. That route was taken once for the same task.
 
 ## Related
 
 - [Review evidence](./_reviews.md)
+- [The plant record](./dyd-1741-merge-rebuild-plants.md) - every plant, its tests and its red rows
 - [DYD-1734 guard-hook rebuild](./dyd-1734-guard-hook-rebuild.md) - the method this record copies
