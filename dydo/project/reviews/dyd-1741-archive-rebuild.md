@@ -14,7 +14,8 @@ type: reference
 isolated base, and the command-line and guard rows. Part 1's plant table is in
 [the companion record](./dyd-1741-archive-rebuild-plants.md). Part 2,
 [DYD-3393](https://linear.app/bodnar-balazs/issue/DYD-3393), has a record of its own:
-[part 2](./dyd-1741-archive-rebuild-part2.md).
+[part 2](./dyd-1741-archive-rebuild-part2.md). So does part 3,
+[DYD-3394](https://linear.app/bodnar-balazs/issue/DYD-3394): [part 3](./dyd-1741-archive-rebuild-part3.md).
 
 ## Wipe
 
