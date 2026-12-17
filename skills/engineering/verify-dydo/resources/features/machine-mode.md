@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-The contract is `DynaDocs.Tests/Features/machine-mode.feature`. The built-in warning lives in
+The contract is `dydo mode` in `dydo/reference/dydo-commands-linear.md`. The built-in warning lives in
 `Commands/GuardCommand.ModeSet.cs`; actual state is machine-wide in `Services/ModeState.cs`.
 DYD-433 uses the command-keyed warning/retry route authorized by DYD-541 and requires fresh readback.
 
@@ -21,12 +21,14 @@ with an unmarked hook and the init-installed Claude hook, for both directions. C
 receipts and `activation-limits.json`. No setter runs. This synthetic protocol proof authenticates
 no role or human approval.
 
-For isolated state evidence, select `VerificationModeTests`, `ModeCommandTests`, `ModeStateTests`,
-`MachineModeFeature` and `GuardModeSetTests` in the existing .NET test harness. The added seam test
-asserts the explicit owned root before mutation, checks warning and retry leave its file unchanged,
-then executes the setter and recreates the parser to read back both on and off. Gherkin also proves
-warning/retry on Claude/Codex/T3/direct guard and unchanged owned state before both transitions. This is
-internal command-parser evidence, separate from real CLI and synthetic hook-protocol evidence.
+For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `GuardModeSetTests` in
+the existing .NET test harness. `ModeTests` runs `dydo mode` and `dydo guard` through the registered
+command line on a scratch `HOME`: it checks that the warning and the retry leave the store's bytes
+unchanged, then runs the setter and reads back both on and off. `GuardModeSetTests` proves
+warning/retry for Bash, PowerShell and Codex shell calls, a payload without a permission mode,
+another hook event and the CLI's `--command`. It sends no `agent_id`: the sub-agent lane belongs to
+the guard-routes rebuild (DYD-3320). This is in-process evidence, separate from real CLI and
+synthetic hook-protocol evidence.
 
 The officer's instruction-following is a separate observation. At an authorized muster or
 morning brief, retain the observed initial mode and the chief-of-staff reminder while the user is
