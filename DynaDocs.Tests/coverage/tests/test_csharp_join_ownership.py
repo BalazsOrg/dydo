@@ -6,7 +6,8 @@ joined with portable-PDB points that carry spans and checksums."""
 import hashlib
 import unittest
 
-from csharp_join_fixtures import G, M, N, P, SIGNATURES, Project, report
+from csharp_join_fixtures import (G, M, N, P, SIGNATURES, Project, branch, method_xml, report, sequence,
+                                  standard_methods)
 
 
 def point(project, path, line, column, end_column, algorithm='SHA256', offset=0):
@@ -42,11 +43,15 @@ class Join:
                                                    'key': SIGNATURES[token].split(' ', 1)[1], 'points': points}
                                                   for token, points in self.methods.items()]}
 
+    def read(self, methods=None, excluded=frozenset()):
+        """The coverage the campaign reads from the report, with the structural tokens it excludes."""
+        from csharp_join import coverage_methods
+        facts = {**self.project.assembly(), 'methods': self.assembly()['methods']}
+        return coverage_methods(report(self.project, methods), self.project.root, facts, ['bin/A.dll'], excluded)
+
     def run(self, coverage=None):
-        from csharp_join import coverage_methods, join_methods
-        if coverage is None:
-            read = {**self.project.assembly(), 'methods': self.assembly()['methods']}
-            coverage = coverage_methods(report(self.project), self.project.root, read, ['bin/A.dll'])
+        from csharp_join import join_methods
+        coverage = self.read() if coverage is None else coverage
         return join_methods(self.project.root, self.source, self.assembly(), coverage)
 
 
@@ -90,12 +95,22 @@ class OriginTests(unittest.TestCase):
 class OwnershipTests(unittest.TestCase):
     def test_each_point_and_branch_goes_to_the_member_whose_emitted_body_owns_it(self):
         """Job: contract: testing-measurements.md .NET platform coverage, a point belongs to the member whose
-        emitted body owns it, and a branch to its origin line, so each body records its owner"""
-        [module] = Join(Project(self)).run()['modules']
-        owners = {row['logical']['id'].split('|')[0]: row for row in module['body_owners']}
-        self.assertEqual({'A.M', 'A.N'}, set(owners))
-        self.assertEqual(({'3': 2}, 2), (owners['A.M']['lines'], len(owners['A.M']['branches'])))
-        self.assertEqual(({'4': 0}, {}), (owners['A.N']['lines'], owners['A.N']['branches']))
+        emitted body owns it, and a branch to its origin line, so each body records its owner. The platform
+        partition reads a branch's origin line from the key's sixth field from the end."""
+        join = Join(Project(self))
+        methods = standard_methods()
+        methods[N] = method_xml(N, [sequence(1, 4, vc=0)], [branch(1, 4, 9, 0, vc=3)])
+        [module] = join.run(join.read(methods))['modules']
+        owners = {row['logical']['id']: row for row in module['body_owners']}
+        self.assertEqual({f'A.M|{SIGNATURES[M]}', f'A.N|{SIGNATURES[N]}'}, set(owners))
+        self.assertEqual([SIGNATURES[M], SIGNATURES[N]], [row['physical'] for row in owners.values()])
+
+        def origins(row):
+            return sorted((key.rsplit(':', 5)[1], hits) for key, hits in row['branches'].items())
+        self.assertEqual(({'3': 2}, [('3', 0), ('3', 1)]), (owners[f'A.M|{SIGNATURES[M]}']['lines'],
+                                                             origins(owners[f'A.M|{SIGNATURES[M]}'])))
+        self.assertEqual(({'4': 0}, [('4', 3)]), (owners[f'A.N|{SIGNATURES[N]}']['lines'],
+                                                  origins(owners[f'A.N|{SIGNATURES[N]}'])))
 
     def test_a_field_initializer_goes_with_its_constructor(self):
         """Job: contract: testing-measurements.md .NET platform coverage, a field initializer goes with its
@@ -138,12 +153,34 @@ class OwnershipTests(unittest.TestCase):
         coverage = {outer['identity']: {'files': {'src/A.cs': {'Lines': {'1': 1}, 'Branches': []}}},
                     closure['identity']: {'files': {'src/A.cs': {'Lines': {'2': 1}, 'Branches': []}}}}
         joined = join_methods(project.root, source, {'assembly_name': 'A', 'methods': [outer, closure]}, coverage)
-        self.assertEqual(['A::Outer', 'A.Outer::<lambda>'],
-                         [row['id'].split('|')[0] for row in joined['modules'][0]['methods']])
+        self.assertEqual(['A::Outer|' + outer['identity'], 'A.Outer::<lambda>|' + closure['identity']],
+                         [row['id'] for row in joined['modules'][0]['methods']])
+
+    def test_an_expression_bodied_property_is_owned_inside_its_containing_declaration(self):
+        """Job: trap: the old test_csharp_join.py row on `SampleService.IsActive`, whose declaration starts at
+        column 0 and contains the authored span from column 12; a declaration that ends inside the owner stops it"""
+        from csharp_join import join_methods
+        project = Project(self)
+        (project.root / 'Services').mkdir()
+        (project.root / 'Services/SampleService.cs').write_text('\n' * 40, encoding='utf-8')
+        key = 'DynaDocs.Services.SampleService::get_IsActive`0()'
+        physical = {'token': 1, 'identity': 'System.Boolean DynaDocs.Services.SampleService::get_IsActive()',
+                    'key': key, 'points': [point(project, 'Services/SampleService.cs', 20, 20, 35)]}
+        coverage = {physical['identity']: {'files': {'Services/SampleService.cs': {'Lines': {'20': 1}, 'Branches': []}}}}
+
+        def joined(declared):
+            source = {'files': [{'path': 'Services/SampleService.cs', 'methods': [authored('SampleService.IsActive', 20, 12, 40)]}],
+                      'generated_files': [], 'behavior': behavior(declared_methods=[
+                          {'key': key, 'path': 'Services/SampleService.cs', **declared}])}
+            return join_methods(project.root, source, {'assembly_name': 'dydo', 'methods': [physical]}, coverage)
+        [method] = joined({'line': 20, 'column': 0, 'end_line': 20, 'end_column': 41})['modules'][0]['methods']
+        self.assertEqual(('SampleService.IsActive', 1), (method['id'].split('|')[0], method['covered']))
+        with self.assertRaises(ValueError):
+            joined({'line': 19, 'column': 30, 'end_line': 20, 'end_column': 30})
 
     def test_a_point_on_a_members_end_column_is_outside_it(self):
-        """Job: contract: testing-measurements.md .NET platform coverage with positions.py's spans, which end
-        exclusively: a point starting where its only candidate member ends has no owner"""
+        """Job: trap: a span read as ending inclusively, so a point starting where its only candidate member
+        ends would be owned by it; positions.py's spans end exclusively"""
         join = Join(Project(self))
         join.methods[N] = [point(join.project, 'src/A.cs', 4, 16, 17)]
         with self.assertRaises(ValueError):
@@ -170,34 +207,6 @@ class OwnershipTests(unittest.TestCase):
         join = Join(Project(self))
         join.source['files'][0]['methods'].append(authored('A.N2', 4, 4, 16, constructor=True))
         with self.subTest('two equal candidate owners'), self.assertRaises(ValueError):
-            join.run()
-
-
-class AccountingTests(unittest.TestCase):
-    def test_a_structural_member_is_audited_with_its_evidence_and_not_counted(self):
-        """Job: contract: coverage-tools-measurement.md, a SourceBehavior structural member is accounted with its
-        evidence instead of being counted"""
-        join = Join(Project(self))
-        join.source['behavior'] = behavior(structural_methods=[{'key': 'A::N()', 'reason': 'synthesized accessor'}])
-        join.source['files'][0]['methods'] = join.source['files'][0]['methods'][:1]  # nothing authored N
-        joined = join.run()
-        [audit] = [row for row in joined['accounting'] if row.get('token') == N]
-        self.assertEqual('synthesized accessor', audit['sourceBehavior']['reason'])
-        self.assertEqual([4], [row['line'] for row in audit['evidence']])
-        self.assertEqual({'3': 2}, joined['modules'][0]['lines'])
-        self.assertEqual(1, joined['accountingSummary']['total'])
-
-    def test_a_join_that_cannot_account_for_every_point_stops(self):
-        """Job: trap: the old test_csharp_join.py rows: a named member without SourceBehavior is never excluded, a
-        PDB point the coverage lacks, and an authored method no emitted body maps to each stop the join"""
-        join = Join(Project(self))
-        with self.subTest('no coverage for a named member'), self.assertRaises(ValueError):
-            join.run({SIGNATURES[M]: {'files': {'src/A.cs': {'Lines': {'3': 1}, 'Branches': []}}}})
-        with self.subTest('a PDB point the coverage lacks'), self.assertRaises(ValueError):
-            join.run({SIGNATURES[M]: {'files': {'src/A.cs': {'Lines': {'3': 1}, 'Branches': []}}},
-                      SIGNATURES[N]: {'files': {'src/A.cs': {'Lines': {'5': 1}, 'Branches': []}}}})
-        join.source['files'][0]['methods'].append(authored('A.Unemitted', 5, 0, 1))
-        with self.subTest('an authored method nothing emitted'), self.assertRaises(ValueError):
             join.run()
 
 

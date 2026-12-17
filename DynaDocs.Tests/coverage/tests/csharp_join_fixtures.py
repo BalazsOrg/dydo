@@ -33,11 +33,12 @@ class Project:
     """A case's project root and the facts the campaign would hand the join for it."""
 
     def __init__(self, case):
-        holder = tempfile.TemporaryDirectory(prefix='dydo-csharp-join-')
+        temp = Path(tempfile.gettempdir()).resolve()
+        if temp.parent == temp:  # checked before anything is allocated there
+            raise RuntimeError(f'the temp folder resolves to the filesystem root {temp}')
+        holder = tempfile.TemporaryDirectory(prefix='dydo-csharp-join-', dir=temp)
         case.addCleanup(holder.cleanup)
         base = Path(holder.name).resolve()
-        if base.parent == base:
-            raise RuntimeError(f'the temp folder resolves to the filesystem root {base}')
         self.root = base / 'project'
         for relative, raw in (('bin/A.dll', b'original assembly'), ('src/A.cs', SOURCE.encode()),
                               ('obj/G.cs', b'// generated\n')):
@@ -62,23 +63,27 @@ class Project:
                 'methods': rows if methods is None else methods}
 
 
-def sequence(fileid, line, **changes):
-    values = dict(vc=1, uspid=line, ordinal=0, offset=0, sl=line, sc=4, el=line, ec=20, fileid=fileid)
+def sequence(file_uid, at_line, **changes):
+    """A SequencePoint; a change to None leaves that field out."""
+    values = dict(vc=1, uspid=at_line, ordinal=0, offset=0, sl=at_line, sc=4, el=at_line, ec=20, fileid=file_uid)
     values.update(changes)
     return '<SequencePoint ' + ' '.join(f'{key}="{value}"' for key, value in values.items()
                                         if value is not None) + ' />'
 
 
-def branch(fileid, line, uspid, path, **changes):
-    values = dict(vc=path, uspid=uspid, ordinal=path, offset=2, sl=line, path=path, offsetend=4 + path,
-                  fileid=fileid)
+def branch(file_uid, at_line, branch_uspid, branch_path, **changes):
+    """A BranchPoint; a change to None leaves that field out."""
+    values = dict(vc=branch_path, uspid=branch_uspid, ordinal=branch_path, offset=2, sl=at_line, path=branch_path,
+                  offsetend=4 + branch_path, fileid=file_uid)
     values.update(changes)
     return '<BranchPoint ' + ' '.join(f'{key}="{value}"' for key, value in values.items()
                                       if value is not None) + ' />'
 
 
 def method_xml(token, sequences, branches=(), name=None):
-    return (f'<Method><MetadataToken>{token}</MetadataToken><Name>{escape(name or SIGNATURES[token])}</Name>'
+    """One Method as AltCover writes it, its own cyclomatic complexity included."""
+    return (f'<Method cyclomaticComplexity="9"><MetadataToken>{token}</MetadataToken>'
+            f'<Name>{escape(name or SIGNATURES[token])}</Name>'
             f'<SequencePoints>{"".join(sequences)}</SequencePoints>'
             f'<BranchPoints>{"".join(branches)}</BranchPoints></Method>')
 
@@ -96,8 +101,8 @@ def report(project, methods=None, module_name='A', module_path=None, sha1=None, 
     methods = standard_methods() if methods is None else methods
     files = files if files is not None else [('1', project.urls['src/A.cs']), ('2', project.urls['obj/G.cs']),
                                              ('3', project.urls['nuget:p/1.0/build/P.cs'])]
-    file_rows = ''.join(f'<File uid="{uid}" fullPath={quoteattr(url)} />' if url is not None else f'<File uid="{uid}" />'
-                        for uid, url in files)
+    file_rows = ''.join('<File' + ('' if uid is None else f' uid="{uid}"')
+                        + ('' if url is None else f' fullPath={quoteattr(url)}') + ' />' for uid, url in files)
     module = (f'<Module hash="{project.sha1 if sha1 is None else sha1}">'
               f'<ModulePath>{escape(str(module_path or project.root / "bin/A.dll"))}</ModulePath>'
               f'<ModuleName>{module_name}</ModuleName><Files>{file_rows}</Files>'

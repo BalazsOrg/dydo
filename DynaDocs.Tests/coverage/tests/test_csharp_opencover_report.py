@@ -5,7 +5,10 @@ Each rejection row changes one element of a report the reader accepts, so only t
 breaks can refuse it."""
 import unittest
 
-from csharp_join_fixtures import G, M, N, P, SIGNATURES, Project, branch, method_xml, report, sequence, standard_methods
+from csharp_join_fixtures import (G, M, N, P, SEQUENCE, SIGNATURES, Project, branch, method_xml, report, sequence,
+                                  standard_methods)
+
+BRANCH = ('vc', 'uspid', 'fileid', 'sl', 'offset', 'offsetend', 'path', 'ordinal')
 
 ALIASES = ['bin/A.dll']
 
@@ -25,9 +28,24 @@ class AcceptedReportTests(unittest.TestCase):
         row = joined[SIGNATURES[M]]
         self.assertEqual(M, row['token'])
         self.assertEqual({'3': 2}, row['files']['src/A.cs']['Lines'])
-        self.assertEqual([(7, 0), (8, 1)], [(item['Uspid'], item['Hits'])
-                                            for item in row['files']['src/A.cs']['Branches']])
+        self.assertEqual([(7, 3, 0), (8, 3, 1)], [(item['Uspid'], item['Line'], item['Hits'])
+                                                  for item in row['files']['src/A.cs']['Branches']])
         self.assertEqual({'4': 0}, joined[SIGNATURES[N]]['files']['src/A.cs']['Lines'])
+
+    def test_the_report_carries_no_native_complexity_of_its_own(self):
+        """Job: trap: the old test_csharp_join.py row, AltCover's cyclomaticComplexity is not a measurement; the
+        reader keeps none of it, so policy CC comes only from the source facts"""
+        project = Project(self)
+        row = read(project, report(project))[SIGNATURES[M]]
+        self.assertEqual({'token', 'files'}, set(row))
+
+    def test_distinct_sequence_points_on_one_line_are_one_line_at_its_highest_visit_count(self):
+        """Job: contract: coverage-tools-measurement.md, only a duplicate (path, uspid, ordinal, offset, sl) is
+        rejected, so two points on one line that differ in ordinal and offset are read as that line"""
+        project = Project(self)
+        rows = [sequence(1, 4, vc=1), sequence(1, 4, vc=5, ordinal=1, offset=6)]
+        joined = read(project, report(project, {**standard_methods(), N: method_xml(N, rows)}))
+        self.assertEqual({'4': 5}, joined[SIGNATURES[N]]['files']['src/A.cs']['Lines'])
 
     def test_a_method_with_no_maintained_point_is_not_required(self):
         """Job: contract: coverage-tools-measurement.md, eligible means at least one maintained point, so a
@@ -80,6 +98,7 @@ class RejectedReportTests(unittest.TestCase):
         # Each extra row is one no point refers to, so only the file rule can refuse it.
         self.assert_rejected({
             'a duplicate uid': (project, report(project, files=[*files, ('1', url)]), ALIASES),
+            'no uid': (project, report(project, files=[*files, (None, url)]), ALIASES),
             'no fullPath': (project, report(project, files=[*files, ('9', None)]), ALIASES),
             'outside the PDB documents': (project, report(project, files=[*files, ('9', url.replace('A.cs', 'B.cs'))]),
                                           ALIASES)})
@@ -100,11 +119,12 @@ class RejectedReportTests(unittest.TestCase):
         """Job: contract: coverage-tools-measurement.md, a SequencePoint carries all nine fields, nonnegative with
         sl at least 1, on a (file, line) the PDB owns, and no duplicate (path, uspid, ordinal, offset, sl)"""
         project = Project(self)
-        cases = {'a missing field': [sequence(1, 4, ec=None)], 'a negative visit count': [sequence(1, 4, vc=-1)],
+        cases = {f'no {field}': [sequence(1, 4, **{field: None})] for field in SEQUENCE}
+        cases.update({'a negative visit count, as AltCover once wrote': [sequence(1, 4, vc=-2)],
                  'a negative column': [sequence(1, 4, sc=-1)], 'line 0': [sequence(1, 4, sl=0)],
                  'a line the PDB does not own': [sequence(1, 5)],
                  'a file the PDB point is not in': [sequence(2, 4)],
-                 'a duplicate identity': [sequence(1, 4), sequence(1, 4, vc=3)]}
+                 'a duplicate identity': [sequence(1, 4), sequence(1, 4, vc=3)]})
         self.assert_rejected({name: (project, report(project, {**standard_methods(), N: method_xml(N, rows)}), ALIASES)
                               for name, rows in cases.items()})
 
@@ -112,10 +132,12 @@ class RejectedReportTests(unittest.TestCase):
         """Job: contract: coverage-tools-measurement.md, a BranchPoint carries all eight fields, on a (file, line)
         the PDB owns, with a uspid not already seen in the module"""
         project = Project(self)
-        cases = {'a missing field': [branch(1, 4, 50, 0, offsetend=None)],
+        cases = {f'no {field}': [branch(1, 4, 50, 0, **{field: None})] for field in BRANCH}
+        cases.update({
                  'a line the PDB does not own': [branch(1, 5, 50, 0)],
+                 'the right line in another file': [branch(2, 4, 50, 0)],
                  'a uspid another method used': [branch(1, 4, 7, 0)],
-                 'a negative offset': [branch(1, 4, 50, 0, offset=-1)]}
+                 'a negative offset': [branch(1, 4, 50, 0, offset=-1)]})
         self.assert_rejected({name: (project, report(project, {**standard_methods(), N: method_xml(
             N, [sequence(1, 4)], rows)}), ALIASES) for name, rows in cases.items()})
 
