@@ -18,6 +18,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-3321 guard command-line rebuild](./dyd-1741-guard-cli-rebuild.md) - The guard's argument mode, `dydo guard lift` and post-write process tests rebuilt from the spec, with [its red-check record](./dyd-1741-guard-cli-rebuild-plants.md)
 - [DYD-3323 project-setup rebuild](./dyd-1741-setup-rebuild.md) - The init, adopt, validate and config tests rebuilt by the DYD-1734 method: behaviours, traps, findings, counts
 - [DYD-3323 setup rebuild plants](./dyd-1741-setup-rebuild-plants.md) - The red-check plant table of that rebuild, from fresh runs
+- [DYD-3402 OpenCover join rebuild](./dyd-1741-test-tooling-csharp-join.md) - The OpenCover report reader and point-ownership join tests rebuilt from the spec: behaviours, traps, findings, hermeticity and counts
+- [DYD-3402 OpenCover join rebuild plants](./dyd-1741-test-tooling-csharp-join-plants.md) - Every plant of that rebuild, its rows and its result
 - [DYD-3403 GateMetrics producer rebuild](./dyd-1741-test-tooling-gatemetrics.md) - The Roslyn policy CC, PDB document origin and identity-fact tests of the GateMetrics producer rebuilt from the spec: behaviours, traps, hermeticity and counts
 - [DYD-3403 GateMetrics producer rebuild plants](./dyd-1741-test-tooling-gatemetrics-plants.md) - Every plant of that rebuild, its rows and its result
 
