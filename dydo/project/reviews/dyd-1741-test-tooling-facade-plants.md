@@ -33,7 +33,9 @@ first assertion anywhere in the run (round 2 found the byte comparison of that s
 for C16 and V1–V9).
 
 **Runs on the round 2 head.** All 145 Python plants ran on `3fa67cd6`, and all are red: each turned
-at least one named test red. Every one of the area's 84 Python test methods is reddened by at least
+at least one named test red. M17 was corrected after round 3 and rerun on `07f407de`, whose tested
+files are unchanged from `3fa67cd6`. The driver now marks a plant whose run reports a `SyntaxError`
+or `IndentationError` as COMPILE, never red, and no plant in the run does. Every one of the area's 84 Python test methods is reddened by at least
 one plant. The 10 C# plants ran on `bf2c9166`, whose C# tree is unchanged at `3fa67cd6`, and all
 are red; every one of the 6 C# methods is reddened by at least one.
 
@@ -67,15 +69,15 @@ are red; every one of the 6 C# methods is reddened by at least one.
 | `test_a_hung_row_is_stopped_and_no_later_row_is_dispatched` | `test_facade_rows.py` | R14, R15, R19, H3 |
 | `test_an_interrupt_lets_the_adapter_clean_up_and_stops_every_later_row` | `test_facade_rows.py` | R16, R17, R18, H2 |
 | `test_an_adapter_that_ignores_the_interrupt_is_ended_after_the_cleanup_window` | `test_facade_rows.py` | R15, H3 |
-| `test_a_memory_max_above_the_default_or_malformed_stops_before_any_child` | `test_facade_memory_cap.py` | M1, M2, M17 |
-| `test_without_systemd_run_the_operation_runs_uncapped_and_says_so_once` | `test_facade_memory_cap.py` | M3, M17 |
-| `test_the_operation_reruns_once_in_a_capped_scope_of_the_callers_slice` | `test_facade_memory_cap.py` | M4, M5, M6, M7, M17 |
-| `test_a_caller_in_app_slice_or_outside_a_user_manager_keeps_the_default_placement` | `test_facade_memory_cap.py` | M8, M17 |
-| `test_a_cap_the_operation_cannot_establish_is_recorded_unavailable` | `test_facade_memory_cap.py` | M3, M9, M10, M17 |
-| `test_an_outer_scope_that_already_caps_the_run_is_inherited` | `test_facade_memory_cap.py` | M11, M12, M13, M17 |
-| `test_help_and_capabilities_take_no_cap` | `test_facade_memory_cap.py` | M14, M14b, M17 |
+| `test_a_memory_max_above_the_default_or_malformed_stops_before_any_child` | `test_facade_memory_cap.py` | M1, M2 |
+| `test_without_systemd_run_the_operation_runs_uncapped_and_says_so_once` | `test_facade_memory_cap.py` | M3 |
+| `test_the_operation_reruns_once_in_a_capped_scope_of_the_callers_slice` | `test_facade_memory_cap.py` | M4, M5, M6, M7 |
+| `test_a_caller_in_app_slice_or_outside_a_user_manager_keeps_the_default_placement` | `test_facade_memory_cap.py` | M8 |
+| `test_a_cap_the_operation_cannot_establish_is_recorded_unavailable` | `test_facade_memory_cap.py` | M3, M9, M10 |
+| `test_an_outer_scope_that_already_caps_the_run_is_inherited` | `test_facade_memory_cap.py` | M11, M12, M13 |
+| `test_help_and_capabilities_take_no_cap` | `test_facade_memory_cap.py` | M14, M14b |
 | `test_an_oom_kill_during_a_row_fails_it_as_a_cap_hit_whatever_the_child_returned` | `test_facade_memory_cap.py` | M15, M17 |
-| `test_a_test_row_derived_from_a_cap_hit_coverage_row_fails_the_same_way` | `test_facade_memory_cap.py` | M15, M16, M17 |
+| `test_a_test_row_derived_from_a_cap_hit_coverage_row_fails_the_same_way` | `test_facade_memory_cap.py` | M15, M16 |
 | `test_force_run_takes_the_test_verdict_from_the_one_coverage_run` | `test_facade_suite_verdict.py` | V1, V2 |
 | `test_a_verdict_the_report_does_not_establish_is_invalid` | `test_facade_suite_verdict.py` | V1, V3, V4, V9 |
 | `test_a_coverage_row_that_was_interrupted_or_never_ran_leaves_the_test_row_interrupted` | `test_facade_suite_verdict.py` | V1, V5 |
@@ -166,6 +168,12 @@ generated from that run: the failed methods, and the first one's own error messa
 - **H13** (round 2, DYD-3417). Teardown matched its processes by command line, which a stand-in
   leader started as `tools/child.py` does not carry. It now reads the `CHILD_SCRATCH` marker from
   each process's environment, and a row proves a bounded teardown with no survivor.
+- **M17** (round 3). The plant deleted the only statement under `if self.cgroup:`, so the copied
+  facade did not compile. All nine memory-cap rows "failed" on the `IndentationError`, and the index
+  credited M17 to each. A compile failure is no red check (DYD-1734 step 6). M17 now keeps the hit and
+  replaces only the scope-limit wording with `pass`. It reddens the cap-hit row alone, on the
+  finding text: the row expects the Linux reason naming the configured scope limit and gets the bare
+  `MemoryMax=4G` one.
 - **V4, I8 and I14** (round 0) each became a row: a string exit beside a failure; a suite with a
   child of its own; a direct run's cap hit.
 - **D3** (Hop B). Editing the hook also changed a generated file's hash, so the fixture check refused

@@ -185,12 +185,12 @@ tests). Hostile folders were listed before and after each run:
 
 | Run | Environment | Area | Hostile folders after |
 |---|---|---|---|
-| Ha | hostile `HOME` and XDG git config (hooks that leave a marker, gpgsign, default branch), `GIT_DIR` and `GIT_WORK_TREE` on a foreign checkout, `BASH_ENV`, `ENV`, `SHELL=/bin/bash`, proxies, `GH_REPO`, a `PATH` entry `a:b` with a marker `git` | 66 OK; 83 OK on the final head | unchanged, no marker |
-| Hb | `TMPDIR` holds `"`, a space and `é` | 66 OK; 83 OK on the final head | unchanged |
-| Hc | `TMPDIR` holds `:` | 66, then 83, fail at setup, naming the folder | unchanged |
-| Hd | `TMPDIR` inside a git checkout below a foreign `dydo.json` | 66 OK; 83 OK on the final head, the outside-Git row skipped by name | unchanged |
-| He | `TMPDIR` is a link | 66 OK; 83 OK on the final head | unchanged |
-| Hf | Ha with `TMPDIR` inside the hostile folder | 66 OK; 83 OK on the final head | unchanged |
+| Ha | hostile `HOME` and XDG git config (hooks that leave a marker, gpgsign, default branch), `GIT_DIR` and `GIT_WORK_TREE` on a foreign checkout, `BASH_ENV`, `ENV`, `SHELL=/bin/bash`, proxies, `GH_REPO`, a `PATH` entry `a:b` with a marker `git` | 66 OK on `bc682825`; 83 OK on `844d63ea`; 84 OK on `3fa67cd6` | unchanged, no marker |
+| Hb | `TMPDIR` holds `"`, a space and `é` | 66 OK on `bc682825`; 83 OK on `844d63ea`; 84 OK on `3fa67cd6` | unchanged |
+| Hc | `TMPDIR` holds `:` | all fail at setup, naming the folder, on each revision (66, 83, 84) | unchanged |
+| Hd | `TMPDIR` inside a git checkout below a foreign `dydo.json` | 66 OK on `bc682825`; 83 OK on `844d63ea`; 84 OK on `3fa67cd6`, the outside-Git row skipped by name | unchanged |
+| He | `TMPDIR` is a link | 66 OK on `bc682825`; 83 OK on `844d63ea`; 84 OK on `3fa67cd6` | unchanged |
+| Hf | Ha with `TMPDIR` inside the hostile folder | 66 OK on `bc682825`; 83 OK on `844d63ea`; 84 OK on `3fa67cd6` | unchanged |
 
 ## Refusals
 
@@ -208,19 +208,22 @@ No other refusal.
 | | Tests | Time |
 |---|---|---|
 | Old area at `107394ce` | 11 Python (3 files); the 6 moved metric tests not timed apart | 1.6 s |
-| New Python area, round 0 | 66 in 7 files and 11 classes | 25.6 s |
-| New Python area, final head | 83 in 10 files and 15 classes | about 28 s |
-| New C# area, round 0 → final | 5 methods, 15 rows → 6 methods, 18 rows | 1 s |
-| Python test row, whole | 83 → 132, with 9 failures on both, identical at base and head | 3.7 s → 28.8 s |
+| New Python area at `bc682825` (round 0) | 66 in 7 files and 11 classes | 25.6 s |
+| New Python area at `844d63ea` (round 1) | 83 in 10 files and 15 classes | about 28 s |
+| New Python area at `3fa67cd6` (round 2) | 84 in 10 files and 15 classes | about 28 s |
+| New C# area, `bc682825` → `3fa67cd6` | 5 methods, 15 rows → 6 methods, 18 rows | 1 s |
+| Python test row, whole, `107394ce` → `bc682825` | 83 → 132, with 9 failures on both, identical at base and head | 3.7 s → 28.8 s |
 
-The full .NET suite ran once, on `4d5b6a8a`, through `run_tests.py` under the gate lock and the cap:
-`Passed: 4735, Skipped: 39, Failed: 0`, 5 m 4 s.
+The full .NET suite ran through `run_tests.py` under the gate lock and the cap, on each revision:
+- `4d5b6a8a`: `Passed: 4735, Skipped: 39, Failed: 0`, 5 m 4 s;
+- `844d63ea`: `Passed: 4759, Skipped: 39, Failed: 0`, 5 m 36 s;
+- `3fa67cd6`: `Passed: 4787, Skipped: 39, Failed: 0`, 6 m 17 s.
 
-On the final head `844d63ea`, the full .NET suite ran the same way: `Passed: 4759, Skipped: 39,
-Failed: 0`, 5 m 36 s. The whole Python test row, run with the pinned `.static-gates/python`
+On `844d63ea`, the whole Python test row, run with the pinned `.static-gates/python`
 provisioned from the lock, ran 149 tests. Four failed, all c8 rows of parts 2b and 3 (`test_c8_campaign_dumps.py`
 and three in `test_coverage_metric.py`). Each fails with "c8 coverage tool unavailable", because this
 host has no coverage pnpm store; none is in this area.
 
-The nine inherited failures are in `test_coverage_metric.py` and the c8 tests (parts 2a, 2b and 3).
-They need the pinned `.static-gates/python` and the coverage pnpm store, which this host lacks.
+The nine inherited failures at `bc682825` are in `test_coverage_metric.py` and the c8 tests (parts
+2a, 2b and 3). They need the pinned `.static-gates/python` and the coverage pnpm store, which this
+host lacked then.

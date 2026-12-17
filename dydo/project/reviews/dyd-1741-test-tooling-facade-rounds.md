@@ -81,7 +81,7 @@ Area after Hop B: 83 Python tests and 18 C# rows, all green.
 
 ## Round 1 fix, Hop C
 
-- **B10.** The plant record was re-recorded from fresh runs of every plant on the final head. It
+- **B10.** The plant record was re-recorded from fresh runs of every plant on `10740bf6` and `844d63ea`. It
   covers 143 Python plants and 9 C# plants, and each row names its edit (the changed span only, with
   spaces shown), its failing tests and its first failing assertion. A per-test index shows that every
   one of the 83 Python test methods and every C# method is reddened by at least one plant. New
@@ -120,10 +120,21 @@ Area after Hop B: 83 Python tests and 18 C# rows, all green.
 - **DYD-3431.** The viewer and statechart mutation rows must give their own reason.
 
 On `3fa67cd6`:
-- all 145 Python and 10 C# plants are red;
+- 145 Python and 10 C# plants red, M17 among them in error (see round 3);
 - the area's 84 Python tests and 18 C# rows are green;
 - the six hostile runs behave as recorded;
 - the Python static gate passes;
 - the full .NET suite, through `run_tests.py` under the gate lock and the cap, reports
   `Passed: 4787, Skipped: 39, Failed: 0`, 6 m 17 s.
 
+## Round 3 fix
+
+[DYD-3443](https://linear.app/bodnar-balazs/issue/DYD-3443) failed `07f407de` with one blocker:
+plant M17 deleted the only statement under `if self.cgroup:`. The copied facade then did not
+compile, and its `IndentationError` counted as red for all nine memory-cap rows. M17 now replaces
+that statement with `pass`, keeping the hit and dropping only the Linux finding's scope-limit
+wording. It reddens the cap-hit row alone, on that text. The plant driver now marks any run that
+reports a `SyntaxError` or `IndentationError` as COMPILE, and none of the 145 does. With M17
+corrected, all 145 Python plants are red, and every one of the 84 Python methods still has one. The
+round's should DYD-3445 is folded in: historical runs are labelled by revision. The other two
+shoulds, DYD-3431 and DYD-3444, do not overlap the blocker and stay on their tickets.
