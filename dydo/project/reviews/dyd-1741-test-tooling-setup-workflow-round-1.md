@@ -5,6 +5,11 @@ type: reference
 
 # DYD-3381 round 1 - the fix for DYD-3438's seven blockers
 
+Round 2 of review ([DYD-3457](https://linear.app/bodnar-balazs/issue/DYD-3457)) failed this fix with
+four blockers. [Its fix record](./dyd-1741-test-tooling-setup-workflow-round-2.md) supersedes this one
+wherever the two differ. Every plant below reddened the rows it names; B5 had no plant, only a
+source check.
+
 [DYD-3438](https://linear.app/bodnar-balazs/issue/DYD-3438) failed
 [the first candidate](./dyd-1741-test-tooling-setup-workflow.md), `3a96512f`, with seven blockers
 and one should ([DYD-3441](https://linear.app/bodnar-balazs/issue/DYD-3441)). The fix merges
@@ -57,7 +62,7 @@ The same driver as the first candidate, with three more hazards:
 | Run | Result | Outside writes |
 |---|---|---|
 | H6: every hostile value, `TMPDIR` named `plain dir é` | Node: the setup rows all pass; Python 8 of 8; .NET 10 of 10 | `v8dumps` got 14 dumps, of `node_tests.cjs` and each test file's own process, which inherit the runner's environment; none names `setup-skills.mjs`. Otherwise only Reqnroll's `userid` and the facade's `sitecustomize` bytecode, as before |
-| H6b: `TMPDIR` a link to `/` | 22 setup rows fail at setup: `the temp folder resolves to the filesystem root /` | `ls /` unchanged |
+| H6b: `TMPDIR` a link to `/` | all 11 setup rows fail at setup: `the temp folder resolves to the filesystem root /`. The 22 `✖` lines count each row twice, once inline and once in Node's failing-tests summary | `ls /` unchanged |
 | H7: H6's ancestor `Directory.Build.rsp` | .NET 10 of 10 | `sibling/` empty |
 | H8: `TMPDIR` named `we"ird dir é` | .NET: 10 fail at setup in 28 ms, naming the folder and the double quote; no CS2011; Node passes | `sibling/` empty |
 
