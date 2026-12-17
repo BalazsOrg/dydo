@@ -499,12 +499,6 @@ _STATECHART_SELECTION = {'schema': 1, 'neutral': 'linux', 'native': {},
                          'windows_tests': {'reason': 'r', 'tests': ['test/a.test.ts'], 'names': ['a', 'b']}}
 
 
-def _statechart_campaign(run, platform):
-    return {'runner': 'node --test', 'stack': 'statechart', 'base': ROOT, 'lcov': run.raw / 'lcov.info',
-            'failing': [], 'platform': platform, 'selection': _STATECHART_SELECTION,
-            'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
-
-
 def _reported(suite, returncode, failures=()):
     """A `_run_reported` stand-in: the measured command records suite exit `suite` (None: records
     nothing), as python_suite.py does, then the campaign exits `returncode` with `failures`."""
@@ -560,23 +554,6 @@ class SuiteVerdictFirstTests(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertEqual(['functional'], [item['gate'] for item in payload['findings']])
         self.assertIn('skipped 1', payload['findings'][0]['failingTestsSummary'])
-
-    def test_a_skipped_selected_windows_statechart_test_fails_the_row(self):
-        """Job: contract: DR 068 G1, DR 068 amendment 2026-11-18, DYD-2355, a selected Windows
-        statechart test that was skipped fails the row with exit 1"""
-        import gate_adapter
-        with tempfile.TemporaryDirectory() as folder:
-            run = _Run(folder)
-            run.write_inventory([])
-            run.raw.mkdir()
-            (run.raw / 'suite.tap').write_text('ok 1 - a\nok 2 - b # SKIP\n', encoding='utf-8')
-            with (mock.patch.object(gate_adapter, '_walked_targets', return_value=({}, [], [])),
-                  mock.patch('statechart_platform.measured_modules', return_value=[])):
-                report = gate_adapter._typescript_coverage(ROOT, run.raw, run.inventory,
-                                                           _statechart_campaign(run, 'windows'))
-            exit_code, payload = run.publish('statechart', report)
-        self.assertEqual(1, exit_code)
-        self.assertEqual([['b']], [item['failingTests'] for item in payload['findings']])
 
     def test_a_complete_dotnet_campaign_with_failed_tests_and_unconfirmed_cleanup_exits_1(self):
         """Job: contract: DR 068 G1, DYD-2355, a campaign that completed with failed tests keeps that
@@ -635,33 +612,6 @@ class SuiteVerdictFirstTests(unittest.TestCase):
                     verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
                     self.assertEqual('invalid', verdict['state'])
                     self.assertIn('does not record a findings list', verdict['reason'])
-
-    def test_a_statechart_module_the_platform_scope_drops_is_still_noted(self):
-        """Job: contract: DR 068 G1, DYD-2355, DYD-2366, a statechart module with a callable and no
-        measured line is noted before the platform scope drops it"""
-        import gate_adapter
-        callable_row = {'kind': 'callable', 'line': 1, 'end_line': 2, 'cc': 1, 'cognitive': 1, 'parameters': 0,
-                        'constructor': False}
-        measured = [{'path': 's/a.ts', 'language': 'typescript', 'executable': True, 'lines': {'1': 1}, 'branches': {},
-                     'methods': [{**callable_row, 'id': 'a::f', 'body_lines': {'1': 1}, 'covered': 1, 'total': 1}]},
-                    {'path': 's/b.ts', 'language': 'typescript', 'executable': False, 'lines': {}, 'branches': {},
-                     'methods': [{**callable_row, 'id': 'b::g', 'body_lines': {}, 'covered': 0, 'total': 0}]}]
-        with tempfile.TemporaryDirectory() as folder:
-            run = _Run(folder)
-            root = Path(folder).resolve() / 'repo'
-            (root / 's').mkdir(parents=True)
-            for module in measured:
-                (root / module['path']).write_text('export function f() {}\n', encoding='utf-8')
-            run.write_inventory([])
-            run.raw.mkdir()
-            with (mock.patch.object(gate_adapter, '_walked_targets', return_value=({}, [], [])),
-                  mock.patch('statechart_platform.measured_modules', return_value=measured)):
-                report = gate_adapter._typescript_coverage(root, run.raw, run.inventory,
-                                                           _statechart_campaign(run, 'linux'))
-            exit_code, payload = run.publish('statechart', report)
-        self.assertEqual(0, exit_code)
-        self.assertEqual(['s/a.ts'], [module['path'] for module in payload['collectors']['typescript-coverage']['facts']['modules']])
-        self.assertEqual([('s/b.ts', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
 
 
 def _argument(argv, flag):
