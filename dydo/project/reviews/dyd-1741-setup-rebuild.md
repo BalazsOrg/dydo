@@ -169,7 +169,7 @@ count as evidence.
 | First candidate `74c40399` | 60 in 8 classes | 172 | 3-4 s |
 | Round-1 fix `08731cd1f` | 74 in 9 classes | 201 (2 skip on Windows) | 3 s |
 | Round-2 fix `bef211b4a` | 75 in 9 classes | 202 (2 skip on Windows) | 4 s |
-| After merge `f8938888` and the help port | 76 in 9 classes | 210 (2 skip on Windows) | RESULT |
+| After merge `f8938888` and the help port | 76 in 9 classes | 210 (2 skip on Windows) | 4 s |
 
 Runner: `python3 DynaDocs.Tests/coverage/run_tests.py -- --filter "FullyQualifiedName~DynaDocs.Tests.Integration.Setup|FullyQualifiedName~SetupProcessTests"`
 under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`, serially on this host.
@@ -179,4 +179,7 @@ Full suite, once, on `08731cd1f` plus this record's uncommitted text (no code di
 Duration: 4 m 58 s`. After merging `feature/dydo-4-0-0` at `c87b8d21` (merge `7403dae3`):
 `Passed: 4798, Skipped: 39, Failed: 0`, 5 m 32 s. On the round-2 fix `bef211b4a`: `Passed: 4799,
 Skipped: 39, Failed: 0`, 5 m 4 s; the setup area 202 passed and the merge area 264 passed, each
-through `run_tests.py` and run one after the other.
+through `run_tests.py` and run one after the other. After merging `7868e511` (the docs rebuild,
+merge `f8938888`) and porting the help rows (`f6b47e083`): the setup area 210 passed; the docs area
+240 passed and 2 skipped (its own case-folding rows); the full suite `Passed: 4720, Skipped: 39,
+Failed: 0`, 4 m 58 s.
