@@ -61,7 +61,8 @@ class SuiteVerdictTests(unittest.TestCase):
         """Job: contract: coverage-tools-results.md Row states, an unestablished verdict is invalid 2 with a reason naming the coverage report"""
         no_findings = {"collectors": {"suite": {"facts": {"suite_exit": 0}}}}
         cases = [("not json", 0), ({"collectors": {}}, 0), (report("0", []), 0), (report(0, None), 0),
-                 (report(0, ["text"]), 0), (report(0, "x"), 0), (no_findings, 0), (report(3, []), 1)]
+                 (report(0, ["text"]), 0), (report(0, "x"), 0), (no_findings, 0), (report(3, []), 1),
+                 (report("1", [{"gate": "functional"}]), 1)]
         for value, code in cases:
             with self.subTest(report=value):
                 self.coverage_writes(value)

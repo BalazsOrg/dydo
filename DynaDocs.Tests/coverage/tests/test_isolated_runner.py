@@ -42,7 +42,14 @@ Path(os.environ["STAND_IN_REPORT"]).write_text(json.dumps({
     "env": {key: os.environ.get(key) for key in ("SHELL", "DYDO_PROBE", "MSBUILDDISABLENODEREUSE",
             "DOTNET_CLI_USE_MSBUILD_SERVER", "UseSharedCompilation")}}))
 mode, _, value = os.environ.get("STAND_IN_MODE", "exit:0").partition(":")
+oom = os.environ.get("STAND_IN_OOM")
+if oom:
+    Path(oom).write_text("oom 1\\noom_kill 1\\n")
 if mode == "hang":
+    # A real suite runs its tests in a child of its own (testhost), which outlives a killed parent.
+    import subprocess
+    grandchild = subprocess.Popen([sys.executable, "-c", "import time\\nwhile True: time.sleep(0.05)"])
+    Path(os.environ["STAND_IN_REPORT"]).with_name("grandchild.pid").write_text(str(grandchild.pid))
     while True:
         time.sleep(0.05)
 sys.exit(int(value))
@@ -153,22 +160,28 @@ class IsolatedRunnerTests(unittest.TestCase):
                 self.assertEqual([], self.registered())
 
     def test_an_interrupted_run_ends_the_suite_and_removes_the_snapshot(self):
-        """Job: contract: coverage-tools-running.md Declared rows, an interrupt ends the run's processes, removes the snapshot and exits 130"""
+        """Job: contract: coverage-tools-running.md Declared rows and run_tests.py's cleanup, an interrupt ends the run's processes, its suite's own children included, removes the snapshot and exits 130"""
         process = subprocess.Popen(self.command(), cwd=self.repo, env={**self.env, "STAND_IN_MODE": "hang"},
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        grandchild = self.report.with_name("grandchild.pid")
         deadline = time.monotonic() + 60
-        while not self.report.exists() and time.monotonic() < deadline:
+        while not grandchild.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
-        seen = json.loads(self.report.read_text())
+        time.sleep(0.1)
+        seen, nested = json.loads(self.report.read_text()), int(grandchild.read_text())
 
         process.send_signal(signal.SIGINT)
-        stdout, stderr = process.communicate(timeout=60)
+        try:
+            stdout, stderr = process.communicate(timeout=60)
+        finally:
+            for pid in (seen["pid"], nested):
+                if alive(pid):
+                    os.kill(pid, signal.SIGKILL)
 
         self.assertEqual(130, process.returncode, stdout + stderr)
         self.assertEqual([], self.snapshots())
         self.assertEqual([], self.registered())
-        with self.assertRaises(ProcessLookupError):
-            os.kill(seen["pid"], 0)
+        self.assertEqual((False, False), (alive(seen["pid"]), alive(nested)), "a process of the suite outlived the run")
 
     def test_startup_prunes_only_marked_snapshots_older_than_the_configured_age(self):
         """Job: contract: coverage-tools-running.md Declared rows, startup prunes a marked dydo-test-* snapshot older than a configurable age, never an unmarked or a young one"""
@@ -235,6 +248,49 @@ class IsolatedRunnerTests(unittest.TestCase):
         self.assertIn("a cap hit is a finding; raising the cap is not allowed", refused.stderr)
         self.assertEqual(0, capped.returncode, capped.stdout + capped.stderr)
         self.assertIn("memory cap unavailable: ", capped.stderr)
+
+
+@unittest.skipUnless(sys.platform == "linux", "the cgroup v2 cap is Linux's; Windows is not tested (16 Dec ruling)")
+class DirectRunCapHitTests(unittest.TestCase):
+    """run_tests.py run directly, its cap read from a fixture cgroup tree (see facade_fixture)."""
+
+    setUp, snapshots = IsolatedRunnerTests.setUp, IsolatedRunnerTests.snapshots
+
+    BOOTSTRAP = ("import sys\nfrom pathlib import Path\nfolder, root, own = sys.argv[1:4]\ndel sys.argv[1:4]\n"
+                 "sys.path.insert(0, folder)\nimport gap_check\n"
+                 "gap_check.CGROUP_ROOT, gap_check.SELF_CGROUP = Path(root), Path(own)\n"
+                 "import run_tests\nrun_tests.capped_main()\n")
+
+    def test_an_oom_kill_during_a_direct_run_fails_it_with_the_finding(self):
+        """Job: contract: coverage-tools-running.md Memory cap, run_tests.py applies the facade's cap when it runs directly, so an OOM kill under that cap fails the run with the finding"""
+        scope = self.fixture.cgroup_root / "user.slice/user-1000.slice/user@1000.service/app.slice/outer.scope"
+        (scope / "caller").mkdir(parents=True)
+        for name, text in (("memory.max", f"{4 * 1024 ** 3}\n"), ("memory.swap.max", "0\n"), ("memory.events", "oom 0\noom_kill 0\n")):
+            (scope / name).write_text(text)
+        own = self.fixture.scratch / "self-cgroup"
+        own.write_text("0::/" + str((scope / "caller").relative_to(self.fixture.cgroup_root)) + "\n")
+        systemctl = self.fixture.bin / "systemctl"
+        systemctl.write_text(f"#!{sys.executable}\nprint('continue')\n")
+        systemctl.chmod(0o755)
+        command = [sys.executable, "-c", self.BOOTSTRAP, str(self.repo / "DynaDocs.Tests/coverage"),
+                   str(self.fixture.cgroup_root), str(own)]
+
+        result = subprocess.run(command, cwd=self.repo, env={**self.env, "STAND_IN_OOM": str(scope / "memory.events")},
+                                capture_output=True, text=True, timeout=120)
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("memory cap hit", result.stderr)
+        self.assertEqual([], self.snapshots())
+
+
+def alive(pid):
+    """Running, and not a zombie its parent has yet to reap."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    status = Path(f"/proc/{pid}/stat")
+    return status.exists() and not status.read_text().split(") ")[-1].startswith("Z")
 
 
 if __name__ == "__main__":

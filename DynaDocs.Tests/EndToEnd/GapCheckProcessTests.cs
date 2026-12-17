@@ -56,7 +56,7 @@ public sealed class GapCheckProcessTests : IDisposable
             $"echo $$ > '{Pid}'\n" +
             $"pwd -P > '{Seen}'\n" +
             $"for argument in \"$@\"; do printf '%s\\n' \"$argument\" >> '{Seen}'; done\n" +
-            (hang ? "while true; do sleep 0.05; done\n" : "") +
+            (hang ? $"sleep 600 &\necho $! > '{Pid}.child'\nwait\n" : "") +
             $"exit {exitCode}\n");
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(path,UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -180,7 +180,7 @@ public sealed class GapCheckProcessTests : IDisposable
     }
 
     [PosixFact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a cancelled run ends the runner and exits 2")]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a cancelled run exits 2, and the cancel ends the runner and the processes it started")]
     public void GapCheck_Cancelled_EndsTheRunnerAndExitsTwo()
     {
         WriteRunner(0, hang: true);
@@ -188,16 +188,41 @@ public sealed class GapCheckProcessTests : IDisposable
         using var process = Start(_projectDir);
         var stderr = process.StandardError.ReadToEndAsync();
         var deadline = DateTime.UtcNow.AddSeconds(60);
-        while (!(File.Exists(Pid) && File.ReadAllText(Pid).Trim().Length > 0) && DateTime.UtcNow < deadline)
+        while (!(File.Exists(Pid + ".child") && File.ReadAllText(Pid + ".child").Trim().Length > 0) && DateTime.UtcNow < deadline)
             Thread.Sleep(50);
-        var runner = int.Parse(File.ReadAllText(Pid).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        var runner = ReadPid(Pid);
+        var child = ReadPid(Pid + ".child");
 
-        using (var signal = Process.Start(new ProcessStartInfo("kill") { ArgumentList = { "-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, UseShellExecute = false })!)
-            signal.WaitForExit();
-        Assert.True(process.WaitForExit(60_000), "dydo gap-check did not exit after the interrupt");
+        try
+        {
+            using (var signal = Process.Start(new ProcessStartInfo("kill") { ArgumentList = { "-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, UseShellExecute = false })!)
+                signal.WaitForExit();
+            Assert.True(process.WaitForExit(60_000), "dydo gap-check did not exit after the interrupt");
 
-        Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{stderr.Result}");
-        Assert.False(Directory.Exists($"/proc/{runner}") && !File.ReadAllText($"/proc/{runner}/stat").Contains(") Z", StringComparison.Ordinal),
-            "the runner outlived the cancelled gap-check");
+            Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{stderr.Result}");
+            Assert.False(Alive(runner), "the runner outlived the cancelled gap-check");
+            Assert.False(Alive(child), "a process the runner started outlived the cancelled gap-check");
+        }
+        finally
+        {
+            foreach (var pid in new[] { runner, child })
+                if (Alive(pid)) Process.GetProcessById(pid).Kill();
+        }
+    }
+
+    private static int ReadPid(string path) =>
+        int.Parse(File.ReadAllText(path).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Running and not a zombie; a process that ends while it is read is not alive.</summary>
+    private static bool Alive(int pid)
+    {
+        try
+        {
+            return !File.ReadAllText($"/proc/{pid}/stat").Contains(") Z", StringComparison.Ordinal);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 }
