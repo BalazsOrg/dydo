@@ -10,7 +10,10 @@ type: reference
 [DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741). Its base is
 `ae39b3ccc8d6b122839e4fc87a119bb61abc50bb` (`origin/feature/dydo-4-0-0`). It copies the method in
 [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md). This record is the author's; it claims no
-independent review.
+independent review. Round 1 of review ([DYD-3438](https://linear.app/bodnar-balazs/issue/DYD-3438))
+failed the first candidate, `3a96512f`, with seven blockers. [Its fix record](./dyd-1741-test-tooling-setup-workflow-round-1.md)
+supersedes this one wherever the two differ: the rows, plants and hostile runs below are the first
+candidate's.
 
 ## Scope
 
@@ -181,9 +184,9 @@ S01-S13 and W01-W16, R01 and R02 ran on `f6d8e786f`. V01-V08 ran on `96169ff5f`.
 | V07 | DYDO001 and the build-output check removed | the unpublishable no-build row; the no-`dist` rows stay green, since pack publishes and the publish check refuses |
 | V08 | all three checks removed | every refusal row |
 
-V03 and V07 left rows green, and those rows lost no behaviour: a pack without a built viewer always
-yields a viewerless assembly, which a later check still refuses with the same instructions. The
-three checks are layers. V08 shows that together they are what refuses.
+V03 and V07 left rows green. The inference this record first drew from that, that a missing bundle
+always means a viewerless assembly, was false: `pack --no-build` reuses an assembly built while the
+bundle existed. Round 1 added that row, and both plants now redden it.
 
 ## Refusals
 
