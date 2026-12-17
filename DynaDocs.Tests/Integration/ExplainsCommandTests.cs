@@ -175,15 +175,17 @@ public sealed class ExplainsCommandTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-1189; DYD-1100 DECIDED bdb6b643 §3 rules 4/6 (advisory explains check)")]
-    public async Task PrReady_MissingBaseWarnsWithoutBlocking()
+    [Trait("Job", "contract: DYD-1189; DYD-1100 DECIDED bdb6b643 §3 rules 4/6 (advisory explains check); DYD-342 an unresolvable base fails the token-limit gate")]
+    public async Task PrReady_MissingBase_ExplainsOnlyWarns_TheTokenLimitGateBlocks()
     {
         var (exit, stdout, stderr) = await ConsoleCapture.AllAsync(() => PrReadyCommand.Create()
             .Parse([_tree, "--base", "refs/heads/missing-explains-base"]).InvokeAsync());
 
-        Assert.Equal(0, exit);
-        Assert.Contains("ready: ", stdout);
+        Assert.Equal(1, exit);
+        Assert.DoesNotContain("ready: ", stdout);
         Assert.Contains("warning: explains comparison unavailable", stderr);
+        Assert.DoesNotContain("not ready: explains", stderr);
+        Assert.Contains("not ready: token-limit gate base 'refs/heads/missing-explains-base' does not resolve", stderr);
     }
 
     [Fact]

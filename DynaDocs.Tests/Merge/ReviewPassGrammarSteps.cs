@@ -33,6 +33,7 @@ public sealed class ReviewPassGrammarSteps
         (_mergeExit, _, _) = merge.Merge(dryRun: true);
         var tree = Path.Combine(merge.Root, "ready-tree");
         PushedRepository.Create(tree, Path.Combine(merge.Root, "origin.git"));
+        PushedRepository.AddTarget(tree);
         var bodyFile = Path.Combine(merge.Root, "body.md");
         File.WriteAllText(bodyFile, body);
         (_readyExit, _, _) = await ConsoleCapture.AllAsync(() =>

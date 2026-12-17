@@ -20,19 +20,37 @@ dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR 
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
-whose explanatory doc was not updated, and for the token-limit gate. It defaults to local
-`origin/HEAD`; nothing is fetched. Explains warnings name the doc and paths and do not affect readiness.
+whose explanatory doc was not updated, and for the token-limit gate. Pass the PR's target branch,
+such as `--base origin/feature/<project>`. It defaults to local `origin/HEAD`, the default branch;
+nothing is fetched. Explains warnings name the doc and paths and do not affect readiness.
 
 The token-limit gate ([DR 069](../project/decisions/069-file-token-limit.md)) checks every file the
-branch adds or changes against the merge base with that target, committed, uncommitted or
-untracked, tests included. A file over the limit (5,000 tokens by default, counted as bytes ÷ 4)
-is a problem; an unchanged file is not checked. The ignore file (`token-limit.ignore` at the
-project root by default) skips a file nobody writes by hand. Each entry is an exact path from the
-project root, or a generated-directory glob ending in `/**`, under its own `#` reason line; a blank
-line ends a reason. An entry without a reason, of another shape, or matching no file is a problem
-too. Both numbers are [configuration](./configuration.md#fields). With no `--base` and no
-`origin/HEAD`, the gate has no target and says nothing; an explicit `--base` it cannot resolve
-prints a warning.
+branch adds or changes against the merge base with that target, type changes included, committed,
+uncommitted or untracked, tests included. A file over the limit (5,000 tokens by default, counted as
+bytes ÷ 4) is a problem; an unchanged or deleted file is not checked. The ignore file
+(`token-limit.ignore` at the project root by default) skips a file nobody writes by hand. Each entry
+is an exact path from the project root, or a generated-directory glob ending in `/**`, under its own
+`#` reason line holding text; a blank line ends a reason. An entry without a reason, of another
+shape, or matching no file is a problem too. Both numbers are
+[configuration](./configuration.md#fields). A target that cannot be compared is a problem, never a
+pass: no `--base` and no `origin/HEAD`, a `--base` that does not resolve to a commit, or one that
+shares no history with HEAD. Each says what to pass instead.
+
+### dydo token-limit
+
+Run the token-limit rule on its own, for CI and any stage without a PR.
+
+```bash
+dydo token-limit --base origin/feature/<project>   # gate the files changed against that target
+dydo token-limit                                   # report the whole tree, advisory
+dydo token-limit --base <ref> --json               # one JSON object instead of text
+```
+
+With `--base`, it applies the same changed-file gate as `dydo pr-ready`: each problem prints as one
+`token-limit:` line on stderr and the exit is `1`. Without it, it lists every file over the limit,
+and any ignore-file problem, as advisory, and exits `0`. A path outside a git work tree exits `2`.
+The `Token limit` workflow runs it on every pull request against the PR's target and on each push
+to `master` or a `feature/*` branch against what the push changed.
 
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is

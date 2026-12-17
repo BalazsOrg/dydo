@@ -3,47 +3,74 @@ namespace DynaDocs.Services;
 using DynaDocs.Utils;
 
 /// <summary>
-/// The changed-file gate of DR 069 rule 1: every file the branch adds or changes against its merge
-/// target, committed, uncommitted or untracked, stays within <see cref="TokenLimit"/>. A file the
-/// change does not touch is not gated (DR 068 rule 5). <c>dydo pr-ready</c> runs it, so it holds at
-/// every stage that opens a PR, the landing included.
+/// The token-limit rule of DR 069. Against a merge target it gates every file the branch adds or
+/// changes, type changes included, committed, uncommitted or untracked; a file the change does not
+/// touch is not gated (DR 068 rule 5). A target that is missing, invalid or shares no history is a
+/// failure with guidance, never a silent pass. The whole-tree run only reports. <c>dydo pr-ready</c>
+/// and <c>dydo token-limit</c>, which the static gate runs, share it.
 /// </summary>
 internal static class TokenLimitGate
 {
-    /// <summary>
-    /// The gate's problems, which make the tree not ready, and its warnings, which do not: a merge
-    /// target it cannot find is a warning, as the explained-code check's is.
-    /// </summary>
-    public static (List<string> Problems, List<string> Warnings) Check(string directory, string? baseRef)
+    private const string DefaultBase = "origin/HEAD";
+
+    public static TokenLimitReport Changed(string directory, string? baseRef)
     {
-        var git = GitRunner.Run(directory, "rev-parse", "--show-toplevel");
-        if (!git.Ok) return ([], []);
-        var gitRoot = git.Text.Trim();
-        var projectRoot = PathUtils.FindProjectRoot(directory) ?? gitRoot;
-        var limit = TokenLimit.Load(projectRoot, new ConfigService().LoadConfig(directory));
+        var (gitRoot, limit) = Load(directory);
+        var target = baseRef ?? DefaultBase;
+        var error = BaseError(gitRoot, baseRef, target, out var fork);
+        if (error != null)
+            return new("changed", target, limit, [], error);
 
-        // A clone from a forge carries origin/HEAD; a repository without one, and no --base, has no
-        // merge target to compare with, and stays quiet.
-        var fork = GitRunner.Run(gitRoot, "merge-base", "HEAD", baseRef ?? "origin/HEAD");
-        if (!fork.Ok)
-            return (limit.Problems, baseRef == null ? []
-                : [$"token-limit gate unavailable against '{baseRef}'; supply --base <merge-target>: {fork.Error}"]);
-
-        var changed = GitRunner.Run(gitRoot, "diff", "--name-only", "--diff-filter=AMRC", "-z", fork.Text.Trim(), "--");
+        var changed = GitRunner.Run(gitRoot, "diff", "--name-only", "--diff-filter=AMRCT", "-z", fork, "--");
         var untracked = GitRunner.Run(gitRoot, "ls-files", "--others", "--exclude-standard", "-z");
         if (!changed.Ok || !untracked.Ok)
-            return (limit.Problems, [$"token-limit gate unavailable: {changed.Error}{untracked.Error}"]);
+            return new("changed", target, limit, [],
+                $"token-limit gate cannot list the files changed since '{target}': {changed.Error}{untracked.Error}");
+        return new("changed", target, limit, OverLimit(gitRoot, limit, changed.Entries.Concat(untracked.Entries)), null);
+    }
 
-        var problems = limit.Problems;
-        foreach (var path in changed.Entries.Concat(untracked.Entries).Distinct().Order(StringComparer.Ordinal))
+    public static TokenLimitReport WholeTree(string directory)
+    {
+        var (gitRoot, limit) = Load(directory);
+        var files = GitRunner.Run(gitRoot, "ls-files", "--cached", "--others", "--exclude-standard", "-z");
+        return new("tree", null, limit, files.Ok ? OverLimit(gitRoot, limit, files.Entries) : [], null);
+    }
+
+    private static (string GitRoot, TokenLimit Limit) Load(string directory)
+    {
+        var git = GitRunner.Run(directory, "rev-parse", "--show-toplevel");
+        if (!git.Ok)
+            throw new InvalidOperationException($"{directory} is not inside a git work tree");
+        var gitRoot = git.Text.Trim();
+        var projectRoot = PathUtils.FindProjectRoot(directory) ?? gitRoot;
+        return (gitRoot, TokenLimit.Load(projectRoot, new ConfigService().LoadConfig(directory)));
+    }
+
+    private static string? BaseError(string gitRoot, string? baseRef, string target, out string fork)
+    {
+        fork = "";
+        if (!GitRunner.Run(gitRoot, "rev-parse", "--verify", "--quiet", target + "^{commit}").Ok)
+            return baseRef == null
+                ? $"token-limit gate has no merge target: {DefaultBase} does not resolve; pass --base <the PR's target branch>, such as --base origin/feature/<project>"
+                : $"token-limit gate base '{baseRef}' does not resolve to a commit; pass --base <the PR's target branch> as the local remote-tracking ref, after git fetch";
+        var mergeBase = GitRunner.Run(gitRoot, "merge-base", "HEAD", target);
+        if (!mergeBase.Ok)
+            return $"token-limit gate cannot compare with '{target}': no merge base with HEAD; pass --base <the branch this one was cut from>";
+        fork = mergeBase.Text.Trim();
+        return null;
+    }
+
+    private static List<OverLimitFile> OverLimit(string gitRoot, TokenLimit limit, IEnumerable<string> paths)
+    {
+        List<OverLimitFile> over = [];
+        foreach (var path in paths.Distinct().Order(StringComparer.Ordinal))
         {
             var file = new FileInfo(Path.Combine(gitRoot, path));
             if (!file.Exists || file.LinkTarget != null || !limit.IsOver(file.Length)) continue;
-            var relative = PathUtils.NormalizePath(Path.GetRelativePath(projectRoot, file.FullName));
-            if (limit.Ignores(relative)) continue;
-            problems.Add($"{path} is {TokenLimit.Count(file.Length)} tokens (bytes ÷ 4), over the {limit.Tokens}-token limit; "
-                + $"split it, or list a file nobody writes by hand in {limit.IgnoreFile} with a reason (DR 069)");
+            var relative = PathUtils.NormalizePath(Path.GetRelativePath(limit.ProjectRoot, file.FullName));
+            if (!limit.Ignores(relative))
+                over.Add(new(path, TokenLimit.Count(file.Length)));
         }
-        return (problems, []);
+        return over;
     }
 }

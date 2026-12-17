@@ -15,6 +15,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     {
         _tree = Path.Combine(_root, "tree");
         Create(_tree, Path.Combine(_root, "origin.git"));
+        AddTarget(_tree);
         Directory.CreateDirectory(Path.Combine(_tree, "dydo", "project", "changelog"));
         File.WriteAllText(Path.Combine(_tree, "dydo.json"),
             """{"version":1,"structure":{"root":"dydo"},"scanExclude":["_system/.local/","agents/"]}""");
@@ -79,6 +80,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     {
         var nested = Path.Combine(_tree, "nested");
         Create(nested, Path.Combine(_root, "nested-origin.git"));
+        AddTarget(nested);
         File.WriteAllText(Path.Combine(nested, "dydo.json"), "{}");
         File.AppendAllText(Path.Combine(nested, ".gitignore"), "\n/dydo/\n");
         Commit(nested, "own project config");
@@ -99,6 +101,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     {
         var nested = Path.Combine(_tree, "nested");
         Create(nested, Path.Combine(_root, "nested-origin.git"));
+        AddTarget(nested);
         const string relative = "dydo/project/changelog/gate.log";
         if (receipt)
         {

@@ -83,6 +83,8 @@ public sealed class TokenLimitGateTests : IDisposable
     [InlineData("# Gone.\nmissing.js\n", "token-limit.ignore entry matches no file: missing.js")]
     [InlineData("# Gone.\nmissing/**\n", "token-limit.ignore entry matches no file: missing/**")]
     [InlineData("vendored/lib.js\n", "token-limit.ignore entry has no reason line: vendored/lib.js")]
+    [InlineData("#\nvendored/lib.js\n", "token-limit.ignore entry has no reason line: vendored/lib.js")]
+    [InlineData("#   \nvendored/lib.js\n", "token-limit.ignore entry has no reason line: vendored/lib.js")]
     [InlineData("# Reason.\nvendored/lib.js\nvendored/other.js\n", "token-limit.ignore entry has no reason line: vendored/other.js")]
     [InlineData("# Any file at all.\nsrc/*.cs\n", "token-limit.ignore entry is neither an exact path nor a directory glob ending in /**: src/*.cs")]
     [InlineData("# Outside.\n../elsewhere.cs\n", "token-limit.ignore entry is neither an exact path nor a directory glob ending in /**: ../elsewhere.cs")]
@@ -135,6 +137,91 @@ public sealed class TokenLimitGateTests : IDisposable
         Assert.NotEqual(0, explicitExit);
         Assert.Contains("Services/TooBig.cs", explicitStderr);
     }
+
+    [Fact]
+    public async Task NoMergeTarget_IsNotReady_AndSaysToPassBase()
+    {
+        Git(_tree, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+
+        var (exit, stdout, stderr) = await Ready();
+
+        Assert.NotEqual(0, exit);
+        Assert.DoesNotContain("ready: ", stdout);
+        Assert.Contains("not ready: token-limit gate has no merge target", stderr);
+        Assert.Contains("--base", stderr);
+    }
+
+    [Fact]
+    public async Task AnInvalidBase_IsNotReady()
+    {
+        Write("Tests/TooBig.test.ts", Limit + 1);
+        Push();
+
+        var (exit, _, stderr) = await ReadyWith("--base", "origin/feature/misspelt");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("not ready: token-limit gate base 'origin/feature/misspelt' does not resolve to a commit", stderr);
+    }
+
+    [Fact]
+    public async Task ABaseWithNoCommonHistory_IsNotReady()
+    {
+        Git(_tree, "checkout", "--orphan", "unrelated");
+        File.WriteAllText(Path.Combine(_tree, "other.md"), "other\n");
+        Git(_tree, "add", "other.md");
+        Git(_tree, "commit", "-m", "unrelated");
+        Git(_tree, "checkout", "feature");
+
+        var (exit, _, stderr) = await ReadyWith("--base", "unrelated");
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("not ready: token-limit gate cannot compare with 'unrelated': no merge base", stderr);
+    }
+
+    [Fact]
+    public async Task ASymlinkReplacedByAnOversizedFile_IsChecked()
+    {
+        File.CreateSymbolicLink(Path.Combine(_tree, "link.cs"), "Old/Big.cs");
+        Push();
+        Git(_tree, "update-ref", "refs/remotes/origin/base", "HEAD");
+        File.Delete(Path.Combine(_tree, "link.cs"));
+        Write("link.cs", Limit + 1);
+        Push();
+
+        var (exit, _, stderr) = await Ready();
+
+        Assert.NotEqual(0, exit);
+        Assert.Contains("not ready: link.cs is 5001 tokens", stderr);
+    }
+
+    [Fact]
+    public async Task TheCommand_GatesAgainstItsBase_AndReportsTheWholeTreeWithoutOne()
+    {
+        Write("Services/TooBig.cs", Limit + 1);
+        Push();
+
+        var gated = await ConsoleCapture.AllAsync(() => TokenLimitCommand.Create()
+            .Parse([_tree, "--base", "origin/base", "--json"]).InvokeAsync());
+        var advisory = await ConsoleCapture.AllAsync(() => TokenLimitCommand.Create().Parse([_tree]).InvokeAsync());
+
+        Assert.Equal(1, gated.exitCode);
+        using (var json = System.Text.Json.JsonDocument.Parse(gated.stdout))
+        {
+            var root = json.RootElement;
+            Assert.Equal("changed", root.GetProperty("scope").GetString());
+            Assert.Equal(5000, root.GetProperty("limit").GetInt32());
+            var over = Assert.Single(root.GetProperty("overLimit").EnumerateArray());
+            Assert.Equal("Services/TooBig.cs", over.GetProperty("path").GetString());
+            Assert.Equal(5001, over.GetProperty("tokens").GetInt64());
+        }
+        Assert.Equal(0, advisory.exitCode);
+        Assert.Contains("advisory", advisory.stdout);
+        Assert.Contains("Old/Big.cs", advisory.stdout);
+        Assert.Contains("Services/TooBig.cs", advisory.stdout);
+    }
+
+    private Task<(int Exit, string Stdout, string Stderr)> ReadyWith(params string[] args) =>
+        ConsoleCapture.AllAsync(() => PrReadyCommand.Create().Parse([_tree, .. args]).InvokeAsync());
 
     private void Write(string path, int bytes)
     {

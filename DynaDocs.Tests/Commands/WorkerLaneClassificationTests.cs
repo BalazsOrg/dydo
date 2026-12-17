@@ -16,7 +16,7 @@ public class WorkerLaneClassificationTests : GuardHookTestBase
     private static readonly Dictionary<string, bool> Expected = new(StringComparer.Ordinal)
     {
         ["check"] = true, ["fix"] = true, ["gap-check"] = true, ["graph"] = true, ["validate"] = true,
-        ["mode"] = true, ["clean"] = true, ["pr-ready"] = true, ["merge"] = true, ["survey"] = true,
+        ["mode"] = true, ["clean"] = true, ["pr-ready"] = true, ["token-limit"] = true, ["merge"] = true, ["survey"] = true,
         ["statechart"] = true, ["archive"] = true, ["help"] = true, ["version"] = true,
         ["init"] = false, ["adopt"] = false, ["index"] = false, ["guard"] = false, ["map"] = false,
         ["completions"] = false, ["_complete"] = false,

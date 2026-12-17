@@ -28,6 +28,7 @@ public sealed class PrReadyCommandTests : IDisposable
     {
         _tree = Path.Combine(_root, "tree");
         Create(_tree, Path.Combine(_root, "origin.git"));
+        AddTarget(_tree);
     }
 
     public void Dispose() => LinkSafeDelete.DeleteTree(_root);

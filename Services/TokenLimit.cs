@@ -7,7 +7,7 @@ using DynaDocs.Utils;
 /// The file token limit of DR 069: every file, tests included, holds at most <see cref="Tokens"/>
 /// tokens, counted as bytes ÷ 4. Its ignore file skips files nobody writes by hand (path a): each
 /// entry is an exact path from the project root, or a generated-directory glob ending in
-/// <c>/**</c>, under its own <c>#</c> reason line. A blank line ends a reason. The gate in
+/// <c>/**</c>, under its own <c>#</c> reason line, which holds text. A blank line ends a reason. The gate in
 /// <c>dydo pr-ready</c> and the guard's edit-time nudge both read it from here.
 /// </summary>
 internal sealed class TokenLimit
@@ -55,7 +55,8 @@ internal sealed class TokenLimit
         {
             var line = raw.Trim();
             if (line.Length == 0) { reason = false; continue; }
-            if (line.StartsWith('#')) { reason = true; continue; }
+            // A reason is text: a bare '#' gives none.
+            if (line.StartsWith('#')) { reason = line.TrimStart('#').Trim().Length > 0; continue; }
 
             if (!reason)
                 Problems.Add($"{IgnoreFile} entry has no reason line: {line}");

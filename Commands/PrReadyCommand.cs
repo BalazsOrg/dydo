@@ -41,7 +41,8 @@ public static partial class PrReadyCommand
 
     private static int Run(string directory, string? bodyFile, string? baseRef)
     {
-        var problems = PrReadyCheck.TreeProblems(directory) ?? [$"{directory} is not inside a git work tree"];
+        var tree = PrReadyCheck.TreeProblems(directory);
+        var problems = tree ?? [$"{directory} is not inside a git work tree"];
         if (bodyFile != null)
             problems = [.. problems, .. BodyFileProblems(bodyFile)];
 
@@ -51,10 +52,8 @@ public static partial class PrReadyCommand
         {
             foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
                 Console.Error.WriteLine($"warning: {warning}");
-            var (overLimit, gateWarnings) = TokenLimitGate.Check(directory, baseRef);
-            foreach (var warning in gateWarnings)
-                Console.Error.WriteLine($"warning: {warning}");
-            problems = [.. problems, .. overLimit];
+            if (tree != null)
+                problems = [.. problems, .. TokenLimitGate.Changed(directory, baseRef).Problems()];
         }
         catch (InvalidDataException ex)
         {
