@@ -3,7 +3,6 @@ and judging a selected or whole-suite Windows run (coverage-tools-platforms.md, 
 
 Each fixture project holds its own `DynaDocs.Tests/coverage/dotnet-platforms.json`; the live selection
 is never read, since other work edits it."""
-import json
 import unittest
 
 from platform_fixtures import Scratch, lf_sha256, write, write_json
