@@ -107,10 +107,11 @@ class VerifyDydoDriverTests(unittest.TestCase):
         self.assertTrue((self.run_path / "scratch/project/file.txt").exists())
         self.assertFalse((self.run_path / "evidence/cleanup.json").exists())
 
-    def ready(self, candidate):
-        """A launched run that passes every doctor check but the candidate's, which the case chooses.
-        No dotnet is on the case's PATH, so a doctor that reaches the candidate CLI records its
-        receipt and then fails."""
+    def ready(self, candidate=None):
+        """A launched run that passes every Doctor check: the candidate as committed, a built
+        `dydo.dll` whose hash state records, the mock Git folder, the hook init installs and the
+        generated files' hashes. The `dotnet` on the case's PATH is a stand-in that prints a version
+        and exits with $STANDIN_DOTNET_EXIT."""
         project = self.run_path / "scratch/project"
         (project / ".git").mkdir()
         (project / ".claude").mkdir()
@@ -123,7 +124,14 @@ class VerifyDydoDriverTests(unittest.TestCase):
                 (project / name).write_text("fixture")
             fixture[name] = hashlib.sha256((project / name).read_bytes()).hexdigest()
         (self.run_path / "scratch/bin").mkdir()
-        (self.run_path / "state.json").write_text(json.dumps({"phase": "ready", "candidate": candidate, "build": {}, "fixture": fixture}))
+        (self.run_path / "scratch/bin/dydo.dll").write_bytes(b"built candidate")
+        build = {"dydo.dll": hashlib.sha256(b"built candidate").hexdigest()}
+        (self.run_path / "state.json").write_text(json.dumps(
+            {"phase": "ready", "candidate": candidate or self.current_candidate(), "build": build, "fixture": fixture}))
+        dotnet = self.fixture.bin / "dotnet"
+        dotnet.write_text(f"#!{sys.executable}\nimport os, sys\nprint('4.0.0-standin')\n"
+                          "sys.exit(int(os.environ.get('STANDIN_DOTNET_EXIT', '0')))\n")
+        dotnet.chmod(0o755)
 
     def current_candidate(self):
         head = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], env=self.env, check=True,
@@ -134,36 +142,69 @@ class VerifyDydoDriverTests(unittest.TestCase):
         receipts = [json.loads(path.read_text()) for path in (self.run_path / "evidence").glob("*.json")]
         return [row for row in receipts if row.get("argv", [""])[0] == "dotnet"]
 
-    def test_doctor_on_a_changed_candidate_refuses_before_the_candidate_runs(self):
-        """Job: contract: verify-dydo SKILL.md Doctor, editing or committing the candidate invalidates the run before the candidate CLI runs"""
-        cases = {"a new commit": {**self.current_candidate(), "head": "0" * 40},
-                 "an edit": {**self.current_candidate(), "diff_sha256": "0" * 64},
-                 "an untracked file": {**self.current_candidate(), "untracked": {"new.txt": "0" * 64}}}
-        for name, stale in cases.items():
-            with self.subTest(name):
-                self.fresh_run()
-                self.ready(stale)
-
-                outcome = self.driver("doctor", self.run_path)
-
-                self.assertNotEqual(0, outcome.returncode)
-                self.assertEqual([], self.candidate_ran(), "the driver ran the candidate for a stale run")
-                self.assertTrue(list((self.run_path / "evidence").glob("failure-*.json")))
-                self.assertFalse((self.run_path / "scratch").exists())
-
-    def test_doctor_on_the_unchanged_candidate_goes_on_to_run_it(self):
-        """Job: contract: verify-dydo SKILL.md Doctor, the must-allow twin: an unchanged candidate passes the identity checks and doctor runs its --version"""
-        self.ready(self.current_candidate())
-
-        self.driver("doctor", self.run_path)
-
-        self.assertEqual([["dotnet", str(self.run_path / "scratch/bin/dydo.dll"), "--version"]],
-                         [row["argv"] for row in self.candidate_ran()])
-
     def fresh_run(self):
         """A fresh run in place of the last one, so each subcase starts from launch's layout."""
         shutil.rmtree(self.run_path)
         self.run_path = self.allocate("0" * 32)
+
+    def test_doctor_on_the_unchanged_candidate_runs_its_version_and_passes(self):
+        """Job: contract: verify-dydo SKILL.md Doctor, the must-allow twin: an unchanged run passes every check, runs the candidate's actual --version and exits 0"""
+        self.ready()
+
+        outcome = self.driver("doctor", self.run_path)
+
+        self.assertEqual(0, outcome.returncode, outcome.stdout + outcome.stderr)
+        self.assertEqual([["dotnet", str(self.run_path / "scratch/bin/dydo.dll"), "--version"]],
+                         [row["argv"] for row in self.candidate_ran()])
+        self.assertEqual([], list((self.run_path / "evidence").glob("failure-*.json")))
+
+    def test_doctor_refuses_each_changed_input_before_the_candidate_runs(self):
+        """Job: contract: verify-dydo SKILL.md Doctor, a changed candidate, built artifact, mock Git folder, installed hook or generated configuration each invalidates the run before the candidate CLI runs"""
+        project = self.run_path / "scratch/project"
+
+        def edit_candidate(field, value):
+            return lambda: self.ready({**self.current_candidate(), field: value})
+
+        def after_ready(change):
+            return lambda: (self.ready(), change())
+
+        cases = {"a new commit": edit_candidate("head", "0" * 40),
+                 "an edit": edit_candidate("diff_sha256", "0" * 64),
+                 "an untracked file": edit_candidate("untracked", {"new.txt": "0" * 64}),
+                 "a rebuilt artifact": after_ready(lambda: (self.run_path / "scratch/bin/dydo.dll").write_bytes(b"other")),
+                 "an added artifact": after_ready(lambda: (self.run_path / "scratch/bin/extra.dll").write_bytes(b"x")),
+                 "no mock Git folder": after_ready(lambda: (project / ".git").rmdir()),
+                 "no installed hook": after_ready(lambda: (project / ".claude/settings.json").write_text(
+                     json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": "echo"}]}]}}))),
+                 "a changed generated file": after_ready(lambda: (project / "AGENTS.md").write_text("edited"))}
+        for name, arrange in cases.items():
+            with self.subTest(name):
+                self.fresh_run()
+                project = self.run_path / "scratch/project"
+                arrange()
+
+                outcome = self.driver("doctor", self.run_path)
+
+                self.assertNotEqual(0, outcome.returncode)
+                self.assertEqual([], self.candidate_ran(), "the driver ran the candidate for an invalid run")
+                self.assertTrue(list((self.run_path / "evidence").glob("failure-*.json")))
+                self.assertFalse((self.run_path / "scratch").exists())
+
+    def test_doctor_fails_when_the_candidate_version_fails(self):
+        """Job: contract: verify-dydo SKILL.md Doctor, doctor checks the candidate's actual --version, so a candidate whose --version fails fails doctor"""
+        self.ready()
+
+        outcome = self.driver("doctor", self.run_path)
+        self.fresh_run()
+        self.ready()
+        failing = subprocess.run([sys.executable, str(self.repo / "skills/engineering/verify-dydo/scripts/control_dydo.py"),
+                                  "doctor", "--run", str(self.run_path)], cwd=self.repo,
+                                 env={**self.env, "STANDIN_DOTNET_EXIT": "1"}, capture_output=True, text=True, timeout=120)
+
+        self.assertEqual(0, outcome.returncode, outcome.stderr)
+        self.assertNotEqual(0, failing.returncode)
+        self.assertEqual(1, len(self.candidate_ran()))
+        self.assertTrue(list((self.run_path / "evidence").glob("failure-*.json")))
 
 
 if __name__ == "__main__":

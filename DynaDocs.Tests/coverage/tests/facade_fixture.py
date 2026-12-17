@@ -234,8 +234,9 @@ class FacadeRepository:
     def mode(self, label, mode):
         self.environment[f"CHILD_{label.upper()}_MODE"] = mode
 
-    def run(self, *arguments, factor=1, timeout=120, wait=True):
-        command = [sys.executable, "-c", BOOTSTRAP, str(self.repo / "tools"), str(self.cgroup_root),
+    def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None):
+        """Run the facade copy in `folder` (the repository's `tools`, by default)."""
+        command = [sys.executable, "-c", BOOTSTRAP, str(folder or self.repo / "tools"), str(self.cgroup_root),
                    str(self.self_cgroup), str(factor), *arguments]
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
