@@ -1,0 +1,158 @@
+namespace DynaDocs.Tests.Map;
+
+using System.Net;
+using DynaDocs.Services.Map;
+using DynaDocs.Utils;
+
+/// <summary>
+/// <c>dydo map</c> as a user starts it: the key check, the served URL, the browser, and the server's
+/// surface (dydo-commands-linear.md, DR 052 §2 §3). Every case runs against <see cref="FakeLinear"/>.
+/// </summary>
+public sealed class MapCommandTests : IDisposable
+{
+    private readonly FakeLinear _linear = new();
+    private readonly LinearIsolation _env;
+
+    public MapCommandTests() => _env = new LinearIsolation(_linear.Endpoint);
+
+    public void Dispose()
+    {
+        _env.Dispose();
+        _linear.Dispose();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map, DR 052 §2 (no key: the key help, exit 2, before any network call)")]
+    [InlineData(null, "--no-browser")]
+    [InlineData("", "--no-browser")]
+    [InlineData("   ", "--no-browser")]
+    [InlineData(null, null)]
+    public async Task WithoutAKey_ItPrintsHowToCreateOne_AndExits2BeforeAnyNetworkCall(string? key, string? option)
+    {
+        _env.Set("LINEAR_API_KEY", key);
+
+        var (code, stdout, stderr) = await MapRun.Serve(_ => Task.CompletedTask, option is null ? [] : [option]);
+
+        Assert.Equal(ExitCodes.ToolError, code);
+        Assert.Contains("Settings > Account > Security & access", stderr);
+        Assert.Contains("Personal API keys", stderr);
+        Assert.Contains("$env:LINEAR_API_KEY = '<your key>'", stderr);
+        Assert.Contains("[Environment]::SetEnvironmentVariable('LINEAR_API_KEY', $env:LINEAR_API_KEY, 'User')", stderr);
+        Assert.Contains("export LINEAR_API_KEY='<your key>'", stderr);
+        Assert.Empty(stdout);
+        Assert.Empty(_linear.Calls);
+        Assert.False(File.Exists(_env.Opened));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (serves localhost, prints the URL, --no-browser, runs until Ctrl+C)")]
+    public async Task WithAKey_ItServesLocalhost_PrintsTheUrl_AndRunsUntilCtrlC()
+    {
+        Uri? served = null;
+        var (code, stdout, stderr) = await MapRun.Serve(async browser =>
+        {
+            served = browser.Url;
+            Assert.Equal(HttpStatusCode.OK, (await browser.Get("/")).Status);
+        }, "--no-browser");
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.NotNull(served);
+        Assert.Equal(("http", "localhost", "/"), (served.Scheme, served.Host, served.AbsolutePath));
+        Assert.NotEqual(0, served.Port);
+        Assert.Contains(served.AbsoluteUri, stdout);
+        Assert.DoesNotContain(FakeLinear.Key, stdout + stderr);
+        Assert.False(File.Exists(_env.Opened));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (without --no-browser it opens the URL in the default browser)")]
+    public async Task WithoutNoBrowser_ItOpensTheServedUrl()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Windows opens a URL through the shell, which no test can stand in for");
+        string? opened = null;
+
+        var (code, stdout, _) = await MapRun.Serve(async browser =>
+        {
+            for (var waited = 0; !File.Exists(_env.Opened) && waited < 200; waited++)
+                await Task.Delay(50);
+            opened = File.Exists(_env.Opened) ? File.ReadAllText(_env.Opened).Trim() : null;
+            Assert.Equal(browser.Url.AbsoluteUri, opened);
+        });
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Contains(opened!, stdout);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (the server answers GET only)")]
+    [InlineData("POST", "/api/teams")]
+    [InlineData("PUT", "/")]
+    [InlineData("DELETE", "/api/graph?project=" + LinearJson.ProjectId)]
+    [InlineData("PATCH", "/api/saved?project=" + LinearJson.ProjectId)]
+    public async Task AnythingButGet_IsRefused_AndNeverReachesLinear(string method, string path)
+    {
+        Answer? answer = null;
+        await MapRun.Serve(async browser => answer = await browser.Send(new HttpMethod(method), path), "--no-browser");
+
+        Assert.Equal((HttpStatusCode.NotFound, "not_found"), (answer!.Status, answer.ErrorCode));
+        Assert.Empty(_linear.Calls);
+        Assert.Empty(_env.CacheFiles());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: plan API contract (b995a19) not_found 404 for a path the server does not serve")]
+    [InlineData("/api/nothing")]
+    [InlineData("/assets/missing.js")]
+    public async Task AnUnknownPath_IsNotFound_WithoutReadingLinear(string path)
+    {
+        Answer? answer = null;
+        await MapRun.Serve(async browser => answer = await browser.Get(path), "--no-browser");
+
+        Assert.Equal((HttpStatusCode.NotFound, "not_found"), (answer!.Status, answer.ErrorCode));
+        Assert.Empty(_linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo map (a dydo built without the viewer says so at / and in --help)")]
+    public async Task TheRootPage_AndHelp_AgreeOnWhetherTheViewerIsBuilt()
+    {
+        var (_, help) = DydoCli.RunCombined("map", "--help");
+        Answer? root = null;
+        await MapRun.Serve(async browser => root = await browser.Get("/"), "--no-browser");
+
+        var notBuilt = help.Contains("not built", StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.OK, "text/html"), (root!.Status, root.MediaType));
+        Assert.Equal(notBuilt, root.Body.Contains("viewer was not built", StringComparison.Ordinal));
+        Assert.Empty(_linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 052 §3 (the server holds the key, so it answers only requests addressed to localhost)")]
+    public async Task ARequestNamingAnotherHost_IsRefused()
+    {
+        Answer? foreign = null;
+        await MapRun.Serve(async browser =>
+            foreign = await browser.Send(HttpMethod.Get, "/api/teams", host: $"attacker.example:{browser.Url.Port}"), "--no-browser");
+
+        Assert.NotEqual(HttpStatusCode.OK, foreign!.Status);
+        Assert.DoesNotContain(FakeLinear.Key, foreign.Body);
+        Assert.Empty(_linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: a failed bind disposed the listener, so the retry on the next free port failed too (MapServer bind retry)")]
+    public void APortTakenBetweenProbeAndBind_IsRetriedOnAnother()
+    {
+        var taken = FakeLinear.FreePort();
+        using var holder = new HttpListener();
+        holder.Prefixes.Add($"http://localhost:{taken}/");
+        holder.Start();
+        var free = FakeLinear.FreePort();
+        var ports = new Queue<int>([taken, free]);
+
+        using var server = new MapServer(new MapApi(new LinearReader(new LinearGraphQL(
+            new HttpClient(), _linear.Endpoint, FakeLinear.Key))), new ViewerBundle(_ => null), ports.Dequeue);
+
+        Assert.Equal(new Uri($"http://localhost:{free}/"), server.Start());
+    }
+}
