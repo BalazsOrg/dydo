@@ -1,11 +1,13 @@
-"""The GateMetrics producer and one compiled fixture project, built once per test process (DYD-3403).
+"""The GateMetrics producer and its compiled fixture projects, each built once per test process (DYD-3403).
 
-Every dotnet child gets an environment built from nothing but the runner's PATH, DOTNET_ROOT and NuGet
-package folder: a scratch HOME, CLI home and TMPDIR, no telemetry, no reused build nodes, and restore
-sources set to an empty folder, so a package missing from the local cache fails instead of downloading.
-The producer builds from the repository's own sources into a private artifacts folder, so its in-place
-`metrics/bin` and `metrics/obj` are never written. Each fixture root carries empty Directory.Build files and
-a NuGet.Config that clears every source, so nothing above the temp folder reaches its build."""
+Every dotnet child gets an environment built from nothing but the runner's PATH and DOTNET_ROOT: a scratch
+HOME, CLI home and TMPDIR, no telemetry and no reused build nodes. The producer builds from the repository's
+own sources into a private artifacts folder, restoring its locked packages from the runner's NuGet cache with
+an empty folder as its only source, so it never downloads and `metrics/bin` and `metrics/obj` are never
+written. Fixture projects restore only from a scratch feed into a scratch packages folder: their one package
+is a fixture package packed here, so no fixture build reads or writes the runner's cache. Each fixture root
+carries empty Directory.Build and Directory.Packages files and a NuGet.Config that clears every source, so
+nothing above the temp folder reaches its build. The rows run on Linux only (16 Dec ruling)."""
 import atexit
 import json
 import os
@@ -14,16 +16,27 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unittest
+import zipfile
 
 TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
-PACKAGES = Path(os.environ.get('NUGET_PACKAGES') or Path.home() / '.nuget/packages')
-TEST_SDK = 'microsoft.net.test.sdk/18.0.1'
-PROJECT = ('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+RUNNER_PACKAGES = Path(os.environ.get('NUGET_PACKAGES') or Path.home() / '.nuget/packages')
+FIXTURE_PACKAGE = 'dydo.fixture.source/1.0.0'
+# The running SDK's own framework needs no reference-pack package, so no fixture restore reaches any cache.
+PROJECT = ('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+           '<TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>'
            '<Nullable>disable</Nullable><TreatWarningsAsErrors>false</TreatWarningsAsErrors>{properties}'
            '</PropertyGroup><ItemGroup>{items}</ItemGroup></Project>')
+PACKAGE_REFERENCE = '<PackageReference Include="Dydo.Fixture.Source" Version="1.0.0" />'
 _STATE = {}
+
+
+def linux_only():
+    """Each module's setUpModule: the producer rows hold on Linux only, and skip elsewhere by name."""
+    if sys.platform != 'linux':
+        raise unittest.SkipTest('GateMetrics producer rows run on Linux only (16 Dec ruling)')
 
 
 def _scratch():
@@ -37,16 +50,21 @@ def _scratch():
                                'run the tests with a TMPDIR without them')
         base = Path(tempfile.mkdtemp(prefix='dydo-gatemetrics-', dir=temp)).resolve()
         atexit.register(shutil.rmtree, base, True)
-        for name in ('home', 'tmp', 'empty-feed'):
+        for name in ('home', 'tmp', 'empty-feed', 'feed', 'packages'):
             (base / name).mkdir()
         _STATE['base'] = base
     return _STATE['base']
 
 
-def environment():
+def fixture_packages():
+    """The scratch packages folder fixture restores extract into."""
+    return _scratch() / 'packages'
+
+
+def environment(packages=None):
     base = _scratch()
     env = {'PATH': os.environ.get('PATH', ''), 'HOME': str(base / 'home'), 'DOTNET_CLI_HOME': str(base / 'home'),
-           'TMPDIR': str(base / 'tmp'), 'LANG': 'C.UTF-8', 'NUGET_PACKAGES': str(PACKAGES),
+           'TMPDIR': str(base / 'tmp'), 'LANG': 'C.UTF-8', 'NUGET_PACKAGES': str(packages or fixture_packages()),
            'DOTNET_NOLOGO': '1', 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1',
            'MSBUILDDISABLENODEREUSE': '1', 'DOTNET_CLI_USE_MSBUILD_SERVER': '0', 'UseSharedCompilation': 'false'}
     if os.environ.get('DOTNET_ROOT'):
@@ -54,26 +72,36 @@ def environment():
     return env
 
 
-def dotnet(*args, stdin=None, cwd=None):
-    return subprocess.run(['dotnet', *map(str, args)], input=stdin, cwd=cwd, env=environment(),
+def dotnet(*args, stdin=None, packages=None):
+    return subprocess.run(['dotnet', *map(str, args)], input=stdin, env=environment(packages),
                           capture_output=True, text=True, timeout=600)
 
 
-def _offline():
-    return [f'-p:RestoreSources={_scratch() / "empty-feed"}', '-p:NuGetAudit=false']
+def _once(key, make):
+    """`make()` once per process; a failure is kept and raised again, so later rows fail with its cause."""
+    if key not in _STATE:
+        try:
+            _STATE[key] = (make(), None)
+        except Exception as error:  # every later row reports the first cause
+            _STATE[key] = (None, error)
+    value, error = _STATE[key]
+    if error is not None:
+        raise error
+    return value
 
 
 def producer():
-    """The built producer's DLL; built once per process from the repository's metrics sources."""
-    if 'producer' not in _STATE:
+    """The built producer's DLL, from the repository's metrics sources and the runner's locked packages."""
+    def make():
         artifacts = _scratch() / 'producer'
         build = dotnet('build', TOOLS / 'metrics/GateMetrics.csproj', '-c', 'Release', '--artifacts-path', artifacts,
-                       '-p:RunAnalyzers=false', '-p:RestoreLockedMode=true', *_offline(), '--verbosity', 'quiet')
+                       '-p:RunAnalyzers=false', '-p:RestoreLockedMode=true', '-p:NuGetAudit=false',
+                       f'-p:RestoreSources={_scratch() / "empty-feed"}', '--verbosity', 'quiet', packages=RUNNER_PACKAGES)
         if build.returncode:
             raise RuntimeError('GateMetrics build failed:\n' + build.stdout + build.stderr)
         [dll] = artifacts.glob('bin/GateMetrics/release*/GateMetrics.dll')
-        _STATE['producer'] = dll
-    return _STATE['producer']
+        return dll
+    return _once('producer', make)
 
 
 def run(*args, stdin=None, dll=None):
@@ -87,6 +115,23 @@ def measure(source):
     if result.returncode:
         raise AssertionError(result.stderr)
     return json.loads(result.stdout)['methods']
+
+
+def _fixture_feed():
+    """The scratch feed holding the fixture package: a nuspec, a build target that compiles the package's own
+    source into its consumer, and that source, as a NuGet package lays them out."""
+    def make():
+        package = _scratch() / 'feed' / 'Dydo.Fixture.Source.1.0.0.nupkg'
+        with zipfile.ZipFile(package, 'w') as bundle:
+            bundle.writestr('Dydo.Fixture.Source.nuspec',
+                            '<?xml version="1.0" encoding="utf-8"?><package xmlns="http://schemas.microsoft.com/'
+                            'packaging/2013/05/nuspec.xsd"><metadata><id>Dydo.Fixture.Source</id><version>1.0.0'
+                            '</version><authors>dydo</authors><description>fixture</description></metadata></package>')
+            bundle.writestr('build/Dydo.Fixture.Source.targets', '<Project><ItemGroup><Compile Include='
+                            '"$(MSBuildThisFileDirectory)net8.0/Packaged.cs" /></ItemGroup></Project>')
+            bundle.writestr('build/net8.0/Packaged.cs', 'public sealed class Packaged { public int Value() => 4; }')
+        return package.parent
+    return _once('feed', make)
 
 
 def project_root(name, parent=None):
@@ -110,8 +155,15 @@ def write_project(root, items='', properties='', sources=None):
     return project
 
 
+def output_assembly(root):
+    """The one Subject.dll a fixture's Debug build wrote, whatever framework the running SDK bundles."""
+    [assembly] = (root / 'bin/Debug').glob('*/Subject.dll')
+    return assembly
+
+
 def build(project, restore_only=False):
-    result = dotnet('restore' if restore_only else 'build', project, *_offline(), '--verbosity', 'quiet')
+    result = dotnet('restore' if restore_only else 'build', project, f'-p:RestoreSources={_fixture_feed()}',
+                    '-p:NuGetAudit=false', '--verbosity', 'quiet')
     if result.returncode:
         raise RuntimeError(f'fixture {"restore" if restore_only else "build"} failed:\n' + result.stdout + result.stderr)
 
@@ -119,35 +171,32 @@ def build(project, restore_only=False):
 def built(name, sources, items='', after_build=None):
     """A fixture project of explicit compile items, built once per process, and its `--assembly` run.
     `after_build(root)` runs between the build and the measurement."""
-    key = 'built:' + name
-    if key not in _STATE:
+    def make():
         root = project_root(name)
         project = write_project(root, items=items, sources=sources,
                                 properties='<EnableDefaultCompileItems>false</EnableDefaultCompileItems>')
         build(project)
         if after_build:
             after_build(root)
-        assembly = root / 'bin/Debug/net10.0/Subject.dll'
-        _STATE[key] = {'root': root, 'project': project, 'assembly': assembly,
-                       'run': run('--assembly', assembly, '--root', root, '--project', project)}
-    return _STATE[key]
+        assembly = output_assembly(root)
+        return {'root': root, 'project': project, 'assembly': assembly,
+                'run': run('--assembly', assembly, '--root', root, '--project', project)}
+    return _once('built:' + name, make)
 
 
 def compiled():
     """The one compiled fixture project, with its `--project` and `--assembly` facts."""
-    if 'compiled' not in _STATE:
+    def make():
         from gatemetrics_sources import SOURCES
         root = project_root('subject')
-        project = write_project(root, items='<Compile Include="obj/Gen.cs" />'
-                                f'<PackageReference Include="Microsoft.NET.Test.Sdk" Version="{TEST_SDK.split("/")[1]}" />',
-                                sources=SOURCES)
+        project = write_project(root, items='<Compile Include="obj/Gen.cs" />' + PACKAGE_REFERENCE, sources=SOURCES)
         build(project)
-        assembly = root / 'bin/Debug/net10.0/Subject.dll'
+        assembly = output_assembly(root)
         source, emitted = run('--project', project, '--root', root), run('--assembly', assembly, '--root', root,
                                                                          '--project', project)
         for result in (source, emitted):
             if result.returncode:
                 raise RuntimeError(result.stderr)
-        _STATE['compiled'] = {'root': root, 'project': project, 'assembly': assembly,
-                              'source': json.loads(source.stdout), 'emitted': json.loads(emitted.stdout)}
-    return _STATE['compiled']
+        return {'root': root, 'project': project, 'assembly': assembly,
+                'source': json.loads(source.stdout), 'emitted': json.loads(emitted.stdout)}
+    return _once('compiled', make)

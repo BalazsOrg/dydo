@@ -7,8 +7,12 @@ columns from the source text."""
 import unittest
 
 import pe_metadata
-from gatemetrics_fixtures import compiled, run
+from gatemetrics_fixtures import compiled, linux_only, run
 from gatemetrics_sources import SOURCES
+
+
+def setUpModule():
+    linux_only()
 
 
 def methods_by_identity():

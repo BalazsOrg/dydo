@@ -5,7 +5,11 @@ Expected values come from the spec: policy CC is 1 plus one per listed node kind
 callable; cognitive complexity is SonarAnalyzer's metric, so its values follow Sonar's published rules."""
 import unittest
 
-from gatemetrics_fixtures import measure, run
+from gatemetrics_fixtures import linux_only, measure, run
+
+
+def setUpModule():
+    linux_only()
 
 # One method per node kind the spec lists, each holding exactly one such node.
 KINDS = {

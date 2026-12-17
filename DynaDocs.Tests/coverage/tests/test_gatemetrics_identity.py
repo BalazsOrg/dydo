@@ -6,7 +6,11 @@ Every row here ports a trap of the old `test_csharp_metrics.py`. Each one is a s
 equal its emitted key, or whose behaviour must be owned once, for the join to match it."""
 import unittest
 
-from gatemetrics_fixtures import compiled
+from gatemetrics_fixtures import compiled, linux_only
+
+
+def setUpModule():
+    linux_only()
 
 
 def emitted_keys():
