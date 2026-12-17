@@ -72,8 +72,8 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         switch (target)
         {
             case "main worktree":
-                // On a branch of its own, so only the main-worktree rule can refuse it.
-                Git("switch", "-q", "-c", "work");
+                // Detached: its branch would be the authoritative default, which a rule of its own protects.
+                Git("switch", "-q", "--detach");
                 return (Worktree("other"), ["archive", "worktree", TestDir], TestDir);
             case "branch of the main worktree":
                 Git("switch", "-q", "-c", "work");

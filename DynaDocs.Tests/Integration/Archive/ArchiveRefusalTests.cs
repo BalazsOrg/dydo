@@ -20,7 +20,8 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         "merge in progress", "cherry-pick in progress", "rebase in progress", "bisect in progress", "index lock held",
         "shallow history", "partial clone", "borrowed objects", "sparse checkout", "split index", "replace refs",
         "gitlink in the index", "gitlink in history", "LFS pointer in history", "initialized nested repository",
-        "special file", "hard link", "extended attribute", "reserve the volume cannot keep", "invalid reserve",
+        "bare repository inside the worktree", "special file", "hard link", "extended attribute",
+        "reserve the volume cannot keep", "negative reserve percent", "negative reserve bytes",
     ];
 
     [Theory]
@@ -119,7 +120,13 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
                 GitIn(bare, "config", "uploadpack.allowFilter", "true");
                 var clone = Path.Combine(Host.Scratch, "partial");
                 GitIn(Host.Scratch, "clone", "-q", "--filter=blob:none", new Uri(bare).AbsoluteUri, clone);
-                return BranchIn(clone);
+                Assert.Equal("true", GitIn(clone, "config", "--get", "remote.origin.promisor"));
+                var row = BranchIn(clone);
+                // Removing origin takes its promisor marker; the clone is still partial, so record it
+                // the other way git reads one: extensions.partialClone on repository format 1.
+                GitIn(clone, "config", "core.repositoryformatversion", "1");
+                GitIn(clone, "config", "extensions.partialClone", "origin");
+                return row;
             }
             case "borrowed objects":
             {
@@ -187,10 +194,21 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
                 File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reserveBytes": 9000000000000000000 } }""");
                 Branch("topic");
                 return (TestDir, ["archive", "branch", "topic"], null);
-            case "invalid reserve":
-                File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reservePercent": 101 } }""");
+            // Each would leave the space check satisfied, so only the reserve's validation refuses it.
+            case "negative reserve percent":
+                File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reservePercent": -1 } }""");
                 Branch("topic");
                 return (TestDir, ["archive", "branch", "topic"], null);
+            case "negative reserve bytes":
+                File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reserveBytes": -5 } }""");
+                Branch("topic");
+                return (TestDir, ["archive", "branch", "topic"], null);
+            case "bare repository inside the worktree":
+            {
+                var tree = Worktree("topic");
+                GitIn(tree, "init", "-q", "--bare", "vendored.git");
+                return (TestDir, ["archive", "worktree", tree], tree);
+            }
             default:
                 throw new ArgumentOutOfRangeException(nameof(state), state, null);
         }
@@ -208,8 +226,11 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         return (TestDir, ["archive", "worktree", tree], tree);
     }
 
+    // The clone's origin is a local path, which dydo refuses as a host it cannot ask about; removing
+    // it leaves the history state as the only reason to refuse. A partial clone keeps extensions.partialClone.
     private static (string, string[], string?) BranchIn(string clone)
     {
+        GitIn(clone, "remote", "remove", "origin");
         GitIn(clone, "switch", "-q", "-c", "topic");
         CommitIn(clone, "topic.txt", "work on topic\n", "work on topic");
         GitIn(clone, "switch", "-q", "-");

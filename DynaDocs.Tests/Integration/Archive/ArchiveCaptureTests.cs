@@ -32,6 +32,8 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         GitIn(tree, "add", "partial.txt");
         File.WriteAllText(Path.Combine(tree, "partial.txt"), "working version\n");
         File.WriteAllText(Path.Combine(tree, "untracked.txt"), "never added\n");
+        File.WriteAllText(Path.Combine(tree, "intent.txt"), "added with intent only\n");
+        GitIn(tree, "add", "--intent-to-add", "intent.txt");
         File.WriteAllBytes(Path.Combine(tree, "ignored.bin"), [0, 1, 2, 255, 13, 10]);
         Directory.CreateDirectory(Path.Combine(tree, "empty", "nested"));
         File.SetUnixFileMode(Path.Combine(tree, "script.sh"), (UnixFileMode)0b111_101_101);
@@ -50,6 +52,49 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal("outside the tree\n", File.ReadAllText(outside));
         Assert.Equal("../../outside.txt", new FileInfo(Path.Combine(tree, "outside-link")).LinkTarget);
         Assert.Empty(GitIn(tree, "rev-list", "--all").Split('\n').Except(commits.Split('\n')));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: the old ResolvedStashConflict journey (a resolved conflict's stages survive as resolve-undo, so checkout -m recreates it after the source forgets them)")]
+    public async Task ResolvedStashConflict_CanBeRecreatedAfterTheRoundTrip()
+    {
+        Commit("shared.txt", "base\n", "base");
+        var tree = Worktree("topic");
+        File.WriteAllText(Path.Combine(tree, "shared.txt"), "stashed version\n");
+        GitIn(tree, "stash", "-q");
+        CommitIn(tree, "shared.txt", "committed version\n", "rival edit");
+        Assert.False(GitRunner.Run(tree, "stash", "apply", "-q").Ok, "the stash applied without a conflict");
+        File.WriteAllText(Path.Combine(tree, "shared.txt"), "resolved by hand\n");
+        GitIn(tree, "add", "shared.txt");
+        var before = TreeState.Of(tree);
+
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+        CollectGarbage();
+        (await DydoAsync("archive", "restore", ArchiveIds().Single())).AssertSuccess();
+
+        Assert.Equal(before, TreeState.Of(tree));
+        GitIn(tree, "checkout", "-m", "--", "shared.txt");
+        var recreated = File.ReadAllText(Path.Combine(tree, "shared.txt"));
+        Assert.Contains("stashed version", recreated);
+        Assert.Contains("committed version", recreated);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (twin of the nested-repository refusal: repository-like files that are no repository are ordinary files)")]
+    public async Task RepositoryLookalikeFolder_ComesBackAsOrdinaryFiles()
+    {
+        var tree = Worktree("topic");
+        var lookalike = Path.Combine(tree, "notes");
+        Directory.CreateDirectory(Path.Combine(lookalike, "refs"));
+        File.WriteAllText(Path.Combine(lookalike, "HEAD"), "not a ref\n");
+        File.WriteAllText(Path.Combine(lookalike, "refs", "readme.txt"), "just a folder called refs\n");
+        var before = TreeState.Of(tree);
+
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+        CollectGarbage();
+        (await DydoAsync("archive", "restore", ArchiveIds().Single())).AssertSuccess();
+
+        Assert.Equal(before, TreeState.Of(tree));
     }
 
     [Fact]
