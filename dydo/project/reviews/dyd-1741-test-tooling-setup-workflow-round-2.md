@@ -5,11 +5,16 @@ type: reference
 
 # DYD-3381 round 2 - the fix for DYD-3457's four blockers
 
+Round 3 of review ([DYD-3459](https://linear.app/bodnar-balazs/issue/DYD-3459)) failed this fix with
+three blockers. [Its fix record](./dyd-1741-test-tooling-setup-workflow-round-3.md) supersedes this one
+wherever the two differ.
+
 [DYD-3457](https://linear.app/bodnar-balazs/issue/DYD-3457) failed
 [the round-1 fix](./dyd-1741-test-tooling-setup-workflow-round-1.md), `e33fd5d8`, with four blockers
 and one should ([DYD-3458](https://linear.app/bodnar-balazs/issue/DYD-3458)). This fix merges
 `feature/dydo-4-0-0` at `f37633eef77451bd9bfe1c94c29219762c3117eb` (merge `42c5cb783`). It lands in
-`762100b0a` and `4b03c2a6a`. Every counterexample the reviewer proposed ran as a plant. This record is
+`762100b0a` and `4b03c2a6a`. Each edit listed in the plant column below ran as a plant, and each tests only
+the edit it makes; round 3 found three more. This record is
 the author's; it claims no independent review.
 
 ## What changed

@@ -14,7 +14,8 @@ source check.
 [the first candidate](./dyd-1741-test-tooling-setup-workflow.md), `3a96512f`, with seven blockers
 and one should ([DYD-3441](https://linear.app/bodnar-balazs/issue/DYD-3441)). The fix merges
 `feature/dydo-4-0-0` at `e32ce33b10044dc0e272ec3420e2c86764c48017` (merge `1b2f2034b`) and lands in
-`c0fa94ab7`. Every counterexample the reviewer proposed ran as a plant. This record is the author's;
+`c0fa94ab7`. Each edit listed in the plant column below ran as a plant; B5 had a source check only. Each plant
+tests the one edit it makes, not every condition or handoff. This record is the author's;
 it claims no independent review.
 
 ## What changed
