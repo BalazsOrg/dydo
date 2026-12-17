@@ -48,6 +48,17 @@ here reaches them (the rebuild record's Open section).
 | C22-explains-warnings-off | ExplainsCheck | red, 3 of 3 | `CheckBase_WarnsUntilTheDocIsUpdated`; `PrReady_ByDefault_WarnsAgainstOriginHead`; `PrReady_WarnsForEveryTouchedPath_WithoutBlocking` |
 | C07b-human-record-refused | PrReadyCheck | red, 3 of 3 | `AHumanRecordAndIgnoredLocalOutput_AreAllowed(name: "2026/2026-11-18/re`; `AHumanRecordAndIgnoredLocalOutput_AreAllowed(name: "notes/record.md")`; `AHumanRecordAndIgnoredLocalOutput_AreAllowed(name: "record.md")` |
 
+## Round 3, on the DYD-3347 repair
+
+| Plant | Planted in | Result | Rows that went red |
+|---|---|---|---|
+| D01-md-extension-not-named | RelativeLinksRule | red, 1 of 4 | `ANonRelativeLink_IsNamedForWhatItIs(link: "[Notes](./notes)", word: ".` |
+| D02-index-path-ignored | IndexCommand | red, 1 of 2 | `IndexWithAPath_RegeneratesOnlyThatFolder` |
+| D03-gate-shared-gitconfig | RepositoryGateTests | external marker written | with a hostile config at `/tmp/dydo-no-global-gitconfig`, the planted shared path ran its `post-index-change` hook 3 times into `/var/tmp/dyd3325-gate/marker`; with the private config, no marker |
+
+D03 is a hermeticity plant: the gate rows pass either way, so its red is the marker outside
+scratch, not a failed row.
+
 C07 orphaned a member and did not build; C07b is its rerun.
 
 ## Round 1, on `531690ef`
@@ -55,8 +66,10 @@ C07 orphaned a member and did not build; C07b is its rerun.
 104 runs, 92 red. Five green runs were plants that did not build or did not reproduce the bug
 (A23, A26, A47, B10, D05); their `b` reruns went red. Seven stayed green because the behaviour
 holds on another path: a missing area, type or status is reported by the invalid-value branch
-(A02, A04, A06); an absolute or extension-less link is also a broken link (A16, A16b, A17), which
-round 2's `ANonRelativeLink_IsNamedForWhatItIs` now tells apart (C11, C12); fix writes a doc only
+(A02, A04, A06); an absolute or extension-less link is also a broken link (A16, A16b, A17).
+`ANonRelativeLink_IsNamedForWhatItIs` now tells them apart: absolute links and wikilinks in round 2
+(C11, C12), and in round 3 a link to an existing extensionless file, which no broken-link finding
+covers (D01, A17's rerun); fix writes a doc only
 when it converted a wikilink (B08). Round 1 did not record which rows failed.
 
 | Plant | Planted in | Tests | Result |

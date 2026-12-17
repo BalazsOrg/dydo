@@ -32,7 +32,11 @@ installs shell completion into the user's profile. Now `DocsIsolation`, set up b
 else, clears every `GIT_*` and `XDG_CONFIG_HOME`, points `HOME` and `GIT_CONFIG_GLOBAL` into
 scratch, sets `GIT_CONFIG_NOSYSTEM` and `SHELL=dydo-test-no-shell`, and restores all of them on
 dispose and on a failed setup. Fixture git runs through `GitRunner.RunIsolated`, the gate tests'
-too. `DocsCase` allocates under `FixtureRoot`, restores the working directory, deletes without
+too. Round 2 (DYD-3347) found the gate tests still naming a fixed `GIT_CONFIG_GLOBAL` in the shared
+temp folder, which a stranger's file there could fill with a `core.hooksPath`; each gate test now
+writes its own empty config in a private folder. Proof: with a hostile config at that fixed path
+whose hooks write a marker under `/var/tmp`, the private config left no marker, and planting the
+fixed path back wrote it three times (D03 in the red-check record). `DocsCase` allocates under `FixtureRoot`, restores the working directory, deletes without
 following links, and pins `core.hooksPath` in every checkout.
 
 Proof, on `68496d70`: a hostile folder `/var/tmp/dyd3325-hostile` with a `HOME` holding `.bashrc`,
@@ -61,7 +65,7 @@ load, as the guard-hook record found. The same run with the isolation planted of
 | dydo-commands-core.md fix | rename to kebab-case, wikilink conversion, scan-exclusion restore, `<path>` scope; a valid tree is left alone | `FixCommandTests` contract methods |
 | DR 072 rule 7, check and pr-ready `--base` | `explains:` declarations parse and match; a stale doc warns without blocking; pr-ready defaults to origin/HEAD; an explicit base replaces it; the comparison starts at the merge base | `ExplainsTests` |
 | changelog-evidence.md | tracked evidence fails check and pr-ready; every reserved folder; executable Markdown; the index, not the working tree (staged, unstaged, deleted, replaced); the configured root; a subdirectory; nested and linked roots; the allowed record | `ChangelogEvidenceTests` |
-| dydo-commands-core.md index, graph | `index` and `index <path>` regenerate a page that passes check; graph, `--incoming`, `--degree`, `<file> --root`, stats, `--top`, stats `--root` | `IndexGraphHelpTests` |
+| dydo-commands-core.md index, graph | `index` regenerates a page that passes check, and `index <path>` from another project regenerates only the folder it names; graph, `--incoming`, `--degree`, `<file> --root`, stats, `--top`, stats `--root` | `IndexGraphHelpTests` |
 | dydo-commands-utilities.md Exit Codes | graph on an unknown file, stats or index with no project, are exit 2 | `Graph_WithNothingToRead_IsExitTwo` |
 | dydo-commands-utilities.md help, dydo-commands.md | help lists every documented command | `Help_ListsEveryDocumentedCommand` |
 | DR 074, DYD-1909 | no skill file carries an HTML comment; Markdown code is an example | `RepositoryGateTests` |
@@ -132,11 +136,11 @@ Same runner, `gap_check.py test --stack dotnet -- --filter <area>`, this host, 2
 | | Methods | Rows | Test duration | Wall |
 |---|---|---|---|---|
 | Old area at `51d4bdaa` | 115, 3 scenarios, 4 e2e rows | 320 (318 passed, 2 skipped) | 5 s | 22 s |
-| New area | 69 | 242 (240 passed, 2 skipped) | 5 s | 17 s |
+| New area | 70 | 242 (240 passed, 2 skipped) | 5 s | 17 s |
 
-The two skipped rows are the case-folding traps (see Open). The full suite on `68496d70`:
-4753 passed, 39 skipped, 0 failed, 5 m 39 s, exit 0.
+The two skipped rows are the case-folding traps (see Open). The full suite on `872f76d4`:
+4753 passed, 39 skipped, 0 failed, 5 m 14 s, exit 0.
 
 ## Red-check record
 
-Round 1 ran 104 plants on `531690ef`; round 2 ran 29 on `68496d70` for DYD-3342's blockers, recording the rows each one turned red. Every green run is explained in [the red-check record](./dyd-1741-docs-rebuild-plants.md). The hermetic proof is above.
+Round 1 ran 104 plants on `531690ef`; round 2 ran 29 on `68496d70` for DYD-3342's blockers, and round 3 ran three for DYD-3347's, recording the rows each one turned red. Every green run is explained in [the red-check record](./dyd-1741-docs-rebuild-plants.md). The hermetic proof is above.
