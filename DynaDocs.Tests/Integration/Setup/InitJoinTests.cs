@@ -113,6 +113,19 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md --join records the integration in dydo.json: joining all records both hosts, so validate still checks the Claude guard")]
+    public async Task JoiningAll_RecordsBothHosts()
+    {
+        await InitAsync("none");
+
+        await InitAsync("all", "--join");
+
+        var integrations = Json("dydo.json")["integrations"];
+        Assert.True((bool?)integrations?["claude"] == true && (bool?)integrations?["codex"] == true,
+            $"Both hosts are not recorded: {integrations?.ToJsonString()}");
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo-commands-core.md --join targets an already-initialized project: outside one it is refused and writes nothing")]
     public async Task JoinOutsideAProject_IsRefused_AndWritesNothing()
     {

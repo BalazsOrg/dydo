@@ -37,7 +37,7 @@ left behind. Expected values come from the spec, the repository's `Scaffold/` fo
   conflicting managed value stops init and join before any write; memory written off over `true`;
   `CLAUDE.md` handling and warnings; the completion line.
 - **Join:** wires the host without touching the tree; on a fresh clone writes each host's settings
-  values; writes a missing entry point; leaves `dydoVersion` alone; rewrites `dydo.rules`; a rerun
+  values; joining `all` records both hosts; writes a missing entry point; leaves `dydoVersion` alone; rewrites `dydo.rules`; a rerun
   writes nothing; records a new integration keeping `dydo.json`'s text; refused outside a project.
 - **Downstream (the LC fixture, `TestData/downstream-lc`):** join changes only dydo's lines of the
   committed Claude and Codex files; it keeps BOMs, UTF-16 files and the project's own hooks byte
@@ -67,8 +67,12 @@ Ported as boundary rows, each tagged `trap:`:
 - **Matcher, local settings, scanExclude:** a Claude tool the matcher misses, local settings
   replaced, agent scratch in `check`.
 - **de501340:** a worktree read the main project's root. One row uses the original folder,
-  `dydo/_system/.local/worktrees/`, and checks where the guard writes its daily-validation state.
-  One row uses `.claude/worktrees/` and checks the worktree's own off-limits file.
+  `dydo/_system/.local/worktrees/`. A warn nudge there must leave its pass-through marker under the
+  worktree's own root, which the guard takes from the config service's dydo root. Round 2 replaced
+  an earlier row on this folder that checked the daily-validation stamp: the guard computes that
+  path separately, so the row could not go red for this bug. The other row uses
+  `.claude/worktrees/` and checks the worktree's own off-limits file. P84a and P84b each redden one
+  of them.
 - **DYD-736, issue 0177, Round 1 N2:** the shipped nudges, at the guard hook.
 
 Covered by contract rows: DYD-218, issue 0303, DYD-1885, DYD-99. Dropped: DYD-134 (a failed save
@@ -86,7 +90,9 @@ claims no atomic-save coverage; DYD-1742 decides whether a seam is worth adding.
 | `testing.runner`, `clean.*`, `archive.*` | tooling DYD-3329, clean DYD-3324, archive DYD-3322 |
 
 `TestData/downstream-lc` was wiped with its suite and restored in round 1 as the downstream rows'
-input; the release checklist in `.github/workflows/release.yml` now names their class (DYD-3341).
+input. The release checklist in `.github/workflows/release.yml` still names the deleted
+`DownstreamConfigTests`. Correcting it is DYD-3341, left for its own PR: a change to that file makes
+a PR one-way, and this one stays two-way.
 
 **Held:** `Services/InstallNudgeTests.cs`, which open
 [PR #467](https://github.com/BalazsOrg/dydo/pull/467) (DYD-3270) edits; it is the guard-hook area's

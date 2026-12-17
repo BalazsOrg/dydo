@@ -143,25 +143,34 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
-    [Trait("Job", "trap: de501340: a worktree in dydo/_system/.local/worktrees resolved the main project's dydo root; the guard's daily validation writes its state under the worktree's own root")]
-    public async Task AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnGuardState()
+    [Trait("Job", "trap: de501340: a worktree in dydo/_system/.local/worktrees resolved the main project's dydo root; a warn nudge's pass-through marker lands under the worktree's own root")]
+    public async Task AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnWarnMarker()
     {
         await InitAsync("none");
         const string Worktree = "dydo/_system/.local/worktrees/my-wt";
-        WriteText($"{Worktree}/dydo.json", """{ "version": 1, "structure": { "root": "dydo" } }""");
-        Directory.CreateDirectory(PathOf($"{Worktree}/dydo"));
+        WriteText($"{Worktree}/dydo.json", """
+            { "version": 1, "structure": { "root": "dydo" },
+              "nudges": [ { "pattern": "worktree-warned-command", "message": "Ask first.", "severity": "warn" } ] }
+            """);
+        Directory.CreateDirectory(PathOf($"{Worktree}/dydo/_system/.local"));
+        var mainLocal = PathOf("dydo/_system/.local");
+        Directory.CreateDirectory(mainLocal);
+        var mainBefore = Directory.GetFiles(mainLocal).ToHashSet();
         Environment.CurrentDirectory = PathOf(Worktree);
 
-        await GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new
+        var warned = await GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new
         {
             session_id = "setup-worktree",
             hook_event_name = "PreToolUse",
             tool_name = "Bash",
-            tool_input = new { command = "git status" },
+            tool_input = new { command = "worktree-warned-command" },
         }));
 
-        AssertFileExists($"{Worktree}/dydo/_system/.local/last-validation");
-        AssertFileNotExists("dydo/_system/.local/last-validation");
+        Assert.Contains("Ask first.", warned.AssertPreToolUseDenied());
+        var mainNew = Directory.GetFiles(mainLocal).Where(f => !mainBefore.Contains(f)).ToList();
+        Assert.True(mainNew.Count == 0, $"The main project's dydo/_system/.local gained: {string.Join(", ", mainNew)}");
+        var worktreeLocal = Directory.GetFiles(PathOf($"{Worktree}/dydo/_system/.local")).Select(Path.GetFileName).ToList();
+        Assert.True(worktreeLocal.Any(f => f != "last-validation"), $"No warn marker under the worktree's own root: {string.Join(", ", worktreeLocal)}");
     }
 
     private Task<CommandResult> GuardReadAsync(string path) => GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new

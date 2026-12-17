@@ -8,8 +8,9 @@ type: reference
 The plant table of [the setup rebuild record](./dyd-1741-setup-rebuild.md), kept apart for size.
 Every row comes from one fresh run of the driver (kept out of the repo) on `a1ed5e4ea`, the round-1
 candidate. P89 (a plant that did not build) and P102 (which survived, a test gap) ran again on the working
-tree committed as `08731cd1f`, after P102's rows gained a write-time check
-(`results-r2b`). Each plant is an exact source edit, or two for P20a/P20b. The driver applies it, runs
+tree committed as `08731cd1f`, after P102's rows gained a write-time check (`results-r2b`). Round
+2 (DYD-3349) split P84 into P84a and P84b, one per de501340 row, and added P114. All three ran on
+the working tree of the round-2 fix, after merge `7403dae3` (`results-r3`). Each plant is an exact source edit, or two for P20a/P20b. The driver applies it, runs
 the named tests through `run_tests.py` under the 8G cap, keeps the raw log
 (`/tmp/dyd3323-redcheck/results-r2/<plant>.log`), restores the bytes and asserts they match.
 Result is failed/total of the selected rows; RED means at least one row failed on a test assertion,
@@ -110,7 +111,6 @@ not a build error. No earlier run is evidence here.
 | P81-json-errors-default | ConfigService.cs | AMalformedConfig_IsAValidationError, AMalformedConfig_StopsCheck | RED 6/24 | nudges of the wrong type: exit 0 |
 | P82-empty-root-malformed | ConfigService.cs | AWellFormedConfig_Validates | RED 1/7 | an empty root, meaning dydo: exi |
 | P83-unknown-keys-refused | ConfigService.cs | A2xConfig_StillValidates | RED 1/1 | exit 1 |
-| P84-worktree-reads-main | ConfigService.cs | AWorktreeInsideTheProject_ReadsItsOwnTree, AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnGuardState | RED 1/2 | System.Text.Json.JsonReaderExcep |
 | P85-dyd736-pattern-restored | ConfigFactory.cs | APrefixedPrCreate_MeetsTheReviewBlockNudge | RED 4/4 | System.Text.Json.JsonReaderExcep |
 | P86-until-nudge-gone | ConfigFactory.cs | AnOpenEndedUntilLoop_MeetsThePollLoopNudge | RED 2/4 | System.Text.Json.JsonReaderExcep |
 | P87-env-options-ambiguous | ConfigFactory.cs | ALongEnvOptionChain_IsReadWithinTheBudget | RED 1/2 | Expected an allowed call but got |
@@ -139,3 +139,6 @@ not a build error. No earlier run is evidence here.
 | P111b-first-hook-only | ClaudeGuardWiring.cs | TheGuardAnywhereUnderPreToolUse_Counts | RED 2/2 | exit 0, expected a clean pass |
 | P112-posttooluse-counts | ClaudeGuardWiring.cs | AClaudeProjectWithoutItsCommittedGuard_GetsOneWarning | RED 1/10 | Assert.Contains() Failure: Sub-s |
 | P113-missing-config-passes | ValidationService.cs | WithoutADydoJson_ValidateReportsAnError | RED 1/1 | exit 0, expected 1 Validation pa |
+| P84a-worktree-reads-main | ConfigService.cs | AWorktreeInsideTheProject_ReadsItsOwnTree | RED 1/1 | System.Text.Json.JsonReaderExcep |
+| P84b-system-worktree-reads-main | ConfigService.cs | AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnWarnMarker | RED 1/1 | The main project's dydo/_system/ |
+| P114-join-records-last-host-only | InitCommand.cs | JoiningAll_RecordsBothHosts | RED 1/1 | Both hosts are not recorded: {"n |
