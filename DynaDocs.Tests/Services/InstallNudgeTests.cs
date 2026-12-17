@@ -27,18 +27,21 @@ public class InstallNudgeTests : GuardHookTestBase
         "snap install x", "flatpak install x", "cargo install ripgrep", "go install example.com/x@latest",
         "gem install rails", "brew install jq", "env FOO=1 pip install x", "FOO=1 pip install x",
         "git pull | pnpm add x", "PNPM ADD x",
-        // DYD-3270: a temp store or target, or a lockfile beside it, never makes an added package a restore.
-        "pnpm install --store-dir /tmp/s left-pad", "pnpm --store-dir /tmp/s add left-pad", "npm install -g typescript",
-        "pnpm add -g x", "pip install -r requirements.lock requests", "pip install --target /tmp/py requests",
-        "pip install -U requests", "python -m pip install -e .", "pip install -i https://example.test/simple -r r.lock",
-        "python -m pip install --cache-dir /tmp/c x",
-        "pnpm install --frozen-lockfile --store-dir=/tmp/s left-pad", "pnpm install --frozen-lockfile --cache=/tmp/c left-pad",
-        "npm install --cache /tmp/c left-pad", "npm install --cache=/tmp/c left-pad",
-        "npm install --cache /tmp/c \"left-pad\"", "npm install --cache=/tmp/c \"left-pad\"",
-        "pnpm install --store-dir /tmp/s 'left-pad'", "pnpm install --store-dir=/tmp/s 'left-pad'",
-        "pnpm install --frozen-lockfile --store-dir \"/tmp/my store\" left-pad",
-        "pnpm install --frozen-lockfile --store-dir='/tmp/my store' 'left-pad'",
+        // DYD-3270: each allow-listed restore form, plus a package, bare or quoted.
+        "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/s left-pad",
+        "pnpm install --frozen-lockfile --store-dir=/tmp/s \"left-pad\"",
+        "pnpm install --frozen-lockfile --store-dir '/tmp/my store' left-pad",
+        "pnpm -C \"my viewer\" install --frozen-lockfile 'left-pad'", "pnpm install --frozen-lockfile 'left-pad'",
+        "npm ci left-pad", "npm ci \"left-pad\"", "npm ci --cache /tmp/c left-pad", "npm ci --cache=/tmp/c 'left-pad'",
+        "npm ci 2>/dev/null left-pad", "dotnet restore DynaDocs.sln left-pad", "dotnet restore \"my app.sln\" 'left-pad'",
+        // DYD-3270: options outside the allow-list, and quoted paths before the verb (DYD-3277).
+        "npm install --cache-min=9999 left-pad", "npm install --cache-max=0 left-pad",
+        "pnpm --store-dir \"/tmp/my store\" add left-pad", "pnpm --store-dir='/tmp/my store' update left-pad",
+        "npm --cache='/tmp/my cache' install \"left-pad\"", "npm --cache \"/tmp/my cache\" install left-pad",
+        "pnpm install --store-dir /tmp/s left-pad", "npm install --cache /tmp/c \"left-pad\"",
+        "pnpm install --store-dir=/tmp/s 'left-pad'", "npm install -g typescript", "pnpm add -g x",
         // DYD-3270: a hook can't read a requirements file, so a pip restore stays the user's call.
+        "pip install -r requirements.lock requests", "pip install -U requests", "python -m pip install -e .",
         "pip install -r DynaDocs.Tests/coverage/requirements.lock",
         "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
     ];
@@ -53,16 +56,14 @@ public class InstallNudgeTests : GuardHookTestBase
         "npm run install-hooks", "pip list", "pip freeze", "npm ls", "pnpm list", "uv pip list", "dotnet build",
         "dotnet test", "dotnet list package", "apt list --installed", "brew list", "cargo build", "go build ./...",
         "git commit -m 'pip install x'", "echo pnpm add x", "grep -r \"pip install\" docs",
-        // DYD-3270: a locked restore into a temp or worktree-local store, cache or target.
+        // DYD-3270: the allow-listed locked restores, with a temp or worktree-local store, cache or path.
         "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store",
-        "pnpm install --frozen-lockfile --store-dir=.pnpm-store", "pnpm --store-dir /tmp/s install --frozen-lockfile",
-        "npm ci --cache /tmp/npm-cache", "yarn install --frozen-lockfile --cache-folder /tmp/yarn",
-        "dotnet restore --packages /tmp/nuget",
-        "pnpm install --frozen-lockfile --store-dir /tmp/s", "pnpm install --frozen-lockfile --store-dir=/tmp/s",
-        "pnpm install --frozen-lockfile --cache /tmp/c", "pnpm install --frozen-lockfile --cache=/tmp/c",
-        "npm install --cache \"/tmp/c\"", "npm install --cache='/tmp/c'",
-        "pnpm install --frozen-lockfile --store-dir \"/tmp/my store\"",
+        "pnpm install --frozen-lockfile --store-dir=/tmp/s", "pnpm install --frozen-lockfile --store-dir=.pnpm-store",
+        "pnpm -C \"my viewer\" install --frozen-lockfile --store-dir \"/tmp/my store\"",
         "pnpm install --frozen-lockfile --store-dir='/tmp/my store'",
+        "pnpm install --frozen-lockfile --store-dir /tmp/s 2>&1 | tail -3",
+        "npm ci --cache /tmp/npm-cache", "npm ci --cache=\"/tmp/my cache\"", "npm ci 2>&1 | tail -3",
+        "dotnet restore DynaDocs.sln", "dotnet restore \"my app/app.sln\"", "dotnet restore; dotnet build",
     ];
 
     public static TheoryData<string> InstallCommands => [.. Installs];
