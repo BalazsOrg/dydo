@@ -75,9 +75,10 @@ function snapshot(root) {
   const visit = (folder) => {
     for (const name of fs.readdirSync(folder).sort()) {
       const entry = path.join(folder, name);
-      const stats = fs.lstatSync(entry);
+      // A link deleted and made again can reuse its inode number at once, never its change time.
+      const stats = fs.lstatSync(entry, { bigint: true });
       const key = path.relative(root, entry);
-      if (stats.isSymbolicLink()) entries[key] = `link ${fs.readlinkSync(entry)} ${stats.ino}`;
+      if (stats.isSymbolicLink()) entries[key] = `link ${fs.readlinkSync(entry)} ${stats.ino} ${stats.ctimeNs}`;
       else if (stats.isDirectory()) { entries[key] = 'folder'; visit(entry); }
       else entries[key] = `file ${fs.readFileSync(entry, 'base64')}`;
     }
