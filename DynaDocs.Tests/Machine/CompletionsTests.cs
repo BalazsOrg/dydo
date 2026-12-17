@@ -22,14 +22,14 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     [Theory]
     [InlineData("bash", "complete -F _dydo_completions dydo")]
     [InlineData("zsh", "compdef _dydo_completions dydo")]
-    [InlineData("powershell", "Register-ArgumentCompleter -CommandName dydo")]
+    [InlineData("powershell", "Register-ArgumentCompleter -CommandName dydo -Native -ScriptBlock {")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo completions, each documented shell gets a script that completes dydo through the command dydo registers")]
     public void Completions_EachShell_RegistersDydoAndCallsTheCompletionCommand(string shell, string registration)
     {
         var (code, stdout, stderr) = DydoCli.Run("completions", shell);
 
         Assert.Equal((0, ""), (code, stderr));
-        Assert.Contains(registration, stdout);
+        Assert.Contains(registration, stdout.Split('\n', StringSplitOptions.TrimEntries));
         Assert.Contains("dydo _complete ", stdout);
         Assert.Equal(0, DydoCli.Run("_complete", "1", "dydo").Code);
     }

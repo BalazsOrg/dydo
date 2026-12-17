@@ -24,6 +24,7 @@ public sealed class CleanBranchTests : IDisposable
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, through git branch -d or the verified update-ref; trap: an object store path holding a separator broke the squash check")]
     public void ABranchOriginHolds_IsDeleted(string landing, string folder)
     {
+        var reason = landing.StartsWith("merged", StringComparison.Ordinal) ? "merged into" : "no changes left to merge into";
         if (OperatingSystem.IsWindows())
             folder = folder.Replace(":", "", StringComparison.Ordinal); // a colon is no Windows path character
         var main = folder.Length == 0 ? _case.Main : Clone(folder);
@@ -60,7 +61,7 @@ public sealed class CleanBranchTests : IDisposable
         var (code, stdout, stderr) = _case.Clean("feature");
 
         Assert.True(code == 0, stdout + stderr);
-        Assert.Contains("; branch feature deleted (", LineFor(stdout, tree));
+        Assert.Contains($"; branch feature deleted ({reason} origin/master)", LineFor(stdout, tree));
         Assert.False(GitRunner.Run(main, "rev-parse", "--verify", "--quiet", "refs/heads/feature").Ok);
     }
 
@@ -146,7 +147,7 @@ public sealed class CleanBranchTests : IDisposable
     // origin cannot answer, so the dry run judges by the stand-ins in order: the local origin/HEAD,
     // then origin/main, then origin/master. origin/main lacks the branch; origin/master holds it.
     [Theory]
-    [InlineData("origin/HEAD names origin/master", "would be deleted")]
+    [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted")]
     [InlineData("no origin/HEAD, origin/main and origin/master", "would be kept")]
     [InlineData("no origin/HEAD, origin/master only", "would be deleted")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, only when origin cannot answer do the local origin/HEAD, then origin/main or origin/master, stand in")]

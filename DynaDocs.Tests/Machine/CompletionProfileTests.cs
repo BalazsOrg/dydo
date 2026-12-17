@@ -23,20 +23,22 @@ public sealed class CompletionProfileTests : IDisposable
     public void Dispose() => _machine.Dispose();
 
     [Theory]
-    [InlineData("/bin/bash", ".bashrc", "# my bashrc\n", "eval \"$(dydo completions bash)\"")]
-    [InlineData("/usr/local/bin/bash", ".bash_profile", null, "eval \"$(dydo completions bash)\"")]
-    [InlineData("/usr/bin/zsh", ".zshrc", "# my zshrc ű\n", "eval \"$(dydo completions zsh)\"")]
-    [InlineData("/bin/zsh", ".zshrc", null, "eval \"$(dydo completions zsh)\"")]
+    [InlineData("init", "/bin/bash", ".bashrc", "# my bashrc\n", "eval \"$(dydo completions bash)\"")]
+    [InlineData("--join", "/usr/local/bin/bash", ".bash_profile", null, "eval \"$(dydo completions bash)\"")]
+    [InlineData("--join", "/usr/bin/zsh", ".zshrc", "# my zshrc ű\n", "eval \"$(dydo completions zsh)\"")]
+    [InlineData("init", "/bin/zsh", ".zshrc", null, "eval \"$(dydo completions zsh)\"")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init, init and --join append a dydo completions line to the shell profile they detect, after the profile's own bytes, once")]
-    public void InitAndJoin_AppendTheCompletionLineToTheDetectedProfile_Once(string shell, string profile, string? existing, string line)
+    public void InitAndJoin_AppendTheCompletionLineToTheDetectedProfile_Once(string by, string shell, string profile, string? existing, string line)
     {
-        _machine.Set("SHELL", shell);
         var path = Path.Combine(_machine.Home, profile);
         var original = existing == null ? [] : Encoding.UTF8.GetBytes(existing);
         if (existing != null)
             File.WriteAllBytes(path, original);
+        if (by == "--join")
+            Expect("init", "none"); // no shell detected yet, so only the join can write the line
+        _machine.Set("SHELL", shell);
 
-        Expect("init", "none");
+        Expect(by == "--join" ? new[] { "init", "none", "--join" } : new[] { "init", "none" });
         var appended = File.ReadAllBytes(path);
         Expect("init", "none", "--join");
 
