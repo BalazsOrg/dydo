@@ -27,6 +27,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-3376 plants: method and index](./dyd-1741-test-tooling-facade-plants.md) - The plant method, every test with the plants that redden it, and the C# plants
 - [DYD-3376 facade plants](./dyd-1741-test-tooling-facade-plants-facade.md) - Every plant on the facade, its manifest and its derived copy, with failing tests and messages
 - [DYD-3376 tool plants](./dyd-1741-test-tooling-facade-plants-tools.md) - Every plant on the runner, the adapter, the driver and the fixture, with failing tests and messages
+- [DYD-3403 GateMetrics producer rebuild](./dyd-1741-test-tooling-gatemetrics.md) - The Roslyn policy CC, PDB document origin and identity-fact tests of the GateMetrics producer rebuilt from the spec: behaviours, traps, hermeticity and counts
+- [DYD-3403 GateMetrics producer rebuild plants](./dyd-1741-test-tooling-gatemetrics-plants.md) - Every plant of that rebuild, its rows and its result
 
 ## Related
 
