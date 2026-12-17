@@ -78,9 +78,11 @@ public sealed class CompletionProfileTests : IDisposable
         File.WriteAllBytes(profile, original);
 
         ShellCompletionInstaller.InstallToProfile("powershell", profile);
+        var first = File.ReadAllBytes(profile);
         ShellCompletionInstaller.InstallToProfile("powershell", profile);
 
-        Assert.Equal(original.Concat(encoding.GetBytes($"\n{Marker}\n{PowerShellLine}\n")), File.ReadAllBytes(profile));
+        Assert.Equal(original.Concat(encoding.GetBytes($"\n{Marker}\n{PowerShellLine}\n")), first);
+        Assert.Equal(first, File.ReadAllBytes(profile));
     }
 
     [Theory]

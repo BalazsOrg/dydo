@@ -86,6 +86,9 @@ public sealed class CleanTargetTests : IDisposable
         Process? user = null;
         switch (kind)
         {
+            case "main checkout": // run from a linked worktree beside it, so the main checkout is not the current directory
+                Environment.CurrentDirectory = _case.AddWorktree("elsewhere", Path.Combine(_case.Root, "elsewhere"));
+                break;
             case "current directory":
                 Environment.CurrentDirectory = Directory.CreateDirectory(Path.Combine(tree, "sub")).FullName;
                 break;
@@ -95,7 +98,7 @@ public sealed class CleanTargetTests : IDisposable
             case "busy":
                 if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows())
                     return; // documented: macOS has no busy-worktree detection
-                user = StartIn(tree);
+                user = StartIn(Directory.CreateDirectory(Path.Combine(tree, "sub")).FullName);
                 break;
             case "dydo.json at HEAD":
                 Write(tree, "dydo.json", "{ not json");
@@ -159,9 +162,10 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     // A process whose working directory is inside the tree, as a shell left standing there would be.
+    // Not git: git moves its own working directory to the worktree's top.
     private static Process StartIn(string tree)
     {
-        var start = new ProcessStartInfo("git", "hash-object --stdin")
+        var start = new ProcessStartInfo("cat")
         {
             WorkingDirectory = tree,
             UseShellExecute = false,

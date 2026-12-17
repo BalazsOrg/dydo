@@ -9,7 +9,7 @@ using DynaDocs.Services;
 /// never changes the mode: only the command's own run does.
 /// </summary>
 [Collection("Integration")]
-[Trait("Job", "contract: machine-mode.feature (an executing mode set warns once, then passes the same command's retry); DYD-351")]
+[Trait("Job", "contract: dydo-commands-linear.md dydo mode (an executing mode set warns once, then passes the same command's retry); DYD-351")]
 public sealed class VerificationModeTests : IntegrationTestBase
 {
     [Theory]
