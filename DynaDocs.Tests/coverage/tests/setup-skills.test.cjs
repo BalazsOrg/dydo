@@ -31,12 +31,22 @@ function project(t) {
   return root;
 }
 
-// Node copies NODE_V8_COVERAGE into a child's environment unless the key is given. A coverage campaign's dump
-// folder under the facade's artifact root is kept; any other goes to the fixture's own scratch folder.
+function realFolder(folder) {
+  try {
+    return fs.statSync(folder).isDirectory() ? fs.realpathSync(folder) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Node copies NODE_V8_COVERAGE into a child's environment unless the key is given. A coverage campaign's existing
+// dump folder whose real path lies inside the facade's real artifact root is kept, as that real path; any other,
+// a link out of the artifact root included, becomes the fixture's own scratch folder.
 function coverageDumps(root) {
-  const inherited = process.env.NODE_V8_COVERAGE;
-  const artifacts = path.join(repository, 'DynaDocs.Tests', 'coverage', 'results') + path.sep;
-  return inherited && path.resolve(inherited).startsWith(artifacts) ? inherited : path.join(path.dirname(root), 'v8');
+  const artifacts = realFolder(path.join(repository, 'DynaDocs.Tests', 'coverage', 'results'));
+  const inherited = process.env.NODE_V8_COVERAGE && realFolder(process.env.NODE_V8_COVERAGE);
+  const inside = artifacts && inherited && inherited.startsWith(artifacts + path.sep);
+  return inside ? inherited : path.join(path.dirname(root), 'v8');
 }
 
 function skill(root, folder) {

@@ -105,6 +105,9 @@ def runs(entity, platform, failed=False):
     result, rest = _or(values)
     if rest:
         raise ValueError(f'unknown condition: {condition!r}')
+    # GitHub adds `success() &&` to a condition that names no status function.
+    if not re.search(r'always\(\)|success\(\)|failure\(\)|cancelled\(\)', condition):
+        return result and not failed
     return result
 
 
