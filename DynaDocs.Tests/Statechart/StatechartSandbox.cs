@@ -85,8 +85,12 @@ internal sealed class StatechartSandbox : IDisposable
         return variables;
     }
 
-    /// <summary>Spawns <c>dotnet dydo.dll statechart ARGS</c> in <paramref name="cwd"/> (the project by default).</summary>
-    public (int ExitCode, string Stdout, string Stderr) Run(IEnumerable<string> arguments, string? cwd = null)
+    /// <summary>
+    /// Spawns <c>dotnet dydo.dll statechart ARGS</c> in <paramref name="cwd"/> (the project by default), with
+    /// <paramref name="extra"/> set on top of <see cref="Variables"/>, such as a row's <c>JAVA</c>.
+    /// </summary>
+    public (int ExitCode, string Stdout, string Stderr) Run(IEnumerable<string> arguments, string? cwd = null,
+        IReadOnlyDictionary<string, string>? extra = null)
     {
         var start = new ProcessStartInfo(DotnetHost())
         {
@@ -100,6 +104,7 @@ internal sealed class StatechartSandbox : IDisposable
         foreach (var (name, value) in Variables())
             if (value == null) start.Environment.Remove(name);
             else start.Environment[name] = value;
+        foreach (var (name, value) in extra ?? new Dictionary<string, string>()) start.Environment[name] = value;
         start.ArgumentList.Add(_dll);
         start.ArgumentList.Add("statechart");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);

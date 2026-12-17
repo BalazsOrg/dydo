@@ -40,24 +40,24 @@ boundary or end-to-end case in the part named. The case column is filled as case
 | # | Behaviour | Source | Part | Cases |
 |---|---|---|---|---|
 | B01 | Runs on Windows and Linux; other platforms are refused | utilities, statechart | 1 (Linux), 4 | |
-| B02 | Captures the caller and the original model inputs (`SPEC.tla`, `--config`, `--view`, `--out`, `--skill`) | utilities, statechart | 2 | |
-| B03 | Missing prerequisites produce a locked JSON plan, a structured event and a saved request, exit 3, naming `dydo statechart resume --request ABSOLUTE_REQUEST_JSON` | utilities, statechart; DR 062 §2 | 2 | |
-| B04 | The initial invocation starts no installer: no download, no managed write | utilities, statechart | 2 | |
+| B02 | Captures the caller and the original model inputs (`SPEC.tla`, `--config`, `--view`, `--out`, `--skill`) | utilities, statechart | 2 || `StatechartPlanTests.MissingPrerequisites_*` (caller, spec, config, view and output in the plan) |
+| B03 | Missing prerequisites produce a locked JSON plan, a structured event and a saved request, exit 3, naming `dydo statechart resume --request ABSOLUTE_REQUEST_JSON` | utilities, statechart; DR 062 §2 | 2 || `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*` (2 rows) |
+| B04 | The initial invocation starts no installer: no download, no managed write | utilities, statechart | 2 || `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*`: no dependency root, no request to the fake server, no stand-in call past its probe |
 | B05 | A verified ready invocation checks the model offline, without installing or asking again | utilities, statechart; DR 062 §1 | 3 | |
-| B06 | An explicit invalid override (`JAVA`, `TLA2TOOLS`) is an error | DR 062 §1 | 2 | |
+| B06 | An explicit invalid override (`JAVA`, `TLA2TOOLS`) is an error | DR 062 §1 | 2 || `AnInvalidExplicitOverride_*` (3 rows: missing `JAVA`, `JAVA` older than 11, `TLA2TOOLS` not the locked jar) |
 | B07 | Only complete checker verdicts 0 and 1 publish output | utilities, statechart | 3 | |
 | B08 | `--skill DIR` verifies the installed skill's release, protocol, payload and file identities before checking; an unchanged skill from an earlier release is refused with the `install-skill` command that updates it | utilities, install-skill | 3 | |
-| B09 | `resume` takes the absolute saved request, and verifies its saved inputs and request, payload and lock identities | utilities, resume; DR 062 §4 | 2 | |
-| B10 | `resume` installs missing locked prerequisites into the planned managed roots: downloads bounded and checked against the lock, archives extracted safely, under the dependency lock | utilities, resume; DR 062 §4 | 2 | |
-| B11 | `resume` proves readiness, publishes its receipt atomically and continues the captured chart | utilities, resume; DR 062 §4 | 2 | |
-| B12 | A local flag, token or receipt is never host approval | utilities, resume; DR 062 §3 | 2 | |
-| B13 | Failure, denial and cancellation are non-success and preserve the pending request; no checker starts on an unverified plan | utilities, resume; DR 062 §5 | 2 | |
-| B14 | Changed inputs require a fresh plan | utilities, resume | 2 | |
-| B15 | A completed request returns its recorded verdict only while its output still matches | utilities, resume | 2 | |
-| B16 | Managed dependencies live in a folder named for their lock; a changed lock installs into a new folder and keeps the old one | utilities, resume; DR 062 Consequences | 2 | |
-| B17 | Extracted assets are kept per release and payload; assets failing verification are extracted again offline | utilities, resume; DR 062 Consequences | 2 | |
-| B18 | An update that keeps the lock re-verifies the install and re-stamps it with no download or consent | DR 062 Consequences | 2 | |
-| B19 | Managed content failing verification yields an approval-required repair plan; nothing managed is replaced without it | DR 062 Consequences | 2 | |
+| B09 | `resume` takes the absolute saved request, and verifies its saved inputs and request, payload and lock identities | utilities, resume; DR 062 §4 | 2 || `StatechartResumeTests.ARequestPathThatIsNotTheSavedAbsoluteOne_*` (2 rows), `AnEditedSavedRequest_*` |
+| B10 | `resume` installs missing locked prerequisites into the planned managed roots: downloads bounded and checked against the lock, archives extracted safely, under the dependency lock | utilities, resume; DR 062 §4 | 2 || `StatechartInstallTests` (in process, test-built lock entry served by the fake server): `AServedArchiveThatDiffersFromItsLock_*`, `ADownloadOverItsCompressedBound_*`, `ADownloadTheServerDoesNotHave_*`, `ALockedArchiveThatWouldWriteOutside_*` (4 rows), `AnInstall_WaitsForTheDependencyLock`; `StatechartResumeTests.AResumeWhoseDownloadFails_*` asks the fake for the locked host only |
+| B11 | `resume` proves readiness, publishes its receipt atomically and continues the captured chart | utilities, resume; DR 062 §4 | 2 || moved to part 3, see below |
+| B12 | A local flag, token or receipt is never host approval | utilities, resume; DR 062 §3 | 2 || `ADamagedManagedComponent_*` (a local readiness receipt adopts nothing), `ACompletedRequestWhoseOutputChanged_*` (a completion receipt is no success) |
+| B13 | Failure, denial and cancellation are non-success and preserve the pending request; no checker starts on an unverified plan | utilities, resume; DR 062 §5 | 2 || `AResumeWhoseDownloadFails_*`, `ChangedInputs_*`, `AnEditedSavedRequest_*`, `ACompletedRequestWhoseOutputChanged_*`; every `StatechartInstallTests` row places nothing |
+| B14 | Changed inputs require a fresh plan | utilities, resume | 2 || `ChangedInputs_RefuseTheResume_*` (2 rows: spec, config) |
+| B15 | A completed request returns its recorded verdict only while its output still matches | utilities, resume | 2 || `ACompletedRequest_ReturnsItsRecordedVerdict_*` (2 rows: 0, 1), `ACompletedRequestWhoseOutputChanged_*` |
+| B16 | Managed dependencies live in a folder named for their lock; a changed lock installs into a new folder and keeps the old one | utilities, resume; DR 062 Consequences | 2 || `MissingPrerequisites_*` (each destination under the lock's folder), `AResumeWhoseDownloadFails_*` (another lock's folder unchanged) |
+| B17 | Extracted assets are kept per release and payload; assets failing verification are extracted again offline | utilities, resume; DR 062 Consequences | 2 || `ExtractedAssets_AreKeptPerReleaseAndPayload_*`, `AnAssetFolderWithoutItsReceipt_*` |
+| B18 | An update that keeps the lock re-verifies the install and re-stamps it with no download or consent | DR 062 Consequences | 2 || moved to part 3, see below |
+| B19 | Managed content failing verification yields an approval-required repair plan; nothing managed is replaced without it | DR 062 Consequences | 2 || `ADamagedManagedComponent_*`, `AStoreWithForeignEntries_*` |
 | B20 | `install-skill` installs the embedded skill into the explicitly named absolute project and projects it into both agent discovery roots | utilities, install-skill | 1 | `StatechartInstallSkillTests.IntoAFreshProject_*`, `WithoutAnAbsoluteProjectRoot_*` (2 rows). The projection's own output is the skill's Node installer's; the row proves dydo hands it the named project |
 | B21 | The skill's receipt records its installed files; after an update, a skill whose files still match that record is replaced with this release's | utilities, install-skill; DR 062 Consequences | 1 | `AnUnchangedEarlierReleaseSkill_*` (recorded row), `ALocallyEditedSkill_*` (recorded row) |
 | B22 | A receipt without that record is replaced only when its files are already this release's | utilities, install-skill | 1 | `AnUnchangedEarlierReleaseSkill_*`, `ALocallyEditedSkill_*` (unrecorded rows) |
@@ -74,6 +74,19 @@ Open in part 1:
 - B01's refusal cannot run on Linux or Windows, the two platforms CI has. Its proof is a plant on
   the platform check; part 2 decides where it sits.
 - B23's "project setup script": the spec does not say where such a script lives. No row yet.
+
+Part 2 (DYD-3332):
+- B11 (readiness, atomic receipt, continue) and B18 (re-stamp) move to part 3. Both need stand-in
+  Node and Java that pass the native ready/go gate and the TLC readiness model, the stand-ins part 3
+  needs for B05 and B28. The old `StatechartStandIns.cs` already holds such scripts. The release's
+  lock names HTTPS hosts, so the CLI can never install from the fake server. In-process, the flow's
+  resolver reads the test host's `PATH`, which is not hermetic. So part 2's install rows drive
+  `StatechartManaged` directly and fail before readiness; a ready install can go the same way, with
+  private relaunches through the built dydo.
+- B01's refusal: still only a plant (P14 below). Part 4 decides whether hosted CI can show it.
+- `AnInstall_WaitsForTheDependencyLock` observes a two-second window to show that no download
+  happens while the lock is held. It is the one timed row in the area: a should for review.
+- No part 2 file uses the five old helper files; they reference only each other.
 
 ## Shared fixtures
 
