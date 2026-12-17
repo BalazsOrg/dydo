@@ -261,10 +261,13 @@ class FacadeRepository:
         return pids
 
     def owns(self, pid):
-        """Whether `pid` is still one of this case's processes: its command line names the scratch
-        folder, so a pid the system reused for another process is never signalled."""
+        """Whether `pid` is still one of this case's processes, so a pid the system reused for another
+        process is never signalled. Every process the case starts inherits its environment, which names
+        the scratch folder as CHILD_SCRATCH; a stand-in leader started as `tools/child.py` from the
+        scratch folder carries no absolute scratch path on its command line, so the environment decides."""
+        marker = b"\0CHILD_SCRATCH=" + str(self.scratch).encode() + b"\0"
         try:
-            return str(self.scratch).encode() in Path(f"/proc/{pid}/cmdline").read_bytes()
+            return marker in b"\0" + Path(f"/proc/{pid}/environ").read_bytes()
         except OSError:
             return False
 

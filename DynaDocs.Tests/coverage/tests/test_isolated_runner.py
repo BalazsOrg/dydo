@@ -48,7 +48,9 @@ if oom:
 if mode == "hang":
     # A real suite runs its tests in a child of its own (testhost), which outlives a killed parent.
     import subprocess
-    grandchild = subprocess.Popen([sys.executable, "-c", "import time\\nwhile True: time.sleep(0.05)"])
+    # Its streams are detached, so a surviving grandchild holds no pipe of the case open.
+    grandchild = subprocess.Popen([sys.executable, "-c", "import time\\nwhile True: time.sleep(0.05)"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     Path(os.environ["STAND_IN_REPORT"]).with_name("grandchild.pid").write_text(str(grandchild.pid))
     while True:
         time.sleep(0.05)
@@ -161,30 +163,34 @@ class IsolatedRunnerTests(unittest.TestCase):
 
     def test_an_interrupted_run_ends_the_suite_and_removes_the_snapshot(self):
         """Job: contract: coverage-tools-running.md Declared rows and run_tests.py's cleanup, an interrupt ends the run's processes, its suite's own children included, removes the snapshot and exits 130"""
-        process = subprocess.Popen(self.command(), cwd=self.repo, env={**self.env, "STAND_IN_MODE": "hang"},
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        # The runner's streams go to a file, so waiting for it never waits for a pipe a survivor holds.
+        output = self.fixture.scratch / "runner-output.txt"
         grandchild = self.report.with_name("grandchild.pid")
-        deadline = time.monotonic() + 60
-        while not grandchild.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        time.sleep(0.1)
-        seen, nested = json.loads(self.report.read_text()), int(grandchild.read_text())
+        pids, exited = [], None
+        with output.open("w") as stream:
+            process = subprocess.Popen(self.command(), cwd=self.repo, env={**self.env, "STAND_IN_MODE": "hang"},
+                                       stdout=stream, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic() + 60
+                while not grandchild.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                time.sleep(0.1)
+                pids = [json.loads(self.report.read_text())["pid"], int(grandchild.read_text())]
 
-        process.send_signal(signal.SIGINT)
-        try:
-            stdout, stderr = process.communicate(timeout=60)
-            survivors = (alive(seen["pid"]), alive(nested))
-        finally:
-            # Liveness is read above, before this cleanup ends whatever the run left behind.
-            for pid in (seen["pid"], nested):
-                if alive(pid):
-                    os.kill(pid, signal.SIGKILL)
-            if process.poll() is None:
-                process.kill()
-                process.communicate(timeout=10)
+                process.send_signal(signal.SIGINT)
+                exited = process.wait(timeout=60)
+                # Liveness is read here, before the cleanup below ends whatever the run left behind.
+                survivors = [alive(pid) for pid in pids]
+            finally:
+                for pid in pids:
+                    if alive(pid):
+                        os.kill(pid, signal.SIGKILL)
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=10)
 
-        self.assertEqual((False, False), survivors, "a process of the suite outlived the run")
-        self.assertEqual(130, process.returncode, stdout + stderr)
+        self.assertEqual([False, False], survivors, "a process of the suite (the stand-in, then its child) outlived the run")
+        self.assertEqual(130, exited, output.read_text())
         self.assertEqual([], self.snapshots())
         self.assertEqual([], self.registered())
 

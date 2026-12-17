@@ -6,9 +6,10 @@ from one string, so a temp folder named `area=one` sent a write to its sibling `
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 
-from facade_fixture import FacadeRepository, fixture_parent
+from facade_fixture import FacadeRepository, alive, fixture_parent
 
 
 @unittest.skipUnless(sys.platform == "linux", "a newline is not a legal file-name character on Windows, and Windows is not tested (Balazs, 16 Dec)")
@@ -42,6 +43,24 @@ class FacadeFixtureSafetyTests(unittest.TestCase):
                 self.assertEqual(expected, {name: (case / name).read_text() for name in expected})
                 self.assertEqual(sorted([*expected, parent_name]), sorted(path.name for path in case.iterdir()))
                 self.assertTrue((facade.repo / "results/adapters/one-static.json").is_file())
+
+    def test_teardown_ends_a_hung_facade_and_every_process_it_started_within_its_bound(self):
+        """Job: trap: DYD-3417, a case that stops mid-run leaves no survivor: teardown ends the facade, the stand-in leader in its own session and that leader's group member, within its bound"""
+        facade = FacadeRepository(self, parent=self.outer)
+        facade.refresh("one-static")
+        facade.mode("one-static", "ignore")
+        facade.environment["CHILD_ONE-STATIC_MEMBER"] = "1"
+        process = facade.run("gate", "static", wait=False)
+        facade.await_file(facade.scratch / "one-static.member.pid")
+        pids = [process.pid, facade.launches()[0]["pid"], int((facade.scratch / "one-static.member.pid").read_text())]
+
+        started = time.monotonic()
+        facade.end_owned()
+        elapsed = time.monotonic() - started
+
+        survivors = [pid for pid in pids if alive(pid)]
+        self.assertEqual([], survivors, "teardown left a process of the case running")
+        self.assertLess(elapsed, 30)
 
     def test_a_stand_in_refuses_a_write_outside_its_scratch_folder(self):
         """Job: trap: DYD-3413 B1, a stand-in refuses a file action whose path leaves the case's scratch folder, and the target stays untouched"""

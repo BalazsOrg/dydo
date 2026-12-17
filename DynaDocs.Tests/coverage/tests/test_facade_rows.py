@@ -73,17 +73,26 @@ class FacadeRowTests(unittest.TestCase):
         """Job: contract: testing-facade.md Manifest and adaptation, the facade compares file metadata and content, so new content under unchanged times, or a touch alone, refreshes the artifact"""
         old = self.facade.repo / "results/adapters/alpha-static.json"
         old.parent.mkdir(parents=True)
-        cases = {"content, same size and times": {"path": old, "text": "today's  report", "keep_times": True},
-                 "metadata alone": {"path": old, "touch": True}}
-        for name, action in cases.items():
+        cases = {"content, same size and times": ({"path": old, "text": "YESTERDAY'S REPORT", "keep_times": True}, True),
+                 "metadata alone": ({"path": old, "touch": True}, False)}
+        for name, (action, same_metadata) in cases.items():
             with self.subTest(name):
                 old.write_text("yesterday's report")
                 os.utime(old, ns=(10 ** 18, 10 ** 18))
+                before = old.stat()
                 self.facade.actions("alpha-static", action)
 
                 outcome = self.facade.run("gate", "static")
 
                 self.assertEqual("passed", outcome.result["results"][0]["state"], outcome)
+                after = old.stat()
+                if same_metadata:
+                    # Only the bytes differ: the size, inode and times the facade also compares are unchanged.
+                    self.assertEqual((before.st_size, before.st_ino, before.st_mtime_ns),
+                                     (after.st_size, after.st_ino, after.st_mtime_ns))
+                    self.assertEqual("YESTERDAY'S REPORT", old.read_text())
+                else:
+                    self.assertEqual("yesterday's report", old.read_text())
 
     def test_every_required_artifact_must_be_refreshed(self):
         """Job: contract: coverage-tools-results.md Row states, a configured gate row must create or refresh every required artifact; one left missing is invalid"""
