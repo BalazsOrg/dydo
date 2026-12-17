@@ -34,6 +34,10 @@ public class InstallNudgeTests : GuardHookTestBase
         "python -m pip install --cache-dir /tmp/c x",
         "pnpm install --frozen-lockfile --store-dir=/tmp/s left-pad", "pnpm install --frozen-lockfile --cache=/tmp/c left-pad",
         "npm install --cache /tmp/c left-pad", "npm install --cache=/tmp/c left-pad",
+        "npm install --cache /tmp/c \"left-pad\"", "npm install --cache=/tmp/c \"left-pad\"",
+        "pnpm install --store-dir /tmp/s 'left-pad'", "pnpm install --store-dir=/tmp/s 'left-pad'",
+        "pnpm install --frozen-lockfile --store-dir \"/tmp/my store\" left-pad",
+        "pnpm install --frozen-lockfile --store-dir='/tmp/my store' 'left-pad'",
         // DYD-3270: a hook can't read a requirements file, so a pip restore stays the user's call.
         "pip install -r DynaDocs.Tests/coverage/requirements.lock",
         "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
@@ -56,6 +60,9 @@ public class InstallNudgeTests : GuardHookTestBase
         "dotnet restore --packages /tmp/nuget",
         "pnpm install --frozen-lockfile --store-dir /tmp/s", "pnpm install --frozen-lockfile --store-dir=/tmp/s",
         "pnpm install --frozen-lockfile --cache /tmp/c", "pnpm install --frozen-lockfile --cache=/tmp/c",
+        "npm install --cache \"/tmp/c\"", "npm install --cache='/tmp/c'",
+        "pnpm install --frozen-lockfile --store-dir \"/tmp/my store\"",
+        "pnpm install --frozen-lockfile --store-dir='/tmp/my store'",
     ];
 
     public static TheoryData<string> InstallCommands => [.. Installs];

@@ -188,6 +188,8 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     [InlineData("pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store", "allow")]
     [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s", "allow")]
     [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s left-pad", "deny")]
+    [InlineData("npm install --cache /tmp/c \"left-pad\"", "deny")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir \"/tmp/my store\"", "allow")]
     [InlineData("python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock", "deny")]
     [InlineData("pnpm install --frozen-lockfile --store-dir /tmp/s left-pad", "deny")]
     [InlineData("pip install -r requirements.lock requests", "deny")]
