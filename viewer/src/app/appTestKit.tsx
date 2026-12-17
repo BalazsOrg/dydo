@@ -31,13 +31,11 @@ export const graphOne: Graph = makeGraph(
   ],
 );
 export const graphTwo: Graph = { ...makeGraph([makeIssue('E', { team: { id: 'team-2', key: 'U' }, project: otherProject })]), project: { ...otherProject, url: 'u' } };
-/** Project Two with E under the plate Q, so a jump to E lands on a card its collapsed plate hides. */
 export const graphTwoNested: Graph = {
   ...graphTwo,
   issues: [makeIssue('Q', { team: { id: 'team-2', key: 'U' }, project: otherProject }), makeIssue('E', { parentId: 'Q', team: { id: 'team-2', key: 'U' }, project: otherProject })],
 };
 
-/** The answers the fake API gives for Project One's and Project Two's graphs; a test replaces one before the request. */
 export const served = { graph: () => json(graphOne), graphTwo: () => json(graphTwo) };
 
 /** Serves the fixtures as the `dydo map` API; run before each App test. */
