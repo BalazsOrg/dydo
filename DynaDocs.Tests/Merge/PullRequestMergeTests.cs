@@ -384,6 +384,20 @@ public sealed class PullRequestMergeTests : IDisposable
         Assert.Empty(_s.GitHub.Writes);
     }
 
+    // DYD-1105: a merge that ignores an inert app's queued, zero-run suite names it on its output.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnIgnoredInertAppsSuite_IsNamedInTheMergeOutput(bool dryRun)
+    {
+        InertApp("status", "\"queued\"");
+
+        var (exit, stdout, stderr) = _s.Merge(dryRun: dryRun);
+
+        Assert.True(exit == 0, stderr);
+        Assert.Contains("note: ignored inert app blacksmith-sh (queued, no runs)", stdout.Split(Environment.NewLine));
+    }
+
     [Fact]
     public void BaseTipAncestorOfTheSha_LandsATwoParentCommit_OnThePin()
     {

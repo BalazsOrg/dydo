@@ -19,7 +19,17 @@ public sealed class CommitChecksTests : IDisposable
 
     public void Dispose() => _s.Dispose();
 
-    private string? Refusal() => CommitChecks.Refusal(_s.GitHub, Repo, Sha, Target, _s.BranchJson);
+    private const string NoChecks = "no checks reported on 0123456789ab; wait for CI, or this repo runs no CI for PRs into feature/x";
+
+    private const string IgnoredBlacksmith = "; ignored inert app blacksmith-sh (queued, no runs)";
+
+    private string? Refusal() => CommitChecks.Refusal(_s.GitHub, Repo, Sha, Target, _s.BranchJson, out _);
+
+    private IReadOnlyList<string> Ignored()
+    {
+        CommitChecks.Refusal(_s.GitHub, Repo, Sha, Target, _s.BranchJson, out var ignored);
+        return ignored;
+    }
 
     private void RunsAre(params JsonObject[] runs) => _s.GitHub.On("GET", Runs, Reply(200, RunPage(runs)));
 
@@ -202,12 +212,39 @@ public sealed class CommitChecksTests : IDisposable
     }
 
     [Fact]
-    public void OnlyAnInertAppsQueuedSuiteThatHoldsNoRun_IsNoChecks()
+    public void OnlyAnInertAppsQueuedSuiteThatHoldsNoRun_IsNoChecks_NamingTheApp()
     {
         SuitesAre(Suite("blacksmith.sh", "queued", null, runs: 0, slug: "blacksmith-sh"));
         RunsAre();
 
-        Assert.Equal("no checks reported on 0123456789ab; wait for CI, or this repo runs no CI for PRs into feature/x", Refusal());
+        Assert.Equal(NoChecks + IgnoredBlacksmith, Refusal());
+    }
+
+    // DYD-1105: no suite is hidden silently; the ignored inert app is named for the merge output.
+    [Theory]
+    [InlineData("queued")]
+    [InlineData("waiting")]
+    public void AnIgnoredInertAppsSuite_IsNamed(string status)
+    {
+        SuitesAre(Suite("blacksmith.sh", status, null, runs: 0, slug: "blacksmith-sh"), Suite("GitHub Actions", "completed", "success"));
+
+        Assert.Equal([$"inert app blacksmith-sh ({status}, no runs)"], Ignored());
+    }
+
+    [Fact]
+    public void NoInertAppSuite_IgnoresNothing()
+    {
+        Assert.Empty(Ignored());
+    }
+
+    // DYD-1105: a refusal names the inert app that left a queued suite, beside the real problem.
+    [Fact]
+    public void ARefusalBesideAnIgnoredInertAppsSuite_NamesTheApp()
+    {
+        SuitesAre(Suite("blacksmith.sh", "queued", null, runs: 0, slug: "blacksmith-sh"), Suite("GitHub Actions", "completed", "success"));
+        RunsAre(Run("build", "completed", "failure"));
+
+        Assert.Equal(NotGreen + "build failure" + IgnoredBlacksmith, Refusal());
     }
 
     [Fact]

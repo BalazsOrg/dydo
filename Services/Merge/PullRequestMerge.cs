@@ -82,8 +82,10 @@ internal sealed partial class PullRequestMerge
         CheckPull(pull, defaultBranch);
         var branch = PinnedBranch(pull.Base);
         var pass = ReviewPass(pull, _pin);
-        if (CommitChecks.Refusal(_github, _repo, _sha, pull.Base, branch) is { } checks)
+        if (CommitChecks.Refusal(_github, _repo, _sha, pull.Base, branch, out var ignored) is { } checks)
             throw MergeStop.Refused(checks);
+        foreach (var suite in ignored)
+            Console.WriteLine($"note: ignored {suite}");
 
         if (dryRun)
         {
