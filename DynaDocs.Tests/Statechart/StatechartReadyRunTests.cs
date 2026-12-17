@@ -214,4 +214,59 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.Contains(" dydo.statechart.LoopbackTlc ", tlc);
         Assert.DoesNotContain("tlc2.TLC", tlc);
     }
+
+    [Fact]
+    [Trait("Job", "trap: a runtime that does not answer the exact ready frame must never be released (DR 062 §6 startup gates)")]
+    public async Task ARuntimeThatAnswersAnotherReadyFrame_IsNeverReleased_AndNothingIsPlaced()
+    {
+        using var rig = new StatechartReadyRig(fixture, ready: "ready:1:another-nonce");
+        var request = await rig.PlanAsync();
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => rig.ResumeAsync(request));
+
+        Assert.Single(rig.NodeCalls);
+        Assert.Empty(rig.Releases);
+        Assert.Equal(["node", "java", "tlc", "pele"], StatechartManaged.Missing(rig.Managed.Read()));
+        Assert.Empty(rig.Runs);
+    }
+
+    // The receipt records the link as an earlier dydo might have; its target string alone cannot show where it leads.
+    [Fact]
+    [Trait("Job", "trap: an installed link whose followed path leaves the root must be rejected")]
+    public async Task AManagedComponentWhoseLinkLeavesIt_IsPlannedForRepair()
+    {
+        using var rig = new StatechartReadyRig(fixture);
+        await rig.InstallAsync();
+        var component = Path.Combine(rig.Managed.Root, "pele");
+        File.WriteAllText(Path.Combine(rig.Managed.Root, "..", "outside"), "decoy");
+        File.CreateSymbolicLink(Path.Combine(component, "content", "package", "escape"), "../../../../outside");
+        var receipt = Path.Combine(component, ".ready.json");
+        var identity = JsonNode.Parse(File.ReadAllText(receipt))!.AsObject();
+        var files = identity["files"]!.AsArray().Select(row => row!.DeepClone())
+            .Append(new JsonObject { ["path"] = "content/package/escape", ["link"] = "../../../../outside" })
+            .OrderBy(row => row!["path"]!.GetValue<string>(), StringComparer.Ordinal).ToArray();
+        identity["files"] = new JsonArray(files);
+        File.WriteAllText(receipt, identity.ToJsonString());
+        using var output = new StringWriter();
+
+        Assert.Equal(3, await rig.StartAsync(output, "--out", "repair"));
+
+        var plan = JsonNode.Parse(output.ToString())!.AsObject();
+        Assert.Equal(["pele"], plan["repair"]!.AsArray().Select(name => name!.GetValue<string>()));
+        Assert.True(File.Exists(Path.Combine(component, "content", "package", "escape")));
+    }
+
+    // Every extraction runs under the extract lock, so a staging folder the next run finds there was left by a crash.
+    [Fact]
+    [Trait("Job", "trap: DYD-415 an extraction a crash left behind is swept by the next run")]
+    public async Task AnExtractionACrashLeftBehind_IsSweptByTheNextRun()
+    {
+        using var rig = new StatechartReadyRig(fixture);
+        var stale = Directory.CreateDirectory(Path.Combine(rig.Sandbox.ManagedRoot("assets"), rig.Assets.Release, ".extract-crashed")).FullName;
+        File.WriteAllText(Path.Combine(stale, "partial"), "interrupted");
+
+        await rig.PlanAsync();
+
+        Assert.False(Directory.Exists(stale));
+    }
 }

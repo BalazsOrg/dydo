@@ -257,8 +257,10 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.True(Directory.Exists(session.Stage));
     }
 
+    // A handoff enters the runtime's working directory before its exec. When the exec fails this process stays there,
+    // so the row hands off from where it already is: a sandbox folder would vanish from under the test host.
     private ProcessStartInfo Missing() =>
-        new(Path.Combine(_sandbox.Root, "missing-runtime")) { WorkingDirectory = _sandbox.Project };
+        new(Path.Combine(_sandbox.Root, "missing-runtime")) { WorkingDirectory = Environment.CurrentDirectory };
 
     // A chart the runtime published into the request's output.
     private static void Published(StatechartRequest request)
@@ -350,9 +352,10 @@ public sealed class StatechartPosixOwnerTests : IDisposable
             await SendAsync("register:" + Nonce);
         }
 
+        // Bounded only so a wrong owner, which keeps waiting for the next frame, fails the row instead of hanging the run.
         public async Task<int> ExitAsync()
         {
-            await Owner.WaitForExitAsync();
+            await Owner.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
             await _errors;
             return Owner.ExitCode;
         }
@@ -361,6 +364,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         public async ValueTask DisposeAsync()
         {
             _channel.Dispose();
+            if (!Owner.WaitForExit(TimeSpan.FromSeconds(30))) Owner.Kill(entireProcessTree: true);
             await Owner.WaitForExitAsync();
             await _errors;
             Owner.Dispose();

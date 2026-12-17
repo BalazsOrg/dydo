@@ -26,7 +26,8 @@ internal sealed class StatechartReadyRig : IDisposable
     /// <param name="render">The stand-in Node's exit for every gated call, such as the renderer's readiness.</param>
     /// <param name="sany">The stand-in SANY's exit.</param>
     /// <param name="tlc">What the stand-in TLC prints.</param>
-    public StatechartReadyRig(EndToEndFixture fixture, int render = 0, int sany = 0, string tlc = Clean)
+    /// <param name="ready">The stand-in Node's startup frame; the exact one carries the nonce dydo passed as its third argument.</param>
+    public StatechartReadyRig(EndToEndFixture fixture, int render = 0, int sany = 0, string tlc = Clean, string ready = "ready:1:$3")
     {
         // The apphost beside the dll: a private relaunch through the dotnet muxer would name the test host's assembly.
         _dydo = Path.Combine(Path.GetDirectoryName(fixture.DllPath)!, "dydo");
@@ -36,7 +37,7 @@ internal sealed class StatechartReadyRig : IDisposable
         File.WriteAllText(output, tlc + "\n");
         Served = new Dictionary<string, byte[]>
         {
-            ["/node/node.tar.gz"] = StatechartStandIns.TarGz(("node-v22.18.0-linux/bin/node", Node(render))),
+            ["/node/node.tar.gz"] = StatechartStandIns.TarGz(("node-v22.18.0-linux/bin/node", Node(render, ready))),
             ["/java/java.tar.gz"] = StatechartStandIns.TarGz(("jdk-21.0.8+9-jre/bin/java", Java(sany, output))),
             ["/tlc/tla2tools.jar"] = StatechartStandIns.Jar(),
             ["/pele/pele.tgz"] = StatechartStandIns.TarGz(("package/dist/pele.js", "export const render = () => '';\n"))
@@ -134,10 +135,14 @@ internal sealed class StatechartReadyRig : IDisposable
         return Task.FromResult(Status);
     }
 
-    // Answers its version probe, then the native gate: ready with the nonce dydo passed, wait for go, exit.
-    private string Node(int render) =>
+    /// <summary>Each go the stand-in Node received: one line per release.</summary>
+    public string[] Releases => File.Exists(NodeLog + ".go") ? File.ReadAllLines(NodeLog + ".go") : [];
+
+    // Answers its version probe, then the native gate: its ready frame, wait for go, log the release, exit.
+    private string Node(int render, string ready) =>
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo v22.18.0; exit 0; fi\n" +
-        $"echo \"$*\" >> '{NodeLog}'\necho \"ready:1:$3\"\nread -r go\n[ \"$go\" = \"go:1:$3\" ] || exit 9\nexit {render}\n";
+        $"echo \"$*\" >> '{NodeLog}'\necho \"{ready}\"\nread -r go\n[ \"$go\" = \"go:1:$3\" ] || exit 9\n" +
+        $"echo \"$go\" >> '{NodeLog}.go'\nexit {render}\n";
 
     // Logs every call; answers the version probe, SANY, and TLC run through the loopback bootstrap or raw.
     private string Java(int sany, string tlc) =>
