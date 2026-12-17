@@ -92,6 +92,8 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
     public async Task EachLift_AppendsOneRecordLine()
     {
         await InitRepoAsync();
+        var src = Directory.CreateDirectory(Path.Combine(TestDir, "src")).FullName;
+        Environment.CurrentDirectory = src;
 
         (await LiftAsync(Now, "30", "dydo.json")).AssertSuccess();
         (await LiftAsync(Now, "5")).AssertSuccess();
@@ -100,10 +102,10 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal(2, lines.Length);
         var path = JsonNode.Parse(lines[0])!.AsObject();
         Assert.Equal("dydo.json", (string?)path["path"]);
-        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T17:00:00Z", TestDir], Values(path));
+        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T17:00:00Z", src], Values(path));
         var whole = JsonNode.Parse(lines[1])!.AsObject();
         Assert.True((bool?)whole["whole"]);
-        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T16:35:00Z", TestDir], Values(whole));
+        Assert.Equal(["2026-12-08T16:30:00Z", "2026-12-08T16:35:00Z", src], Values(whole));
     }
 
     [Theory]
@@ -154,6 +156,35 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal("dydo.json", (string?)JsonNode.Parse(Assert.Single(File.ReadAllLines(Record)))!["path"]);
         Environment.CurrentDirectory = TestDir;
         AssertAllowed(await WriteAsync("dydo.json"));
+    }
+
+    // keys.txt is protected in every folder, committed, so the sibling worktree holds the rule too. A
+    // row then marks vendor/keys.txt off-limits, uncommitted, in one checkout's files-off-limits.md.
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard lift, a lift never opens a path that, named from the root of the checkout holding it, is off-limits to the project asking, under that checkout's files-off-limits.md, or in its dydo/_system: a diagnosed write from the main checkout into a sibling worktree stays refused under a whole lift; trap: DYD-2266 blocker 6, DYD-2268 (round-3 blocker 4) and DYD-2272 opened them")]
+    [InlineData("vendor/keys.txt", "main", 2)]
+    [InlineData("vendor/keys.txt", "sibling", 2)]
+    [InlineData("dydo/_system/keys.txt", null, 2)]
+    [InlineData("vendor/keys.txt", null, 0)]
+    public async Task WholeLift_LeavesWhatTheHoldingCheckoutHoldsOffLimitsClosed(string path, string? ruledIn, int exitCode)
+    {
+        await InitProjectAsync();
+        WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + "\n## Protected Patterns\n```\nkeys.txt\n```\n");
+        await InitRepoAsync(initialised: true);
+        Assert.True(GuardLift.FindGitCommonDir(HostScratch) == null, "a repository encloses the scratch folder; this case would write in it");
+        var sibling = Path.Combine(HostScratch, "wt");
+        Git(TestDir, "worktree", "add", "-b", "wt", sibling);
+        if (ruledIn != null)
+        {
+            var rules = Path.Combine(ruledIn == "main" ? TestDir : sibling, "dydo", "files-off-limits.md");
+            File.AppendAllText(rules, "\n## Off-Limits\n```\nvendor/keys.txt\n```\n");
+        }
+
+        (await LiftAsync(null, "30")).AssertSuccess();
+
+        var result = await WriteAsync(Path.Combine(sibling, path));
+        if (exitCode == 0) AssertAllowed(result);
+        else AssertRefused(result, "BLOCKED:");
     }
 
     // structure.root names the docs folder; dydo/_system/** is built-in off-limits under the project root.
@@ -235,9 +266,9 @@ public sealed class GuardLiftCommandTests : GuardHookCaseBase
 
     // ---- Fixture ----
 
-    private async Task InitRepoAsync()
+    private async Task InitRepoAsync(bool initialised = false)
     {
-        await InitProjectAsync();
+        if (!initialised) await InitProjectAsync();
         Git(TestDir, "init", "-b", "main");
         Git(TestDir, "config", "user.name", "Test");
         Git(TestDir, "config", "user.email", "test@example.com");

@@ -72,7 +72,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     [InlineData("cat .env", "off-limits")]
     [InlineData("echo x > dydo.json", "protected")]
     [InlineData("rm dydo/index.md", "protected")]
-    [InlineData("git push --force origin main", "BLOCKED:")]
+    [InlineData("git push --force origin feature", "BLOCKED:")]
     [InlineData("gh pr merge 12", "dydo merge")]
     [InlineData("npx dydo check", "BLOCKED:")]
     public async Task CommandText_MeetsTheShellRules(string command, string? refusal)
