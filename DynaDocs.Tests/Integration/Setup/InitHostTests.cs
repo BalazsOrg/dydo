@@ -19,6 +19,13 @@ public sealed class InitHostTests : SetupCaseBase
         "Bash(dydo merge:*)", "PowerShell(dydo merge:*)",
     ];
 
+    // Issue 0295: Codex runs shell calls under several names, and a name the matcher lacks is never guarded.
+    private static readonly string[] CodexGuardedTools =
+        ["Bash", "apply_patch", "Edit", "Write", "Agent", "shell_command", "exec", "local_shell", "unified_exec"];
+
+    // One prefix_rule whose pattern is the given words and whose decision is allow.
+    private static string Rule(string words) => $@"prefix_rule\(\s*pattern = \[{words}\],\s*decision = ""allow"",";
+
     [Theory]
     [InlineData("claude")]
     [InlineData("all")]
@@ -44,20 +51,24 @@ public sealed class InitHostTests : SetupCaseBase
     [Theory]
     [InlineData("codex")]
     [InlineData("all")]
-    [Trait("Job", "contract: dydo-commands-core.md init host table, codex rows; configuration.md Hook configuration; DR 055 §1")]
+    [Trait("Job", "contract: dydo-commands-core.md init host table, codex rows; configuration.md Hook configuration; DR 055 §1; trap: issue 0295 (a Codex shell name missing from the matcher went unguarded)")]
     public async Task Codex_CommitsTheGuardTheRulesAndTheAgentSettings(string integration)
     {
         await InitAsync(integration);
 
         var hooks = Json(".codex/hooks.json");
         Assert.Contains("dydo guard", HookCommands(hooks, "PreToolUse"));
-        Assert.Contains("apply_patch", (MatcherOf(hooks, "PreToolUse", "dydo guard") ?? "").Split('|'));
+        var matched = (MatcherOf(hooks, "PreToolUse", "dydo guard") ?? "").Split('|');
+        Assert.All(CodexGuardedTools, tool => Assert.Contains(tool, matched));
         Assert.Equal("apply_patch|Edit|Write", MatcherOf(hooks, "PostToolUse", "dydo guard --post-write"));
+        Assert.All(hooks["hooks"]!.AsObject().SelectMany(e => e.Value!.AsArray()).SelectMany(entry => entry!["hooks"]!.AsArray()),
+            hook => Assert.Equal("command", (string?)hook!["type"]));
 
+        // Each promised verb is allowed; archive and merge also under dydo.exe. Whether clean is too is open (record, gap 1).
         var rules = ReadFile(".codex/rules/dydo.rules");
-        foreach (var verb in new[] { "archive", "clean", "merge" })
-            Assert.Matches($@"prefix_rule\(\s*pattern = \[(\[""dydo"", ""dydo.exe""\]|""dydo""), ""{verb}""\]", rules);
-        Assert.Contains("pattern = [[\"dydo\", \"dydo.exe\"], \"merge\"]", rules);
+        Assert.Matches(Rule(@"\[""dydo"", ""dydo.exe""\], ""archive"""), rules);
+        Assert.Matches(Rule(@"(?:\[""dydo"", ""dydo.exe""\]|""dydo""), ""clean"""), rules);
+        Assert.Matches(Rule(@"\[""dydo"", ""dydo.exe""\], ""merge"""), rules);
 
         var config = ReadFile(".codex/config.toml");
         Assert.Matches(@"(?ms)^\[agents\]$(?:(?!^\[).)*^max_depth = 3$", config);
@@ -130,34 +141,72 @@ public sealed class InitHostTests : SetupCaseBase
         Assert.False(Exists(absent), $"init {integration} wrote {absent}");
     }
 
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo init and DR 056: one dydo guard entry where dydo's earlier one stood; other dydo guard entries, the Stop entry and dydo hooks in settings.local.json go; foreign hooks stay")]
-    public async Task EarlierDydoHooks_CollapseToOneInPlace_AndForeignHooksStay()
+    // A project's hooks as an older dydo left them: dydo's entries, one entry mixing a foreign command
+    // with dydo's, foreign entries, and a Stop entry beside a foreign one.
+    private const string EarlierHooks = """
+        {
+          "hooks": {
+            "PreToolUse": [
+              { "matcher": "Bash", "hooks": [ { "type": "command", "command": "lint-hook" } ] },
+              { "matcher": "Edit", "hooks": [ { "type": "command", "command": "dydo guard" } ] },
+              { "matcher": "Read", "hooks": [ { "type": "command", "command": "audit-hook" }, { "type": "command", "command": "GUARD" } ] },
+              { "matcher": "Write", "hooks": [ { "type": "command", "command": "GUARD" } ] }
+            ],
+            "Stop": [ { "hooks": [ { "type": "command", "command": "dydo guard --stop" } ] }, { "hooks": [ { "type": "command", "command": "notify-done" } ] } ]
+          }
+        }
+        """;
+
+    private async Task WireAsync(string integration, string how)
     {
-        WriteText(".claude/settings.json", """
-            {
-              "hooks": {
-                "PreToolUse": [
-                  { "matcher": "Bash", "hooks": [ { "type": "command", "command": "lint-hook" } ] },
-                  { "matcher": "Edit", "hooks": [ { "type": "command", "command": "dydo guard" } ] },
-                  { "matcher": "Read", "hooks": [ { "type": "command", "command": "audit-hook" } ] },
-                  { "matcher": "Write", "hooks": [ { "type": "command", "command": "dydo guard --host claude" } ] }
-                ],
-                "Stop": [ { "hooks": [ { "type": "command", "command": "dydo guard --stop" } ] } ]
-              }
-            }
-            """);
+        if (how == "init") await InitAsync(integration);
+        else await InitAsync(integration, "--join");
+    }
+
+    private async Task StartAsync(string how)
+    {
+        if (how == "join") await InitAsync("none");
+    }
+
+    [Theory]
+    [InlineData("init")]
+    [InlineData("join")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init and DR 056 §§1-2: one dydo guard entry where dydo's first stood; other dydo guard commands, the Stop entry and dydo hooks in settings.local.json go; foreign hooks, mixed in or not, stay; the committed file gets no allow list")]
+    public async Task EarlierClaudeHooks_CollapseToOneInPlace_AndForeignHooksStay(string how)
+    {
+        await StartAsync(how);
+        WriteText(".claude/settings.json", EarlierHooks.Replace("GUARD", ClaudeGuard));
         WriteText(".claude/settings.local.json", """
-            { "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "dydo guard" } ] } ] } }
+            { "hooks": {
+                "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "local-lint" }, { "type": "command", "command": "dydo guard" } ] } ],
+                "Stop": [ { "hooks": [ { "type": "command", "command": "dydo guard --stop" } ] } ] } }
             """);
 
-        await InitAsync("claude");
+        await WireAsync("claude", how);
 
         var settings = Json(".claude/settings.json");
         Assert.Equal(["lint-hook", ClaudeGuard, "audit-hook"], HookCommands(settings, "PreToolUse"));
-        Assert.DoesNotContain("dydo guard --stop", HookCommands(settings, "Stop"));
+        Assert.Equal(["notify-done"], HookCommands(settings, "Stop"));
+        Assert.Null(settings["permissions"]);
         var local = Json(".claude/settings.local.json");
-        Assert.DoesNotContain(HookCommands(local, "PreToolUse"), c => c.StartsWith("dydo guard", StringComparison.Ordinal));
+        Assert.Equal(["local-lint"], HookCommands(local, "PreToolUse"));
+        Assert.Empty(HookCommands(local, "Stop"));
+    }
+
+    [Theory]
+    [InlineData("init")]
+    [InlineData("join")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: in .codex/hooks.json one dydo guard entry where dydo's first stood; the Stop entry goes; foreign hooks, mixed in or not, stay")]
+    public async Task EarlierCodexHooks_CollapseToOneInPlace_AndForeignHooksStay(string how)
+    {
+        await StartAsync(how);
+        WriteText(".codex/hooks.json", EarlierHooks.Replace("GUARD", "dydo guard"));
+
+        await WireAsync("codex", how);
+
+        var hooks = Json(".codex/hooks.json");
+        Assert.Equal(["lint-hook", "dydo guard", "audit-hook"], HookCommands(hooks, "PreToolUse"));
+        Assert.Equal(["notify-done"], HookCommands(hooks, "Stop"));
     }
 
     [Fact]

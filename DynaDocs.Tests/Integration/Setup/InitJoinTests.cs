@@ -32,7 +32,6 @@ public sealed class InitJoinTests : SetupCaseBase
     [Theory]
     [InlineData("claude", "codex")]
     [InlineData("codex", "claude")]
-    [InlineData("none", "all")]
     [Trait("Job", "trap: issue 0300: a joined second host replaced the first in dydo.json")]
     public async Task JoiningASecondHost_RecordsBoth(string first, string second)
     {
@@ -45,6 +44,72 @@ public sealed class InitJoinTests : SetupCaseBase
             $"Both hosts are not recorded: {integrations?.ToJsonString()}");
         AssertFileExists(".claude/settings.json");
         AssertFileExists(".codex/hooks.json");
+    }
+
+    [Theory]
+    [InlineData(".codex/config.toml", "[agents]\nmax_depth = 1\n")]
+    [InlineData(".claude/settings.json", "{ \"env\": { \"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH\": \"1\" } }")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: a conflicting managed value stops --join before it writes anything, the entry point and a generated CLAUDE.md included")]
+    public async Task AConflictingManagedValue_StopsJoinBeforeAnyWrite(string file, string content)
+    {
+        await InitAsync("none");
+        // A generated CLAUDE.md join would remove, and no AGENTS.md, which join would write.
+        File.Move(PathOf("AGENTS.md"), PathOf("CLAUDE.md"));
+        WriteText(file, content);
+        var before = Snapshot();
+
+        var result = await DydoAsync("init", "all", "--join");
+
+        Assert.NotEqual(0, result.ExitCode);
+        AssertUnchanged(before, result);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the committed Claude guard, spawn depth and memory off")]
+    public async Task JoinClaude_OnAFreshClone_InstallsTheClaudeSettings()
+    {
+        await InitAsync("none");
+
+        await InitAsync("claude", "--join");
+
+        var settings = Json(".claude/settings.json");
+        Assert.Contains("dydo guard --host claude", HookCommands(settings, "PreToolUse"));
+        Assert.Contains("dydo guard --host claude --post-write", HookCommands(settings, "PostToolUse"));
+        Assert.Equal("3", (string?)settings["env"]?["CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"]);
+        Assert.False((bool?)settings["autoMemoryEnabled"] ?? true, "autoMemoryEnabled is not false");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the Codex guard, agent capacity and memories off")]
+    public async Task JoinCodex_OnAFreshClone_InstallsTheCodexSettings()
+    {
+        await InitAsync("none");
+
+        await InitAsync("codex", "--join");
+
+        Assert.Contains("dydo guard", HookCommands(Json(".codex/hooks.json"), "PreToolUse"));
+        var config = ReadFile(".codex/config.toml");
+        Assert.Matches(@"(?ms)^\[agents\]$(?:(?!^\[).)*^max_depth = 3$", config);
+        Assert.Matches(@"(?ms)^\[agents\]$(?:(?!^\[).)*^max_concurrent_threads_per_session = 16$", config);
+        Assert.Matches(@"(?ms)^\[features\]$(?:(?!^\[).)*^memories = false$", config);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: --join records the integration in dydo.json, keeping its text (mark, line endings, unknown keys)")]
+    public async Task JoinRecordingAnIntegration_KeepsTheConfigText()
+    {
+        await InitAsync("claude");
+        const string Original = "{\r\n  \"zeta\":   \"unknown, kept\",\r\n  \"version\": 1,\r\n  \"integrations\": {\"claude\": true}\r\n}\r\n";
+        WriteBytes("dydo.json", [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(Original)]);
+
+        await InitAsync("codex", "--join");
+
+        var bytes = Bytes("dydo.json");
+        Assert.True(bytes.AsSpan().StartsWith((byte[])[0xEF, 0xBB, 0xBF]), "the byte-order mark was dropped");
+        var text = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        Assert.StartsWith("{\r\n  \"zeta\":   \"unknown, kept\",\r\n  \"version\": 1,", text);
+        Assert.DoesNotMatch(@"(?<!\r)\n", text);
+        Assert.True((bool?)JsonNode.Parse(text)?["integrations"]?["codex"] == true, $"codex not recorded: {text}");
     }
 
     [Fact]

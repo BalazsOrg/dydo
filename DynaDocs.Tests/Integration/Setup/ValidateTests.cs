@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 public sealed class ValidateTests : SetupCaseBase
 {
     private const string Settings = ".claude/settings.json";
+    private const string Guard = "dydo guard --host claude";
 
     private void AddNudge(JsonObject nudge)
     {
@@ -22,16 +23,25 @@ public sealed class ValidateTests : SetupCaseBase
     private static JsonObject Nudge(string pattern = "rm -rf", string message = "Ask first.", string severity = "warn") =>
         new() { ["pattern"] = pattern, ["message"] = message, ["severity"] = severity };
 
+    private static string Entry(string matcher, params string[] commands) =>
+        $$"""{ "matcher": "{{matcher}}", "hooks": [ {{string.Join(", ", commands.Select(c => $$"""{ "type": "command", "command": "{{c}}" }"""))}} ] }""";
+
     private static void AssertPasses(CommandResult result) =>
         Assert.True(result.ExitCode == 0 && !result.Stderr.Contains("Errors") && !result.Stderr.Contains("Warnings"),
             $"exit {result.ExitCode}, expected a clean pass\n{result.Stdout}\n{result.Stderr}");
 
-    private static void AssertOneGuardWarning(CommandResult result)
+    // The spec's warning: against .claude/settings.json, Claude agents run without the guard, and the
+    // fix is dydo init claude --join, after making the file readable or fixing its JSON where it says so.
+    private static void AssertOneGuardWarning(CommandResult result, string? firstStep = null)
     {
         Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}, expected 0: a warning alone keeps the exit code\n{result.Stderr}");
         Assert.Contains("Warnings (1):", result.Stderr);
-        Assert.Contains($"{Settings}:", result.Stderr);
         Assert.DoesNotContain("Errors", result.Stderr);
+        var line = result.Stderr.Split('\n').FirstOrDefault(l => l.Contains($"{Settings}:", StringComparison.Ordinal));
+        Assert.True(line != null, $"No warning against {Settings}:\n{result.Stderr}");
+        Assert.Contains("without the dydo guard", line);
+        Assert.Contains("dydo init claude --join", line);
+        if (firstStep != null) Assert.Contains(firstStep, line);
     }
 
     [Theory]
@@ -45,6 +55,16 @@ public sealed class ValidateTests : SetupCaseBase
         await InitAsync(integration);
 
         AssertPasses(await DydoAsync("validate"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo validate and Exit Codes: validate checks dydo.json; without one it is an error, exit 1")]
+    public async Task WithoutADydoJson_ValidateReportsAnError()
+    {
+        var result = await DydoAsync("validate");
+
+        Assert.True(result.ExitCode == 1, $"exit {result.ExitCode}, expected 1\n{result.Stdout}\n{result.Stderr}");
+        Assert.Contains("dydo.json", result.Stderr);
     }
 
     [Theory]
@@ -84,69 +104,87 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
-    [InlineData("missing")]
-    [InlineData("no guard")]
-    [InlineData("bare dydo guard")]
-    [InlineData("guard only in settings.local.json")]
-    [InlineData("not valid JSON")]
-    [InlineData("not an object")]
-    [InlineData("hooks not an object")]
-    [InlineData("PreToolUse not an array")]
-    [InlineData("cannot be opened")]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: with integrations.claude, settings that do not run dydo guard --host claude give one warning against .claude/settings.json, exit 0")]
-    public async Task AClaudeProjectWithoutItsCommittedGuard_GetsOneWarning(string shape)
+    [InlineData("missing", null)]
+    [InlineData("no guard", null)]
+    [InlineData("bare dydo guard", null)]
+    [InlineData("guard only in settings.local.json", null)]
+    [InlineData("guard only under PostToolUse", null)]
+    [InlineData("not valid JSON", "Fix the JSON")]
+    [InlineData("not an object", "Fix the JSON")]
+    [InlineData("hooks not an object", "Fix the JSON")]
+    [InlineData("PreToolUse not an array", "Fix the JSON")]
+    [InlineData("cannot be opened", "readable")]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: with integrations.claude, settings that do not run dydo guard --host claude under PreToolUse give one warning against .claude/settings.json naming the fix, exit 0")]
+    public async Task AClaudeProjectWithoutItsCommittedGuard_GetsOneWarning(string shape, string? firstStep)
     {
         await InitAsync("claude");
-        const string Guard = """{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "dydo guard --host claude" } ] } ] } }""";
+        var guarded = $$"""{ "hooks": { "PreToolUse": [ {{Entry("Bash", Guard)}} ] } }""";
+        FileStream? holder = null;
         switch (shape)
         {
             case "missing": File.Delete(PathOf(Settings)); break;
             case "no guard": WriteText(Settings, """{ "hooks": { "PreToolUse": [] } }"""); break;
-            case "bare dydo guard": WriteText(Settings, Guard.Replace(" --host claude", "")); break;
+            case "bare dydo guard": WriteText(Settings, guarded.Replace(" --host claude", "")); break;
             case "guard only in settings.local.json":
                 WriteText(Settings, "{}");
-                WriteText(".claude/settings.local.json", Guard);
+                WriteText(".claude/settings.local.json", guarded);
                 break;
+            case "guard only under PostToolUse": WriteText(Settings, guarded.Replace("PreToolUse", "PostToolUse")); break;
             case "not valid JSON": WriteText(Settings, "{ \"hooks\": "); break;
             case "not an object": WriteText(Settings, "[]"); break;
             case "hooks not an object": WriteText(Settings, """{ "hooks": [] }"""); break;
             case "PreToolUse not an array": WriteText(Settings, """{ "hooks": { "PreToolUse": {} } }"""); break;
-            case "cannot be opened": MakeUnopenable(); break;
+            case "cannot be opened": holder = MakeUnopenable(PathOf(Settings)); break;
         }
 
-        AssertOneGuardWarning(await DydoAsync("validate"));
+        try
+        {
+            AssertOneGuardWarning(await DydoAsync("validate"), firstStep);
+        }
+        finally
+        {
+            holder?.Dispose();
+        }
     }
 
     // A file that exists and cannot be opened, for root too: off Windows a link to itself; on
-    // Windows a handle with no sharing, held until the case ends.
-    private FileStream? _holder;
-
-    private void MakeUnopenable()
+    // Windows a handle with no sharing, which the row that takes it releases.
+    private static FileStream? MakeUnopenable(string path)
     {
-        var path = PathOf(Settings);
         File.Delete(path);
+        FileStream? holder = null;
         if (OperatingSystem.IsWindows())
         {
             File.WriteAllText(path, "{}");
-            _holder = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            holder = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         else
         {
             File.CreateSymbolicLink(path, path);
         }
-        Assert.True(File.Exists(path) || new FileInfo(path).LinkTarget != null, "the unopenable fixture does not exist");
-        Assert.ThrowsAny<IOException>(() => File.ReadAllText(path));
+        try
+        {
+            Assert.True(File.Exists(path) || new FileInfo(path).LinkTarget != null, "the unopenable fixture does not exist");
+            Assert.ThrowsAny<IOException>(() => File.ReadAllText(path));
+            return holder;
+        }
+        catch
+        {
+            holder?.Dispose();
+            throw;
+        }
     }
 
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: the guard counts whatever its matcher")]
-    public async Task TheGuardUnderAnyMatcher_Counts()
+    [Theory]
+    [InlineData("Read")]
+    [InlineData("Bash|Edit")]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: some PreToolUse hook running the guard counts, whatever its matcher and wherever it stands")]
+    public async Task TheGuardAnywhereUnderPreToolUse_Counts(string matcher)
     {
         await InitAsync("claude");
-        WriteText(Settings, """{ "hooks": { "PreToolUse": [ { "matcher": "Read", "hooks": [ { "type": "command", "command": "dydo guard --host claude" } ] } ] } }""");
+        WriteText(Settings, $$"""{ "hooks": { "PreToolUse": [ {{Entry("Bash", "team-lint")}}, {{Entry(matcher, "team-audit", Guard)}} ] } }""");
 
         AssertPasses(await DydoAsync("validate"));
-        _holder?.Dispose();
     }
 
     [Fact]
@@ -160,7 +198,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-1734 carried: rejoining Claude clears the reported missing guard, as the warning's fix says")]
+    [Trait("Job", "trap: DYD-1734 carried (claude-guard-wiring.feature): the warning names the fix, and running it, dydo init claude --join, clears the warning")]
     public async Task RejoiningClaude_ClearsTheWarning()
     {
         await InitAsync("claude");

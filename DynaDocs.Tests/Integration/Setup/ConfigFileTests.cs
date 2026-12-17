@@ -34,6 +34,7 @@ public sealed class ConfigFileTests : SetupCaseBase
         { "UTF-16 LE marked", [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(Valid)] },
         { "UTF-16 BE marked", [.. Encoding.BigEndianUnicode.GetPreamble(), .. Encoding.BigEndianUnicode.GetBytes(Valid)] },
         { "UTF-32 LE marked", [.. Encoding.UTF32.GetPreamble(), .. Encoding.UTF32.GetBytes(Valid)] },
+        { "UTF-32 BE marked", [.. new UTF32Encoding(true, true).GetPreamble(), .. new UTF32Encoding(true, false).GetBytes(Valid)] },
         { "an empty root, meaning dydo", Utf8("""{ "version": 1, "structure": { "root": "" } }""") },
         { "a root whose folder does not exist", Utf8("""{ "version": 1, "structure": { "root": "not-made-yet" } }""") },
     };
@@ -139,6 +140,28 @@ public sealed class ConfigFileTests : SetupCaseBase
         inMain.AssertPreToolUseAllowed();
         Assert.Contains("off-limits", inWorktree.AssertPreToolUseDenied());
         ordinaryInWorktree.AssertPreToolUseAllowed();
+    }
+
+    [Fact]
+    [Trait("Job", "trap: de501340: a worktree in dydo/_system/.local/worktrees resolved the main project's dydo root; the guard's daily validation writes its state under the worktree's own root")]
+    public async Task AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnGuardState()
+    {
+        await InitAsync("none");
+        const string Worktree = "dydo/_system/.local/worktrees/my-wt";
+        WriteText($"{Worktree}/dydo.json", """{ "version": 1, "structure": { "root": "dydo" } }""");
+        Directory.CreateDirectory(PathOf($"{Worktree}/dydo"));
+        Environment.CurrentDirectory = PathOf(Worktree);
+
+        await GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            session_id = "setup-worktree",
+            hook_event_name = "PreToolUse",
+            tool_name = "Bash",
+            tool_input = new { command = "git status" },
+        }));
+
+        AssertFileExists($"{Worktree}/dydo/_system/.local/last-validation");
+        AssertFileNotExists("dydo/_system/.local/last-validation");
     }
 
     private Task<CommandResult> GuardReadAsync(string path) => GuardWithStdinAsync(System.Text.Json.JsonSerializer.Serialize(new

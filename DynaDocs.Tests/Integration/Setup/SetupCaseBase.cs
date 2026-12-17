@@ -45,6 +45,10 @@ public abstract class SetupCaseBase : IntegrationTestBase, IAsyncLifetime
 
     public Task DisposeAsync()
     {
+        // A row may leave the process in its scratch HOME, which Windows will not delete while it is
+        // the working directory; the project folder stays until the base disposal restores the original.
+        if (Directory.Exists(TestDir))
+            Environment.CurrentDirectory = TestDir;
         foreach (var (name, value) in _saved)
             Environment.SetEnvironmentVariable(name, value);
         _host?.Dispose();
