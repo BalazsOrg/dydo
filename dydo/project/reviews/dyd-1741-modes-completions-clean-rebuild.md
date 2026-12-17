@@ -44,7 +44,7 @@ Windows keeps local application data, the user profile and Documents in known fo
 moves. So on Windows the mode cases hand the command an explicit scratch store, and the PowerShell
 profile rows hand the installer a scratch profile. No Windows CI job selects this area.
 
-Proof, on `7f89e839a`: a driver kept out of the repository built a hostile folder under
+Proof, on `7f89e839a` and again on `e3457a792` after the base merge: a driver kept out of the repository built a hostile folder under
 `/var/tmp/dyd3324-hostile/h1` and handed it to the test host through a `.runsettings` file:
 
 - a `HOME` holding `.bashrc`, `.zshrc`, `.local/share/dydo/mode.json` set to `on`, and a
@@ -54,7 +54,7 @@ Proof, on `7f89e839a`: a driver kept out of the repository built a hostile folde
 - `GIT_CONFIG_GLOBAL` naming that config, `GIT_DIR` and `GIT_WORK_TREE` naming a foreign
   repository, `GIT_INDEX_FILE` at a sentinel path, and `SHELL=/bin/bash`.
 
-The area passed 115 of 115. A sha256 listing of the hostile folder before and after differed only
+The area passed 115 of 115, and 117 of 117 on `e3457a792`. A sha256 listing of the hostile folder before and after differed only
 by `xdg/Reqnroll/userid`, Reqnroll's telemetry id written at assembly load, as the guard-hook and
 docs records found. No hook marker appeared. The real `~/.local/share/dydo/mode.json`, `~/.bashrc`,
 `~/.zshrc`, `~/.bash_profile` and `~/.profile` hashed the same before and after. With the `GIT_*`
@@ -68,6 +68,7 @@ same run failed 86 of 115 and a mode set wrote the hostile `xdg-data/dydo/mode.j
 | dydo-commands-linear.md mode | show lists every flag; `overnight` defaults to `off` | `ModeTests.Show_OnAFreshMachine_ListsEveryFlagAtItsDefault` |
 | dydo-commands-linear.md mode | one file per user and machine under local application data, read by every project; set prints every flag as show does | `Set_IsReadBackByEveryProjectOnTheMachine` |
 | dydo-commands-linear.md mode | set refuses an unknown flag or value, exit 2, changing nothing | `Set_AnUnknownFlagOrValue_IsExitTwoAndChangesNothing` |
+| dydo-commands-linear.md mode, DYD-351 | an agent's mode set meets the reminder, the retry passes, neither changes the mode; the setter's run does, read back by show | `AGuardedModeSet_WarnsThenPasses_AndOnlyTheSetterChangesTheMode` |
 | dydo-commands-utilities.md completions | each documented shell's script completes `dydo` through `dydo _complete` | `CompletionsTests.Completions_EachShell_RegistersDydoAndCallsTheCompletionCommand` |
 | dydo-commands-utilities.md Exit Codes | an unsupported shell is exit 2 with no script | `Completions_AnUnsupportedShell_IsExitTwoWithNoScript` |
 | DR 015 | the bash script completes the static tree, commands then their documented values | `BashScript_CompletesTheWordUnderTheCursor` |
@@ -89,7 +90,11 @@ same run failed 86 of 115 and a mode set wrote the hostile `xdg-data/dydo/mode.j
 | worktrees.md Submodules | a clean pushed submodule goes with the tree | `CleanSubmoduleTests.ATreeWithACleanPushedSubmodule_IsRemoved` |
 
 The mode-set reminder in the same spec section is the guard's. `GuardModeSetTests`,
-`GuardHookNudgeTests` and `VerificationModeTests` carry it, outside this area.
+`GuardHookNudgeTests` carry its forms and lanes, outside this area. The setup rebuild (DYD-3323)
+deleted `VerificationModeTests` and cut it here. Its behaviour is the guarded-set row below,
+`AGuardedModeSet_WarnsThenPasses_AndOnlyTheSetterChangesTheMode`: through the registered
+`dydo guard`, a Codex shell call's mode set meets the reminder and its retry passes. Neither changes
+the store's bytes; only the setter's run does, and show reads it back, in both directions.
 
 ## Traps ported
 
@@ -127,7 +132,7 @@ The mode-set reminder in the same spec section is the guard's. `GuardModeSetTest
 
 | Deleted | What it tests | Goes to |
 |---|---|---|
-| `machine-mode.feature` reminder scenarios (quoted, pathed and indirect forms, mentions, opposite transitions, every host) | the guard's mode-set nudge | guard; `GuardModeSetTests` carries the forms, `VerificationModeTests` the warn-then-pass with unchanged state |
+| `machine-mode.feature` reminder scenarios (quoted, pathed and indirect forms, mentions, opposite transitions, every host) | the guard's mode-set nudge | guard; `GuardModeSetTests` carries the forms, `ModeTests` the warn-then-pass with unchanged state |
 | `machine-mode.feature` "A sub-agent's mode set meets the same reminder and retry" | the worker lane under the nudge | guard-routes; no surviving test sends it with `agent_id` |
 
 ## Found, not fixed
@@ -158,8 +163,10 @@ Same runner, `run_tests.py -- --filter <area>`, under the gate lock and the 8G c
 |---|---|---|---|---|
 | Old area at `7868e5111` | 9 classes, 2 features | 152 passed | 8 s | 24 s |
 | New area on `7f89e839a` | 42 | 115 passed | 8 s | 21 s |
+| New area on `e3457a792`, with the ported guarded-set row | 43 | 117 passed | 11 s | 27 s, beside a full-suite run |
 
 The old area's 152 rows were mostly unit rows of the provider, the installer and the probe. The
 new area drives the command line, and its clean rows build real repositories, so the test time
 holds level with a third fewer rows. The full suite on `7f89e839a`: 4720 passed, 39 skipped,
-0 failed, 4 m 39 s, exit 0.
+0 failed, 4 m 39 s, exit 0. On `e3457a792`, after the base merge, which brought the setup rebuild:
+4685 passed, 39 skipped, 0 failed, 5 m 11 s, exit 0.

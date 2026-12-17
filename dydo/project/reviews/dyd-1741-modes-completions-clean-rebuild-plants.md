@@ -10,10 +10,13 @@ plant is one exact source edit that matched once. It ran `python3
 DynaDocs.Tests/coverage/run_tests.py -- --filter <the tests named>` under the gate lock and the 8G
 cap, and was restored by its bytes. Round 1 ran all 103 on `4a4918509`. Round 2 reran 18 after
 five plants failed to build and the I03 row was tightened. Round 3 reran 12 once the K03 and K08
-rows were tightened, on the tree committed as `7f89e839a`. The table shows each plant's last run. Logs are under `/tmp/dyd3324/logs/` on
+rows were tightened, on the tree committed as `7f89e839a`. Round 4 planted the guarded-set row
+ported after the base merge (M14-M16) on `e3457a792`. The first tries at M14 and M15 planted a
+`Severity` field the mode-set path never reads; they stayed green and were replaced by the gate
+and the retry key. The table shows each plant's last run. Logs are under `/tmp/dyd3324/logs/` on
 the writer's host. Test names drop the `DynaDocs.Tests.Machine.` and `Clean.` prefixes.
 
-99 of 103 plants turn their tests red. The four that stay green:
+102 of 106 plants turn their tests red. The four that stay green:
 
 - **C09, C10:** the zsh and PowerShell scripts' word positions. No zsh or pwsh is installed on this
   host, and installing one needs approval, so only bash runs its script. The zsh and PowerShell
@@ -46,6 +49,9 @@ working directory to the worktree's top). The deleted-branch reason, the stand-i
 | M11-error-no-path | `ModeCommand.cs` | ModeTests.Set_TheStoreRefuses | RED 1 of 3 red | Assert.Contains() Failure: Sub-string no |
 | M12-error-no-cause | `ModeCommand.cs` | ModeTests.Set_TheStoreRefuses | RED 3 of 3 red | Assert.Contains() Failure: Sub-string no |
 | M13-failure-prints-flags | `ModeCommand.cs` | ModeTests.Set_TheStoreRefuses | RED 3 of 3 red | Assert.Equal() Failure: Strings differ E |
+| M14-no-reminder | `GuardCommand.cs` | ModeTests.AGuardedModeSet | RED 2 of 2 red | Assert.Contains() Failure: Sub-string no |
+| M15-retry-blocked | `GuardCommand.cs` | ModeTests.AGuardedModeSet | RED 2 of 2 red | Assert.Equal() Failure: Values differ Ex |
+| M16-guard-sets-mode | `GuardCommand.ModeSet.cs` | ModeTests.AGuardedModeSet | RED 1 of 2 red | Assert.Equal() Failure: Collections diff |
 | C01-bash-registers-other | `CompletionsCommand.cs` | CompletionsTests.Completions_EachShell, CompletionsTests.BashScript | RED 1 of 9 red | Assert.Contains() Failure: Item not foun |
 | C02-zsh-registers-other | `CompletionsCommand.cs` | CompletionsTests.Completions_EachShell | RED 1 of 3 red | Assert.Contains() Failure: Item not foun |
 | C03-pwsh-registers-other | `CompletionsCommand.cs` | CompletionsTests.Completions_EachShell | RED 1 of 3 red | Assert.Contains() Failure: Item not foun |
