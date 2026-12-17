@@ -6,19 +6,19 @@ type: reference
 # DYD-3403 - GateMetrics producer rebuild, red-check plants
 
 The plant table of [the GateMetrics producer rebuild record](./dyd-1741-test-tooling-gatemetrics.md), kept
-apart for size. Every row comes from one fresh run of the driver (kept out of the repository) on `600bd82d1`,
-the round-1 fix. For each plant the driver:
+apart for size. Every row comes from one fresh run of the driver (kept out of the repository) on `3052de341`,
+the round-2 fix. For each plant the driver:
 
 1. checks each edit's old text occurs exactly once;
 2. applies the edit;
 3. runs the named rows with `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p <file> -k <name>`
    under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`, and the rows build the planted
    producer from source;
-4. keeps the raw log (`/tmp/dyd3403/results-r5/<plant>.log`);
+4. keeps the raw log (`/tmp/dyd3403/results-r7/<plant>.log`);
 5. restores the bytes and asserts their SHA-256.
 
 A plant whose producer does not build counts as BROKEN, never as RED. Before the plants run, the driver lists
-every test method no plant names; the list was empty. After the run the area passed again, 28 of 28.
+every test method no plant names; the list was empty. After the run the area passed again, 29 of 29.
 
 Prefixes:
 - **K** plants change one policy-CC node kind each (`SourceMetrics.cs`). K01-K17 drop a listed kind; K18
@@ -30,13 +30,18 @@ Prefixes:
   (`AssemblyMetrics.cs`, `ProjectMetrics.cs`).
 - **I** plants cover the behaviour and identity facts (`SourceBehavior.cs`, `MethodIdentity.cs`,
   `AssemblyMetrics.cs`).
-- **F01** plants the fixture itself: it drops the shadow of `Directory.Packages.props`
-  (`gatemetrics_fixtures.py`).
+- **F** plants change the fixture itself (`gatemetrics_fixtures.py`). F01 drops the shadow of
+  `Directory.Packages.props`; F02 drops `-noAutoResponse` from every fixture restore and build; F03 drops it
+  from fixture builds only.
 
-Results: 66 of 66 are RED.
+Results: 68 of 68 are RED.
+
+Round 2 (DYD-3435) added F02 and F03, the reviewer's counterexample: an ancestor `Directory.Build.rsp` that
+redirects a fixture's output and binary log to a sentinel. F02 fails on the restore writing outside, F03 on the
+build.
 
 Round 1 (DYD-3425) added A04-A07, N14-N19, I09, I10, O09-O11 and F01, one per counterexample it proposed.
-Two of them were reworked once in that round, before this run:
+Two of them were reworked once in that round:
 - **I09** first duplicated only the first initializer fragment, which is not one of the partial class's, and
   survived. It now emits every initializer twice, the realistic per-owner duplication.
 - **O09**'s anchor first matched two places, and the driver stopped before planting it; its anchor now names
@@ -86,13 +91,13 @@ Three plants were reworked once before round 0's run:
 | O01-obj-as-prefix | `ProjectMetrics.cs` | test_each_document_is_classified_by_its_origin_with_its_identity, test_only_maintained_documents_are_measured_sources | RED FAILED (failures=2) | AssertionError: Items in the first set but not the second: |
 | O02-obj-ignored | `ProjectMetrics.cs` | test_each_document_is_classified_by_its_origin_with_its_identity | RED FAILED (failures=1) | AssertionError: Items in the first set but not the second: |
 | O03-generated-by-suffix | `ProjectMetrics.cs` | test_only_maintained_documents_are_measured_sources | RED FAILED (failures=1) | AssertionError: Lists differ: ['Asy[42 chars]tialA.cs', 'Par |
-| O04-package-identity-without-version | `ProjectMetrics.cs` | test_each_document_is_classified_by_its_origin_with_its_identity | RED FAILED (failures=1) | AssertionError: {'/tm[23 chars]jbbs/subject/Async.cs': 'Asyn |
+| O04-package-identity-without-version | `ProjectMetrics.cs` | test_each_document_is_classified_by_its_origin_with_its_identity | RED FAILED (failures=1) | AssertionError: {'/tm[23 chars]kxb7/subject/Async.cs': 'Asyn |
 | O05-any-library-accepted | `ProjectMetrics.cs` | test_a_document_of_no_known_origin_exits_2_naming_its_url | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{"assembly_na |
 | O06-unrestored-falls-back | `ProjectMetrics.cs` | test_a_document_of_no_known_origin_exits_2_naming_its_url | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{"assembly_na |
 | O07-url-unnamed | `ProjectMetrics.cs` | test_a_document_of_no_known_origin_exits_2_naming_its_url | RED FAILED (failures=3) | AssertionError: False is not true : PDB source outside inven |
 | O08-generated-measured | `ProjectMetrics.cs` | test_only_maintained_documents_are_measured_sources | RED FAILED (failures=1) | AssertionError: Lists differ: ['Asy[81 chars] 'objective/Nam |
 | A01-pdb-optional | `AssemblyMetrics.cs` | test_an_assembly_without_its_portable_pdb_exits_2 | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{"assembly_na |
-| A02-assembly-hash-is-pdb | `AssemblyMetrics.cs` | test_the_assembly_facts_name_the_exact_assembly_and_pdb | RED FAILED (failures=1) | AssertionError: Tuples differ: ('c46fe808f79d5e5bf6144d5ae00 |
+| A02-assembly-hash-is-pdb | `AssemblyMetrics.cs` | test_the_assembly_facts_name_the_exact_assembly_and_pdb | RED FAILED (failures=1) | AssertionError: Tuples differ: ('e94338ace8569f3731f7b441294 |
 | A03-compilation-null-tolerated | `ProjectMetrics.cs` | test_a_producer_missing_its_csharp_workspace_service_exits_2 | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (-6, '') |
 | I01-one-initializer-owned | `SourceBehavior.cs` | test_field_initializers_are_owned_once_by_each_constructor_that_runs_them | RED FAILED (failures=1) | AssertionError: Lists differ: ['PartialA.cs', 'PartialB.cs'] |
 | I02-initializers-uncounted | `SourceBehavior.cs` | test_field_initializers_are_owned_once_by_each_constructor_that_runs_them, test_a_records_base_arguments_are_a_constructor_clause | RED FAILED (failures=2) | AssertionError: 2 != 1 |
@@ -101,9 +106,9 @@ Three plants were reworked once before round 0's run:
 | I05-dynamic-named-dynamic | `MethodIdentity.cs` | test_every_declared_member_key_is_an_emitted_key | RED FAILED (failures=1) | AssertionError: False is not true |
 | I06-conversion-return-dropped | `MethodIdentity.cs` | test_every_declared_member_key_is_an_emitted_key | RED FAILED (failures=1) | AssertionError: 9 != 8 |
 | I07-nested-generic-position | `MethodIdentity.cs` | test_every_declared_member_key_is_an_emitted_key | RED FAILED (failures=1) | AssertionError: False is not true |
-| A04-mvid-empty | `AssemblyMetrics.cs` | test_the_module_mvid_and_every_methoddef_token_are_the_assemblys_own | RED FAILED (failures=1) | AssertionError: 'd6471f0e-a5e3-4746-bcfd-765ae8284157' != '0 |
+| A04-mvid-empty | `AssemblyMetrics.cs` | test_the_module_mvid_and_every_methoddef_token_are_the_assemblys_own | RED FAILED (failures=1) | AssertionError: '91ca2e09-e4a5-4251-8a24-4a783183c7ec' != '0 |
 | A05-token-without-table | `AssemblyMetrics.cs` | test_the_module_mvid_and_every_methoddef_token_are_the_assemblys_own | RED FAILED (failures=1) | AssertionError: Lists differ: [100663297, 100663298, 1006632 |
-| A06-signature-types-changed | `AssemblyMetrics.cs` | test_each_emitted_signature_is_the_sources_own | RED FAILED (failures=1) | AssertionError: False is not true : {'System.Int32 Later::L( |
+| A06-signature-types-changed | `AssemblyMetrics.cs` | test_each_emitted_signature_is_the_sources_own | RED FAILED (failures=1) | AssertionError: False is not true : {'System.Int32 Conv::op_ |
 | A07-columns-one-based | `AssemblyMetrics.cs` | test_points_carry_the_sources_own_spans | RED FAILED (failures=3) | AssertionError: Lists differ: [(1, 50, 1, 51)] != [(1, 51, 1 |
 | N14-legacy-assembly-accepted | `Program.cs` | test_the_retired_invocations_exit_2_against_a_real_assembly | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{"assembly_na |
 | N15-full-shadow-accepted | `Program.cs` | test_the_retired_invocations_exit_2_against_a_real_assembly | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{}') |
@@ -117,4 +122,6 @@ Three plants were reworked once before round 0's run:
 | O10-obj-first-segment-only | `ProjectMetrics.cs` | test_origin_ignores_disk_existence_and_finds_an_obj_segment_anywhere | RED FAILED (failures=1) | AssertionError: Items in the first set but not the second: |
 | O11-package-by-layout-only | `ProjectMetrics.cs` | test_a_package_layout_outside_the_locked_package_folders_is_no_package | RED FAILED (failures=1) | AssertionError: Tuples differ: (2, '') != (0, '{"assembly_na |
 | F01-central-package-file-unshadowed | `gatemetrics_fixtures.py` | test_an_ancestors_central_package_file_cannot_move_a_fixtures_output | RED FAILED (failures=1) | AssertionError: True is not false : the build wrote outside  |
+| F02-response-file-read | `gatemetrics_fixtures.py` | test_an_ancestors_response_file_cannot_move_a_fixtures_restore_or_build | RED FAILED (failures=1) | AssertionError: True is not false : the restore wrote outsid |
+| F03-response-file-read-by-build | `gatemetrics_fixtures.py` | test_an_ancestors_response_file_cannot_move_a_fixtures_restore_or_build | RED FAILED (failures=1) | AssertionError: True is not false : the build wrote outside  |
 | I08-kickoff-lost | `AssemblyMetrics.cs` | test_an_async_method_names_its_kickoff_and_side_by_side_lambdas_keep_their_own_points | RED FAILED (failures=1) | AssertionError: Lists differ: ['System.Threading.Tasks.Task` |

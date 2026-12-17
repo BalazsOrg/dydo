@@ -7,7 +7,7 @@ type: reference
 
 [DYD-3403](https://linear.app/bodnar-balazs/issue/DYD-3403), part 3c of
 [DYD-3329](https://linear.app/bodnar-balazs/issue/DYD-3329) under
-[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741), on base `f0ba2c460`, merged up to `ae39b3ccc`
+[DYD-1741](https://linear.app/bodnar-balazs/issue/DYD-1741), on base `f0ba2c460`, merged up to `e32ce33b1`
 (`origin/feature/dydo-4-0-0`). It copies the method in [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md).
 This record is the author's; it claims no independent review. The plant table is in
 [the companion record](./dyd-1741-test-tooling-gatemetrics-plants.md).
@@ -32,7 +32,34 @@ This record is the author's; it claims no independent review. The plant table is
    The producer builds once per test process from the repository's sources into a private artifacts folder,
    never touching `metrics/bin` or `metrics/obj`. Each fixture project builds once.
 4. **Tags.** Each method's docstring carries one `Job:`, true of every row.
-5. **Red check.** 66 plants on `600bd82d1`, all red; every one of the 28 methods is named by at least one.
+5. **Red check.** 68 plants on `3052de341`, all red; every one of the 29 methods is named by at least one.
+
+## Round 2
+
+[DYD-3435](https://linear.app/bodnar-balazs/issue/DYD-3435) failed `95537456` with one blocker and one should.
+The fix is `742bf67f9`:
+1. **The blocker: an ancestor's response file reached fixture builds.** MSBuild reads `Directory.Build.rsp`
+   from the project folder upwards, and the fixture roots did not stop it. Every producer and fixture restore
+   and build now passes `-noAutoResponse`. The reviewer's counterexample is now a row: an ancestor
+   `Directory.Build.rsp` redirects `OutputPath` and the binary log to a sentinel, and the sentinel stays
+   empty after the restore and after the build. It is planted twice: F02 drops the switch everywhere, F03
+   from builds only.
+2. **The should: a skip hid which rows it covered.** The module-level `setUpModule` skips are now class
+   decorators, so each skipped row is reported by name.
+
+The merge `f196c62a7` brings in `e32ce33b1`. The `_reviews.md` conflict keeps every entry.
+
+**The hosted failures at `9553745`.** Two steps failed in the Linux `python-tests` job:
+- **Full Python suite.** That job restores no NuGet packages. The producer's offline locked restore failed
+  with `NU1101` for every locked package (the Microsoft.CodeAnalysis packages, Mono.Cecil,
+  NETStandard.Library, Roslynator.Analyzers, SonarAnalyzer.CSharp, StyleCop.Analyzers), and every producer
+  row errored. `3052de341` skips the producer rows when a locked package is missing from the
+  runner's cache, and the reason names the package. With an empty `NUGET_PACKAGES` the area reports 29
+  skipped, naming Microsoft.CodeAnalysis.CSharp 5.9.0. Hosted CI runs these rows only if that job provides
+  the packages, which is a workflow change outside this ticket.
+- **Canonical Python static gate.** The log names no finding. The likely cause is the four `setUpModule`
+  functions, which nothing calls by name: the vulture stand-in flagged them at `9553745` and finds nothing
+  now. This is unconfirmed, because the static gate cannot run locally (see Refusals).
 
 ## Round 1
 
@@ -77,6 +104,7 @@ A failed fixture setup is now raised again for later rows, instead of cascading 
 | same | anything else exits 2 ending `outside inventory root: <exact URL>`, a package layout outside the locked folders included | `test_a_document_of_no_known_origin_exits_2_naming_its_url`, `test_a_package_layout_outside_the_locked_package_folders_is_no_package` |
 | coverage-tools-measurement.md, the C# campaign | assembly and PDB SHA-256 and path; MVID and MethodDef tokens; signatures; point spans | `test_the_assembly_facts_name_the_exact_assembly_and_pdb`, `IdentityTests` (3) |
 | DYD-1781's write boundary | an ancestor's central package file cannot move a fixture's output | `test_an_ancestors_central_package_file_cannot_move_a_fixtures_output` |
+| same | an ancestor's response file cannot move a fixture's restore or build | `test_an_ancestors_response_file_cannot_move_a_fixtures_restore_or_build` |
 
 ## Traps
 
@@ -110,13 +138,17 @@ Every dotnet child gets an environment built from nothing but the runner's `PATH
 - for fixtures, a scratch packages folder and a scratch feed.
 
 Each fixture root carries empty `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
-files and a `NuGet.Config` that clears every source, so nothing above the temp folder reaches its build.
+files and a `NuGet.Config` that clears every source. Every restore and build passes `-noAutoResponse`, so no
+`Directory.Build.rsp` is read. Nothing above the temp folder reaches a build.
+
+The producer rows skip, naming the package, when the runner's NuGet cache lacks one of the producer's locked
+packages, and on Windows.
 
 A temp folder whose path holds whitespace or a quote is refused at setup, naming it. The C# compiler's
 response file in the build's temp folder breaks on those (`CS2011`), as DYD-1734's record found for a quote.
 
-**Hostile run** on `600bd82d1`, with its 28 rows. The driver is kept out of the repository; its folder is
-`/var/tmp/dyd3403-hostile-r2`. The test process ran with:
+**Hostile run** on `3052de341`, with its 29 rows. The driver is kept out of the repository; its folder is
+`/var/tmp/dyd3403-hostile-r4`. The test process ran with:
 - hostile `HOME` and `XDG_CONFIG_HOME`, holding git configs with marker hooks;
 - `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`, `BASH_ENV`, `ENV`, proxies;
 - `MSBuildExtensionsPath` set to a hostile folder;
@@ -124,13 +156,16 @@ response file in the build's temp folder breaks on those (`CS2011`), as DYD-1734
 - a `NuGet.Config` there naming an unreachable feed;
 - `TMPDIR` set to `weird-tmp-é`.
 
-The area passed 28 of 28, and a SHA-256 listing of the hostile folder before and after differed in nothing.
+The area passed 29 of 29 in 22.5 s, and a SHA-256 listing of the hostile folder before and after differed in
+nothing.
 
-**Control**, on `600bd82d1`. With the fixture roots' blocking build files planted off, the same run failed 18 rows.
+**Control**, on `3052de341`, folder `/var/tmp/dyd3403-control-r4`. With the fixture roots' blocking build
+files planted off, the same run failed 19 rows (errors=19); the bytes were restored.
 
-Round 0's hostile run, on the 19-row working tree committed as `59a02ad87`, passed 19 of 19, and its control
-failed 11. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with the refusal message, and a clean
-`TMPDIR` was left empty after a run.
+Round 1's hostile run on `600bd82d1` passed 28 of 28, and its control failed 18. Round 0's, on the 19-row
+working tree committed as `59a02ad87`, passed 19 of 19, and its control failed 11. With `TMPDIR` set to
+`we"ird tmp é`, every row failed at setup with the refusal message, and a clean `TMPDIR` was left empty after
+a run.
 
 ## Refusals
 
@@ -138,9 +173,10 @@ failed 11. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with 
    Chief's 17 Dec correction released it, and it was made with the file editor.
 2. **Round 1.** Provisioning the pinned static toolchain as the repository documents was stopped as an install
    needing the user's permission: `python3.14 -m venv .static-gates/python`, then installing
-   `requirements.lock` with the venv's pip. The step stopped. The static gate was not run locally; this
-   round's code was checked with AST stand-ins for unused imports and names, unread arguments, the
+   `requirements.lock` with the venv's pip. The step stopped. The static gate has not been run locally since;
+   rounds 1 and 2 were checked with AST stand-ins for unused imports and names, unread arguments, the
    7-parameter limit and nested ternaries.
+3. **Round 2.** No new refusal.
 
 ## Counts and times
 
@@ -150,6 +186,7 @@ failed 11. With `TMPDIR` set to `we"ird tmp é`, every row failed at setup with 
 | Deleted earlier, read for traps (`6225915e4^`) | 1 | 35, of which 9 are out of area | not run |
 | Round 0 at `c011d5f14` | 3, plus 2 helpers | 20 | 9 to 15 s |
 | Round 1 at `600bd82d1` | 4, plus 3 helpers | 28 | 21 to 26 s, the producer and fixture builds included |
+| Round 2 at `3052de341` | 4, plus 3 helpers | 29 | 22.5 to 24.0 s, the producer and fixture builds included |
 
 Runner: `python3.14 -m unittest discover -s DynaDocs.Tests/coverage/tests -p 'test_gatemetrics_*.py'` under
 `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`.
