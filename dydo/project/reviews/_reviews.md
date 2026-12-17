@@ -22,6 +22,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-3379 platform tooling rebuild plants](./dyd-1741-test-tooling-platforms-plants.md) - Every plant of that rebuild, its rows and its result
 - [DYD-3402 OpenCover join rebuild](./dyd-1741-test-tooling-csharp-join.md) - The OpenCover report reader and point-ownership join tests rebuilt from the spec: behaviours, traps, findings, hermeticity and counts
 - [DYD-3402 OpenCover join rebuild plants](./dyd-1741-test-tooling-csharp-join-plants.md) - Every plant of that rebuild, its rows and its result
+- [DYD-3403 GateMetrics producer rebuild](./dyd-1741-test-tooling-gatemetrics.md) - The Roslyn policy CC, PDB document origin and identity-fact tests of the GateMetrics producer rebuilt from the spec: behaviours, traps, hermeticity and counts
+- [DYD-3403 GateMetrics producer rebuild plants](./dyd-1741-test-tooling-gatemetrics-plants.md) - Every plant of that rebuild, its rows and its result
 
 ## Related
 
