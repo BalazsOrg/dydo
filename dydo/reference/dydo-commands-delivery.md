@@ -101,6 +101,9 @@ the base pin only adds a refusal. In order, it checks:
   protection or rulesets require must be present. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
+  No ignored suite is hidden: a merge or dry run prints one
+  `note: ignored inert app blacksmith-sh (queued, no runs)` line for each, and a checks refusal
+  appends `; ignored inert app <slug> (<status>, no runs)` for each.
 
 Then it merges: `POST repos/<owner>/<repo>/merges` names the validated base and the SHA, so a later
 retarget or push cannot change where or what lands. GitHub cannot make that call conditional on a

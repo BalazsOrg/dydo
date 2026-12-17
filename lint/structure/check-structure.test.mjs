@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const checker = fileURLToPath(new URL('./check-structure.mjs', import.meta.url));
+
+function run(args, expectedExit, input, entry = checker) {
+  const { status, stderr, stdout, error } = spawnSync(process.execPath, [entry, ...args], {
+    cwd: new URL('../../', import.meta.url),
+    input,
+    encoding: 'utf8',
+  });
+  assert.ifError(error);
+  assert.equal(status, expectedExit, `exit ${status}, expected ${expectedExit}\n${stderr}${stdout}`);
+  return stderr.trim().split('\n').filter(Boolean);
+}
+
+function check(stack, paths, expectedExit) {
+  return run([stack, '-'], expectedExit, paths.join('\0') + '\0');
+}
+
+function files(folder, count, suffix) {
+  return Array.from(Array(count).keys(), i => `${folder}/part${i}${suffix}`);
+}
+
+// Job: trap: DYD-3006, installed users were directed to a missing checkout script.
+test('invalid arguments show the command for the entry point in use', () => {
+  const bin = fileURLToPath(new URL('../eslint-plugin-dydo/bin/dydo-check-structure.mjs', import.meta.url));
+  for (const [entry, command] of [
+    [bin, 'dydo-check-structure'],
+    [checker, 'node lint/structure/check-structure.mjs'],
+  ]) {
+    const [usage, guidance] = run([], 2, undefined, entry);
+    assert.equal(usage, `Usage: ${command} <backend|frontend> <directory> [--source-root <directory>]`);
+    assert.match(guidance, /defaults to the Git worktree/);
+    assert.match(guidance, /Use - for source-relative git ls-files -z input/);
+  }
+});
+
+// Job: contract: DYD-1610 via LC-1977 G5 and LC-1976 G2, at most 15 direct source files.
+test('backend counts direct C# files and frontend counts non-test sources including the index', () => {
+  const backend = files('Publishing/Review', 15, '.cs');
+  const frontend = [
+    ...files('player/spacing', 11, '.ts'),
+    'player/spacing/grid.css', 'player/spacing/Grid.tsx',
+    'player/spacing/measure.mts', 'player/spacing/layout.mjs',
+  ];
+  assert.match(check('backend', [...backend, 'Publishing/Review/Result.cs'], 1).join('\n'),
+    /^Publishing\/Review: folder-size: 16 .*limit 15/);
+  assert.match(check('frontend', [...frontend, 'player/spacing/index.ts'], 1).join('\n'),
+    /^player\/spacing: folder-size: 16 .*limit 15/);
+  assert.deepEqual(check('backend', [
+    ...backend, 'Publishing/Review/Decisions/Vote.cs', 'Publishing/Review/Review.csproj',
+    ...files('Data/Migrations', 16, '.cs'),
+  ], 0), []);
+  assert.deepEqual(check('frontend', [
+    ...frontend, 'player/spacing/tempo/ticks.ts', 'player/spacing/grid.test.tsx',
+    'player/spacing/layout.spec.ts', ...files('player/spacing/__tests__', 16, '.ts'),
+    ...files('generated/api', 16, '.ts'),
+  ], 0), []);
+});
+
+// Job: contract: DYD-1610 via LC-1977 G1 and LC-1976 G5, name folders by concept at every depth.
+test('catch-alls are reported once per folder, including ancestors with no direct sources', () => {
+  const backend = check('backend', [
+    'Publishing/Services/Review/Approve.cs', 'Publishing/Services/Review/Reject.cs',
+    'Publishing/Services/Interfaces/IReview.cs', 'Auth/UTILS/Policy.cs',
+    'Auth/ServiceAccounts/Services.cs', 'bin/Helpers/Output.cs', 'obj/Common/Output.cs',
+  ], 1);
+  assert.deepEqual(backend.map(line => line.split(': ')[0]).sort(), [
+    'Auth/UTILS', 'Publishing/Services', 'Publishing/Services/Interfaces',
+  ]);
+  const frontend = check('frontend', [
+    'components/misc/icons/play.svg', 'features/editor/shared/palette.ts',
+    'shared/lib/color/format.ts', 'shared/ui/icons/play.svg', 'features/editor/icon-utils/play.ts',
+    'features/editor/__mocks__/helpers/render.ts', 'generated/types/models.ts',
+  ], 1);
+  assert.deepEqual(frontend.map(line => line.split(': ')[0]).sort(), [
+    'components', 'components/misc', 'features/editor/shared',
+  ]);
+  for (const message of [...backend, ...frontend]) assert.match(message, /: catch-all:/);
+});
+
+// Job: trap: DYD-2980 and DYD-2990, selecting a directory lost its depth relative to the source root.
+test('only shared directly under the declared frontend source root is allowed', () => {
+  const root = 'lint/structure/fixtures/frontend';
+  const shared = `${root}/shared`;
+  const nested = `${root}/features/player/shared`;
+
+  function expectCatchAll(stack, directory, ...options) {
+    const findings = run([stack, directory, ...options], 1);
+    assert.deepEqual(findings.map(line => line.split(': ', 2)), [[directory, 'catch-all']]);
+  }
+
+  expectCatchAll('backend', shared);
+  expectCatchAll('frontend', shared);
+  assert.deepEqual(run(['frontend', shared, '--source-root', root], 0), []);
+  expectCatchAll('frontend', nested, '--source-root', root);
+  assert.match(run(['frontend', shared, '--source-root', `${root}/features`], 2).join('\n'), /inside the source root/);
+});
+
+// Job: trap: DYD-2982, a nested generated folder hid handwritten code from both checks.
+test('only the frontend output tree at the source root is exempt', () => {
+  const output = ['generated/components/play.ts', ...files('generated', 16, '.ts')];
+  assert.deepEqual(check('frontend', output, 0), []);
+  const nested = check('frontend', output.map(path => `features/player/${path}`), 1);
+  assert.match(nested.join('\n'), /^features\/player\/generated\/components: catch-all:/m);
+  assert.match(nested.join('\n'), /^features\/player\/generated: folder-size: 16 /m);
+});
+
+// Job: trap: DYD-2983, empty inventory records passed as tracked files.
+test('stdin requires a nonempty path for every NUL terminator', () => {
+  for (const input of ['', '\0', '\0\0', '\0a.ts\0', 'a.ts\0\0b.ts\0', 'a.ts\0\0', 'a.ts']) {
+    assert.match(run(['frontend', '-'], 2, input).join('\n'), /inventory/);
+  }
+  assert.deepEqual(run(['frontend', '-'], 0, 'shared/lib/color.ts\0'), []);
+});

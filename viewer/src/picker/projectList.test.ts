@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Project } from '../api/types';
 import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
 
+const closedState: ListState = { query: '', closedExpanded: false, showAllClosed: false };
+const view = (projects: Project[], state: Partial<ListState> = {}) =>
+  pickerSections(projects, { ...closedState, ...state }).map((section) => [section.label, names(section.rows)]);
+const names = (rows: Row[]) => rows.map((row) => (row.kind === 'project' ? row.project.name : rowKey(row)));
+
+const completed = (name: string, day: number) => project(name, 'completed', { completedAt: `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z` });
 function project(name: string, type: string, dates: Partial<Pick<Project, 'targetDate' | 'completedAt' | 'canceledAt'>> = {}, status = type): Project {
   return { id: name, name, url: `u/${name}`, status: { name: status, type }, targetDate: null, completedAt: null, canceledAt: null, ...dates };
 }
 
-const closedState: ListState = { query: '', closedExpanded: false, showAllClosed: false };
-const names = (rows: Row[]) => rows.map((row) => (row.kind === 'project' ? row.project.name : rowKey(row)));
-const view = (projects: Project[], state: Partial<ListState> = {}) =>
-  pickerSections(projects, { ...closedState, ...state }).map((section) => [section.label, names(section.rows)]);
-
-const completed = (name: string, day: number) => project(name, 'completed', { completedAt: `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z` });
 const sevenDone = [3, 9, 1, 7, 5, 2, 8].map((day) => completed(`Done ${String(day)}`, day));
 
 describe('pickerSections', () => {

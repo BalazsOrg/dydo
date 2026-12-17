@@ -50,21 +50,6 @@ const feature = { name: 'Feature', color: '#BB87FC' };
 const hitl = { name: 'HITL', color: '#F76B15' };
 const inProgress = { name: 'In Progress', type: 'started', color: '#f2c94c' };
 
-function issue(identifier: string, title: string, projectId: string, rest: Partial<FakeIssue> = {}): FakeIssue {
-  return {
-    id: `issue-${identifier}`,
-    identifier,
-    title,
-    url: `https://linear.app/fake/issue/${identifier}`,
-    state: todo,
-    assignee: null,
-    teamId: 'team-dyd',
-    projectId,
-    labels: [],
-    ...rest,
-  };
-}
-
 /**
  * Two teams; Dydo holds two Projects. In "Project map", DYD-1 blocks DYD-3, and DYD-2 of "Release"
  * blocks DYD-1, so the map shows an external blocker in another Project. DYD-1 carries two labels in
@@ -89,5 +74,20 @@ export function createWorkspace(): Workspace {
       { id: 'relation-1-3', type: 'blocks', from: 'issue-DYD-1', to: 'issue-DYD-3' },
       { id: 'relation-2-1', type: 'blocks', from: 'issue-DYD-2', to: 'issue-DYD-1' },
     ],
+  };
+}
+
+function issue(identifier: string, title: string, projectId: string, rest: Partial<FakeIssue> = {}): FakeIssue {
+  return {
+    id: `issue-${identifier}`,
+    identifier,
+    title,
+    url: `https://linear.app/fake/issue/${identifier}`,
+    state: todo,
+    assignee: null,
+    teamId: 'team-dyd',
+    projectId,
+    labels: [],
+    ...rest,
   };
 }
