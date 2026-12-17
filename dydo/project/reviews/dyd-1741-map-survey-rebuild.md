@@ -167,3 +167,6 @@ About 100 s of round 1's time is one row, `ALinearThatNeverAnswers_Exits2_Naming
 dydo's own 100-second client timeout; no input reaches that branch sooner. The full suite on
 `419bdb38e`: 4774 passed, 39 skipped, 0 failed, 4 m 52 s, exit 0. On `ab4947ccb`, after merging
 `107394ce`, whose setup rebuild changed the suite: 4747 passed, 39 skipped, 0 failed, 6 m 18 s, exit 0.
+On `94cd7384a`, after round 2's fixes: 4748 passed, 39 skipped, 0 failed, 6 m 19 s, exit 0. The writer
+rows also passed in a Release build (`-c Release`, 2 of 2) in the runner's fresh worktree, which holds
+no Debug build.
