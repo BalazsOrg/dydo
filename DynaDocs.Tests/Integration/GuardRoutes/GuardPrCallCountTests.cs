@@ -196,7 +196,7 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
     {
         { Lane.Bash, "git commit -m \"gh pr create --fill\"", Count.NotCounted },
         { Lane.Bash, "grep -rn \"gh pr ready 12\" .", Count.NotCounted },
-        { Lane.Bash, "git status # then gh pr ready 12", Count.NotCounted },
+        { Lane.Bash, "git status # reminder; gh pr ready 12", Count.NotCounted },
         { Lane.Bash, "cat <<'EOF'\ngh pr ready 12\nEOF", Count.NotCounted },
         { Lane.Bash, "cat <<EOF\ngh pr ready 12\nEOF", Count.NotCounted },
         { Lane.Bash, "cat <<'EOF'\n$(gh pr ready 12)\nEOF", Count.NotCounted },
@@ -211,7 +211,9 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
         { Lane.PowerShell, "Write-Output '$(gh pr ready 12)'", Count.NotCounted },
         { Lane.PowerShell, "Write-Host \"`gh pr ready 12`\"", Count.NotCounted },
         { Lane.PowerShell, "Write-Output @'\ngh pr ready 12\n'@", Count.NotCounted },
-        { Lane.PowerShell, "Write-Output 'x' # gh pr ready 12", Count.NotCounted },
+        { Lane.PowerShell, "Write-Output 'x' # note; gh pr ready 12", Count.NotCounted },
+        { Lane.PowerShell, "Write-Output 'x' <# note; #> ; gh pr ready 12", Count.Counted },
+        { Lane.PowerShell, "Write-Output 'x' <# note; gh pr ready 12 #>", Count.NotCounted },
     };
 
     [Theory]
