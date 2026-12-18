@@ -17,7 +17,7 @@ public class WorkerLaneClassificationTests : GuardHookTestBase
     {
         ["check"] = true, ["fix"] = true, ["gap-check"] = true, ["graph"] = true, ["validate"] = true,
         ["mode"] = true, ["clean"] = true, ["pr-ready"] = true, ["token-limit"] = true, ["merge"] = true, ["survey"] = true,
-        ["statechart"] = true, ["archive"] = true, ["help"] = true, ["version"] = true,
+        ["statechart"] = true, ["test"] = true, ["archive"] = true, ["help"] = true, ["version"] = true,
         ["init"] = false, ["adopt"] = false, ["index"] = false, ["guard"] = false, ["map"] = false,
         ["completions"] = false, ["_complete"] = false,
     };

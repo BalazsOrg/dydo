@@ -145,6 +145,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo gap-check](./dydo-commands-utilities.md#dydo-gap-check)
 
+### dydo test
+
+[dydo test](./dydo-commands-utilities.md#dydo-test)
+
 ## Utility Commands
 
 [Utility Commands](./dydo-commands-utilities.md#utility-commands)
