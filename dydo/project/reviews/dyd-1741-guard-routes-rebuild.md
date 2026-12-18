@@ -11,21 +11,20 @@ type: reference
 `origin/feature/dydo-4-0-0` at `1fed74fae4e88e71b75a770fd020bef1c18ebf9c`. The trap pass reads the
 old tests from that commit.
 
-This is the skeleton written by L0. Each leaf writes its own record,
-`dyd-1741-guard-routes-rebuild-l<N>.md`, under 20,000 bytes, and leaves this file alone. L7, the
-join, turns this file into the index and writes the counts.
+This is the area's index. L0 wiped the old tests and wrote the behaviour list; each leaf wrote its
+own record with its rows, traps ported and dropped, and plants; L7 joined them (DYD-3492).
 
 ## Leaves
 
-| Leaf | Scope | Old files it reads for traps |
-|---|---|---|
-| L1 | PR-ready check: which calls count | `GuardPrReadyTests` |
-| L2 | PR-ready check: the tree, the repository and the refusal | `GuardPrReadyTests` |
-| L3 | The `dydo pr-ready` command | `PrReadyCommandTests`, `GuardPrReadyTests` |
-| L4 | The review-block nudge's body file | `GuardPrReadyTests` |
-| L5 | The merge routes | `GuardMergeRouteTests` |
-| L6 | Worker lane, mode-set reminder, raw worktree removal | `GuardWorkerLaneTests`, `GuardWorkerLaneMergeTests`, `WorkerLaneClassificationTests`, `GuardModeSetTests`, `GuardWorktreeRemovalTests` |
-| L7 | Join: this record, `GUARD_CLASSES`, live references, the full suite, the area PR | none |
+| Leaf | Scope | Old files read for traps | Record | Classes in `Integration/GuardRoutes/` |
+|---|---|---|---|---|
+| L1 | PR-ready check: which calls count | `GuardPrReadyTests` | [l1](./dyd-1741-guard-routes-rebuild-l1.md) | `GuardPrCallCountTests` |
+| L2 | PR-ready check: the tree, the repository and the refusal | `GuardPrReadyTests` | [l2](./dyd-1741-guard-routes-rebuild-l2.md) | `GuardRoutesPrTreeTests` |
+| L3 | The `dydo pr-ready` command | `PrReadyCommandTests`, `GuardPrReadyTests` | [l3](./dyd-1741-guard-routes-rebuild-l3.md) | `GuardRoutesPrReadyTreeTests`, `GuardRoutesPrReadyBodyTests` |
+| L4 | The review-block nudge's body file | `GuardPrReadyTests` | [l4](./dyd-1741-guard-routes-rebuild-l4.md) | `GuardRoutesBodyFileTests` |
+| L5 | The merge routes | `GuardMergeRouteTests` | [l5](./dyd-1741-guard-routes-rebuild-l5.md) | `GuardRoutesMergeTests` |
+| L6 | Worker lane, mode-set reminder, raw worktree removal | `GuardWorkerLaneTests`, `GuardWorkerLaneMergeTests`, `WorkerLaneClassificationTests`, `GuardModeSetTests`, `GuardWorktreeRemovalTests` | [l6](./dyd-1741-guard-routes-rebuild-l6.md) | `GuardRoutesWorkerLaneTests`, `GuardRoutesModeSetTests`, `GuardRoutesWorktreeRemovalTests` |
+| L7 | Join: merges, `GUARD_CLASSES`, live references, this index, the area PR | none | this file | none |
 
 A leaf reads every old file for traps in its own scope, not only the ones listed. Every case
 drives `dydo guard` as a hook call (`Bash`, `PowerShell`, a Codex shell tool or argv array), or
@@ -125,7 +124,7 @@ covers the rest and does not repeat them.
 | # | Behaviour | Source |
 |---|---|---|
 | R41 | A call carrying `agent_id` is a sub-agent; a T3 `delegate_task` child sends none and is read as top-level (DYD-1072). | hook |
-| R42 | Each command on the allowed list passes in the lane: `check`, `fix`, `gap-check`, `graph`, `validate`, `mode`, `archive`, `clean`, `pr-ready`, `merge`, `survey`, `statechart` (first word only, so `install-skill` and `resume` pass), `help`, `version`, `-h`/`--help`/`--version`. Each top-level command is refused: `init`, `adopt`, `index`, `guard`, `map`, `completions`, `_complete`. | hook |
+| R42 | Each command on the allowed list passes in the lane: `check`, `fix`, `gap-check`, `test` (with `gate` and `dashboard`, DYD-3245), `graph`, `validate`, `mode`, `archive`, `clean`, `pr-ready`, `merge`, `survey`, `statechart` (first word only, so `install-skill` and `resume` pass), `help`, `version`, `-h`/`--help`/`--version`. Each top-level command is refused: `init`, `adopt`, `index`, `guard`, `map`, `completions`, `_complete`. | hook |
 | R43 | Every registered command sits on exactly one list; a registry test fails on a command on neither; the refusal prints both lists. | hook |
 | R44 | A line the 3.3.0 pattern does not match is allowed as in 3.3.0. The lane holds under Bash, PowerShell and Codex shell tools. `dydo merge` in the lane passes the merge-route check. | hook, enf |
 | R45 | An executing `dydo mode set` is warned on every host and direct guard invocation: the first try stops, the same command's retry passes. The key is the full command, whitespace runs normalized; the opposite transition and other commands get their own warning. | nudges |
@@ -137,23 +136,39 @@ covers the rest and does not repeat them.
 
 ## Gaps
 
-- **G1 Landing.** `dydo merge` merges only into `feature/*`, which stalled guard-shell's leaf PRs
-  into its area branch. Proposed here: each leaf pushes its own branch cut from this head, with no
-  PR; L7 merges them into `dyd-3320-guard-routes` with merge commits, then opens the one area PR.
-- **G2 Body file.** The ticket names `guard-system-nudges.md` for the mode-set reminder only.
-  Guard-shell cut the review-block nudge's body file to DYD-3320, and the old `GuardPrReadyTests`
-  carried it, so L4 owns it.
+- **G1 Landing.** `dydo merge` merges only into `feature/*`. Each leaf pushed a branch cut from
+  `6e416394` with no PR; L7 merged them into `dyd-3320-guard-routes` with merge commits and opened
+  the one area PR.
+- **G2 Body file.** Guard-shell cut the review-block nudge's body file to DYD-3320; L4 owns it.
 - **G3 Worker lane spec.** It lives in `guard-system-hook.md`, which the ticket does not name.
-- **G4 Archive overlap.** The archive rebuild's `ArchiveGuardTests` (B42 on
-  `dyd-3322-archive-rebuild`) pins the `git worktree remove` forms and their archive hint. L6 reads
-  it and covers only what it leaves: the recursive deletes, the quoted `git -C`, the T3 depth.
-- **G5 Live references.** `dydo/guides/adding-a-command.md` names `WorkerLaneClassificationTests`;
-  `skills/engineering/verify-dydo/resources/features/machine-mode.md` and `worker-lane.md` name
-  `GuardModeSetTests` and others. L7 points them at the rebuilt classes.
-- **G6 Fixture.** `PushedProjectTemplates` has no user after the wipe. L1, L2 and L5 may reuse it;
-  otherwise L7 removes it.
-- **G7 One-way.** The wipe edits `GUARD_CLASSES` in `.github/workflows/ci.yml`, so the area PR is
-  one-way: Balázs merges it. Leaves leave `ci.yml` alone; L7 adds the rebuilt classes.
+- **G4 Archive overlap.** `ArchiveGuardTests` (B42, archive rebuild) pins the `git worktree remove`
+  forms; L6 covers only what it leaves.
+- **G5 Live references.** Done by L7: `dydo/guides/adding-a-command.md` names
+  `GuardRoutesWorkerLaneTests`; verify-dydo's `machine-mode.md` names `GuardRoutesModeSetTests`
+  and `worker-lane.md` names `GuardRoutesWorkerLaneTests`.
+- **G6 Fixture.** No class used `PushedProjectTemplates` (it allocates outside `FixtureRoot`); L7
+  removed it.
+- **G7 One-way.** The area PR edits `GUARD_CLASSES` in `.github/workflows/ci.yml`, so Balázs merges
+  it himself.
+
+## The join
+
+- **Merges.** The six leaves merged without conflict. Merging `feature/dydo-4-0-0` at `794b50e81`
+  conflicted on `WorkerLaneClassificationTests.cs`, wiped here and edited by DYD-3245, which added
+  `test` to the worker lane's allowed list. The wipe stands; `GuardRoutesWorkerLaneTests` took the
+  change: `test` on its copy of the spec's list, and two allowed rows, `dydo test gate` and
+  `dydo test dashboard`.
+- **`SHELL`.** Off Windows the guard reads `SHELL` for the shell a Codex call runs in. L4 and L6
+  pinned it in their own case bases; L2, L3 and L5 sent Codex rows without it. `HostIsolation` now
+  pins it to bash off Windows, and the two case-base pins are gone. Setup and the process tests set
+  their own `SHELL` after `HostIsolation`'s, as before; L1 still picks one per lane.
+- **L5's class** moved from `Integration/GuardHook/` to `Integration/GuardRoutes/`.
+- **R22 overlap, kept.** `Setup/DefaultNudgeTrapTests` pins four prefixed `gh pr create` forms
+  against the pattern a fresh `dydo init` ships (setup area, DYD-736 trap). L4's R22 rows pin the
+  nudge's reading at the guard in every lane. Different subjects, so both stay.
+- **Windows.** All nine classes are in `GUARD_CLASSES`. No leaf ran on Windows; the PR's hosted
+  `guard-windows` job is the first run. A class that fails there is fixed or taken out of the list,
+  and the change is recorded here.
 
 ## Out of area
 
@@ -164,15 +179,21 @@ covers the rest and does not repeat them.
 | The guard's `--command` lane on these routes | DYD-3321 |
 | `dydo merge` itself | DYD-3327, merge rebuild |
 
-## Traps ported and dropped
-
-Each leaf's record.
-
-## Plants
-
-Each leaf's record.
+Traps ported and dropped, plants and hostile runs are in each leaf's record.
 
 ## Counts and times
 
-Old area at `1fed74fae`: about 872 runner cases in DYD-1520's count, 89 methods in 8 files. L7
-writes the new counts and run times.
+| | Methods | Rows | Plants |
+|---|---|---|---|
+| Old area at `1fed74fae` | 89 in 8 files | about 872 (DYD-1520's count) | none |
+| L1 | 10 | 174 | 96, all red |
+| L2 | 8 | 111 | 46, all red |
+| L3 | 20 | 60 | 44, all red |
+| L4 | 9 | 443 | 57: 52 red, 5 unreachable at the boundary |
+| L5 | 20 | 160 | 49, all red |
+| L6, with the join's two `dydo test` rows | 18 | 221 | 32, all red |
+| New area | 85 in 9 classes | 1169 | 324 |
+
+The new area through `run_tests.py` under the 8G cap, on the join: 1169 passed, 0 skipped, 0
+failed, 2 m 42 s test duration, exit 0. The old area's time was not measured: the join ran the area
+and the full suite once each.
