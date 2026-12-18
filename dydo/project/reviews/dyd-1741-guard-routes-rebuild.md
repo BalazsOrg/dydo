@@ -195,5 +195,6 @@ Traps ported and dropped, plants and hostile runs are in each leaf's record.
 | New area | 85 in 9 classes | 1169 | 324 |
 
 The new area through `run_tests.py` under the 8G cap, on the join: 1169 passed, 0 skipped, 0
-failed, 2 m 42 s test duration, exit 0. The old area's time was not measured: the join ran the area
+failed, 2 m 42 s test duration, exit 0. The full suite at `5fa5099fa`: 5088 passed, 39 skipped (none in this area), 0 failed,
+8 m 8 s, exit 0. The old area's time was not measured: the join ran the area
 and the full suite once each.
