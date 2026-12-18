@@ -72,6 +72,17 @@ public abstract class DangerousCaseBase : GuardHookCaseBase
         return reasons[0];
     }
 
+    /// <summary>
+    /// Makes the case's project a clean checkout pushed to a bare origin inside it. git finds it
+    /// before any tree above the project, so no ancestor's origin/HEAD or state decides a push or PR
+    /// call the guard reads git for (DYD-3466).
+    /// </summary>
+    protected void UseOwnCheckout()
+    {
+        File.AppendAllText(Path.Combine(TestDir, ".gitignore"), "\n/origin.git/\n");
+        PushedRepository.Create(TestDir, Path.Combine(TestDir, "origin.git"));
+    }
+
     /// <summary>A look-alike the rules let through: the call is allowed outright.</summary>
     protected async Task AssertAllowed(string lane, string command)
     {

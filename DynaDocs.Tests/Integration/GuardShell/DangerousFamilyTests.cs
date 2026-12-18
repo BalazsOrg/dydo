@@ -129,6 +129,7 @@ public sealed class DangerousFamilyTests : DangerousCaseBase
     public async Task LookAlike_IsAllowed(string lane, string command)
     {
         await InitProjectAsync();
+        if (command.StartsWith("git push", StringComparison.Ordinal)) UseOwnCheckout();
 
         await AssertAllowed(lane, command);
     }

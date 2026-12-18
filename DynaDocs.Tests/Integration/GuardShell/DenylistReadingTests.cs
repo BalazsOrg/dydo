@@ -53,6 +53,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     public async Task DangerousRule_CannotBeConfiguredAway(string severity)
     {
         await InitProjectAsync();
+        UseOwnCheckout();
         AddNudges(("git push", "Pushing is fine here.", severity, null));
         if (severity == "notice") await AssertAllowed("Bash", "git push origin feature/x");
 
@@ -60,7 +61,9 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     // B17: a command-shaped rule binds at command position: path-qualified, or after line start,
-    // whitespace or a separator. /dev/loop0 is no known disk, so only the anchor refuses these.
+    // whitespace or a separator. /dev/loop0 is no known disk, so only the anchor refuses these. Each
+    // separator the spec names has a row where it alone stands right before the command, with no
+    // whitespace or other separator there.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a command-shaped rule matches at command position, so wrappers, assignments and keywords need no list")]
     [InlineData("/usr/bin/dd if=x of=/dev/loop0")]
@@ -68,9 +71,11 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     [InlineData("true&dd if=x of=/dev/loop0")]
     [InlineData("cat x|dd of=/dev/loop0")]
     [InlineData("(dd if=x of=/dev/loop0)")]
-    [InlineData("{ dd if=x of=/dev/loop0; }")]
+    [InlineData("(echo)dd if=x of=/dev/loop0")]
+    [InlineData("{dd if=x of=/dev/loop0;}")]
+    [InlineData("{ true;}dd if=x of=/dev/loop0")]
     [InlineData("echo `dd if=x of=/dev/loop0`")]
-    [InlineData("! dd if=x of=/dev/loop0")]
+    [InlineData("!dd if=x of=/dev/loop0")]
     [InlineData("\\dd if=x of=/dev/loop0")]
     [InlineData("sudo dd if=x of=/dev/loop0")]
     [InlineData("nice -n 10 dd if=x of=/dev/loop0")]
@@ -104,6 +109,8 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     [InlineData("ssh host \"git push --force\"")]
     [InlineData("echo 'dd if=/dev/zero of=/dev/sda'")]
     [InlineData("grep 'dd if=x of=/dev/nvme0n1' README.md")]
+    [InlineData("echo 'dd if=/dev/zero of=/dev/vda'")]
+    [InlineData("echo 'dd if=/dev/zero of=/dev/mmcblk0'")]
     [InlineData("echo 'sudo dd if=x of=/dev/loop0'")]
     public async Task QuotedDanger_IsRefusedWhereTheRuleSaysSo(string command)
     {
@@ -174,6 +181,30 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await InitProjectAsync();
 
         await AssertAllowed("Bash", command);
+    }
+
+    // B16's PR body, with DYD-294's bodies. In a clean pushed checkout the one rule a gh pr create
+    // with no Independent review section meets is the review-block warn (guard-system-nudges.md):
+    // the first try is warned and the identical retry passes. A password-store refusal is hard, so it
+    // would refuse the retry as well.
+    [Theory]
+    [Trait("Job", "contract: guard-system-denylist.md a PR body saying pass is no password-store access; trap: DYD-294 a PR body holding pass was refused as password-store access")]
+    [InlineData("gh pr create --title x --body \"Keeps the vectors password-blind.\npass blind\"")]
+    [InlineData("gh pr create --body \"Summary\npass the lease to the captain\"")]
+    [InlineData("gh pr create --body \"Notes:\npass show-stopper bugs to triage\"")]
+    [InlineData("gh pr create --body \"Summary\npass 'em along to QA\"")]
+    public async Task PullRequestBodySayingPass_IsWarnedOnceThenPasses(string command)
+    {
+        await InitProjectAsync();
+        UseOwnCheckout();
+
+        var first = await ShellCallAsync("Bash", command);
+        var second = await ShellCallAsync("Bash", command);
+
+        var warning = first.AssertPreToolUseDenied();
+        Assert.True(warning.Contains("review", StringComparison.OrdinalIgnoreCase) && !warning.Contains("dangerous", StringComparison.OrdinalIgnoreCase),
+            $"the first try was not the review-block warn:\n{warning}");
+        Assert.True(second.IsPreToolUseAllowed, $"the retry was refused: exit {second.ExitCode}\nStdout: {second.Stdout}\nStderr: {second.Stderr}");
     }
 
     // B19: a line that cannot be read for certain keeps the text's verdict for the password store.

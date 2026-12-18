@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DynaDocs.Tests.EndToEnd;
@@ -59,29 +60,55 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         AssertDangerousDeny(result, $"{culture} let `{command}` through");
     }
 
-    // B20: a rule past its 250 ms budget refuses the call as too complex to verify, on every try.
-    // No command can time a linear rule out on demand (DYD-610), so the hook makes every rule throw
-    // the timeout a Regex throws. The command is harmless, so only the timeout can refuse it; the
-    // same process without the fault allows it.
+    // B20: a rule past its budget refuses the call as too complex to verify, on every try. No
+    // command can time a linear rule out on demand (DYD-610), so the hook makes one rule throw the
+    // timeout a Regex throws: the first rule, or the last, which the guard reaches only after every
+    // other rule has read the command (the old trap faulted that late Python fallback). The marker
+    // shows the selected rule ran and threw. The command is harmless, so only the timeout refuses it.
     [Theory]
-    [Trait("Job", "contract: guard-system-denylist.md a command that exceeds a rule's match timeout is blocked as too complex to verify; trap: DYD-723 a timed-out rule must fail closed on every attempt")]
-    [InlineData("echo ready")]
-    [InlineData("git status --short")]
-    public async Task RuleTimeout_RefusesAsTooComplexOnEveryAttempt(string command)
+    [Trait("Job", "trap: DYD-723 a rule that times out, first or after every other rule, must fail closed as too complex to verify on every attempt")]
+    [InlineData("first", "echo ready")]
+    [InlineData("first", "git status --short")]
+    [InlineData("last", "echo ready")]
+    [InlineData("last", "git status --short")]
+    public async Task RuleTimeout_RefusesAsTooComplexOnEveryAttempt(string rule, string command)
     {
         await InitProjectAsync();
 
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var result = Guard(command, (StartupHook.TimeoutVariable, "1"));
-            Assert.True(result.Stderr.Contains(StartupHook.TimeoutMarker, StringComparison.Ordinal), $"timeout not armed:\n{result.Stderr}");
-            var reason = AssertDangerousDeny(result, $"a timed-out rule let `{command}` through on try {attempt + 1}");
+            var firedLog = Path.Combine(HostScratch, $"fired-{attempt}.log");
+            var result = Guard(command, (StartupHook.TimeoutVariable, rule), (StartupHook.FiredLogVariable, firedLog));
+            // "rule <index> of <count>": the first rule is index 0, the last is count - 1.
+            var marks = File.Exists(firedLog) ? File.ReadAllLines(firedLog) : [];
+            var fired = marks.Where(line => line.StartsWith(StartupHook.FiredMarker, StringComparison.Ordinal))
+                .Select(line => line[StartupHook.FiredMarker.Length..].Trim().Split(" of ").Select(n => int.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToList();
+            Assert.True(fired.Count == 1 && fired[0][0] == (rule == "first" ? 0 : fired[0][1] - 1) && fired[0][1] > 1,
+                $"the {rule} rule's fault did not fire exactly once: {string.Join(" | ", marks)}\n{result.Stderr}");
+            var reason = AssertDangerousDeny(result, $"a timed-out {rule} rule let `{command}` through on try {attempt + 1}");
             Assert.Contains("too complex to verify", reason, StringComparison.OrdinalIgnoreCase);
         }
     }
 
+    // B20's budget: the spec gives every rule a 250 ms match timeout. The hook reads the timeout of
+    // each rule a Regex matches from the rule object the guard runs, and changes nothing.
+    [Fact]
+    [Trait("Job", "contract: guard-system-denylist.md every rule has a 250 ms match timeout")]
+    public async Task EveryRegexRule_HasTheSpecifiedMatchTimeout()
+    {
+        await InitProjectAsync();
+
+        var result = Guard("echo ready", (StartupHook.TimeoutVariable, "budget"));
+
+        var line = result.Stderr.Split('\n').Single(l => l.StartsWith(StartupHook.BudgetMarker, StringComparison.Ordinal));
+        var budgets = line[StartupHook.BudgetMarker.Length..].Trim().Split(',').Select(ms => double.Parse(ms, CultureInfo.InvariantCulture)).ToList();
+        Assert.True(budgets.Count >= 30, $"too few Regex rules reported: {line}");
+        Assert.All(budgets, ms => Assert.Equal(250, ms));
+        Assert.True(result.ExitCode == 0 && result.Stdout == "", $"the budget read changed the verdict: {result.Stdout}\n{result.Stderr}");
+    }
+
     [Theory]
-    [Trait("Job", "contract: guard-system-denylist.md a harmless command no rule times out on is allowed in the same spawned process")]
+    [Trait("Job", "contract: guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
     [InlineData("echo ready")]
     [InlineData("git status --short")]
     public async Task WithoutTheTimeout_TheSameCommandIsAllowed(string command)
@@ -105,7 +132,8 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         return reason;
     }
 
-    private (int ExitCode, string Stdout, string Stderr) Guard(string command, (string Name, string Value)? arm)
+    private (int ExitCode, string Stdout, string Stderr) Guard(string command, (string Name, string Value)? arm,
+        (string Name, string Value)? also = null)
     {
         var dll = fixture.DllPath;
         var runtimeConfig = JsonNode.Parse(File.ReadAllText(Path.ChangeExtension(dll, ".runtimeconfig.json")))!;
@@ -138,6 +166,7 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
             start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(StartupHook).Assembly.Location;
             start.Environment[armName] = armValue;
         }
+        if (also is var (alsoName, alsoValue)) start.Environment[alsoName] = alsoValue;
 
         using var process = Process.Start(start)!;
         process.StandardInput.Write(Hook("Bash", new { command }));
