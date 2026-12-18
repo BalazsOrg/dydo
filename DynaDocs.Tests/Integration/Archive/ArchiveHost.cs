@@ -83,6 +83,13 @@ internal sealed class ArchiveHost : IDisposable
     /// <summary>Each call the fake ssh served, one line per call: the command git asked the far side to run.</summary>
     public string SshLog => Path.Combine(Bin, "ssh.log");
 
+    /// <summary>
+    /// A rival push, once: when the next push reaches a served repository, the fake ssh first sets
+    /// <c>&lt;ref&gt; &lt;commit&gt;</c> from this file there, as another user's push landing between a
+    /// client's last read and its own push would.
+    /// </summary>
+    public string RivalPush => Path.Combine(Bin, "rival");
+
     public FakeGitHub GitHub { get; } = null!;
 
     /// <summary>Each variable the case sets, or clears where the value is null.</summary>
@@ -128,7 +135,8 @@ internal sealed class ArchiveHost : IDisposable
 
     // git runs: <ssh> git@github.com "git-upload-pack 'owner/repo.git'". The fake serves that path from
     // the host's own folder under Remotes, as a real host serves only its own repositories; it logs
-    // the request, and refuses any other service or form; nothing leaves the machine.
+    // the request, and refuses any other service or form; nothing leaves the machine. A rival push
+    // (RivalPush) lands before the receiving side starts, so the client sees it as the server would.
     private const string SshScript = """
         #!/bin/sh
         bin=${0%/*}
@@ -148,6 +156,12 @@ internal sealed class ArchiveHost : IDisposable
         case "$host/$repo" in
           *..*|/*|*/|.*) echo "fake ssh: refused $host/$repo" >&2; exit 97 ;;
         esac
-        exec git "${service#git-}" "$bin/../remotes/$host/$repo"
+        served=$bin/../remotes/$host/$repo
+        if [ "$service" = git-receive-pack ] && [ -f "$bin/rival" ] && [ ! -f "$bin/rival.done" ]; then
+          : > "$bin/rival.done"
+          read -r rival_ref rival_oid < "$bin/rival"
+          git --git-dir="$served" update-ref "$rival_ref" "$rival_oid" || exit 97
+        fi
+        exec git "${service#git-}" "$served"
         """;
 }

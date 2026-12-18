@@ -35,7 +35,7 @@ public abstract class GitHubCaseBase : ArchiveCaseBase
     /// <summary><paramref name="branch"/> pushed to an origin at <paramref name="host"/>, with no answer scripted; returns its tip.</summary>
     protected string Published(string branch, string host = "github.com")
     {
-        _bare = GitHubRemote("origin", Slug, host);
+        Origin(host);
         var tip = Branch(branch);
         Git("push", "-q", "origin", branch);
         return tip;
@@ -44,11 +44,14 @@ public abstract class GitHubCaseBase : ArchiveCaseBase
     /// <summary>topic on this machine only: origin has no <c>refs/heads/topic</c>. Eligible answers; returns its tip.</summary>
     protected string LocalTopic()
     {
-        _bare = GitHubRemote("origin", Slug);
+        Origin();
         var tip = Branch("topic");
         Eligible(null);
         return tip;
     }
+
+    /// <summary>The remote origin at <c>git@&lt;host&gt;:owner/repo.git</c>, served from <see cref="Bare"/>, with main pushed.</summary>
+    protected void Origin(string host = "github.com") => _bare = GitHubRemote("origin", Slug, host);
 
     /// <summary>A repository of <paramref name="visibility"/>, topic at <paramref name="oid"/> (absent when null), and no open pull request.</summary>
     protected void Eligible(string? oid, string visibility = "public", bool fork = false, int forks = 0)

@@ -82,6 +82,36 @@ internal sealed class FakeGitHub(string state)
         fifo.Write("go\n"u8);
     }
 
+    /// <summary>Where a live answer puts the ref's commit, as GitHub's <c>target.oid</c>.</summary>
+    public const string LiveOid = "@LIVE_OID@";
+
+    /// <summary>
+    /// From now on GitHub's listings describe the ref the fake ssh serves, as GitHub describes its own
+    /// repository: while the served repository holds <c>refs/heads/&lt;ref&gt;</c>, a listing is its
+    /// scripted answer with <see cref="LiveOid"/> replaced by the ref's commit; once it does not, the
+    /// listing is the answer <see cref="AnswerAbsent"/> scripted. A deleted, moved or recreated ref is
+    /// seen at once, with no answer rewritten.
+    /// </summary>
+    public void Live() => File.WriteAllText(Path.Combine(state, "live"), "");
+
+    /// <summary>The live answer for a request kind and page while the served repository has no such ref.</summary>
+    public void AnswerAbsent(string kind, string page, JsonNode body) =>
+        File.WriteAllText(Path.Combine(state, $"{kind}-{page}.absent.json"), body.ToJsonString());
+
+    /// <summary>
+    /// From GitHub's <paramref name="nth"/> answer to this request kind and page on, it answers
+    /// <paramref name="body"/>: GitHub changed between two reads of the same thing.
+    /// </summary>
+    public void AnswerFrom(string kind, string page, int nth, JsonNode body) =>
+        File.WriteAllText(Path.Combine(state, $"{kind}-{page}.at-{nth}.json"), body.ToJsonString());
+
+    /// <summary>How many times GitHub has been asked this request kind and page.</summary>
+    public int Served(string kind, string page)
+    {
+        var file = Path.Combine(state, $"{kind}-{page}.served");
+        return File.Exists(file) ? int.Parse(File.ReadAllText(file).Trim(), System.Globalization.CultureInfo.InvariantCulture) : 0;
+    }
+
     /// <summary>A GraphQL pull-request connection page: totalCount, pageInfo and nodes.</summary>
     public static JsonObject Page(JsonArray nodes, int total, string? endCursor, bool hasNext) => new()
     {
@@ -163,13 +193,39 @@ internal sealed class FakeGitHub(string state)
           */*|.*|'') echo "fake gh: refused page $page" >&2; exit 98 ;;
         esac
         answer=$state/$kind-$page
-        if [ ! -f "$answer.json" ]; then echo "fake gh: no scripted answer for $kind $page" >&2; exit 98; fi
+        served=0
+        if [ -f "$answer.served" ]; then read -r served < "$answer.served"; fi
+        served=$((served + 1))
+        printf '%s\n' "$served" > "$answer.served"
+        if [ -f "$answer.at-$served.json" ]; then
+          while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$answer.at-$served.json" > "$answer.json"
+        fi
+        file=$answer.json
+        oid=
+        if [ -f "$state/live" ]; then
+          case "$kind" in
+            heads|own)
+              if [ -z "$slug" ] || [ -z "$ref" ]; then echo "fake gh: live answers need a scripted repository and ref" >&2; exit 98; fi
+              served_repo=$state/../remotes/github.com/$slug.git
+              if [ ! -d "$served_repo" ]; then echo "fake gh: no served repository for $slug" >&2; exit 98; fi
+              oid=$(git --git-dir="$served_repo" rev-parse -q --verify "refs/heads/$ref")
+              if [ -z "$oid" ]; then file=$answer.absent.json; fi ;;
+          esac
+        fi
+        if [ ! -f "$file" ]; then echo "fake gh: no scripted answer for $kind $page" >&2; exit 98; fi
         if [ -p "$answer.fifo" ] && [ ! -f "$answer.waited" ]; then
           : > "$answer.waited"
           printf '%s\n' "$$" > "$answer.pid"
           read -r go < "$answer.fifo"
         fi
-        while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$answer.json"
+        if [ -n "$oid" ]; then
+          while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in *@LIVE_OID@*) line=${line%%@LIVE_OID@*}$oid${line#*@LIVE_OID@} ;; esac
+            printf '%s\n' "$line"
+          done < "$file"
+        else
+          while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$file"
+        fi
         code=0
         if [ -f "$answer.exit" ]; then read -r code < "$answer.exit"; fi
         exit "$code"
