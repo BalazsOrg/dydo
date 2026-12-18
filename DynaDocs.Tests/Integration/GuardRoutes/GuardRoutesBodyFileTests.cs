@@ -39,6 +39,10 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
 
     private const int Cap = 256 * 1024;
 
+    // The lanes that read a line as bash. Codex's Bash tool reads bash only off Windows; on Windows
+    // Codex runs PowerShell, so its bash-only rows exist off Windows alone.
+    private static readonly string[] BashReadLanes = OperatingSystem.IsWindows() ? ["bash", "worker"] : ["bash", "worker", "codex-bash"];
+
     private string? _savedShell;
 
     private string Agents => Path.Combine(TestDir, "dydo", "agents");
@@ -132,8 +136,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
     private async Task AssertOutcome(Outcome outcome, string lane, string command, string? toolCwd = null)
     {
         var label = $"{lane}: {command}";
-        var first = await Call(lane, command, toolCwd);
-        if (outcome == Outcome.Allowed)
+        var first = await Call(lane, command, toolCwd);        if (outcome == Outcome.Allowed)
         {
             Assert.True(first.IsPreToolUseAllowed, $"{label}: expected an allow\n{first.Stderr}");
             return;
@@ -177,7 +180,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
     // ---- R22: which calls the nudge sees ----
 
     public static TheoryData<string, string, Outcome> Prefixes() => Join(
-        Rows(Outcome.Warned, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Warned, BashReadLanes,
             "gh pr create --fill", "FOO=1 gh pr create --fill", "TOKEN=$(cat token) gh pr create --fill",
             "TITLE=a\\ b gh pr create --fill", "env gh pr create --fill", "env -i gh pr create --fill",
             "env -u GH_TOKEN gh pr create --fill", "env --unset GH_TOKEN gh pr create --fill", "env -C . gh pr create --fill",
@@ -185,7 +188,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
             "env -i -u GH_TOKEN -- FOO=1 gh pr create --fill", "git status && FOO=1 gh pr create --fill"),
         Rows(Outcome.Warned, ["powershell", "codex-exec"], "gh pr create --fill"),
         Rows(Outcome.Warned, ["codex-argv"], "gh pr create --fill", "env -i gh pr create --fill"),
-        Rows(Outcome.Allowed, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Allowed, BashReadLanes,
             "gh pr new --fill", "env -a name gh pr create --fill",
             "/usr/bin/env gh pr create --fill", "sudo env gh pr create --fill"));
 
@@ -201,13 +204,18 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
 
     // ---- R23: the body file is that call's body ----
 
+    // GuardHookNudgeTests (DYD-1734) keeps the Bash lane's plain --body-file pair, so it is not repeated here.
     public static TheoryData<string, string, Outcome> BodyFiles() => Join(
+        Rows(Outcome.Allowed, ["worker", "powershell", "codex-bash", "codex-exec", "codex-argv"],
+            "gh pr create --title t --body-file dydo/agents/reviewed.md"),
+        Rows(Outcome.Warned, ["worker", "powershell", "codex-bash", "codex-exec", "codex-argv"],
+            "gh pr create --title t --body-file dydo/agents/plain.md"),
         Rows(Outcome.Allowed, ["bash", "worker", "powershell", "codex-bash", "codex-exec", "codex-argv"],
-            "gh pr create --title t --body-file dydo/agents/reviewed.md", "gh pr create --title t -F dydo/agents/reviewed.md",
+            "gh pr create --title t -F dydo/agents/reviewed.md",
             "gh pr create --title t --body-file=dydo/agents/reviewed.md", "gh pr create --title t -Fdydo/agents/reviewed.md",
             "gh pr create -F dydo/agents/plain.md -F dydo/agents/reviewed.md"),
         Rows(Outcome.Warned, ["bash", "worker", "powershell", "codex-bash", "codex-exec", "codex-argv"],
-            "gh pr create --title t --body-file dydo/agents/plain.md", "gh pr create --title t -F dydo/agents/plain.md",
+            "gh pr create --title t -F dydo/agents/plain.md",
             "gh pr create -F dydo/agents/reviewed.md -F dydo/agents/plain.md"),
         // A body file clears only the call naming it, and a line of two calls has no lone call to read.
         Rows(Outcome.Warned, ["bash", "worker", "powershell"],
@@ -246,7 +254,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
             "gh pr create -F dydo/agents/reviewed.md/.", "gh pr create -F dydo/agents/reviewed.md\r",
             "gh pr create -F\u00a0dydo/agents/reviewed.md", "gh pr create -F dydo/agents/reviewed.md\u00a0--title t"),
         // In bash a backslash keeps the warning, wherever it stands.
-        Rows(Outcome.Warned, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Warned, BashReadLanes,
             "gh pr create -F dydo/agents\\/reviewed.md", "gh pr create -F 'dydo/agents/reviewed.md\\'",
             "gh pr create -F dydo/agents/reviewed\\\n.md"));
 
@@ -263,11 +271,11 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
     // ---- R25: only a lone call ----
 
     public static TheoryData<string, string, Outcome> LoneCalls() => Join(
-        Rows(Outcome.Allowed, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Allowed, BashReadLanes,
             "  gh pr create -F dydo/agents/reviewed.md  ", "gh pr create -F dydo/agents/reviewed.md\n",
             "\tgh pr create -F dydo/agents/reviewed.md\t"),
         Rows(Outcome.Allowed, ["powershell"], "gh pr create -F dydo/agents/reviewed.md", " gh pr create -F dydo/agents/reviewed.md\n"),
-        Rows(Outcome.Warned, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Warned, BashReadLanes,
             "dydo pr-ready --body dydo/agents/reviewed.md && gh pr create --title t -F dydo/agents/reviewed.md",
             "gh pr create -F dydo/agents/reviewed.md 2>&1 | cat", "git status; gh pr create -F dydo/agents/reviewed.md",
             "gh pr create -F dydo/agents/reviewed.md\ngit status",
@@ -278,9 +286,13 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
             "env gh pr create -F dydo/agents/reviewed.md", "env -i gh pr create -F dydo/agents/reviewed.md",
             "gh pr create -F dydo/agents/reviewed.md 2>&1", "gh pr create -F dydo/agents/reviewed.md < /dev/null",
             "gh pr create -F dydo/agents/reviewed.md > dydo/agents/out.txt",
-            "gh pr create -F dydo/agents/reviewed.md <<EOF\nnotes\nEOF", "gh pr create -F dydo/agents/reviewed.md <<< notes"),
+            "gh pr create -F dydo/agents/reviewed.md <<EOF\nnotes\nEOF", "gh pr create -F dydo/agents/reviewed.md <<< notes",
+            "gh pr create 2>&1 -F dydo/agents/reviewed.md", "gh pr create > dydo/agents/out.txt -F dydo/agents/reviewed.md",
+            "gh pr create < /dev/null -F dydo/agents/reviewed.md", "gh pr create <<< notes -F dydo/agents/reviewed.md",
+            "gh pr create <<EOF -F dydo/agents/reviewed.md\nnotes\nEOF"),
         Rows(Outcome.Warned, ["powershell"],
             "git status; gh pr create -F dydo/agents/reviewed.md", "gh pr create -F dydo/agents/reviewed.md *> dydo/agents/out.txt",
+            "gh pr create *> dydo/agents/out.txt -F dydo/agents/reviewed.md", "gh pr create 2>&1 -F dydo/agents/reviewed.md",
             "gh pr create -F dydo/agents/reviewed.md 2>&1 | Out-Null", "gh pr create -F dydo/agents/reviewed.md\ngit status"));
 
     [Theory]
@@ -320,16 +332,17 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
     // ---- R26: no word may expand ----
 
     public static TheoryData<string, string, Outcome> Expansions() => Join(
-        Rows(Outcome.Allowed, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Allowed, BashReadLanes,
             "gh pr create --title 'Fix $HOME * {a,b} ~ (x) `y`' -F dydo/agents/reviewed.md",
             "gh pr create --title \"Why? [WIP] * {a,b} ~ (x)\" -F dydo/agents/reviewed.md"),
-        Rows(Outcome.Warned, ["bash", "worker", "codex-bash"],
+        Rows(Outcome.Warned, BashReadLanes,
             "gh pr create -F dydo/agents/reviewed.md $EXTRA", "gh pr create -F dydo/agents/reviewed.md ${EXTRA}",
             "gh pr create -F dydo/agents/reviewed.md \"$@\"", "gh pr create -F dydo/agents/reviewed.md \"${EXTRA[@]}\"",
             "gh pr create -F dydo/agents/reviewed.md $'x'", "gh pr create -F dydo/agents/reviewed.md `printf x`",
             "gh pr create -F dydo/agents/reviewed.md $(printf x)", "gh pr create -F dydo/agents/reviewed.md -?",
             "gh pr create -F dydo/agents/reviewed.md *.md", "gh pr create -F dydo/agents/reviewed.md [ab]",
             "gh pr create -F dydo/agents/reviewed.md {-F,dydo/agents/plain.md}", "gh pr create -F dydo/agents/reviewed.md ~",
+            "gh pr create -F dydo/agents/reviewed.md --label=a{b,c}", "gh pr create --title x{y} -F dydo/agents/reviewed.md",
             "gh pr create --title a\\ b -F dydo/agents/reviewed.md", "gh pr create --title \"$TITLE\" -F dydo/agents/reviewed.md",
             "gh pr create --title \"$(git log -1)\" -F dydo/agents/reviewed.md", "gh pr create --title \"`date`\" -F dydo/agents/reviewed.md",
             "gh pr create -F \"dydo/agents/reviewed.md$SUFFIX\"", "gh pr create -F dydo/agents/rev*.md",
@@ -341,6 +354,8 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
             "gh pr create -F dydo/agents/reviewed.md $extra", "gh pr create -F dydo/agents/reviewed.md @extra",
             "gh pr create -F dydo/agents/reviewed.md $extra.Trim()", "gh pr create -F dydo/agents/reviewed.md (Get-Date)",
             "gh pr create -F dydo/agents/reviewed.md {x}", "gh pr create -F dydo/agents/reviewed.md a,b",
+            "gh pr create --title x{y} -F dydo/agents/reviewed.md", "gh pr create --title x(y) -F dydo/agents/reviewed.md",
+            "gh pr create -F dydo/agents/reviewed.md --label=a{b}",
             "gh pr create -F dydo/agents/reviewed.md --% x", "gh pr create -F dydo/agents/reviewed.md `$x",
             "gh pr create --title \"$title\" -F dydo/agents/reviewed.md", "gh pr create --title \"@x\" -F dydo/agents/reviewed.md",
             "gh pr create --title \"a`tb\" -F dydo/agents/reviewed.md"));
