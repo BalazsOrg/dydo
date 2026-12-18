@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using DynaDocs.Services;
+
 /// <summary>
 /// Keeps the machine out of a guard case. Outside its project the guard reads the Claude user
 /// settings in CLAUDE_CONFIG_DIR (~/.claude when unset), matches paths against the user's home and
@@ -55,5 +57,9 @@ internal sealed class HostIsolation : IDisposable
     /// <summary>Each variable the case sets, or clears where the value is null.</summary>
     public IReadOnlyDictionary<string, string?> Variables { get; }
 
-    public void Dispose() => Directory.Delete(Scratch, recursive: true);
+    /// <summary>
+    /// Deletes the scratch folder. A case may build git repositories in it, whose objects git marks
+    /// read-only on Windows, which a recursive Directory.Delete refuses; links are removed, never followed.
+    /// </summary>
+    public void Dispose() => LinkSafeDelete.DeleteTree(Scratch);
 }

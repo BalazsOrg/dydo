@@ -166,9 +166,12 @@ covers the rest and does not repeat them.
 - **R22 overlap, kept.** `Setup/DefaultNudgeTrapTests` pins four prefixed `gh pr create` forms
   against the pattern a fresh `dydo init` ships (setup area, DYD-736 trap). L4's R22 rows pin the
   nudge's reading at the guard in every lane. Different subjects, so both stay.
-- **Windows.** All nine classes are in `GUARD_CLASSES`. No leaf ran on Windows; the PR's hosted
-  `guard-windows` job is the first run. A class that fails there is fixed or taken out of the list,
-  and the change is recorded here.
+- **Windows.** All nine classes are in `GUARD_CLASSES`. The first `guard-windows` run, on
+  `9a8ab0f45`, failed 155 L5 rows, all in teardown: git's read-only objects in L5's bare origin
+  under `HostIsolation`'s scratch folder broke `Directory.Delete`. `HostIsolation` and L2's stale
+  worktree row now use `LinkSafeDelete.DeleteTree`. The job also hit its 20-minute limit mid-run.
+  L5 took 5.3 min there against 29 s on Linux (about 11x), so the area needs about 30 min on Windows,
+  plus about 8 for the classes already listed. `timeout-minutes` rose to 60; no class left the list.
 
 ## Out of area
 

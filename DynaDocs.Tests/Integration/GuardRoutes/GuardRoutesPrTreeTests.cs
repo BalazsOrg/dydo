@@ -294,7 +294,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
                 Git(TestDir, "worktree", "add", "-q", "--force", Tree("wt2"), "topic");
                 Dirty("wt2");
                 break;
-            case "wt stale": Directory.Delete(Wt, recursive: true); break;
+            case "wt stale": DynaDocs.Services.LinkSafeDelete.DeleteTree(Wt); break;
         }
 
         var result = await Call(command);
