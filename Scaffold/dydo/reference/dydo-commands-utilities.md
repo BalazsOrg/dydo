@@ -52,6 +52,22 @@ the configuration directory and appends every caller argument exactly as supplie
 above is such an argument: dydo's example runner defines it, and dydo itself has no such option. Its exit code is the
 runner's exit code; configuration, startup, and cancellation failures exit `2`.
 
+### dydo test
+
+Run tests through DYTEST, which installs separately.
+
+```bash
+dydo test [args]            # runs: dytest run [args]
+dydo test gate [args]       # runs: dytest gate [args]
+dydo test dashboard [args]  # runs: dytest dashboard [args]
+```
+
+dydo starts `dytest` from PATH in the current directory and passes every argument after `test`
+exactly as supplied, `--help` included. `dytest` writes straight to the caller's stdout and stderr,
+and its exit code is dydo's. dydo adds no gate configuration and no fallback runner. When no
+runnable `dytest` is on PATH, each form prints one line naming where DYTEST comes from
+(`github.com/BalazsOrg/dytest`, installed with pipx) and exits `2`. Linux only.
+
 ---
 
 ## Utility Commands

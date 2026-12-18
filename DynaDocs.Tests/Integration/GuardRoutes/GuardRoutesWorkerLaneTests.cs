@@ -5,7 +5,7 @@ using DynaDocs.Commands;
 
 /// <summary>
 /// The worker lane (dydo/understand/guard-system-hook.md): a call carrying <c>agent_id</c> may run only
-/// the dydo commands on the allowed list, every registered command sits on exactly one of the two
+/// the dydo commands on the allowed list (with <c>test</c>'s gate and dashboard verbs, DYD-3245), every registered command sits on exactly one of the two
 /// lists, and the lane holds under every shell tool. DYD-1734's <c>GuardHookCallerTests</c> keeps
 /// <c>check</c>, <c>pr-ready</c>, <c>merge 42</c> and <c>--help</c> allowed, <c>init</c>, <c>index</c>
 /// and <c>guard</c> refused, and the every-token rows; these rows do not repeat them.
@@ -17,7 +17,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
 
     // The two lists, copied from the spec's text.
     private static readonly string[] SpecAllowed =
-        ["check", "fix", "gap-check", "graph", "validate", "mode", "archive", "clean", "pr-ready", "merge", "survey", "statechart", "help", "version"];
+        ["check", "fix", "gap-check", "test", "graph", "validate", "mode", "archive", "clean", "pr-ready", "merge", "survey", "statechart", "help", "version"];
 
     private static readonly string[] SpecTopLevel = ["init", "adopt", "index", "guard", "map", "completions", "_complete"];
 
@@ -51,14 +51,14 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
 
     public static TheoryData<string> AllowedCommands => new()
     {
-        "dydo fix dydo/guides", "dydo gap-check", "dydo graph stats", "dydo validate", "dydo mode show",
+        "dydo fix dydo/guides", "dydo gap-check", "dydo test gate", "dydo test dashboard", "dydo graph stats", "dydo validate", "dydo mode show",
         "dydo archive list", "dydo clean --all", "dydo survey P-DYD-46", "dydo statechart",
         "dydo statechart install-skill --root work", "dydo statechart resume --request request.json",
         "dydo help", "dydo version", "dydo -h", "dydo --version",
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-hook.md a sub-agent may run each command on the allowed list; statechart's install-skill and resume pass with it, the guard reading only the first word")]
+    [Trait("Job", "contract: guard-system-hook.md a sub-agent may run each command on the allowed list; statechart's install-skill and resume, and test's gate and dashboard, pass with it, the guard reading only the first word")]
     [MemberData(nameof(AllowedCommands))]
     public async Task AllowedCommand_PassesInTheWorkerLane(string command)
     {
