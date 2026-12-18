@@ -47,6 +47,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     [InlineData("Bash", "grep 'zap-it' notes.md")]
     [InlineData("Bash", "grep -iE 'zap-it' notes.md")]
     [InlineData("Bash", "git grep -E 'zap-it'")]
+    [InlineData("Bash", "rg -n \"zap-it\" docs")]
     [InlineData("Bash", "rg -n \"zap-it $SUFFIX\" docs")]
     [InlineData("Bash", "rg -n 'zap-it'\"$SUFFIX\" docs")]
     [InlineData("PowerShell", "Get-Process | Where-Object { $_.CommandLine -match 'zap-it' }")]
@@ -66,11 +67,21 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     [Trait("Job", "contract: guard-system-nudges.md executable or unknown script bodies count; other code in a recursively read command string counts; quoted executable paths and substitutions keep their warnings")]
     [InlineData("cat <<'EOF' | bash\nzap-it\nEOF")]
     [InlineData("cat <<'EOF' | unknown-wrapper\nzap-it\nEOF")]
+    [InlineData("sort <<'EOF'\nzap-it\nEOF")]
     [InlineData("bash -c \"rg -n 'zap-it' docs; zap-it now\"")]
     [InlineData("\"/usr/local/bin/zap-it\" now")]
     [InlineData("echo $(zap-it now)")]
     [InlineData("echo \"$(zap-it now)\"")]
     public async Task CodeTheShellRuns_Warns(string command) =>
+        Assert.Equal("warned", await MeetZap("Bash", command));
+
+    // The inner text is a recorded data operand, but the command string reaches it only by closing
+    // and reopening quotes, or with no quotes at all.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md closing and reopening a Bash quote cannot acquire relief from a harmless inner body; guard-system-nudges.md every unquoted match counts, and concatenation earns no exemption")]
+    [InlineData("bash -c 'rg -n '\"'\"'zap-it'\"'\"' docs'")]
+    [InlineData("bash -c rg\\ -n\\ \\'zap-it\\'\\ docs")]
+    public async Task CommandStringBuiltFromPieces_Warns(string command) =>
         Assert.Equal("warned", await MeetZap("Bash", command));
 
     [Fact]

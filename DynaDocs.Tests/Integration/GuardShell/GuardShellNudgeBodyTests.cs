@@ -130,6 +130,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     [Theory]
     [Trait("Job", "trap: DYD-723 data inside a nested group lost its warning order or its retry")]
     [InlineData("Write-Output @(Write-Output @(rg 'tail -f' notes))", "warned")]
+    [InlineData("Write-Output @(Write-Output @(rg -n 'tail -f' notes))", "warned")]
     [InlineData("echo @(cat <<E\n$(rg -n 'tail -f' docs)\nE\n)", "refused")]
     [InlineData("echo @(cat <<E\r\n$(rg -n 'tail -f' docs)\r\nE\r\n)", "refused")]
     public async Task DataInANestedGroup_KeepsTheOrderAndTheRetry(string command, string answer) =>
