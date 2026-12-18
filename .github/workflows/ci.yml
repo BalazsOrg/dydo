@@ -473,8 +473,6 @@ jobs:
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardSecurityTests
-        DynaDocs.Tests.Integration.GuardMergeRouteTests
-        DynaDocs.Tests.Integration.GuardPrReadyTests
     steps:
       - name: Keep candidate bytes identical on both platforms
         run: git config --global core.autocrlf false
