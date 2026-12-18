@@ -473,6 +473,15 @@ jobs:
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardSecurityTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyBodyTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesBodyFileTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesMergeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorkerLaneTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesModeSetTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorktreeRemovalTests
     steps:
       - name: Keep candidate bytes identical on both platforms
         run: git config --global core.autocrlf false
