@@ -6,31 +6,16 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// <summary>
 /// The guard-routes L6 cases: a shell call sent to <c>dydo guard</c> as each host sends it, at the top
 /// level or from a sub-agent (a call carrying <c>agent_id</c>, dydo/understand/guard-system-hook.md).
-/// Off Windows a Codex shell call runs in the user's <c>SHELL</c>, so every case pins it to bash and
-/// restores it; on Windows Codex runs PowerShell whatever it holds.
+/// Off Windows a Codex shell call runs in the user's <c>SHELL</c>, which <see cref="HostIsolation"/> pins
+/// to bash; on Windows Codex runs PowerShell whatever it holds.
 /// </summary>
-public abstract class GuardRoutesL6CaseBase : GuardHookCaseBase, IAsyncLifetime
+public abstract class GuardRoutesL6CaseBase : GuardHookCaseBase
 {
     protected const string SubAgent = "l6-sub-agent";
 
     /// <summary>Each lane a shell call reaches the guard by, as its host sends it.</summary>
     protected static readonly string[] ShellLanes =
         ["claude-bash", "claude-powershell", "codex-bash", "codex-shell", "codex-exec", "codex-argv"];
-
-    private string? _savedShell;
-
-    public new async Task InitializeAsync()
-    {
-        await base.InitializeAsync();
-        _savedShell = Environment.GetEnvironmentVariable("SHELL");
-        Environment.SetEnvironmentVariable("SHELL", "/bin/bash");
-    }
-
-    public new async Task DisposeAsync()
-    {
-        Environment.SetEnvironmentVariable("SHELL", _savedShell);
-        await base.DisposeAsync();
-    }
 
     /// <summary>
     /// The call on <paramref name="lane"/>: Claude Code's Bash or PowerShell tool through the hook

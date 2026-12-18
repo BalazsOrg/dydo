@@ -1,8 +1,9 @@
-namespace DynaDocs.Tests.Integration.GuardHook;
+namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 /// <summary>

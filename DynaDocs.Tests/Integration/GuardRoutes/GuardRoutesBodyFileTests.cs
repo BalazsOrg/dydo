@@ -12,10 +12,10 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// Every row builds its own checkout: committed on <c>feature</c> and pushed to a local bare remote,
 /// with the body files under the ignored <c>dydo/agents/</c>. The tree is ready, so the PR-ready check
 /// passes every call and the nudge alone decides the row. Off Windows a Codex shell call runs in the
-/// user's <c>SHELL</c>, so every case pins it to bash and restores it.
+/// user's <c>SHELL</c>, which <see cref="HostIsolation"/> pins to bash.
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
+public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
 {
     public enum Outcome
     {
@@ -43,22 +43,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase, IAsyncLifetime
     // Codex runs PowerShell, so its bash-only rows exist off Windows alone.
     private static readonly string[] BashReadLanes = OperatingSystem.IsWindows() ? ["bash", "worker"] : ["bash", "worker", "codex-bash"];
 
-    private string? _savedShell;
-
     private string Agents => Path.Combine(TestDir, "dydo", "agents");
-
-    public new async Task InitializeAsync()
-    {
-        await base.InitializeAsync();
-        _savedShell = Environment.GetEnvironmentVariable("SHELL");
-        Environment.SetEnvironmentVariable("SHELL", "/bin/bash");
-    }
-
-    public new async Task DisposeAsync()
-    {
-        Environment.SetEnvironmentVariable("SHELL", _savedShell);
-        await base.DisposeAsync();
-    }
 
     // ---- Fixture ----
 
