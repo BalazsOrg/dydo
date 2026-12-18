@@ -17,7 +17,9 @@ isolated base, and the command-line and guard rows. Part 1's plant table is in
 [part 2](./dyd-1741-archive-rebuild-part2.md). So does part 3,
 [DYD-3394](https://linear.app/bodnar-balazs/issue/DYD-3394): [part 3](./dyd-1741-archive-rebuild-part3.md).
 Part 4 is cut in three. 4a, [DYD-3395](https://linear.app/bodnar-balazs/issue/DYD-3395), rows
-remote choice and GitHub eligibility: [part 4a](./dyd-1741-archive-rebuild-part4a.md).
+remote choice and GitHub eligibility: [part 4a](./dyd-1741-archive-rebuild-part4a.md). 4b,
+[DYD-3433](https://linear.app/bodnar-balazs/issue/DYD-3433), rows the leased remote delete, its
+rechecks and remote restore: [part 4b](./dyd-1741-archive-rebuild-part4b.md).
 
 ## Wipe
 
