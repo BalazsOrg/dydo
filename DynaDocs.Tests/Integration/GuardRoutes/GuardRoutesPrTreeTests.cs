@@ -380,6 +380,8 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
         { null, "gh pr ready https://GitHub.com/acme/LC/pull/12 -R other/x", false },
         { null, "gh -R other/x pr ready 12 --repo acme/lc", false },
         { null, "gh -R acme/lc pr ready 12 --repo other/x", true },
+        { null, "gh pr ready 12 -R other/x --repo acme/lc", false },
+        { null, "gh pr ready 12 --repo acme/lc -R other/x", true },
         { null, "GH_REPO=other/x gh pr ready 12", true },
         { null, "GH_REPO=other/x gh pr ready 12 -R acme/lc", false },
         { "other/x", "gh pr ready 12", true },
