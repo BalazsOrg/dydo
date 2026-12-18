@@ -84,6 +84,7 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
         { "gh api graphql -f query='mutation{createPullRequest(input:{repositoryId:\"R\",baseRefName:\"master\",headRefName:\"h\",title:\"t\"}){clientMutationId}}'", Count.Counted },
         { "gh api graphql -f query='mutation{markPullRequestReadyForReview(input:{pullRequestId:\"P\"}){clientMutationId}}'", Count.Counted },
         { "gh api -X PATCH repos/acme/lc/pulls/12 -f draft=false", Count.NotCounted },
+        { "gh api --method PATCH repos/acme/lc/pulls -f draft=false", Count.NotCounted },
         { "gh pr view 12", Count.NotCounted },
         { "gh pr list --search ready", Count.NotCounted },
         { "gh pr create-notes", Count.NotCounted },
@@ -114,6 +115,11 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
         { Lane.BashUnmarked, BashOnlyCall, Count.Counted, Count.Counted },
         { Lane.BashUnmarked, PowerShellOnlyCall, Count.NotCounted, Count.Counted },
         { Lane.PowerShell, @"& C:\tools\gh.exe pr create --fill", Count.Counted, Count.Counted },
+        // pwsh closes a quote at any quote of its family, and a bare carriage return ends its line (DYD-665).
+        { Lane.PowerShell, "echo ‘a'; gh pr ready 12; ’b'", Count.Counted, Count.Counted },
+        { Lane.Bash, "echo ‘a'; gh pr ready 12; ’b'", Count.NotCounted, Count.NotCounted },
+        { Lane.PowerShell, "echo 'x'\rgh pr ready 12", Count.Counted, Count.Counted },
+        { Lane.Bash, "echo 'x'\rgh pr ready 12", Count.NotCounted, Count.NotCounted },
         // PowerShell syntax in a bash line adds PowerShell's reading.
         { Lane.Bash, "$env:GH_PAGER='cat'; " + PowerShellOnlyCall, Count.Counted, Count.Counted },
         { Lane.Bash, "& echo go\n" + PowerShellOnlyCall, Count.Counted, Count.Counted },
