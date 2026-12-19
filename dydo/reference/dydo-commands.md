@@ -121,6 +121,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready)
 
+### dydo token-limit
+
+[dydo token-limit](./dydo-commands-delivery.md#dydo-token-limit)
+
 ### dydo merge
 
 [dydo merge](./dydo-commands-delivery.md#dydo-merge)
@@ -140,6 +144,10 @@ project. `dydo help` prints the one-screen summary;
 ### dydo gap-check
 
 [dydo gap-check](./dydo-commands-utilities.md#dydo-gap-check)
+
+### dydo test
+
+[dydo test](./dydo-commands-utilities.md#dydo-test)
 
 ## Utility Commands
 

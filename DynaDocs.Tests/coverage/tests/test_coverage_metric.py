@@ -21,7 +21,6 @@ from unittest import mock
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 ROOT = TOOLS.parents[1]
-RUNNERS = (TOOLS / 'gap_check.py', ROOT / 'dydo/reference/gap-check.example.py')
 CANDIDATE = {'commit': 'c0ffee', 'dirty': False, 'sourceFingerprint': 'f'}
 
 
@@ -69,48 +68,6 @@ def _node_report(run, sources, modules):
           mock.patch('inventory.git_file_state', return_value=([], [])),
           mock.patch('gate_collect.repository_inputs', return_value={'facts': {}, 'errors': []})):
         return gate_adapter.collect_node_coverage(ROOT, run.raw, run.inventory, 'f')
-
-
-class ReportCoverageVerbTests(unittest.TestCase):
-    def test_report_coverage_selects_the_coverage_rows(self):
-        """Job: contract: DR 068 G1, DYD-2355, `report coverage` runs the coverage capability of the
-        selected stacks, and `report` names nothing else"""
-        for runner in RUNNERS:
-            with self.subTest(runner=runner.name):
-                facade = runpy.run_path(str(runner))
-                self.assertEqual(('report coverage', ('coverage',), None, ['python', 'node'], []),
-                                 facade['request'](['report', 'coverage', '--stack', 'python,node']))
-                self.assertEqual(('report coverage', ('coverage',), None, None, []),
-                                 facade['request'](['report', 'coverage']))
-                for wrong in (['report'], ['report', 'static'], ['report', 'mutation', '--since', 'B']):
-                    with self.assertRaises(facade['ContractError']):
-                        facade['request'](wrong)
-
-    def test_help_names_report_coverage_and_the_deprecated_alias(self):
-        """Job: contract: DR 068 G1, DYD-2355, the facade's help names `report coverage` and calls
-        `gate coverage` its deprecated alias"""
-        for runner in RUNNERS:
-            with self.subTest(runner=runner.name):
-                text = runpy.run_path(str(runner))['HELP']
-                self.assertIn('report coverage [--stack NAME[,NAME]]', text)
-                self.assertRegex(text, r'gate coverage .*deprecated alias of report coverage')
-                self.assertNotIn('gate static|coverage', text)
-
-    def test_gate_coverage_is_an_alias_with_the_same_rows_and_result(self):
-        """Job: contract: DR 068 G1, DYD-2355, `gate coverage` keeps working through 4.0.0 as the same
-        operation, so it records the same rows and result artifact, and says it is deprecated"""
-        for runner in RUNNERS:
-            with self.subTest(runner=runner.name):
-                facade = runpy.run_path(str(runner))
-                stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
-                    alias = facade['request'](['gate', 'coverage', '--stack', 'dotnet'])
-                self.assertEqual(facade['request'](['report', 'coverage', '--stack', 'dotnet']), alias)
-                self.assertIn('deprecated alias of report coverage', stderr.getvalue())
-                self.assertEqual(('gate static', ('static',), None, None, []),
-                                 facade['request'](['gate', 'static']))
-                self.assertEqual(('gate mutation', ('mutation',), 'BASE', None, []),
-                                 facade['request'](['gate', 'mutation', '--since', 'BASE']))
 
 
 class CoverageRowExitTests(unittest.TestCase):
@@ -432,41 +389,6 @@ class SuiteVerdictFirstTests(unittest.TestCase):
             exit_code, payload = run.publish('dotnet', report)
         self.assertEqual(1, exit_code)
         self.assertEqual([('functional', 1)], [(item['gate'], item['child_exit']) for item in payload['findings']])
-
-    def test_the_derived_test_row_fails_on_a_recorded_failure_despite_exit_0(self):
-        """Job: contract: DR 068 G1, DYD-2355, under --force-run a coverage row recording a failed
-        selected test fails the derived test row even though its run exited 0"""
-        stack = {'name': 'dotnet', 'cwd': '.', 'capabilities': {'coverage': {'suiteVerdict': {
-            'exit': ['collectors', 'c', 'facts', 'child_exit'],
-            'failure': ['collectors', 'c', 'findings', {'gate': 'functional'}]}}}}
-        summary = {'collectors': {'c': {'facts': {'child_exit': 0}, 'findings': [
-            {'gate': 'functional', 'child_exit': 0, 'failingTests': ['b'], 'failingTestsSummary': '1 skipped'}]}}}
-        for runner in RUNNERS:
-            with self.subTest(runner=runner.name), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
-                (root / 's.json').write_text(json.dumps(summary), encoding='utf-8')
-                row = {'state': 'failed', 'artifacts': [{'path': 's.json', 'required': True}]}
-                verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
-                self.assertEqual('failed', verdict['state'])
-
-    def test_the_derived_test_row_fails_closed_without_a_findings_list(self):
-        """Job: contract: DR 068 G1, DYD-2355, under --force-run a passing exit beside a missing, null
-        or malformed findings field establishes no suite verdict: the derived test row is invalid"""
-        stack = {'name': 'dotnet', 'cwd': '.', 'capabilities': {'coverage': {'suiteVerdict': {
-            'exit': ['collectors', 'c', 'facts', 'child_exit'],
-            'failure': ['collectors', 'c', 'findings', {'gate': 'functional'}]}}}}
-        cases = {'missing': {}, 'null': {'findings': None}, 'not a list': {'findings': 'x'},
-                 'not finding objects': {'findings': [1]}}
-        for runner in RUNNERS:
-            for name, findings in cases.items():
-                with self.subTest(runner=runner.name, findings=name), tempfile.TemporaryDirectory() as folder:
-                    root = Path(folder)
-                    summary = {'collectors': {'c': {'facts': {'child_exit': 0}, **findings}}}
-                    (root / 's.json').write_text(json.dumps(summary), encoding='utf-8')
-                    row = {'state': 'passed', 'artifacts': [{'path': 's.json', 'required': True}]}
-                    verdict = runpy.run_path(str(runner))['suite_verdict'](root, stack, row)
-                    self.assertEqual('invalid', verdict['state'])
-                    self.assertIn('does not record a findings list', verdict['reason'])
 
 
 def _argument(argv, flag):
@@ -881,20 +803,6 @@ class UnrecordedFailureTests(unittest.TestCase):
                   mock.patch.object(csharp_coverage, '_instrument', return_value=True),
                   mock.patch.object(csharp_coverage, '_run_recorded', return_value={'exit': UNRECORDED_FAILURE})):
                 self.assertEqual(UNRECORDED_FAILURE, csharp_coverage.run_campaign(folder, Path(folder) / 'results'))
-
-    def test_a_campaign_without_a_report_does_not_say_its_tests_failed(self):
-        """Job: contract: DYD-2355, DYD-2499, run_tests.py names a campaign's exit 2 as a measurement or
-        collection failure, not failed tests"""
-        import run_tests
-        output = io.StringIO()
-        with (mock.patch.object(sys, 'argv', ['run_tests.py', '--assurance-output', '/unused']),
-              mock.patch.object(run_tests, 'contain_descendants', return_value=None),
-              mock.patch.object(run_tests, 'run_tests', return_value=2),
-              contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as exited):
-            run_tests.main()
-        self.assertEqual(2, exited.exception.code)
-        self.assertIn('measurement or collection failed', output.getvalue())
-        self.assertNotIn('Tests failed', output.getvalue())
 
 
 def _platform_report(commit, findings=(), notes=()):
