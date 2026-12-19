@@ -48,14 +48,20 @@ public static class TestCommand
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
 
+        const int fileNotFound = 2;
         Process? process;
         try
         {
             process = Process.Start(start);
         }
-        catch (Win32Exception)
+        catch (Win32Exception error) when (error.NativeErrorCode == fileNotFound)
         {
             process = null;
+        }
+        catch (Win32Exception error)
+        {
+            Console.Error.WriteLine($"dydo test: {error.Message}");
+            return ExitCodes.ToolError;
         }
 
         if (process == null)
