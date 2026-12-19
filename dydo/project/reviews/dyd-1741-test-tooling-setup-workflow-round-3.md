@@ -92,3 +92,37 @@ merged `feature/dydo-4-0-0` at `f98d4d465257ede8be8b25723b7216bf02ebc5e8` (merge
 - With #482's head `8b600567c`, `git merge-tree` conflicts in `test_coverage_metric.py`, as the
   coordinator expected. The agreed order is #482 first: it splits the shared file while keeping this
   class's surrounding lines unchanged, so this deletion still applies.
+
+## DYD-3552: #482's split, integrated
+
+The hosted token-limit gate failed `9c0354f8f`. Its only failing file was `test_coverage_metric.py`:
+58,740 bytes, against 5,000 tokens. [DYD-3552](https://linear.app/bodnar-balazs/issue/DYD-3552) took
+[DYD-3378](https://linear.app/bodnar-balazs/issue/DYD-3378)'s published split instead of making a
+second one.
+
+`3519379981` merges `origin/dyd-3378-tooling-csharp` at `f40cb3312dcdf694ba1e6673c0a4135eab30a7f5`,
+non-force:
+- parents `dc38b781e` and `f40cb3312`, tree `f673ba41e`;
+- no conflict: the split kept this class's surrounding lines unchanged.
+
+**Composed shared file.** `test_coverage_metric.py` is 9,976 bytes. It holds `PointlessModuleTests`
+and `RecordedTestVerdictTests`. `CoverageWorkflowTests`, `_workflow_steps`, `_job_keys`, `import re`
+and `import runpy` are gone, and `CoverageWorkflowTests` exists only in `test_coverage_workflow.py`.
+
+**Inventory.** Unittest discovery, loaded without running, gives 306 ids on `f40cb3312` and 309 here.
+The difference is exactly this ticket's change: the five old `test_coverage_metric.CoverageWorkflowTests`
+ids out, the eight `test_coverage_workflow` ids in. All 301 others are identical.
+
+**Sizes.** No file this branch adds or changes against `f98d4d465` is over 20,000 bytes. The largest
+is #482's record at 19,739, then `test_coverage_workflow.py` at 19,390.
+
+**Static.** The gate's collectors ran read-only through the already provisioned locked interpreter,
+over all 14 changed Python files:
+- no method or module over the limits, and no nested ternary;
+- `ruff --select F` passes;
+- vulture shows only the two lines `gate_collect` witnesses.
+
+**Tests.** The focused facade run (`-k test_coverage_`, 37 tests) fails only the 8 inherited
+`coverage`/c8 tests #482's owner reported. The eight workflow rows pass. The merge changed only Python
+tests and review records, so the full .NET suite on `9c0354f8f` (5126 passed, 0 failed) still covers
+.NET. Node is unchanged. Heavy suites were not rerun on the loaded host; hosted CI is the full run.
