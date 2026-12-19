@@ -110,13 +110,16 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         Git(directory, "commit", "-q", "-m", message);
     }
 
-    /// <summary>A second checkout of the origin's <c>feature</c>, tracking it, under the scratch folder.</summary>
-    public string Clone(string name)
+    /// <summary>
+    /// A second checkout of the origin's <c>feature</c>, tracking it, under the scratch folder. With
+    /// <paramref name="target"/> false it has no <c>origin/HEAD</c>, so no base resolves there.
+    /// </summary>
+    public string Clone(string name, bool target = true)
     {
         var clone = Path.Combine(Scratch, name);
         Git(Scratch, "clone", "-q", "-b", "feature", Origin, clone);
         Identity(clone);
-        Target(clone);
+        if (target) Target(clone);
         return clone;
     }
 

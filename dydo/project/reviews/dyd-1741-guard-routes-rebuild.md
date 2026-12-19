@@ -158,13 +158,9 @@ covers the rest and does not repeat them.
   `test` to the worker lane's allowed list. The wipe stands; `GuardRoutesWorkerLaneTests` took the
   change: `test` on its copy of the spec's list, and two allowed rows, `dydo test gate` and
   `dydo test dashboard`.
-- **DYD-342 join.** Merging this area at `9187084b9` into the token-limit gate deleted two files
-  that DYD-342 had edited. The deletions stand. `WorkerLaneClassificationTests.cs` had added
-  `token-limit` to the allowed list. `GuardRoutesWorkerLaneTests` now carries `token-limit` on its
-  copy of the spec's list, plus one allowed row, `dydo token-limit --base origin/main`.
-  `PrReadyCommandTests.cs` had only added a merge target to its fixture. `GuardRoutesPrReadyCase`
-  now gives its tree and each clone the same `origin/HEAD` target, because without one the gate
-  reports pr-ready as not ready. The gate's own `dydo pr-ready` rows live in `TokenLimitGateTests`.
+- **DYD-342.** Its `token-limit` allowance moved into `GuardRoutesWorkerLaneTests` (list and one
+  row). The gate needs an `origin/HEAD` target, so the case gives one to the tree and to each
+  checked clone; R21's caller clone has none. Gate rows: `TokenLimitGateTests`.
 - **`SHELL`.** Off Windows the guard reads `SHELL` for the shell a Codex call runs in. L4 and L6
   pinned it in their own case bases; L2, L3 and L5 sent Codex rows without it. `HostIsolation` now
   pins it to bash off Windows, and the two case-base pins are gone. Setup and the process tests set

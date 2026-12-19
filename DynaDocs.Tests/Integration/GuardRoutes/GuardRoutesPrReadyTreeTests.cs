@@ -285,7 +285,9 @@ public sealed class GuardRoutesPrReadyTreeTests
     public void WarningsForAPath_AreThatTreesWarnings(bool withBase)
     {
         using var row = GuardRoutesPrReadyCase.Explained();
-        var clone = row.Clone("clone");
+        var clone = row.Clone("clone", target: false);
+        Assert.False(row.TryGit(clone, "rev-parse", "--verify", "-q", "refs/remotes/origin/HEAD").Ok,
+            "the calling clone must have no origin/HEAD, so only the checked tree's base resolves");
         row.Write(row.Tree, "Services/Auth/Login.cs", "changed");
         row.Commit(row.Tree, "change explained code");
         row.Git(row.Tree, "push", "-q");
