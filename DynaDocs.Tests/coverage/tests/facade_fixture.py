@@ -203,7 +203,6 @@ class FacadeRepository:
             case.skipTest("the fixture's stand-ins are POSIX scripts; Windows is not tested (Balazs, 16 Dec)")
         scope = tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=parent or fixture_parent())
         case.addCleanup(scope.cleanup)
-        case.addCleanup(self.end_owned)
         self.processes = []
         self.scratch = Path(scope.name)
         self.repo, self.bin = self.scratch / "repo", self.scratch / "bin"
@@ -215,6 +214,7 @@ class FacadeRepository:
         self.log = self.scratch / "child.log"
         self.registry = self.scratch / "children"
         self.registry.mkdir()
+        case.addCleanup(self.end_owned)
         self.environment = clean_environment(self.scratch, self.bin, CHILD_LOG=str(self.log),
                                              CHILD_SCRATCH=str(self.scratch), CHILD_MEMBER_CODE=MEMBER,
                                              CHILD_REGISTRY=str(self.registry))

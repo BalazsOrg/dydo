@@ -63,6 +63,17 @@ class FacadeFixtureSafetyTests(unittest.TestCase):
             (folder / name).write_text("sentinel")
         return {name: "sentinel" for name in names}
 
+    def test_failed_facade_copy_leaves_only_the_setup_error(self):
+        """Job: trap: DYD-3604, a failed copy before child registration added a second error during cleanup"""
+        launch = self.enterContext(patch.object(subprocess, "Popen"))
+        self.addCleanup(launch.assert_not_called)
+        self.addCleanup(lambda: self.assertEqual([], list(self.outer.iterdir())))
+
+        failure = OSError("copy failed")
+        with patch("shutil.copy2", side_effect=failure), self.assertRaises(OSError) as caught:
+            FacadeRepository(self, parent=self.outer)
+        self.assertIs(failure, caught.exception)
+
     def test_a_scratch_folder_named_with_equals_or_newline_keeps_its_siblings(self):
         """Job: trap: DYD-3413 B1, a stand-in told to refresh an artifact under a folder named with '=' or a newline writes there and nowhere beside it"""
         for index, parent_name in enumerate(("area=one", "area\none", "area=one\ntwo=three")):
