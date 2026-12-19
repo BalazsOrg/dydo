@@ -103,11 +103,7 @@ public abstract class LiveGitHubCaseBase : GitHubCaseBase
     protected static string[] Target(string? tree) => tree == null ? ["branch", "topic"] : ["worktree", tree];
 
     /// <summary>origin's topic, or null when origin has none.</summary>
-    protected string? RemoteTopic()
-    {
-        var result = GitRunner.Run(Bare, "rev-parse", "-q", "--verify", "refs/heads/topic");
-        return result.Ok ? result.Text.Trim() : null;
-    }
+    protected string? RemoteTopic() => RefIn(Bare, "refs/heads/topic");
 
     /// <summary>Sets origin's topic to <paramref name="commit"/> directly in the served repository, as another user's push would.</summary>
     protected void PushElsewhere(string commit) => GitIn(Bare, "update-ref", "refs/heads/topic", commit);

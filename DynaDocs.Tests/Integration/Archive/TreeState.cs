@@ -14,9 +14,7 @@ internal static class TreeState
     public static string Of(string tree)
     {
         var text = new StringBuilder();
-        foreach (var entry in new DirectoryInfo(tree).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
-                     .Where(e => !Relative(tree, e).StartsWith(".git", StringComparison.Ordinal))
-                     .OrderBy(e => Relative(tree, e), StringComparer.Ordinal))
+        foreach (var entry in Entries(new DirectoryInfo(tree)).OrderBy(e => Relative(tree, e), StringComparer.Ordinal))
         {
             var mode = OperatingSystem.IsWindows() ? "" : Convert.ToString((int)entry.UnixFileMode, 8);
             text.Append(Relative(tree, entry)).Append(' ').Append(mode).Append(' ').Append(Body(entry)).Append('\n');
@@ -27,8 +25,27 @@ internal static class TreeState
             ["status", "--porcelain=v1", "--ignored", "--untracked-files=all"],
             ["diff", "--cached", "--binary"], ["diff", "--binary"],
         })
-            text.Append("== git ").Append(string.Join(' ', args)).Append('\n').Append(GitRunner.Run(tree, args).Text);
+        {
+            var result = GitRunner.Run(tree, args);
+            var detached = args[0] == "symbolic-ref" && result.ExitCode == 1 && result.Error.Length == 0 && result.Output.Length == 0;
+            if (!result.Ok && !detached)
+                throw new InvalidOperationException($"git {string.Join(' ', args)} failed in {tree} (exit {result.ExitCode}): {result.Error}");
+            text.Append("== git ").Append(string.Join(' ', args)).Append('\n').Append(result.Text);
+        }
         return text.ToString();
+    }
+
+    internal static IEnumerable<FileSystemInfo> Entries(DirectoryInfo folder, bool root = true)
+    {
+        foreach (var entry in folder.EnumerateFileSystemInfos())
+        {
+            if (root && entry.Name == ".git")
+                continue;
+            yield return entry;
+            if (entry is DirectoryInfo { LinkTarget: null } directory)
+                foreach (var child in Entries(directory, root: false))
+                    yield return child;
+        }
     }
 
     private static string Body(FileSystemInfo entry)

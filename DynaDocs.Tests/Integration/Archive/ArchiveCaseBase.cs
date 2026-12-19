@@ -197,10 +197,17 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
     }
 
     /// <summary>The object a ref names in the checkout, or null when it is absent.</summary>
-    protected string? Ref(string name)
+    protected string? Ref(string name) => RefIn(TestDir, name);
+
+    private protected static string? RefIn(string directory, string name)
     {
-        var result = GitRunner.Run(TestDir, "rev-parse", "--verify", "-q", name + "^{commit}");
-        return result.Ok ? result.Text.Trim() : null;
+        var lookup = GitRunner.Run(directory, "rev-parse", "--verify", "-q", name);
+        if (lookup.ExitCode == 1 && lookup.Error.Length == 0 && lookup.Output.Length == 0)
+            return null;
+        var commit = lookup.Ok ? GitRunner.Run(directory, "rev-parse", "--verify", lookup.Text.Trim() + "^{commit}") : lookup;
+        if (!commit.Ok)
+            throw new InvalidOperationException($"git rev-parse failed for {name} in {directory} (exit {commit.ExitCode}): {commit.Error}");
+        return commit.Text.Trim();
     }
 
     /// <summary>The published entries, by identity: every folder in the archive root not starting with '.'.</summary>
@@ -244,9 +251,8 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
 
     /// <summary>Every file under <paramref name="folder"/>, relative, with its bytes, for a byte-for-byte check.</summary>
     protected static Dictionary<string, string> Files(string folder) =>
-        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Where(f => !Path.GetRelativePath(folder, f).StartsWith(".git", StringComparison.Ordinal))
-            .ToDictionary(f => Path.GetRelativePath(folder, f), f => Convert.ToBase64String(File.ReadAllBytes(f)));
+        TreeState.Entries(new DirectoryInfo(folder)).OfType<FileInfo>()
+            .ToDictionary(f => Path.GetRelativePath(folder, f.FullName), f => Convert.ToBase64String(File.ReadAllBytes(f.FullName)));
 
     private static string ShellQuoted(string path) => "'" + path.Replace("'", "'\\''") + "'";
 }

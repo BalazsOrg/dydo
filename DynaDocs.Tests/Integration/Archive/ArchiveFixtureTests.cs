@@ -25,6 +25,63 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     ];
 
     [Fact]
+    [Trait("Job", "trap: DYD-3542 (a changed untracked .gitignore leaves Git status and diffs unchanged)")]
+    public void Snapshot_SeesChangedIgnoreRules_EvenOnDetachedHead()
+    {
+        Git("switch", "-q", "--detach");
+        var path = Path.Combine(TestDir, ".gitignore");
+        File.WriteAllText(path, "*.log\n");
+        var before = TreeState.Of(TestDir);
+
+        Git("branch", "another");
+        Assert.Equal(before, TreeState.Of(TestDir));
+        File.WriteAllText(path, "*.tmp\n");
+        Assert.NotEqual(before, TreeState.Of(TestDir));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3542 (file comparisons skipped .github alongside the linked worktree's .git file)")]
+    public void FileComparison_IncludesGitHubFiles_AndOmitsTheGitLink()
+    {
+        var tree = Worktree("topic");
+        var folder = Directory.CreateDirectory(Path.Combine(tree, ".github"));
+        File.WriteAllText(Path.Combine(folder.FullName, "owners"), "abc");
+
+        var files = Files(tree);
+
+        Assert.DoesNotContain(".git", files.Keys);
+        Assert.Equal("YWJj", files[Path.Combine(".github", "owners")]);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3542 (a failed HEAD read looked like an empty snapshot field)")]
+    public void Snapshot_ReportsAnUnreadableHead()
+    {
+        var unborn = Path.Combine(Host.Scratch, "unborn");
+        Git("init", "-q", "-b", "main", unborn);
+
+        var failure = Assert.Throws<InvalidOperationException>(() => TreeState.Of(unborn));
+
+        Assert.Contains("HEAD", failure.Message);
+        Assert.Contains(unborn, failure.Message);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3542 (a ref that cannot resolve to a commit looked absent)")]
+    public void Ref_OnlyReportsAbsenceForAMissingRef()
+    {
+        const string name = "refs/test/topic";
+        Assert.Equal(Git("rev-parse", "HEAD"), Ref("refs/heads/main"));
+        Assert.Null(Ref(name));
+        Git("update-ref", name, Git("rev-parse", "HEAD:README.md"));
+
+        var failure = Assert.Throws<InvalidOperationException>(() => Ref(name));
+
+        Assert.Contains(name, failure.Message);
+        Assert.Contains(TestDir, failure.Message);
+    }
+
+    [Fact]
     [Trait("Job", "contract: DYD-3322 hermetic (the fake gh is the only gh, answers by request and page, refuses the unscripted)")]
     public void FakeGh_AnswersByRequestAndPage_AndIsTheOnlyGh()
     {
