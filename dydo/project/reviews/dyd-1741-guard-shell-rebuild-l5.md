@@ -31,24 +31,24 @@ So no expected pattern comes from the file dydo ships.
 
 | Class | Methods | Rows | Behaviours |
 |---|---|---|---|
-| `GuardShellOffLimitsTests` | 5 | 128 | B67, B68, B76 |
-| `GuardShellProtectedTests` | 6 | 65 | B69, B70, B75, B78 |
-| `GuardShellExtractionTests` | 6 | 78 | B66, B70, B71, B72, B73, B74 |
-| `GuardShellHostMemoryTests` | 4 | 55 | B77 |
+| `GuardShellOffLimitsTests` | 5 | 130 | B67, B68, B76 |
+| `GuardShellProtectedTests` | 6 | 67 | B69, B70, B75, B78 |
+| `GuardShellExtractionTests` | 6 | 79 | B66, B70, B71, B72, B73, B74 |
+| `GuardShellHostMemoryTests` | 4 | 59 | B77 |
 
 | # | Where it is proved |
 |---|---|
 | B66 | `ChainedCd_IsRefusedWithCoaching_ExceptForDydo`: `&&` and `;`; quoted and bare paths; `cd`, `pushd`, `Set-Location`, `sl`, `Push-Location`; the worker lane. A lone `cd` passes, and so does a chain ending in dydo. |
 | B67 | `EveryShellFileOperation_…`: 69 operation templates in 94 rows (43 bash, one PowerShell, 25 in both), each refused on `.env.local` and allowed on `notes.txt`. The templates cover reads, writes, deletes, copies, moves, permission changes, chains (`;`, `&&`, `\|\|`, `\|`), `bash -c` and a substitution. |
-| B68 | The same method and `OffLimitsPath_InTheWorkerLane_IsRefused`. The refusal names the tier and the matched pattern. |
-| B69 | `ProtectedPath_EveryShellChange_IsRefusedNamingTheOperation` asserts the Path line and a `Detected: <kind> via <command>` line. `ProtectedPath_SedInPlace_…` asserts the spec's own `Detected: Write via sed -i`. `ProtectedPath_ShellRead_Passes` and `ProtectedPath_ByItsAbsolutePath_…` cover reads and absolute paths. |
-| B70 | Protected moves and copies in both directions, `cp -t`, `Copy-Item -Destination`. Off-limits `cp`/`mv`/`Copy-Item`/`Move-Item` out. Host memory moved away, or copied in by the last path or by the destination flag. |
+| B68 | The same method and `OffLimitsPath_InTheWorkerLane_IsRefused`. The refusal names the tier, the matched pattern and the path, in both lanes. |
+| B69 | `ProtectedPath_EveryShellChange_IsRefusedNamingTheOperation` asserts the Path line, and a Detected line whose kind, in the spec's words, and whose command each match the row. `ProtectedPath_SedInPlace_…` asserts the spec's own `Detected: Write via sed -i`. `ProtectedPath_ShellRead_Passes` and `ProtectedPath_ByItsAbsolutePath_…` cover reads and absolute paths. |
+| B70 | Protected moves and copies in both directions, `cp -t`, `Copy-Item -Destination`. Off-limits `cp`/`mv`/`Copy-Item`/`Move-Item` out. Host memory moved away, or copied in by the last path, by a separate destination flag, by `--target-directory=`, or by robocopy's second path. |
 | B71 | `DescriptorRedirection_ToAGuardedPath_IsRefused` and `SinkOrDuplication_BesideADollarWord_WritesNoFile` (DYD-640). |
 | B72 | `VariableCommandName_WithAPathArgument_IsRefused`: `$CMD`, a backtick and `$(…)` as the command name. With no path argument, the twin passes. |
 | B73 | `PowerShellAssignment_FromAContentReader_IsARead`: each of the five readers, spaced and unspaced, and the two GS-01 retro commands. |
 | B74 | `ShellCommandString_IsAnalysedForItsFileOperations`: `bash`, `sh`, `zsh`, a `-xc` cluster and a chain inside the string. |
 | B75 | `DydoCommand_Passes_ButMeetsTheTiersForAPathItNames`. |
-| B76 | `OffLimitsPattern_MatchesThroughTheShell_OnlyWhereItMatches` (`**/`, `**`, `*`, `?`, case, `..`, a quoted PowerShell backslash path), `AbsolutePathInsideTheProject_…` and `Whitelist_LiftsOnlyTheConfiguredPatterns_…`. |
+| B76 | `OffLimitsPattern_MatchesThroughTheShell_OnlyWhereItMatches` (`**/`, a trailing `**` across folders, `*`, `?`, case, `..`, a basename pattern in a folder, a quoted PowerShell backslash path), `AbsolutePathInsideTheProject_…` and `Whitelist_LiftsOnlyTheConfiguredPatterns_…`. |
 | B77 | Every root DR 055 names, each with a beside-it twin: `~/.claude`, a `~/.claude*` profile, `CLAUDE_CONFIG_DIR`, the user, project and local `autoMemoryDirectory`, the project's `.claude/agent-memory*`, `$CODEX_HOME/memories`, and `~/.codex` when `CODEX_HOME` is unset. Every change kind, `..` both ways, both lanes. Reads and a copy out pass. |
 | B78 | `GitCommandTheShellRulesPass_IsAllowed`: stash, merge, status, commit, diff and log, also on a protected path. |
 
@@ -60,7 +60,7 @@ So no expected pattern comes from the file dydo ships.
 | `GuardSecurityTests` #60 (four rows) | Covered by the operation table (`cat`, `tee`, `rm` on `.env.local`, `tee` on an ordinary file). |
 | `GuardSecurityTests` #85, #86 | Ported (B74, B72). |
 | `GuardSecurityTests` GS-01 (eight rows), `GuardShellCorpusTests` hidden-change assignment and `$CMD` rows | Ported (B73, B72), with the retro commands byte for byte. |
-| `GuardSecurityTests` DYD-640 (69 rows) | 34 ported, one per code path: each fd form; each sink; duplication and close; `$null` in PowerShell, quoted, and in bash; a word ended at `)`, at a backtick, at `}` in PowerShell but not bash; a continuation; a group; a substitution. The other rows repeat a path these rows' plants cover. |
+| `GuardSecurityTests` DYD-640 (69 rows) | 39 ported (16 refusal rows, 23 sink rows), one per code path: each fd form; each sink, `/dev/stdout` included; duplication and close; `$null` in PowerShell, quoted, and in bash; a word ended at `)`, at a backtick, at `}` in PowerShell but not bash; a continuation; a group; a substitution. The other rows repeat a path these rows' plants cover. |
 | `GuardOffLimitsTests` pattern table (file tools) | Through the shell as B76. Its direct-tool rows stay with DYD-1734's kept `GuardHookPathTierTests`. |
 | `GuardOffLimitsTests` whitelist heading aliases (`# Whitelist`, `## Exceptions`, `# Exceptions`) | Dropped. The spec names only `## Whitelist`, and the aliases are the off-limits file's parser, not the shell. |
 | `GuardOffLimitsTests` protected readable and unwritable, by relative or absolute path | Ported through the shell (B69). `dydo.json` binds although the case's file lists it only in the whitelist. |
@@ -110,6 +110,19 @@ one operation kind from the off-limits, protected or host-memory check in
 | OL-CaseSensitive, OL-NoRelativize, OL-NoWhitelist, OL-SystemWhitelistable | b10, b06, b05, b07 | `cat .ENV.LOCAL`, absolute `Commands/Foo.cs`, `tee config/vault/public/readme.md` allowed, `cat dydo/_system/types.json` |
 | PR-Whitelisted, PR-NoRelativize | b06, b11 | `rm dydo.json`; `rm '<project>/dydo/index.md'` |
 | Glob-Question, Glob-Star, Glob-OptionalPrefix | b04, b11, b08 | `cat fileAB.cs`, `cat Commands/Sub/Foo.cs`, `cat secrets.json` |
+| Sink-NoStdout | b12 | `echo $HOME 1>/dev/stdout` |
+| CopyDest-RobocopyLast, CopyFlag-NoEquals, CopyDest-NotAdded | b12, b12, b13 | `robocopy src .claude/agent-memory/r note.md` and `cp --target-directory=.claude/agent-memory/r notes.md`, each in both lanes |
+| Glob-DoubleStarOneSegment, OL-NoFilenameFallback | b12 | `cat config/vault/nested/deep/keys.txt`; `cat config/.env.local`, and `cat src/../.env.local` too |
+| Detected-AllWrite (every kind printed as Write, command kept) | b12 | every non-write `…NamingTheOperation` row, worker rows included |
+| OL-NoPathLine (the shell off-limits refusal drops its Path line) | b12 | every operation-table row in both tools, and the worker rows |
+
+Round 1 of the review (DYD-3504) found four gaps that these b12-b13 plants now close:
+- the stdout sink alone;
+- the `=` and robocopy copy destinations;
+- a trailing `**` and the basename fallback;
+- a Detected kind of any word.
+
+Its should is closed too: off-limits rows now assert the Path line, planted by `OL-NoPathLine`.
 
 Four plants survived a first batch. Each was resolved before this record:
 - `Sed-LongInPlace` could not redden an off-limits row, since off-limits refuses a read as well, so
@@ -143,8 +156,8 @@ and none skips.
 
 | Run | Environment | Result |
 |---|---|---|
-| Green | runner default | 326 passed, 0 failed, 0 skipped, 19 s |
-| Hostile | test host `TMPDIR` = `/var/tmp/dyd3450-hostile/c/we"ird dir é back\slash 'q` (`.runsettings`) | 324 passed, 2 failed; the folder's listing is unchanged after the run |
+| Green, round 1 fix | runner default | 335 passed, 0 failed, 0 skipped, 21 s |
+| Hostile, first candidate `209178c71` | test host `TMPDIR` = `/var/tmp/dyd3450-hostile/c/we"ird dir é back\slash 'q` (`.runsettings`) | 324 of 326 passed, 2 failed; the folder's listing is unchanged after the run. The round 1 fix adds rows only, with no new fixture |
 
 The two hostile failures are a product bug, not a fixture's. Both are
 `ShellWriteToEachHostMemoryFolder_IsRefused("tee {U}/MEMORY.md")`, in the top-level lane and the
@@ -184,7 +197,8 @@ Nothing else was refused.
 | | Methods | Rows | Test duration | Wall |
 |---|---|---|---|---|
 | L5's share of the old area | `GuardOffLimitsTests` (4) and parts of `GuardShellCorpusTests` and `GuardSecurityTests` | about 300 across the CLI and hook lanes | | |
-| New L5 | 21 | 326 (Linux; no skips) | 19 s | about 4 min under the gate lock, build included |
+| New L5 | 21 | 335 (Linux; no skips) | 21 s | about 4 min under the gate lock, build included |
 
-The red-check took 11 plant batches and 77 plants, with the green run before the plants and a
-second green run after them.
+The red-check took 13 plant batches. They hold 86 distinct plants: 78 in b01-b11, where `CopyFlag`,
+`Continued`, `Sed-LongInPlace`, `Uncertain`, `Glob-Star` and `Cd-NoQuoted` also ran again in b11,
+and 8 in b12-b13. A green run came before each round of plants.

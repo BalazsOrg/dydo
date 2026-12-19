@@ -72,6 +72,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     [Trait("Job", "trap: DYD-640 fd duplication or close and a sink (/dev/null, /dev/std*, /dev/tty, /dev/fd/N, PowerShell's unquoted $null) write no file; any other word the shell writes beside a $ word is refused")]
     [InlineData("Bash", "echo $HOME 2>/dev/null", false)]
     [InlineData("Bash", "echo $HOME 1>/dev/null", false)]
+    [InlineData("Bash", "echo $HOME 1>/dev/stdout", false)]
     [InlineData("Bash", "echo $HOME 2>/dev/stderr", false)]
     [InlineData("Bash", "echo $HOME 2>/dev/tty", false)]
     [InlineData("Bash", "echo $HOME 3>/dev/fd/1", false)]

@@ -50,7 +50,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     {
         await InitWithTiersAsync();
 
-        AssertOffLimits(await AssertRefusedTwiceAsync(tool, string.Format(template, ".env.local")), ".env*");
+        AssertOffLimits(await AssertRefusedTwiceAsync(tool, string.Format(template, ".env.local")), ".env*", ".env.local");
         (await ShellCallAsync(tool, string.Format(template, "notes.txt"))).AssertPreToolUseAllowed();
     }
 
@@ -66,7 +66,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     {
         await InitWithTiersAsync();
 
-        AssertOffLimits(await AssertRefusedTwiceAsync(tool, command, "wkr-1"), "**/secrets.json");
+        AssertOffLimits(await AssertRefusedTwiceAsync(tool, command, "wkr-1"), "**/secrets.json", "config/secrets.json");
         (await ShellCallAsync(tool, command.Replace("config/secrets.json", ordinary), "wkr-1")).AssertPreToolUseAllowed();
     }
 
@@ -77,6 +77,8 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     [Trait("Job", "contract: guard-system-paths.md off-limits patterns use glob syntax (**/ optional prefix, ** any path, * one segment, ? one character) and match case-insensitively on every platform, through a shell command as for the file tools")]
     [InlineData("Bash", "cat config/vault/keys.txt", "**/vault/**")]
     [InlineData("Bash", "cat vault/keys.txt", "**/vault/**")]
+    [InlineData("Bash", "cat config/vault/nested/deep/keys.txt", "**/vault/**")]
+    [InlineData("Bash", "cat config/.env.local", ".env*")]
     [InlineData("Bash", "cat deep/nested/secrets.json", "**/secrets.json")]
     [InlineData("Bash", "cat secrets.json", "**/secrets.json")]
     [InlineData("Bash", "cat file1.cs", "file?.cs")]

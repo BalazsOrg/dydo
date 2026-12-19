@@ -75,10 +75,11 @@ public abstract class GuardShellFileCaseBase : GuardHookCaseBase
     /// An off-limits refusal in the form guard-system-paths.md gives it: the tier named, the path
     /// and the pattern that matched.
     /// </summary>
-    protected static void AssertOffLimits(string reason, string pattern)
+    protected static void AssertOffLimits(string reason, string pattern, string? path = null)
     {
         Assert.Contains("off-limits", reason);
         Assert.Contains($"Pattern: {pattern}", reason);
+        if (path != null) Assert.Contains($"Path: {path}", reason);
     }
 
     /// <summary>

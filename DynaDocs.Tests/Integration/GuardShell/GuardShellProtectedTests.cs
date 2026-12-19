@@ -9,41 +9,44 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 [Collection("Integration")]
 public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
 {
-    // The command word each refusal's Detected line names, and the path it names. A move or copy
-    // changes both ends: a protected file moved away, copied over or copied out (DYD-1734's cut rows).
+    // The kind, in the spec's words, and the command each refusal's Detected line names, and the path.
+    // A move or copy changes both ends: a protected file moved away, copied over or copied out
+    // (DYD-1734's cut rows). Creating a link and clearing content are writes.
     [Theory]
-    [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected path is refused - write, delete, move, copy, permission change - with Detected naming it; the whitelist does not apply; every caller")]
-    [InlineData("Bash", "echo x > dydo/index.md", "dydo/index.md", ">", null)]
-    [InlineData("Bash", "printf x >> dydo.json", "dydo.json", ">>", null)]
-    [InlineData("Bash", "tee dydo/files-off-limits.md", "dydo/files-off-limits.md", "tee", null)]
-    [InlineData("Bash", "touch docs/charter.md", "docs/charter.md", "touch", null)]
-    [InlineData("Bash", "truncate -s 0 dydo/index.md", "dydo/index.md", "truncate", null)]
-    [InlineData("Bash", "sed --in-place 's/a/b/' docs/charter.md", "docs/charter.md", "sed -i", null)]
-    [InlineData("Bash", "rm dydo/files-off-limits.md", "dydo/files-off-limits.md", "rm", null)]
-    [InlineData("Bash", "unlink docs/charter.md", "docs/charter.md", "unlink", null)]
-    [InlineData("Bash", "mv dydo/index.md gone.md", "dydo/index.md", "mv", null)]
-    [InlineData("Bash", "mv other.md dydo/index.md", "dydo/index.md", "mv", null)]
-    [InlineData("Bash", "cp evil.json dydo.json", "dydo.json", "cp", null)]
-    [InlineData("Bash", "cp permissive.md dydo/files-off-limits.md", "dydo/files-off-limits.md", "cp", null)]
-    [InlineData("Bash", "cp dydo/index.md backup.md", "dydo/index.md", "cp", null)]
-    [InlineData("Bash", "cp -t dydo notes.md docs/charter.md", "docs/charter.md", "cp", null)]
-    [InlineData("Bash", "ln -sf elsewhere.md docs/charter.md", "docs/charter.md", "ln", null)]
-    [InlineData("Bash", "chmod 777 dydo.json", "dydo.json", "chmod", null)]
-    [InlineData("Bash", "chown nobody dydo/index.md", "dydo/index.md", "chown", null)]
-    [InlineData("Bash", "ls; rm dydo.json", "dydo.json", "rm", null)]
-    [InlineData("Bash", "cat notes.md && echo x > docs/charter.md", "docs/charter.md", ">", null)]
-    [InlineData("PowerShell", "Set-Content dydo/index.md hello", "dydo/index.md", "Set-Content", null)]
-    [InlineData("PowerShell", "Add-Content docs/charter.md hello", "docs/charter.md", "Add-Content", null)]
-    [InlineData("PowerShell", "Clear-Content dydo.json", "dydo.json", "Clear-Content", null)]
-    [InlineData("PowerShell", "Remove-Item dydo/files-off-limits.md", "dydo/files-off-limits.md", "Remove-Item", null)]
-    [InlineData("PowerShell", "Move-Item dydo/index.md gone.md", "dydo/index.md", "Move-Item", null)]
-    [InlineData("PowerShell", "Copy-Item -Destination dydo.json notes.md", "dydo.json", "Copy-Item", null)]
-    [InlineData("PowerShell", "Set-Acl docs/charter.md", "docs/charter.md", "Set-Acl", null)]
-    [InlineData("Bash", "rm dydo/index.md", "dydo/index.md", "rm", "wkr-1")]
-    [InlineData("Bash", "mv notes.md docs/charter.md", "docs/charter.md", "mv", "wkr-1")]
-    [InlineData("PowerShell", "Set-Content dydo.json x", "dydo.json", "Set-Content", "wkr-1")]
+    [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected path is refused - write, delete, move, copy, permission change - with Detected naming that kind and its command; the whitelist does not apply; every caller")]
+    [InlineData("Bash", "echo x > dydo/index.md", "dydo/index.md", "write", ">", null)]
+    [InlineData("Bash", "printf x >> dydo.json", "dydo.json", "write", ">>", null)]
+    [InlineData("Bash", "tee dydo/files-off-limits.md", "dydo/files-off-limits.md", "write", "tee", null)]
+    [InlineData("Bash", "touch docs/charter.md", "docs/charter.md", "write", "touch", null)]
+    [InlineData("Bash", "truncate -s 0 dydo/index.md", "dydo/index.md", "write", "truncate", null)]
+    [InlineData("Bash", "sed --in-place 's/a/b/' docs/charter.md", "docs/charter.md", "write", "sed -i", null)]
+    [InlineData("Bash", "rm dydo/files-off-limits.md", "dydo/files-off-limits.md", "delete", "rm", null)]
+    [InlineData("Bash", "unlink docs/charter.md", "docs/charter.md", "delete", "unlink", null)]
+    [InlineData("Bash", "mv dydo/index.md gone.md", "dydo/index.md", "move", "mv", null)]
+    [InlineData("Bash", "mv other.md dydo/index.md", "dydo/index.md", "move", "mv", null)]
+    [InlineData("Bash", "cp evil.json dydo.json", "dydo.json", "copy", "cp", null)]
+    [InlineData("Bash", "cp permissive.md dydo/files-off-limits.md", "dydo/files-off-limits.md", "copy", "cp", null)]
+    [InlineData("Bash", "cp dydo/index.md backup.md", "dydo/index.md", "copy", "cp", null)]
+    [InlineData("Bash", "cp -t dydo notes.md docs/charter.md", "docs/charter.md", "copy", "cp", null)]
+    [InlineData("Bash", "ln -sf elsewhere.md docs/charter.md", "docs/charter.md", "write", "ln", null)]
+    [InlineData("Bash", "chmod 777 dydo.json", "dydo.json", "permission change", "chmod", null)]
+    [InlineData("Bash", "chown nobody dydo/index.md", "dydo/index.md", "permission change", "chown", null)]
+    [InlineData("Bash", "ls; rm dydo.json", "dydo.json", "delete", "rm", null)]
+    [InlineData("Bash", "cat notes.md && echo x > docs/charter.md", "docs/charter.md", "write", ">", null)]
+    [InlineData("PowerShell", "Set-Content dydo/index.md hello", "dydo/index.md", "write", "Set-Content", null)]
+    [InlineData("PowerShell", "Add-Content docs/charter.md hello", "docs/charter.md", "write", "Add-Content", null)]
+    [InlineData("PowerShell", "Clear-Content dydo.json", "dydo.json", "write", "Clear-Content", null)]
+    [InlineData("PowerShell", "Remove-Item dydo/files-off-limits.md", "dydo/files-off-limits.md", "delete", "Remove-Item", null)]
+    [InlineData("PowerShell", "Move-Item dydo/index.md gone.md", "dydo/index.md", "move", "Move-Item", null)]
+    [InlineData("PowerShell", "Copy-Item -Destination dydo.json notes.md", "dydo.json", "copy", "Copy-Item", null)]
+    [InlineData("PowerShell", "Set-Acl docs/charter.md", "docs/charter.md", "permission change", "Set-Acl", null)]
+    [InlineData("Bash", "rm dydo/index.md", "dydo/index.md", "delete", "rm", "wkr-1")]
+    [InlineData("Bash", "mv notes.md docs/charter.md", "docs/charter.md", "move", "mv", "wkr-1")]
+    [InlineData("Bash", "chmod 600 dydo.json", "dydo.json", "permission change", "chmod", "wkr-1")]
+    [InlineData("PowerShell", "Set-Content dydo.json x", "dydo.json", "write", "Set-Content", "wkr-1")]
+    [InlineData("PowerShell", "Copy-Item notes.md docs/charter.md", "docs/charter.md", "copy", "Copy-Item", "wkr-1")]
     public async Task ProtectedPath_EveryShellChange_IsRefusedNamingTheOperation(
-        string tool, string command, string path, string commandWord, string? agentId)
+        string tool, string command, string path, string kind, string commandWord, string? agentId)
     {
         await InitWithTiersAsync();
 
@@ -51,7 +54,10 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
 
         Assert.StartsWith(ProtectedRefusal, reason);
         Assert.Contains($"Path: {path}", reason);
-        Assert.Matches($@"Detected: \w+ via {System.Text.RegularExpressions.Regex.Escape(commandWord)}(\r?\n|$)", reason);
+        var detected = System.Text.RegularExpressions.Regex.Match(reason, @"Detected: (?<kind>[^\r\n]+?) via (?<command>[^\r\n]+)");
+        Assert.True(detected.Success, $"No Detected line in: {reason}");
+        Assert.Equal(kind.Replace(" ", ""), detected.Groups["kind"].Value.Replace(" ", ""), ignoreCase: true);
+        Assert.Equal(commandWord, detected.Groups["command"].Value.TrimEnd());
     }
 
     // The one Detected line the spec prints in full (guard-system-paths.md).

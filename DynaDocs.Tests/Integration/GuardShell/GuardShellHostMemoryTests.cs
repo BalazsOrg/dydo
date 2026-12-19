@@ -49,7 +49,8 @@ public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
     }
 
     // Every kind of change the shell names: a write, an edit in place, a delete, a move in or away, a
-    // copy in, by its last path or by the flag that names its destination, a permission change.
+    // copy in (by its last path, by the flag that names its destination, separate or after =, or by
+    // robocopy's second path), a permission change.
     [Theory]
     [Trait("Job", "contract: DR 055 and guard-system-bash.md part 5 every extracted operation that can change a host memory file is refused - write, delete, move either way, copy in, permission change - in the top-level and the worker lane")]
     [InlineData("Bash", "tee -a .claude/agent-memory/r/MEMORY.md", null)]
@@ -60,6 +61,10 @@ public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
     [InlineData("Bash", "mv .claude/agent-memory/r/MEMORY.md notes.md", null)]
     [InlineData("Bash", "cp notes.md ~/.claude/projects/p/memory/MEMORY.md", null)]
     [InlineData("Bash", "cp -t {X}/memories notes.md", null)]
+    [InlineData("Bash", "cp --target-directory=.claude/agent-memory/r notes.md", null)]
+    [InlineData("PowerShell", "robocopy src .claude/agent-memory/r note.md", null)]
+    [InlineData("Bash", "cp --target-directory=.claude/agent-memory/r notes.md", "wkr-1")]
+    [InlineData("PowerShell", "robocopy src .claude/agent-memory/r note.md", "wkr-1")]
     [InlineData("Bash", "chmod 600 {X}/memories/note.md", null)]
     [InlineData("Bash", "ls; rm {X}/memories/note.md", null)]
     [InlineData("Bash", "bash -c \"rm .claude/agent-memory/r/MEMORY.md\"", null)]
