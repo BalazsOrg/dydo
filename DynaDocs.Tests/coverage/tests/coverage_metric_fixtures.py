@@ -1,0 +1,65 @@
+"""Shared fixtures of the coverage-metric tests (test_coverage_metric.py, test_coverage_notes.py,
+test_coverage_verdicts.py): an adapter run directory, a node collector report and the JavaScript
+join driver, moved here unchanged when test_coverage_metric.py was split by responsibility."""
+import json
+import sys
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+ROOT = TOOLS.parents[1]
+CANDIDATE = {'commit': 'c0ffee', 'dirty': False, 'sourceFingerprint': 'f'}
+
+
+def _module(path, cognitive=1, lines=None, methods=None):
+    lines = {'1': 1, '2': 0} if lines is None else lines
+    if methods is None:
+        methods = [{'id': f'{path}::f', 'cc': 1, 'cognitive': cognitive, 'parameters': 1,
+                    'covered': 1, 'total': 2, 'constructor': False}]
+    return {'path': path, 'language': 'javascript', 'executable': True,
+            'lines': lines, 'branches': {}, 'methods': methods}
+
+
+class _Run:
+    """An adapter run directory laid out as gate_adapter.main lays it out."""
+
+    def __init__(self, folder):
+        self.output = Path(folder) / 'results'
+        self.run = self.output / 'assurance' / 'run-1'
+        self.run.mkdir(parents=True)
+        self.raw = self.run / 'raw-1'
+        self.inventory = self.run / 'inventory.json'
+
+    def write_inventory(self, sources, projects=()):
+        self.inventory.write_text(json.dumps({'schema': 1, 'sources': sources, 'projects': list(projects)}),
+                                  encoding='utf-8')
+
+    def publish(self, stack, report):
+        from gate_adapter import publish
+        summary = self.output / 'adapters' / f'{stack}-coverage.json'
+        exit_code = publish(summary, self.run, stack, 'coverage', report, CANDIDATE, self.inventory)
+        return exit_code, json.loads(summary.read_text(encoding='utf-8'))
+
+
+def _node_report(run, sources, modules):
+    """The node collector's report, its campaign measuring `modules` and passing its suite."""
+    import gate_adapter
+    run.write_inventory([{'path': path, 'language': 'javascript', 'role': 'target'} for path in sources])
+
+    def campaign(_argv, _cwd):
+        run.raw.mkdir()
+        (run.raw / 'joined.json').write_text(json.dumps({'modules': modules}), encoding='utf-8')
+        return 0
+
+    with (mock.patch.object(gate_adapter, 'run_coverage_command', side_effect=campaign),
+          mock.patch('inventory.git_file_state', return_value=([], [])),
+          mock.patch('gate_collect.repository_inputs', return_value={'facts': {}, 'errors': []})):
+        return gate_adapter.collect_node_coverage(ROOT, run.raw, run.inventory, 'f')
+
+
+_JS_JOIN_DRIVER = """const { join } = require(process.argv[2]);
+const metrics = { moduleMetrics: () => ({}), analyze: () => ({ methods: [
+  { id: 'f', start: 0, end: 15, line: 1, column: 0, end_line: 1, end_column: 15 }] }) };
+process.stdout.write(JSON.stringify(join(process.argv[3], process.argv[4], JSON.parse(process.argv[5]), metrics)));
+"""

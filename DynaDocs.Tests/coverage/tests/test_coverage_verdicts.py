@@ -2,7 +2,8 @@
 
 A failed suite is the coverage row's verdict, exit 1, whatever the measurement did; a measurement that
 fails after a passing suite is no report, exit 2. Split from test_coverage_metric.py by
-responsibility; its shared fixtures stay there."""
+responsibility; the shared fixtures are in coverage_metric_fixtures.py, and the statechart selection
+stays in test_coverage_metric.py."""
 import contextlib
 import json
 import subprocess
@@ -12,7 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_coverage_metric import ROOT, TOOLS, _STATECHART_SELECTION, _Run
+from coverage_metric_fixtures import ROOT, TOOLS, _Run
+from test_coverage_metric import _STATECHART_SELECTION
 
 
 def _reported(suite, returncode, failures=()):

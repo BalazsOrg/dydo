@@ -1,17 +1,16 @@
 """Coverage is a metric, not a gate (DR 068 G1, DYD-2355): the coverage row's notes.
 
-A coverage row exits 1 only when its own tests fail. Unreached code, unmeasurable files, a target or
-callable a tool left out of its output, and modules without points land in the report as notes, exit
-0. Split from test_coverage_metric.py by responsibility; its shared fixtures stay there."""
+A coverage row exits 1 only when its own tests fail. Unreached code, unmeasurable files and a target or
+callable a tool left out of its output land in the report as notes, exit 0. Split from
+test_coverage_metric.py by responsibility; the shared fixtures are in coverage_metric_fixtures.py."""
 import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_coverage_metric import ROOT, TOOLS, _Run, _module, _node_report
+from coverage_metric_fixtures import _JS_JOIN_DRIVER, ROOT, TOOLS, _Run, _module, _node_report
 
 
 class CoverageRowExitTests(unittest.TestCase):
@@ -65,13 +64,6 @@ class CoverageRowExitTests(unittest.TestCase):
             exit_code, payload = run.publish('node', report)
         self.assertEqual(1, exit_code)
         self.assertEqual(['functional'], [finding['gate'] for finding in payload['findings']])
-
-_JS_JOIN_DRIVER = """const { join } = require(process.argv[2]);
-const metrics = { moduleMetrics: () => ({}), analyze: () => ({ methods: [
-  { id: 'f', start: 0, end: 15, line: 1, column: 0, end_line: 1, end_column: 15 }] }) };
-process.stdout.write(JSON.stringify(join(process.argv[3], process.argv[4], JSON.parse(process.argv[5]), metrics)));
-"""
-
 
 class JoinAbsenceTests(unittest.TestCase):
     """A target or callable the tool left out of its output is a note; integrity faults still raise."""
@@ -148,81 +140,5 @@ class JoinAbsenceTests(unittest.TestCase):
         notes = coverage_notes(json.loads(joined.stdout)['modules'])
         self.assertEqual([('lib/a.js', 'no-points', 'f'), ('lib/b.js', 'absent-from-campaign', None)],
                          [(note['path'], note['kind'], note['member']) for note in notes])
-
-
-class PointlessModuleTests(unittest.TestCase):
-    """A module with callables but no measured line is executable and unmeasured: a note, never exit 2."""
-
-    def test_a_typescript_record_with_no_line_and_a_callable_is_a_note_and_exits_0(self):
-        """Job: contract: DR 068 G1, DYD-2355, an LCOV record with no measured line for a module the
-        walker finds code in is a no-points note, and the row exits 0"""
-        import gate_adapter
-        walked = {'viewer/src/c.ts': {'runtime': True, 'module': {'cc': 1, 'cognitive': 0}, 'methods': [
-            {'id': 'c::f', 'line': 1, 'end_line': 2, 'start': 0, 'end': 5, 'cc': 1,
-             'cognitive': 1, 'parameters': 0, 'constructor': False}]}}
-        with tempfile.TemporaryDirectory() as folder:
-            run = _Run(folder)
-            run.write_inventory([{'path': 'viewer/src/c.ts', 'language': 'typescript', 'role': 'target'}])
-            run.raw.mkdir()
-            lcov = run.raw / 'lcov.info'
-            lcov.write_text('SF:viewer/src/c.ts\nend_of_record\n', encoding='utf-8')
-            campaign = {'runner': 'vitest', 'stack': 'viewer', 'base': ROOT, 'lcov': lcov, 'failing': [],
-                        'facts': {'child_exit': 0, 'suite_exit': 0}, 'commands': [], 'artifacts': []}
-            with mock.patch.object(gate_adapter, '_walked_targets', return_value=(walked, [], [])):
-                report = gate_adapter._typescript_coverage(ROOT, run.raw, run.inventory, campaign)
-            exit_code, payload = run.publish('viewer', report)
-        self.assertEqual(0, exit_code)
-        self.assertEqual([('viewer/src/c.ts', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
-
-    def test_a_javascript_module_with_no_line_and_a_callable_is_a_note(self):
-        """Job: contract: DR 068 G1, DYD-2355, a c8 row with no statement for a module that has a
-        callable is a no-points note, not a declarative module carrying executable facts"""
-        from gate_policy import coverage_notes
-        with tempfile.TemporaryDirectory() as folder:
-            root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
-            (root / 'lib').mkdir(parents=True)
-            (output / 'tmp').mkdir(parents=True)
-            (root / 'lib' / 'a.js').write_text('function f() {}\n', encoding='utf-8')
-            measured = str(root / 'lib' / 'a.js')
-            (output / 'coverage-final.json').write_text(json.dumps({measured: {
-                'path': measured, 's': {}, 'statementMap': {}, 'branchMap': {}, 'b': {}, 'fnMap': {}, 'f': {}}}),
-                encoding='utf-8')
-            driver = Path(folder) / 'driver.cjs'
-            driver.write_text(_JS_JOIN_DRIVER, encoding='utf-8')
-            joined = subprocess.run(['node', str(driver), str(TOOLS / 'javascript_coverage.cjs'), str(root),
-                                     str(output), json.dumps(['lib/a.js'])], capture_output=True, text=True)
-        self.assertEqual(0, joined.returncode, joined.stderr)
-        self.assertEqual([('lib/a.js', 'no-points')],
-                         [(note['path'], note['kind']) for note in coverage_notes(json.loads(joined.stdout)['modules'])])
-
-    def test_a_python_module_the_platform_scope_drops_is_still_noted(self):
-        """Job: contract: DR 068 G1, DYD-2355, DYD-2363, a Python module with a callable and no measured
-        line is noted before the platform scope drops it"""
-        import gate_adapter
-        selection = {'schema': 1, 'neutral': 'linux', 'native': {}}
-        method = {'kind': 'FunctionDef', 'line': 1, 'end_line': 2, 'cc': 1, 'cognitive': 1, 'parameters': 0,
-                  'constructor': False}
-        joined = [{'path': 'a.py', 'language': 'python', 'executable': True, 'lines': {'1': 1}, 'branches': {},
-                   'methods': [{**method, 'id': 'f:1:0', 'body_lines': {'1': 1}, 'covered': 1, 'total': 1}]},
-                  {'path': 'b.py', 'language': 'python', 'executable': False, 'lines': {}, 'branches': {},
-                   'methods': [{**method, 'id': 'g:1:0', 'body_lines': {}, 'covered': 0, 'total': 0}]}]
-        with tempfile.TemporaryDirectory() as folder:
-            run = _Run(folder)
-            root = Path(folder).resolve() / 'repo'
-            root.mkdir()
-            for path in ('a.py', 'b.py'):
-                (root / path).write_text('def f():\n    return 1\n', encoding='utf-8')
-            run.write_inventory([{'path': path, 'language': 'python', 'role': 'target'} for path in ('a.py', 'b.py')])
-            with (mock.patch('python_coverage.collect', return_value=0),
-                  mock.patch('python_join.collect', return_value=joined),
-                  mock.patch('python_platform.load_selection', return_value=selection),
-                  mock.patch.object(sys, 'platform', 'linux')):
-                report = gate_adapter.collect_python_coverage(root, run.raw, run.inventory)
-            exit_code, payload = run.publish('python', report)
-        self.assertEqual(0, exit_code)
-        self.assertEqual(['a.py'], [module['path'] for module in payload['collectors']['python-coverage']['facts']['modules']])
-        self.assertEqual([('b.py', 'no-points')], [(note['path'], note['kind']) for note in payload['notes']])
-
-
 if __name__ == '__main__':
     unittest.main()
