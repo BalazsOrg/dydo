@@ -17,7 +17,8 @@ public static partial class GuardCommand
 {
     /// <summary>
     /// dydo subcommands a sub-agent may run: the documentation checks and the testing facade (check, fix,
-    /// gap-check), read-only inspection (graph, validate, survey), help/version and the machine mode every
+    /// gap-check, and test, whose gate and dashboard verbs pass with it), read-only inspection (graph,
+    /// validate, survey), help/version and the machine mode every
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
     /// pr-ready before they open a PR, merge what a change's officer runs to merge its reviewed PR
     /// into its feature branch; survey is what the admiral check-in's surveyor runs;
@@ -29,7 +30,7 @@ public static partial class GuardCommand
     /// </summary>
     internal static readonly string[] WorkerAllowedDydoSubcommands =
     [
-        "check", "fix", "gap-check", "graph", "validate", "mode", "clean", "pr-ready", "merge",
+        "check", "fix", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "merge",
         "survey", "statechart", "archive", "help", "version"
     ];
 
