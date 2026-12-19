@@ -181,12 +181,9 @@ restore and join code the old rows skipped is now on the path.
 | 5. The diagnosis tag and the note kind | The status-2 twin, explicit unavailability and the `absent-from-campaign` kind are checked | G12, G13, G14 |
 | 6. Copied trees never faced replacement | `copy_tree` after replacement, two levels deep; the positive row is planted | H07, H08, H09, H10 |
 
-**Shoulds, folded in.**
-- [DYD-3415](https://linear.app/bodnar-balazs/issue/DYD-3415): the fake escapes its XML. The area
-  ran green under `TMPDIR=/tmp/dyd3378-a&b` and left nothing there.
-- [DYD-3414](https://linear.app/bodnar-balazs/issue/DYD-3414): the campaign classes skip on Windows
-  by name, since the fake is a POSIX shell stub and the brief asks for no Windows proof. The
-  `PATH`-safety check now tests `os.pathsep`, not `:`.
+**Shoulds, folded in.** DYD-3415: the fake escapes its XML; green under `TMPDIR=/tmp/dyd3378-a&b`.
+DYD-3414: the campaign classes, a POSIX shell stub, skip on Windows by name; the `PATH` check
+uses `os.pathsep`.
 
 **Hosted `python-tests` at `eea577f95`.** These are two causes, both in this leaf's files:
 - **Windows:** 40 errors. Each was a campaign row refusing the `C:\…` temp folder in its `:` check,
@@ -208,10 +205,18 @@ restore and join code the old rows skipped is now on the path.
 | Blocker 2: the stub put the checkout path into shell source | The stub reads `$FAKE_DOTNET_PYTHON` and `$FAKE_DOTNET_SCRIPT`, and runs a copy of the fake inside the scratch tree; a row runs under `…/O'Brien $(touch INJECTED)/…` | F01 (paths written into the stub as shell source) |
 | Should [DYD-3424](https://linear.app/bodnar-balazs/issue/DYD-3424): a stub that cannot run fell through to the system `dotnet` | `PATH` is the scratch folder alone; setup probes the stub and refuses one that cannot run | F02 (system folders back on `PATH`), F03 (refusal dropped) |
 
-The F plants edit the fixture: the finding was in the test's own launcher, so its red check plants
-the launcher's old form. The quote row ran against the real launcher on this host, under the 4G cap.
-The only command its path could inject, `touch INJECTED`, is confined to the row's temp folder, and
-the row asserts the file never appears.
+The F plants edit the fixture: the finding was in its own launcher. The quote row's injectable
+`touch INJECTED` is confined to its temp folder, and the row asserts the file never appears.
+
+## Round 4 (DYD-3555) and its fix
+
+Three fixture children of the shared coverage tests wrote outside their cases. Fix `9973c47ed`
+([DYD-3558](https://linear.app/bodnar-balazs/issue/DYD-3558)): `child_environment()` in
+`coverage_metric_fixtures.py` drops every `GIT_*` variable, `NODE_V8_COVERAGE` and
+`PYTHONPYCACHEPREFIX`, and turns off child bytecode. It covers `PlatformUnionTests.setUp` (the
+union's git calls too), the four Node launch sites and both `python_suite` rows. Replayed against
+sibling decoys in private scratch: on `f40cb3312` the decoys gained a commit, 7 V8 dumps and 79
+bytecode files; after it, none. 306 tests.
 
 ## Out of area
 
