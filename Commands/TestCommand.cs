@@ -15,8 +15,9 @@ using DynaDocs.Utils;
 /// </summary>
 public static class TestCommand
 {
+    // dydo's DYTEST pin: the full tag URL DYTEST's install guide asks consumers to keep (DYD-3494).
     internal const string NotInstalled =
-        "dydo test: DYTEST is not installed: no runnable dytest on PATH. Install it with pipx from github.com/BalazsOrg/dytest (see its docs/install.md).";
+        "dydo test: DYTEST is not installed: no runnable dytest on PATH. Install the pinned v0.2.0 from github.com/BalazsOrg/dytest: pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0' (see its docs/install.md).";
 
     public static Command Create()
     {

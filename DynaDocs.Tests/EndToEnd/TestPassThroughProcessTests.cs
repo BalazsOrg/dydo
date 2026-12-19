@@ -72,6 +72,8 @@ public sealed class TestPassThroughProcessTests : IDisposable
         Assert.True(lines.Length == 1, $"expected one stderr line, got:\n{stderr}");
         Assert.Contains("DYTEST is not installed", lines[0]);
         Assert.Contains("github.com/BalazsOrg/dytest", lines[0]);
+        // The pin is the full tag URL, installed with pipx --force (DYD-3494), never a branch.
+        Assert.Contains("pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'", lines[0]);
     }
 
     // PATH holds only the case's folder, so the stand-in is the only dytest dydo can find; dotnet
