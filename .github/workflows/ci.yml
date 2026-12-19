@@ -767,6 +767,35 @@ jobs:
           path: viewer/dist
           if-no-files-found: error
 
+  # The Node test stack: eslint-plugin-dydo's rules, its structure and test-placement checks, the
+  # npm launcher and the assurance scripts. The ordering tests import the locked ESLint stack.
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+          cache: pnpm
+          cache-dependency-path: DynaDocs.Tests/coverage/pnpm-lock.yaml
+
+      - name: Install locked coverage dependencies
+        run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
+
+      - name: Node tests
+        run: node DynaDocs.Tests/coverage/node_tests.cjs
+
   build:
     needs: viewer
     runs-on: ubuntu-latest
