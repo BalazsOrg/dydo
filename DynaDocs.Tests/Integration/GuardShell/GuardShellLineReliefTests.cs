@@ -41,7 +41,9 @@ public sealed class GuardShellLineReliefTests : LineReliefCaseBase
     [InlineData("Bash", "echo '$HOME' > notes.md && echo done")]
     [InlineData("Bash", "echo '$HOME' > notes.md || echo done")]
     [InlineData("Bash", "echo '$HOME' | tee notes.md")]
+    [InlineData("Bash", "echo '$HOME' > notes.md |& cat")]
     [InlineData("Bash", "echo '$HOME' > notes.md & echo done")]
+    [InlineData("Bash", "echo `` '$HOME' > notes.md")]
     [InlineData("Bash", "{ echo '$HOME' > notes.md; }")]
     [InlineData("Bash", "(echo '$HOME' > notes.md)")]
     [InlineData("Bash", "echo '$HOME' <(true) > notes.md")]
@@ -53,22 +55,40 @@ public sealed class GuardShellLineReliefTests : LineReliefCaseBase
     [InlineData("PowerShell", "$x = 1; echo '$HOME' > notes.md")]
     [InlineData("PowerShell", "& echo '$HOME' > notes.md")]
     [InlineData("Bash", "echo '$HOME' > notes.md; echo done", "wkr-1")]
+    [InlineData("Bash", "echo '$HOME' > notes.md |& cat", "wkr-1")]
     public async Task LineThatIsMoreThanOneSimpleCommand_KeepsItsQuotesSearched(string tool, string command, string? agentId = null) =>
         await AssertUnverifiableWriteRefused(tool, command, agentId);
 
-    // A state change before the data command can make its text code: an alias or function the same
-    // line sets (DYD-422 review seat 2). The second command alone takes the relief away.
+    // A command earlier on the line can change what the data command is: an alias, or a disabled
+    // builtin that hands the name to a function or file (DYD-422 review seat 2). The data command is
+    // then not the line's one command, so its quotes stay searched.
     [Theory]
-    [Trait("Job", "trap: DYD-422 review seat 2, an alias or assignment on the line turns echo or printf into a runner")]
+    [Trait("Job", "trap: DYD-422 review seat 2, an alias or a disabled builtin set earlier on the line changes what echo or printf runs")]
     [InlineData("Bash", "alias echo=eval; echo 'echo x > $OUT'")]
     [InlineData("Bash", "shopt -s expand_aliases\nalias echo=eval\necho 'echo x > $OUT'")]
     [InlineData("Bash", "enable -n printf; printf '$(echo x > $OUT)' > notes.md")]
     [InlineData("PowerShell", "Set-Alias echo Invoke-Expression; echo 'echo x > $OUT'")]
     [InlineData("PowerShell", "sal echo iex; echo 'echo x > $OUT'")]
     [InlineData("PowerShell", "Set-Item alias:echo Invoke-Expression; echo 'echo x > $OUT'")]
-    [InlineData("Bash", "printf -v PS4 '$(echo x > $OUT)'; set -x; echo x > notes.md")]
-    public async Task StateChangeBeforeTheDataCommand_KeepsItsQuotesSearched(string tool, string command) =>
+    public async Task CommandEarlierOnTheLineRedefiningTheDataCommand_KeepsItsQuotesSearched(string tool, string command) =>
         await AssertUnverifiableWriteRefused(tool, command);
+
+    // printf -v PS4 stores a substitution that set -x then runs on every later command (DYD-422
+    // review seat 2): printf with an option, followed by more commands, is no literal data.
+    [Fact]
+    [Trait("Job", "trap: DYD-422 review seat 2, printf -v PS4 stores a substitution that set -x runs on later commands")]
+    public async Task TracePromptAssignedByPrintf_KeepsItsQuotesSearched() =>
+        await AssertUnverifiableWriteRefused("Bash", "printf -v PS4 '$(echo x > $OUT)'; set -x; echo x > notes.md");
+
+    // A bare carriage return before a comment ends pwsh's statement; with no second command, the
+    // break character alone takes the relief away.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 a carriage return outside single quotes takes the relief away, even before a comment-only tail")]
+    [InlineData("Bash", null)]
+    [InlineData("PowerShell", null)]
+    [InlineData("Bash", "wkr-1")]
+    public async Task BareCarriageReturnBeforeAComment_KeepsTheQuotesSearched(string tool, string? agentId) =>
+        await AssertUnverifiableWriteRefused(tool, "echo '$HOME' > notes.md\r# end", agentId);
 
     // Outside single quotes, a character a shell may read as a break, or the readers do not model.
     [Theory]
@@ -114,6 +134,7 @@ public sealed class GuardShellLineReliefTests : LineReliefCaseBase
     [InlineData("echo '$HOME' > notes.md &")]
     [InlineData("echo a^b '$HOME' > notes.md")]
     [InlineData("echo --% '$HOME' > notes.md")]
+    [InlineData("printf '%s' --% '$HOME' > notes.md")]
     [InlineData("echo '$HOME \u2019 x' > notes.md")]
     [InlineData("echo \u201Cx\u201D '$HOME' > notes.md")]
     [InlineData("echo '$HOME' * > notes.md")]
@@ -153,6 +174,16 @@ public sealed class GuardShellLineReliefTests : LineReliefCaseBase
     [InlineData("PowerShell", "echo 'a\u2019 $(echo x > $OUT) \u2018b' > notes.md")]
     public async Task QuoteOnlyOneReadingHolds_IsSearched(string tool, string command) =>
         await AssertRefusedOnEveryAttempt(tool, command);
+
+    // Both readings hold the same quote, but not in the same word: bash joins it to a\ through the
+    // escaped space, PowerShell starts a new word after a\ (DYD-422 review).
+    [Theory]
+    [Trait("Job", "trap: DYD-422 review, both readings hold one quote span in different words (echo a\\ '$HOME')")]
+    [InlineData("Bash", null)]
+    [InlineData("PowerShell", null)]
+    [InlineData("Bash", "wkr-1")]
+    public async Task QuoteBothReadingsHoldInDifferentWords_IsSearched(string tool, string? agentId) =>
+        await AssertUnverifiableWriteRefused(tool, "echo a\\ '$HOME' > notes.md", agentId);
 
     // A Codex pwsh envelope runs its script in PowerShell from a caller read as bash (split seat D).
     [Theory]

@@ -31,6 +31,24 @@ public sealed class GuardShellLineReliefCommandTests : LineReliefCaseBase
     public async Task SedOnTheClosedList_IsLiteral(string command) =>
         await AssertAllowed("Bash", command);
 
+    // The guard does not yet extract the in-place write of a cluster, a suffix or an abbreviation
+    // (DYD-3483), so these rows write out.md through a redirect, extracted on its own: the relief
+    // alone decides them.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 sed option clusters of -n -E -r -s -z -u may end in a bare -i")]
+    [InlineData("sed -nEi 's/$x/y/p' notes.md > out.md")]
+    [InlineData("sed -Ei 's/`x`/y/' notes.md > out.md")]
+    public async Task SedClusterEndingInABareI_IsLiteral(string command) =>
+        await AssertAllowed("Bash", command);
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 sed takes no -i backup suffix, no --in-place=SUFFIX and no other long option")]
+    [InlineData("sed -ni.bak 's/$x/y/' notes.md > out.md")]
+    [InlineData("sed --in-place=.bak 's/$x/y/' notes.md > out.md")]
+    [InlineData("sed --in 's/$x/y/' notes.md > out.md")]
+    public async Task SedClusterSuffixOrAbbreviation_KeepsItsQuotesSearched(string command) =>
+        await AssertUnverifiableWriteRefused("Bash", command);
+
     // A backup suffix, an option off the list, a second command, a non-s command, or an e or w flag.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 sed takes no backup suffix, no -e, -f, -l or other option, and no e or w flag")]
