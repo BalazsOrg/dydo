@@ -133,8 +133,10 @@ class ViewerLintTests(Case):
         self.assertEqual(1, judged.exit)
 
     def test_exit_2_or_a_failure_with_no_message_is_a_gap(self):
-        """Job: contract: coverage-tools-statics.md, exit 2, or a lint failure with no message, is a gap"""
-        for name, exit, report in (('exit 2', 2, []), ('no message', 1, [])):
+        """Job: contract: coverage-tools-statics.md, exit 2, even beside a readable report holding messages, or
+        a lint failure with no message, is a gap"""
+        messages = [{'filePath': '@ROOT@/viewer/src/app.ts', 'messages': [{'ruleId': 'complexity', 'severity': 2}]}]
+        for name, exit, report in (('exit 2', 2, messages), ('no message', 1, [])):
             with self.subTest(name):
                 _stage, judged = self.lint(exit, report)
 

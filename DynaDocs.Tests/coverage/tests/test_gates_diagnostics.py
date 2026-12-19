@@ -85,10 +85,13 @@ class PythonDeadCodeTests(Case):
 DOTNET = '''import json, os
 diagnostics = json.loads({diagnostics!r})
 args = sys.argv[1:]
+with open({calls!r}, "a") as stream:
+    stream.write(json.dumps(args) + "\\n")
 log = [arg for arg in args if arg.startswith("-p:ErrorLog=")]
 if not log:
     raise SystemExit({prepare})
-if {write_sarif}:
+# Like the compiler, write analyzer SARIF only when the analyzers run in this build.
+if {write_sarif} and "-p:RunAnalyzers=true" in args and "-p:RunAnalyzersDuringBuild=true" in args:
     root = os.getcwd()
     for row in diagnostics:
         for location in row["locations"]:
@@ -113,18 +116,25 @@ class CSharpAnalyzerTests(Case):
         repository = self.repository()
         repository.write('App/App.csproj', '<Project />\n')
         repository.write('App/App.cs', 'namespace App { class C { int F() { return 1; } } }\n')
+        calls = repository.scratch.path / 'dotnet-calls.jsonl'
         repository.program('dotnet', DOTNET.format(diagnostics=json.dumps(diagnostics), prepare=prepare, exit=exit,
-                                                   write_sarif=write_sarif))
+                                                   write_sarif=write_sarif, calls=str(calls)))
         projects = [{'path': 'App/App.csproj', 'test': False, 'compile': ['App/App.cs'], 'assembly': None}]
-        return repository.collect('dotnet', 'csharp-analyzers', projects=projects)
+        judged = repository.collect('dotnet', 'csharp-analyzers', projects=projects)
+        self.calls = [json.loads(line) for line in calls.read_text(encoding='utf-8').splitlines()]
+        return judged
 
     def test_a_suppressed_diagnostic_on_maintained_source_is_itself_a_finding(self):
-        """Job: contract: coverage-tools-statics.md, a suppressed C# analyzer diagnostic on maintained source
-        is reported as maintained-diagnostic-suppression; an unsuppressed warning or error is an analyzer
-        finding, and a note is none"""
+        """Job: contract: coverage-tools-statics.md, two dotnet build passes per project, the second with
+        RunAnalyzers and an ErrorLog; a suppressed analyzer diagnostic on maintained source is reported as
+        maintained-diagnostic-suppression, an unsuppressed warning or error is an analyzer finding, and a
+        note is none"""
         judged = self.collect([sarif('CA1822', 'warning', suppressed=True), sarif('CA2000', 'error'),
                                sarif('IDE0005', 'note')], exit=1)
 
+        self.assertEqual([('build', 'App/App.csproj', False), ('build', 'App/App.csproj', True)],
+                         [(call[0], call[1], '-p:RunAnalyzers=true' in call and any(
+                             arg.startswith('-p:ErrorLog=') for arg in call)) for call in self.calls])
         self.assertEqual([('maintained-diagnostic-suppression', 'CA1822'), ('csharp-analyzer', 'CA2000')],
                          [(row['gate'], row['rule']) for row in judged['csharp-analyzers']['findings']])
         self.assertEqual(1, judged.exit)

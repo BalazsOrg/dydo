@@ -164,12 +164,14 @@ class JavaScriptModuleCycleTests(Case):
 
     def test_an_unresolved_import_is_named(self):
         """Job: contract: coverage-tools-statics.md, dependency-cruiser over the maintained set reports
-        unresolved imports, and the collector does not pass one"""
-        judged = self.collect({'lib/a.mjs': [depends('missing', couldNotResolve=True)]})
+        unresolved imports: the row does not pass and names the importing module and the import"""
+        judged = self.collect({'lib/a.mjs': [depends('./missing.mjs', couldNotResolve=True)]})
 
-        self.assertEqual({'Unresolved native JavaScript dependency'}, set(judged.messages('javascript-dependencies')))
-        self.assertEqual([], judged['javascript-dependencies']['findings'])
-        self.assertEqual(2, judged.exit)
+        row = judged['javascript-dependencies']
+        self.assertNotEqual('pass', row['status'])
+        named = [(item['path'], item['dependency']['resolved']) for item in row['findings'] + row['errors']
+                 if 'dependency' in item]
+        self.assertIn(('lib/a.mjs', './missing.mjs'), named)
 
 
 if __name__ == '__main__':

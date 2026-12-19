@@ -6,7 +6,6 @@ enclosing namespace to the symbol's containing namespace, keeping only edges who
 declare a type in that project's maintained trees. The producer and the fixture builds are
 gatemetrics_fixtures' (DYD-3403): hermetic dotnet children, a cleared NuGet config, no download. Linux only."""
 import json
-import sys
 import unittest
 
 import gatemetrics_fixtures as fixtures
@@ -23,7 +22,7 @@ def edges(name, sources):
     return sorted(json.loads(result.stdout)['namespace_edges'])
 
 
-@unittest.skipUnless(sys.platform.startswith('linux'), 'the producer rows run on Linux only (16 Dec ruling)')
+@fixtures.PRODUCER_ROWS
 class NamespaceEdgeTests(unittest.TestCase):
     def test_qualified_references_link_the_enclosing_namespace_to_the_symbols(self):
         """Job: contract: coverage-tools-statics.md, a type, method, property, field or event a namespace

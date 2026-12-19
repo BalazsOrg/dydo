@@ -11,6 +11,33 @@ type: reference
 (`origin/feature/dydo-4-0-0`). It copies the method in [DYD-1734's record](./dyd-1734-guard-hook-rebuild.md).
 This record is the author's and claims no independent review.
 
+## Round 1
+
+[DYD-3502](https://linear.app/bodnar-balazs/issue/DYD-3502) failed `214e30f55` with 6 blockers, 1 should and
+1 nit. All are fixed in test code and this record. The branch merged `feature/dydo-4-0-0` at `8085bb792` first.
+1. **Derived copy.** The baseline now holds the producer's test, so fixing DYD-3477 either way leaves the
+   success row true. The refusal row breaks one prerequisite at a time: diverged bytes, no runner, no
+   producer. Plant I17 drops the runner from the check.
+2. **TypeScript dependencies.** The cruiser stand-in returns each stack's type-only cycle only under
+   `--ts-pre-compilation-deps`. The row asserts each stack's module-cycle and exit 1. Plant TS1 drops the
+   flag, and TS2 drops type-only edges.
+3. **Lint exit 2.** It now comes beside a readable report holding messages. T12 plants the exit check alone.
+4. **Versions.** The fixture adds a minimal JavaScript manifest, lock and empty store, so a matching
+   toolchain exits 0. Each failing row names one stack. The clean row asserts the Python evidence from the
+   provenance spec: the declared pin and its hash, the CPython implementation, the observed patch and the
+   lock hash. A new row covers a declared JavaScript dependency the lock does not pin. Plants V09-V14.
+5. **Documented requests.** The `projects` stand-in answers only the documented items and properties. The
+   analyzer stand-in writes SARIF only when RunAnalyzers and RunAnalyzersDuringBuild are on, and the row
+   asserts both passes. Plants P05, P06, A06 and A07.
+6. **Prose.** The unresolved-import row asserts that the row does not pass and names `lib/a.mjs` and its
+   import, whichever classification wins. The pin rows assert the failing stack and the offending value,
+   not the sentence. The caller row keeps only the package name the spec's sentence carries.
+
+- **Should:** the namespace rows use `gatemetrics_fixtures.PRODUCER_ROWS`, so a host missing a cached
+  package skips by name.
+- **Nit:** the round-0 count was 47 methods, not 49. The before time is now measured. N02-N05 are relabelled
+  by what each drops, and N08 adds the property plant.
+
 ## Scope
 
 The split comment on DYD-3329 gave part 5:
@@ -40,7 +67,8 @@ The control-dydo and row-deadline tests the brief names were part 1's. DYD-3376 
    runs at its command line. Expected values come from the spec text.
 3. **Tags.** Each method's docstring carries one `Job:`: `contract:` cites the spec source, `trap:` names
    the bug.
-4. **Red check.** 86 plants over 94 plant-test runs, all red on the final tests. Every test goes red. See Plants.
+4. **Red check.** Round 0 ran 86 plants over 94 plant-test runs. Round 1 ran 100 plants over 108 runs, all
+   red on the final tests, and every test goes red. See Plants.
 
 ## Behaviours and where they are tested
 
@@ -49,22 +77,22 @@ The control-dydo and row-deadline tests the brief names were part 1's. DYD-3376 
 | testing-measurements.md | a byte-identical animatic script is `vendored-upstream`, origin = record, commit, upstream path, blob; changed or unlisted, it is measured | `VendoredUpstreamTests` (2) |
 | testing-measurements.md | viewer TypeScript outside `viewer/src` is `typescript-outside-viewer-src` | `TypeScriptScopeTests` (1) |
 | testing-measurements.md | byte-identical statechart TypeScript is excluded with its upstream origin; changed, measured | `TypeScriptScopeTests` (1) |
-| coverage-tools-statics.md | the `viewer`/`statechart` TypeScript split | `test_each_typescript_row_judges_only_its_own_half_of_the_inventory` |
-| testing-facade.md | the derived copy is excluded only with runner, producer and matching bytes; refused otherwise, as a gap | `DerivedCopyTests` (2) |
+| coverage-tools-statics.md | the `viewer`/`statechart` TypeScript split; `--ts-pre-compilation-deps` keeps a type-only cycle | `test_each_typescript_row_judges_its_own_half_and_finds_its_type_only_cycle` |
+| testing-facade.md | the derived copy is excluded with runner, producer, producer's test and matching bytes; diverged bytes, no runner or no producer is refused, as a gap | `DerivedCopyTests` (2) |
 | coverage-tools-statics.md | `projects`: Compile, PackageReference, IsTestProject, TargetPath; roles from the compiling project; failed restore, repeated Compile, test SDK without the role, no project, an uncompiled C# file are gaps | `ProjectEvaluationTests` (4) |
 | coverage-tools-statics.md | `dependency_cycles`: each SCC of more than one member and each self-edge is one finding with sorted members; no depth bound; acyclic passes | `PythonModuleCycleTests` (3) |
 | coverage-tools-statics.md | a dynamic import is a gap, not a finding | `test_a_dynamic_import_is_a_gap_not_a_finding` |
 | coverage-tools-statics.md | dotnet edges pooled across projects; a producer build failure is a gap | `CSharpSourceTests` (2) |
 | testing-facade.md | cognitive at most 20; at most seven parameters outside constructors | `test_cognitive_complexity_over_20_and_…` |
-| coverage-tools-statics.md | JS: resolved edges between maintained files form cycles; third-party edges do not; unresolved imports are named | `JavaScriptModuleCycleTests` (2) |
+| coverage-tools-statics.md | JS: resolved edges between maintained files form cycles; third-party edges do not; an unresolved import does not pass and is named with its module | `JavaScriptModuleCycleTests` (2) |
 | coverage-tools-statics.md | GateMetrics edges: each of type, method, property, field and event links namespaces; using directives do not; both ends must declare a type in the project | `NamespaceEdgeTests` (3) |
 | coverage-tools-statics.md | statechart typecheck command; the seven unused-binding codes in an upstream file are listed, every other diagnostic is a finding; unattributable or diagnostic-less failure is a gap | `StatechartTypecheckTests` (3) |
 | coverage-tools-statics.md | viewer typecheck: each `TSnnnn` line a finding; nonzero exit with none a gap | `ViewerTypecheckTests` (2) |
-| coverage-tools-statics.md | viewer lint: `--no-inline-config`, every message (warnings too) a finding; exit 2 or no message a gap | `ViewerLintTests` (2) |
+| coverage-tools-statics.md | viewer lint: `--no-inline-config`, every message (warnings too) a finding; exit 2 (even with messages) or no message a gap | `ViewerLintTests` (2) |
 | coverage-tools-statics.md | ruff F rules (`--isolated`) and Vulture over every maintained source; tool failure or unreadable output a gap | `PythonDeadCodeTests` (2) |
 | testing-measurements.md | the three recorded dynamic Vulture uses move to `semantic_uses` by exact (path, message) | `test_the_three_recorded_dynamic_uses_…` |
-| coverage-tools-statics.md | a suppressed analyzer diagnostic on maintained source is `maintained-diagnostic-suppression`; notes are none; an incomplete analyzer pass is a gap | `CSharpAnalyzerTests` (2) |
-| coverage-tools-statics.md, -provisioning.md | `versions`: Python and .NET pins, node v26.13.0, SDK 10.0.303, declared 3.14.4; a caller without the locked packages fails the row with exit 2 | `VersionsTests` (5) |
+| coverage-tools-statics.md | two build passes, the second with analyzers on and an ErrorLog; a suppressed analyzer diagnostic on maintained source is `maintained-diagnostic-suppression`; notes are none; an incomplete analyzer pass is a gap | `CSharpAnalyzerTests` (2) |
+| coverage-tools-statics.md, -measurement.md | `versions`: a matching toolchain exits 0 with Python evidence (declared pin and hash, CPython, observed patch, lock hash), .NET closure, node and SDK; each of a missing package, a pin other than 3.14.4, an inexact or unmet lock pin, a declared JS dependency the lock lacks, another node or SDK, a drifted NuGet closure fails the row on its own stack | `VersionsTests` (7) |
 | testing-measurements.md | release proof: 120 results incl. the lane check, each once, passed, from the Release build; otherwise fail, with receipt | `ReleaseProofVerifyTests` (3) |
 
 ## Traps
@@ -96,16 +124,16 @@ Each `versions` row names the JavaScript gap rather than provisioning it.
 
 1. **Bug [DYD-3477](https://linear.app/bodnar-balazs/issue/DYD-3477):** testing-facade.md requires the
    producer's test for the derived-copy exclusion. The code checks only runner and producer, and the test
-   was deleted in DYD-1199. No row pins the disputed condition.
-2. The observed Python patch is recorded apart from the declared one. This host runs 3.14.4, so no plant can
-   make the two differ. The row asserts both, and its tag claims only the declared runtime.
+   was deleted in DYD-1199. The rows hold the producer's test present, and no row pins its absence.
+2. The observed Python patch is recorded apart from the declared one. This host runs 3.14.4, so the two
+   cannot differ here. The row asserts the observed patch against the running interpreter, and plant V12
+   drops it.
 3. `coverage-tools-statics.md` lists dependency-cruiser's "unresolved imports" beside cycles. The collector
-   reports them as a gap, not a finding. The row asserts "named, not passed", which both readings meet.
-4. Checks the spec does not name. Some behaviours have more than one guard:
-   - the lint's exit 2 also hits the no-message guard (plant T12 breaks both);
-   - a repeated release-proof result is caught four ways. A subcase now swaps one case for a repeat, so
-     only the identity check sees it (plant R09). Plant R04 deduplicated the results while reading. It was
-     dropped because it cannot go red: the length and identity checks still see the gap it leaves.
+   reports them as a gap, not a finding. The row asserts only "named, not passed", which both readings meet.
+4. A check the spec does not name: a repeated release-proof result is caught four ways. A subcase swaps
+   one case for a repeat, so only the identity check sees it (plant R09). Plant R04 deduplicated the
+   results while reading. It was dropped because it cannot go red: the length and identity checks still see
+   the gap it leaves.
 
 ## Hermeticity
 
@@ -161,13 +189,17 @@ plant RED with an assertion or the KeyError the change causes. Code is shortened
 | S07 | gate_collect | build failure ignored | producer build |
 | J01-J03 | gate_collect | third-party edges kept; unresolved ignored; no cycles | JS cycles, unresolved |
 | N01 | NamespaceDependencies.cs | using directives counted | using |
-| N02-N05 | NamespaceDependencies.cs | event, field, property, method or type symbols dropped | qualified |
+| N02, N03, N08, N04, N05 | NamespaceDependencies.cs | drops event, field, property, method, type symbols respectively | qualified |
 | N06 | NamespaceDependencies.cs | both-ends-declared filter dropped | framework |
 | N07 | NamespaceDependencies.cs | enclosing namespace taken from its container | base type |
 | T01-T06 | gate_collect | no `--pretty false`; upstream errors unjudged; TS6205 dropped; unused codes unjudged everywhere; accounting off; exit ignored | statechart command, listed, gap |
 | T07, T08 | gate_collect | no `viewer/` prefix; nonzero exit passes | viewer typecheck |
 | T09, T10 | gate_collect | no `--no-inline-config`; warnings dropped | lint messages |
-| T11, T12 | gate_collect | no-message guard off; exit 2 accepted by both guards | lint gaps |
+| T11, T12 | gate_collect | no-message guard off; exit 2 accepted | lint gaps |
+| TS1, TS2 | gate_collect | no `--ts-pre-compilation-deps`; type-only edges dropped | TypeScript split and cycle |
+| I17 | gate_inventory | runner not required | derived refused |
+| P05, P06 | gate_collect | PackageReference or TargetPath not evaluated | evaluation |
+| A06, A07 | gate_collect | second pass without RunAnalyzers, or without RunAnalyzersDuringBuild | suppression |
 | X01, X02, X08 | gate_collect | no `--isolated`; Vulture over one file; ruff findings dropped | dead-code run |
 | X03-X05 | gate_collect | ruff exit 2, Vulture exit 1, unreadable output accepted | dead-code gaps |
 | X06, X07 | gate_collect | no correction; correction by message alone | semantic uses |
@@ -178,6 +210,9 @@ plant RED with an assertion or the KeyError the change causes. Code is shortened
 | V04-V06 | gate_versions | any 3.14 patch; `>=` pins; installed version unchecked | Python pin |
 | V07 | gate_versions | closure unchecked | closure |
 | V08 | gate_versions | package versions dropped | toolchain |
+| V09-V12 | gate_versions | pin hash, implementation, lock hash or observed patch dropped | toolchain |
+| V13 | gate_versions | JS declaration-lock disagreement ignored | JS dependency |
+| V14 | gate_versions | .NET closure not recorded | .NET and runtimes |
 | R01-R03, R05, R06, R09 | release_proof | failures pass; counts, assembly, identity unchecked; no TRX passes; verdict always pass | evidence fails |
 | R07 | release_proof | always exit 1 | complete lane |
 | R08 | release-proofs.json | first proof 12 cases | 120 |
@@ -186,14 +221,16 @@ plant RED with an assertion or the KeyError the change causes. Code is shortened
 
 | | Files | Rows | Run time |
 |---|---|---|---|
-| Before (base `1fed74fae`) | 1 | 6 | - |
-| After | 7, plus 1 fixture | 49 | about 19 s, the GateMetrics producer build included |
+| Before (base `1fed74fae`) | 1 | 6 | 0.010 s |
+| Round 0 (`214e30f55`) | 7, plus 1 fixture | 47 | about 19 s, the GateMetrics producer build included |
+| Round 1 | 7, plus 1 fixture | 49 | about 27 s, the GateMetrics producer build included |
 
 Runner: the facade's Python test row, `gap_check.py test --stack python`. `run_tests.py` runs only
 `dotnet test`, and this part changes no C#, so it was not the runner for these rows. All commands ran under
 `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`.
 
-The whole Python row ran 273 tests in 79 s. It exited 1 on 9 tests (7 failures, 2 errors), all in
+The whole Python row ran 273 tests in 79 s in round 0, and 275 in 97 s in round 1 after the merge. Each time
+it exited 1 on the same 9 tests (7 failures, 2 errors), all in
 `test_coverage_metric.py` and `test_c8_campaign_dumps.py`, on `No module named 'coverage'` and the missing
 c8 (DYD-3389, DYD-3390). The same 9 fail at the base `1fed74fae`, so they are inherited. Every row of this
 part passes.

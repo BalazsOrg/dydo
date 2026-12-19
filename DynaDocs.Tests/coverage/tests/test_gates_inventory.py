@@ -131,57 +131,76 @@ class TypeScriptScopeTests(Case):
 
         self.assertEqual({STATECHART + 'test/corpus/Login/view.mjs': 'javascript'}, measured(judged))
 
-    def test_each_typescript_row_judges_only_its_own_half_of_the_inventory(self):
+    def test_each_typescript_row_judges_its_own_half_and_finds_its_type_only_cycle(self):
         """Job: contract: coverage-tools-statics.md, a TypeScript path under the statechart scripts belongs to
-        statechart and every other one to viewer"""
+        statechart and every other one to viewer, and each row's dependency-cruiser runs with
+        --ts-pre-compilation-deps, so a cycle made only of type imports is a module-cycle"""
         repository = self.repository()
-        for path in ('viewer/src/app.ts', STATECHART + 'machine.ts', 'tools/other.ts'):
-            repository.write(path, 'export const value = 1;\n')
+        pairs = {'viewer': ['viewer/src/app.ts', 'viewer/src/model.ts'],
+                 'statechart': [STATECHART + 'machine.ts', STATECHART + 'types.ts']}
+        for path in [*pairs['viewer'], *pairs['statechart'], 'tools/other.ts']:
+            repository.write(path, 'export type Value = number;\n')
         repository.write('viewer/vite.config.ts', 'export default {};\n')
         args = repository.scratch.path / 'node-args.jsonl'
-        repository.program('node', f'import json\nwith open({str(args)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")\n'
-                           'print(json.dumps({"modules": [{"source": arg, "dependencies": []}\n'
-                           '                              for arg in sys.argv[1:] if arg.endswith(".ts")]}))\n')
+        # The cruiser stand-in: without the flag a type-only import is erased, as tsc erases it.
+        repository.program('node', f'import json\npairs = json.loads({json.dumps(json.dumps(list(pairs.values())))})\n'
+                           f'with open({str(args)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")\n'
+                           'keep = "--ts-pre-compilation-deps" in sys.argv\n'
+                           'other = {a: b for x, y in pairs for a, b in ((x, y), (y, x))}\n'
+                           'paths = [arg for arg in sys.argv[1:] if arg.endswith(".ts")]\n'
+                           'print(json.dumps({"modules": [{"source": path, "dependencies": [\n'
+                           '    {"resolved": other[path], "moduleSystem": "es6", "dependencyTypes": ["type-only"]}]\n'
+                           '    if keep and other.get(path) in paths else []} for path in paths]}))\n')
 
-        for stack in ('viewer', 'statechart'):
-            repository.collect(stack, 'typescript-dependencies')
+        verdicts = {stack: repository.collect(stack, 'typescript-dependencies') for stack in ('viewer', 'statechart')}
 
-        judged = [json.loads(line) for line in args.read_text(encoding='utf-8').splitlines()]
-        sources = [sorted(arg for arg in call if arg.endswith('.ts')) for call in judged]
+        calls = [json.loads(line) for line in args.read_text(encoding='utf-8').splitlines()]
         # tools/other.ts is outside viewer/src, so neither row judges it (DYD-276's gap).
-        self.assertEqual([['viewer/src/app.ts']] * 2 + [[STATECHART + 'machine.ts']] * 2,
-                         sources)
+        self.assertEqual([pairs['viewer']] * 2 + [pairs['statechart']] * 2,
+                         [sorted(arg for arg in call if arg.endswith('.ts')) for call in calls])
+        for stack, judged in verdicts.items():
+            self.assertEqual(([{'gate': 'module-cycle', 'members': pairs[stack]}], 1),
+                             (judged['typescript-dependencies']['findings'], judged.exit))
 
 
 class DerivedCopyTests(Case):
     RUNNER = 'DynaDocs.Tests/coverage/gap_check.py'
     PRODUCER = 'DynaDocs.Tests/coverage/sync_testing_example.py'
+    PRODUCER_TEST = 'DynaDocs.Tests/coverage/tests/test_sync_testing_example.py'
     COPY = 'dydo/reference/gap-check.example.py'
+    # Every prerequisite testing-facade.md names is present in the baseline. A row for a missing producer's
+    # test waits on DYD-3477, which decides whether the code or that sentence changes.
+    BASELINE = {RUNNER: 'print("runner")\n', PRODUCER: 'print("sync")\n',
+                PRODUCER_TEST: 'import unittest\n\n\nclass SyncTests(unittest.TestCase):\n'
+                               '    def test_sync(self):\n        pass\n',
+                COPY: 'print("runner")\n'}
 
-    def inventory(self, copy, producer=True):
+    def inventory(self, **changes):
         repository = self.repository()
-        repository.write(self.RUNNER, 'print("runner")\n')
-        repository.write(self.COPY, copy)
-        if producer:
-            repository.write(self.PRODUCER, 'print("sync")\n')
+        for path, text in {**self.BASELINE, **changes}.items():
+            if text is not None:
+                repository.write(path, text)
         return repository.collect('python', 'source-inventory')
 
     def test_the_byte_identical_derived_copy_is_excluded_with_its_canonical_origin(self):
         """Job: contract: testing-facade.md, the derived copy is excluded from the source inventory while
-        the canonical runner and the producer are present and the bytes match"""
-        judged = self.inventory('print("runner")\n')
+        the canonical runner, the producer and the producer's test are present and the bytes match"""
+        judged = self.inventory()
 
         self.assertNotIn(self.COPY, measured(judged))
         self.assertEqual('derived-copy', excluded(judged)[self.COPY]['reason'])
         self.assertEqual(self.RUNNER, excluded(judged)[self.COPY]['origin']['source'])
+        self.assertEqual('pass', judged['source-inventory']['status'])
 
-    def test_a_diverged_or_unproduced_derived_copy_is_refused_exclusion_and_named(self):
-        """Job: contract: testing-facade.md, the static gate refuses to exclude the derived copy unless its
-        producer is present and the bytes match: the copy stays measured and the refusal is a gap"""
-        for name, copy, producer, gap in (('diverged', 'print("edited")\n', True, 'derived-copy-diverged'),
-                                          ('no producer', 'print("runner")\n', False, 'derived-copy-origin-missing')):
+    def test_a_diverged_copy_or_a_missing_runner_or_producer_is_refused_exclusion_and_named(self):
+        """Job: contract: testing-facade.md, the static gate refuses to exclude the derived copy unless the
+        canonical runner and the producer are present and the bytes match: each missing prerequisite alone
+        keeps the copy measured and is a gap"""
+        for name, changes, gap in (('diverged', {self.COPY: 'print("edited")\n'}, 'derived-copy-diverged'),
+                                   ('no runner', {self.RUNNER: None}, 'derived-copy-origin-missing'),
+                                   ('no producer', {self.PRODUCER: None}, 'derived-copy-origin-missing')):
             with self.subTest(name):
-                judged = self.inventory(copy, producer)
+                judged = self.inventory(**changes)
 
                 self.assertEqual('python', measured(judged)[self.COPY])
                 self.assertEqual([gap], [row['type'] for row in judged['source-inventory']['errors']])
@@ -195,6 +214,10 @@ name = os.path.basename(args[1])
 row = projects[name]
 if args[0] == "restore":
     raise SystemExit(row.get("restore", 0))
+# Answer only the evaluation the spec documents: the two items and the two properties, nothing less.
+if args[0] != "msbuild" or "-getItem:Compile,PackageReference" not in args or "-getProperty:IsTestProject,TargetPath" not in args:
+    sys.stderr.write("undocumented evaluation request: " + " ".join(args))
+    raise SystemExit(9)
 folder = os.path.join(os.getcwd(), os.path.dirname(args[1]))
 print(json.dumps({{"Items": {{"Compile": [{{"FullPath": os.path.join(folder, path)}} for path in row["compile"]],
                             "PackageReference": [{{"Identity": item}} for item in row.get("packages", [])]}},
