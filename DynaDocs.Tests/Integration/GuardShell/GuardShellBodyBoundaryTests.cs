@@ -35,18 +35,42 @@ public sealed class GuardShellBodyBoundaryTests : LiteralDataCaseBase
     public async Task CommandBesideTheBodysCommand_IsItsOwn(string command) =>
         await AssertAllowed("Bash", command);
 
-    // The destination and every command after the terminator are still checked.
+    // The destination and every command after the terminator are still checked: the protected
+    // tier names the path, so no other refusal of the same call passes the row.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 the destination and every command after the terminator are still checked")]
     [InlineData("Bash", "cat > notes.md <<'EOF'\nplain words\nEOF\nrm dydo/index.md")]
-    [InlineData("Bash", "cat > notes.md <<'EOF'\nplain\nEOF\n\nrm dydo/index.md")]
-    [InlineData("Bash", "cat > notes.md <<'EOF'\nplain\nEOF\n# then\nrm dydo/index.md")]
     [InlineData("Bash", "cat > dydo/index.md <<'EOF'\nplain words\nEOF")]
-    [InlineData("Bash", "mkdir -p docs && cat > docs/a.md <<'EOF' && rm dydo/index.md\nplain\nEOF")]
     [InlineData("PowerShell", "Set-Content -LiteralPath 'dydo/index.md' -Value @'\nplain words\n'@")]
     [InlineData("PowerShell", "@'\nplain\n'@ | Set-Content notes.md\nRemove-Item 'dydo/index.md'")]
-    public async Task ProtectedChangeAtTheDestinationOrAfterTheTerminator_IsRefused(string tool, string command) =>
-        await AssertRefusedOnEveryAttempt(tool, command);
+    [InlineData("Bash", "cat > notes.md <<'EOF'\nplain words\nEOF\nrm dydo/index.md", "wkr-1")]
+    public async Task ProtectedChangeAtTheDestinationOrAfterTheTerminator_IsRefused(string tool, string command, string? agentId = null)
+    {
+        var reason = await AssertRefusedOnEveryAttempt(tool, command, agentId);
+
+        Assert.Contains(ProtectedRefusal, reason);
+    }
+
+    // Past blank and comment lines too. The command writes nothing else, so whichever rule
+    // refuses it (DYD-3480 counts these lines as a break today) can only act on the extracted rm.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 every command after the terminator is still checked, past blank and comment lines")]
+    [InlineData("cat <<'EOF'\nplain\nEOF\n\nrm dydo/index.md")]
+    [InlineData("cat <<'EOF'\nplain\nEOF\n# then\nrm dydo/index.md")]
+    [InlineData("cat <<'EOF'\nplain\nEOF\n\nrm dydo/index.md", "wkr-1")]
+    public async Task ChangeAfterABlankOrCommentLine_IsStillChecked(string command, string? agentId = null) =>
+        await AssertRefusedOnEveryAttempt("Bash", command, agentId);
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 a command beside the body's command on its line is its own and is still checked")]
+    [InlineData("mkdir -p docs && cat > docs/a.md <<'EOF' && rm dydo/index.md\nplain\nEOF")]
+    [InlineData("mkdir -p docs && cat > docs/a.md <<'EOF' && rm dydo/index.md\nplain\nEOF", "wkr-1")]
+    public async Task ProtectedChangeBesideTheBodysCommand_IsRefused(string command, string? agentId = null)
+    {
+        var reason = await AssertRefusedOnEveryAttempt("Bash", command, agentId);
+
+        Assert.Contains(ProtectedRefusal, reason);
+    }
 
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 a dynamic destination or a dynamic change after the terminator is unverifiable")]
@@ -90,8 +114,25 @@ public sealed class GuardShellBodyBoundaryTests : LiteralDataCaseBase
     [InlineData("Bash", "cat > notes.md <<'EOF' # don't expand\nplain\nEOF\nrm dydo/index.md")]
     [InlineData("Bash", "cat > notes.md <<'EOF' # it's \"quoted\nplain\nEOF\nrm dydo/index.md")]
     [InlineData("PowerShell", "@'\nplain\n'@ | Set-Content notes.md # don't\nRemove-Item 'dydo/index.md'")]
-    public async Task OpenerLineQuoteOrComment_DoesNotReachPastTheTerminator(string tool, string command) =>
-        await AssertRefusedOnEveryAttempt(tool, command);
+    public async Task OpenerLineQuoteOrComment_DoesNotReachPastTheTerminator(string tool, string command)
+    {
+        var reason = await AssertRefusedOnEveryAttempt(tool, command);
+
+        Assert.Contains(ProtectedRefusal, reason);
+    }
+
+    // A heredoc opener and its terminator inside double-quoted words open no body, so the command
+    // between them is code. It takes both the first-line rule and the reading check to keep it so.
+    [Theory]
+    [Trait("Job", "trap: DYD-406 GS-02, a heredoc look-alike inside double-quoted words read as a body hid the protected delete between them")]
+    [InlineData("echo \"\ncat <<'EOF'\n\"; rm dydo/index.md; echo \"\nEOF\n\"")]
+    [InlineData("echo \"\ncat <<'EOF'\n\"; rm dydo/index.md; echo \"\nEOF\n\"", "wkr-1")]
+    public async Task HeredocLookAlikeInQuotedWords_OpensNoBody(string command, string? agentId = null)
+    {
+        var reason = await AssertRefusedOnEveryAttempt("Bash", command, agentId);
+
+        Assert.Contains(ProtectedRefusal, reason);
+    }
 
     [Fact]
     [Trait("Job", "contract: guard-system-bash.md part 4 an apostrophe in the opener line's comment quotes nothing, so the body is still data")]

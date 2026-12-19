@@ -117,6 +117,11 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     [InlineData("Bash", "cat <<'EOF' |\necho x > $OUT\nEOF\nbash")]
     [InlineData("Bash", "cat <<'EOF' | grep $(printf x)\necho x > $OUT\nEOF")]
     [InlineData("Bash", "cat <<'EOF' | grep `printf x`\necho x > $OUT\nEOF")]
+    [InlineData("Bash", "cat `printf x` <<'EOF'\necho x > $OUT\nEOF")]
+    [InlineData("Bash", "cat <<'EOF' \"`printf x`\"\necho x > $OUT\nEOF")]
+    [InlineData("Bash", "cat <<'EOF' > notes.md; if true; then echo ok; fi\n$HOME\nEOF")]
+    [InlineData("Bash", "cat <<'EOF' > notes.md && while false; do echo ok; done\n$HOME\nEOF")]
+    [InlineData("Bash", "cat `printf x` <<'EOF'\necho x > $OUT\nEOF", "wkr-1")]
     [InlineData("Bash", "{ cat <<'EOF'; } > notes.md\n$HOME\nEOF")]
     [InlineData("Bash", "( cat <<'EOF' ) > notes.md\n$HOME\nEOF")]
     [InlineData("Bash", "if true; then cat <<'EOF' > notes.md\n$HOME\nEOF\nfi")]
@@ -125,8 +130,8 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     [InlineData("PowerShell", "@'\necho x > $OUT\n'@\n| iex")]
     [InlineData("PowerShell", "@'\necho x > $OUT\n'@ |\niex")]
     [InlineData("PowerShell", "& {\n@'\necho x > $OUT\n'@\n} | iex")]
-    public async Task BodyLineNotReadForCertainAsSimpleCommands_IsCode(string tool, string command) =>
-        await AssertUnverifiableWriteRefused(tool, command);
+    public async Task BodyLineNotReadForCertainAsSimpleCommands_IsCode(string tool, string command, string? agentId = null) =>
+        await AssertUnverifiableWriteRefused(tool, command, agentId);
 
     // Blank and comment lines before the body's line hold no code.
     [Theory]
@@ -148,11 +153,19 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
 
     // Fed to a shell, the same body line is a command, and the protected tier meets it.
     [Theory]
-    [Trait("Job", "contract: guard-system-bash.md part 4 and part 5 a body a runner reads is code, so its rm of a protected file is extracted and refused")]
-    [InlineData("Bash", "bash <<'EOF'\nrm dydo/index.md\nEOF")]
-    [InlineData("Bash", "cat <<'EOF' | bash\nrm dydo/index.md\nEOF")]
-    [InlineData("Bash", "bash <<'EOF' | bash\nrm dydo/index.md\nEOF")]
-    [InlineData("PowerShell", "@'\necho y > dydo/index.md\n'@ | wsl bash")]
-    public async Task ProtectedChangeABodyRunnerRuns_IsRefused(string tool, string command) =>
-        await AssertRefusedOnEveryAttempt(tool, command);
+    [Trait("Job", "contract: guard-system-bash.md part 4 and part 5 a heredoc body a runner reads is code, so its rm of a protected file is extracted and refused")]
+    [InlineData("bash <<'EOF'\nrm dydo/index.md\nEOF")]
+    [InlineData("cat <<'EOF' | bash\nrm dydo/index.md\nEOF")]
+    [InlineData("bash <<'EOF' | bash\nrm dydo/index.md\nEOF")]
+    [InlineData("bash <<'EOF'\nrm dydo/index.md\nEOF", "wkr-1")]
+    public async Task ProtectedDeleteInAHeredocARunnerRuns_IsRefused(string command, string? agentId = null) =>
+        await AssertRefusedOnEveryAttempt("Bash", command, agentId);
+
+    // Only the redirection: a delete in a here-string a runner runs passes today (DYD-3479).
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 4 a here-string body a runner reads is code, so its redirection to a protected file is extracted and refused")]
+    [InlineData("@'\necho y > dydo/index.md\n'@ | wsl bash")]
+    [InlineData("@'\necho y > dydo/index.md\n'@ | wsl bash", "wkr-1")]
+    public async Task ProtectedRedirectionInAHereStringARunnerRuns_IsRefused(string command, string? agentId = null) =>
+        await AssertRefusedOnEveryAttempt("PowerShell", command, agentId);
 }
