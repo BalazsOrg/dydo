@@ -227,12 +227,15 @@ After the last plant, `git diff` of the source was empty, and the green rerun pa
 
 ## Refusals met during the work
 
-The trusted dydo hook refused two of the writer's own commands, each for its form only:
+The trusted dydo hook refused three of the writer's own commands, each for its form only:
 
 - A `cd` chain before a `grep` of a run log, once in each round. Its message named the bare
   command, which was rerun once with a literal path each time and passed.
 - An inline `python3 -c` anchor check. Its message said to write a script file, and the check ran
   once as `/tmp/l3b-plants/check_anchors.py`.
+- A `printf` writing the round-1 commit message, whose text held `$HOME` (the bypass rule). Its
+  message said to use literal paths; the message file was written once with the file editor and
+  committed with `git commit -F`.
 
 Neither changed a data source. Old tests were read only with `git show e32ce33b:<literal path>`.
 No container or container network was used; every case is an in-process hook call.
