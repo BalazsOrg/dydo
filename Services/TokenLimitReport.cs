@@ -6,7 +6,7 @@ namespace DynaDocs.Services;
 /// run could not compare: it is never a pass.
 /// </summary>
 internal sealed record TokenLimitReport(string Scope, string? Base, TokenLimit Limit, List<OverLimitFile> OverLimit,
-    string? BaseError)
+    string? BaseError, string? ListingError = null)
 {
     /// <summary>Every reason a changed-file run fails, as one line each; an advisory run has none.</summary>
     public List<string> Problems()

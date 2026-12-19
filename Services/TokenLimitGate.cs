@@ -33,7 +33,9 @@ internal static class TokenLimitGate
     {
         var (gitRoot, limit) = Load(directory);
         var files = GitRunner.Run(gitRoot, "ls-files", "--cached", "--others", "--exclude-standard", "-z");
-        return new("tree", null, limit, files.Ok ? OverLimit(gitRoot, limit, files.Entries) : [], null);
+        if (!files.Ok)
+            return new("tree", null, limit, [], null, ListingError: files.Error);
+        return new("tree", null, limit, OverLimit(gitRoot, limit, files.Entries), null);
     }
 
     private static (string GitRoot, TokenLimit Limit) Load(string directory)
