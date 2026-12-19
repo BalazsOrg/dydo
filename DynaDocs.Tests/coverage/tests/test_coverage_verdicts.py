@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coverage_case import case_directory
 from coverage_metric_fixtures import ROOT, TOOLS, _Run, bounded_environment, child_environment
 from test_coverage_metric import _STATECHART_SELECTION
 
@@ -165,7 +166,7 @@ class MeasurementCrashTests(unittest.TestCase):
     @staticmethod
     def c8_campaign(suite, targets=('lib/a.js',)):
         """javascript_coverage.cjs over one target, its test command `node suite.js OUTPUT` running `suite`."""
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
             (root / 'lib').mkdir(parents=True)
             (root / 'lib' / 'a.js').write_text('module.exports = 1;\n', encoding='utf-8')

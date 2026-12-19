@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coverage_case import case_directory
 from coverage_metric_fixtures import _JS_JOIN_DRIVER, ROOT, TOOLS, _Run, _module, _node_report, bounded_environment
 
 
@@ -120,7 +121,7 @@ class JoinAbsenceTests(unittest.TestCase):
         """Job: contract: DR 068 G1, DYD-2355, a target c8 left out and a callable V8 left out are notes,
         not a failed JavaScript join"""
         from gate_policy import coverage_notes
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
             (root / 'lib').mkdir(parents=True)
             (output / 'tmp').mkdir(parents=True)
