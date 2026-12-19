@@ -25,19 +25,28 @@ are owned so the pinned DYTEST `v0.2.0` can select them.
 ## Proof
 
 Each result belongs to the tree it ran on. All runs used Linux, DYTEST `v0.2.0` in a worktree-local
-venv and a private `DYTEST_HOME`.
+venv and a private `DYTEST_HOME`. "Recorded" means a kept transcript or receipt shows it; "reported"
+means only the writer's command line or summary does. All evidence is kept on the proving host.
 
-- **Feature run, candidate `01b07e1d6`** (tree `7b6740ae`, clean): `dydo test --feature dydo.test`
-  passed all six owned cases, exit 0 (receipt run `65cf9d0f`, kept on the proving host).
-- **Gate on that candidate's real base** (`--base f98d4d465`): refused with `evidence-missing`,
-  exit 2. The branch changes no owned source, and the gate does not pass an empty change. No green
-  gate receipt exists for that candidate.
-- **Separate gate demonstration, a different tree:** a throwaway clone with the candidate commit
-  replayed onto the pin commit `49f700216` (commit `93f63e382`, tree `53bed391`), gated with
-  `--base 794b50e81`, where `Commands/TestCommand.cs` really changes. It passed six of six, exit 0.
-  This shows the gate and C# producer path work. It is not a receipt for the candidate or for any
-  merge tree.
-- **The tag-file split** (this changelog's revision) has not been run through DYTEST. Running it
-  is on hold; the results above do not cover it.
+- **Feature run, the amended commit `01b07e1d6`** (tree `7b6740ae`, clean). Receipt run `65cf9d0f`
+  records `status: passed`, six requested IDs equal to six observed passes, `native_exit 0` and a
+  complete cleanup. The command `dydo test --feature dydo.test --json` and dydo's exit 0 are
+  reported (wrapper output).
+- **Gate on the real base, the pre-amend commit `30853b689`** (tree `b0a092a1`). This commit differs
+  from `01b07e1d6` only by this changelog. The transcript records `Gate evidence-missing: 0 run`,
+  target `f98d4d465`, tree `b0a092a1`, scope `dydo (branch-intents)`, and "no current changed
+  maintained source modules". The arguments `--base f98d4d465 --feature dydo.test` and exit 2 are
+  reported; the transcript does not print argv. No gate ran on `01b07e1d6` or on the split head, and
+  no green gate receipt exists for this branch.
+- **Separate gate demonstration, a different tree.** A throwaway clone at commit `93f63e382` (tree
+  `53bed391`): the seven-file pre-amend patch `30853b689` replayed onto the pin commit `49f700216`.
+  Its diff from `49f700216` is byte-identical to `f98d4d465..30853b689`. The transcript and the
+  clone's receipt run `a2ab4aed` record `Gate passed: 6 run, 6 passed, 0 failed; 0 reused`, target
+  `794b50e81`, tree `53bed391`, scope `dydo (explicit-features)`, with `Commands/TestCommand.cs`
+  changed and native coverage missing. The command `dydo test gate --base 794b50e81 --feature
+  dydo.test` and exit 0 are reported. This shows only that the gate and C# producer path work. It
+  is not a receipt for this branch or for any merge tree.
+- **The tag-file split** (`5c051b7a3` onward) has not been run through DYTEST. Running it is on
+  hold; the results above do not cover it.
 
-The rerunnable recipe, with its exits and the daemon teardown, is on the ticket.
+The recipe is on the ticket, with a dated correction of these attributions.
