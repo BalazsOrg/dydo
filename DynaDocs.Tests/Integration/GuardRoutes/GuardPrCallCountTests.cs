@@ -130,7 +130,7 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, the line is read as its shell reads it, both ways when unknown, and also as PowerShell when a bash line uses PowerShell syntax")]
+    [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, the line is read as its shell reads it, both ways when unknown, and also as PowerShell when a bash line uses PowerShell syntax; trap: DYD-665 a bare carriage return did not end a PowerShell line")]
     [MemberData(nameof(ShellReadings))]
     public Task Line_IsReadAsItsShellReadsIt(Lane lane, string line, Count count, Count onWindows) =>
         AssertCount(lane, line, OperatingSystem.IsWindows() ? onWindows : count);
@@ -281,7 +281,7 @@ public sealed class GuardPrCallCountTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a line it cannot finish is refused when it holds a partial call or a nested part and gh, pwsh or powershell; else it makes no call (trap: DYD-515)")]
+    [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a line it cannot finish is refused when it holds a partial call or a nested part and gh, pwsh or powershell; else it makes no call; trap: DYD-515 an unreadable line without a gh word was refused as a PR call")]
     [MemberData(nameof(UnfinishedLines))]
     public Task UnfinishedLine_IsRefusedOnlyWhenItMayHideACall(Lane lane, string line, Count count) => AssertCount(lane, line, count);
 

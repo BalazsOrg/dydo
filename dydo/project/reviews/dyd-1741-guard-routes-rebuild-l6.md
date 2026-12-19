@@ -75,6 +75,9 @@ in the worker lane. L6 does not repeat those. It adds:
 
 ## Traps ported and dropped
 
+Only DYD-386 is a bug here, named as `trap:` in R47's Job. DYD-362 and DYD-424 are Features, so
+their rows are spec coverage.
+
 | Old row | Here |
 |---|---|
 | `GuardWorkerLaneTests.Worker_NotBaseDydoCommand_Allowed` (continued `git diff`, `rg`, commit message, PowerShell `Get-ChildItem` continuation) | Ported: `UnmatchedLine_*`. `find`/`echo` stay in DYD-1734. |

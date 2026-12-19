@@ -100,6 +100,9 @@ DYD-1206). It is not in R17-R21.
 
 ## Traps ported and dropped
 
+DYD-391, DYD-618, DYD-624 and DYD-1743 are bugs, each named as `trap:` in its method's Job; the
+staged rename is a trap with no ticket. The other rows are spec coverage from delivery.
+
 | Old row (`1fed74fae`) | Here |
 |---|---|
 | `PrReadyCommandTests.ReviewLineWithAnEnOrEmDash_IsReady` (DYD-391, LC#473's em-dash line under `LC-1111`) | Ported verbatim: `AnEmDashLineUnderAnotherProjectsKey_IsReady`; the en dash and no-space em dash are `AParsablePass_IsReady` rows. |

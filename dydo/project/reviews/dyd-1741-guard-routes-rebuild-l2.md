@@ -35,14 +35,14 @@ Lanes: Claude's `Bash` top level, the same call with `agent_id` (the worker lane
 |---|---|---|---|
 | R10 | `TreeState_DecidesAPrCall` | 22 | clean, untracked, unstaged, staged, ahead, behind and no upstream, each in Bash and the worker lane; clean and untracked in PowerShell, the Codex envelope and Codex argv. "Remote moved, tracking ref not": another clone pushes to the bare origin, so a fetch would put HEAD behind. The local ref matches, so the call passes. A refusal names the problem and its path, the tree, and `dydo pr-ready`. |
 | R11 | `CallDirectory_IsTheTreeChecked` | 15 | Main is dirty and `wt` is a clean pushed worktree. The tool input's cwd beats the payload's cwd and Codex's workdir, in both directions. The workdir beats the payload's cwd. A relative workdir or tool cwd resolves under the payload's cwd. A subdirectory's tree is its repository's. With no cwd, a blank cwd, or Codex sending none, the tree is the project root, and the refusal says "project root". Blank tool-cwd and workdir values fall through to the payload's cwd. The process runs in `nested`, a clean checkout of its own, so a fallback to the process directory would pass. |
-| R12 | `NamedBranch_IsCheckedInEveryTreeHoldingIt` | 18 | `--head`, `-H`, `--head=`, `--head OWNER:B`, `gh pr ready B` and a REST `head=` (with and without `OWNER:`) are each checked in the worktree holding the branch, not in the call's dirty directory. The reverse also holds: a dirty holder refuses, and a plain call from the clean main passes. A branch none holds is refused. So are an unpushed holder, a second holder that is dirty and a stale (prunable) holder. The refusal's Checked lines name exactly the trees checked, the clean ones marked clean. |
+| R12 | `NamedBranch_IsCheckedInEveryTreeHoldingIt` | 23 (22 on Windows) | A value that only looks like a head flag (`--title -H topic`, `--body --head topic`) and gh's flags before the verb (`gh -H topic pr create`) name no branch: the dirty main is checked. Off Windows, holders `wt` and `WT` are two trees. `--head`, `-H`, `--head=`, `--head OWNER:B`, `gh pr ready B` and a REST `head=` (with and without `OWNER:`) are each checked in the worktree holding the branch, not in the call's dirty directory. The reverse also holds: a dirty holder refuses, and a plain call from the clean main passes. A branch none holds is refused. So are an unpushed holder, a second holder that is dirty and a stale (prunable) holder. The refusal's Checked lines name exactly the trees checked, the clean ones marked clean. |
 | R12 trap | `BranchHolderWithAnUnparsableDydoJson_IsRefused` | 1 | DYD-1743: a clean, pushed holder whose `dydo.json` does not parse is refused, and is not marked clean. |
 | R13 | `ForeignRepository_IsRefused` | 12 | Same host, owner and name pass, however the case, `.git`, scheme, scp form or host prefix is written. Another owner, name or host is refused, with "that repo's checkout". An scp origin matches a bare `OWNER/REPO`. A GHE origin does not match a bare `OWNER/REPO` (github.com by default), and does match its own host. |
-| R14 | `RepositoryGhPicks_DecidesTheForeignRefusal` | 32 | The PR URL beats `-R`. The last `-R`/`--repo` wins, at gh's and at the verb's level. `-R` beats an inline `GH_REPO`, the inline one beats the inherited one, and the inherited one decides alone. `env -u`, `--unset NAME`, `--unset=NAME`, `env -i` and an empty `GH_REPO=` apply left to right, in both orders. For `gh api`: `--hostname`, the URL's host, `api.github.com` as github.com, and a lone `{owner}` or `{repo}` from `GH_REPO` or else the origin. |
+| R14 | `RepositoryGhPicks_DecidesTheForeignRefusal` | 33 | The PR URL beats `-R`. The last `-R`/`--repo` wins, at gh's and at the verb's level. `-R` beats an inline `GH_REPO`, the inline one beats the inherited one, and the inherited one decides alone. `env -u`, `--unset NAME`, `--unset=NAME`, `env -i` and an empty `GH_REPO=` apply left to right, in both orders. For `gh api`: `--hostname`, the URL's host, `api.github.com` as github.com, and a lone `{owner}` or `{repo}` from `GH_REPO` or else the origin. |
 | R15 | `OutsideGit_APrCallIsAllowed` | 7 | Outside git: a plain call, one naming another repository, a `bash -c` wrapper, an `-EncodedCommand` and a Codex argv wrapper all pass, in Bash, the worker lane and Codex. |
-| R16 | `Refusal_RepeatsOnEveryTry_AndLeavesTheReviewWarnUntouched` | 4 | A dirty tree, and an inherited foreign `GH_REPO`, each refuse `gh pr create --fill` four times without the review-block text, in Bash and the worker lane. Once the tree is ready, the identical call meets the review-block warn on its first try and passes on its retry (DYD-386). |
+| R16 | `Refusal_RepeatsOnEveryTry_AndLeavesTheReviewWarnUntouched` | 8 | A dirty tree, and an inherited foreign `GH_REPO`, each refuse `gh pr create --fill` without the review-block text, in Bash and the worker lane. Unarmed: three refusals (an odd count), then the ready tree's call meets the warn and passes on its retry. Armed: a warned first try, one refusal, then the identical retry passes at once (DYD-386). |
 
-**Total:** 111 rows in 8 methods, each method with one `Job` tag. A class run takes 15 to 19 s (the
+**Total:** 121 rows (120 on Windows) in 8 methods, each method with one `Job` tag. A class run takes 15 to 19 s (the
 `Duration` dotnet test reports) on this machine.
 
 **Expected values.** Each comes from the spec's words: the problem kinds (staged, unstaged,
@@ -56,7 +56,8 @@ nudge's message, which `GuardHookNudgeTests` already pins.
 The trap pass read `GuardPrReadyTests.cs` at `1fed74fae` in full, and grepped the other seven wiped
 files for the tree, cwd and repository checks.
 
-**Ported as boundary rows:**
+**Ported as boundary rows.** A bug (DYD-386, DYD-391, DYD-1743) is named as `trap:` in its
+method's Job. DYD-374 is the check's Feature: its rows are spec coverage, not a trap.
 
 - **DYD-374:** the five tree states (R10), now with "behind" and a no-fetch row.
 - **DYD-386:** a refused call neither arms nor spends the warn (R16).
@@ -70,12 +71,6 @@ files for the tree, cwd and repository checks.
 
 **Dropped:**
 
-- **The case-differing worktree (`WT` beside `wt`).** Windows' default filesystem cannot hold both
-  folders, and a platform skip fails `guard-windows`. The bug it guarded, a case-insensitive
-  de-duplication of tree paths off Windows, has no plant here. The two-holder row covers a skipped
-  second holder.
-- **Head values that only look like `--head`** (`gh --head topic pr create`, `--title -H topic`).
-  How the scanner reads flags is L1's (R03, R09).
 - **The PowerShell backtick continuation before `--head`.** It is R02, L1's.
 - **Everything about reading the call:** every PR-call-form table row (chains, prefixes,
   substitutions, heredocs, wrappers, failed readings, `-EncodedCommand` inside git, Codex argv
@@ -160,6 +155,19 @@ wrapped and foreign rows go red.
 
 **No plant targets** the case-insensitive de-duplication of tree paths off Windows (dropped above),
 or PowerShell's reading of the line (L1's).
+
+## Review round 1 (DYD-3501)
+
+Blockers 1-4 were L2's. Each new row was green before its plant and red under it, on the row named:
+
+| Plant (product, then restored) | Red |
+|---|---|
+| `TreePaths` ignores case off Windows | the `wt`/`WT` row only |
+| an argument after `-H`/`--head` anywhere is the head | `--title -H topic`, `--body --head topic` |
+| gh's flags before `pr` are the verb's | both pre-verb rows, and two `-R` order rows |
+| a lone `{repo}` ignores the inherited `GH_REPO` | `GH_REPO=acme/other` row only; `other/lc` stays green |
+| a hard block deletes every armed warn marker | the four armed R16 rows only |
+| a hard block toggles the review-block marker | all eight R16 rows; four tries would have hidden it |
 
 ## Hermeticity
 

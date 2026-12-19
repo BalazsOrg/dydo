@@ -73,7 +73,9 @@ the bug.
 
 ## Traps ported and dropped
 
-Ported from `GuardMergeRouteTests` at `1fed74fae`:
+Ported from `GuardMergeRouteTests` at `1fed74fae`. DYD-739, DYD-665 and DYD-386 are bugs, each
+named as `trap:` in its method's Job. DYD-425 is the merge routes' Feature, and the other items are
+spec coverage.
 - **DYD-739**: the backslash `git -C` tree, and its review twins (an escaped quote and a
   backslash-newline stay bash's) in `BashData_Passes`.
 - **DYD-665**: both halves of B60.

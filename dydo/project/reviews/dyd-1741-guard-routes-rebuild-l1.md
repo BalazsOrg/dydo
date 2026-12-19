@@ -66,7 +66,9 @@ The trap pass read `GuardPrReadyTests.cs` at `1fed74fae` (803 lines). No other o
 holds rows in L1's scope: `GuardMergeRouteTests` reads the same lines for merge routes (L5), and the
 rest are L2-L6.
 
-Ported, each as a boundary row with the bug's input:
+Ported, each as a boundary row with the bug's input. Only DYD-515 and DYD-665 are bugs; each is
+named as `trap:` in its method's Job (R06, R02). The other items are spec coverage carried from
+old rows, with no bug of their own.
 
 - **DYD-515**: a line the reader cannot finish and with no gh word is no call (the arch idiom, the
   echo of `case`); one with the word is refused unread. R06.

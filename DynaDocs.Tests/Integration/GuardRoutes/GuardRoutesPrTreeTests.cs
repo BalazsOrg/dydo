@@ -56,7 +56,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     {
         await InitProjectAsync("none");
         File.AppendAllText(Path.Combine(TestDir, ".gitignore"),
-            "\n/origin.git/\n/wt/\n/wt2/\n/nested/\n/nested-origin.git/\n/clone/\n");
+            "\n/origin.git/\n/wt/\n/wt2/\n/WT/\n/nested/\n/nested-origin.git/\n/clone/\n");
         var bare = Path.Combine(TestDir, "origin.git");
         Create(TestDir, bare);
         Directory.CreateDirectory(Path.Combine(TestDir, "src"));
@@ -210,7 +210,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md the tree is the call's directory: the tool input's cwd, else Codex's workdir (relative under the payload's cwd), else the payload's cwd, else the project root, and the refusal says which")]
+    [Trait("Job", "contract: guard-system-enforcement.md the tree is the call's directory: the tool input's cwd, else Codex's workdir (relative under the payload's cwd), else the payload's cwd, else the project root, and the refusal says which; trap: DYD-391 the check read the project root instead of the call's own tree")]
     [MemberData(nameof(CallDirectories))]
     public async Task CallDirectory_IsTheTreeChecked(string form, string? refusedIn)
     {
@@ -255,9 +255,28 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     // ---- R12: a call naming its branch ----
 
     // Expected: "allow", or the refusal's Checked trees as tree=clean|dirty, or missing:BRANCH for a
-    // branch no worktree holds, or stale:TREE for one git lists but cannot open.
-    public static TheoryData<string, string, string> NamedBranches => new()
+    // branch no worktree holds, or stale:TREE for one git lists but cannot open. A value that only
+    // looks like a head flag, or a head flag before the verb, names no branch: the call's own dirty
+    // tree is checked (trap: DYD-391).
+    public static TheoryData<string, string, string> NamedBranches
     {
+        get
+        {
+            var rows = NamedBranchRows;
+            // Two holders whose paths differ only in case are two trees where the filesystem keeps
+            // both (trap: DYD-391); Windows' cannot, and the wt/wt2 row covers two holders there.
+            if (!OperatingSystem.IsWindows())
+                rows.Add("case-only holders, WT dirty", "gh pr ready topic", "wt=clean WT=dirty");
+            return rows;
+        }
+    }
+
+    private static TheoryData<string, string, string> NamedBranchRows => new()
+    {
+        { "main dirty, wt clean", $"gh --head topic pr create {Reviewed}", "main=dirty" },
+        { "main dirty, wt clean", $"gh -H topic pr create {Reviewed}", "main=dirty" },
+        { "main dirty, wt clean", $"gh pr create --title -H topic {Reviewed}", "main=dirty" },
+        { "main dirty, wt clean", "gh pr create --title=x --body --head topic", "main=dirty" },
         { "main dirty, wt clean", $"gh pr create --head topic {Reviewed}", "allow" },
         { "main dirty, wt clean", $"gh pr create -H topic {Reviewed}", "allow" },
         { "main dirty, wt clean", $"gh pr create --head=topic {Reviewed}", "allow" },
@@ -279,7 +298,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md a call naming its branch is checked in every worktree holding it instead, refused when none has it or one cannot be opened, and the refusal names every tree checked, the clean ones marked clean")]
+    [Trait("Job", "contract: guard-system-enforcement.md a call naming its branch is checked in every worktree holding it instead, refused when none has it or one cannot be opened, and the refusal names every tree checked, the clean ones marked clean; trap: DYD-391 a value that only looked like --head, or a head flag before the verb, picked a clean worktree for a dirty tree's call, and holders differing only in case were checked as one")]
     [MemberData(nameof(NamedBranches))]
     public async Task NamedBranch_IsCheckedInEveryTreeHoldingIt(string arrangement, string command, string expected)
     {
@@ -293,6 +312,10 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
             case "two holders, wt2 dirty":
                 Git(TestDir, "worktree", "add", "-q", "--force", Tree("wt2"), "topic");
                 Dirty("wt2");
+                break;
+            case "case-only holders, WT dirty":
+                Git(TestDir, "worktree", "add", "-q", "--force", Tree("WT"), "topic");
+                Dirty("WT");
                 break;
             case "wt stale": DynaDocs.Services.LinkSafeDelete.DeleteTree(Wt); break;
         }
@@ -360,7 +383,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md a call on a repository other than the tree's origin, by host, owner and name (case and .git aside, github.com when none is named), is refused: run it from that repo's checkout")]
+    [Trait("Job", "contract: guard-system-enforcement.md a call on a repository other than the tree's origin, by host, owner and name (case and .git aside, github.com when none is named), is refused: run it from that repo's checkout; trap: DYD-391 a call on another repository was checked against this tree")]
     [MemberData(nameof(Repositories))]
     public async Task ForeignRepository_IsRefused(string origin, string command, bool refused)
     {
@@ -408,10 +431,11 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
         { "acme/zz", "gh api repos/{owner}/lc/pulls -f title=t", false },
         { "other/x", "gh api repos/{owner}/lc/pulls -f title=t", true },
         { "other/lc", "gh api repos/acme/{repo}/pulls -f title=t", false },
+        { "acme/other", "gh api repos/acme/{repo}/pulls -f title=t", true },
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md the repository is the one gh picks: a gh pr ready URL, the last -R/--repo, an inline then an inherited GH_REPO with env -u, env -i and GH_REPO= applied left to right; for gh api the endpoint's host, a lone {owner} or {repo} from GH_REPO or the origin")]
+    [Trait("Job", "contract: guard-system-enforcement.md the repository is the one gh picks: a gh pr ready URL, the last -R/--repo, an inline then an inherited GH_REPO with env -u, env -i and GH_REPO= applied left to right; for gh api the endpoint's host, a lone {owner} or {repo} from GH_REPO or the origin; trap: DYD-391 an inherited GH_REPO was ignored, so a call on another repository was checked against this tree")]
     [MemberData(nameof(PickedRepositories))]
     public async Task RepositoryGhPicks_DecidesTheForeignRefusal(string? inherited, string command, bool refused)
     {
@@ -465,25 +489,38 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
 
     // ---- R16: the refusal ----
 
-    public static TheoryData<string, Lane> Refusals => new()
+    // Each refusal in each lane, with the review-block warn unarmed and armed by a warned first try.
+    public static TheoryData<string, Lane, bool> Refusals => new()
     {
-        { "dirty tree", Lane.Bash },
-        { "dirty tree", Lane.Worker },
-        { "foreign repository", Lane.Bash },
-        { "foreign repository", Lane.Worker },
+        { "dirty tree", Lane.Bash, false },
+        { "dirty tree", Lane.Worker, false },
+        { "foreign repository", Lane.Bash, false },
+        { "foreign repository", Lane.Worker, false },
+        { "dirty tree", Lane.Bash, true },
+        { "dirty tree", Lane.Worker, true },
+        { "foreign repository", Lane.Bash, true },
+        { "foreign repository", Lane.Worker, true },
     };
 
+    // Unarmed, three refused tries: an odd count, so a refusal that armed and spent the warn in turn
+    // would leave it armed and the ready tree's first try would pass unwarned.
     [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md the refusal names what failed and asks for dydo pr-ready; DYD-386 a hard block refuses every try and neither arms nor spends the review-block warn on the same call")]
+    [Trait("Job", "contract: guard-system-enforcement.md the refusal names what failed, and the tree refusal asks for dydo pr-ready; a hard block refuses every try; trap: DYD-386 a hard block armed or spent the review-block warn on the same call")]
     [MemberData(nameof(Refusals))]
-    public async Task Refusal_RepeatsOnEveryTry_AndLeavesTheReviewWarnUntouched(string refusal, Lane lane)
+    public async Task Refusal_RepeatsOnEveryTry_AndLeavesTheReviewWarnUntouched(string refusal, Lane lane, bool armed)
     {
         const string command = "gh pr create --fill";
         await Checkout();
+        if (armed)
+        {
+            var warned = await Call(command, lane);
+            Assert.True(Decision(warned) == "deny", $"the ready tree's first try should meet the review-block warn\n{warned.Stderr}");
+            Assert.Contains("review block", warned.Stderr);
+        }
         if (refusal == "dirty tree") Dirty();
         else Environment.SetEnvironmentVariable("GH_REPO", "other/x");
 
-        for (var attempt = 1; attempt <= 4; attempt++)
+        for (var attempt = 1; attempt <= (armed ? 1 : 3); attempt++)
         {
             var result = await Call(command, lane);
             Assert.True(Decision(result) == "deny", $"try {attempt}: expected a refusal\n{result.Stderr}");
@@ -503,6 +540,12 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
         if (refusal == "dirty tree") File.Delete(Path.Combine(TestDir, "wip.txt"));
         else Environment.SetEnvironmentVariable("GH_REPO", null);
 
+        if (armed)
+        {
+            var retry = await Call(command, lane);
+            Assert.True(retry.IsPreToolUseAllowed, $"the armed warn's identical retry should pass at once\n{retry.Stderr}");
+            return;
+        }
         var first = await Call(command, lane);
         Assert.True(Decision(first) == "deny", $"the ready tree's first try should meet the review-block warn\n{first.Stderr}");
         Assert.Contains("review block", first.Stderr);

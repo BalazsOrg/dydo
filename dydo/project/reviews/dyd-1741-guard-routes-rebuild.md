@@ -190,12 +190,12 @@ Traps ported and dropped, plants and hostile runs are in each leaf's record.
 |---|---|---|---|
 | Old area at `1fed74fae` | 89 in 8 files | about 872 (DYD-1520's count) | none |
 | L1 | 10 | 174 | 96, all red |
-| L2 | 8 | 111 | 46, all red |
+| L2, with review round 1's ten rows | 8 | 121 (120 on Windows) | 52, all red |
 | L3 | 20 | 60 | 44, all red |
 | L4 | 9 | 443 | 57: 52 red, 5 unreachable at the boundary |
 | L5 | 20 | 160 | 49, all red |
 | L6, with the join's two `dydo test` rows | 18 | 221 | 32, all red |
-| New area | 85 in 9 classes | 1169 | 324 |
+| New area | 85 in 9 classes | 1179 | 330 |
 
 The new area through `run_tests.py` under the 8G cap, on the join: 1169 passed, 0 skipped, 0
 failed, 2 m 42 s test duration, exit 0. The full suite at `5fa5099fa`: 5088 passed, 39 skipped (none in this area), 0 failed,

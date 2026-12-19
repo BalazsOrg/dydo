@@ -121,7 +121,8 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
     private async Task AssertOutcome(Outcome outcome, string lane, string command, string? toolCwd = null)
     {
         var label = $"{lane}: {command}";
-        var first = await Call(lane, command, toolCwd);        if (outcome == Outcome.Allowed)
+        var first = await Call(lane, command, toolCwd);
+        if (outcome == Outcome.Allowed)
         {
             Assert.True(first.IsPreToolUseAllowed, $"{label}: expected an allow\n{first.Stderr}");
             return;
@@ -178,7 +179,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
             "/usr/bin/env gh pr create --fill", "sudo env gh pr create --fill"));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md the review-block nudge fires on gh pr create, not gh pr new, behind leading assignments and a bare env with -i, -u/--unset, -C/--chdir, -- and assignments; other prefixes slip past")]
+    [Trait("Job", "contract: guard-system-nudges.md the review-block nudge fires on gh pr create, not gh pr new, behind leading assignments and a bare env with -i, -u/--unset, -C/--chdir, -- and assignments; other prefixes slip past; trap: DYD-736 the nudge never fired for a gh pr create behind an assignment or env")]
     [MemberData(nameof(Prefixes))]
     public async Task ReviewBlockNudge_SeesGhPrCreateBehindTheSpecPrefixesOnly(string lane, string command, Outcome outcome)
     {
@@ -215,7 +216,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
             "gh pr create -F dydo/agents/reviewed.md && gh pr create --body '## Independent review'"));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md a --body-file or -F file is read as that gh pr create's body, the last one as gh takes it, and clears only the call naming it; inline bodies keep the command-text check")]
+    [Trait("Job", "contract: guard-system-nudges.md a --body-file or -F file is read as that gh pr create's body, the last one as gh takes it, and clears only the call naming it; inline bodies keep the command-text check; trap: DYD-639 a --body-file carrying the PASS block still met the no-review warning")]
     [MemberData(nameof(BodyFiles))]
     public async Task BodyFile_IsReadAsThatCallsBody(string lane, string command, Outcome outcome)
     {
@@ -244,7 +245,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
             "gh pr create -F dydo/agents/reviewed\\\n.md"));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md the body-file operand is read only when written plainly: bare or wholly inside one pair of quotes, of the allowed characters, between plain blanks, with no ., .. or empty name and no trailing separator; in bash a backslash keeps the warning")]
+    [Trait("Job", "contract: guard-system-nudges.md the body-file operand is read only when written plainly: bare or wholly inside one pair of quotes, of the allowed characters, between plain blanks, with no ., .. or empty name and no trailing separator; in bash a backslash keeps the warning; trap: DYD-639 R3-S1 a {repo} placeholder in the operand named a file gh would not open")]
     [MemberData(nameof(Operands))]
     public async Task Operand_IsReadOnlyWhenWrittenPlainly(string lane, string command, Outcome outcome)
     {
@@ -281,7 +282,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
             "gh pr create -F dydo/agents/reviewed.md 2>&1 | Out-Null", "gh pr create -F dydo/agents/reviewed.md\ngit status"));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md a body file is read only for a lone gh pr create: any joined command, subshell, group, comment, leading assignment, env prefix, redirection, heredoc or here-string means it is not read")]
+    [Trait("Job", "contract: guard-system-nudges.md a body file is read only for a lone gh pr create: any joined command, subshell, group, comment, leading assignment, env prefix, redirection, heredoc or here-string means it is not read (ruling DYD-731 Option A); trap: DYD-639 a chained call's file cleared the warning for another command's line")]
     [MemberData(nameof(LoneCalls))]
     public async Task BodyFile_IsReadOnlyForALoneCall(string lane, string command, Outcome outcome)
     {
@@ -359,7 +360,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
 
     // Each row writes or links the file at dydo/agents/body.md unless it names another, then the call reads it.
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md the file must be a regular file inside the call directory's git work tree after every link resolves (GIT_DIR and GIT_WORK_TREE ignored), not off-limits, at most 256 KiB and valid UTF-8, and no link on its path may point through ., .. or an empty name; the guard only reads it")]
+    [Trait("Job", "contract: guard-system-nudges.md the file must be a regular file inside the call directory's git work tree after every link resolves (GIT_DIR and GIT_WORK_TREE ignored), not off-limits, at most 256 KiB and valid UTF-8, and no link on its path may point through ., .. or an empty name; the guard only reads it; trap: DYD-639 a body file read through a link or past the cap cleared the warning")]
     [InlineData("in the tree", Outcome.Allowed)]
     [InlineData("relative to the tool's cwd", Outcome.Allowed)]
     [InlineData("relative to the tool's cwd, from the worker lane", Outcome.Allowed)]
@@ -492,7 +493,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
     // ---- R28: any other body file keeps the warning ----
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md any other body file keeps the warning, with no error: missing, a directory, - for stdin, an expansion, outside the tree or linked out of it, over size, or a call directory outside git")]
+    [Trait("Job", "contract: guard-system-nudges.md any other body file keeps the warning, with no error: missing, a directory, - for stdin, an expansion, outside the tree or linked out of it, over size, or a call directory outside git; trap: DYD-639 a body file the guard may not follow cleared the warning")]
     [InlineData("missing", "bash")]
     [InlineData("missing", "worker")]
     [InlineData("a directory", "bash")]
@@ -583,7 +584,7 @@ public sealed class GuardRoutesBodyFileTests : GuardHookCaseBase
     };
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md a dydo.json copy of the review-block nudge holding its older pattern is read with the current one, body file included; with both copies the stricter stays")]
+    [Trait("Job", "contract: guard-system-nudges.md a dydo.json copy of the review-block nudge holding its older pattern is read with the current one, body file included; with both copies the stricter stays; trap: DYD-736 a dydo.json copy holding the older pattern missed prefixed calls, and Round 1 N1 a blocking older copy was dropped")]
     [MemberData(nameof(Copies))]
     public async Task DydoJsonCopy_IsReadWithTheCurrentPattern(string copies, string command, Outcome outcome)
     {

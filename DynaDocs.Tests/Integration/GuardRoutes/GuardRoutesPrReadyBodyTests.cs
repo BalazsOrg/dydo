@@ -15,7 +15,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     // The SHAs below name no commit in the row's repository, so a check that resolved them, matched
     // the candidate to HEAD or checked the base's ancestry would refuse every one.
     [Theory]
-    [Trait("Job", "contract: delivery dydo pr-ready --body accepts a parsable PASS block, grammar only")]
+    [Trait("Job", "contract: delivery dydo pr-ready --body accepts a parsable PASS block, grammar only; trap: DYD-624 a PASS writing candidate: and base: with colons was not read")]
     [InlineData("PASS - rubric/type: code; candidate abcdef0; base def0123")]
     [InlineData("PASS - rubric/type: docs; candidate abcdef0; base def0123")]
     [InlineData("PASS - rubric/type: merge; candidate abcdef0; base def0123")]
@@ -70,7 +70,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
-    [Trait("Job", "contract: delivery dydo pr-ready --body refuses prose-only PASS lines and a missing or invalid candidate with the expected form")]
+    [Trait("Job", "contract: delivery dydo pr-ready --body refuses prose-only PASS lines and a missing or invalid candidate with the expected form; trap: DYD-618 pr-ready accepted a PASS line dydo merge cannot parse")]
     [InlineData("PASS - rubric/type: code, fix-hop re-review.")]
     [InlineData("PASS - rubric/type: code")]
     [InlineData("PASS - rubric/type: code; base def0123")]

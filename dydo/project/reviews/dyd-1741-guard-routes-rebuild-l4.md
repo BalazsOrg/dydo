@@ -74,7 +74,8 @@ The trap pass read `GuardPrReadyTests.cs` at `1fed74fae` in full, and grepped th
 files for `pr create`, `body-file` and the review block. Only `GuardPrReadyTests` held rows in this
 scope.
 
-**Ported as boundary rows:**
+**Ported as boundary rows.** DYD-639 and DYD-736 are bugs, named as `trap:` in the Jobs of
+R22-R29's methods. DYD-731 is a ruling, cited as the contract of R25's Job.
 - **DYD-639:**
   - the `BodyFileCalls` table: flag forms, quoting, chained and prefixed calls, expansions,
     redirections and the `dydo pr-ready … &&` chain;
