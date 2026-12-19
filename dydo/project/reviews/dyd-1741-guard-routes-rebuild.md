@@ -124,7 +124,7 @@ covers the rest and does not repeat them.
 | # | Behaviour | Source |
 |---|---|---|
 | R41 | A call carrying `agent_id` is a sub-agent; a T3 `delegate_task` child sends none and is read as top-level (DYD-1072). | hook |
-| R42 | Each command on the allowed list passes in the lane: `check`, `fix`, `gap-check`, `test` (with `gate` and `dashboard`, DYD-3245), `graph`, `validate`, `mode`, `archive`, `clean`, `pr-ready`, `merge`, `survey`, `statechart` (first word only, so `install-skill` and `resume` pass), `help`, `version`, `-h`/`--help`/`--version`. Each top-level command is refused: `init`, `adopt`, `index`, `guard`, `map`, `completions`, `_complete`. | hook |
+| R42 | Each command on the allowed list passes in the lane: `check`, `fix`, `gap-check`, `test` (with `gate` and `dashboard`, DYD-3245), `graph`, `validate`, `mode`, `archive`, `clean`, `pr-ready`, `token-limit` (DYD-342), `merge`, `survey`, `statechart` (first word only, so `install-skill` and `resume` pass), `help`, `version`, `-h`/`--help`/`--version`. Each top-level command is refused: `init`, `adopt`, `index`, `guard`, `map`, `completions`, `_complete`. | hook |
 | R43 | Every registered command sits on exactly one list; a registry test fails on a command on neither; the refusal prints both lists. | hook |
 | R44 | A line the 3.3.0 pattern does not match is allowed as in 3.3.0. The lane holds under Bash, PowerShell and Codex shell tools. `dydo merge` in the lane passes the merge-route check. | hook, enf |
 | R45 | An executing `dydo mode set` is warned on every host and direct guard invocation: the first try stops, the same command's retry passes. The key is the full command, whitespace runs normalized; the opposite transition and other commands get their own warning. | nudges |
@@ -158,6 +158,9 @@ covers the rest and does not repeat them.
   `test` to the worker lane's allowed list. The wipe stands; `GuardRoutesWorkerLaneTests` took the
   change: `test` on its copy of the spec's list, and two allowed rows, `dydo test gate` and
   `dydo test dashboard`.
+- **DYD-342.** Its `token-limit` allowance moved into `GuardRoutesWorkerLaneTests` (list and one
+  row). The gate needs an `origin/HEAD` target, so the case gives one to the tree and to each
+  checked clone; R21's caller clone has none. Gate rows: `TokenLimitGateTests`.
 - **`SHELL`.** Off Windows the guard reads `SHELL` for the shell a Codex call runs in. L4 and L6
   pinned it in their own case bases; L2, L3 and L5 sent Codex rows without it. `HostIsolation` now
   pins it to bash off Windows, and the two case-base pins are gone. Setup and the process tests set

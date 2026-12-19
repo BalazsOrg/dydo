@@ -20,7 +20,8 @@ public static partial class GuardCommand
     /// gap-check, and test, whose gate and dashboard verbs pass with it), read-only inspection (graph,
     /// validate, survey), help/version and the machine mode every
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
-    /// pr-ready before they open a PR, merge what a change's officer runs to merge its reviewed PR
+    /// pr-ready before they open a PR, token-limit the read-only size check pr-ready shares,
+    /// merge what a change's officer runs to merge its reviewed PR
     /// into its feature branch; survey is what the admiral check-in's surveyor runs;
     /// statechart is what a sub-agent runs to draw a checked model. The guard reads only the word after dydo, so
     /// statechart's install-skill and resume verbs pass with it: install-skill writes the project's
@@ -30,7 +31,7 @@ public static partial class GuardCommand
     /// </summary>
     internal static readonly string[] WorkerAllowedDydoSubcommands =
     [
-        "check", "fix", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "merge",
+        "check", "fix", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "token-limit", "merge",
         "survey", "statechart", "archive", "help", "version"
     ];
 
