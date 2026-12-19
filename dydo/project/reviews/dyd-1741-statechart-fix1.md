@@ -33,29 +33,30 @@ channel once.
   `StatechartHandoffTests`, `StatechartFixtureTests`, `AConnectedOwner_*` (`run-1797707698870-31c5a450`;
   the two handoff rows then needed the state root the flow always makes first, fixed after). The host
   temp folder held no `.statechart-*` or `CoreFxPipe_statechart-*` entry before or after.
-- **The shared folder.** `/tmp/dydo-statechart-1000` already existed, empty, mode 700, last changed
-  19:50 by another process. A read-only watcher logged every listening socket under it, with its
-  owner's working directory, through the area run `run-1797708049978-d8e9fc1e`: none, and the folder's
-  change time stayed 20:18:58 throughout. It changed once at 20:18:58 during the earlier run
-  `run-1797707839647-50281cfc`, unattributed; the watcher run, on the same socket paths, shows this
-  tree writes nothing there.
-- **Why the fallback cannot be reached.** `PosixStatechartSocket.For` falls back only when
-  `TMPDIR/CoreFxPipe_statechart-` plus 32 hex digits reaches 108 bytes, and `RequireSocketFits` refuses
-  every row whose temp folder would. Every process that opens a control channel (this process, the
-  owner, its anchor, private relaunches) gets the row's temp folder. The checking children that get
-  the owner's longer scratch temp open none. No test outside `DynaDocs.Tests/Statechart/` launches a
-  statechart process: the three other mentions are command strings.
+- **The shared folder.** `/tmp/dydo-statechart-1000` already existed, empty, mode 700. Its change
+  time read 19:50 before any of these runs, 20:18:58 after `run-1797707839647-50281cfc`, and 20:58:47
+  after the full suite below. These changes are unattributed: other processes on the host use the
+  folder, and a polling watcher that saw no listener can neither assign nor exclude a short-lived socket.
+- **Why the rows should not reach the fallback.** By source, not by observation:
+  `PosixStatechartSocket.For` falls back only when `TMPDIR/CoreFxPipe_statechart-` plus 32 hex digits
+  reaches 108 bytes, and `RequireSocketFits` refuses every row whose temp folder would. Every process
+  that opens a control channel (this process, the owner, its anchor, private relaunches) gets the
+  row's temp folder; the checking children that get the owner's longer scratch temp open none. No test
+  outside `DynaDocs.Tests/Statechart/` launches a statechart process: the three other mentions are
+  command strings.
+- **F6 and F8 were not enclosed.** Both remove confinement on purpose, and both ran with this process's
+  ambient temp, the host's `/tmp`. Their owner scratch and control sockets were made there and removed
+  by the owner. Round 2 runs any such plant inside an owned outer temp ([round 2](./dyd-1741-statechart-fix2.md)).
 - **Final.** On `37f02c8e7`, through the gate lock: the area, 99 passed, 0 failed, 0 skipped, aggregate
   0 (`run-1797710015502-9c92b8d1`); the full suite, 4621 passed, 0 failed, 12 skipped (none
-  statechart), aggregate 0 (`run-1797710087813-9c23769f`). The shared folder did not change during the
-  area run; it changed once during the full suite, at 20:58:47, with the watcher logging no listener.
-  That change is unattributed. By the paragraph above, it was not this suite.
+  statechart), aggregate 0 (`run-1797710087813-9c23769f`).
 
 ## Red-check record
 
 The driver (out of the repo) applied each plant, ran its selection through `/var/tmp/dydo-gate-lock.sh`
 and the facade under the 8G cap, and wrote the original bytes back. Plants in `Services/Statechart/`
-unless named; F plants are in the fixture.
+unless named; F plants are in the fixture. 27 plants: F6-F8 and Q01-Q24. The DYD-3547 receipt's "28"
+was a miscount.
 
 | Plant | Tests selected | Planted in | Red run | First failure |
 |---|---|---|---|---|
