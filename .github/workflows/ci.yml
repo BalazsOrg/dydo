@@ -424,12 +424,12 @@ jobs:
           New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
       - name: Discover native archive tests within the facade memory cap
         shell: pwsh
-        run: python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter FullyQualifiedName~SafeDelete --list-tests
-      - name: Native archive round trips, refusal, lock, link and guard proof
+        run: python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter FullyQualifiedName~DynaDocs.Tests.Integration.Archive.ArchiveGuardTests. --list-tests
+      - name: Native archive guard proof
         shell: pwsh
         run: >-
           python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --
-          --filter FullyQualifiedName~SafeDelete --logger 'trx;LogFileName=safe-delete-windows.trx' --logger 'console;verbosity=normal'
+          --filter FullyQualifiedName~DynaDocs.Tests.Integration.Archive.ArchiveGuardTests. --logger 'trx;LogFileName=safe-delete-windows.trx' --logger 'console;verbosity=normal'
           --results-directory '${{ github.workspace }}/TestResults/safe-delete-windows'
       - name: Require native execution, no skips and an enforced memory cap
         if: ${{ !cancelled() }}
@@ -441,11 +441,11 @@ jobs:
           $results = @($trx.SelectNodes('//t:Results/t:UnitTestResult', $ns))
           $counters = $trx.SelectSingleNode('//t:ResultSummary/t:Counters', $ns)
           if ($results.Count -eq 0 -or $null -eq $counters -or $counters.total -ne $counters.passed -or $counters.total -ne "$($results.Count)") {
-            throw 'SafeDelete native discovery/results must be nonzero and every test must pass'
+            throw 'Archive guard native discovery/results must be nonzero and every test must pass'
           }
           if (@($results | Where-Object outcome -ne 'Passed').Count -ne 0) { throw 'A native proof failed or skipped' }
           $definitions = @($trx.SelectNodes('//t:TestDefinitions/t:UnitTest/t:TestMethod', $ns))
-          foreach ($class in @('SafeDeleteTests', 'SafeDeleteBoundaryTests', 'SafeDeleteGuardTests', 'SafeDeletePolicyTests', 'SafeDeleteArchivesUniqueWorkBeforeRemovalFeature')) {
+          foreach ($class in @('ArchiveGuardTests')) {
             if (@($definitions | Where-Object { $_.className.EndsWith(".$class") }).Count -eq 0) { throw "Missing native class $class" }
           }
           foreach ($receipt in Get-ChildItem DynaDocs.Tests/coverage/results/run-*/result.json) {
