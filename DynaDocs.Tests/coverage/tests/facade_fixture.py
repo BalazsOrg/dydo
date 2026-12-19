@@ -9,8 +9,8 @@ The one input no fixture can supply from outside is the kernel's: the facade rea
 `/proc/self/cgroup` and `/sys/fs/cgroup`. A bootstrap points those two at fixture files before it
 calls the facade's own `main`; by default they do not exist, so no host cgroup decides a row.
 
-Every process a case starts is the fixture's to end: the facade runs in a session of its own, each
-stand-in records its pid, and teardown kills every one of them, bounded, whatever the case did.
+The facade runs in a session of its own. Each launcher records its children under the same lock
+teardown holds while stopping them, before child startup or pipe closure can decide ownership.
 """
 from contextlib import ExitStack
 import json
@@ -27,10 +27,23 @@ import time
 COVERAGE = Path(__file__).resolve().parents[1]
 FACADE = COVERAGE / "gap_check.py"
 
+TRACK_LAUNCHES = """import fcntl, os, signal, subprocess
+signal.alarm(180)
+
+class RegisteredProcess(subprocess.Popen):
+    def __init__(self, *args, **kwargs):
+        with open(os.environ["CHILD_REGISTRY"], "a") as registry:
+            fcntl.flock(registry, fcntl.LOCK_SH)
+            super().__init__(*args, **kwargs)
+            registry.write(f"{self.pid}\\n")
+
+subprocess.Popen = RegisteredProcess
+"""
+
 # Runs the copied facade's own main(). argv: folder, cgroup root, self-cgroup file, clock factor,
 # then the facade's arguments. A clock factor above 1 makes the facade's monotonic clock run that
 # many times faster than the real one, so a 1830-second deadline passes in seconds.
-BOOTSTRAP = """import signal, sys, time, types
+BOOTSTRAP = TRACK_LAUNCHES + """import signal, sys, time, types
 from pathlib import Path
 signal.signal(signal.SIGINT, signal.default_int_handler)
 folder, cgroup_root, self_cgroup, factor = sys.argv[1:5]
@@ -50,6 +63,7 @@ sys.exit(gap_check.main())
 # writes its marker and exits, unless it was told to ignore the interrupt.
 MEMBER = """import signal, sys, time
 from pathlib import Path
+signal.alarm(180)
 pid_file, marker, ignore = sys.argv[1:4]
 if ignore == "1":
     signal.signal(signal.SIGINT, signal.SIG_IGN)
@@ -69,7 +83,7 @@ except KeyboardInterrupt:
 # exit 0, hang ignoring SIGINT, or hang until SIGINT and clean up for N seconds. With
 # $CHILD_<label>_MEMBER set it first starts a second member of its process group. Before it exits
 # on its own it logs an end time.
-CHILD = """import json, os, signal, subprocess, sys, time
+CHILD = TRACK_LAUNCHES + """import json, os, signal, subprocess, sys, time
 from pathlib import Path
 start = time.monotonic()
 label, *rest = sys.argv[1:]
@@ -191,8 +205,10 @@ class FacadeRepository:
         shutil.copy2(FACADE, self.repo / "tools/gap_check.py")
         (self.repo / "tools/child.py").write_text(CHILD, encoding="utf-8")
         self.log = self.scratch / "child.log"
+        self.registry = self.scratch / "children"
         self.environment = clean_environment(self.scratch, self.bin, CHILD_LOG=str(self.log),
-                                             CHILD_SCRATCH=str(self.scratch), CHILD_MEMBER_CODE=MEMBER)
+                                             CHILD_SCRATCH=str(self.scratch), CHILD_MEMBER_CODE=MEMBER,
+                                             CHILD_REGISTRY=str(self.registry))
         git(self.repo, "init", "--quiet", environment=self.environment)
         self.self_cgroup = self.scratch / "cgroup/absent"
         self.cgroup_root = self.scratch / "cgroup"
@@ -260,10 +276,18 @@ class FacadeRepository:
             raise
         return Outcome(process.returncode, stdout, stderr, self)
 
-    def owned_pids(self):
-        pids = [record["pid"] for record in self.launches()]
-        pids += [int(path.read_text()) for path in self.scratch.glob("*.member.pid") if path.read_text().strip()]
-        return pids
+    @staticmethod
+    def _stop_launches(registry, deadline):
+        import fcntl
+        while True:
+            try:
+                fcntl.flock(registry, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("a child launch did not finish registering") from None
+                time.sleep(min(0.01, remaining))
 
     def owns(self, pid):
         """Whether `pid` is still one of this case's processes, so a pid the system reused for another
@@ -276,9 +300,9 @@ class FacadeRepository:
         except OSError:
             return False
 
-    def _pin_owned(self, handles, exits):
+    def _pin_owned(self, pids, handles, exits):
         """Check ownership again after opening the pidfd in case the pid was reused."""
-        for pid in [process.pid for process in self.processes] + self.owned_pids():
+        for pid in pids:
             if not self.owns(pid):
                 continue
             try:
@@ -290,17 +314,17 @@ class FacadeRepository:
                 exits.register(handle, selectors.EVENT_READ, pid)
 
     def end_owned(self):
-        """Pin members before killing their groups. Pipe EOF alone cannot confirm their exit."""
+        """Signal only the verified handles. Pipe EOF alone cannot confirm their exit."""
         deadline = time.monotonic() + 10
         with ExitStack() as handles, selectors.DefaultSelector() as exits:
-            self._pin_owned(handles, exits)
+            self._pin_owned((process.pid for process in self.processes), handles, exits)
+            registry = handles.enter_context(self.registry.open("a+"))
+            self._stop_launches(registry, deadline)
+            registry.seek(0)
+            self._pin_owned(map(int, registry), handles, exits)
             for key in exits.get_map().values():
-                pid = key.data
                 try:
-                    if os.getsid(pid) == pid and self.owns(pid):
-                        os.killpg(pid, signal.SIGKILL)
-                    else:
-                        signal.pidfd_send_signal(key.fd, signal.SIGKILL)
+                    signal.pidfd_send_signal(key.fd, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
 
