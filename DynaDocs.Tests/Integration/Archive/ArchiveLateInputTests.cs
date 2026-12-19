@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// Inputs that change after the run's first look (dydo archive in dydo/reference/dydo-commands-worktrees.md:
@@ -68,26 +69,101 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the archive's own bytes damaged after it was verified, before deletion, retain every target)")]
-    [InlineData("git-inputs", "before-proof")]
-    [InlineData("git-inputs", "before-delete")]
-    [InlineData("files", "before-delete")]
-    [InlineData("commits.bundle", "before-delete")]
-    public async Task ArchiveBytesDamagedAfterVerification_RetainTheTargets(string payload, string step)
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (proof must succeed before publication or deletion)")]
+    [InlineData("git-inputs")]
+    [InlineData("commits.bundle")]
+    public async Task DamagedProof_LeavesTheSourceAndPublishesNothing(string payload)
+    {
+        var tree = Prepared();
+        var before = Targets();
+        var files = Files(tree);
+        var damaged = false;
+
+        var result = await ArchiveWithAsync(At("before-proof", () =>
+        {
+            var entry = Directory.EnumerateDirectories(ArchiveRoot).Single();
+            if (payload == "commits.bundle")
+                File.WriteAllBytes(Path.Combine(entry, payload), []);
+            else
+                File.AppendAllText(Path.Combine(entry, payload, "info", "attributes"), "# late change\n");
+            damaged = true;
+        }), "worktree", tree);
+
+        Assert.True(damaged, result.Stdout + result.Stderr);
+        Assert.Empty(ArchiveIds());
+        Assert.Equal(before, Targets());
+        Assert.Equal(files, Files(tree));
+        result.AssertExitCode(2);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (damage after verification retains the published entry and every target)")]
+    [InlineData("git-inputs")]
+    [InlineData("files")]
+    [InlineData("commits.bundle")]
+    public async Task ArchiveBytesDamagedAfterVerification_RetainTheTargets(string payload)
     {
         var tree = Prepared();
         var status = GitIn(tree, "status", "--porcelain=v1", "--ignored");
 
-        var result = await ArchiveWithAsync(At(step, () =>
+        string? published = null;
+        var result = await ArchiveWithAsync(At("before-delete", () =>
         {
-            var entry = Directory.EnumerateDirectories(ArchiveRoot).Single();
+            published = ArchiveIds().Single();
+            var entry = Path.Combine(ArchiveRoot, published);
             var target = Path.Combine(entry, payload);
             var file = File.Exists(target) ? target : Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).Order().First();
             File.AppendAllText(file, "# damaged after verification\n");
         }), "worktree", tree);
 
         Assert.True(result.ExitCode == 2, $"exit {result.ExitCode}\n{result.Stdout}{result.Stderr}");
+        Assert.Equal(published, Assert.Single(ArchiveIds()));
         AssertTargetsKept(tree, status);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: FinalSnapshotRecheck (a change to the worktree root mode alone prevents its removal)")]
+    public async Task RootModeChangedBeforeRemoval_KeepsTheWorktreeAndBranch()
+    {
+        var tree = Prepared();
+        var before = Targets();
+        var files = Files(tree);
+        var status = GitIn(tree, "status", "--porcelain=v1", "--ignored");
+        var changed = File.GetUnixFileMode(tree) ^ UnixFileMode.GroupRead;
+
+        var result = await ArchiveWithAsync(At("before-worktree-delete", () =>
+        {
+            Assert.Equal(Path.Combine(Host.Scratch, "trees", "topic"), FixtureRoot.RealPath(tree));
+            Assert.Equal(Path.Combine(TestDir, ".git"), FixtureRoot.RealPath(GitIn(tree, "rev-parse", "--path-format=absolute", "--git-common-dir")));
+            File.SetUnixFileMode(tree, changed);
+        }), "worktree", tree);
+
+        Assert.Equal(before, Targets());
+        Assert.Equal(changed, File.GetUnixFileMode(tree));
+        Assert.Equal(files, Files(tree));
+        AssertTargetsKept(tree, status);
+        result.AssertExitCode(2);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: FinalSnapshotRecheck (a new branch log entry with no new tip prevents the next deletion)")]
+    [InlineData("before-worktree-delete")]
+    [InlineData("before-local-delete")]
+    public async Task ReflogBytesChangedWithoutMovingTheTip_StopTheNextDeletion(string step)
+    {
+        var tree = Prepared();
+        var tip = Git("rev-parse", "topic");
+        var log = Git("rev-parse", "--path-format=absolute", "--git-path", "logs/refs/heads/topic");
+        var original = File.ReadAllText(log);
+        var duplicate = File.ReadLines(log).Last() + "\n";
+
+        var result = await ArchiveWithAsync(At(step, () => File.AppendAllText(log, duplicate)), "worktree", tree);
+
+        Assert.Equal(tip, Ref("refs/heads/topic"));
+        Assert.Equal(original + duplicate, File.ReadAllText(log));
+        Assert.Equal(step == "before-worktree-delete", Directory.Exists(tree));
+        Assert.Single(ArchiveIds());
+        result.AssertExitCode(2);
     }
 
     [Theory]
@@ -167,13 +243,15 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1029 (operations on one common repository are serialized: a competing archive or restore while another holds the store changes nothing)")]
+    [Trait("Job", "contract: DYD-1029 (a competing archive or restore in a different checkout sharing the same store must wait for the holder to finish)")]
     [InlineData("before-delete")]
     [InlineData("before-restore")]
     public async Task ACompetingOperation_WhileAnotherHoldsTheStore_ChangesNothing(string step)
     {
         Branch("topic");
         var other = Branch("other");
+        var peer = Worktree("peer");
+        Assert.Equal(Path.Combine(TestDir, ".git"), GitIn(peer, "rev-parse", "--path-format=absolute", "--git-common-dir"));
         string? id = null;
         if (step == "before-restore")
         {
@@ -185,10 +263,10 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
 
         var result = await ArchiveWithAsync(At(step, () =>
         {
-            before = Targets();
-            competing = CliParsing.Parse(ArchiveCommand.Create(TestDir, new SafeDeleteDependencies(), new StringWriter()),
-                id == null ? ["branch", "other"] : ["restore", id]).Invoke();
-            after = Targets();
+            before = State();
+            competing = CliParsing.Parse(ArchiveCommand.Create(peer, new SafeDeleteDependencies(), new StringWriter()),
+                id == null ? ["branch", "other"] : ["restore", id, "--branch", "second"]).Invoke();
+            after = State();
         }), id == null ? ["branch", "topic"] : ["restore", id]);
 
         result.AssertSuccess();
@@ -196,6 +274,11 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         Assert.Equal(before, after);
         Assert.Equal(other, Ref("refs/heads/other"));
         Assert.Single(ArchiveIds());
+
+        if (id == null)
+            (await DydoInAsync(peer, "archive", "branch", "other")).AssertSuccess();
+        else
+            (await DydoInAsync(peer, "archive", "restore", id, "--branch", "second")).AssertSuccess();
     }
 
     // A worktree on topic with an ignored file the shared exclude names and a text file the shared attributes govern.

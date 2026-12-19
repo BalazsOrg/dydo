@@ -3,17 +3,55 @@ area: project
 type: reference
 ---
 
-# DYD-3322 archive rebuild: round 1 fix
+# DYD-3322 archive rebuild repairs
 
-[DYD-3549](https://linear.app/bodnar-balazs/issue/DYD-3549) closes blockers 1 to 7 of the
+[DYD-3549](https://linear.app/bodnar-balazs/issue/DYD-3549) covers findings 1 to 7 of the
 [DYD-3530](https://linear.app/bodnar-balazs/issue/DYD-3530) round 1 verdict on
 <https://github.com/BalazsOrg/dydo/pull/499> at `d85c9a831`.
-[DYD-3550](https://linear.app/bodnar-balazs/issue/DYD-3550) adds the hosted .NET static gate's
-finding. Blocker 8, the shared workflow's changed-file gate, waits on
-[DYD-3535](https://linear.app/bodnar-balazs/issue/DYD-3535). This fix edits no workflow and no
-Windows selector. Only test code and records change; no production file differs from the base.
+[DYD-3550](https://linear.app/bodnar-balazs/issue/DYD-3550) tracks the Linux static gate.
+The local measurement found a parameter violation. The hosted failure retained no diagnostic
+establishing a sole cause. Blocker 8 still requires the shared workflow change under
+[DYD-3551](https://linear.app/bodnar-balazs/issue/DYD-3551) and coordinated selection refresh.
+The repairs change archive tests and records only.
 
-## What changed, by blocker
+## Round 2
+
+The [second review](https://linear.app/bodnar-balazs/issue/DYD-3591#comment-8926a5bb-d8fe-4bb5-9e90-d89ff150ecc0)
+found four gaps at `36c5b9ce8`. [DYD-3599](https://linear.app/bodnar-balazs/issue/DYD-3599)
+holds the revision, commands and receipts for fresh review.
+
+1. The final worktree check sees a root mode change alone or a repeated branch log line.
+   The same log change after worktree removal tests the final branch check with its OID unchanged.
+   Damage to a shared input, an empty bundle or an index pack missing resolve-undo objects must
+   prevent publication. Damage after verification must leave the published entry. An inconsistent
+   undo listing must leave refs and worktrees untouched on restore. A second checkout in the same
+   repository tries an independent branch archive or a restore under another name while the first
+   holds the store. The same operation must succeed after release.
+2. Refusals must print both reserve settings even when one loses the maximum. Setting
+   `reserveBytes` to `null` must fail before allocation. The remote shortfall depends on
+   whether the object has arrived. The command-line
+   dry run already covers the lower bound and absence of a fetch, so the duplicate row was retired.
+3. B37 in the [behaviour list](./dyd-1741-archive-rebuild.md) covers corrupt and empty bundles and
+   traversal. The rows check repository state, refusal and retention past expiry with a diagnostic.
+   The four old malformed-field inputs belong to `ArchiveMalformedEntryTests`.
+4. The two setup-only fixture proofs remain in `36c5b9ce8` under DR 067. The wrapper, config-origin
+   checks, destination checks and rewritten-push refusal remain in force.
+
+The first focused run passed 23 cases. All 14 temporary test controls failed as expected.
+
+| Fixture change | Assertion that caught it | Cases |
+|---|---|---|
+| Create `topic` at `main` after exit 2 for the corrupt bundle, empty bundle, traversal and undo mismatch | Repository state gained `refs/heads/topic` | 4 |
+| Remove the losing setting from captured output | Missing byte or percentage field, including zero | 4 |
+| Damage the input, bundle or index pack after publication instead of before proof | Published entry count exceeded zero | 3 |
+| Append the log line before capture | Local tip absent after deletion | 2 |
+| Leave the root mode unchanged | Snapshot lost the worktree and branch | 1 |
+
+The test sources were restored and their Git blob IDs checked. These controls demonstrate what
+the assertions catch. No production fault was planted. The DR 067 product red checks remain
+unproved for the new paths.
+
+## Round 1 changes at `648fc772e` and `36c5b9ce8`
 
 | Blocker | Verified against source | Change | Rows |
 |---|---|---|---|
@@ -41,7 +79,7 @@ one batch touch disjoint rows. B1 ran alone, because it stops every case.
 | A4 the percentage floor dropped | SafeDeleteService.cs | the default 10% floor; a configured percentage floor | RED |
 | A5 no partial-deletion report | SafeDeleteService.cs | stop after the remote deletion (2); a local change after the remote deletion (4) | RED |
 | A6 an initially absent ref may appear on GitHub | SafeDeleteGitHub.cs | GitHub alone shows the ref (2); the existing listing row "GitHub shows the ref" | RED |
-| B1 the case's git reads the system config | ArchiveHost.cs (fixture) | all 37 fixture rows fail at setup: "reads config from outside the case: file:/etc/gitconfig" | RED |
+| B1 the case's git reads the system config | ArchiveHost.cs (fixture) | all 37 fixture rows failed before the test bodies ran | SETUP |
 | B2 no URL check before the first push | ArchiveCaseBase.cs (fixture) | a rewritten GitHub remote | RED |
 | B3 list omits completeness and outcome | SafeDeleteStore.cs | stop after the remote deletion (2) | RED |
 | B4 the worktree HEAD reflog not captured | SafeDeleteHistory.cs | recovery of per-worktree refs and the HEAD reflog | RED |
@@ -56,11 +94,10 @@ The first A batch did not build: removing `CaptureWorktreeRefs`'s call left it u
 analyzers refuse (IDE0051). A1 was planted again as a condition that is never true. A build
 failure is not counted as red.
 
-### Second round: every changed row
+### Additional round 1 plants
 
-Each row this fix added or changed now has a plant whose red is an assertion failure on that row.
-Plants D to G are new; none repeats an earlier plant. Rows outside a plant's target that also went
-red are collateral and prove nothing; they are not listed.
+The table lists the intended targets of D through G. Collateral failures are excluded.
+D-D1 showed failures only for the three post-verification cases. D-D5 exercised contention in one checkout.
 
 | Plant | File | Target rows that went red | Result |
 |---|---|---|---|
@@ -72,11 +109,11 @@ red are collateral and prove nothing; they are not listed.
 | D-D5 the store lock shared | SafeDeleteStore.cs | a competing archive; a competing restore | RED |
 | D-D6 a busy worktree not refused | SafeDeleteRepository.cs | a worktree that becomes busy | RED |
 | D-L1 no input check in `Recheck` | SafeDeleteService.cs | a common input changed at `before-proof`, `before-delete`, `before-worktree-delete` (2) | RED |
-| D-T12c `..` allowed, containment kept | SafeDeletePaths.cs | a climbing manifest path ("Unsafe archive path") | RED |
+| D-T12c `..` allowed, containment kept | SafeDeletePaths.cs | traversal still refused, message changed | MESSAGE ONLY |
 | D-P1 incomplete entries not listed | SafeDeleteService.cs | an unpublished entry | RED |
 | D-D4 the local step's eligibility and checkout check | SafeDeleteService.cs | none: `Recheck`'s own eligibility refuses "checked out elsewhere" | GREEN |
 | E-R1 index stages left out of the index pack | SafeDeleteHistory.cs | unmerged stages unique to the index | RED |
-| E-T11c no payload hash on load | SafeDeleteStore.cs | damaged bundle, corrupt and empty ("Corrupt archive payload") | RED |
+| E-T11c no payload hash on load | SafeDeleteStore.cs | both restores still refused, message changed | MESSAGE ONLY |
 | E-S1 the byte floor dropped | SafeDeleteService.cs | the default 5 GiB floor; a configured byte floor | RED |
 | E-S2 settings not validated | SafeDeleteService.cs | a 100.5% and a −0.1% reserve | RED |
 | E-S3 the dry run's sum and lower bound misreported | SafeDeleteService.cs | dry run, branch and worktree; the remote dry run | RED |
@@ -99,16 +136,12 @@ T11 and T12 traced. A damaged bundle meets, in order: the payload hash on load (
 `CheckRequired` for an empty payload, restore's independent proof, and `Import`'s
 `git bundle verify` and `unbundle`, before any ref. Git cannot import a corrupt pack, so no safe plant
 removes the last layer. A climbing path meets `Child`'s `..` check, `Child`'s containment, the file
-list's parent check and `CheckRequired`'s payload mapping. Both rows now assert the first layer's
-message, and single-layer plants E-T11c and D-T12c turn them red. Removing every T12 layer would let
-a restore write outside the worktree; that plant was not run.
+list's parent check and `CheckRequired`'s payload mapping. E-T11c and D-T12c failed on wording
+before the state assertions ran. Neither established a safety failure.
 
-The two new confinement rows, `SystemUrlRewrite_…` and `EveryGitConfigSource_…`, go red under B1
-only through the setup guard every case shares, not through their own assertions. A plant that
-reaches their own assertions has to remove the system-config skip and relax the setup guard
-together. That plant (H) was refused by the host's safety classifier as undermining oversight. The
-step stopped there and was not retried; the half already applied was reverted and its hash
-checked. Their own assertions therefore have no demonstrated red. This gap stays open.
+The B1 setup failure preceded both `SystemUrlRewrite_…` and `EveryGitConfigSource_…`.
+Product Git strips the injected system config variable. Neither body has a demonstrated red.
+H was refused and remains stopped. The writer restored the partial edit and checked its hash.
 
 The checked-out row cannot reach `SafeDeleteService.cs:235` alone: the eligibility call on the line
 before it, and `Recheck`'s, refuse first. The local delete also carries git's own compare-and-swap
@@ -127,10 +160,13 @@ before it, and `Recheck`'s, refuse first. The local delete also carries git's ow
 
 | | Rows | Duration |
 |---|---|---|
-| Area before, `d85c9a831` | 527 | 1 m 57 s (part 4b) |
-| Area after this fix | 589 | about 3 m |
+| Part 4b, `98522dacc` | 527 | 1 m 57 s |
+| Area run 2, final tree identity unverified | 589 | 2 m 34 s |
 
-The full suite, the area's final run, and GateMetrics on the final tree are on DYD-3549.
+The [evidence correction](https://linear.app/bodnar-balazs/issue/DYD-3549#comment-f874f5e1-f869-4731-b330-1d63c718642f)
+binds the full suite (5,048 passed, 39 skipped) and zero GateMetrics findings to `648fc772e`.
+The run on `36c5b9ce8` has four distinct skips and no terminal result, exit or cleanup receipt.
+There is no final-tree area or local static receipt for that revision.
 
 ### Hostile run He, the whole area
 
@@ -143,14 +179,14 @@ pointing at a closed local port. The values reached only the test process, not t
 | Run | Area | Hostile folder after |
 |---|---|---|
 | He, first attempt | 587 passed, 2 failed | Not the candidate: it copied the tree while plant G was still applied, and the 2 failures are G's rows. Not counted |
-| He, clean tree | 589 passed | No marker; the decoy has no refs; Reqnroll's `userid` is the only file under `XDG_CONFIG_HOME` |
+| He2, final tree identity unverified | 589 passed | The writer reported no marker, no decoy refs and only Reqnroll's `userid` under `XDG_CONFIG_HOME` |
 
 ## Unrun
 
 - The canonical `gap_check.py gate static` and its toolchain install, held on Balázs. The
   GateMetrics producer ran directly; the analyzer half of the gate did not.
-- Blocker 8 and hosted CI, waiting on DYD-3535.
+- Blocker 8 remains open. Hosted results belong to the revisions they checked.
 - Windows: no Windows plants or rows (16 Dec ruling).
-- The hostile runs: only He was repeated for the whole area (below). Ha, Hb, Hc and Hd were not
+- The hostile runs: only He was repeated for the whole area. Ha, Hb, Hc and Hd were not
   repeated separately.
 - Plants for unchanged rows from parts 1 to 4b, beyond those their own records list.

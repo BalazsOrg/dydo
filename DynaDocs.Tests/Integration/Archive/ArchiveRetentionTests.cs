@@ -132,13 +132,13 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (corrupt or empty payloads fail closed: the restore names the damaged payload and creates nothing)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a corrupt or empty bundle cannot restore refs and the damaged entry survives expiry)")]
     [InlineData("corrupt")]
     [InlineData("empty")]
     public async Task DamagedBundle_FailsTheRestore_BeforeAnyRef(string damage)
     {
         Branch("topic");
-        (await DydoAsync("archive", "branch", "topic")).AssertSuccess();
+        (await ArchiveAtAsync(Created, "topic")).AssertSuccess();
         var id = ArchiveIds().Single();
         var bundle = Bundles(Path.Combine(ArchiveRoot, id)).Single();
         var bytes = File.ReadAllBytes(bundle);
@@ -147,38 +147,43 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         else
             bytes[^20] ^= 0xFF;
         File.WriteAllBytes(bundle, bytes);
-        var before = Targets();
-
-        var restore = await DydoAsync("archive", "restore", id);
-
-        restore.AssertExitCode(2);
-        // dydo's own payload check names it; git's import would refuse the bytes later, unnamed.
-        Assert.Contains("Corrupt archive payload: commits.bundle", restore.Stdout + restore.Stderr);
-        Assert.Equal(before, Targets());
+        await AssertNoRestoreOrPurgeAsync(id);
+        Assert.Equal(bytes, File.ReadAllBytes(bundle));
     }
 
     [Fact]
-    [Trait("Job", "trap: the old MalformedManifestFields rows (a manifest file path climbing out of the worktree is refused as unsafe, before any ref or file)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a traversal path cannot restore refs or files and the damaged entry survives expiry)")]
     public async Task ManifestPathClimbingOutOfTheWorktree_FailsTheRestore()
     {
         var tree = Worktree("topic");
-        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+        (await ArchiveWithAsync(new SafeDeleteDependencies { Now = () => Created }, "worktree", tree)).AssertSuccess();
         var id = ArchiveIds().Single();
         var manifestPath = Path.Combine(ArchiveRoot, id, "manifest.json");
         var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
         var file = manifest["files"]!.AsArray().First(f => (string?)f!["kind"] == "file")!;
         file["path"] = "../escaped.txt";
         File.WriteAllText(manifestPath, manifest.ToJsonString());
-        var before = Targets();
+        var escaped = Path.Combine(Host.Scratch, "trees", "escaped.txt");
+        Assert.False(File.Exists(escaped));
+        await AssertNoRestoreOrPurgeAsync(id);
+        Assert.False(File.Exists(escaped), "a file was written outside the worktree");
+        Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
+    }
 
+    private async Task AssertNoRestoreOrPurgeAsync(string id)
+    {
+        var before = State();
         var restore = await DydoAsync("archive", "restore", id);
 
+        Assert.Equal(before, State());
         restore.AssertExitCode(2);
-        // The path check names it; the parent check and the payload mapping would refuse it later.
-        Assert.Contains("Unsafe archive path: ../escaped.txt", restore.Stdout + restore.Stderr);
-        Assert.Equal(before, Targets());
-        Assert.False(File.Exists(Path.Combine(tree, "..", "escaped.txt")), "a file was written outside the worktree");
-        Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
+
+        Branch("trigger");
+        var purge = await ArchiveAtAsync(Created.AddDays(31), "trigger");
+
+        purge.AssertSuccess();
+        Assert.Contains(id, ArchiveIds());
+        Assert.Contains(id, purge.Stdout);
     }
 
     /// <summary><c>dydo archive branch &lt;name&gt;</c> with the command's clock at <paramref name="now"/>.</summary>

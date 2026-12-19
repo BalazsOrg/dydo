@@ -20,11 +20,11 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
 
     [Theory]
     [Trait("Job", "contract: configuration.md archive reserve (the larger of the byte and percentage floors decides, default or configured; at the floor the archive runs, one byte under it refuses and prints the numbers)")]
-    [InlineData("the default 5 GiB byte floor", null, 20 * GiB, 5 * GiB)]
-    [InlineData("the default 10% floor", null, 100 * GiB, 10 * GiB)]
-    [InlineData("a configured byte floor", """{ "archive": { "reserveBytes": 1000, "reservePercent": 0 } }""", 1024 * GiB, 1000L)]
-    [InlineData("a configured percentage floor", """{ "archive": { "reserveBytes": 0, "reservePercent": 50 } }""", 1_000_000_000L, 500_000_000L)]
-    public async Task TheDecidingFloor_AdmitsExactlyItsReserve(string floor, string? config, long total, long reserve)
+    [InlineData("the default 5 GiB byte floor", null, 20 * GiB, 5 * GiB, 5 * GiB, 10)]
+    [InlineData("the default 10% floor", null, 100 * GiB, 10 * GiB, 5 * GiB, 10)]
+    [InlineData("a configured byte floor", """{ "archive": { "reserveBytes": 1000, "reservePercent": 0 } }""", 1024 * GiB, 1000L, 1000L, 0)]
+    [InlineData("a configured percentage floor", """{ "archive": { "reserveBytes": 0, "reservePercent": 50 } }""", 1_000_000_000L, 500_000_000L, 0L, 50)]
+    public async Task TheDecidingFloor_AdmitsExactlyItsReserve(string floor, string? config, long total, long reserve, long bytes, int percent)
     {
         if (config != null)
             File.WriteAllText(Path.Combine(TestDir, "dydo.json"), config);
@@ -36,7 +36,10 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
 
         Assert.True(under.ExitCode == 2, $"{floor}: one byte under the reserve ran: exit {under.ExitCode}\n{under.Stdout}{under.Stderr}");
         Assert.Contains($"availableBytes={archive + scratch + reserve - 1}; totalBytes={total}", under.Stdout);
-        Assert.Contains($"requiredReserveBytes={reserve}", under.Stdout);
+        var fields = under.Stdout.Split([';', '\n'], StringSplitOptions.TrimEntries);
+        Assert.Contains($"reserveBytes={bytes}", fields);
+        Assert.Contains($"reservePercent={percent}", fields);
+        Assert.Contains($"requiredReserveBytes={reserve}", fields);
         Assert.Contains($"archiveBytes={archive}; proofScratchBytes={scratch}", under.Stdout);
         Assert.Equal(tip, Ref("refs/heads/topic"));
         Assert.Empty(ArchiveIds());
@@ -54,6 +57,7 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
     [InlineData("""{ "archive": { "reserveBytes": 1.5 } }""")]
     [InlineData("""{ "archive": { "reserveBytes": "5368709120" } }""")]
     [InlineData("""{ "archive": { "reservePercent": -0.1 } }""")]
+    [InlineData("""{ "archive": { "reserveBytes": null } }""")]
     public async Task AnInvalidReserveSetting_RefusesBeforeArchiving(string config)
     {
         var settings = Path.Combine(TestDir, "dydo.json");
