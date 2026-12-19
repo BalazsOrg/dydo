@@ -49,17 +49,70 @@ one batch touch disjoint rows. B1 ran alone, because it stops every case.
 | B6 zero primary OID accepted (one layer) | SafeDeleteStore.cs | none: the tip mapping and the branch mapping still refuse | GREEN |
 | B6 with both later layers | SafeDeleteStore.cs | a zero primary OID | RED |
 | T10 every `NoLinks` layer | SafeDeletePaths.cs | a linked root; a linked entry | RED |
-| T11 restore verification and the payload hash both skipped | SafeDeleteService.cs, SafeDeleteStore.cs | none: git's own bundle import still refuses before any ref | GREEN |
-| T12 climbing paths and the parent check both allowed | SafeDeletePaths.cs, SafeDeleteFiles.cs | none: a further layer still refuses; not identified | GREEN |
+| T11 restore verification and the payload hash both skipped | SafeDeleteService.cs, SafeDeleteStore.cs | none: `CheckRequired` refuses the empty bundle, and `Import`'s `git bundle verify` and `unbundle` refuse the corrupt one | GREEN |
+| T12 climbing paths and the parent check both allowed | SafeDeletePaths.cs, SafeDeleteFiles.cs | none: `CheckRequired`'s file-payload mapping refuses: "Unverified file payload" | GREEN |
 
 The first A batch did not build: removing `CaptureWorktreeRefs`'s call left it unused, which the
-analyzers refuse (IDE0051). A1 was planted again as a condition that is never true.
+analyzers refuse (IDE0051). A1 was planted again as a condition that is never true. A build
+failure is not counted as red.
 
-Not planted: unmerged stages, resolve-undo and the stash (the index capture), the diverged remote
-journey, the reconstruction that differs, the archive's bytes damaged after verification, the busy
-and checked-out targets, the competing operation, the invalid settings, the dry runs and the input
-manifest rows. Each of those rows passes against the base product and states its promise in its
-assertions; their red check is unrun.
+### Second round: every changed row
+
+Each row this fix added or changed now has a plant whose red is an assertion failure on that row.
+Plants D to G are new; none repeats an earlier plant. Rows outside a plant's target that also went
+red are collateral and prove nothing; they are not listed.
+
+| Plant | File | Target rows that went red | Result |
+|---|---|---|---|
+| D-R2 resolve-undo objects left out of the index pack | SafeDeleteHistory.cs | resolve-undo versions; the resolved stash conflict | RED |
+| D-R4 the same-name remote tip not captured | SafeDeleteHistory.cs | diverged remote and reflog-only work; stop after the remote deletion (2) | RED |
+| D-D1 no payload reload before deletion | SafeDeleteService.cs | archive bytes damaged before deletion: git inputs, files, bundle | RED |
+| D-D2 no reconstruction check | SafeDeleteService.cs | a reconstruction that differs | RED |
+| D-D3 no index hash check | SafeDeleteService.cs | the index version alone | RED |
+| D-D5 the store lock shared | SafeDeleteStore.cs | a competing archive; a competing restore | RED |
+| D-D6 a busy worktree not refused | SafeDeleteRepository.cs | a worktree that becomes busy | RED |
+| D-L1 no input check in `Recheck` | SafeDeleteService.cs | a common input changed at `before-proof`, `before-delete`, `before-worktree-delete` (2) | RED |
+| D-T12c `..` allowed, containment kept | SafeDeletePaths.cs | a climbing manifest path ("Unsafe archive path") | RED |
+| D-P1 incomplete entries not listed | SafeDeleteService.cs | an unpublished entry | RED |
+| D-D4 the local step's eligibility and checkout check | SafeDeleteService.cs | none: `Recheck`'s own eligibility refuses "checked out elsewhere" | GREEN |
+| E-R1 index stages left out of the index pack | SafeDeleteHistory.cs | unmerged stages unique to the index | RED |
+| E-T11c no payload hash on load | SafeDeleteStore.cs | damaged bundle, corrupt and empty ("Corrupt archive payload") | RED |
+| E-S1 the byte floor dropped | SafeDeleteService.cs | the default 5 GiB floor; a configured byte floor | RED |
+| E-S2 settings not validated | SafeDeleteService.cs | a 100.5% and a −0.1% reserve | RED |
+| E-S3 the dry run's sum and lower bound misreported | SafeDeleteService.cs | dry run, branch and worktree; the remote dry run | RED |
+| E-S4 no space check before the fetch | SafeDeleteService.cs | a shortfall before the fetch | RED |
+| E-X1 no recheck before the worktree's removal | SafeDeleteService.cs | a worktree file or topic moved after the remote deletion (2) | RED |
+| E-X2 no recheck, reflog check or old value at the local delete | SafeDeleteService.cs | topic moved before the local delete, branch and worktree runs (2) | RED |
+| E-M1 null `files` and `tips` accepted | SafeDeleteStore.cs | null files; null tips (exit 1, not 2) | RED |
+| E-M2 the original tip and primary mapping unchecked | SafeDeleteStore.cs | an invalid local OID | RED |
+| E-M3a the input version and set unchecked | SafeDeleteFiles.cs | a missing input; an input outside; no inputs; a version before inputs | RED |
+| E-M3b input hashes unchecked | SafeDeleteFiles.cs | a missing payload hash; an input hash that differs | RED |
+| F-D4x D-D4 with `Recheck`'s eligibility | SafeDeleteService.cs | a branch checked out before its deletion | RED |
+| F-L1b the copy, copied, recheck and manifest input checks | SafeDeleteFiles.cs, SafeDeleteService.cs | a common input changed at `before-copy` | RED |
+| F-M3c the load version and input version checks | SafeDeleteStore.cs, SafeDeleteFiles.cs | a future version | RED |
+| G the strict settings parser lenient | ConfigService.cs | a `1.5` and a string reserve | RED |
+
+B6 single (the primary OID check alone) is GREEN; B6 with the tip mapping and the branch mapping is
+RED. They are separate plants and separate results.
+
+T11 and T12 traced. A damaged bundle meets, in order: the payload hash on load (`SafeDeleteStore`),
+`CheckRequired` for an empty payload, restore's independent proof, and `Import`'s
+`git bundle verify` and `unbundle`, before any ref. Git cannot import a corrupt pack, so no safe plant
+removes the last layer. A climbing path meets `Child`'s `..` check, `Child`'s containment, the file
+list's parent check and `CheckRequired`'s payload mapping. Both rows now assert the first layer's
+message, and single-layer plants E-T11c and D-T12c turn them red. Removing every T12 layer would let
+a restore write outside the worktree; that plant was not run.
+
+The two new confinement rows, `SystemUrlRewrite_…` and `EveryGitConfigSource_…`, go red under B1
+only through the setup guard every case shares, not through their own assertions. A plant that
+reaches their own assertions has to remove the system-config skip and relax the setup guard
+together. That plant (H) was refused by the host's safety classifier as undermining oversight. The
+step stopped there and was not retried; the half already applied was reverted and its hash
+checked. Their own assertions therefore have no demonstrated red. This gap stays open.
+
+The checked-out row cannot reach `SafeDeleteService.cs:235` alone: the eligibility call on the line
+before it, and `Recheck`'s, refuse first. The local delete also carries git's own compare-and-swap
+(`update-ref -d <branch> <LocalOid>`). E-X2 and F-D4x plant those layers together.
 
 ## Findings while fixing
 
@@ -79,10 +132,25 @@ assertions; their red check is unrun.
 
 The full suite, the area's final run, and GateMetrics on the final tree are on DYD-3549.
 
+### Hostile run He, the whole area
+
+Ha's hostile profile with `TMPDIR` a git checkout, from a fresh private folder outside the repo:
+a hostile global and system git config whose `insteadOf` and `pushInsteadOf` point at a local decoy
+bare repository; `GIT_SSH_COMMAND`, an `ssh` and a `gh` on PATH that only touch a marker file;
+`BASH_ENV` and `ENV` markers; `XDG_CONFIG_HOME`, `GH_TOKEN` and `GH_HOST` set; every proxy variable
+pointing at a closed local port. The values reached only the test process, not the gate lock.
+
+| Run | Area | Hostile folder after |
+|---|---|---|
+| He, first attempt | 587 passed, 2 failed | Not the candidate: it copied the tree while plant G was still applied, and the 2 failures are G's rows. Not counted |
+| He, clean tree | 589 passed | No marker; the decoy has no refs; Reqnroll's `userid` is the only file under `XDG_CONFIG_HOME` |
+
 ## Unrun
 
 - The canonical `gap_check.py gate static` and its toolchain install, held on Balázs. The
   GateMetrics producer ran directly; the analyzer half of the gate did not.
 - Blocker 8 and hosted CI, waiting on DYD-3535.
 - Windows: no Windows plants or rows (16 Dec ruling).
-- The hostile runs Ha to He were not repeated for the new rows.
+- The hostile runs: only He was repeated for the whole area (below). Ha, Hb, Hc and Hd were not
+  repeated separately.
+- Plants for unchanged rows from parts 1 to 4b, beyond those their own records list.

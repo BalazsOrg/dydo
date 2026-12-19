@@ -132,7 +132,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (corrupt or empty payloads fail closed: restore creates nothing)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (corrupt or empty payloads fail closed: the restore names the damaged payload and creates nothing)")]
     [InlineData("corrupt")]
     [InlineData("empty")]
     public async Task DamagedBundle_FailsTheRestore_BeforeAnyRef(string damage)
@@ -152,11 +152,13 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         var restore = await DydoAsync("archive", "restore", id);
 
         restore.AssertExitCode(2);
+        // dydo's own payload check names it; git's import would refuse the bytes later, unnamed.
+        Assert.Contains("Corrupt archive payload: commits.bundle", restore.Stdout + restore.Stderr);
         Assert.Equal(before, Targets());
     }
 
     [Fact]
-    [Trait("Job", "trap: the old MalformedManifestFields rows (a manifest file path climbing out of the worktree fails closed, before any ref or file)")]
+    [Trait("Job", "trap: the old MalformedManifestFields rows (a manifest file path climbing out of the worktree is refused as unsafe, before any ref or file)")]
     public async Task ManifestPathClimbingOutOfTheWorktree_FailsTheRestore()
     {
         var tree = Worktree("topic");
@@ -172,6 +174,8 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         var restore = await DydoAsync("archive", "restore", id);
 
         restore.AssertExitCode(2);
+        // The path check names it; the parent check and the payload mapping would refuse it later.
+        Assert.Contains("Unsafe archive path: ../escaped.txt", restore.Stdout + restore.Stderr);
         Assert.Equal(before, Targets());
         Assert.False(File.Exists(Path.Combine(tree, "..", "escaped.txt")), "a file was written outside the worktree");
         Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
