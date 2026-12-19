@@ -241,9 +241,9 @@ plants ran on the 195 rows. Every method has a red plant:
 Every `HardBlock` row is red under its own kind's plant: G02 for the worker refusal rows, G03 for
 the dangerous rule, G04 for the cd chain, G05 for the protected, host-memory and bypass rows, and
 W04-W06 for the same kinds with `agent_id`. C03 and C09 are selective false positives; each reddens
-only its own twin. Five twins (`dydo check`, `npx prettier`, `dotnet tool list`, `bash
-scripts/build.sh`, `python tools/dydo_report.py`) each guard their own selective false positive
-(`npx` refusing any package, a shell any script) and have no plant. After the last plant `git
+only its own twin. The other five twins each guard their own selective false positive (`npx`
+refusing any package, a shell any script); DYD-3548's plants N1-N5 redden each (area index,
+DYD-3548). After the last plant `git
 status` showed only the L6 files; the green rerun passed 195 of 195.
 
 ## Hostile runs

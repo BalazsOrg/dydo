@@ -154,22 +154,50 @@ Guard-routes also changed `HostIsolation`: it pins `SHELL` to bash off Windows a
 that change merged cleanly. The pin now also covers this area's Codex rows that do not set `SHELL`
 themselves (`PwshEnvelope` in L3b, and L2's, L3a's and L5's Codex rows); L1 and L4 set their own.
 
+## Review round 1 fixes
+
+DYD-3548 closes the DYD-3529 verdict's test-side blockers; DYD-3559 the Windows rows.
+
+- **Token limit** (blocker 1, test half). `GuardRetroCommands.cs` is a partial class in two files,
+  each under 20,000 bytes: GS-02 in `GuardRetroCommands.Gs02.cs`, the rest in the old file, every
+  constant's bytes unchanged. The `ci.yml` half waits on DYD-3535.
+- **B20's budget** (blocker 2). It is proof, not a suite test; the L1 record has the read of all
+  46 rules from proof commit `ebf5fd089`, and its finding on `RunsDestructiveGit`.
+- **B86's twins** (blocker 3). Each plant is one overbroad edit of a shipped indirect-dydo
+  pattern in `Services/ConfigFactory.cs`, run against `GuardShellNudgeReadingTests` and restored:
+
+  | Plant | Edit | Red |
+  |---|---|---|
+  | N1 | the npx rule's `npx` optional | `dydo check` |
+  | N2 | the npx rule takes any package | `npx prettier --check .` |
+  | N3 | the dotnet rule takes any `tool` subcommand | `dotnet tool list`, `dotnet tool run other-tool --flag` |
+  | N4 | the shell rule takes any script | `bash scripts/build.sh`, `bash dydo-helper.sh` |
+  | N5 | the python rule takes a path holding `dydo` | `python tools/dydo_report.py` |
+
+  Each failed an assertion, the bytes were restored, and the restored class passed.
+- **H19/H20 on Windows** (DYD-3559). An unmarked Bash call on Windows is read both ways, and in
+  PowerShell's reading the `\$(` inside these four rows' double-quoted strings is live code, so
+  the two data rows warned. They now send Claude's Bash with `--host claude`, read as bash on every
+  platform (B63). A plant giving Linux Windows' rule for unmarked Bash calls reddened exactly
+  H19-script-data and H20-script-ps-data before the change, and none of the 83 rows after it.
+
 ## Counts and times
 
 | | Classes | Methods | Rows | Test duration |
 |---|---|---|---|---|
 | Old area at `e32ce33b1` | 4 | about 107 | 1,794 | 3 m 21 s |
-| New area | 22 | 196 | 1,477 | 1 m 40 s |
+| New area, at the join | 22 | 196 | 1,477 | 1 m 40 s |
+| New area, after DYD-3548 | 22 | 194 | 1,475 | 1 m 26 s |
 
 | Leaf | Methods | Rows | Plants |
 |---|---|---|---|
-| L1 | 21 | 321 | 51, then 18 and 5 in two fix rounds: each red, or shadowed by another rule with its pair red |
+| L1 | 19 | 319 | 51, then 18 and 5 in two fix rounds: each red, or shadowed by another rule with its pair red |
 | L2 | 26 | 121 | 35: 33 red, 2 equivalent |
 | L3a | 35 | 176 | 40: 39 red; P33 survives alone and goes red in P34 |
 | L3b | 34 | 207 | 37: 35 red; P04 equivalent (P31); P23 unproved pending DYD-3518 |
 | L4 | 32 | 122 | 43, then 5 in a fix round; 4 equivalent |
 | L5 | 21 | 335 | 86, all red |
-| L6 | 27 | 195 | 59: 57 red, 2 equivalent |
+| L6 | 27 | 195 | 59: 57 red, 2 equivalent; then N1-N5 and the host plant (above) |
 
 Every run went through `DynaDocs.Tests/coverage/run_tests.py` under the 8G cap, on Linux. The old
 area's row count is the runner's on the same commit; the old method count is from DYD-3319's split.
