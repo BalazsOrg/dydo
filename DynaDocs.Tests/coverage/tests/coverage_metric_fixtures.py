@@ -1,7 +1,8 @@
 """Shared fixtures of the coverage-metric tests (test_coverage_metric.py, test_coverage_notes.py,
-test_coverage_verdicts.py): an adapter run directory, a node collector report and the JavaScript
-join driver, moved here unchanged when test_coverage_metric.py was split by responsibility."""
+test_coverage_verdicts.py, test_coverage_union.py): an adapter run directory, a node collector
+report, the JavaScript join driver, and the environment their child processes get."""
 import json
+import os
 import sys
 from pathlib import Path
 from unittest import mock
@@ -10,6 +11,18 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 ROOT = TOOLS.parents[1]
 CANDIDATE = {'commit': 'c0ffee', 'dirty': False, 'sourceFingerprint': 'f'}
+# Each names a destination a child would write to outside its case (DYD-3555 round 4): Git's
+# repository and work tree, Node's coverage dumps, Python's bytecode cache.
+ESCAPING = ('NODE_V8_COVERAGE', 'PYTHONPYCACHEPREFIX')
+
+
+def child_environment():
+    """The caller's environment for a test's child process, without the variables that would send its
+    writes outside the case: every GIT_* variable and ESCAPING. Children write no bytecode at all."""
+    environment = {key: value for key, value in os.environ.items()
+                   if not key.startswith('GIT_') and key not in ESCAPING}
+    environment['PYTHONDONTWRITEBYTECODE'] = '1'
+    return environment
 
 
 def _module(path, cognitive=1, lines=None, methods=None):

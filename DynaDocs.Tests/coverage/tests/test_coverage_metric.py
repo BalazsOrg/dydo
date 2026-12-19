@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coverage_metric_fixtures import _JS_JOIN_DRIVER, _Run
+from coverage_metric_fixtures import _JS_JOIN_DRIVER, _Run, child_environment
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -62,7 +62,8 @@ class PointlessModuleTests(unittest.TestCase):
             driver = Path(folder) / 'driver.cjs'
             driver.write_text(_JS_JOIN_DRIVER, encoding='utf-8')
             joined = subprocess.run(['node', str(driver), str(TOOLS / 'javascript_coverage.cjs'), str(root),
-                                     str(output), json.dumps(['lib/a.js'])], capture_output=True, text=True)
+                                     str(output), json.dumps(['lib/a.js'])], capture_output=True, text=True,
+                                    env=child_environment())
         self.assertEqual(0, joined.returncode, joined.stderr)
         self.assertEqual([('lib/a.js', 'no-points')],
                          [(note['path'], note['kind']) for note in coverage_notes(json.loads(joined.stdout)['modules'])])
@@ -118,7 +119,7 @@ class RecordedTestVerdictTests(unittest.TestCase):
                                       'output': str(output)}), encoding='utf-8')
         campaign = subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--typescript-run', str(config),
                                    '--test', '--test-reporter=tap', f'--test-reporter-destination={tap}',
-                                   'a.test.cjs'], capture_output=True, text=True)
+                                   'a.test.cjs'], capture_output=True, text=True, env=child_environment())
         return campaign, gate_adapter._node_test_suite(tap)[0]
 
     def test_a_statechart_receipt_that_cannot_be_written_after_passing_tests_exits_2(self):

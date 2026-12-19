@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coverage_metric_fixtures import ROOT, TOOLS, _Run
+from coverage_metric_fixtures import ROOT, TOOLS, _Run, child_environment
 from test_coverage_metric import _STATECHART_SELECTION
 
 
@@ -173,7 +173,7 @@ class MeasurementCrashTests(unittest.TestCase):
             return subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
                                    '--output', str(output), '--targets-json', json.dumps(list(targets)),
                                    '--command-json', json.dumps(['{node}', 'suite.js', str(output)])],
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, env=child_environment())
 
     def test_a_c8_join_that_throws_after_a_passing_suite_exits_2(self):
         """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed and whose join throws
@@ -220,7 +220,8 @@ class MeasurementCrashTests(unittest.TestCase):
                 (tests / 'test_x.py').write_text(f'import unittest\nclass X(unittest.TestCase):\n    {body}\n',
                                                  encoding='utf-8')
                 run = subprocess.run([sys.executable, '-m', 'python_suite', str(verdict), 'discover', '-s', str(tests),
-                                      '-p', 'test_*.py'], cwd=TOOLS, capture_output=True, text=True)
+                                      '-p', 'test_*.py'], cwd=TOOLS, capture_output=True, text=True,
+                                     env=child_environment())
                 self.assertEqual(expected, run.returncode, run.stderr)
                 self.assertEqual({'exit': expected}, json.loads(verdict.read_text(encoding='utf-8')))
 
@@ -246,7 +247,7 @@ class UnrecordedFailureTests(unittest.TestCase):
                                                  encoding='utf-8')
                 run = subprocess.run([sys.executable, '-m', 'python_suite', str(Path(folder) / 'missing' / 'suite.json'),
                                       'discover', '-s', str(tests), '-p', 'test_*.py'],
-                                     cwd=TOOLS, capture_output=True, text=True)
+                                     cwd=TOOLS, capture_output=True, text=True, env=child_environment())
                 self.assertEqual(expected, run.returncode, run.stderr)
         import python_suite
         self.assertEqual(UNRECORDED_FAILURE, getattr(python_suite, 'UNRECORDED_FAILURE', None))
