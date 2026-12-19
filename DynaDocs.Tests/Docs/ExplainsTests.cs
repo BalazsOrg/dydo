@@ -104,9 +104,6 @@ public sealed class ExplainsTests : IDisposable
 
         if (command == "pr-ready")
             Assert.Contains($"not ready: token-limit gate base '{missing}' does not resolve to a commit", output);
-#if DYD3611_SUPPRESS_WARNING
-        output = string.Join('\n', output.Split('\n').Where(line => !line.Contains("explains comparison unavailable")));
-#endif
         Assert.Contains($"explains comparison unavailable against '{missing}'", output);
     }
 

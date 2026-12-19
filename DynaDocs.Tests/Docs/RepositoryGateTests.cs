@@ -17,9 +17,17 @@ public sealed class RepositoryGateTests : IDisposable
     private RepositoryGateTests(string parent, string configName)
     {
         _gitHome = FixtureRoot.CreateFolder(parent, "dydo-gate-git-");
-        var config = Path.Combine(_gitHome, configName);
-        File.WriteAllText(config, "");
-        _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
+        try
+        {
+            var config = Path.Combine(_gitHome, configName);
+            File.WriteAllText(config, "");
+            _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     public void Dispose() => LinkSafeDelete.DeleteTree(_gitHome);
@@ -214,7 +222,15 @@ public sealed class RepositoryGateTests : IDisposable
         {
             _git = git;
             Root = FixtureRoot.CreateFolder(parent ?? FixtureRoot.Path, "dydo-skill-tree-");
-            Git("init", "-q");
+            try
+            {
+                Git("init", "-q");
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
         public string Root { get; }
