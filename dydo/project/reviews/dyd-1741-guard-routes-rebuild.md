@@ -197,6 +197,6 @@ Traps ported and dropped, plants and hostile runs are in each leaf's record.
 | L6, with the join's two `dydo test` rows | 18 | 221 | 32, all red |
 | New area | 85 in 9 classes | 1179 | 330 |
 
-Through `run_tests.py` under the 8G cap, after review round 1 (DYD-3501; L2's record holds its
-plants): the area 1179 passed, 0 failed, 3 m 12 s; the full suite 5098 passed, 39 skipped (none
-here), 0 failed, 8 m 53 s. The old area's time is not measured: an exception to DYD-3320 item 6.
+Through `run_tests.py` under the 8G cap, after review rounds 1-2 (DYD-3501, DYD-3510; L2's record
+holds the plants) and the `8085bb79` merge: the area 1179 passed, 0 failed, 3 m 37 s; the full suite
+5098 passed, 39 skipped (none here), 0 failed, 10 m 15 s. The old area's time is not measured: an exception to DYD-3320 item 6.
