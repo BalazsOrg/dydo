@@ -49,3 +49,46 @@ escape it prevents.
 | Full .NET suite | no .NET file changed since `4b03c2a6a` (4773 passed, 39 skipped, 0 failed); not rerun |
 | Hosted Python static gate (Linux) | **red** on `af079a95`: `python static: FAILED (child exit 1)`. The log tail does not name the finding; it is in that run's result artifact |
 | Local Python and Node static gates | unrun: the toolchain install waits on Balázs's approval, and no install is retried |
+
+## After the round-4 PASS: sync and the static gate's cause
+
+Round 4 ([DYD-3460](https://linear.app/bodnar-balazs/issue/DYD-3460)) passed `9ed2f9ce`. The branch then
+merged `feature/dydo-4-0-0` at `f98d4d465257ede8be8b25723b7216bf02ebc5e8` (merge `2190c4e6e`), and
+`9c0354f8f` fixes the two findings of the red hosted Python static gate.
+
+**Diagnosis.** The hosted logs give only exit 1 and keep no artifact.
+- An existing interpreter on this host already held exactly the locked closure (complexipy 8.0.0,
+  radon 6.0.1, ruff 0.16.6, vulture 2.16). Nothing was installed or linked.
+- Through it, the gate's own collectors ran read-only (`-B`, ruff `--no-cache`) on this ticket's Python
+  files: `python_metrics.py` with `gate_collect`'s limits, `ruff check --isolated --select F`, and
+  `vulture` over the coverage tooling.
+- They found two findings:
+  1. `test_every_union_job_combines_its_legs_reports_for_the_dispatched_candidate`: cognitive 28 > 20.
+     Round 3's order and path checks raised it. It now delegates to two assertion helpers, with no
+     assertion changed.
+  2. `import runpy` unused in `test_coverage_metric.py` (ruff F401, vulture 90%). On the feature tip, its
+     only user was the hung-report test inside `CoverageWorkflowTests`, so the narrow wipe orphaned it,
+     as it did `import re`. The import goes with the class.
+- After the fix, no method is over 20 cognitive or 7 parameters, no module is over 20, there is no nested
+  ternary, and ruff passes. Vulture reports only the two entries `gate_collect` already witnesses
+  (`startup_from_environment`, `cb`).
+- The full `gap_check.py gate static --stack python` could not run here. It requires the worktree's own
+  `.static-gates/python`, which is the install that waits on approval; it returned exit 2 for that
+  missing interpreter. No environment was linked in its place. The hosted gate on the pushed head is the
+  confirming run.
+
+**Gates on `9c0354f8f`:**
+- The full .NET suite, through `run_tests.py` under the gate lock and the 8G cap: `Passed: 5126, Skipped: 39, Failed: 0`, 19 m 53 s, exit 0.
+- `CoverageWorkflowTests` 8/8.
+- setup-skills 11/11. The Node stack's only failures are the two inherited lint-plugin files.
+- The union plants W09-W11, W26-W29, W37-W39, W43 and W44 all redden the refactored row.
+- The full Python stack, 278 tests, has 10 failures, all outside this ticket:
+  - nine need `coverage` or c8, which this worktree lacks;
+  - DYD-3376's `test_teardown_ends_a_hung_facade…` failed once under a load average of 65 and passed alone.
+
+**Composition.**
+- `git merge-tree` with the feature tip is clean.
+- The only change to `test_coverage_metric.py` is the narrow deletion.
+- With #482's head `8b600567c`, `git merge-tree` conflicts in `test_coverage_metric.py`, as the
+  coordinator expected. The agreed order is #482 first: it splits the shared file while keeping this
+  class's surrounding lines unchanged, so this deletion still applies.
