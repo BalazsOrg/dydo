@@ -203,8 +203,8 @@ document stands in for a run.
 read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
 holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
 lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
-tests: a test is owned by the `Feature` attribute from `DynaDocs.Tests/DytestTags.cs`, which is
-`dytest template xunit-tags` output kept verbatim, plus one level and one job attribute. Today
+tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
+`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
 only the `dydo.test` feature's tests are owned. The rest of the suite still runs through
 `run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
 

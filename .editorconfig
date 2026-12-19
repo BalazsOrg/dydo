@@ -36,9 +36,3 @@ dotnet_diagnostic.IDE0211.severity = error
 dotnet_diagnostic.IDE0051.severity = error
 dotnet_diagnostic.IDE0052.severity = error
 dotnet_diagnostic.IDE0060.severity = error
-
-# DYTEST's xUnit tag attributes, kept verbatim as `dytest template xunit-tags` prints them so a
-# rerun of that command is the only way they change. The template holds several types in one file.
-[DynaDocs.Tests/DytestTags.cs]
-dotnet_diagnostic.SA1402.severity = none
-dotnet_diagnostic.RCS1060.severity = none
