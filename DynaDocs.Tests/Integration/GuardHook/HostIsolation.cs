@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using DynaDocs.Services;
+
 /// <summary>
 /// Keeps the machine out of a guard case. Outside its project the guard reads the Claude user
 /// settings in CLAUDE_CONFIG_DIR (~/.claude when unset), matches paths against the user's home and
-/// CODEX_HOME, reads GH_REPO for the repository a PR call names, and runs git, which reads the
+/// CODEX_HOME, reads GH_REPO for the repository a PR call names, reads SHELL off Windows for the
+/// shell a Codex call runs in (pinned to bash; a case needing another sets its own after these), and runs git, which reads the
 /// user's git config (under HOME, or XDG_CONFIG_HOME) and every inherited GIT_* variable. A case
 /// gets a fresh scratch folder for its homes, in the parent it is given (<see cref="FixtureRoot.Path"/>
 /// for every case), and the rest cleared, so no developer profile, runner environment or root's home
@@ -33,6 +36,9 @@ internal sealed class HostIsolation : IDisposable
             ["XDG_CONFIG_HOME"] = null,
             ["GH_REPO"] = null,
         };
+        // Off Windows a Codex shell call runs in the user's SHELL; on Windows Codex runs PowerShell whatever it holds.
+        if (!OperatingSystem.IsWindows())
+            variables["SHELL"] = "/bin/bash";
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>())
             if (name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
                 variables[name] = null;
@@ -51,5 +57,9 @@ internal sealed class HostIsolation : IDisposable
     /// <summary>Each variable the case sets, or clears where the value is null.</summary>
     public IReadOnlyDictionary<string, string?> Variables { get; }
 
-    public void Dispose() => Directory.Delete(Scratch, recursive: true);
+    /// <summary>
+    /// Deletes the scratch folder. A case may build git repositories in it, whose objects git marks
+    /// read-only on Windows, which a recursive Directory.Delete refuses; links are removed, never followed.
+    /// </summary>
+    public void Dispose() => LinkSafeDelete.DeleteTree(Scratch);
 }
