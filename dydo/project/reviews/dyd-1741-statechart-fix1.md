@@ -39,8 +39,17 @@ channel once.
   change time stayed 20:18:58 throughout. It changed once at 20:18:58 during the earlier run
   `run-1797707839647-50281cfc`, unattributed; the watcher run, on the same socket paths, shows this
   tree writes nothing there.
-- **Area.** `gap_check.py test --stack dotnet -- --filter FullyQualifiedName~DynaDocs.Tests.Statechart`
-  on `6bc99c6a2`: 99 passed, 0 failed, 0 skipped, aggregate 0 (`run-1797708049978-d8e9fc1e`).
+- **Why the fallback cannot be reached.** `PosixStatechartSocket.For` falls back only when
+  `TMPDIR/CoreFxPipe_statechart-` plus 32 hex digits reaches 108 bytes, and `RequireSocketFits` refuses
+  every row whose temp folder would. Every process that opens a control channel (this process, the
+  owner, its anchor, private relaunches) gets the row's temp folder. The checking children that get
+  the owner's longer scratch temp open none. No test outside `DynaDocs.Tests/Statechart/` launches a
+  statechart process: the three other mentions are command strings.
+- **Final.** On `37f02c8e7`, through the gate lock: the area, 99 passed, 0 failed, 0 skipped, aggregate
+  0 (`run-1797710015502-9c92b8d1`); the full suite, 4621 passed, 0 failed, 12 skipped (none
+  statechart), aggregate 0 (`run-1797710087813-9c23769f`). The shared folder did not change during the
+  area run; it changed once during the full suite, at 20:58:47, with the watcher logging no listener.
+  That change is unattributed. By the paragraph above, it was not this suite.
 
 ## Red-check record
 
