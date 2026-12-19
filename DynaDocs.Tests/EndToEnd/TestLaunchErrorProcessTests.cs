@@ -6,6 +6,7 @@ using System.Diagnostics;
 public sealed class TestLaunchErrorProcessTests(EndToEndFixture fixture)
 {
     [SkippableFact]
+    [Trait("Job", "trap: DYD-3254 dydo test reported ETXTBSY as a missing DYTEST installation")]
     public async Task Test_DytestOpenForWriting_ReportsTextFileBusyWithoutInstallHint()
     {
         if (!OperatingSystem.IsLinux())
