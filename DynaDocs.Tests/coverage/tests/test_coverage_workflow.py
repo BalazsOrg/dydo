@@ -53,6 +53,10 @@ def _always(entity, platforms):
     return all(runs(entity, platform, failed=failed) for platform in platforms for failed in (False, True))
 
 
+def _indexes(steps, chosen):
+    return [index for index, step in enumerate(steps) if chosen(step)]
+
+
 def _selected(step):
     """A deciding step that runs a selection: the .NET filter or the statechart's by-name Windows runner."""
     return '--filter' in step['run'] or 'statechart_windows_tests.py' in step['run']
@@ -163,36 +167,42 @@ class CoverageWorkflowTests(unittest.TestCase):
                 self.assertEqual([], [step.get('name', step.get('uses')) for step in steps if not runs(step, 'linux')])
                 self.assertEqual([CANDIDATE], [step['with']['ref'] for step in steps
                                                if step.get('uses', '').startswith('actions/checkout')])
-                downloads = [index for index, step in enumerate(steps) if step.get('uses', '').startswith('actions/download')]
-                self.assertEqual(1, len(downloads))
-                self.assertEqual(f'{leg}-*-attempt-*', steps[downloads[0]]['with']['pattern'])
-                recorded = [step for step in steps if 'native-job-result.txt' in step.get('run', '')]
-                self.assertEqual(1, len(recorded))
-                self.assertTrue(runs(recorded[0], 'linux', failed=True))
-                self.assertEqual(f'${{{{ needs.{leg}.result }}}}', recorded[0]['env']['PLATFORM_RESULT'])
-                self.assertRegex(recorded[0]['run'], r'(?m)^echo "\$PLATFORM_RESULT" > \S+/native-job-result\.txt$')
-                selected = [index for index, step in enumerate(steps) if (command(step.get('run', '')) or '').startswith(
-                    f'DynaDocs.Tests/coverage/coverage_artifacts.py select --stack {stack} ')]
-                self.assertEqual(1, len(selected))
-                select = steps[selected[0]]['run']
-                self.assertIn(f'--expected-commit {CANDIDATE} ', select)
-                self.assertEqual(steps[downloads[0]]['with']['path'], re.search(r'--staging (\S+)', select)[1])
-                legs = {platform: re.search(rf'--{platform} (\S+)', select)[1] for platform in ('linux', 'windows')}
-                combined = [(index, re.fullmatch(rf'DynaDocs\.Tests/coverage/{stack}_platform\.py --linux (\S+) --windows '
-                                                 r'(\S+) --output (\S+)', command(step.get('run', '')) or ''))
-                            for index, step in enumerate(steps)]
-                combined = [(index, match) for index, match in combined if match]
-                self.assertEqual(1, len(combined))
-                report = f'adapters/{stack}-coverage.json'
-                self.assertEqual((f'{legs["linux"]}/{report}', f'{legs["windows"]}/{report}'), combined[0][1].groups()[:2])
-                uploads = [index for index, step in enumerate(steps) if step.get('uses', '').startswith('actions/upload-artifact')]
-                self.assertEqual(1, len(uploads))
-                self.assertTrue(_always(steps[uploads[0]], {'linux'}))
-                folder, output = steps[uploads[0]]['with']['path'], combined[0][1][3]
-                self.assertTrue(output == folder or output.startswith(folder + '/'), output)
-                # The download feeds the selection, which feeds the combine, whose folder is then uploaded.
-                self.assertEqual(sorted([downloads[0], selected[0], combined[0][0], uploads[0]]),
-                                 [downloads[0], selected[0], combined[0][0], uploads[0]])
+                self._assert_records_its_legs_result(steps, leg)
+                self._assert_selection_feeds_the_upload(steps, leg, stack)
+
+    def _assert_records_its_legs_result(self, steps, leg):
+        """The union writes its leg's own result, after a failure too."""
+        recorded = [step for step in steps if 'native-job-result.txt' in step.get('run', '')]
+        self.assertEqual(1, len(recorded))
+        self.assertTrue(runs(recorded[0], 'linux', failed=True))
+        self.assertEqual(f'${{{{ needs.{leg}.result }}}}', recorded[0]['env']['PLATFORM_RESULT'])
+        self.assertRegex(recorded[0]['run'], r'(?m)^echo "\$PLATFORM_RESULT" > \S+/native-job-result\.txt$')
+
+    def _assert_selection_feeds_the_upload(self, steps, leg, stack):
+        """The download feeds the selection, which feeds the combine, whose folder is then uploaded, in that order."""
+        downloads = _indexes(steps, lambda step: step.get('uses', '').startswith('actions/download'))
+        self.assertEqual(1, len(downloads))
+        self.assertEqual(f'{leg}-*-attempt-*', steps[downloads[0]]['with']['pattern'])
+        selected = _indexes(steps, lambda step: (command(step.get('run', '')) or '').startswith(
+            f'DynaDocs.Tests/coverage/coverage_artifacts.py select --stack {stack} '))
+        self.assertEqual(1, len(selected))
+        select = steps[selected[0]]['run']
+        self.assertIn(f'--expected-commit {CANDIDATE} ', select)
+        self.assertEqual(steps[downloads[0]]['with']['path'], re.search(r'--staging (\S+)', select)[1])
+        legs = {platform: re.search(rf'--{platform} (\S+)', select)[1] for platform in ('linux', 'windows')}
+        shape = rf'DynaDocs\.Tests/coverage/{stack}_platform\.py --linux (\S+) --windows (\S+) --output (\S+)'
+        combined = _indexes(steps, lambda step: re.fullmatch(shape, command(step.get('run', '')) or ''))
+        self.assertEqual(1, len(combined))
+        inputs = re.fullmatch(shape, command(steps[combined[0]]['run']))
+        report = f'adapters/{stack}-coverage.json'
+        self.assertEqual((f'{legs["linux"]}/{report}', f'{legs["windows"]}/{report}'), inputs.groups()[:2])
+        uploads = _indexes(steps, lambda step: step.get('uses', '').startswith('actions/upload-artifact'))
+        self.assertEqual(1, len(uploads))
+        self.assertTrue(_always(steps[uploads[0]], {'linux'}))
+        folder = steps[uploads[0]]['with']['path']
+        self.assertTrue(inputs[3] == folder or inputs[3].startswith(folder + '/'), inputs[3])
+        order = [downloads[0], selected[0], combined[0], uploads[0]]
+        self.assertEqual(sorted(order), order)
 
     def test_the_windows_dotnet_leg_runs_its_selection_and_requires_each_selected_test_to_pass(self):
         """Job: contract: DR 068 amendment 2026-11-18 and coverage-tools-platforms (a skipped selected test fails the
