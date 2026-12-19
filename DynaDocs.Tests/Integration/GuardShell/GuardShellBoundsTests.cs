@@ -197,13 +197,12 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
                 start.Environment.Remove(name);
         start.Environment["DOTNET_GCHeapHardLimit"] = HeapLimit;
 
+        var payload = Hook(tool, new { command }, agentId);
         var clock = Stopwatch.StartNew();
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        // Written beside the wait, so a child that stops reading its input still meets the deadline.
-        var payload = Hook(tool, new { command }, agentId);
-        var input = Task.Run(() =>
+        var input = Task.Factory.StartNew(() =>
         {
             try
             {
@@ -214,7 +213,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
             {
                 // The child closed its input early; its answer, or the deadline, decides the case.
             }
-        });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (!process.WaitForExit(Deadline))
         {
             process.Kill(entireProcessTree: true);
