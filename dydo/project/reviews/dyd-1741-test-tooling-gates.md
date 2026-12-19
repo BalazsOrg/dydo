@@ -155,13 +155,15 @@ Rows that read live repository files, read-only:
 
 No row runs the full suite, downloads anything, takes the gate lock or creates a container network.
 
-These rows run on POSIX only and skip on Windows (16 Dec ruling), with the same `skipUnless(os.name == 'posix')`
-as part 4:
-- `gates_fixtures.Case`, because its stand-ins are scripts `/bin/sh` starts;
-- `ReleaseProofVerifyTests`, because its child gets a POSIX environment built from nothing;
-- the namespace rows, through `PRODUCER_ROWS`.
-
-Windows CI failed 26 rows on `3873b3015` before the skip was added.
+**Windows.** 24 rows skip off POSIX under `gates_fixtures.SHELL_STAND_INS`, part 4's
+`skipUnless(os.name == 'posix')` (16 Dec ruling): the ones that start a `/bin/sh` stand-in.
+- The classes `CSharpSourceTests`, `JavaScriptModuleCycleTests`, `PythonDeadCodeTests`, `CSharpAnalyzerTests`,
+  `ProjectEvaluationTests`, `StatechartTypecheckTests`, `ViewerTypecheckTests` and `ViewerLintTests`.
+- The type-only-cycle row, and the node/SDK pin row.
+- Windows CI on `3873b3015` failed 21 of these methods (26 tracebacks). The other 3 start a stand-in too, and
+  passed only because a tool that never starts yields the same gap.
+- Every other row runs on Windows. Those `VersionsTests` rows pass there against the runner's real node
+  and SDK, which match the pins. The namespace rows keep `PRODUCER_ROWS`.
 
 ## Plants
 

@@ -12,7 +12,7 @@ import json
 import platform
 import unittest
 
-from gates_fixtures import Case
+from gates_fixtures import SHELL_STAND_INS, Case
 
 TOOLS = 'DynaDocs.Tests/coverage/'
 DECLARED = '3.14.4\n'
@@ -108,6 +108,7 @@ class VersionsTests(Case):
         self.assertIn('eslint', errors['javascript']['message'])
         self.assertEqual(2, judged.exit)
 
+    @SHELL_STAND_INS
     def test_a_node_or_sdk_other_than_the_pin_fails_the_row(self):
         """Job: contract: coverage-tools-statics.md, node --version must equal v26.13.0 and dotnet --version
         10.0.303"""

@@ -6,7 +6,7 @@ and `node` they start are stand-ins that record their arguments and replay compi
 import json
 import unittest
 
-from gates_fixtures import Case, git_blob, provenance
+from gates_fixtures import SHELL_STAND_INS, Case, git_blob, provenance
 
 STATECHART = 'skills/engineering/statechart/scripts/'
 UPSTREAM = 'export const ir = 1;\n'
@@ -39,6 +39,7 @@ class Stage:
         return [json.loads(line) for line in self.calls.read_text(encoding='utf-8').splitlines()]
 
 
+@SHELL_STAND_INS
 class StatechartTypecheckTests(Case):
     def typecheck(self, output, exit=1):
         stage = Stage(self, 'node', output, exit)
@@ -88,6 +89,7 @@ class StatechartTypecheckTests(Case):
                 self.assertEqual(2, judged.exit)
 
 
+@SHELL_STAND_INS
 class ViewerTypecheckTests(Case):
     def typecheck(self, output, exit):
         stage = Stage(self, 'pnpm', output, exit)
@@ -112,6 +114,7 @@ class ViewerTypecheckTests(Case):
         self.assertEqual(2, judged.exit)
 
 
+@SHELL_STAND_INS
 class ViewerLintTests(Case):
     def lint(self, exit, report):
         stage = Stage(self, 'pnpm', '', exit, report)

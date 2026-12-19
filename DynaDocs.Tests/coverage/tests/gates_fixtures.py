@@ -94,8 +94,12 @@ class Judged:
         return [error['message'] for error in self[name]['errors']]
 
 
-@unittest.skipUnless(os.name == 'posix', 'the stand-in dotnet, node, pnpm and static-gate interpreter are scripts '
-                                         'that /bin/sh starts; Windows is not tested (16 Dec ruling)')
+# For the rows whose collector starts a stand-in (`Repository.program` or `.interpreter`): each is a script
+# /bin/sh starts, so off POSIX the collector cannot start it. Every other row runs on Windows too.
+SHELL_STAND_INS = unittest.skipUnless(os.name == 'posix', 'its stand-in tool is a script that /bin/sh starts; '
+                                                          'Windows is not tested (16 Dec ruling)')
+
+
 class Case(unittest.TestCase):
     def repository(self):
         return Repository(self)

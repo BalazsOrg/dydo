@@ -9,7 +9,7 @@ dependency-cruiser's JSON; the real producer's edges are tested in test_gates_na
 import json
 import unittest
 
-from gates_fixtures import Case
+from gates_fixtures import SHELL_STAND_INS, Case
 
 SOURCE = 'DynaDocs.Tests/coverage/'
 
@@ -82,6 +82,7 @@ def method(name, cognitive=1, parameters=0, constructor=False):
     return {'id': name, 'line': 3, 'cognitive': cognitive, 'parameters': parameters, 'constructor': constructor}
 
 
+@SHELL_STAND_INS
 class CSharpSourceTests(Case):
     def collect(self, facts, projects, build=0):
         repository = self.repository()
@@ -142,6 +143,7 @@ def depends(resolved, **extra):
     return {'resolved': resolved, 'moduleSystem': 'es6', **extra}
 
 
+@SHELL_STAND_INS
 class JavaScriptModuleCycleTests(Case):
     def collect(self, graph):
         repository = self.repository()

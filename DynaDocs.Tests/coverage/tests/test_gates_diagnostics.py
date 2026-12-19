@@ -8,7 +8,7 @@ analyzer SARIF output; the real tools need the held static-gate install (DYD-338
 import json
 import unittest
 
-from gates_fixtures import Case
+from gates_fixtures import SHELL_STAND_INS, Case
 
 TOOLS = 'DynaDocs.Tests/coverage/'
 
@@ -22,6 +22,7 @@ raise SystemExit(code)
 '''
 
 
+@SHELL_STAND_INS
 class PythonDeadCodeTests(Case):
     def collect(self, ruff=('[]', 0), vulture=('', 0), files=('module.py',)):
         repository = self.repository()
@@ -111,6 +112,7 @@ def sarif(rule, level, suppressed=False, path='App/App.cs'):
     return row
 
 
+@SHELL_STAND_INS
 class CSharpAnalyzerTests(Case):
     def collect(self, diagnostics, prepare=0, exit=0, write_sarif=True):
         repository = self.repository()

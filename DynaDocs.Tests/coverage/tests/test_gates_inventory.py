@@ -8,7 +8,7 @@ the spec's. The `dotnet` the `projects` rows start is a stand-in answering resto
 import json
 import unittest
 
-from gates_fixtures import Case, git_blob, provenance
+from gates_fixtures import SHELL_STAND_INS, Case, git_blob, provenance
 from platform_fixtures import REPOSITORY
 
 ANIMATIC = 'skills/productivity/animatic/scripts/'
@@ -131,6 +131,7 @@ class TypeScriptScopeTests(Case):
 
         self.assertEqual({STATECHART + 'test/corpus/Login/view.mjs': 'javascript'}, measured(judged))
 
+    @SHELL_STAND_INS
     def test_each_typescript_row_judges_its_own_half_and_finds_its_type_only_cycle(self):
         """Job: contract: coverage-tools-statics.md, a TypeScript path under the statechart scripts belongs to
         statechart and every other one to viewer, and each row's dependency-cruiser runs with
@@ -225,6 +226,7 @@ print(json.dumps({{"Items": {{"Compile": [{{"FullPath": os.path.join(folder, pat
 '''
 
 
+@SHELL_STAND_INS
 class ProjectEvaluationTests(Case):
     def evaluate(self, projects, sources):
         repository = self.repository()

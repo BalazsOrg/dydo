@@ -5,7 +5,6 @@ results present once and passed, from the Release build, the lane check included
 writes a TRX built from the live release-proofs.json into its scratch folder and runs `verify` with an
 environment built from nothing. `run` builds and runs the real suite, so no row starts it."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -36,8 +35,6 @@ def trx(runs, outcome=lambda index: 'Passed', storage=lambda index: RELEASE, res
             f'<ResultSummary><Counters total="{len(rows)}" passed="{len(rows)}" /></ResultSummary></TestRun>')
 
 
-@unittest.skipUnless(os.name == 'posix', 'no shell stand-in here, but the child gets a POSIX environment built '
-                                         'from nothing; Windows is not tested (16 Dec ruling)')
 class ReleaseProofVerifyTests(unittest.TestCase):
     def verify(self, text):
         scratch = Scratch(self)
