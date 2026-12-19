@@ -139,3 +139,15 @@ non-force, with no conflict: parents `2bdb26047` and `088f0cbf5`, tree `2694b523
   - no changed file is over 20,000 bytes (#482's record, unedited, is at 19,995);
   - the pinned collectors find nothing new;
   - `CoverageWorkflowTests` passes 8/8.
+
+**#482's Git and Node isolation fix (DYD-3566).** `9b0c03401` merges
+`b904a165ed6d07a6e2e2e092ff32d7ef62be1a76`, non-force, with no conflict: parents `dde29fce6` and
+`b904a165e`, tree `835c28c42`.
+- Against `b904a165e`, every other coverage test file differs only by this ticket's 146-line removal.
+  The shared file is 10,099 bytes.
+- Every Node launch and the union's git now take `bounded_environment(case)`, which also covers the
+  c8 dumps test. The `python_suite` rows keep `child_environment()`.
+- **Train.** #482 onto `f98d4d465` gives `284b9030f`. #486 onto that gives `835c28c42`, the same as #486
+  straight onto feature.
+- **Checks:** the same 309 ids; nothing over 20,000 bytes (#482's record, unedited, is at 19,999); the
+  pinned collectors find nothing over the 15 changed Python files; `CoverageWorkflowTests` 8/8.
