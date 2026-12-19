@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unittest
 
 COVERAGE = Path(__file__).resolve().parents[1]
 FACADE = COVERAGE / "gap_check.py"
@@ -204,6 +205,7 @@ class FacadeRepository:
         scope = tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=parent or fixture_parent())
         case.addCleanup(scope.cleanup)
         self.processes = []
+        self._launch_attempted = False
         self.scratch = Path(scope.name)
         self.repo, self.bin = self.scratch / "repo", self.scratch / "bin"
         for folder in (self.repo / "tools", self.bin, self.scratch / "home", self.scratch / "tmp", self.scratch / "cgroup"):
@@ -266,6 +268,8 @@ class FacadeRepository:
 
     def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None):
         """Run the facade copy in `folder` (the repository's `tools`, by default)."""
+        if sys.platform != "linux":
+            raise unittest.SkipTest("facade launches require Linux pidfds and /proc for safe cleanup")
         with ExitStack() as handles, selectors.DefaultSelector() as exits:
             handle = os.pidfd_open(os.getpid())
             handles.callback(os.close, handle)
@@ -276,6 +280,7 @@ class FacadeRepository:
 
         command = [sys.executable, "-c", BOOTSTRAP, str(folder or self.repo / "tools"), str(self.cgroup_root),
                    str(self.self_cgroup), str(factor), *arguments]
+        self._launch_attempted = True
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
         self.processes.append(process)
@@ -333,12 +338,20 @@ class FacadeRepository:
     def end_owned(self):
         """Signal only the verified handles. Pipe EOF alone cannot confirm their exit."""
         deadline = time.monotonic() + 10
-        with ExitStack() as handles, selectors.DefaultSelector() as exits:
-            self._pin_owned((process.pid for process in self.processes), handles, exits)
+        with ExitStack() as handles, ExitStack() as monitoring:
+            exits = None
+            if self._launch_attempted or self.processes:
+                exits = monitoring.enter_context(selectors.DefaultSelector())
+                self._pin_owned((process.pid for process in self.processes), handles, exits)
             registry = os.open(self.registry, os.O_RDONLY | os.O_DIRECTORY)
             handles.callback(os.close, registry)
             self._stop_launches(registry, deadline)
-            self._pin_owned(map(int, os.listdir(registry)), handles, exits)
+            registered = os.listdir(registry)
+            if exits is None:
+                if not registered:
+                    return
+                exits = monitoring.enter_context(selectors.DefaultSelector())
+            self._pin_owned(map(int, registered), handles, exits)
             for key in exits.get_map().values():
                 try:
                     signal.pidfd_send_signal(key.fd, signal.SIGKILL)
