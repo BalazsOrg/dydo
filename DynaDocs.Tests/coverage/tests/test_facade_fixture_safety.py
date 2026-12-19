@@ -18,6 +18,38 @@ from unittest.mock import patch
 from facade_fixture import FacadeRepository, alive, fixture_parent
 
 
+EXIT_AFTER_SPAWN = """import os, subprocess, sys
+spawn = subprocess.Popen.__init__.__code__
+def interrupt(frame, event, result):
+    if event == "return" and frame.f_code is spawn:
+        child = frame.f_locals["self"]
+        if child.args[:2] == [sys.executable, os.environ["INTERRUPT_LAUNCH"]] and child.pid:
+            os._exit(77)
+sys.setprofile(interrupt)
+"""
+
+FAIL_PUBLICATION = """import os, sys
+launcher = os.getpid()
+def fail_write(event, args):
+    if event == "open" and os.getpid() != launcher and args[2] & os.O_CREAT:
+        os.mkdir(os.path.join(os.environ["CHILD_SCRATCH"], "write-failed"))
+        raise OSError("simulated publication failure")
+def arm(event, args):
+    if event == "subprocess.Popen" and args[1][:2] == [sys.executable, os.environ["INTERRUPT_LAUNCH"]]:
+        sys.addaudithook(fail_write)
+sys.addaudithook(arm)
+"""
+
+WATCHED_CHILD = """import os, signal
+from pathlib import Path
+signal.alarm(20)
+root = Path(os.environ["CHILD_SCRATCH"])
+(root / "watched.pid").write_text(str(os.getpid()))
+(root / "watched.ready").touch()
+signal.pause()
+"""
+
+
 @unittest.skipUnless(sys.platform == "linux", "a newline is not a legal file-name character on Windows, and Windows is not tested (Balazs, 16 Dec)")
 class FacadeFixtureSafetyTests(unittest.TestCase):
     def setUp(self):
@@ -174,6 +206,72 @@ with (root / "gate").open("rb", buffering=0) as gate:
             self.assertTrue(process.stdout.closed and process.stderr.closed)
         finally:
             os.write(release, b"x")
+
+    def watch_child(self, facade):
+        facade.await_file(facade.scratch / "watched.ready", seconds=5)
+        pid = int((facade.scratch / "watched.pid").read_text())
+        marker = b"CHILD_SCRATCH=" + os.fsencode(facade.scratch)
+        environment = Path(f"/proc/{pid}/environ")
+        self.assertIn(marker, environment.read_bytes().split(b"\0"))
+        handle = os.pidfd_open(pid)
+        self.addCleanup(os.close, handle)
+        self.assertIn(marker, environment.read_bytes().split(b"\0"))
+        self.addCleanup(self.end_watched_child, handle)
+        self.assertFalse(select.select([handle], [], [], 0)[0], "child exited before cleanup")
+        return handle
+
+    def end_watched_child(self, handle):
+        if not select.select([handle], [], [], 0)[0]:
+            try:
+                signal.pidfd_send_signal(handle, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.assertTrue(select.select([handle], [], [], 3)[0], "independent cleanup could not confirm exit")
+
+    def test_teardown_owns_the_child_even_if_its_launcher_dies_as_spawn_returns(self):
+        """Job: trap: DYD-3606, a launcher can die after spawning a pipe holder or detached member before logging it"""
+        for target in ("tools/child.py", "-c"):
+            with self.subTest(launch=target):
+                facade = FacadeRepository(self, parent=self.outer)
+                (facade.scratch / "sitecustomize.py").write_text(EXIT_AFTER_SPAWN)
+                facade.environment.update(PYTHONPATH=str(facade.scratch), INTERRUPT_LAUNCH=target)
+                if target == "-c":
+                    facade.environment["CHILD_ONE-TEST_MEMBER"] = "1"
+                    facade.environment["CHILD_MEMBER_CODE"] = WATCHED_CHILD
+                    outcome = facade.run("all", timeout=5)
+                    self.assertEqual(77, outcome.result["results"][0]["childExit"], outcome)
+                else:
+                    (facade.repo / "tools/child.py").write_text(WATCHED_CHILD)
+                    process = facade.run("all", wait=False)
+                    self.assertEqual(77, process.wait(timeout=5))
+
+                handle = self.watch_child(facade)
+                for attempt in (1, 2):
+                    facade.end_owned()
+                    self.assertTrue(select.select([handle], [], [], 0)[0], f"cleanup {attempt} left the child running")
+
+    def test_a_child_cannot_run_when_publication_fails(self):
+        """Job: trap: DYD-3606, a failed ownership write must prevent an untracked adapter or member from running"""
+        for target in ("tools/child.py", "-c"):
+            with self.subTest(launch=target):
+                facade = FacadeRepository(self, parent=self.outer)
+                (facade.scratch / "sitecustomize.py").write_text(FAIL_PUBLICATION)
+                facade.environment.update(PYTHONPATH=str(facade.scratch), INTERRUPT_LAUNCH=target)
+                ran = facade.scratch / "untracked"
+                probe = f"from pathlib import Path\nPath({str(ran)!r}).touch()\n"
+                if target == "-c":
+                    facade.environment["CHILD_ONE-TEST_MEMBER"] = "1"
+                    facade.environment["CHILD_MEMBER_CODE"] = probe + "import sys\nPath(sys.argv[1]).touch()"
+                else:
+                    (facade.repo / "tools/child.py").write_text(probe)
+
+                outcome = facade.run("all", timeout=5)
+
+                self.assertFalse(ran.exists(), "an unregistered child executed")
+                self.assertTrue((facade.scratch / "write-failed").is_dir(), "publication fault was not reached")
+                self.assertNotEqual(0, outcome.code, outcome)
+                facade.end_owned()
+                facade.end_owned()
 
     def test_a_stand_in_refuses_a_write_outside_its_scratch_folder(self):
         """Job: trap: DYD-3413 B1, a stand-in refuses a file action whose path leaves the case's scratch folder, and the target stays untouched"""

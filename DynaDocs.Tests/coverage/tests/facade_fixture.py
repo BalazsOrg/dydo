@@ -9,8 +9,8 @@ The one input no fixture can supply from outside is the kernel's: the facade rea
 `/proc/self/cgroup` and `/sys/fs/cgroup`. A bootstrap points those two at fixture files before it
 calls the facade's own `main`; by default they do not exist, so no host cgroup decides a row.
 
-The facade runs in a session of its own. Each launcher records its children under the same lock
-teardown holds while stopping them, before child startup or pipe closure can decide ownership.
+The facade runs in a session of its own. Its single-threaded launchers pass a shared lock to
+each child, which must register before exec. Teardown takes the same lock exclusively.
 """
 from contextlib import ExitStack
 import json
@@ -32,10 +32,18 @@ signal.alarm(180)
 
 class RegisteredProcess(subprocess.Popen):
     def __init__(self, *args, **kwargs):
-        with open(os.environ["CHILD_REGISTRY"], "a") as registry:
+        registry = os.open(os.environ["CHILD_REGISTRY"], os.O_RDONLY | os.O_DIRECTORY)
+        try:
             fcntl.flock(registry, fcntl.LOCK_SH)
-            super().__init__(*args, **kwargs)
-            registry.write(f"{self.pid}\\n")
+
+            def register():
+                os.set_inheritable(registry, False)
+                marker = os.open(str(os.getpid()), os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=registry)
+                os.close(marker)
+
+            super().__init__(*args, pass_fds=(registry,), preexec_fn=register, **kwargs)
+        finally:
+            os.close(registry)
 
 subprocess.Popen = RegisteredProcess
 """
@@ -206,6 +214,7 @@ class FacadeRepository:
         (self.repo / "tools/child.py").write_text(CHILD, encoding="utf-8")
         self.log = self.scratch / "child.log"
         self.registry = self.scratch / "children"
+        self.registry.mkdir()
         self.environment = clean_environment(self.scratch, self.bin, CHILD_LOG=str(self.log),
                                              CHILD_SCRATCH=str(self.scratch), CHILD_MEMBER_CODE=MEMBER,
                                              CHILD_REGISTRY=str(self.registry))
@@ -318,10 +327,10 @@ class FacadeRepository:
         deadline = time.monotonic() + 10
         with ExitStack() as handles, selectors.DefaultSelector() as exits:
             self._pin_owned((process.pid for process in self.processes), handles, exits)
-            registry = handles.enter_context(self.registry.open("a+"))
+            registry = os.open(self.registry, os.O_RDONLY | os.O_DIRECTORY)
+            handles.callback(os.close, registry)
             self._stop_launches(registry, deadline)
-            registry.seek(0)
-            self._pin_owned(map(int, registry), handles, exits)
+            self._pin_owned(map(int, os.listdir(registry)), handles, exits)
             for key in exits.get_map().values():
                 try:
                     signal.pidfd_send_signal(key.fd, signal.SIGKILL)
