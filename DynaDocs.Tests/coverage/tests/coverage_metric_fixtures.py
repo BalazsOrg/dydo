@@ -14,9 +14,7 @@ CANDIDATE = {'commit': 'c0ffee', 'dirty': False, 'sourceFingerprint': 'f'}
 # Each names a destination a child would write to outside its case (DYD-3555 round 4): Git's
 # repository and work tree, Node's coverage dumps, Python's bytecode cache.
 ESCAPING = ('NODE_V8_COVERAGE', 'PYTHONPYCACHEPREFIX')
-# What a child needs to start on each platform: the only variables a bounded child inherits.
 PLATFORM = ('PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 'LC_CTYPE')
-# Every place a child keeps its home, configuration, caches or temporary files.
 DESTINATIONS = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME',
                 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'TMPDIR', 'TEMP', 'TMP')
 

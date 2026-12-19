@@ -11,8 +11,9 @@ serialized into the report XML, quoted or escaped, so any legal path character k
 import hashlib
 from pathlib import Path
 import sys
-import tempfile
 from xml.sax.saxutils import escape, quoteattr
+
+from coverage_case import case_directory
 
 TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
@@ -33,10 +34,7 @@ class Project:
     """A case's project root and the facts the campaign would hand the join for it."""
 
     def __init__(self, case):
-        temp = Path(tempfile.gettempdir()).resolve()
-        if temp.parent == temp:  # checked before anything is allocated there
-            raise RuntimeError(f'the temp folder resolves to the filesystem root {temp}')
-        holder = tempfile.TemporaryDirectory(prefix='dydo-csharp-join-', dir=temp)
+        holder = case_directory(prefix='dydo-csharp-join-')
         case.addCleanup(holder.cleanup)
         base = Path(holder.name).resolve()
         self.root = base / 'project'

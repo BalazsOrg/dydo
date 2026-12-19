@@ -10,7 +10,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+
+from coverage_case import case_directory
 
 TOOLS = Path(__file__).resolve().parents[1]
 REPOSITORY = TOOLS.parents[1]
@@ -39,10 +40,7 @@ class Scratch:
     """One case's scratch folder, removed when the case ends."""
 
     def __init__(self, case):
-        temp = Path(tempfile.gettempdir()).resolve()
-        if temp.parent == temp:  # checked before anything is allocated there
-            raise RuntimeError(f'the temp folder resolves to the filesystem root {temp}')
-        holder = tempfile.TemporaryDirectory(prefix='dydo-platforms-', dir=temp)
+        holder = case_directory(prefix='dydo-platforms-')
         case.addCleanup(holder.cleanup)
         self.path = Path(holder.name).resolve()
         if os.pathsep in str(self.path):
