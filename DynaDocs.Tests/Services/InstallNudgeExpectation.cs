@@ -5,7 +5,8 @@ using DynaDocs.Services;
 /// <summary>
 /// DYD-499: the library-install warn nudge. The expectation below is the interim per-project copy
 /// (dydo.json of dydo#223, LC#543, HRSI#6, TheGame#57), byte for byte, so the default never
-/// duplicates it: <see cref="ConfigFactory.SameNudge"/> keys on the pattern.
+/// duplicates it: <see cref="ConfigFactory.SameNudge"/> keys on the pattern. Since DYD-3270 the
+/// default adds a locked-restore allow-list, so this is the pre-DYD-3270 copy those projects keep.
 /// </summary>
 internal static class InstallNudgeExpectation
 {
