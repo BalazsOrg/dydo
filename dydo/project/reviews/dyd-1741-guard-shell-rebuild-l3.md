@@ -141,7 +141,7 @@ Each plant was one exact source edit, or one set of edits in a single file. A dr
 repo applied it, ran the three whole classes through `run_tests.py` under
 `/var/tmp/dydo-gate-lock.sh` and the 8G memory cap, recorded every failing row, then restored the
 file's bytes. P01-P29 ran against the first 159 rows, and P10, P11 and P14-P18 again against all
-164. P30-P32 ran against all 164. After review round 1 (DYD-3512), P11-P16, P28 and P31-P35 ran
+164. P30-P32 ran against all 164. After review round 1 (DYD-3512), P11-P16, P28, P31-P35 and P40-P44 ran
 against all 176 rows; their red counts below are from that run. A plant that would leave a member unused keeps it referenced
 (`x.Length < 0 && …`). No red run was a build error. `A` is `Services/BashCommandAnalyzer.cs`, `G`
 is `Commands/GuardCommand.cs`.
@@ -183,6 +183,24 @@ is `Commands/GuardCommand.cs`.
 | P33 | A: a body cut is taken without reading the text up to it | 0 alone: P16 still refuses every row it reaches (see P34) |
 | P34 | A: P16 and P33 together | 6, the look-alike rows among them |
 | P35 | A: the opener piece ends at the delimiter, dropping the rest of the opener line | 20, both `E.ProtectedChangeBesideTheBodysCommand` rows among them |
+| P40 | A: no redirection is extracted | 65 |
+| P41 | A: `Set-Content` is a read | 3 |
+| P42 | A: a delimiter ends before attached text, so `<<'EOF'x` takes `EOF` | 1 |
+| P43 | A: no unknown command is analysed | 2 |
+| P44 | A: P40 and P43 together | 69 |
+
+**Paths review round 2 (DYD-3523) named.** Each row failed in the named plant's retained run:
+
+| Row | Path | Red under |
+|---|---|---|
+| `E.ProtectedChangeAtTheDestination…` `cat > dydo/index.md <<'EOF'…` | the opener's redirect | P40, P44 |
+| `E.ProtectedChangeAtTheDestination…` `Set-Content -LiteralPath 'dydo/index.md' …@'` | `Set-Content` as a write | P41 |
+| `E.TextAfterTheTerminator` `cat <<'EOF'x…EOFx…` | an attached suffix belongs to the delimiter | P42 |
+| `D.CaseArmInAnExpandingBody` `x` and `x\|y` with `rm` | the arm's words read as an unknown command, whose path is an uncertain write | P43, P44 (and `x\|y` under P01) |
+| `D.CaseArmInAnExpandingBody` `x` and `x\|y` with `echo changed >` | the redirect, extracted both as a redirection and as the unknown command's argument | P44 only: P40 alone and P43 alone each leave them refused (probed on planted builds) |
+| `E.ProtectedChangeInAClosedBacktickHereWord` `` cat <<< `echo x > …` `` | the redirect inside the backticks | P40, P44 |
+
+P43 and P44 are the driver logs' R44 and R45; an R43 variant was dropped unrun.
 
 In round 0, P14 and P15 left every row green, and the record called them equivalent. Review round 1
 found that claim unsupported, so rows were added that only those checks refuse. P14's two rows put a
@@ -195,7 +213,7 @@ P33 alone is a surviving plant. It removes a second, independent guard of the sa
 first-line rule (P16) refuses every cut P33 would let through on these rows. So each plant needs the
 other gone, and P34 is the witness that the pair is tested.
 
-35 plants: 33 red, P33 surviving alone and red in P34. Every method has a red plant:
+40 plants: 39 red, P33 surviving alone and red in P34. Every method, and every row above, has a red plant:
 
 | Method | Plants that redden its rows |
 |---|---|
@@ -206,7 +224,7 @@ other gone, and P34 is the witness that the pair is tested.
 | `D.RetroBodyWrite` | P10, P25, P26, P30 |
 | `D.ProtectedChangeInAnExpandingBody` | P19, P20, P27 |
 | `D.ExpansionInAnExpandingBody` | P01, P04, P05, P19, P20 |
-| `D.CaseArmInAnExpandingBody` | P01 |
+| `D.CaseArmInAnExpandingBody` | P01, P43, P44 |
 | `D.BodyDataCommandsAloneRead` | P10, P26, P30 |
 | `D.BodyAnotherConsumerReads` | P01, P11-P13, P28 |
 | `D.BodyLineNotReadForCertainAsSimpleCommands` | P01, P11, P14-P18, P34 |
@@ -216,13 +234,13 @@ other gone, and P34 is the witness that the pair is tested.
 | `E.RunnerNamedInACommentOrArgument` | P10, P26, P30 |
 | `E.RunnerConsumerWithACommentAfterIt` | P01, P11-P13, P28 |
 | `E.CommandBesideTheBodysCommand` | P10, P30 |
-| `E.ProtectedChangeAtTheDestinationOrAfterTheTerminator` | P31, P32 |
+| `E.ProtectedChangeAtTheDestinationOrAfterTheTerminator` | P31, P32, P40, P41 |
 | `E.ChangeAfterABlankOrCommentLine` | P31 |
 | `E.ProtectedChangeBesideTheBodysCommand` | P35 |
 | `E.HeredocLookAlikeInQuotedWords` | P34 |
 | `E.DynamicChangeAtTheDestinationOrAfterTheTerminator` | P01, P05, P31 |
 | `E.DelimiterOfLettersDigitsUnderscoreAndDash` | P10, P23, P29, P30 |
-| `E.TextAfterTheTerminator` | P31, P32 |
+| `E.TextAfterTheTerminator` | P31, P32, P42 |
 | `E.DelimiterWithAnotherCharacter` | P01, P24 |
 | `E.OpenerLineQuoteOrComment` | P31, P32 |
 | `E.ApostropheInTheOpenerComment` | P10, P30 |
@@ -231,7 +249,7 @@ other gone, and P34 is the witness that the pair is tested.
 | `E.HereStringBashReadsAsCode` | P21 |
 | `E.HereStringToPowerShellAlone` | P10, P26, P30 |
 | `E.HereStringBashReadsAsWords_IsLiteralInABashCall` | P10, P22, P26, P30 |
-| `E.ProtectedChangeInAClosedBacktickHereWord` | P27 |
+| `E.ProtectedChangeInAClosedBacktickHereWord` | P27, P40 |
 | `E.HarmlessClosedBacktickHereWord` | P02 |
 
 Each method's `wkr-1` rows went red with its top-level rows under the same plants. After the last
