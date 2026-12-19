@@ -34,6 +34,12 @@ put its own test worktree under that temp folder too.
 
 - The area on `eaf7c7bf3`: 102 passed, 0 failed, 0 skipped, aggregate 0 (`run-1797711358920-8474817a`).
   Afterwards the enclosure held only `Jo's t'p` and `Jos`, and `Jos` still read `decoy`.
+- After the plants, the restored greens on `c1fbb059a`, all inside the enclosure: the area, 102 passed,
+  0 failed, 0 skipped (`run-1797711683456-776a8eb3`); the full suite with a plain-named temp folder
+  `/tmp/q-cSR8Od/plain`, 4624 passed, 0 failed, 12 skipped, none statechart (`run-1797712154308-30339f0a`).
+- The full suite under the apostrophe temp folder failed 14 rows, all in `GuardHook*`, `GuardPrReady*`
+  and `GuardMergeRoute*`, none in this area (`run-1797711742655-bcbbb519`): those areas' fixtures break
+  on such a temp path. That is outside this ticket; it is reported on DYD-3576, not fixed here.
 - No run in this round looked at, wrote to or listened on `/tmp/dydo-statechart-UID`.
 
 ## Red-check record
