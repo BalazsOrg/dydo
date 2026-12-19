@@ -1,4 +1,4 @@
-namespace DynaDocs.Tests.Integration;
+namespace DynaDocs.Tests.Integration.TokenLimits;
 
 using System.Text.Json;
 using DynaDocs.Commands;
