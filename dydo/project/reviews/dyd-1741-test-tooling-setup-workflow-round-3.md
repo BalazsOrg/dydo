@@ -126,3 +126,16 @@ over all 14 changed Python files:
 `coverage`/c8 tests #482's owner reported. The eight workflow rows pass. The merge changed only Python
 tests and review records, so the full .NET suite on `9c0354f8f` (5126 passed, 0 failed) still covers
 .NET. Node is unchanged. Heavy suites were not rerun on the loaded host; hosted CI is the full run.
+
+**#482's isolation fix (DYD-3558).** `0f41cdfc5` merges `088f0cbf5ebee6160f3af423138986bba3bc150f`,
+non-force, with no conflict: parents `2bdb26047` and `088f0cbf5`, tree `2694b523a`.
+- Against `088f0cbf5`, the shared file differs only by this ticket's 146-line removal; it is now
+  10,081 bytes. The fixture and split files equal #482's, so `child_environment()` is kept at every
+  launch site. This ticket's own files are unchanged.
+- **Train.** #482 onto `f98d4d465` gives `34e1b11fc`, #482's own tree. #486 onto that gives `2694b523a`,
+  the head's tree, the same as #486 straight onto feature.
+- **Checks:**
+  - discovery finds the same 309 ids;
+  - no changed file is over 20,000 bytes (#482's record, unedited, is at 19,995);
+  - the pinned collectors find nothing new;
+  - `CoverageWorkflowTests` passes 8/8.
