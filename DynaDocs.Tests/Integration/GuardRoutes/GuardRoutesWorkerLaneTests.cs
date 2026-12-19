@@ -137,7 +137,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     // PowerShell joins a backtick-newline continuation and runs ./dydo.exe; the lane reads each as
     // that shell does, and a merge behind a check still passes (DYD-424's PowerShell row).
     [Theory]
-    [Trait("Job", "contract: guard-system-hook.md every dydo token is checked after line continuations are joined; trap: DYD-424 PowerShell's ./dydo.exe merge after a check passes")]
+    [Trait("Job", "contract: guard-system-hook.md every dydo token is checked after line continuations are joined, in PowerShell too, so ./dydo.exe merge after a check passes")]
     [InlineData("dydo `\ninit claude", "deny")]
     [InlineData("dydo `\r\ninit claude", "deny")]
     [InlineData("dydo check; ./dydo.exe init", "deny")]

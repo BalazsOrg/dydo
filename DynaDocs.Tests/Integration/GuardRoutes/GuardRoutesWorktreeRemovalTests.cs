@@ -46,7 +46,7 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             "Remove-Item -Recurse -Force 'C:\\Users\\me\\.t3\\worktrees\\Dyna Docs\\my thread'"));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-bash.md §1 every git worktree remove form and a recursive delete of a worktree are refused on every try, naming dydo archive worktree; trap: DYD-362 a raw worktree removal lost uncommitted work")]
+    [Trait("Job", "contract: guard-system-bash.md §1 every git worktree remove form and a recursive delete of a worktree are refused on every try, naming dydo archive worktree")]
     [MemberData(nameof(RawRemovals))]
     public async Task RawWorktreeRemoval_IsRefusedOnEveryTry_ForEveryCaller(string lane, string command)
     {

@@ -131,7 +131,7 @@ covers the rest and does not repeat them.
 | R46 | Only an executing mode set meets it: quoted, pathed and indirect forms and mentions as the spec reads them (cut from `machine-mode.feature`). | nudges |
 | R47 | Hard blocks run first and leave warning markers intact. Carried in: `GuardWarnOrderTests.ModeSet_WithAHardBlock_NeitherArmsNorSpendsAnyWarn`, with `permission_mode` (DYD-1734). | nudges |
 | R48 | Carried in (modes rebuild): a sub-agent's mode set meets the same reminder and retry. | nudges, hook |
-| R49 | Every `git worktree remove` form is refused on every try: plain, `-f`, `-ff`, `--force`, after a quoted `git -C "C:\My Repo"`. So is a recursive delete (`rm -r`, `Remove-Item -Recurse`, `rd /s`) of a worktree: a `worktrees` folder or one entry in it (two deep under `.t3/worktrees/<project>/<thread>`), bare or quoted, a quoted name with spaces. Trap: DYD-362. | bash 1 |
+| R49 | Every `git worktree remove` form is refused on every try: plain, `-f`, `-ff`, `--force`, after a quoted `git -C "C:\My Repo"`. So is a recursive delete (`rm -r`, `Remove-Item -Recurse`, `rd /s`) of a worktree: a `worktrees` folder or one entry in it (two deep under `.t3/worktrees/<project>/<thread>`), bare or quoted, a quoted name with spaces. Feature: DYD-362. | bash 1 |
 | R50 | Deleting inside a tree (its `bin`, `obj`) stays allowed; `dydo clean` and `dydo archive` pass, in the worker lane too. Carried in: `PathUtilsTests` "worktree root" (docs rebuild). | bash 1, hook |
 
 ## Gaps
@@ -190,7 +190,7 @@ Traps ported and dropped, plants and hostile runs are in each leaf's record.
 |---|---|---|---|
 | Old area at `1fed74fae` | 89 in 8 files | about 872 (DYD-1520's count) | none |
 | L1 | 10 | 174 | 96, all red |
-| L2, with review round 1's ten rows | 8 | 121 (120 on Windows) | 52, all red |
+| L2, with review round 1's ten rows | 8 | 121 | 52, all red |
 | L3 | 20 | 60 | 44, all red |
 | L4 | 9 | 443 | 57: 52 red, 5 unreachable at the boundary |
 | L5 | 20 | 160 | 49, all red |

@@ -258,21 +258,11 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     // branch no worktree holds, or stale:TREE for one git lists but cannot open. A value that only
     // looks like a head flag, or a head flag before the verb, names no branch: the call's own dirty
     // tree is checked (trap: DYD-391).
-    public static TheoryData<string, string, string> NamedBranches
+    public static TheoryData<string, string, string> NamedBranches => new()
     {
-        get
-        {
-            var rows = NamedBranchRows;
-            // Two holders whose paths differ only in case are two trees where the filesystem keeps
-            // both (trap: DYD-391); Windows' cannot, and the wt/wt2 row covers two holders there.
-            if (!OperatingSystem.IsWindows())
-                rows.Add("case-only holders, WT dirty", "gh pr ready topic", "wt=clean WT=dirty");
-            return rows;
-        }
-    }
-
-    private static TheoryData<string, string, string> NamedBranchRows => new()
-    {
+        // Two holders whose paths differ only in case are two trees where the scratch filesystem
+        // keeps both (trap: DYD-391); where it aliases them (Windows, default macOS), WT is wt2.
+        { "case-only holders, WT dirty", "gh pr ready topic", "wt=clean WT=dirty" },
         { "main dirty, wt clean", $"gh --head topic pr create {Reviewed}", "main=dirty" },
         { "main dirty, wt clean", $"gh -H topic pr create {Reviewed}", "main=dirty" },
         { "main dirty, wt clean", $"gh pr create --title -H topic {Reviewed}", "main=dirty" },
@@ -314,8 +304,11 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
                 Dirty("wt2");
                 break;
             case "case-only holders, WT dirty":
-                Git(TestDir, "worktree", "add", "-q", "--force", Tree("WT"), "topic");
-                Dirty("WT");
+                // wt exists now; WT resolving to it means this filesystem ignores case.
+                var second = Directory.Exists(Tree("WT")) ? "wt2" : "WT";
+                expected = expected.Replace("WT=", $"{second}=", StringComparison.Ordinal);
+                Git(TestDir, "worktree", "add", "-q", "--force", Tree(second), "topic");
+                Dirty(second);
                 break;
             case "wt stale": DynaDocs.Services.LinkSafeDelete.DeleteTree(Wt); break;
         }
