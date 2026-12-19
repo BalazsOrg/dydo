@@ -63,7 +63,10 @@ public static class TokenLimitCommand
     {
         if (report.Scope == "tree")
         {
-            Console.WriteLine($"advisory: no --base, so the whole tree is reported, not gated: {report.OverLimit.Count} files over the {report.Limit.Tokens}-token limit");
+            if (report.ListingError is { } error)
+                Console.WriteLine($"advisory: whole-tree report unavailable: {error}");
+            else
+                Console.WriteLine($"advisory: no --base, so the whole tree is reported, not gated: {report.OverLimit.Count} files over the {report.Limit.Tokens}-token limit");
             foreach (var file in report.OverLimit)
                 Console.WriteLine($"  {file.Path}: {file.Tokens} tokens");
             foreach (var problem in report.Limit.Problems)
@@ -84,6 +87,11 @@ public static class TokenLimitCommand
         {
             json.WriteStartObject();
             json.WriteString("scope", report.Scope);
+            if (report.Scope == "tree")
+            {
+                json.WriteBoolean("available", report.ListingError == null);
+                json.WriteString("error", report.ListingError);
+            }
             json.WriteString("base", report.Base);
             json.WriteNumber("limit", report.Limit.Tokens);
             json.WriteString("ignoreFile", report.Limit.IgnoreFile);
