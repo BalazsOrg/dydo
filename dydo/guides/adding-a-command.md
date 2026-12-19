@@ -32,8 +32,8 @@ child carries no `agent_id`, so the guard reads it as top-level: never use one t
 or a gate or step its skill hands to a sub-agent), or it stays with the top-level session
 (`TopLevelOnlyDydoSubcommands`: setup, generation, the hook, a server). The guard compares the first word
 after `dydo`, so a command's verbs share its decision; check that every verb is one a sub-agent may run
-before allowing the command. `WorkerLaneClassificationTests` fails until the command is on exactly one
-list, and `WorkerLaneSkillLintTests` fails when an engineering skill or a sub-agent
+before allowing the command. `GuardRoutesWorkerLaneTests` fails until the command is on exactly one
+list and on the spec's list in `dydo/understand/guard-system-hook.md`, and `WorkerLaneSkillLintTests` fails when an engineering skill or a sub-agent
 section tells a sub-agent to run a refused command. See [Guard System](../understand/guard-system.md).
 
 ## Product-boundary check
