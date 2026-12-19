@@ -92,7 +92,7 @@ internal sealed class LinearIsolation : IDisposable
     public string[] CacheFiles() =>
         Directory.Exists(Cache) ? Directory.GetFiles(Cache, "*", SearchOption.AllDirectories) : [];
 
-    private static void WriteOpener(string path, string record)
+    internal static void WriteOpener(string path, string record)
     {
         File.WriteAllText(path, $"#!/bin/sh\nprintf '%s\\n' \"$@\" >> '{record.Replace("'", "'\\''", StringComparison.Ordinal)}'\n");
         if (!OperatingSystem.IsWindows())
