@@ -26,6 +26,7 @@ internal sealed class StatechartSandbox : IDisposable
     // before anything is allocated. A failed setup cleans up after itself.
     public StatechartSandbox(string dll)
     {
+        RequireLinux();
         _dll = dll;
         Root = FixtureRoot.CreateFolder("dydo-statechart-");
         try
@@ -62,6 +63,19 @@ internal sealed class StatechartSandbox : IDisposable
     /// to the shared per-user <c>/tmp/dydo-statechart-UID</c>, outside every row. So a row refuses the
     /// root before anything starts, instead of letting dydo fall back.
     /// </summary>
+    /// <summary>
+    /// Refuses every platform but Linux before anything is allocated. Only there do HOME, the XDG homes and
+    /// TMPDIR decide where dydo keeps its state. On Windows dydo takes all three managed roots from the
+    /// user's LocalApplicationData, which the sandbox cannot redirect, so a row run there would extract into
+    /// the machine's real profile.
+    /// </summary>
+    public static void RequireLinux()
+    {
+        if (!OperatingSystem.IsLinux())
+            throw new PlatformNotSupportedException("The statechart rows confine dydo through Linux's HOME, XDG and TMPDIR only; " +
+                "on this platform dydo would write to the user's real application data.");
+    }
+
     public static void RequireSocketFits(string temp)
     {
         var longest = Path.Combine(temp, "CoreFxPipe_statechart-" + new string('0', 32));

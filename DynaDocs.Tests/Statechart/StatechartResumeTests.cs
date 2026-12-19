@@ -143,7 +143,8 @@ public sealed class StatechartResumeTests : IDisposable
     [Theory]
     [InlineData("Release", "0.0.1")]
     [InlineData("PayloadDigest", "an earlier payload")]
-    [Trait("Job", "contract: DR 062 §4 resume verifies the saved request's release and payload identities: a request an earlier release saved under the same lock is refused before any download, and kept")]
+    [InlineData("LockDigest", "an earlier lock")]
+    [Trait("Job", "contract: DR 062 §4 resume verifies the saved request's release, payload and lock identities: a request that names another, its bytes and destination intact, is refused before any download, and kept")]
     public void ARequestAnEarlierReleaseSaved_IsRefused_BeforeAnyDownload(string field, string earlier)
     {
         var request = Request(_sandbox);
@@ -158,17 +159,43 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));
     }
 
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-utilities.md resume a completed request an earlier payload recorded replays no verdict: non-success, request kept")]
-    public void ACompletedRequestOfAnEarlierPayload_ReplaysNoVerdict()
+    // A completed replay returns before any recapture, so only the saved identities stand between it and its verdict.
+    [Theory]
+    [InlineData("PayloadDigest", "an earlier payload")]
+    [InlineData("LockDigest", "an earlier lock")]
+    [Trait("Job", "contract: dydo-commands-utilities.md resume a completed request recorded under another payload or lock replays no verdict: non-success, request and receipt kept")]
+    public void ACompletedRequestOfAnotherPayloadOrLock_ReplaysNoVerdict(string field, string earlier)
     {
         var request = Complete(0);
-        SavedBy(request, "PayloadDigest", "an earlier payload");
+        SavedBy(request, field, earlier);
+        var receipt = File.ReadAllText(Path.Combine(Path.GetDirectoryName(request)!, "completed.json"));
 
         var result = _sandbox.Run(["resume", "--request", request]);
 
         Assert.True(result.ExitCode == 2, Describe(result));
+        Assert.Contains("stale", result.Stderr);
         Assert.True(File.Exists(request));
+        Assert.Equal(receipt, File.ReadAllText(Path.Combine(Path.GetDirectoryName(request)!, "completed.json")));
+        Assert.Empty(_sandbox.Server.Requests);
+    }
+
+    // The request was planned into the sandbox's dependency root; at approval another root is configured, while
+    // the state root that holds the request stays the same.
+    [Fact]
+    [Trait("Job", "contract: DR 062 §4 resume verifies the permitted dependency destination: a request planned for another dependency root is refused before any download or install, and kept")]
+    public void ARequestPlannedForAnotherDependencyRoot_IsRefused_BeforeAnyDownload()
+    {
+        var request = Request(_sandbox);
+        var other = Path.Combine(_sandbox.Root, "other deps");
+
+        var result = _sandbox.Run(["resume", "--request", request],
+            extra: new Dictionary<string, string> { ["DYDO_STATECHART_DEPENDENCY_ROOT"] = other });
+
+        Assert.True(result.ExitCode == 2, Describe(result));
+        Assert.Contains("dependency destination", result.Stderr);
+        Assert.True(File.Exists(request));
+        Assert.False(Directory.Exists(other));
+        Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));
         Assert.Empty(_sandbox.Server.Requests);
     }
 

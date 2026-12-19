@@ -30,7 +30,7 @@ internal sealed class StatechartReadyRig : IDisposable
     /// <param name="tlc">What the stand-in TLC prints.</param>
     /// <param name="ready">The stand-in Node's startup frame; the exact one carries the nonce dydo passed as its third argument.</param>
     /// <param name="during">A shell line the stand-in Node runs after it is released, as a change made meanwhile;
-    /// <c>{project}</c> names the sandbox project.</param>
+    /// <c>{spec}</c> stands for the sandbox model's path, quoted as one shell word.</param>
     public StatechartReadyRig(EndToEndFixture fixture, int render = 0, int sany = 0, string tlc = Clean, string ready = "ready:1:$3",
         string during = ":")
     {
@@ -154,17 +154,21 @@ internal sealed class StatechartReadyRig : IDisposable
     public string[] NodeTemps => File.Exists(NodeLog + ".tmp") ? File.ReadAllLines(NodeLog + ".tmp") : [];
 
     // Answers its version probe, then the native gate: its ready frame, wait for go, log the release, run the
-    // row's change, exit.
+    // row's change, exit. Every path is one quoted shell word, whatever the row's temp folder is called.
     private string Node(int render, string ready, string during) =>
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo v22.18.0; exit 0; fi\n" +
-        $"echo \"$*\" >> '{NodeLog}'\necho \"$TMPDIR\" >> '{NodeLog}.tmp'\necho \"{ready}\"\nread -r go\n" +
-        $"[ \"$go\" = \"go:1:$3\" ] || exit 9\necho \"$go\" >> '{NodeLog}.go'\n{during.Replace("{project}", Sandbox.Project)}\nexit {render}\n";
+        $"echo \"$*\" >> {Quote(NodeLog)}\necho \"$TMPDIR\" >> {Quote(NodeLog + ".tmp")}\necho \"{ready}\"\nread -r go\n" +
+        $"[ \"$go\" = \"go:1:$3\" ] || exit 9\necho \"$go\" >> {Quote(NodeLog + ".go")}\n" +
+        $"{during.Replace("{spec}", Quote(Path.Combine(Sandbox.Project, Spec)))}\nexit {render}\n";
 
     // Logs every call; answers the version probe, SANY, and TLC run through the loopback bootstrap or raw.
     private string Java(int sany, string tlc) =>
-        $"#!/bin/sh\necho \"$*\" >> '{JavaLog}'\ncase \"$*\" in\n" +
+        $"#!/bin/sh\necho \"$*\" >> {Quote(JavaLog)}\ncase \"$*\" in\n" +
         "  -version) echo 'openjdk version \"21.0.8\" 2025-07-15 LTS' >&2 ;;\n" +
         $"  *tla2sany.SANY*) echo 'SANY finished.'; exit {sany} ;;\n" +
-        $"  *dydo.statechart.LoopbackTlc*|*tlc2.TLC*) while read -r line; do echo \"$line\"; done < '{tlc}' ;;\n" +
+        $"  *dydo.statechart.LoopbackTlc*|*tlc2.TLC*) while read -r line; do echo \"$line\"; done < {Quote(tlc)} ;;\n" +
         "  *) exit 64 ;;\nesac\n";
+
+    // A single-quoted shell word: every ' closes the quote, adds an escaped quote and reopens it.
+    private static string Quote(string value) => "'" + value.Replace("'", "'\\''") + "'";
 }

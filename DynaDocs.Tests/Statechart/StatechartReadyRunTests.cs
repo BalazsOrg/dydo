@@ -289,7 +289,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 inputs that change while the resume installs stop it before the chart continues: no checker starts and the request is kept")]
     public async Task InputsChangedWhileTheResumeInstalls_StopItBeforeTheChartContinues()
     {
-        using var rig = new StatechartReadyRig(fixture, during: $"echo '\\* changed while installing' >> '{{project}}/{Spec}'");
+        using var rig = new StatechartReadyRig(fixture, during: "echo '\\* changed while installing' >> {spec}");
         var request = await rig.PlanAsync();
 
         var error = await Assert.ThrowsAsync<IOException>(() => rig.ResumeAsync(request));
