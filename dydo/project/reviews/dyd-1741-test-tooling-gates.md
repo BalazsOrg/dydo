@@ -155,6 +155,14 @@ Rows that read live repository files, read-only:
 
 No row runs the full suite, downloads anything, takes the gate lock or creates a container network.
 
+These rows run on POSIX only and skip on Windows (16 Dec ruling), with the same `skipUnless(os.name == 'posix')`
+as part 4:
+- `gates_fixtures.Case`, because its stand-ins are scripts `/bin/sh` starts;
+- `ReleaseProofVerifyTests`, because its child gets a POSIX environment built from nothing;
+- the namespace rows, through `PRODUCER_ROWS`.
+
+Windows CI failed 26 rows on `3873b3015` before the skip was added.
+
 ## Plants
 
 The driver is kept outside the repository, at `/tmp/dyd3380-plants/plants.py`. Each plant goes into a fresh

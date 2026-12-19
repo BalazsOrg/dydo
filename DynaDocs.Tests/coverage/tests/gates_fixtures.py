@@ -12,6 +12,7 @@ The native tools a collector starts (`dotnet`, `node`, `pnpm`, the static-gate i
 the case writes; none is the real tool, so no row builds, downloads or takes the gate lock. Linux only."""
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -93,6 +94,8 @@ class Judged:
         return [error['message'] for error in self[name]['errors']]
 
 
+@unittest.skipUnless(os.name == 'posix', 'the stand-in dotnet, node, pnpm and static-gate interpreter are scripts '
+                                         'that /bin/sh starts; Windows is not tested (16 Dec ruling)')
 class Case(unittest.TestCase):
     def repository(self):
         return Repository(self)
