@@ -52,10 +52,11 @@ All files are under `DynaDocs.Tests/Integration/GuardShell/`, plus the extended
 | `DenylistProcessTests` | `GuardStartedInATurkishCasingCulture_RefusesTheCommand` | 18 | B23, trap DYD-610 |
 | | `RuleTimeout_RefusesAsTooComplexOnEveryAttempt` | 4 (first and last rule) | B20, trap DYD-723 |
 | | `EveryRegexRule_HasTheSpecifiedMatchTimeout` | 1 | B20 budget |
+| | `PasswordStoreRule_HasTheSpecifiedMatchTimeout` | 1 | B20 budget, B16's rule |
 | | `WithoutTheTimeout_TheSameCommandIsAllowed` | 2 | B20 twin |
 
-That is 20 methods and 320 rows, all passed: 20 s test duration on this host, 2026-12-18
-(`run_tests.py -- --filter FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell`).
+That is 21 methods and 321 rows, all passed on 2026-12-19
+(`run_tests.py --filter FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell`).
 
 Notes on the rows:
 - **B17 uses `/dev/loop0`.** A `dd` to `sd*`, `nvme*`, `vd*` or `mmcblk*` blocks anywhere in the
@@ -85,10 +86,15 @@ Notes on the rows:
   once. The hook fails the start when it finds no table, so a DYD-2257 rebuild that changes the
   table's shape turns the rows red with "re-seat the timeout fault", rather than passing. That
   coupling to the table's shape is deliberate.
-- **B20's budget is read, not supplied.** With `=budget` the hook changes nothing. It prints the
-  `MatchTimeout` of every rule a `Regex` instance matches, read from the rule objects the guard
-  runs, and the case asserts each is the spec's 250 ms. Rules matched by a method (`RunsPasswordStore`,
-  `RunsDestructiveGit`, `RunsPythonFromStdin`, the worktree check) are not in that read.
+- **B20's budget is read, not supplied.** With `=budget` the hook changes no verdict. For each
+  rule it writes to the case's file the `MatchTimeout` of every `Regex` the rule runs: the rule's
+  own `Regex` instance, or, for a rule matched by a method, each parameterless static `Regex` its
+  body calls (read from its IL). It tags the line `regex` or `method`, and logs which rule matched.
+  `EveryRegexRule_*` asserts 250 ms for every `regex` rule. `PasswordStoreRule_*` sends
+  `pass show prod/aws`, takes the one rule that matched and refused it, and asserts that its
+  `Regex` was read and is 250 ms. That rule is `RunsPasswordStore`, and the `Regex` is
+  `OndrejPassRegex`. The read found that the interpreter rule's `PythonWordRegex` has no timeout:
+  [DYD-3507](https://linear.app/bodnar-balazs/issue/DYD-3507), which belongs to L2.
 - **B22's only configurable command rules are the nudges.** A `notice` nudge on `git push` lets
   `git push origin feature/x` through, and the force push is still refused. A `warn` nudge on the
   same text changes nothing either.
@@ -183,6 +189,17 @@ counterexamples, on the 320-row candidate. Every red run names exactly the row t
 | F3 | The rules' budget is 500 ms | 1, `EveryRegexRule_HasTheSpecifiedMatchTimeout` |
 | PS1 | Password store refused on its text alone | 5: the "pass blind" PR body and four look-alikes |
 | O1 | Dangerous check after the block nudges | 8, as in round 1 |
+
+These are round 3's, for DYD-3473's blockers, on the 321-row candidate, made by the same method.
+Every red row failed an assertion; none failed a build.
+
+| Plant | Edit | Red |
+|---|---|---|
+| B1 | `OndrejPassRegex`'s timeout alone is 500 ms | 1, `PasswordStoreRule_HasTheSpecifiedMatchTimeout`: "Item: 500" |
+| N1 | No rule matches and none times out, yet the analyzer refuses as too complex | 87, every allow row of the four classes; `WithoutTheTimeout_TheSameCommandIsAllowed` fails for `echo ready` and for `git status --short`, each with "exit 0" and a deny |
+| Q1 | A quote opens a command anywhere: `'` and `"` join the anchor's separators | 4, `QuotedOrEmbeddedCommandWord_IsAllowed`'s four quoted rows, each "refused the look-alike" |
+| E1 | A command name may start inside a word: `\w` and `-` join the separators | 1, its `mydd` row |
+| E2 | The `sudo … rm` rule as the bare search `sudo.*rm` | 1, its `echo nosudo-rm-tool` row |
 
 ## Hostile runs
 

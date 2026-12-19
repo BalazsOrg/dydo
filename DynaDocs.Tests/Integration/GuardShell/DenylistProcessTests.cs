@@ -91,20 +91,57 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
     }
 
     // B20's budget: the spec gives every rule a 250 ms match timeout. The hook reads the timeout of
-    // each rule a Regex matches from the rule object the guard runs, and changes nothing.
+    // each Regex a rule runs from the rule object the guard runs, and changes no verdict.
     [Fact]
     [Trait("Job", "contract: guard-system-denylist.md every rule has a 250 ms match timeout")]
     public async Task EveryRegexRule_HasTheSpecifiedMatchTimeout()
     {
         await InitProjectAsync();
 
-        var result = Guard("echo ready", (StartupHook.TimeoutVariable, "budget"));
+        var (result, budgets, matched) = GuardReadingBudgets("echo ready");
 
-        var line = result.Stderr.Split('\n').Single(l => l.StartsWith(StartupHook.BudgetMarker, StringComparison.Ordinal));
-        var budgets = line[StartupHook.BudgetMarker.Length..].Trim().Split(',').Select(ms => double.Parse(ms, CultureInfo.InvariantCulture)).ToList();
-        Assert.True(budgets.Count >= 30, $"too few Regex rules reported: {line}");
-        Assert.All(budgets, ms => Assert.Equal(250, ms));
+        // Rules matched by a method are read through the rule that refuses their command: the
+        // password store below; the interpreter rules are L2's.
+        var read = budgets.Values.Where(rule => rule.Kind == StartupHook.RegexKind).Select(rule => rule.Ms).ToList();
+        Assert.True(read.Count >= 30 && read.All(ms => ms.Length == 1), $"too few rules with a Regex reported: {string.Join(" | ", budgets.Keys)}");
+        Assert.All(read.SelectMany(ms => ms), ms => Assert.Equal(250, ms));
+        Assert.Empty(matched);
         Assert.True(result.ExitCode == 0 && result.Stdout == "", $"the budget read changed the verdict: {result.Stdout}\n{result.Stderr}");
+    }
+
+    // B20's budget for B16's rule: the password store is refused by a rule that asks the shell
+    // reading whether pass runs, after a Regex reads the raw text. The case finds that rule as the
+    // one that refused a password-store run, and reads its Regex's timeout.
+    [Fact]
+    [Trait("Job", "contract: guard-system-denylist.md every rule has a 250 ms match timeout, the password-store rule's included")]
+    public async Task PasswordStoreRule_HasTheSpecifiedMatchTimeout()
+    {
+        await InitProjectAsync();
+
+        var (result, budgets, matched) = GuardReadingBudgets("pass show prod/aws");
+
+        AssertDangerousDeny(result, "the budget read let `pass show prod/aws` through");
+        var rule = Assert.Single(matched);
+        Assert.True(budgets.TryGetValue(rule, out var read) && read.Ms.Length > 0, $"no Regex budget read for rule {rule}: {string.Join(" | ", budgets.Keys)}");
+        Assert.All(read.Ms, timeout => Assert.Equal(250, timeout));
+    }
+
+    // Runs the guard with the budget read armed; returns each rule's kind and Regex budgets by
+    // "<index> of <count>", and the rules that matched.
+    private ((int ExitCode, string Stdout, string Stderr) Result, Dictionary<string, (string Kind, double[] Ms)> Budgets, List<string> Matched)
+        GuardReadingBudgets(string command)
+    {
+        var log = Path.Combine(HostScratch, "budget.log");
+        var result = Guard(command, (StartupHook.TimeoutVariable, "budget"), (StartupHook.FiredLogVariable, log));
+        var lines = File.Exists(log) ? File.ReadAllLines(log) : [];
+        var budgets = lines.Where(l => l.StartsWith(StartupHook.BudgetMarker, StringComparison.Ordinal))
+            .Select(l => l[StartupHook.BudgetMarker.Length..].Split(": "))
+            .ToDictionary(parts => parts[0], parts => (parts[1], parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(ms => double.Parse(ms, CultureInfo.InvariantCulture)).ToArray()));
+        Assert.True(budgets.Count > 0, $"no budget read:\n{result.Stderr}");
+        var matched = lines.Where(l => l.StartsWith(StartupHook.MatchedMarker, StringComparison.Ordinal))
+            .Select(l => l[StartupHook.MatchedMarker.Length..]).ToList();
+        return (result, budgets, matched);
     }
 
     [Theory]
