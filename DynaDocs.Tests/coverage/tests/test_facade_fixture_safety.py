@@ -3,6 +3,7 @@
 These rows test the fixture, not the facade: a fixture that can write beside its scratch folder is a
 blocker under DYD-1781's bar. Round 1 of review (DYD-3413) found that a stand-in parsed `path=text`
 from one string, so a temp folder named `area=one` sent a write to its sibling `area`."""
+import errno
 from itertools import count
 import os
 from pathlib import Path
@@ -73,6 +74,25 @@ class FacadeFixtureSafetyTests(unittest.TestCase):
         with patch("shutil.copy2", side_effect=failure), self.assertRaises(OSError) as caught:
             FacadeRepository(self, parent=self.outer)
         self.assertIs(failure, caught.exception)
+
+    def test_unavailable_pidfd_cleanup_prevents_facade_launch(self):
+        """Job: trap: DYD-3588, finding out at teardown that the kernel cannot stop or monitor a stand-in can strand it"""
+        self.addCleanup(lambda: self.assertEqual([], list(self.outer.iterdir())))
+        facade = FacadeRepository(self, parent=self.outer)
+        launch = self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("attempted launch")))
+        self.enterContext(patch.object(signal, "pidfd_send_signal", create=True))
+
+        for facility, error in (("os.pidfd_open", errno.ENOSYS),
+                                ("os.pidfd_open", errno.EPERM),
+                                ("signal.pidfd_send_signal", errno.EPERM),
+                                ("selectors.DefaultSelector.register", errno.EPERM),
+                                ("selectors.DefaultSelector.select", errno.EPERM)):
+            with self.subTest(facility=facility, error=error):
+                failure = OSError(error, facility)
+                with patch(facility, side_effect=failure, create=True), self.assertRaises(OSError) as caught:
+                    facade.run("all", wait=False)
+                self.assertIs(failure, caught.exception)
+                launch.assert_not_called()
 
     def test_a_scratch_folder_named_with_equals_or_newline_keeps_its_siblings(self):
         """Job: trap: DYD-3413 B1, a stand-in told to refresh an artifact under a folder named with '=' or a newline writes there and nowhere beside it"""

@@ -266,6 +266,14 @@ class FacadeRepository:
 
     def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None):
         """Run the facade copy in `folder` (the repository's `tools`, by default)."""
+        with ExitStack() as handles, selectors.DefaultSelector() as exits:
+            handle = os.pidfd_open(os.getpid())
+            handles.callback(os.close, handle)
+            signal.pidfd_send_signal(handle, 0)
+            exits.register(handle, selectors.EVENT_READ)
+            if exits.select(0):
+                raise RuntimeError("pidfd reported the test runner itself as exited")
+
         command = [sys.executable, "-c", BOOTSTRAP, str(folder or self.repo / "tools"), str(self.cgroup_root),
                    str(self.self_cgroup), str(factor), *arguments]
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
