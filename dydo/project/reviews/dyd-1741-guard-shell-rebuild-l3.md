@@ -41,19 +41,23 @@ rows put a variable, a substitution or a write in the body, so they pass only if
 | `D.CaseArmInAnExpandingBody_IsRefused` | 4 | B35 | trap: DYD-406 case arms |
 | `D.BodyDataCommandsAloneRead_IsData` | 5 | B36 | contract |
 | `D.BodyAnotherConsumerReads_IsCode` | 21 | B36, every caller | contract |
-| `D.BodyLineNotReadForCertainAsSimpleCommands_IsCode` | 17 | B37 | contract |
+| `D.BodyLineNotReadForCertainAsSimpleCommands_IsCode` | 22 | B37, every caller | contract |
 | `D.BodyLineAfterBlankOrCommentLines_IsData` | 2 | B37 twin | contract |
 | `D.ChangeABodyOnlyNames_IsNotExtracted` | 4 | B51 | contract |
-| `D.ProtectedChangeABodyRunnerRuns_IsRefused` | 4 | B51 twin, B36 | contract |
+| `D.ProtectedDeleteInAHeredocARunnerRuns_IsRefused` | 4 | B51 twin, B36, every caller | contract |
+| `D.ProtectedRedirectionInAHereStringARunnerRuns_IsRefused` | 2 | B36, every caller | contract |
 | `E.RunnerNamedInACommentOrArgument_FeedsNothing` | 4 | B38 | contract |
 | `E.RunnerConsumerWithACommentAfterIt_KeepsTheBodyAsCode` | 2 | B38 twin | contract |
 | `E.CommandBesideTheBodysCommand_IsItsOwn` | 3 | B38 | contract |
-| `E.ProtectedChangeAtTheDestinationOrAfterTheTerminator_IsRefused` | 7 | B38, B39 | contract |
+| `E.ProtectedChangeAtTheDestinationOrAfterTheTerminator_IsRefused` | 5 | B38, B39, every caller | contract |
+| `E.ChangeAfterABlankOrCommentLine_IsStillChecked` | 3 | B39, B40, every caller | contract |
+| `E.ProtectedChangeBesideTheBodysCommand_IsRefused` | 2 | B38, every caller | contract |
 | `E.DynamicChangeAtTheDestinationOrAfterTheTerminator_IsRefusedAsUnverifiable` | 4 | B38, B39 | contract |
 | `E.DelimiterOfLettersDigitsUnderscoreAndDash_EndsTheBody` | 5 | B39 | contract |
 | `E.TextAfterTheTerminator_IsCode` | 3 | B39 | contract |
 | `E.DelimiterWithAnotherCharacter_LeavesTheBodyUnrelieved` | 1 | B39 twin | contract |
 | `E.OpenerLineQuoteOrComment_DoesNotReachPastTheTerminator` | 3 | B39 | contract |
+| `E.HeredocLookAlikeInQuotedWords_OpensNoBody` | 2 | B39, B40, every caller | trap: DYD-406 GS-02 |
 | `E.ApostropheInTheOpenerComment_LeavesTheBodyData` | 1 | B39 twin | contract |
 | `E.LineBreakThatSeparatesNoCommands_DoesNotCount` | 7 | B40 | contract |
 | `E.LineBreakThatCounts_MakesTheWriteUnverifiable` | 3 | B40 twin | contract |
@@ -63,9 +67,9 @@ rows put a variable, a substitution or a write in the body, so they pass only if
 | `E.ProtectedChangeInAClosedBacktickHereWord_IsRefused` | 3 | B41 carried in | trap: DYD-431 A-02b |
 | `E.HarmlessClosedBacktickHereWord_Proceeds` | 2 | B41 carried in | trap: DYD-881 |
 
-164 rows in 31 methods. On `1f4397f23` the three classes ran 164 passed, 0 skipped, in 6-11 s of
-test time per run. The whole `DynaDocs.Tests` suite on the same tree ran 3,139 passed, 39 skipped,
-0 failed, in 6 m 27 s.
+176 rows in 35 methods. On `1813ae098` the three classes ran 176 passed, 0 skipped, in 11 s of
+test time. The whole `DynaDocs.Tests` suite on the same tests ran 3,151 passed, 39 skipped, 0
+failed, in 7 m 13 s.
 
 "Every caller" means the method holds a `wkr-1` worker row beside the top-level rows. The worker
 lane and the top-level lane share one call, `GuardCommand.AnalyzeAndCheckBashOperations`, so one
@@ -79,8 +83,16 @@ set of plants covers both.
 The rows the three findings below contradict are left out too. Their reproductions are on the
 tickets, so a fix can land with its own test.
 
-**Windows.** No row depends on the platform: every path is relative and inside the project. No
-Windows plant was run. L7 adds the three classes to `GUARD_CLASSES`.
+**Rows that name a protected path.** A row whose refusal another rule could make asserts the
+protected reason (`E.ProtectedChangeAtTheDestination…`, `E.ProtectedChangeBesideTheBodysCommand`,
+`E.OpenerLineQuoteOrComment`, `E.HeredocLookAlikeInQuotedWords`). `E.ChangeAfterABlankOrCommentLine`
+cannot: DYD-3480 refuses it as a bypass today. Its command writes nothing else, so either refusal
+rests on the extracted `rm` (P31 reddens it).
+
+**Windows.** No row depends on the platform. Every file a fixture writes is in the case's own
+scratch project. Some payloads name absolute paths (the GS-02 retro constants' `C:\Users\…`,
+`/tmp/leak.txt`, `/tmp/python`): the guard reads them as text, and nothing writes them. No Windows
+plant was run. L7 adds the three classes to `GUARD_CLASSES`.
 
 **Coding standards.** `dydo/guides/coding-standards.md`, a code-writer must-read, does not exist at
 this base, so it could not be read.
@@ -103,12 +115,12 @@ of the same shape covers is dropped as a duplicate. The CLI `""` lane copies bel
 |---|---|
 | `GuardSecurityTests.Finding3_*` (2), `Finding5_*` (2) | The write and read rows are `B.PatternWithAnExtractedChange` and `B.PatternAlone` rows. |
 | `Gs02_LiteralDataWrite_ToALiteralDestination_IsAllowed` (5) | The four retro constants are `D.RetroBodyWrite`; the plain body is dropped as a duplicate. |
-| `Gs02_ExpansionBetweenApostrophes_*` (6) | The four heredoc rows are in `D.ProtectedChangeInAnExpandingBody` and `D.ExpansionInAnExpandingBody`. The command-line row is B49, which is L3b's. |
+| `Gs02_ExpansionBetweenApostrophes_*` (6) | The five heredoc rows are in `D.ProtectedChangeInAnExpandingBody` and `D.ExpansionInAnExpandingBody`. The command-line row is B49, which is L3b's. |
 | `Gs02_RoundFiveApostrophes_*` (6) | The `cat <<EOF` row is in `D.ProtectedChangeInAnExpandingBody`. The rest are B49, which is L3b's. |
 | `Gs02_DynamicWrite_NextToLiteralData_IsStillDenied` (10) | The body rows are `E.DynamicChange…`, `D.BodyAnotherConsumerReads` and `D.ExpansionInAnExpandingBody` rows. The `bash -c` rows and the comment row are B49, L3b's. |
 | `Gs02_LiteralDataWrite_ToAGuardedPath_IsStillDenied` (4) | The protected-destination rows are in `E.ProtectedChangeAtTheDestination…`. The `.env` and off-limits destinations are L5's tiers. |
 | `Gs02_LiteralBody_WithARunnerInACommentOrTrailingBlankLines` (6) | `E.RunnerNamedInACommentOrArgument` and `E.LineBreakThatSeparatesNoCommands`. |
-| `Gs02_BodyARunnerIsFed_OrACommandAfterABlankLine` (4) | `E.RunnerConsumerWithACommentAfterIt` and `D.BodyAnotherConsumerReads`. The blank-line row has the same shape as an `E.ProtectedChangeAtTheDestination…` row. |
+| `Gs02_BodyARunnerIsFed_OrACommandAfterABlankLine` (4) | `E.RunnerConsumerWithACommentAfterIt` and `D.BodyAnotherConsumerReads`. The blank-line row is `E.ChangeAfterABlankOrCommentLine`, with an opener that writes nothing, so DYD-3480 cannot refuse it alone. |
 | `Gs02_ProtectedChangeABodyOrALaterLineHolds_IsDenied` (14) | Re-aimed at `echo x > $OUT` bodies in `D.BodyAnotherConsumerReads` and `D.BodyLineNotReadForCertain`. The later-line rows are in `E.OpenerLineQuoteOrComment`. The protected canary is dropped: the guard never runs the command, so the answer is the proof. |
 | `Gs02_LiteralBodyOnlyDataCommandsRead_IsAllowed` (5) | `E.DelimiterOfLettersDigitsUnderscoreAndDash`, `E.ApostropheInTheOpenerComment`, and an `E.HereStringToPowerShellAlone` row. |
 | `CaseArm_ProtectedMutation_IsDeniedOnFirstAndRetry` (4) | `D.CaseArmInAnExpandingBody`. L5's record sent the case arms to L3 and L6's to L5. L3 takes the protected-mutation rows, since they test an expanding body's substitution. |
@@ -117,7 +129,7 @@ of the same shape covers is dropped as a duplicate. The CLI `""` lane copies bel
 | `Dyd641_*` here-string and CR rows | B57/B58, L4's. |
 | `Gs03_*`, `Gs02_HereStringBoundary_GluedPollLoop…`, `Gs03_HostEdge_*` | Nudge body relief, L6's (its record ports them). |
 | `Dyd640_*` | B71, L5's. |
-| Corpus `HiddenChangeInBashReadings` / `InPowerShellReadings`, body rows | Each heredoc or here-string shape is in a `D.` or `E.` method, re-aimed at `$OUT` where the old row used a protected path. Dropped as duplicates: `cat <<'EOF' \| . /dev/stdin` (the `. /dev/stdin <<` row has the same consumer), `echo "⏎cat <<'EOF'⏎"; rm …` (a double-quoted break; `E.LineBreakThatSeparatesNoCommands` covers it). CR and typographic rows are L4's. |
+| Corpus `HiddenChangeInBashReadings` / `InPowerShellReadings`, body rows | Each heredoc or here-string shape is in a `D.` or `E.` method, re-aimed at `$OUT` where the old row used a protected path. `echo "⏎cat <<'EOF'⏎"; rm …; echo "⏎EOF⏎"` is `E.HeredocLookAlikeInQuotedWords`. Dropped as a duplicate: `cat <<'EOF' \| . /dev/stdin` (the `. /dev/stdin <<` row has the same consumer). CR and typographic rows are L4's. |
 | Corpus `LiteralDataInBashReadings` / `InPowerShellReadings` | `D.QuotedBodyOnlyDataCommandsRead`, `D.ChangeABodyOnlyNames`, `E.RunnerNamedInACommentOrArgument`, `E.CommandBesideTheBodysCommand`. The single-quoted rows are L3b's. |
 | Corpus `DialectReadings`, `<<<` backtick rows (5) | The closed rows are `E.HarmlessClosedBacktickHereWord`. The unclosed rows stay with DYD-1734's kept `GuardHookCallerTests.HereStringBacktick_IsRefused_NotFailedOpen`. The A-02b protected-change shapes are `E.ProtectedChangeInAClosedBacktickHereWord`. |
 | Corpus `LongLiteralData`, `DangerousAfterALongRun` | L1's (DYD-610 rule budget). |
@@ -129,7 +141,8 @@ Each plant was one exact source edit, or one set of edits in a single file. A dr
 repo applied it, ran the three whole classes through `run_tests.py` under
 `/var/tmp/dydo-gate-lock.sh` and the 8G memory cap, recorded every failing row, then restored the
 file's bytes. P01-P29 ran against the first 159 rows, and P10, P11 and P14-P18 again against all
-164. P30-P32 ran against all 164. A plant that would leave a member unused keeps it referenced
+164. P30-P32 ran against all 164. After review round 1 (DYD-3512), P11-P16, P28 and P31-P35 ran
+against all 176 rows; their red counts below are from that run. A plant that would leave a member unused keeps it referenced
 (`x.Length < 0 && …`). No red run was a build error. `A` is `Services/BashCommandAnalyzer.cs`, `G`
 is `Commands/GuardCommand.cs`.
 
@@ -145,11 +158,11 @@ is `Commands/GuardCommand.cs`.
 | P08 | A: separating line breaks never counted | 5 |
 | P09 | A: blank and comment lines count as command lines | 7 |
 | P10 | A: no body is ever cut as data | 43 |
-| P11 | A: every body line feeds data only | 37 |
-| P12 | A: any program may read a body | 10 |
-| P13 | A: commands piped on from the body not checked | 11 |
-| P14 | A: groups and compound commands count as simple | 0, equivalent by observation: the piped-on and sequence check refuses every group and compound row first |
-| P15 | A: a substitution on the body's line allowed | 0, equivalent by observation: another check refuses the unquoted and backtick rows (DYD-3481 shows a quoted one this check misses) |
+| P11 | A: every body line feeds data only | 44 |
+| P12 | A: any program may read a body | 11 |
+| P13 | A: commands piped on from the body not checked | 12 |
+| P14 | A: groups and compound commands count as simple | 2: a compound command after the body's command on its line (`; if … fi`, `&& while … done`) |
+| P15 | A: a substitution on the body's line allowed | 3: a backtick substitution before the opener, or double-quoted after it |
 | P16 | A: the body's line need not be the first line of code | 4 |
 | P17 | A: a line continuation after the opener allowed | 1 |
 | P18 | A: a pipe on the next line of code allowed | 1 |
@@ -162,13 +175,27 @@ is `Commands/GuardCommand.cs`.
 | P25 | A: the pieces read joined by line breaks | 2 |
 | P26 | A: `cat` is the only data command | 18 |
 | P27 | A: substitutions' file operations not extracted | 4 |
-| P28 | A: shells and other programs count as data commands | 21 |
+| P28 | A: shells and other programs count as data commands | 23 |
 | P29 | A: `<<-` takes no tab-indented terminator | 1 |
 | P30 | G: every change refused as unverifiable, pattern or not | 50 |
-| P31 | A: the text after the first body is dropped | 11 |
-| P32 | A: the pieces read joined on one line, so the opener's comment reaches past the terminator | 6 |
+| P31 | A: the text after the first body is dropped | 13 |
+| P32 | A: the pieces read joined on one line, so the opener's comment reaches past the terminator | 7 |
+| P33 | A: a body cut is taken without reading the text up to it | 0 alone: P16 still refuses every row it reaches (see P34) |
+| P34 | A: P16 and P33 together | 6, the look-alike rows among them |
+| P35 | A: the opener piece ends at the delimiter, dropping the rest of the opener line | 20, both `E.ProtectedChangeBesideTheBodysCommand` rows among them |
 
-32 plants: 30 red, and P14 and P15 equivalent by observation. Every method has a red plant:
+In round 0, P14 and P15 left every row green, and the record called them equivalent. Review round 1
+found that claim unsupported, so rows were added that only those checks refuse. P14's two rows put a
+compound command after the body's command: there every later command still starts with a sequence
+mark, and the body's command is `cat`, so only `IsSimple` refuses. P15's rows hold a backtick
+substitution, which carries no parenthesis for the group mark, so only the substitution count
+refuses. A double-quoted `$(…)` is not counted, which is DYD-3481.
+
+P33 alone is a surviving plant. It removes a second, independent guard of the same rows: the
+first-line rule (P16) refuses every cut P33 would let through on these rows. So each plant needs the
+other gone, and P34 is the witness that the pair is tested.
+
+35 plants: 33 red, P33 surviving alone and red in P34. Every method has a red plant:
 
 | Method | Plants that redden its rows |
 |---|---|
@@ -182,13 +209,17 @@ is `Commands/GuardCommand.cs`.
 | `D.CaseArmInAnExpandingBody` | P01 |
 | `D.BodyDataCommandsAloneRead` | P10, P26, P30 |
 | `D.BodyAnotherConsumerReads` | P01, P11-P13, P28 |
-| `D.BodyLineNotReadForCertainAsSimpleCommands` | P01, P11, P16-P18 |
+| `D.BodyLineNotReadForCertainAsSimpleCommands` | P01, P11, P14-P18, P34 |
 | `D.BodyLineAfterBlankOrCommentLines` | P09, P10, P30 |
-| `D.ProtectedChangeABodyRunnerRuns` | P11-P13, P28 |
+| `D.ProtectedDeleteInAHeredocARunnerRuns` | P11-P13, P28 |
+| `D.ProtectedRedirectionInAHereStringARunnerRuns` | P11, P13, P28 |
 | `E.RunnerNamedInACommentOrArgument` | P10, P26, P30 |
 | `E.RunnerConsumerWithACommentAfterIt` | P01, P11-P13, P28 |
 | `E.CommandBesideTheBodysCommand` | P10, P30 |
 | `E.ProtectedChangeAtTheDestinationOrAfterTheTerminator` | P31, P32 |
+| `E.ChangeAfterABlankOrCommentLine` | P31 |
+| `E.ProtectedChangeBesideTheBodysCommand` | P35 |
+| `E.HeredocLookAlikeInQuotedWords` | P34 |
 | `E.DynamicChangeAtTheDestinationOrAfterTheTerminator` | P01, P05, P31 |
 | `E.DelimiterOfLettersDigitsUnderscoreAndDash` | P10, P23, P29, P30 |
 | `E.TextAfterTheTerminator` | P31, P32 |
@@ -203,7 +234,8 @@ is `Commands/GuardCommand.cs`.
 | `E.ProtectedChangeInAClosedBacktickHereWord` | P27 |
 | `E.HarmlessClosedBacktickHereWord` | P02 |
 
-After the last plant, `git status` was clean, and the green rerun passed 164 of 164.
+Each method's `wkr-1` rows went red with its top-level rows under the same plants. After the last
+plant, `git status` showed only the record, and the green rerun passed 176 of 176.
 
 ## Refusals met during the work
 
@@ -214,5 +246,12 @@ The trusted dydo hook refused two of the writer's own commands:
 - A `cd` chain that ran a row-counting script. Its message named the bare command, which was rerun
   once with literal paths and passed.
 
-Neither changed a data source. Old tests were read only with `git show e32ce33b:<literal path>`.
+In round 1, the hook refused a probe loop over plant builds (the bypass rule, for its variables
+beside a `/dev/null` redirection); each build was rerun once as a literal command. The P35 run hit
+the background time limit while queued on the gate lock, and its kill left the plant in the
+analyzer; the diff was checked to be that one line and the file restored. A rerun of P35 outside
+the gate lock was refused by the auto-mode classifier; it was not retried, and P35 ran again under
+the lock.
+
+None of these changed a data source. Old tests were read only with `git show e32ce33b:<literal path>`.
 No container or container network was used; every case is an in-process hook call.
