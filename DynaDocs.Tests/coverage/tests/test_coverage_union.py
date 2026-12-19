@@ -5,12 +5,15 @@ gapped platform report are notes. Split from test_coverage_metric.py by responsi
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from coverage_metric_fixtures import child_environment
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -31,7 +34,12 @@ def _git(repo, *args):
 
 class PlatformUnionTests(unittest.TestCase):
     def setUp(self):
-        """A clean pinned checkout: the commit every same-candidate report below measured."""
+        """A clean pinned checkout: the commit every same-candidate report below measured. Every Git
+        call, the fixture's and the union's own, sees no inherited GIT_* variable, so each acts on
+        this checkout and nowhere else (DYD-3555 round 4)."""
+        environment = mock.patch.dict(os.environ, child_environment(), clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
