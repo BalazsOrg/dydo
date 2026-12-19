@@ -10,11 +10,18 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
 {
     private const string FollowWarning = "Follow loop needs a look.";
 
+    // "Claude Bash" is the Bash tool of a declared Claude host (--host claude), read as bash on every
+    // platform. An unmarked Bash call on Windows may be either host, so the guard reads it both ways
+    // (guard-system-bash.md, PowerShell's reading); a row whose answer is bash's alone declares the host.
+    private const string ClaudeBash = "Claude Bash";
+
     private async Task<string> MeetFollow(string tool, string command)
     {
         await InitProjectAsync();
         AddNudges((@"\btail\s+(?:-f|--follow)\b", FollowWarning, "warn", null));
-        return await Meet(Shell(tool, command), FollowWarning);
+        return tool == ClaudeBash
+            ? await Meet(Shell("Bash", command), FollowWarning, "--host", "claude")
+            : await Meet(Shell(tool, command), FollowWarning);
     }
 
     [Theory]
@@ -116,10 +123,10 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     [InlineData("H18-stdin-data", "Bash", "bash <<'OUT'\necho @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@\nOUT", false)]
     [InlineData("H18-stdin-code", "Bash", "bash <<'OUT' | bash\necho @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@\nOUT", true)]
     [InlineData("H18-stdin-unknown", "Bash", "bash <<'OUT' | unknown-wrapper\necho @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@\nOUT", true)]
-    [InlineData("H19-script-data", "Bash", "bash -c \"echo @\\\"\n\\$(cat <<'IN'\ntail -f app.log\nIN\n)\n\\\"@\"", false)]
-    [InlineData("H19-script-code", "Bash", "bash -c \"echo @\\\"\n\\$(cat <<'IN'\ntail -f app.log\nIN\n)\n\\\"@\" | bash", true)]
-    [InlineData("H20-script-ps-data", "Bash", "pwsh -Command \"Write-Output @\\\"\n\\$(Write-Output @'\ntail -f app.log\n'@\n)\n\\\"@\"", false)]
-    [InlineData("H20-script-ps-unknown", "Bash", "pwsh -Command \"Write-Output @\\\"\n\\$(Write-Output @'\ntail -f app.log\n'@\n)\n\\\"@\" | unknown-wrapper", true)]
+    [InlineData("H19-script-data", ClaudeBash, "bash -c \"echo @\\\"\n\\$(cat <<'IN'\ntail -f app.log\nIN\n)\n\\\"@\"", false)]
+    [InlineData("H19-script-code", ClaudeBash, "bash -c \"echo @\\\"\n\\$(cat <<'IN'\ntail -f app.log\nIN\n)\n\\\"@\" | bash", true)]
+    [InlineData("H20-script-ps-data", ClaudeBash, "pwsh -Command \"Write-Output @\\\"\n\\$(Write-Output @'\ntail -f app.log\n'@\n)\n\\\"@\"", false)]
+    [InlineData("H20-script-ps-unknown", ClaudeBash, "pwsh -Command \"Write-Output @\\\"\n\\$(Write-Output @'\ntail -f app.log\n'@\n)\n\\\"@\" | unknown-wrapper", true)]
     [InlineData("H21-data-then-unsafe", "Bash", "echo @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@\necho @\"\n\" $(cat <<'IN'\ntail -f app.log\nIN\n) | bash; echo \"\n\"@", true)]
     [InlineData("H21-unsafe-then-data", "Bash", "echo @\"\n\" $(cat <<'IN'\ntail -f app.log\nIN\n) | bash; echo \"\n\"@\necho @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@", true)]
     [InlineData("H22-child-launch", "Bash", "echo @\"\n$(cat <<'IN'\ntail -f app.log\nIN\ntail -f real.log\n)\n\"@", true)]

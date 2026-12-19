@@ -25,10 +25,10 @@ public abstract class ShellNudgeCaseBase : GuardHookCaseBase
     /// <paramref name="message"/> and the retry passes, "passed" when both pass without it, and
     /// "refused" when both are refused without it. Anything else fails the case with the answers.
     /// </summary>
-    protected async Task<string> Meet(string payload, string message)
+    protected async Task<string> Meet(string payload, string message, params string[] guardArgs)
     {
-        var first = await GuardWithStdinAsync(payload);
-        var retry = await GuardWithStdinAsync(payload);
+        var first = await GuardWithStdinAsync(payload, guardArgs);
+        var retry = await GuardWithStdinAsync(payload, guardArgs);
         var named = first.Stderr.Contains(message);
         var namedOnRetry = retry.Stderr.Contains(message);
         var answer = (Decision(first), Decision(retry), named, namedOnRetry) switch
