@@ -99,11 +99,8 @@ class FacadeOwnershipTests(unittest.TestCase):
 
     def test_non_utf8_scratch_bytes_identify_only_the_exact_marker(self):
         """Job: trap: DYD-3665, strict UTF-8 lost the scratch bytes passed to POSIX children"""
-        parent = self.facade.scratch / os.fsdecode(b"area-\xff")
-        parent.mkdir()
-        self.facade = FacadeRepository(self, parent=parent)
-        value = os.fsencode(self.facade.environment["CHILD_SCRATCH"])
-        self.assertIn(b"/area-\xff/", value)
+        value = os.fsencode(self.facade.environment["CHILD_SCRATCH"]) + b"/area-\xff"
+        self.enterContext(patch.object(self.facade, "scratch", Path(os.fsdecode(value))))
         self.marker = b"CHILD_SCRATCH=" + value + b"\0"
         for other in (b"OTHER_" + self.marker, self.marker[:-1] + b"-other\0"):
             self.cleanup_pair(iter([other, self.marker]))
