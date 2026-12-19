@@ -33,33 +33,49 @@ public sealed class StatechartPlanTests : IDisposable
     public void MissingPrerequisites_Exit3_WithALockedPlanAndASavedRequest_AndInstallNothing()
     {
         File.WriteAllText(Path.Combine(_sandbox.Project, "view.json"), "{}");
+        // An explicit config beside the default one: a CLI that ignored --config would plan the default.
+        File.WriteAllText(Path.Combine(_sandbox.Project, "other.cfg"), "INIT Init\nNEXT Next\n");
 
-        var plan = Plan(_sandbox.Run([Spec, "--view", "view.json", "--out", "chart out"]));
+        var plan = Plan(_sandbox.Run([Spec, "--config", "other.cfg", "--view", "view.json", "--out", "chart out"]));
 
         var request = plan["request"]!.GetValue<string>();
         Assert.True(Path.IsPathFullyQualified(request), request);
         Assert.StartsWith(_sandbox.ManagedRoot("state") + "/requests/", request);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(request))), plan["requestDigest"]!.GetValue<string>());
         Assert.Equal("approval-required", plan["state"]!.GetValue<string>());
-        // trap: a framework-dependent dydo's continuation must start its own dotnet host and assembly.
-        var continuation = plan["installAndContinue"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
-        Assert.Equal("dotnet", Path.GetFileNameWithoutExtension(continuation[0]));
-        Assert.Equal([_dll, "statechart", "resume", "--request", request], continuation[1..]);
+        Assert.Equal(["statechart", "resume", "--request", request], plan["installAndContinue"]!.AsArray().TakeLast(4).Select(item => item!.GetValue<string>()));
         Assert.Equal(_sandbox.Project, plan["caller"]!.GetValue<string>());
         Assert.Equal(Path.Combine(_sandbox.Project, Spec), plan["spec"]!.GetValue<string>());
-        Assert.Equal(Path.Combine(_sandbox.Project, "spaced model.cfg"), plan["config"]!.GetValue<string>());
+        Assert.Equal(Path.Combine(_sandbox.Project, "other.cfg"), plan["config"]!.GetValue<string>());
         Assert.Equal(Path.Combine(_sandbox.Project, "view.json"), plan["view"]!.GetValue<string>());
         Assert.Equal(Path.Combine(_sandbox.Project, "chart out"), plan["output"]!.GetValue<string>());
         Assert.Equal(Assets.LockDigest, plan["lockDigest"]!.GetValue<string>());
         Assert.Equal(Assets.Digest, plan["payloadDigest"]!.GetValue<string>());
         Assert.Equal(["node", "java", "tlc", "pele"], Missing(plan));
+        var locked = Locked();
         foreach (var item in plan["missing"]!.AsArray())
-            Assert.Equal(Path.Combine(Store(_sandbox), item!["name"]!.GetValue<string>()), item["destination"]!.GetValue<string>());
+        {
+            var name = item!["name"]!.GetValue<string>();
+            Assert.Equal(Path.Combine(Store(_sandbox), name), item["destination"]!.GetValue<string>());
+            Assert.Equal(locked[name].Url, item["url"]!.GetValue<string>());
+            Assert.Equal(locked[name].Integrity, item["integrity"]!.GetValue<string>());
+        }
         Assert.Empty(plan["repair"]!.AsArray());
 
         Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));
         Assert.False(Directory.Exists(Path.Combine(_sandbox.Project, "chart out")));
         Assert.Empty(_sandbox.Server.Requests);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: a framework-dependent dydo's continuation must start its own dotnet host and assembly (DR 062 §2)")]
+    public void AFrameworkDependentDydo_ContinuesThroughItsOwnHostAndAssembly()
+    {
+        var plan = Plan(_sandbox.Run([Spec]));
+
+        var continuation = plan["installAndContinue"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
+        Assert.Equal("dotnet", Path.GetFileNameWithoutExtension(continuation[0]));
+        Assert.Equal([_dll, "statechart", "resume", "--request", plan["request"]!.GetValue<string>()], continuation[1..]);
     }
 
     [Theory]

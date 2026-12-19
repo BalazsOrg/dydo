@@ -138,6 +138,24 @@ public sealed class StatechartInstallSkillTests : IDisposable
         Assert.Empty(NodeCalls);
     }
 
+    // about-dynadocs.md: a project keeps setup-skills.mjs at its root, copied from the dydo repository.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-utilities.md install-skill leaves the project's own setup script untouched and projects through this release's embedded installer, not the project's")]
+    public void AProjectsOwnSetupScript_IsLeftUntouched_AndTheEmbeddedInstallerRuns()
+    {
+        var script = Path.Combine(_sandbox.Project, "setup-skills.mjs");
+        File.WriteAllText(script, "// the project's own copy\n");
+        var assets = new StatechartAssets();
+        var embedded = Path.Combine(_sandbox.ManagedRoot("assets"), assets.Release, assets.Digest, "setup-skills.mjs");
+
+        var result = Install();
+
+        Assert.True(result.ExitCode == 0, Describe(result));
+        Assert.Equal("// the project's own copy\n", File.ReadAllText(script));
+        Assert.True(File.Exists(embedded), embedded);
+        Assert.Equal($"{embedded} --root {_sandbox.Project} --skill statechart", Assert.Single(NodeCalls));
+    }
+
     private JsonObject ReadReceipt() => Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(Path.Combine(Skill, Receipt))));
 
     // The receipt as an earlier dydo release wrote it, with or without the record of its files.

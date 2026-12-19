@@ -40,10 +40,14 @@ public sealed class StatechartSkillCheckTests : IDisposable
         Assert.Equal(["java", "pele", "tlc"], Missing(Plan(result)).Order(StringComparer.Ordinal));
     }
 
+    // An earlier release's receipt differs in one identity at a time; each alone makes the skill not this release's.
     [Theory]
     [InlineData("edited")]
-    [InlineData("from an earlier release")]
-    [Trait("Job", "contract: dydo-commands-utilities.md statechart --skill refuses an installed skill that fails verification, before any plan; an unchanged earlier-release skill is refused with the install-skill command")]
+    [InlineData("release")]
+    [InlineData("protocol")]
+    [InlineData("payload")]
+    [InlineData("lock")]
+    [Trait("Job", "contract: dydo-commands-utilities.md statechart --skill refuses an installed skill that fails verification, before any plan; an unchanged skill whose release, protocol, payload or lock identity is not this release's is refused with the install-skill command")]
     public void AnInstalledSkillThatIsNotThisReleases_IsRefusedBeforeAnyPlan(string skill)
     {
         if (skill == "edited") File.AppendAllText(Path.Combine(Skill, "SKILL.md"), "\nA local edit.");
@@ -51,9 +55,7 @@ public sealed class StatechartSkillCheckTests : IDisposable
         {
             var receipt = Path.Combine(Skill, ".statechart-skill.json");
             var identity = JsonNode.Parse(File.ReadAllText(receipt))!.AsObject();
-            identity["release"] = "0.0.1";
-            identity["payload"] = "earlier-payload";
-            identity["lock"] = "earlier-lock";
+            identity[skill] = skill == "protocol" ? JsonValue.Create(2) : JsonValue.Create("earlier-" + skill);
             File.WriteAllText(receipt, identity.ToJsonString());
         }
         var skillBefore = _sandbox.Snapshot(Skill);

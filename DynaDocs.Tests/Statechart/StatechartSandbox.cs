@@ -30,6 +30,7 @@ internal sealed class StatechartSandbox : IDisposable
         Root = FixtureRoot.CreateFolder("dydo-statechart-");
         try
         {
+            RequireSocketFits(Temp);
             foreach (var folder in new[] { Home, Cache, Data, State, Config, Temp, Project, Bin })
                 Directory.CreateDirectory(folder);
             Server = new FakeDownloadServer();
@@ -54,6 +55,20 @@ internal sealed class StatechartSandbox : IDisposable
     public string Bin => Path.Combine(Root, "bin");
 
     public FakeDownloadServer Server { get; } = null!;
+
+    /// <summary>
+    /// Refuses a temp folder whose control sockets would not fit Linux's 108-byte <c>sun_path</c>. dydo
+    /// names each socket <c>TMPDIR/CoreFxPipe_statechart-</c> plus 32 hex digits, and moves a longer one
+    /// to the shared per-user <c>/tmp/dydo-statechart-UID</c>, outside every row. So a row refuses the
+    /// root before anything starts, instead of letting dydo fall back.
+    /// </summary>
+    public static void RequireSocketFits(string temp)
+    {
+        var longest = Path.Combine(temp, "CoreFxPipe_statechart-" + new string('0', 32));
+        if (System.Text.Encoding.UTF8.GetByteCount(longest) >= 108)
+            throw new InvalidOperationException($"The statechart row's temp folder {temp} is too long for its control sockets; " +
+                "dydo would move them to the shared /tmp/dydo-statechart-UID. Run the tests with a shorter TMPDIR.");
+    }
 
     /// <summary>Where dydo keeps managed statechart state for this sandbox's user (XDG on Linux).</summary>
     public string ManagedRoot(string kind) => kind switch
@@ -92,6 +107,14 @@ internal sealed class StatechartSandbox : IDisposable
     public (int ExitCode, string Stdout, string Stderr) Run(IEnumerable<string> arguments, string? cwd = null,
         IReadOnlyDictionary<string, string>? extra = null)
     {
+        using var process = Start(arguments, cwd, extra);
+        process.StandardInput.Close();
+        return Finish(process, arguments);
+    }
+
+    /// <summary>Like <see cref="Run"/>, but returns the running dydo with its standard input still open.</summary>
+    public Process Start(IEnumerable<string> arguments, string? cwd = null, IReadOnlyDictionary<string, string>? extra = null)
+    {
         var start = new ProcessStartInfo(DotnetHost())
         {
             WorkingDirectory = cwd ?? Project,
@@ -108,9 +131,12 @@ internal sealed class StatechartSandbox : IDisposable
         start.ArgumentList.Add(_dll);
         start.ArgumentList.Add("statechart");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
 
-        using var process = Process.Start(start)!;
-        process.StandardInput.Close();
+    /// <summary>Waits for a dydo <see cref="Start"/> spawned, within the bound, and returns what it printed.</summary>
+    public static (int ExitCode, string Stdout, string Stderr) Finish(Process process, IEnumerable<string> arguments)
+    {
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(Bound))

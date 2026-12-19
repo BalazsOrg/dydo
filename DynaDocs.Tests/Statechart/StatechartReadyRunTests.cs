@@ -256,6 +256,51 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.True(File.Exists(Path.Combine(component, "content", "package", "escape")));
     }
 
+    // Ordinary installed bytes changed under a receipt that is whole: only a content comparison can tell.
+    [Fact]
+    [Trait("Job", "contract: DR 062 Consequences installed content changed under a valid receipt is planned for repair and left in place until approved; the approved resume replaces only that component, verified")]
+    public async Task ChangedInstalledContent_IsRepairedOnlyOnApproval_AndOnlyThatComponent()
+    {
+        using var rig = new StatechartReadyRig(fixture);
+        await rig.InstallAsync();
+        var renderer = rig.Managed.Read().Renderer!;
+        File.WriteAllText(renderer, "export const render = () => 'changed';\n");
+        var others = new[] { "node", "java", "tlc" }.ToDictionary(name => name, name => rig.Sandbox.Snapshot(Path.Combine(rig.Managed.Root, name)));
+        var downloads = rig.Sandbox.Server.Requests.Count;
+        using var output = new StringWriter();
+
+        Assert.Equal(3, await rig.StartAsync(output, "--out", "repaired"));
+
+        var plan = JsonNode.Parse(output.ToString())!.AsObject();
+        Assert.Equal(["pele"], plan["repair"]!.AsArray().Select(name => name!.GetValue<string>()));
+        Assert.Equal("export const render = () => 'changed';\n", File.ReadAllText(renderer));
+        Assert.Equal(downloads, rig.Sandbox.Server.Requests.Count);
+
+        Assert.Equal(1, await rig.ResumeAsync(plan["request"]!.GetValue<string>()));
+
+        Assert.Equal(["GET /pele/pele.tgz"], rig.Sandbox.Server.Requests.Skip(downloads));
+        Assert.Equal("export const render = () => '';\n", File.ReadAllText(rig.Managed.Read().Renderer!));
+        foreach (var (name, snapshot) in others) Assert.Equal(snapshot, rig.Sandbox.Snapshot(Path.Combine(rig.Managed.Root, name)));
+        Assert.Equal(plan["request"]!.GetValue<string>(), rig.Runs[^1].Continues);
+    }
+
+    // The spec changes after the resume's first input check, while it installs: only the check before continuing sees it.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 inputs that change while the resume installs stop it before the chart continues: no checker starts and the request is kept")]
+    public async Task InputsChangedWhileTheResumeInstalls_StopItBeforeTheChartContinues()
+    {
+        using var rig = new StatechartReadyRig(fixture, during: $"echo '\\* changed while installing' >> '{{project}}/{Spec}'");
+        var request = await rig.PlanAsync();
+
+        var error = await Assert.ThrowsAsync<IOException>(() => rig.ResumeAsync(request));
+
+        Assert.Contains("fresh", error.Message);
+        Assert.NotEmpty(rig.Releases);
+        Assert.Empty(rig.Runs);
+        Assert.True(File.Exists(request));
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(request)!, "completed.json")));
+    }
+
     // Every extraction runs under the extract lock, so a staging folder the next run finds there was left by a crash.
     [Fact]
     [Trait("Job", "trap: DYD-415 an extraction a crash left behind is swept by the next run")]

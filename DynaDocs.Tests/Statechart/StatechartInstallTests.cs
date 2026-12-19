@@ -51,7 +51,22 @@ public sealed class StatechartInstallTests : IDisposable
 
         var error = await Assert.ThrowsAsync<IOException>(() => Install(managed));
 
-        Assert.Contains("bound", error.Message);
+        Assert.Contains("compressed bound", error.Message);
+        AssertNothingPlaced();
+    }
+
+    // No declared length to refuse up front: only the bound counted while the body streams can stop it.
+    [Fact]
+    [Trait("Job", "contract: DR 062 §4 a download that declares no length is refused once its body passes the locked compressed bound, before it is verified")]
+    public async Task AnUndeclaredDownloadOverItsBound_IsRefusedWhileStreaming_AndNothingIsPlaced()
+    {
+        var bytes = Archive(("node/bin/node", "locked"));
+        var url = _sandbox.Server.ServeUndeclared(Served, bytes);
+        var managed = Managed(new StatechartDownload("node", url, Sha256(bytes), bytes.Length - 1));
+
+        var error = await Assert.ThrowsAsync<IOException>(() => Install(managed));
+
+        Assert.Contains("byte bound", error.Message);
         AssertNothingPlaced();
     }
 
@@ -71,28 +86,36 @@ public sealed class StatechartInstallTests : IDisposable
     [InlineData("a path that climbs out", "path")]
     [InlineData("an absolute path", "path")]
     [InlineData("a link that leaves the archive", "link")]
-    [InlineData("a link through another link that leaves the archive", "link")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume archives are extracted safely: an entry that would write outside its folder refuses the install and writes nothing outside")]
     public async Task ALockedArchiveThatWouldWriteOutside_IsRefused_AndWritesNothingOutside(string entry, string refusal)
     {
         // No runtime inside: an archive whose escape went unseen fails later, for another reason.
-        var outside = Path.Combine(_sandbox.Root, "outside");
         var bytes = entry switch
         {
             "a path that climbs out" => Archive(("node/x", "/"), ("../../../../../../outside/escape", "escaped")),
-            "an absolute path" => Archive(("node/x", "/"), (outside + "/escape", "escaped")),
-            // Each link row holds a decoy named like the outside target, so only the escape itself can refuse it.
-            "a link that leaves the archive" => Archive(("node/x", "/"), ("outside", "decoy"), ("node/out", "@../../../../../outside")),
-            // trap: the filesystem follows a link before it applies "..", so a lexically contained target can leave.
-            _ => Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"), ("outside", "decoy"),
-                ("a/b/l", "@../../d"), ("escape", "@a/b/l/../../outside")),
+            "an absolute path" => Archive(("node/x", "/"), (Path.Combine(_sandbox.Root, "outside") + "/escape", "escaped")),
+            // The link row holds a decoy named like the outside target, so only the escape itself can refuse it.
+            _ => Archive(("node/x", "/"), ("outside", "decoy"), ("node/out", "@../../../../../outside")),
         };
+
+        await AssertRefusedWithNothingOutside(bytes, refusal);
+    }
+
+    // The filesystem follows a link before it applies "..", so a lexically contained target can leave; decoys as above.
+    [Fact]
+    [Trait("Job", "trap: a link through another link leaves the archive root although its lexical target stays inside")]
+    public async Task ALinkThroughAnotherLinkThatLeavesTheArchive_IsRefused_AndWritesNothingOutside() =>
+        await AssertRefusedWithNothingOutside(Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"), ("outside", "decoy"),
+            ("a/b/l", "@../../d"), ("escape", "@a/b/l/../../outside")), "link");
+
+    private async Task AssertRefusedWithNothingOutside(byte[] bytes, string refusal)
+    {
         var managed = Managed(new StatechartDownload("node", _sandbox.Server.Serve(Served, bytes), Sha256(bytes), 1024 * 1024));
 
         var error = await Assert.ThrowsAsync<IOException>(() => Install(managed));
 
         Assert.Contains(refusal, error.Message);
-        Assert.False(Directory.Exists(outside));
+        Assert.False(Directory.Exists(Path.Combine(_sandbox.Root, "outside")));
         Assert.Empty(Directory.GetFiles(_sandbox.Root, "escape", SearchOption.AllDirectories));
         AssertNothingPlaced();
     }

@@ -54,6 +54,25 @@ internal static class StatechartRows
         return Directory.Exists(root) ? Directory.GetDirectories(root) : [];
     }
 
+    /// <summary>
+    /// Each component's locked URL and integrity, read straight from the release's embedded lock text rather than
+    /// through dydo's own download selection: this platform's Node and Java rows, the checker and the renderer.
+    /// </summary>
+    public static IReadOnlyDictionary<string, (string Url, string Integrity)> Locked()
+    {
+        using var stream = typeof(StatechartAssets).Assembly.GetManifestResourceStream("Statechart/lock.json")!;
+        var lockText = JsonNode.Parse(stream)!;
+        var platform = lockText["platforms"]!.AsArray().Single(row => row!["rid"]!.GetValue<string>() == Rid)!;
+        (string, string) Row(JsonNode row, string integrity) => (row["url"]!.GetValue<string>(), row[integrity]!.GetValue<string>());
+        return new Dictionary<string, (string, string)>
+        {
+            ["node"] = Row(platform["node"]!, "sha256"),
+            ["java"] = Row(platform["java"]!, "sha256"),
+            ["tlc"] = Row(lockText["tlc"]!, "sha256"),
+            ["pele"] = Row(lockText["pele"]!, "integrity")
+        };
+    }
+
     public static string Describe((int ExitCode, string Stdout, string Stderr) result) =>
         $"exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}";
 }

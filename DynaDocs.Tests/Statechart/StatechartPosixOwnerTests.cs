@@ -18,12 +18,13 @@ using static StatechartRows;
 public sealed class StatechartPosixOwnerTests : IDisposable
 {
     private static readonly string[] Homes = ["XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
-        "DYDO_STATECHART_ASSET_ROOT", "DYDO_STATECHART_DEPENDENCY_ROOT", "DYDO_STATECHART_STATE_ROOT"];
+        "DYDO_STATECHART_ASSET_ROOT", "DYDO_STATECHART_DEPENDENCY_ROOT", "DYDO_STATECHART_STATE_ROOT", "TMPDIR"];
     private readonly Dictionary<string, string?> _saved = Homes.ToDictionary(name => name, Environment.GetEnvironmentVariable);
     private readonly StatechartSandbox _sandbox;
     private readonly string _dydo;
 
-    // An owner a lifetime starts inherits this process's environment, so its request store is the sandbox's.
+    // An owner a lifetime starts inherits this process's environment, so its request store is the sandbox's. Control
+    // sockets lie in the temp folder both ends share, so that is the sandbox's too.
     public StatechartPosixOwnerTests(EndToEndFixture fixture)
     {
         _sandbox = new StatechartSandbox(fixture.DllPath);
@@ -32,6 +33,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME", _sandbox.Cache);
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", _sandbox.Data);
         Environment.SetEnvironmentVariable("XDG_STATE_HOME", _sandbox.State);
+        Environment.SetEnvironmentVariable("TMPDIR", _sandbox.Temp);
     }
 
     public void Dispose()
@@ -129,7 +131,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     public async Task AHandedOffRequest_RecordsItsVerdictOnlyAfterTheGroupDrains()
     {
         var (store, request, path) = SavedRequest();
-        await using var session = await OwnerSession.StartAsync(this);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
         var nonce = session.Nonce;
         await session.RegisterAsync();
         await session.SendAsync($"handoff:{nonce}:{StatechartCleanup.Encode(path)}");
@@ -154,7 +156,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     public async Task AnUnprovenResult_RecordsNoVerdict_AndStopsTheOwner(string kind)
     {
         var (store, request, path) = SavedRequest();
-        await using var session = await OwnerSession.StartAsync(this);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
         var nonce = session.Nonce;
         await session.RegisterAsync();
         var handed = kind == "a handoff that named no request" ? "-" : StatechartCleanup.Encode(path);
@@ -175,7 +177,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     [Trait("Job", "contract: DR 062 §6 the owner attaches a checking child only inside its group, and its drain stops that child")]
     public async Task TheDrain_StopsTheAttachedCheckingChild()
     {
-        await using var session = await OwnerSession.StartAsync(this);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
         var nonce = session.Nonce;
         await session.RegisterAsync();
         await session.SendAsync($"handoff:{nonce}:-");
@@ -201,7 +203,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     [Trait("Job", "contract: DR 062 §6 a malformed or foreign control frame, or a child outside the group, stops the owner before any release, and it cleans up")]
     public async Task AMalformedOrForeignControlFrame_StopsTheOwner(string frame)
     {
-        await using var session = await OwnerSession.StartAsync(this);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
         await session.RegisterAsync();
         if (frame.StartsWith("attach", StringComparison.Ordinal)) await session.SendAsync($"handoff:{session.Nonce}:-");
 
@@ -215,7 +217,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     [Trait("Job", "contract: DR 062 §6 losing the npm lifetime stops control, and the owner still drains and cleans")]
     public async Task LosingTheNpmLifetime_StopsControl_AndStillCleans()
     {
-        await using var session = await OwnerSession.StartAsync(this, npmLifetime: true);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch, npmLifetime: true);
         await session.RegisterAsync();
 
         session.Owner.StandardInput.Close();
@@ -224,6 +226,43 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.False(Directory.Exists(session.Stage));
         Assert.False(Directory.Exists(session.Temp));
     }
+
+    // A directory moved away under the owner and a foreign one in its place: only the registered identity may go.
+    [Fact]
+    [Trait("Job", "trap: a scratch path replaced after registration must be retained, foreign contents included, with a durable reason, even after the drain")]
+    public async Task AReplacedScratchPath_IsRetainedWithItsReason_EvenAfterTheDrain()
+    {
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
+        var nonce = session.Nonce;
+        await session.RegisterAsync();
+        Directory.Move(session.Stage, session.Stage + "-moved");
+        Directory.CreateDirectory(session.Stage);
+        var foreign = Path.Combine(session.Stage, "foreign");
+        File.WriteAllText(foreign, "not the owner's");
+
+        Assert.Equal("drained:" + nonce, await session.SendAsync("drain:" + nonce));
+        Assert.Null(await session.SendAsync("complete:" + nonce));
+
+        Assert.Equal(2, await session.ExitAsync());
+        Assert.Equal("not the owner's", File.ReadAllText(foreign));
+        Assert.Contains(Journals(), journal => journal.Contains("retained: directory path identity changed; foreign replacement retained"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 062 §6 scratch reserved but never registered has no deletion authority: a lost parent leaves it, with a durable reason")]
+    public async Task AReservedButUnregisteredScratch_IsRetainedWithItsReason()
+    {
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
+        await session.ReserveAsync();
+
+        Assert.Equal(2, await session.CloseAsync());
+
+        Assert.True(Directory.Exists(session.Stage));
+        Assert.True(Directory.Exists(session.Temp));
+        Assert.Equal(2, Journals().Count(journal => journal.Contains("retained: unregistered: no deletion authority")));
+    }
+
+    private string[] Journals() => Directory.GetFiles(Scratch, "scratch-*.journal").Select(File.ReadAllText).ToArray();
 
     [Theory]
     [InlineData("__statechart-posix-owner")]
@@ -250,9 +289,10 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     [Trait("Job", "trap: a POSIX channel must not leave its socket file in the temp directory")]
     public async Task AConnectedOwner_LeavesNoSocketFileInTheTempDirectory()
     {
-        await using var session = await OwnerSession.StartAsync(this);
+        await using var session = await StatechartOwnerSession.StartAsync(Private, Scratch);
 
-        Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + session.Name)));
+        Assert.False(File.Exists(Path.Combine(_sandbox.Temp, "CoreFxPipe_" + session.Name)));
+        Assert.Equal(_sandbox.Temp, Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
         await session.RegisterAsync();
         Assert.True(Directory.Exists(session.Stage));
     }
@@ -285,8 +325,8 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         return (store, request, store.Save(request));
     }
 
-    // The built dydo in a private mode, under the sandbox's variables but this process's PATH, which finds the
-    // dotnet runtime, and TMPDIR, where the control channel's socket is.
+    // The built dydo in a private mode, under the sandbox's variables, its TMPDIR included, so the owner's control
+    // sockets and its anchor's lie in the row. It keeps this process's PATH: a private mode looks up no runtime.
     private ProcessStartInfo Private(params string[] arguments)
     {
         var start = new ProcessStartInfo(_dydo)
@@ -295,79 +335,9 @@ public sealed class StatechartPosixOwnerTests : IDisposable
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        foreach (var (name, value) in _sandbox.Variables().Where(pair => pair.Key is not ("PATH" or "TMPDIR")))
+        foreach (var (name, value) in _sandbox.Variables().Where(pair => pair.Key != "PATH"))
             if (value == null) start.Environment.Remove(name);
             else start.Environment[name] = value;
         return start;
-    }
-
-    // Plays the public process and, after the handoff, the checking runtime against a real independent owner.
-    private sealed class OwnerSession : IAsyncDisposable
-    {
-        private readonly PosixStatechartChannel _channel;
-        private readonly Task<string> _errors;
-        public Process Owner { get; }
-        public string Nonce { get; }
-        public int Group { get; }
-        public string Stage { get; private set; } = "";
-        public string Temp { get; private set; } = "";
-
-        public string Name { get; private init; } = "";
-
-        private OwnerSession(PosixStatechartChannel channel, Process owner, string nonce, int group)
-        {
-            _channel = channel;
-            Owner = owner;
-            Nonce = nonce;
-            Group = group;
-            _errors = owner.StandardError.ReadToEndAsync();
-        }
-
-        public static async Task<OwnerSession> StartAsync(StatechartPosixOwnerTests row, bool npmLifetime = false)
-        {
-            var name = "statechart-" + Guid.NewGuid().ToString("N");
-            var nonce = Guid.NewGuid().ToString("N");
-            var channel = PosixStatechartChannel.Listen(name);
-            var scratch = row.Scratch;
-            var start = row.Private("__statechart-posix-owner", name, nonce, scratch, scratch, scratch);
-            if (npmLifetime) start.Environment["DYDO_STATECHART_NPM_LIFETIME"] = "1";
-            var owner = Process.Start(start)!;
-            await channel.AcceptAsync();
-            var ready = (await channel.ReadAsync())!.Split(':');
-            Assert.Equal(["ready", "1", nonce], ready[..3]);
-            return new OwnerSession(channel, owner, nonce, int.Parse(ready[3])) { Name = name };
-        }
-
-        public async Task<string?> SendAsync(string frame)
-        {
-            await _channel.SendAsync(frame);
-            return await _channel.ReadAsync();
-        }
-
-        public async Task RegisterAsync()
-        {
-            var created = (await SendAsync("reserve:" + Nonce))!.Split(':');
-            Stage = StatechartCleanup.Decode(created[1]);
-            Temp = StatechartCleanup.Decode(created[2]);
-            await SendAsync("register:" + Nonce);
-        }
-
-        // Bounded only so a wrong owner, which keeps waiting for the next frame, fails the row instead of hanging the run.
-        public async Task<int> ExitAsync()
-        {
-            await Owner.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
-            await _errors;
-            return Owner.ExitCode;
-        }
-
-        // Control EOF settles an owner a failed assertion left running.
-        public async ValueTask DisposeAsync()
-        {
-            _channel.Dispose();
-            if (!Owner.WaitForExit(TimeSpan.FromSeconds(30))) Owner.Kill(entireProcessTree: true);
-            await Owner.WaitForExitAsync();
-            await _errors;
-            Owner.Dispose();
-        }
     }
 }

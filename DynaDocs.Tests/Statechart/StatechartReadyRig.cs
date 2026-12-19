@@ -19,7 +19,9 @@ using static StatechartRows;
 internal sealed class StatechartReadyRig : IDisposable
 {
     public const string Clean = "Model checking completed. No error has been found.";
-    private static readonly string[] Overrides = ["PATH", "JAVA", "TLA2TOOLS"];
+    // TMPDIR too: the resolver, readiness and the run hand this process's temp folder to the owner for scratch and
+    // sockets, so a rig that left it ambient would write outside its row.
+    private static readonly string[] Overrides = ["PATH", "JAVA", "TLA2TOOLS", "TMPDIR"];
     private readonly Dictionary<string, string?> _saved = Overrides.ToDictionary(name => name, Environment.GetEnvironmentVariable);
     private readonly string _dydo;
 
@@ -27,7 +29,10 @@ internal sealed class StatechartReadyRig : IDisposable
     /// <param name="sany">The stand-in SANY's exit.</param>
     /// <param name="tlc">What the stand-in TLC prints.</param>
     /// <param name="ready">The stand-in Node's startup frame; the exact one carries the nonce dydo passed as its third argument.</param>
-    public StatechartReadyRig(EndToEndFixture fixture, int render = 0, int sany = 0, string tlc = Clean, string ready = "ready:1:$3")
+    /// <param name="during">A shell line the stand-in Node runs after it is released, as a change made meanwhile;
+    /// <c>{project}</c> names the sandbox project.</param>
+    public StatechartReadyRig(EndToEndFixture fixture, int render = 0, int sany = 0, string tlc = Clean, string ready = "ready:1:$3",
+        string during = ":")
     {
         // The apphost beside the dll: a private relaunch through the dotnet muxer would name the test host's assembly.
         _dydo = Path.Combine(Path.GetDirectoryName(fixture.DllPath)!, "dydo");
@@ -37,7 +42,7 @@ internal sealed class StatechartReadyRig : IDisposable
         File.WriteAllText(output, tlc + "\n");
         Served = new Dictionary<string, byte[]>
         {
-            ["/node/node.tar.gz"] = StatechartStandIns.TarGz(("node-v22.18.0-linux/bin/node", Node(render, ready))),
+            ["/node/node.tar.gz"] = StatechartStandIns.TarGz(("node-v22.18.0-linux/bin/node", Node(render, ready, during))),
             ["/java/java.tar.gz"] = StatechartStandIns.TarGz(("jdk-21.0.8+9-jre/bin/java", Java(sany, output))),
             ["/tlc/tla2tools.jar"] = StatechartStandIns.Jar(),
             ["/pele/pele.tgz"] = StatechartStandIns.TarGz(("package/dist/pele.js", "export const render = () => '';\n"))
@@ -50,7 +55,11 @@ internal sealed class StatechartReadyRig : IDisposable
         Environment.SetEnvironmentVariable("PATH", Sandbox.Bin);
         Environment.SetEnvironmentVariable("JAVA", null);
         Environment.SetEnvironmentVariable("TLA2TOOLS", null);
+        Environment.SetEnvironmentVariable("TMPDIR", Sandbox.Temp);
     }
+
+    /// <summary>The built dydo's apphost, which every private relaunch in this rig goes through.</summary>
+    public string Dydo => _dydo;
 
     public StatechartSandbox Sandbox { get; }
     public Dictionary<string, byte[]> Served { get; }
@@ -129,20 +138,27 @@ internal sealed class StatechartReadyRig : IDisposable
         TextWriter output, CancellationToken token, StatechartContinuation? continuation)
     {
         Runs.Add((request, dependencies, continuation?.Path));
-        // The chart a checking runtime publishes; a completion receipt records it.
-        Directory.CreateDirectory(request.Output);
-        File.WriteAllText(Path.Combine(request.Output, "report.md"), "Bound breaks");
+        // The chart a checking runtime publishes for a complete verdict only; a completion receipt records it.
+        if (Status is 0 or 1)
+        {
+            Directory.CreateDirectory(request.Output);
+            File.WriteAllText(Path.Combine(request.Output, "report.md"), "Bound breaks");
+        }
         return Task.FromResult(Status);
     }
 
     /// <summary>Each go the stand-in Node received: one line per release.</summary>
     public string[] Releases => File.Exists(NodeLog + ".go") ? File.ReadAllLines(NodeLog + ".go") : [];
 
-    // Answers its version probe, then the native gate: its ready frame, wait for go, log the release, exit.
-    private string Node(int render, string ready) =>
+    /// <summary>The scratch temp folder each gated Node call was handed.</summary>
+    public string[] NodeTemps => File.Exists(NodeLog + ".tmp") ? File.ReadAllLines(NodeLog + ".tmp") : [];
+
+    // Answers its version probe, then the native gate: its ready frame, wait for go, log the release, run the
+    // row's change, exit.
+    private string Node(int render, string ready, string during) =>
         "#!/bin/sh\nif [ \"$1\" = --version ]; then echo v22.18.0; exit 0; fi\n" +
-        $"echo \"$*\" >> '{NodeLog}'\necho \"{ready}\"\nread -r go\n[ \"$go\" = \"go:1:$3\" ] || exit 9\n" +
-        $"echo \"$go\" >> '{NodeLog}.go'\nexit {render}\n";
+        $"echo \"$*\" >> '{NodeLog}'\necho \"$TMPDIR\" >> '{NodeLog}.tmp'\necho \"{ready}\"\nread -r go\n" +
+        $"[ \"$go\" = \"go:1:$3\" ] || exit 9\necho \"$go\" >> '{NodeLog}.go'\n{during.Replace("{project}", Sandbox.Project)}\nexit {render}\n";
 
     // Logs every call; answers the version probe, SANY, and TLC run through the loopback bootstrap or raw.
     private string Java(int sany, string tlc) =>

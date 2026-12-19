@@ -31,7 +31,7 @@ public sealed class StatechartResumeTests : IDisposable
     public void AResumeWhoseDownloadFails_KeepsTheRequest_AndInstallsNothing()
     {
         var request = Request(_sandbox);
-        var locked = new Uri(StatechartDownloads.Select(Assets, Rid)[0].Url);
+        var lockedHosts = Locked().Values.Select(row => new Uri(row.Url)).Select(url => $"CONNECT {url.Host}:{url.Port}").ToHashSet();
         var older = Path.Combine(_sandbox.ManagedRoot("deps"), new string('0', 64), Rid, "node");
         Directory.CreateDirectory(older);
         File.WriteAllText(Path.Combine(older, "node"), "an earlier lock's install");
@@ -45,7 +45,7 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.True(File.Exists(request));
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(request)!, "completed.json")));
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(request)!, "failure-*.json"));
-        Assert.Equal([$"CONNECT {locked.Host}:{locked.Port}"], _sandbox.Server.Requests);
+        Assert.Contains(Assert.Single(_sandbox.Server.Requests), lockedHosts);
         Assert.Empty(Directory.Exists(Store(_sandbox)) ? Directory.GetDirectories(Store(_sandbox)) : []);
         Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(Store(_sandbox))!, ".install-*"));
         Assert.False(Directory.Exists(Path.Combine(_sandbox.Project, "spaced model-chart")));
@@ -54,11 +54,14 @@ public sealed class StatechartResumeTests : IDisposable
     [Theory]
     [InlineData("spec")]
     [InlineData("config")]
+    [InlineData("view")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume changed inputs require a fresh plan: refused before any download, request kept")]
     public void ChangedInputs_RefuseTheResume_BeforeAnyDownload_AndKeepTheRequest(string input)
     {
-        var request = Request(_sandbox);
-        File.AppendAllText(Path.Combine(_sandbox.Project, input == "spec" ? Spec : "spaced model.cfg"), "\\* changed during approval\n");
+        File.WriteAllText(Path.Combine(_sandbox.Project, "view.json"), "{}");
+        var request = Request(_sandbox, "--view", "view.json");
+        var changed = input switch { "spec" => Spec, "config" => "spaced model.cfg", _ => "view.json" };
+        File.AppendAllText(Path.Combine(_sandbox.Project, changed), "\\* changed during approval\n");
 
         var result = _sandbox.Run(["resume", "--request", request]);
 
@@ -135,6 +138,57 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.True(result.ExitCode == 2, Describe(result));
         Assert.True(File.Exists(request));
         Assert.Empty(_sandbox.Server.Requests);
+    }
+
+    [Theory]
+    [InlineData("Release", "0.0.1")]
+    [InlineData("PayloadDigest", "an earlier payload")]
+    [Trait("Job", "contract: DR 062 §4 resume verifies the saved request's release and payload identities: a request an earlier release saved under the same lock is refused before any download, and kept")]
+    public void ARequestAnEarlierReleaseSaved_IsRefused_BeforeAnyDownload(string field, string earlier)
+    {
+        var request = Request(_sandbox);
+        SavedBy(request, field, earlier);
+
+        var result = _sandbox.Run(["resume", "--request", request]);
+
+        Assert.True(result.ExitCode == 2, Describe(result));
+        Assert.Contains("stale", result.Stderr);
+        Assert.True(File.Exists(request));
+        Assert.Empty(_sandbox.Server.Requests);
+        Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-utilities.md resume a completed request an earlier payload recorded replays no verdict: non-success, request kept")]
+    public void ACompletedRequestOfAnEarlierPayload_ReplaysNoVerdict()
+    {
+        var request = Complete(0);
+        SavedBy(request, "PayloadDigest", "an earlier payload");
+
+        var result = _sandbox.Run(["resume", "--request", request]);
+
+        Assert.True(result.ExitCode == 2, Describe(result));
+        Assert.True(File.Exists(request));
+        Assert.Empty(_sandbox.Server.Requests);
+    }
+
+    // Rewrites the saved request as another dydo would have saved it, with its identity and any completion receipt
+    // recording the new bytes: only the request's own fields can tell.
+    private static void SavedBy(string request, string field, string value)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(request))!.AsObject();
+        json[field] = value;
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json.ToJsonString());
+        File.WriteAllBytes(request, bytes);
+        var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        foreach (var name in new[] { "identity.json", "completed.json" })
+        {
+            var receipt = Path.Combine(Path.GetDirectoryName(request)!, name);
+            if (!File.Exists(receipt)) continue;
+            var identity = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(receipt))!.AsObject();
+            identity["requestDigest"] = digest;
+            File.WriteAllText(receipt, identity.ToJsonString());
+        }
     }
 
     // The receipt is written by dydo's own request store, as a completed checker run leaves it.
