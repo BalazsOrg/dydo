@@ -135,10 +135,10 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
         {
             case "a PR from topic into main": Heads(tip, Last([Pull("PR_1", "topic", "main")])); break;
             case "a PR from topic into the upstream repository":
-                Heads(tip, Last([Pull("PR_1", "topic", "main", baseId: UpstreamId, baseSlug: UpstreamSlug)]));
+                Heads(tip, Last([Pull("PR_1", "topic", "main", baseRepo: new(UpstreamId, UpstreamSlug))]));
                 break;
             case "a PR from topic into another fork":
-                Heads(tip, Last([Pull("PR_1", "topic", "main", baseId: ForkId, baseSlug: ForkSlug)]));
+                Heads(tip, Last([Pull("PR_1", "topic", "main", baseRepo: new(ForkId, ForkSlug))]));
                 break;
             case "a PR into topic": Own(tip, Last([Pull("PR_1", "work", "topic")])); break;
             case "a PR into topic on the listing's second page":
@@ -159,8 +159,8 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
         var pull = row switch
         {
             "a closed PR in the open listing" => Pull("PR_1", "work", "main", state: "CLOSED"),
-            "a head repository whose id and name disagree" => Pull("PR_1", "work", "main", headId: ForkId),
-            _ => Pull("PR_1", "work", "main", baseId: UpstreamId, baseSlug: UpstreamSlug),
+            "a head repository whose id and name disagree" => Pull("PR_1", "work", "main", headRepo: new(ForkId, Slug)),
+            _ => Pull("PR_1", "work", "main", baseRepo: new(UpstreamId, UpstreamSlug)),
         };
         Own(tip, Last([pull]));
 
@@ -178,7 +178,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
             case "a public fork with forks": Eligible(tip, fork: true, forks: 12); break;
             case "private, no fork and no forks": Eligible(tip, "private"); break;
             case "a fork's same-named branch has a PR into main":
-                Own(tip, Last([Pull("PR_1", "topic", "main", headId: ForkId, headSlug: ForkSlug)]));
+                Own(tip, Last([Pull("PR_1", "topic", "main", headRepo: new(ForkId, ForkSlug))]));
                 break;
             case "unrelated PRs over two pages":
                 Own(tip, FakeGitHub.Page([Pull("PR_1", "work", "main")], 2, "c1", hasNext: true));

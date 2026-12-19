@@ -83,6 +83,65 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.StartsWith("file:" + Path.Combine(Host.Home, ".gitconfig"), Git("config", "--show-origin", "--get", "user.email"));
     }
 
+    [Fact]
+    [Trait("Job", "contract: DYD-3322 hermetic (a system git url rewrite reaches neither the case's git nor dydo's; a push stays in the case)")]
+    public void SystemUrlRewrite_ReachesNoGitTheCaseStarts()
+    {
+        var bare = GitHubRemote("origin", "owner/repo");
+        var (prefix, decoy) = Decoy();
+        var system = Path.Combine(Host.Scratch, "system-gitconfig");
+        File.WriteAllText(system, $"[url \"{prefix}\"]\n\tinsteadOf = git@github.com:\n\tpushInsteadOf = git@github.com:\n");
+        Environment.SetEnvironmentVariable("GIT_CONFIG_SYSTEM", system);
+        try
+        {
+            var start = new ProcessStartInfo(Host.RealGit) { WorkingDirectory = TestDir, RedirectStandardOutput = true, UseShellExecute = false };
+            foreach (var arg in new[] { "remote", "get-url", "--push", "origin" })
+                start.ArgumentList.Add(arg);
+            using var real = Process.Start(start)!;
+            var rewritten = real.StandardOutput.ReadToEnd().Trim();
+            real.WaitForExit();
+            Assert.Equal(decoy, rewritten);
+
+            Assert.Equal(Path.Combine(Host.Bin, "git"), ArchiveHost.FindOnPath("git", Environment.GetEnvironmentVariable("PATH")));
+            Assert.Equal("git@github.com:owner/repo.git", Git("remote", "get-url", "--push", "origin"));
+            Assert.DoesNotContain(system, ConfigSourcesIn(TestDir));
+            Git("push", "-q", "origin", "main:refs/heads/probe");
+
+            Assert.Equal(Git("rev-parse", "main"), GitIn(bare, "rev-parse", "refs/heads/probe"));
+            Assert.Equal("", GitIn(decoy, "for-each-ref"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GIT_CONFIG_SYSTEM", null);
+        }
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-3322 hermetic (every config source git reads, the case's and dydo's, is a file inside the case)")]
+    public void EveryGitConfigSource_IsInsideTheCase()
+    {
+        GitHubRemote("origin", "owner/repo");
+
+        var sources = ConfigSourcesIn(TestDir);
+
+        Assert.Equal(new[] { Path.Combine(Host.Home, ".gitconfig"), Path.Combine(TestDir, ".git", "config") }.Order(), sources.Order());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-3322 hermetic (a GitHub remote that git would push elsewhere is refused before the first push)")]
+    public void RewrittenGitHubRemote_IsRefusedBeforeAnyPush()
+    {
+        var (prefix, decoy) = Decoy();
+        Git("config", "--global", $"url.{prefix}.pushInsteadOf", "git@github.com:");
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => GitHubRemote("origin", "owner/repo"));
+
+        Assert.Contains(decoy, refusal.Message);
+        Assert.Equal("", GitIn(decoy, "for-each-ref"));
+        Assert.Equal("", GitIn(Path.Combine(Host.Remotes, "github.com", "owner", "repo.git"), "for-each-ref"));
+        Assert.False(File.Exists(Host.SshLog));
+    }
+
     [Theory]
     [Trait("Job", "contract: DYD-3322 hermetic (each host variable that reaches git, gh, ssh, a shell, a proxy or T3 is cleared)")]
     [MemberData(nameof(HostVariables))]
@@ -115,6 +174,16 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
 
         Assert.Contains(parent, refusal.Message);
         Assert.Empty(Directory.EnumerateFileSystemEntries(parent));
+    }
+
+    // A rewrite target inside the case, and the bare repository git@github.com:owner/repo.git would reach through it.
+    private (string Prefix, string Bare) Decoy()
+    {
+        var prefix = Path.Combine(Host.Scratch, "decoy") + "/";
+        var bare = prefix + "owner/repo.git";
+        Directory.CreateDirectory(Path.GetDirectoryName(bare)!);
+        GitIn(Host.Scratch, "init", "-q", "--bare", bare);
+        return (prefix, bare);
     }
 
     private static (int Exit, string Out) Gh(params string[] args)

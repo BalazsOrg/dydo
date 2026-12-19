@@ -78,17 +78,26 @@ public abstract class GitHubCaseBase : ArchiveCaseBase
     /// An open pull request from <paramref name="head"/> into <paramref name="baseName"/>, head and base
     /// in this repository unless named, in the GraphQL shape the lookup asks for.
     /// </summary>
-    protected static JsonObject Pull(
-        string id, string head, string baseName,
-        string headId = RepoId, string headSlug = Slug, string baseId = RepoId, string baseSlug = Slug, string state = "OPEN") => new()
+    protected static JsonObject Pull(string id, string head, string baseName, Repo? headRepo = null, Repo? baseRepo = null, string state = "OPEN")
     {
-        ["id"] = id, ["state"] = state,
-        ["headRefName"] = head, ["headRefOid"] = "1111111111111111111111111111111111111111",
-        ["headRepository"] = new JsonObject { ["id"] = headId, ["nameWithOwner"] = headSlug },
-        ["baseRefName"] = baseName,
-        ["baseRepository"] = new JsonObject { ["id"] = baseId, ["nameWithOwner"] = baseSlug },
-        ["repository"] = new JsonObject { ["id"] = baseId, ["nameWithOwner"] = baseSlug },
-    };
+        var (headId, headSlug) = headRepo ?? Here;
+        var (baseId, baseSlug) = baseRepo ?? Here;
+        return new()
+        {
+            ["id"] = id, ["state"] = state,
+            ["headRefName"] = head, ["headRefOid"] = "1111111111111111111111111111111111111111",
+            ["headRepository"] = new JsonObject { ["id"] = headId, ["nameWithOwner"] = headSlug },
+            ["baseRefName"] = baseName,
+            ["baseRepository"] = new JsonObject { ["id"] = baseId, ["nameWithOwner"] = baseSlug },
+            ["repository"] = new JsonObject { ["id"] = baseId, ["nameWithOwner"] = baseSlug },
+        };
+    }
+
+    /// <summary>A repository as a pull request names it: GitHub's node id and its owner/name.</summary>
+    protected readonly record struct Repo(string Id, string Slug);
+
+    /// <summary>This case's own repository.</summary>
+    protected static readonly Repo Here = new(RepoId, Slug);
 
     /// <summary>The bare remote's refs, each with its object.</summary>
     protected string RemoteRefs() => GitIn(Bare, "for-each-ref", "--format=%(refname) %(objectname)");

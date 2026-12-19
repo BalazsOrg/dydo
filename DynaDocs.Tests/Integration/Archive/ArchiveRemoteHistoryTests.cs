@@ -35,6 +35,32 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [Fact]
+    [Trait("Job", "contract: DYD-1029 recovery (a local tip diverged from its remote, a reflog-only commit and the remote's own tip all come back after both refs are deleted)")]
+    public async Task DivergedRemoteAndReflogOnlyWork_AllComeBack()
+    {
+        var (pushed, _) = LiveTopic();
+        var remote = RemoteOnlyCommit(pushed, "pushed from elsewhere");
+        PushElsewhere(remote);
+        Git("switch", "-q", "topic");
+        var reflogOnly = Commit("dropped.txt", "dropped\n", "kept only by the reflog");
+        Git("reset", "-q", "--hard", pushed);
+        var local = Commit("local.txt", "local\n", "local work the remote never saw");
+        Git("switch", "-q", "main");
+
+        (await DydoAsync("archive", "branch", "topic")).AssertSuccess();
+        Assert.Null(RemoteTopic());
+        Assert.Null(Ref("refs/heads/topic"));
+        var id = Assert.Single(ArchiveIds());
+        CollectGarbage();
+        Assert.All(new[] { remote, reflogOnly, local }, tip => Assert.False(Holds(tip), $"{tip} outlived the garbage collection"));
+        (await DydoAsync("archive", "restore", id)).AssertSuccess();
+
+        var recovered = Git("for-each-ref", "--format=%(objectname)", $"refs/dydo-restored/{id}/").Split('\n');
+        Assert.All(new[] { remote, reflogOnly, local }, tip => Assert.Contains(tip, recovered));
+        Assert.Equal(local, Ref("refs/heads/topic"));
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the OID is rechecked before each destructive step: a ref moved while it is fetched keeps every target)")]
     public async Task RemoteMovedAsItIsFetched_KeepsEveryTarget()
     {

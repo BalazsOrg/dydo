@@ -19,7 +19,9 @@ isolated base, and the command-line and guard rows. Part 1's plant table is in
 Part 4 is cut in three. 4a, [DYD-3395](https://linear.app/bodnar-balazs/issue/DYD-3395), rows
 remote choice and GitHub eligibility: [part 4a](./dyd-1741-archive-rebuild-part4a.md). 4b,
 [DYD-3433](https://linear.app/bodnar-balazs/issue/DYD-3433), rows the leased remote delete, its
-rechecks and remote restore: [part 4b](./dyd-1741-archive-rebuild-part4b.md).
+rechecks and remote restore: [part 4b](./dyd-1741-archive-rebuild-part4b.md). The round 1 review
+fix, [DYD-3549](https://linear.app/bodnar-balazs/issue/DYD-3549), closes seven blockers and the
+static gate's parameter finding: [fix 1](./dyd-1741-archive-rebuild-fix1.md).
 
 ## Wipe
 
@@ -125,8 +127,8 @@ under HOME, and runs `gh` from PATH.
 | GitHub | eligibility | The fake `gh` answers by request kind and page cursor; unscripted requests exit 98 | `FakeGh_…`, F11 |
 | A git remote | fetch, `ls-remote`, push | `git@github.com:<slug>.git` with `core.sshCommand` set in the checkout's own config to the fake ssh, which serves a bare repository in the case | `GitHubRemote_…`, F09 |
 | `SHELL` | not read by archive; the guard reads it only for mode-set | Pinned to `/bin/sh` in archive cases | none needed |
-| The system git config | git | Not controlled: it is machine-wide and root-owned | none |
-| Free space | the 5 GiB and 10% reserve | Not controlled: a host below it refuses every real archive | a host difference |
+| The system git config and attributes | git | Skipped by the case's `git` (`GIT_CONFIG_NOSYSTEM`, `GIT_ATTR_NOSYSTEM`), for its own git and dydo's (fix 1) | `SystemUrlRewrite_…`, `EveryGitConfigSource_…`, `RewrittenGitHubRemote_…` |
+| Free space | the 5 GiB and 10% reserve | Not controlled for ordinary rows: a host below it refuses every real archive; the reserve rows use the `Space` seam (fix 1) | a host difference |
 
 The in-process runner builds the root command inside the console capture: `dydo archive` takes its
 output writer when it is built, as a user's process does at start.
@@ -193,7 +195,8 @@ A change to `.github/workflows/` makes a PR one-way (DYD-3323's record), so the 
 3. P08 survived because a fourth check holds the promise (plant record). Part 3 owns traversal.
 4. `ArchiveCommands_Pass` is planted only on the worker lane (G10). No single edit refuses an archive
    command on every lane without being a new rule.
-5. Not controlled: the system git config, and free space below the 5 GiB and 10% reserve.
+5. Not controlled: the system git config, and free space below the 5 GiB and 10% reserve. Fix 1
+   closes the system config; free space still decides ordinary rows on a full host.
 6. Parts 2 to 4 need a seam the root command lacks: the clock for expiry, and a T3 policy that
    admits a worktree. The old tests used `ArchiveCommand.Create(directory, dependencies, output)`.
    Each part decides where its rows enter.

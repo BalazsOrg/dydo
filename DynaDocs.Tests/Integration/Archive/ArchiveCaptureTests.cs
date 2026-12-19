@@ -64,12 +64,16 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         GitIn(tree, "stash", "-q");
         CommitIn(tree, "shared.txt", "committed version\n", "rival edit");
         Assert.False(GitRunner.Run(tree, "stash", "apply", "-q").Ok, "the stash applied without a conflict");
+        var stashed = GitIn(tree, "rev-parse", ":3:shared.txt");
         File.WriteAllText(Path.Combine(tree, "shared.txt"), "resolved by hand\n");
         GitIn(tree, "add", "shared.txt");
+        // Only resolve-undo still holds the stashed version once the stash itself is gone.
+        GitIn(tree, "stash", "drop", "-q");
         var before = TreeState.Of(tree);
 
         (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
         CollectGarbage();
+        Assert.False(GitRunner.Run(TestDir, "cat-file", "-e", stashed).Ok, "the stashed version outlived the stash and the garbage collection");
         (await DydoAsync("archive", "restore", ArchiveIds().Single())).AssertSuccess();
 
         Assert.Equal(before, TreeState.Of(tree));

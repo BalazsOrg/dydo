@@ -126,7 +126,7 @@ public sealed class ArchiveGitHubListingTests : GitHubCaseBase
         var tip = LocalTopic();
         Eligible(null, visibility);
         if (forkPullRequest)
-            Own(null, Last([Pull("PR_1", "topic", "main", headId: ForkId, headSlug: ForkSlug)]));
+            Own(null, Last([Pull("PR_1", "topic", "main", headRepo: new(ForkId, ForkSlug))]));
         var remote = RemoteRefs();
         File.Delete(Host.SshLog);
 

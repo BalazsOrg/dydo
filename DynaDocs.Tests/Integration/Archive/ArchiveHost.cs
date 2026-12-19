@@ -9,7 +9,7 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// found on PATH; git reaches a GitHub remote over ssh; and dydo's T3 policy reads T3CODE_HOME and
 /// the user's <c>~/.t3</c>. A case gets scratch homes (<see cref="HostIsolation"/>), a scratch git
 /// config, and a PATH of exactly one folder: the fake <c>gh</c>, the fake ssh a GitHub remote
-/// names, and a link to the machine's git. Every variable that would reach git, gh, ssh, a shell
+/// names, and a <c>git</c> that runs the machine's git without its system config. Every variable that would reach git, gh, ssh, a shell
 /// or a proxy is cleared, so no real remote, profile or token decides a row.
 /// </summary>
 internal sealed class ArchiveHost : IDisposable
@@ -34,8 +34,8 @@ internal sealed class ArchiveHost : IDisposable
         if (parent.Replace('\\', '/').Contains("/.t3/worktrees/", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 $"the fixture folder {parent} sits under a /.t3/worktrees/ folder, whose worktrees dydo retains; run the tests with a temp folder outside it");
-        var git = FindOnPath(OperatingSystem.IsWindows() ? "git.exe" : "git", Environment.GetEnvironmentVariable("PATH"))
-            ?? throw new InvalidOperationException("no git on the test host's PATH");
+        var git = MachineGit(FindOnPath(OperatingSystem.IsWindows() ? "git.exe" : "git", Environment.GetEnvironmentVariable("PATH"))
+            ?? throw new InvalidOperationException("no git on the test host's PATH"));
 
         _homes = new HostIsolation(parent);
         try
@@ -45,7 +45,9 @@ internal sealed class ArchiveHost : IDisposable
             Directory.CreateDirectory(GitHubState);
             Directory.CreateDirectory(Path.Combine(Scratch, "gh-config"));
             Directory.CreateDirectory(NoHooks);
-            File.CreateSymbolicLink(Path.Combine(Bin, Path.GetFileName(git)), git);
+            Directory.CreateDirectory(Path.GetDirectoryName(RealGit)!);
+            File.CreateSymbolicLink(RealGit, git);
+            WriteScript("git", GitScript);
             WriteScript("gh", FakeGitHub.Script);
             WriteScript("fake-ssh", SshScript);
             GitHub = new FakeGitHub(GitHubState);
@@ -72,8 +74,11 @@ internal sealed class ArchiveHost : IDisposable
 
     public string Home => _homes.Home;
 
-    /// <summary>The one PATH folder: the fake gh, the fake ssh and a link to git.</summary>
+    /// <summary>The one PATH folder: the fake gh, the fake ssh and the git that skips system config.</summary>
     public string Bin => Path.Combine(Scratch, "bin");
+
+    /// <summary>A link to the machine's git, outside PATH: only the <c>git</c> in <see cref="Bin"/> runs it.</summary>
+    public string RealGit => Path.Combine(Scratch, "real-git", "git");
 
     /// <summary>The bare repositories the fake ssh serves, at <c>&lt;host&gt;/&lt;owner&gt;/&lt;repo&gt;.git</c>.</summary>
     public string Remotes => Path.Combine(Scratch, "remotes");
@@ -107,6 +112,14 @@ internal sealed class ArchiveHost : IDisposable
 
     public void Dispose() => _homes.Dispose();
 
+    // A host made inside a case finds that case's git on PATH, a wrapper beside its real-git link;
+    // linking to the wrapper would make the new wrapper run itself. Take the machine's git it wraps.
+    private static string MachineGit(string found)
+    {
+        var wrapped = Path.Combine(Path.GetDirectoryName(found)!, "..", "real-git", Path.GetFileName(found));
+        return File.Exists(wrapped) ? new FileInfo(wrapped).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? wrapped : found;
+    }
+
     private void WriteScript(string name, string text)
     {
         var path = Path.Combine(Bin, name);
@@ -132,6 +145,15 @@ internal sealed class ArchiveHost : IDisposable
             if (!result.Ok) throw new InvalidOperationException($"git config {key} failed: {result.Error}");
         }
     }
+
+    // Every git a case starts finds this one on PATH: the case's own, and dydo's, which strips GIT_*
+    // before it starts git, so only a variable set here reaches git and its children. The system
+    // config and attributes are skipped, so no machine-wide url.*.insteadOf or pushInsteadOf can send
+    // a fetch or push outside the case; HOME's scratch config and the checkout's own remain.
+    private const string GitScript = """
+        #!/bin/sh
+        GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 exec "${0%/*}/../real-git/git" "$@"
+        """;
 
     // git runs: <ssh> git@github.com "git-upload-pack 'owner/repo.git'". The fake serves that path from
     // the host's own folder under Remotes, as a real host serves only its own repositories; it logs

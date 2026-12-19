@@ -40,10 +40,52 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
             _saved.TryAdd(name, Environment.GetEnvironmentVariable(name));
             Environment.SetEnvironmentVariable(name, value);
         }
-        Git("init", "-b", "main");
-        Commit("README.md", "seed\n", "seed");
+        try
+        {
+            Git("init", "-b", "main");
+            ConfigSourcesIn(TestDir);
+            Commit("README.md", "seed\n", "seed");
+        }
+        catch
+        {
+            // A case that fails closed here gets no DisposeAsync; it must not leave its PATH to the next.
+            DisposeAsync().GetAwaiter().GetResult();
+            throw;
+        }
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Fails the case, before anything is pushed, unless every config source git reads in
+    /// <paramref name="directory"/> is a file inside the case: for the case's own git, and for dydo's,
+    /// which starts git with every <c>GIT_*</c> variable stripped. Returns those sources.
+    /// </summary>
+    private protected List<string> ConfigSourcesIn(string directory)
+    {
+        var sources = new List<string>();
+        foreach (var result in new[]
+        {
+            GitRunner.Run(directory, "config", "--list", "--show-origin"),
+            GitRunner.RunIsolated(directory, new Dictionary<string, string>(), "config", "--list", "--show-origin"),
+        })
+        {
+            if (!result.Ok) throw new InvalidOperationException($"git config --list failed in {directory}: {result.Error}");
+            foreach (var line in result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var origin = line.Split('\t')[0];
+                var file = origin.StartsWith("file:", StringComparison.Ordinal)
+                    ? Path.GetFullPath(Path.Combine(directory, origin["file:".Length..]))
+                    : null;
+                if (file is null || !(Inside(file, Host.Scratch) || Inside(file, TestDir)))
+                    throw new InvalidOperationException($"git in {directory} reads config from outside the case: {origin}");
+                sources.Add(file);
+            }
+        }
+        return [.. sources.Distinct()];
+    }
+
+    private static bool Inside(string path, string folder) =>
+        path.StartsWith(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     public Task DisposeAsync()
     {
@@ -179,6 +221,14 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
         // Set here, in the checkout's own config, which outranks every user and system file.
         Git("config", "core.sshCommand", ShellQuoted(Host.FakeSsh));
         Git("config", "ssh.variant", "simple");
+        // Fail closed before the first push: git must still mean this URL after every rewrite it applies.
+        ConfigSourcesIn(TestDir);
+        foreach (var direction in new[] { "fetch", "push" })
+        {
+            var url = direction == "push" ? Git("remote", "get-url", "--push", "--all", name) : Git("remote", "get-url", "--all", name);
+            if (url != $"git@{host}:{slug}.git")
+                throw new InvalidOperationException($"remote {name} {direction}es to {url}, not the case's own git@{host}:{slug}.git; nothing was pushed");
+        }
         Git("push", "-q", name, "main");
         return bare;
     }
