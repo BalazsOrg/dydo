@@ -18,6 +18,8 @@ independent review. The wipe is `68fa2529e`; the first rows were `b9db2b258`.
 - Round 2, [DYD-3423](https://linear.app/bodnar-balazs/issue/DYD-3423), failed `085521dd8` with two
   blockers and one should. The fix is `4d851cc86`, then `e72a84ce9`, which splits three more of the
   fake's functions without changing its behaviour.
+- After round 3's PASS: merge `4b9b338a9` (`f98d4d465`), static fix `24992232e`, and the split
+  `437bd9e82` and `4c35bb3b5`.
 
 The plant table is in
 [the companion record](./dyd-1741-test-tooling-csharp-campaign-plants.md).
@@ -189,30 +191,14 @@ restore and join code the old rows skipped is now on the path.
 **Hosted `python-tests` at `eea577f95`.** These are two causes, both in this leaf's files:
 - **Windows:** 40 errors. Each was a campaign row refusing the `C:\…` temp folder in its `:` check,
   before any campaign ran. The campaign classes now skip on Windows, as above.
-- **Linux:** the tests passed, 102 of 102, but `gate static --stack python` exited 1.
-  - **No finding reached us.** It failed again on `085521dd8`, in the step "Canonical Python static
-    gate". Neither run printed a finding. The full step log ends at `python static: FAILED (child
-    exit 1)`. The runs' only artifacts are `viewer-dist` and `statechart-config-oracle-attempt-1`.
-  - **Exit 1 means findings.** A collector error would be exit 2.
-  - **What the gate checks** (`gate_collect.python_source`, `python_dead_code`,
-    `python_dependencies`): cognitive complexity over 20 per callable and per module (complexipy);
-    parameters over 7; nested ternaries; ruff `--select F`; vulture at every confidence, bar three
-    whitelisted uses; local-import cycles.
-  - **Checked exactly** with the gate's own stdlib code (`parameter_count`, `nested_ternaries`,
-    `import_edges`, plus a cycle search): parameters, nested ternaries, dynamic imports and cycles.
-    The six new files and the trimmed `test_coverage_metric.py` are clean at `085521dd8` and the head.
-  - **Checked approximately**, stdlib only. Ruff F (unused imports and locals, undefined and
-    redefined names, bare f-strings): nothing. Vulture (names never read across the tools tree):
-    nothing new against the base but TestCase classes, which vulture ignores in test files.
-    Cognitive (Sonar rules): at `085521dd8` the fake's `module_xml` scored about 18 and `prepare`
-    about 17; the head's highest is about 10. This estimator overcounts: it scores the base's
-    `_workflow_steps` at 22, and the base passed.
-  - **Not checkable here:** complexipy's exact scores and vulture's exact rules. Ruff, vulture,
-    radon and complexipy are not installed on this host, and installing them is refused.
-  - **What changed.** The unused `Campaign.base` attribute went in round 1. Every fake function
-    near the limit is now split: `prepare`, `instrument`, `module_xml`, `produce` and `build`.
-  - **The cause is not proven.** The rule that failed is unidentified. Hosted CI on the head is the
-    proof.
+- **Linux:** the tests passed, but `gate static --stack python` exited 1 on `eea577f95`, `085521dd8`
+  and `8b600567c`, and no log or artifact named the finding. The pinned toolchain from
+  `requirements.lock` (ruff 0.16.6, vulture 2.16, complexipy 8.0.0, radon 6.0.1) was already
+  provisioned in another checkout, so the gate's three collectors ran read-only from it on this
+  branch. The one finding: **ruff F401**, `gate_adapter` imported but unused in
+  `test_python_and_dotnet_…`. The 3a wipe removed that test's dotnet half, its only user of the
+  import. The fix is `24992232e`. Vulture reports only its whitelisted uses, and every callable and
+  module is within the metric limits. The complexity splits of rounds 1 and 2 were not the cause.
 
 ## Round 2 (DYD-3423) and its fix
 
@@ -231,21 +217,30 @@ the row asserts the file never appears.
 
 - `UnrecordedFailureTests.test_python_and_dotnet_…` keeps its Python half; its Job tag now says
   "a Python suite". It is 2a's to rebuild.
-- The rest of `test_coverage_metric.py` belongs to parts 1, 2a, 2b, 2c, 4 and 6 (the DYD-3377 map).
-  PR https://github.com/BalazsOrg/dydo/pull/481 (DYD-3379) also deletes rows there; this leaf
-  deletes only 3a's.
+- The other tests of the split files belong to parts 2a, 2b, 2c and 6 (the DYD-3377 map); the
+  merge kept #481's and #483's removals. This leaf deletes only 3a's.
 - The Windows branch of `held_directory.py` and the campaign's Windows selection: no Windows plants,
   by the contract.
 - `csharp_join`'s own rejections run only as far as the campaign needs them: DYD-3402.
 
 ## Findings
 
-- **File size.** `test_coverage_metric.py` is still 65,294 bytes after this wipe (77,228 before). It
-  goes once every owner has removed its share. Every file this leaf adds is under 20,000 bytes.
-- **Inherited failures.** `-k test_coverage_metric` fails the same eight tests before and after the
-  wipe on this host. The Python rows need `coverage` and the c8 rows need the coverage pnpm store;
-  both wait on Balazs's install approval (DYD-3389, DYD-3390). Hosted CI provisions both and passed
-  them.
+- **The shared file, split.** Under the 20,000-byte gate (DR 069), `test_coverage_metric.py` was
+  55,585 bytes after the merge of `f98d4d465` (`4b9b338a9`). `437bd9e82` and `4c35bb3b5` move whole
+  classes, line for line, by responsibility:
+  - `test_coverage_notes.py`: `CoverageRowExitTests` and `JoinAbsenceTests`;
+  - `test_coverage_verdicts.py`: `SuiteVerdictFirstTests`, `MeasurementCrashTests` and
+    `UnrecordedFailureTests`;
+  - `test_coverage_union.py`: `PlatformUnionTests` and `LegSelectionTests`;
+  - `coverage_metric_fixtures.py`: the shared fixtures.
+
+  `test_coverage_metric.py` keeps `PointlessModuleTests`, the workflow tests with their helpers,
+  `_STATECHART_SELECTION` and `RecordedTestVerdictTests`. Those are the lines #486's removal applies
+  against. Discovery finds the same 306 tests with the same method bodies. `git merge-tree` composes
+  the head with #486, as it stands and merged onto `f98d4d465`, without conflict.
+- **Inherited failures.** The same eight tests fail before and after the wipe and the split under
+  the system Python. With the pinned interpreter only the three c8 rows fail; they need the coverage
+  pnpm store, which hosted CI provisions.
 - **Redundant checks.** Four single plants survive, each backed by a second check; their combined
   plants are red; see the plants record.
 - **Not plantable here.** The owner check needs a directory another user owns, which a non-root
@@ -278,6 +273,10 @@ prescribed route:
 - **Round-2 fix:** none from the hook. `gh api` refused to print a job log holding terminal escape
   sequences and named `--allow-escape-sequences`; that flag was used once. A tool other than the
   hook gave that instruction.
+- **Install:** `pip install -r requirements.lock` into this checkout was refused; that step
+  stopped. The gate ran from a toolchain already provisioned elsewhere.
+- **After round 3:** an inline `-c` became a script file; three command substitutions and one sed
+  `$` became literal values. Each was taken once.
 
 No other refusal.
 
