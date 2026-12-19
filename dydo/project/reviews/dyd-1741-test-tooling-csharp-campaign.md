@@ -208,15 +208,14 @@ uses `os.pathsep`.
 The F plants edit the fixture: the finding was in its own launcher. The quote row's injectable
 `touch INJECTED` is confined to its temp folder, and the row asserts the file never appears.
 
-## Round 4 (DYD-3555) and its fix
+## Rounds 4 and 5 (DYD-3555, DYD-3562) and their fixes
 
-Three fixture children of the shared coverage tests wrote outside their cases. Fix `9973c47ed`
-([DYD-3558](https://linear.app/bodnar-balazs/issue/DYD-3558)): `child_environment()` in
-`coverage_metric_fixtures.py` drops every `GIT_*` variable, `NODE_V8_COVERAGE` and
-`PYTHONPYCACHEPREFIX`, and turns off child bytecode. It covers `PlatformUnionTests.setUp` (the
-union's git calls too), the four Node launch sites and both `python_suite` rows. Replayed against
-sibling decoys in private scratch: on `f40cb3312` the decoys gained a commit, 7 V8 dumps and 79
-bytecode files; after it, none. 306 tests.
+Children wrote outside their cases. Round 4, `9973c47ed` (DYD-3558): `child_environment()` drops
+`GIT_*`, `NODE_V8_COVERAGE`, `PYTHONPYCACHEPREFIX`, bytecode off; the `python_suite` rows keep it.
+Round 5, `86fc5444e` (DYD-3566): `bounded_environment(case)` builds Git and Node children from
+nothing: platform variables, each home, config, cache and temp folder under the case, system Git
+config off. It serves the union case, four Node launches and `test_c8_campaign_dumps.py`. Scratch
+decoys gained a commit, trace events, V8 dumps, a receipt, cache, bytecode before; none after.
 
 ## Out of area
 
