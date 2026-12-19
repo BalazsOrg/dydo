@@ -201,10 +201,15 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
 
     private protected static string? RefIn(string directory, string name)
     {
-        var lookup = GitRunner.Run(directory, "rev-parse", "--verify", "-q", name);
-        if (lookup.ExitCode == 1 && lookup.Error.Length == 0 && lookup.Output.Length == 0)
+        var lookup = GitRunner.Run(directory, "for-each-ref", "--format=%(refname) %(objectname)", "--", name);
+        if (!lookup.Ok || lookup.Error.Length != 0)
+            throw new InvalidOperationException($"git for-each-ref failed for {name} in {directory} (exit {lookup.ExitCode}): {lookup.Error}");
+
+        var prefix = name + " ";
+        var match = lookup.Text.Split('\n').SingleOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal));
+        if (match == null)
             return null;
-        var commit = lookup.Ok ? GitRunner.Run(directory, "rev-parse", "--verify", lookup.Text.Trim() + "^{commit}") : lookup;
+        var commit = GitRunner.Run(directory, "rev-parse", "--verify", match[prefix.Length..].Trim() + "^{commit}");
         if (!commit.Ok)
             throw new InvalidOperationException($"git rev-parse failed for {name} in {directory} (exit {commit.ExitCode}): {commit.Error}");
         return commit.Text.Trim();
@@ -249,10 +254,10 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
         + Git("worktree", "list", "--porcelain") + "\n--\n"
         + (Directory.Exists(ArchiveRoot) ? string.Join("\n", Directory.EnumerateFileSystemEntries(ArchiveRoot).Order()) : "no archive root");
 
-    /// <summary>Every file under <paramref name="folder"/>, relative, with its bytes, for a byte-for-byte check.</summary>
     protected static Dictionary<string, string> Files(string folder) =>
         TreeState.Entries(new DirectoryInfo(folder)).OfType<FileInfo>()
-            .ToDictionary(f => Path.GetRelativePath(folder, f.FullName), f => Convert.ToBase64String(File.ReadAllBytes(f.FullName)));
+            .ToDictionary(f => Path.GetRelativePath(folder, f.FullName),
+                f => f.LinkTarget is { } target ? "link " + target : Convert.ToBase64String(File.ReadAllBytes(f.FullName)));
 
     private static string ShellQuoted(string path) => "'" + path.Replace("'", "'\\''") + "'";
 }

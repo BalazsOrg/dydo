@@ -54,6 +54,45 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-3641 (file comparisons followed links and missed different links to identical bytes)")]
+    public void FileComparison_RecordsTheLinkInsteadOfItsTargetBytes()
+    {
+        var left = Directory.CreateDirectory(Path.Combine(Host.Scratch, "left")).FullName;
+        var right = Directory.CreateDirectory(Path.Combine(Host.Scratch, "right")).FullName;
+        var first = Path.Combine(Host.Scratch, "first");
+        var second = Path.Combine(Host.Scratch, "second");
+        File.WriteAllText(first, "abc");
+        File.WriteAllText(second, "abc");
+        File.CreateSymbolicLink(Path.Combine(left, ".gitignore"), first);
+        File.CreateSymbolicLink(Path.Combine(right, ".gitignore"), second);
+
+        var before = Files(left);
+        Assert.NotEqual(before[".gitignore"], Files(right)[".gitignore"]);
+        File.WriteAllText(first, "changed");
+        Assert.Equal(before, Files(left));
+
+        File.WriteAllText(Path.Combine(right, "ordinary"), "abc");
+        File.CreateSymbolicLink(Path.Combine(left, "dangling"), Path.Combine(Host.Scratch, "missing"));
+        Assert.NotEqual(before[".gitignore"], Files(right)["ordinary"]);
+        Assert.Contains("dangling", Files(left).Keys);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3642 (a similarly named tag satisfied a missing branch lookup)")]
+    public void Ref_OnlyObservesTheExactBranchWhenATagSharesItsName()
+    {
+        const string branch = "refs/heads/topic";
+        Git("update-ref", "refs/tags/refs/heads/topic", "HEAD");
+        Assert.Null(Ref(branch));
+        Git("update-ref", "refs/heads/group/child", "HEAD");
+        Assert.Null(Ref("refs/heads/group"));
+
+        var tip = Commit("topic.txt", "work\n", "new tip");
+        Git("update-ref", branch, tip);
+        Assert.Equal(tip, Ref(branch));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-3542 (a failed HEAD read looked like an empty snapshot field)")]
     public void Snapshot_ReportsAnUnreadableHead()
     {
