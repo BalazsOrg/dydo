@@ -7,8 +7,8 @@ top-level-only list. A hook call carrying `agent_id` is a sub-agent's, and `Comm
 refuses it any dydo word off the first list and prints both lists. The skills hand sub-agents these
 commands: a surveyor runs `dydo survey`, a native helper runs `dydo statechart` (with its
 `install-skill` and `resume` verbs, which the guard reads as the same first word), the gates, and the
-merging captain's `dydo merge <pr> --match-head-commit <sha> --match-base-commit <sha>`. The journey does not claim every shell dialect or nudge; `GuardWorkerLaneTests` covers
-the guard's parsing.
+merging captain's `dydo merge <pr> --match-head-commit <sha> --match-base-commit <sha>`. The journey does not claim every shell dialect or nudge; `GuardRoutesWorkerLaneTests` covers
+the guard's parsing in every shell lane.
 
 ## Which callers this is
 

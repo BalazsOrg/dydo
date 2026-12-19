@@ -21,13 +21,13 @@ with an unmarked hook and the init-installed Claude hook, for both directions. C
 receipts and `activation-limits.json`. No setter runs. This synthetic protocol proof authenticates
 no role or human approval.
 
-For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `GuardModeSetTests` in
+For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `GuardRoutesModeSetTests` in
 the existing .NET test harness. `ModeTests` runs `dydo mode` and `dydo guard` through the registered
 command line on a scratch `HOME`: it checks that the warning and the retry leave the store's bytes
-unchanged, then runs the setter and reads back both on and off. `GuardModeSetTests` proves
-warning/retry for Bash, PowerShell and Codex shell calls, a payload without a permission mode,
-another hook event and the CLI's `--command`. It sends no `agent_id`: the sub-agent lane belongs to
-the guard-routes rebuild (DYD-3320). This is in-process evidence, separate from real CLI and
+unchanged, then runs the setter and reads back both on and off. `GuardRoutesModeSetTests` proves
+warning/retry for Claude's Bash and PowerShell tools and Codex's shell calls, the full-command key,
+executing forms and mentions, hard blocks running first, and a sub-agent's (`agent_id`) mode set.
+The CLI's `--command` lane belongs to DYD-3321. This is in-process evidence, separate from real CLI and
 synthetic hook-protocol evidence.
 
 The officer's instruction-following is a separate observation. At an authorized muster or

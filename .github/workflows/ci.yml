@@ -463,7 +463,8 @@ jobs:
 
   guard-windows:
     runs-on: windows-latest
-    # The guard-shell classes (DYD-3319) start dydo per row, many times slower here than on Linux.
+    # The guard-routes (DYD-3320) and guard-shell (DYD-3319) classes start git and dydo per row,
+    # about 11x slower here than on Linux.
     timeout-minutes: 60
     env:
       # The one list of selected classes: the test step filters on it and the check step requires each.
@@ -471,8 +472,15 @@ jobs:
         DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
-        DynaDocs.Tests.Integration.GuardMergeRouteTests
-        DynaDocs.Tests.Integration.GuardPrReadyTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyBodyTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesBodyFileTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesMergeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorkerLaneTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesModeSetTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorktreeRemovalTests
         DynaDocs.Tests.Integration.GuardShell.DangerousFamilyTests
         DynaDocs.Tests.Integration.GuardShell.DenylistBudgetTests
         DynaDocs.Tests.Integration.GuardShell.DenylistProcessTests
