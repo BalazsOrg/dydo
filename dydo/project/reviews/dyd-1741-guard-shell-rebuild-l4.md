@@ -16,13 +16,18 @@ trap pass read the four old files at `e32ce33b1`.
 
 Four files in `DynaDocs.Tests/Integration/GuardShell/`. `ShellReadingCaseBase` (on
 `GuardHookCaseBase`) sends each command as one caller hands it to `dydo guard`: a hook tool name,
-`Claude Bash` (the Bash tool with `--host claude`, as `dydo init` wires it), or a Codex
-`shell_command` call with a `["pwsh", "-Command", …]` or `["bash", "-lc", …]` envelope. Every case
-runs in a fresh `dydo init` project with scratch homes; none uses `--command`, which DYD-3321 owns.
-A deny row is refused on the first try and on the identical retry, and the refusal must name its
-rule (bypass, dangerous, off-limits, protected, too complex), so a row refused by another rule is red.
-A Codex row runs twice, with `SHELL` set to bash and to pwsh, so the machine's login shell cannot
-decide it.
+`Claude Bash` (the Bash tool with `--host claude`, as `dydo init` wires it), a Codex
+`shell_command` call with a `["pwsh", "-Command", …]` or `["bash", "-lc", …]` envelope, or a
+native sub-agent's Bash or PowerShell call (`agent_id` set, the worker dispatch at
+`GuardCommand.cs:331`). Every case runs in a fresh `dydo init` project with scratch homes; none uses
+`--command`, which DYD-3321 owns. Every deny row names the rule that must refuse it (bypass,
+dangerous, off-limits, protected, too complex), so a row refused by another rule is red. Rows sent
+through `ShellReadingCaseBase` are refused on the first try and on the identical retry; so are
+`D.CodexShellToolReadingAnOffLimitsFile` and `B.CommandPastOneMebibyte`. `D.Issue295…` and the `B.`
+nesting rows are asked once. Only the
+`Codex pwsh` and `Codex bash` envelope lanes run under both `SHELL=/bin/bash` and
+`SHELL=/usr/bin/pwsh`; the `D.Codex…` and `D.Issue295…` rows hold whatever `SHELL` is, since an
+off-limits read, a protected delete and `rm -rf /` are refused in either reading.
 
 `R.` is `GuardShellPwshReadingTests`, `D.` is `GuardShellDialectTests`, `B.` is
 `GuardShellBoundsTests`.
@@ -45,7 +50,9 @@ decide it.
 | `R.CaretBothReadAlike_KeepsTheLineCertain` | 5 | B59 twins | contract |
 | `D.QuotesOnlyOneReadingPairs_GetNoLiteralDataRelief` | 8 | B61 | contract |
 | `D.QuotesBothReadingsPair_AreLiteralDataForEveryCaller` | 4 | B61 twin | contract |
-| `D.UnknownShellsCommandString_IsReadBothWays` | 1 | B61 | contract |
+| `D.UnknownShellsCommandString_IsReadBothWays` | 2 | B61 | contract |
+| `D.WorkerShellCall_WhatAReadingUncoversIsRefused` | 5 | B53, B56, B58, B61, worker lane | contract |
+| `D.WorkerShellCall_WhatNoReadingUncoversPasses` | 4 | B55, B56, B57, B63 twins, worker lane | contract |
 | `D.BashsCommandString_KeepsACarriageReturnInAWord` | 1 | B52 | contract |
 | `D.CodexShellToolReadingAnOffLimitsFile_IsRefused` | 5 | B62 | contract |
 | `D.CodexShellToolRunningAHarmlessCommand_Passes` | 5 | B62 twin | contract |
@@ -55,12 +62,13 @@ decide it.
 | `D.DeleteWordsBehindABackslashNewline_AreEchosArguments` | 1 | B64 twin | contract |
 | `B.CommandPastOneMebibyte_IsRefusedOnEveryAttempt` | 2 | B65 | trap: DYD-723 |
 | `B.CommandOfExactlyOneMebibyte_IsWithinTheBound` | 2 | B65 | trap: DYD-723 |
-| `B.NestingPastTheBound_IsRefusedPromptly` | 9 | B65 | trap: DYD-723 |
-| `B.NestingAtTheBound_IsAllowed` | 5 | B65 | trap: DYD-723 |
+| `B.NestingPastTheBound_IsRefusedPromptly` | 10 | B65 | trap: DYD-723 |
+| `B.NestingAtTheBound_IsAllowed` | 6 | B65 | trap: DYD-723 |
+| `B.NestingPastTheBound_InTheWorkerLane_IsRefusedPromptly` | 3 | B65, worker lane | trap: DYD-723 |
 | `B.DoubledSingleQuotes_AreReadWithoutOverflowingTheStack` | 1 | B65 | trap: DYD-723 |
 
-107 rows in 29 methods. On `d19128c4d` with these files, the three classes ran 107 passed, 0
-skipped, in 11 s of test time (`run_tests.py -- --filter
+122 rows in 32 methods. On `d19128c4d` with these files, the three classes ran 122 passed, 0
+skipped, in 13 s of test time (`run_tests.py -- --filter
 FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell`, under the gate lock and an 8G cap).
 
 **Bounded traps.** DYD-723's input once took a guard to 39 GB. Each `B.` case runs the built
@@ -94,7 +102,8 @@ apostrophe in a here-string body (bash takes it as a quote, pwsh does not).
 - **"An unknown shell is read both ways" at the top level.** On Linux and macOS no hook call reads
   as Unknown: a Bash call is bash, and a Codex call follows `SHELL`. Only an unmarked Bash call on
   Windows and the CLI `--command` lane (DYD-3321) read as Unknown. L4 pins it through `cmd /c`, whose
-  command string is an unknown shell's.
+  command string is an unknown shell's, with one row only pwsh's reading refuses (a bare CR) and one
+  only bash's does (`\'`, an escaped apostrophe to bash and a quote to pwsh).
 - **Codex's shell by `SHELL`.** The spec sources do not promise it, so no row pins it; every Codex
   row holds under both values.
 
@@ -109,7 +118,7 @@ The CLI `""` lane copies belong to DYD-3321.
 | `GuardSecurityTests.LengthBoundary_ACommandOfExactlyOneMebibyte…` (3) | `B.CommandOfExactlyOneMebibyte`. The old case called `BashCommandAnalyzer` directly on blank input, because a rule budget can refuse 1 MiB at the hook under load; L4 stays at the hook and asserts only that the bound does not refuse it. |
 | `GuardSecurityTests.DeepNesting_IsRefusedAsTooComplex`, `LongDeepNesting_IsRefusedPromptly`, `NestingOnEveryPath_PastTheBound_IsRefused` (18) | `B.NestingPastTheBound` and `B.NestingAtTheBound`, with DYD-723's own input (`printf x` and 64 unclosed `$(`) and a 300,000-level unclosed run added. The 10 s stopwatch is now the child's 20 s kill deadline. |
 | `GuardShellCorpusTests.DoubledSingleQuotes_AreReadOnAOneMegabyteStack` (1) | `B.DoubledSingleQuotes`. A child's main thread is not 1 MB, so the row uses 200,000 pairs, past any thread's stack for a reading that recurses per pair. |
-| `GuardShellCorpusTests.DialectReadings` (24) | Nesting rows in `B.`; the bare-CR, CRLF and typographic rows in `R.` with `pass show` or a delete in place of the merge route. Dropped: the `gh pr merge` rows (DYD-3320), the backtick-CRLF row (B60, cut), and the DYD-881 unclosed backtick here-word rows (L3, bypass). |
+| `GuardShellCorpusTests.DialectReadings` (24) | Nesting rows in `B.`, the PowerShell array `@(` pair at 32 and 33 included (restored in fix round 1); the bare-CR, CRLF and typographic rows in `R.` with `pass show` or a delete in place of the merge route. Dropped: the `gh pr merge` rows (DYD-3320), the backtick-CRLF row (B60, cut), and the DYD-881 unclosed backtick here-word rows (L3, bypass). |
 | `GuardSecurityTests.Issue295_CodexShellTool_*` (7) | `D.CodexShellTool…` contract rows per name, plus `D.Issue295_CodexShellCommand` for the write, the dangerous command and a protected delete. |
 | `GuardSecurityTests.Dyd641_*` (21) | `R.` rows: the bare-CR statement, comment, here-string and pipe rows, the bash-argument rows (`rm`, `bash -c`), and the CRLF write rows. Dropped as duplicates of the same shape: `tee`, `sed -i`, `truncate`, `chmod` and `echo $(rm …)` after a bare CR. The canary-bytes checks are dropped: the guard never runs the command. |
 | `GuardSecurityTests.Gs02_CodexPwshEnvelope_IsDenied`, `Gs02_RoundFiveApostrophes…`, `GuardRetroCommands.Gs02PowerShellReadingLines` | `D.QuotesOnlyOneReadingPairs`. The other `Gs02` rows are literal-data relief, which L3 owns. |
@@ -122,7 +131,7 @@ The CLI `""` lane copies belong to DYD-3321.
 ## Plants
 
 Each plant was one exact source edit (P38 two). A driver kept out of the repo applied it, ran all
-107 rows through `run_tests.py` under the gate lock and the 8G cap, recorded every failing row and
+107 rows of the first candidate through `run_tests.py` under the gate lock and the 8G cap, recorded every failing row and
 restored the file's bytes; `git status` afterwards showed only the L4 files. `S` is
 `Services/ShellReader.cs`, `A` `Services/BashCommandAnalyzer.cs`, `C` `Services/CommandPosition.cs`,
 `G` `Commands/GuardCommand.cs`, `M` `Commands/GuardCommand.ModeSet.cs`. Methods are named by their
@@ -170,9 +179,24 @@ first words.
 | P42 | A: pwsh always ends a here-string sooner | 8: `HereStringBodyNothingRuns`, `CarriageReturnAfterAHereStringWrite`, `OpenerHiddenFromBash` |
 | P43 | A: no line may be read as literal data | 6: `QuotesBothReadingsPair`, `CarriageReturnInQuotesOrNone` |
 
-Every one of the 29 methods goes red under at least one plant. No red run was a build error. P05,
+**Fix round 1** (DYD-3506 FAIL) ran these on all 122 rows, the same way:
+
+| Plant | Edit | Red rows: methods |
+|---|---|---|
+| F1 | G: a worker shell call skips the shell guard (`agent_id` set) | 8: `WorkerShellCall_WhatAReadingUncovers…`, `NestingPastTheBound_InTheWorkerLane` |
+| F2 | G: a worker shell call is refused outright | 12: both `WorkerShellCall…` methods, `NestingPastTheBound_InTheWorkerLane` |
+| F3 | C: cmd's command string read as pwsh only | 2: the `\'` rows of `UnknownShellsCommandString` and `WorkerShellCall_WhatAReadingUncovers…` |
+| F4 | S: the `@(` entry dropped | 0, equivalent: the argument `(` entry then reads `@(` as the same nested group |
+| F5 | S: `@(` read as word text, not a nested group | 2: the `array` rows of `NestingPastTheBound` and `NestingPastTheBound_InTheWorkerLane` |
+| P29, P30, P35 | rerun on the new rows | P29 reddens the `array` 32 row; P30 and P35 redden the `array` 33 rows and the worker rows |
+
+P19 (cmd as bash) and F3 (cmd as pwsh) each redden one of the two `UnknownShellsCommandString`
+rows, so each single reading alone fails. The 1 MiB check runs before the worker dispatch, so no
+worker length row was added.
+
+Every one of the 32 methods goes red under at least one plant. No red run was a build error. P05,
 P10 and P24, first worded so the analyzers refused to build them, were reworded as P05b, P10b and
-P24b. Four plants are equivalent on these rows:
+P24b. Three plants are equivalent on these rows:
 - P13 (a body's line starts after a bare CR): the bash reading of the hidden opener decides it, and P24b/P42 redden that row.
 - P17 (relief takes bash's reading only) and P37 (no typographic-quote bar): each alone leaves the other guard standing, so the typographic rows stay refused. Together they are P38.
 

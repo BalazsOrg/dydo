@@ -48,15 +48,19 @@ public sealed class GuardShellDialectTests : ShellReadingCaseBase
         await AllowedAsync(lane, "echo 'a $(echo PWNED) b' > notes.md");
     }
 
-    // cmd's command string is an unknown shell's: pwsh's reading ends the statement at the carriage
-    // return, so pass runs there.
-    [Fact]
-    [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, an unknown shell's text is read both ways, so a command one reading runs counts")]
-    public async Task UnknownShellsCommandString_IsReadBothWays()
+    // cmd's command string is an unknown shell's. In the first row only pwsh's reading runs pass: it
+    // ends the statement at the carriage return. In the second only bash's does: it takes \' as an
+    // escaped apostrophe, where pwsh opens a single-quoted string (the same text passes under
+    // pwsh -Command). Each reading alone misses one row.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, an unknown shell's text is read both ways, so a command either reading alone runs counts")]
+    [InlineData("cmd /c \"echo x\rpass show bank\"")]
+    [InlineData("cmd /c \"echo don\\'t; pass show bank; echo it\\'s\"")]
+    public async Task UnknownShellsCommandString_IsReadBothWays(string command)
     {
         await InitProjectAsync();
 
-        await RefusedOnEveryAttemptAsync(ClaudeBash, "cmd /c \"echo x\rpass show bank\"", DangerousRefusal);
+        await RefusedOnEveryAttemptAsync(ClaudeBash, command, DangerousRefusal);
     }
 
     // The twin: bash's command string, where the carriage return stays word text and pass is echo's argument.
@@ -120,6 +124,36 @@ public sealed class GuardShellDialectTests : ShellReadingCaseBase
 
         if (refused) await RefusedOnEveryAttemptAsync(ClaudeBash, command, BypassRefusal);
         else await AllowedAsync(ClaudeBash, command);
+    }
+
+    // A native sub-agent's shell call takes its own dispatch (agent_id); it meets each reading as a
+    // top-level call does: pwsh's bare-CR statement, a typographic quote, bash's apostrophe in a
+    // here-string, and cmd's string read both ways.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a sub-agent's shell call is read by every rule as a top-level call is, so what a reading uncovers is refused in the worker lane too")]
+    [InlineData(WorkerPowerShell, "echo hello\rrm notes.md", BypassRefusal)]
+    [InlineData(WorkerPowerShell, "echo 'a’; pass show bank; ’b'", DangerousRefusal)]
+    [InlineData(WorkerClaudeBash, "@'\nIt's $(touch PWNED)\n'@ | Set-Content notes.md", BypassRefusal)]
+    [InlineData(WorkerClaudeBash, "cmd /c \"echo x\rpass show bank\"", DangerousRefusal)]
+    [InlineData(WorkerClaudeBash, "cmd /c \"echo don\\'t; pass show bank; echo it\\'s\"", DangerousRefusal)]
+    public async Task WorkerShellCall_WhatAReadingUncoversIsRefused(string lane, string command, string kind)
+    {
+        await InitProjectAsync();
+
+        await RefusedOnEveryAttemptAsync(lane, command, kind);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a sub-agent's shell call keeps the relief and certainty a top-level call has, so it passes in the worker lane too")]
+    [InlineData(WorkerClaudeBash, "cat > notes.md <<'EOF' ^ x\n$(touch PWNED)\nEOF")]
+    [InlineData(WorkerPowerShell, "echo 'a”; pass show bank'")]
+    [InlineData(WorkerPowerShell, "@'\n$(echo x > dydo/index.md)\n'@\n# c | iex")]
+    [InlineData(WorkerPowerShell, "echo hello\rcat notes.md")]
+    public async Task WorkerShellCall_WhatNoReadingUncoversPasses(string lane, string command)
+    {
+        await InitProjectAsync();
+
+        await AllowedAsync(lane, command);
     }
 
     // bash itself ends the line at the line feed after a backslash-CR, so rm runs: the delete is refused.

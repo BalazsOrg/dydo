@@ -81,6 +81,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     [InlineData("PowerShell", "substitution", 33, 0)]
     [InlineData("Bash", "subshell", 33, 0)]
     [InlineData("PowerShell", "argument group", 33, 0)]
+    [InlineData("PowerShell", "array", 33, 0)]
     [InlineData("Bash", "quoted substitution", 33_333, 0)]
     [InlineData("Bash", "quoted substitution", 40, 9)]
     public async Task NestingPastTheBound_IsRefusedPromptly(string tool, string shape, int levels, int shells)
@@ -96,12 +97,27 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     [InlineData("PowerShell", "substitution", 32, 0)]
     [InlineData("Bash", "subshell", 32, 0)]
     [InlineData("PowerShell", "argument group", 32, 0)]
+    [InlineData("PowerShell", "array", 32, 0)]
     [InlineData("Bash", "quoted substitution", 16, 8)]
     public async Task NestingAtTheBound_IsAllowed(string tool, string shape, int levels, int shells)
     {
         await InitProjectAsync();
 
         AssertAllowed(Guard(tool, Nested(shape, levels, shells)));
+    }
+
+    // A native sub-agent's call (agent_id) takes its own dispatch to the shell guard. The 1 MiB check
+    // runs before any dispatch, so only the nesting bound is asked again here.
+    [Theory]
+    [Trait("Job", "trap: DYD-723 nesting past the reading bound is refused promptly as too complex in a sub-agent's shell call too")]
+    [InlineData("Bash", "substitution")]
+    [InlineData("PowerShell", "array")]
+    [InlineData("Bash", "unclosed")]
+    public async Task NestingPastTheBound_InTheWorkerLane_IsRefusedPromptly(string tool, string shape)
+    {
+        await InitProjectAsync();
+
+        AssertTooComplex(Guard(tool, Nested(shape, shape == "unclosed" ? 64 : 33, 0), agentId: "wkr-1"));
     }
 
     // pwsh reads '' in a single-quoted string as one quote. The reading once recursed per pair, and
@@ -131,6 +147,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
             "substitution" => "echo " + Repeat("$(") + "x" + Repeat(")"),
             "subshell" => Repeat("(") + "x" + Repeat(")"),
             "argument group" => "Write-Output " + Repeat("a (") + "y" + Repeat(")"),
+            "array" => "Write-Output " + Repeat("@(") + "y" + Repeat(")"),
             "quoted substitution" => "echo " + Repeat("\"$(") + "x" + Repeat(")\""),
             _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null),
         };
@@ -159,7 +176,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
 
     private sealed record GuardRun(int ExitCode, string Stdout, string Stderr, TimeSpan Elapsed);
 
-    private GuardRun Guard(string tool, string command)
+    private GuardRun Guard(string tool, string command, string? agentId = null)
     {
         // The host the test run itself uses, so no PATH entry chooses another dotnet.
         var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path && File.Exists(path) ? path : "dotnet";
@@ -185,7 +202,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         // Written beside the wait, so a child that stops reading its input still meets the deadline.
-        var payload = Hook(tool, new { command });
+        var payload = Hook(tool, new { command }, agentId);
         var input = Task.Run(() =>
         {
             try

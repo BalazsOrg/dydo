@@ -18,6 +18,14 @@ public abstract class ShellReadingCaseBase : GuardHookCaseBase
     /// <summary>A Codex shell call whose argv envelope runs the script in bash: <c>["bash", "-lc", script]</c>.</summary>
     protected const string CodexBash = "Codex bash";
 
+    /// <summary>A native sub-agent's Bash call (it carries <c>agent_id</c>), as Claude Code's hook calls it: the worker lane.</summary>
+    protected const string WorkerClaudeBash = "Worker Claude Bash";
+
+    /// <summary>A native sub-agent's PowerShell call: the worker lane.</summary>
+    protected const string WorkerPowerShell = "Worker PowerShell";
+
+    private const string WorkerId = "wkr-1";
+
     protected const string BypassRefusal = "bypass patterns";
     protected const string DangerousRefusal = "Dangerous command pattern";
 
@@ -28,6 +36,8 @@ public abstract class ShellReadingCaseBase : GuardHookCaseBase
     protected Task<CommandResult> CallAsync(string lane, string command) => lane switch
     {
         ClaudeBash => GuardWithStdinAsync(Bash(command), "--host", "claude"),
+        WorkerClaudeBash => GuardWithStdinAsync(Bash(command, WorkerId), "--host", "claude"),
+        WorkerPowerShell => GuardWithStdinAsync(Hook("PowerShell", new { command }, WorkerId)),
         CodexPwsh => GuardWithStdinAsync(Hook("shell_command", new { command = new[] { "pwsh", "-Command", command } }, codex: true)),
         CodexBash => GuardWithStdinAsync(Hook("shell_command", new { command = new[] { "bash", "-lc", command } }, codex: true)),
         _ => GuardWithStdinAsync(Hook(lane, new { command })),
