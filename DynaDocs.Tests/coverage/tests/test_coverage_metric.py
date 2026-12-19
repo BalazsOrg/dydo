@@ -720,8 +720,6 @@ class UnrecordedFailureTests(unittest.TestCase):
     def test_python_and_dotnet_report_a_failure_carried_on_the_exit_as_failed_tests(self):
         """Job: contract: DR 068 G1, DYD-2355, DYD-2498, a Python suite that failed and exited
         UNRECORDED_FAILURE without a readable record exits 1 with the functional finding, never 2"""
-        import gate_adapter
-
         patches = {
             'python': [mock.patch('python_platform.load_selection', return_value={}),
                        mock.patch('python_coverage._run_reported', side_effect=_reported(None, UNRECORDED_FAILURE))]}
