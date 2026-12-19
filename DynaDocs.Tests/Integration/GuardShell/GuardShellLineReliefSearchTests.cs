@@ -7,7 +7,7 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 /// (dydo/understand/guard-system-bash.md Layer 2 part 4, DYD-422).
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardShellLineReliefSearchTests : LineReliefCaseBase
+public sealed class GuardShellLineReliefSearchTests : LiteralDataCaseBase
 {
     // A decode, $'\n' or %0a in literal data is still found, so the write is unverifiable.
     [Theory]

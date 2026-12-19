@@ -17,7 +17,7 @@ residual for a relieved write.
 
 ## Cases
 
-Three classes in `DynaDocs.Tests/Integration/GuardShell/`, all on `LineReliefCaseBase`, which sits on
+Three classes in `DynaDocs.Tests/Integration/GuardShell/`, all on `LiteralDataCaseBase` since the L7 join, which sits on
 `GuardHookCaseBase`. So every case runs in a fresh `dydo init` project with scratch homes. Every
 case is a hook payload to `dydo guard`: `Bash`, `PowerShell`, or Codex's `shell_command` carrying a
 `["pwsh", "-Command", …]` envelope. None uses `--command`. A deny row is refused on the first try
@@ -29,9 +29,8 @@ file, and holds a substitution or a variable only inside single quotes. Relieved
 unrelieved, the bypass rule refuses the write. The pass twins use `$(…)`, because a `$HOME` inside
 some quoted texts is not found even without relief, so a `$HOME` twin proved nothing (found by P01).
 
-**Duplicated base.** `LineReliefCaseBase` repeats L3a's `LiteralDataCaseBase` refusal and allow
-helpers, since L3a (https://github.com/BalazsOrg/dydo/pull/492) was not merged when this leaf
-started. It adds a payload overload and `PwshEnvelope`. L7 folds the two into one base.
+**Folded base.** This leaf's own `LineReliefCaseBase` repeated L3a's `LiteralDataCaseBase`. The L7
+join (DYD-3452) folded its payload overloads and `PwshEnvelope` into `LiteralDataCaseBase`.
 
 `R.` is `GuardShellLineReliefTests`, `C.` `GuardShellLineReliefCommandTests`, `S.`
 `GuardShellLineReliefSearchTests`.

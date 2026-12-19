@@ -12,7 +12,7 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 /// unverifiable, and nothing else can refuse it.
 /// </remarks>
 [Collection("Integration")]
-public sealed class GuardShellLineReliefTests : LineReliefCaseBase
+public sealed class GuardShellLineReliefTests : LiteralDataCaseBase
 {
     // One data command, its single-quoted text literal: it writes its literal destination.
     [Theory]

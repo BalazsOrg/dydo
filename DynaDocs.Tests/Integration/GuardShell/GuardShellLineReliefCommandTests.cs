@@ -11,7 +11,7 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 /// quotes. A qualifying line passes; any other is refused by the bypass rule as an unverifiable write.
 /// </remarks>
 [Collection("Integration")]
-public sealed class GuardShellLineReliefCommandTests : LineReliefCaseBase
+public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
 {
     // sed's closed option list, clusters ending in a bare -i, and the s flags that neither run nor write.
     [Theory]
