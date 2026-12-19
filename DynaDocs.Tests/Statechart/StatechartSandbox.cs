@@ -27,10 +27,12 @@ internal sealed class StatechartSandbox : IDisposable
     public StatechartSandbox(string dll)
     {
         RequireLinux();
+        RequireSinglePathEntry(Path.GetTempPath());
         _dll = dll;
         Root = FixtureRoot.CreateFolder("dydo-statechart-");
         try
         {
+            RequireSinglePathEntry(Root);
             RequireSocketFits(Temp);
             foreach (var folder in new[] { Home, Cache, Data, State, Config, Temp, Project, Bin })
                 Directory.CreateDirectory(folder);
@@ -74,6 +76,38 @@ internal sealed class StatechartSandbox : IDisposable
         if (!OperatingSystem.IsLinux())
             throw new PlatformNotSupportedException("The statechart rows confine dydo through Linux's HOME, XDG and TMPDIR only; " +
                 "on this platform dydo would write to the user's real application data.");
+    }
+
+    /// <summary>
+    /// Refuses a folder whose path, as given or with every link resolved, holds the PATH separator. The
+    /// sandbox's <see cref="Bin"/> is the whole PATH, and dydo splits PATH at that separator, so such a
+    /// folder would make dydo look for Node and Java in a sibling folder outside the row.
+    /// </summary>
+    public static void RequireSinglePathEntry(string folder)
+    {
+        foreach (var path in new[] { Path.GetFullPath(folder), Resolved(folder, 0) })
+            if (path.Contains(Path.PathSeparator))
+                throw new InvalidOperationException($"The statechart row's folder {folder} resolves to {path}, which holds " +
+                    $"'{Path.PathSeparator}': as the sandbox PATH it would split into a sibling folder. Run the tests with a TMPDIR whose real path has none.");
+    }
+
+    // The path with each component's links followed to their final targets, as the filesystem will walk it.
+    private static string Resolved(string path, int depth)
+    {
+        if (depth > 40) throw new InvalidOperationException("Too many links under the statechart row's folder: " + path);
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var parts = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        var current = root;
+        for (var index = 0; index < parts.Length; index++)
+        {
+            current = Path.Combine(current, parts[index]);
+            // Nothing past a missing component exists yet to follow.
+            if (!Path.Exists(current)) return Path.Combine([current, .. parts.Skip(index + 1)]);
+            if (new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                return Resolved(Path.Combine([target.FullName, .. parts.Skip(index + 1)]), depth + 1);
+        }
+        return current;
     }
 
     public static void RequireSocketFits(string temp)
