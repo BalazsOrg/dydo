@@ -129,12 +129,32 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         Assert.All(read.Ms, timeout => Assert.Equal(250, timeout));
     }
 
+    // DYD-3548 proof, not a suite test: the budget of every rule, method rules included, reading
+    // each Regex a rule's method reaches two calls deep. Writes the table to DYD3548_BUDGET_OUT.
+    [Fact]
+    [Trait("Job", "proof: DYD-3548 B20 budget of every dangerous rule, removed after its run")]
+    public async Task BudgetProof_EveryRule()
+    {
+        await InitProjectAsync();
+
+        var (_, budgets, _) = GuardReadingBudgets("echo ready");
+        var (_, _, python) = GuardReadingBudgets("python - <<'EOF'\nprint(1)\nEOF");
+        var table = budgets.Select(rule => $"{rule.Key}: {rule.Value.Kind}: {string.Join(",", rule.Value.Ms)}")
+            .Append("python-stdin probe matched: " + string.Join(" | ", python));
+        if (Environment.GetEnvironmentVariable("DYD3548_BUDGET_OUT") is { Length: > 0 } outPath)
+            File.WriteAllLines(outPath, table);
+        var wrong = budgets.Where(rule => !python.Contains(rule.Key) && (rule.Value.Ms.Length == 0 || rule.Value.Ms.Any(ms => ms != 250)))
+            .Select(rule => $"{rule.Key} {rule.Value.Kind}: [{string.Join(",", rule.Value.Ms)}]").ToList();
+        Assert.True(wrong.Count == 0, "rules without a 250 ms budget on every Regex they reach: " + string.Join(" | ", wrong));
+    }
+
     // Runs the guard with the budget read armed; returns each rule's kind and Regex budgets by
     // "<index> of <count>", and the rules that matched.
     private ((int ExitCode, string Stdout, string Stderr) Result, Dictionary<string, (string Kind, double[] Ms)> Budgets, List<string> Matched)
         GuardReadingBudgets(string command)
     {
         var log = Path.Combine(HostScratch, "budget.log");
+        File.Delete(log);
         var result = Guard(command, (StartupHook.TimeoutVariable, "budget"), (StartupHook.FiredLogVariable, log));
         var lines = File.Exists(log) ? File.ReadAllLines(log) : [];
         var budgets = lines.Where(l => l.StartsWith(StartupHook.BudgetMarker, StringComparison.Ordinal))

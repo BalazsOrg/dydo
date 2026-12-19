@@ -89,7 +89,7 @@ internal static class StartupHook
             var label = $"{index} of {rules.Length}";
             var regexes = match.Target is Regex regex ? [regex] : RegexesCalledBy(match.Method);
             var budgets = regexes.Select(r => r.MatchTimeout.TotalMilliseconds.ToString(CultureInfo.InvariantCulture));
-            var kind = match.Target is Regex ? RegexKind : MethodKind;
+            var kind = match.Target is Regex ? RegexKind : $"{MethodKind} {match.Method.Name}";
             File.AppendAllText(log, BudgetMarker + label + ": " + kind + ": " + string.Join(",", budgets) + "\n");
             rules[index] = (command =>
             {
@@ -100,23 +100,54 @@ internal static class StartupHook
         }
     }
 
-    // A call (0x28) followed by its four-byte method token. Scanning bytes may meet a 0x28 inside an
-    // operand; such a token resolves to nothing or to a method that is not a Regex factory.
+    // DYD-3548 proof: the Regexes a rule's method reaches, two calls deep. A call (0x28) or virtual
+    // call (0x6F) to a parameterless static Regex factory yields its Regex; one to another method of
+    // the same module is followed; a static field load (0x7E) of a Regex yields it. Scanning bytes may
+    // meet an opcode inside an operand; such a token resolves to nothing or to something else.
     private static List<Regex> RegexesCalledBy(MethodInfo method)
     {
-        var il = method.GetMethodBody()?.GetILAsByteArray() ?? [];
         var found = new List<Regex>();
+        Scan(method, 0, found, []);
+        return found;
+    }
+
+    private static void Scan(MethodBase method, int depth, List<Regex> found, HashSet<MethodBase> seen)
+    {
+        if (!seen.Add(method)) return;
+        var il = method.GetMethodBody()?.GetILAsByteArray() ?? [];
         for (var at = 0; at + 4 < il.Length; at++)
         {
-            if (il[at] != 0x28) continue;
-            MethodBase? callee;
-            try { callee = method.Module.ResolveMethod(BitConverter.ToInt32(il, at + 1)); }
-            catch (Exception e) when (e is ArgumentException or BadImageFormatException) { continue; }
-            if (callee is MethodInfo { IsStatic: true } factory && factory.ReturnType == typeof(Regex)
-                && factory.GetParameters().Length == 0 && factory.Invoke(null, null) is Regex called && !found.Contains(called))
-                found.Add(called);
+            var token = BitConverter.ToInt32(il, at + 1);
+            if (il[at] == 0x7E)
+                Add(found, HeldRegex(method.Module, token));
+            else if (il[at] is 0x28 or 0x6F && Resolve(method.Module, token) is { } callee)
+                Follow(method, callee, depth, found, seen);
         }
-        return found;
+    }
+
+    private static void Follow(MethodBase caller, MethodBase callee, int depth, List<Regex> found, HashSet<MethodBase> seen)
+    {
+        if (callee is MethodInfo { IsStatic: true } factory && factory.ReturnType == typeof(Regex) && factory.GetParameters().Length == 0)
+            Add(found, factory.Invoke(null, null) as Regex);
+        else if (callee.Module == caller.Module && depth < 2 && !callee.IsAbstract)
+            Scan(callee, depth + 1, found, seen);
+    }
+
+    private static void Add(List<Regex> found, Regex? regex)
+    {
+        if (regex != null && !found.Contains(regex)) found.Add(regex);
+    }
+
+    private static Regex? HeldRegex(Module module, int token)
+    {
+        try { return module.ResolveField(token) is { IsStatic: true } field && field.FieldType == typeof(Regex) ? field.GetValue(null) as Regex : null; }
+        catch (Exception e) when (e is ArgumentException or BadImageFormatException) { return null; }
+    }
+
+    private static MethodBase? Resolve(Module module, int token)
+    {
+        try { return module.ResolveMethod(token); }
+        catch (Exception e) when (e is ArgumentException or BadImageFormatException) { return null; }
     }
 
     private static List<(Func<string, bool>, string)[]> RuleTables()
