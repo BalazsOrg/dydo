@@ -118,7 +118,8 @@ each leaf at its independently passed head, with one merge commit each, in this 
 | L6 | `3f3d5efbb` | PASS, DYD-3514 | https://github.com/BalazsOrg/dydo/pull/489 |
 
 No leaf merge conflicted: the leaves touch disjoint files, and only L1 edits a shared file
-(`StartupHook.cs`). `origin/feature/dydo-4-0-0` at `ab0421d79` then merged in without conflict.
+(`StartupHook.cs`). `origin/feature/dydo-4-0-0` at `ab0421d79` then merged in without conflict,
+and later its tip at `9187084b9`, which brought guard-routes (below).
 
 Then, each in its own commit:
 
@@ -139,15 +140,19 @@ Then, each in its own commit:
 - **`GUARD_CLASSES`.** The 22 classes above join the list, and `guard-windows` gets 60 minutes
   instead of 20. Hosted `guard-windows` on the area PR is their Windows proof.
 
-**Overlap with guard-routes** (DYD-3320, https://github.com/BalazsOrg/dydo/pull/496, not merged at
-the join). Both edit the same lines of `ci.yml`: the `timeout-minutes` line and its comment, and the
-end of `GUARD_CLASSES`, where guard-routes drops `GuardMergeRouteTests` and `GuardPrReadyTests` and
-adds its nine classes. Whichever lands second resolves by keeping both lists, without those two
-classes, and one 60-minute timeout. Guard-routes also changes `HostIsolation`: it pins `SHELL` to
-bash off Windows and deletes with `LinkSafeDelete`. This area does not edit `HostIsolation`,
-`GuardHookCaseBase` or `FixtureRoot`, so that side merges cleanly. The pin also covers this area's
-Codex rows that do not set `SHELL` themselves (`PwshEnvelope` in L3b, and L2's, L3a's and L5's
-Codex rows). L1 and L4 pin their own per lane.
+**Overlap with guard-routes** (DYD-3320, https://github.com/BalazsOrg/dydo/pull/496). It landed in
+`feature/dydo-4-0-0` at `9187084b9` during the join, so the join merged that tip in as well. Two
+files conflicted, as expected:
+- `ci.yml`: both branches edited the `timeout-minutes` comment and the end of `GUARD_CLASSES`. The
+  resolution keeps one 60-minute timeout, with a comment naming both areas, and both class lists.
+  It drops `GuardMergeRouteTests` and `GuardPrReadyTests`, which guard-routes replaced, and
+  `GuardSecurityTests`, which L0 wiped here.
+- `_reviews.md`: both added a line in the same place; both lines are kept.
+
+Guard-routes also changed `HostIsolation`: it pins `SHELL` to bash off Windows and deletes with
+`LinkSafeDelete`. This area edits neither `HostIsolation`, `GuardHookCaseBase` nor `FixtureRoot`, so
+that change merged cleanly. The pin now also covers this area's Codex rows that do not set `SHELL`
+themselves (`PwshEnvelope` in L3b, and L2's, L3a's and L5's Codex rows); L1 and L4 set their own.
 
 ## Counts and times
 
