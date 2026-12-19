@@ -14,14 +14,34 @@ CANDIDATE = {'commit': 'c0ffee', 'dirty': False, 'sourceFingerprint': 'f'}
 # Each names a destination a child would write to outside its case (DYD-3555 round 4): Git's
 # repository and work tree, Node's coverage dumps, Python's bytecode cache.
 ESCAPING = ('NODE_V8_COVERAGE', 'PYTHONPYCACHEPREFIX')
+# What a child needs to start on each platform: the only variables a bounded child inherits.
+PLATFORM = ('PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 'LC_CTYPE')
+# Every place a child keeps its home, configuration, caches or temporary files.
+DESTINATIONS = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME',
+                'XDG_DATA_HOME', 'XDG_STATE_HOME', 'TMPDIR', 'TEMP', 'TMP')
 
 
 def child_environment():
-    """The caller's environment for a test's child process, without the variables that would send its
-    writes outside the case: every GIT_* variable and ESCAPING. Children write no bytecode at all."""
+    """The caller's environment for a Python child that must keep its measurement channels, without the
+    variables that would send its writes outside the case: every GIT_* variable and ESCAPING. Children
+    write no bytecode at all."""
     environment = {key: value for key, value in os.environ.items()
                    if not key.startswith('GIT_') and key not in ESCAPING}
     environment['PYTHONDONTWRITEBYTECODE'] = '1'
+    return environment
+
+
+def bounded_environment(case):
+    """A Git or Node child's environment, built from nothing (DYD-3562 round 5): the caller's PLATFORM
+    variables, and each of DESTINATIONS a fresh folder under the case folder `case`. No inherited Git
+    configuration, receipt, cache or coverage destination reaches the child; system Git configuration
+    is off. A child's own deliberate destinations, such as a campaign's dump folder, are its to set."""
+    environment = {key: os.environ[key] for key in PLATFORM if key in os.environ}
+    for key in DESTINATIONS:
+        folder = Path(case) / 'child-environment' / key.lower()
+        folder.mkdir(parents=True, exist_ok=True)
+        environment[key] = str(folder)
+    environment.update({'GIT_CONFIG_NOSYSTEM': '1', 'PYTHONDONTWRITEBYTECODE': '1'})
     return environment
 
 
