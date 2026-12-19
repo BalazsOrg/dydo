@@ -18,8 +18,18 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-3321 guard command-line rebuild](./dyd-1741-guard-cli-rebuild.md) - The guard's argument mode, `dydo guard lift` and post-write process tests rebuilt from the spec, with [its red-check record](./dyd-1741-guard-cli-rebuild-plants.md)
 - [DYD-3323 project-setup rebuild](./dyd-1741-setup-rebuild.md) - The init, adopt, validate and config tests rebuilt by the DYD-1734 method: behaviours, traps, findings, counts
 - [DYD-3323 setup rebuild plants](./dyd-1741-setup-rebuild-plants.md) - The red-check plant table of that rebuild, from fresh runs
+- [DYD-3379 platform tooling rebuild](./dyd-1741-test-tooling-platforms.md) - The platform selection, .NET union, Windows statechart run and helper build tests rebuilt from the spec: behaviours, traps, findings, hermeticity and counts
+- [DYD-3379 platform tooling rebuild plants](./dyd-1741-test-tooling-platforms-plants.md) - Every plant of that rebuild, its rows and its result
 - [DYD-3402 OpenCover join rebuild](./dyd-1741-test-tooling-csharp-join.md) - The OpenCover report reader and point-ownership join tests rebuilt from the spec: behaviours, traps, findings, hermeticity and counts
 - [DYD-3402 OpenCover join rebuild plants](./dyd-1741-test-tooling-csharp-join-plants.md) - Every plant of that rebuild, its rows and its result
+- [DYD-3376 facade and runner rebuild](./dyd-1741-test-tooling-facade.md) - The testing facade, isolated runner, adapter summary, verify-dydo driver and gap-check tests rebuilt from the spec: behaviours, traps, cuts, hermeticity and counts
+- [DYD-3376 review rounds](./dyd-1741-test-tooling-facade-rounds.md) - What each failed review of that rebuild found and how it was closed
+- [DYD-3376 plants: method and index](./dyd-1741-test-tooling-facade-plants.md) - The plant method, every test with the plants that redden it, and the C# plants
+- [DYD-3376 facade plants](./dyd-1741-test-tooling-facade-plants-facade.md) - Every plant on the facade, its manifest and its derived copy, with failing tests and messages
+- [DYD-3376 tool plants](./dyd-1741-test-tooling-facade-plants-tools.md) - Every plant on the runner, the adapter, the driver and the fixture, with failing tests and messages
+- [DYD-3403 GateMetrics producer rebuild](./dyd-1741-test-tooling-gatemetrics.md) - The Roslyn policy CC, PDB document origin and identity-fact tests of the GateMetrics producer rebuilt from the spec: behaviours, traps, hermeticity and counts
+- [DYD-3403 GateMetrics producer rebuild plants](./dyd-1741-test-tooling-gatemetrics-plants.md) - Every plant of that rebuild, its rows and its result
+- [DYD-3380 gate inventory and static collectors rebuild](./dyd-1741-test-tooling-gates.md) - The source inventory, static collector, versions and release-proof tests rebuilt from the spec, with their plants
 
 ## Related
 
