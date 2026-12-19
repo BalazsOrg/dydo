@@ -99,13 +99,12 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
                     on ? tiers.Replace("\ndydo/index.md\n", "\ndydo/index.md\nnotes.md\n") : tiers));
             case "host-memory op":
                 // The project's settings name mem as the autoMemoryDirectory (DR 055). The write
-                // names it by its absolute path, single-quoted, as the settings do; a temp root with an
-                // apostrophe in it is double-quoted instead, so the path stays one word (DYD-3513).
+                // names it by its absolute path, single-quoted, as the settings do.
                 var folder = Path.Combine(TestDir, "mem");
-                var target = QuotedForBash(Path.Combine(folder, "note.md"));
+                Assert.DoesNotContain("'", folder);
                 var memory = new System.Text.Json.Nodes.JsonObject { ["autoMemoryDirectory"] = folder };
                 var settings = Path.Combine(TestDir, ".claude", "settings.json");
-                return (_ => Bash($"risky-alpha; echo x > {target}", agent), on =>
+                return (_ => Bash($"risky-alpha; echo x > '{Path.Combine(folder, "note.md")}'", agent), on =>
                 {
                     if (on) WriteFile(".claude/settings.json", memory.ToJsonString());
                     else if (File.Exists(settings)) File.Delete(settings);
@@ -119,16 +118,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
             default:
                 throw new ArgumentException(kind);
         }
-    }
-
-    // One bash word for a fixture path: single quotes, or double quotes when the path holds an
-    // apostrophe and nothing bash would read inside double quotes.
-    private static string QuotedForBash(string path)
-    {
-        if (!path.Contains('\''))
-            return $"'{path}'";
-        Assert.True(path.IndexOfAny(['"', '$', '`', '\\']) < 0, $"the temp root holds both quote kinds' specials: {path}");
-        return $"\"{path}\"";
     }
 
     // The folder the hard-block rows watch: a warn met alone leaves its marker there, and the retry
