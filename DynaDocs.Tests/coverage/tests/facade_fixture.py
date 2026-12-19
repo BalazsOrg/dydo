@@ -339,7 +339,7 @@ class FacadeRepository:
 
     def owns(self, pid):
         """Only the inherited scratch marker identifies stand-ins launched with relative paths."""
-        marker = b"\0CHILD_SCRATCH=" + str(self.scratch).encode() + b"\0"
+        marker = b"\0CHILD_SCRATCH=" + os.fsencode(self.scratch) + b"\0"
         try:
             return marker in b"\0" + Path(f"/proc/{pid}/environ").read_bytes()
         except (FileNotFoundError, ProcessLookupError):
