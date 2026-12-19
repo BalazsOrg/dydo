@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coverage_metric_fixtures import _JS_JOIN_DRIVER, ROOT, TOOLS, _Run, _module, _node_report, child_environment
+from coverage_metric_fixtures import _JS_JOIN_DRIVER, ROOT, TOOLS, _Run, _module, _node_report, bounded_environment
 
 
 class CoverageRowExitTests(unittest.TestCase):
@@ -135,7 +135,7 @@ class JoinAbsenceTests(unittest.TestCase):
             driver.write_text(_JS_JOIN_DRIVER, encoding='utf-8')
             joined = subprocess.run(['node', str(driver), str(TOOLS / 'javascript_coverage.cjs'), str(root),
                                      str(output), json.dumps(['lib/a.js', 'lib/b.js'])],
-                                    capture_output=True, text=True, env=child_environment())
+                                    capture_output=True, text=True, env=bounded_environment(folder))
         self.assertEqual(0, joined.returncode, joined.stderr)
         notes = coverage_notes(json.loads(joined.stdout)['modules'])
         self.assertEqual([('lib/a.js', 'no-points', 'f'), ('lib/b.js', 'absent-from-campaign', None)],

@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coverage_metric_fixtures import ROOT, TOOLS, _Run, child_environment
+from coverage_metric_fixtures import ROOT, TOOLS, _Run, bounded_environment, child_environment
 from test_coverage_metric import _STATECHART_SELECTION
 
 
@@ -173,7 +173,7 @@ class MeasurementCrashTests(unittest.TestCase):
             return subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
                                    '--output', str(output), '--targets-json', json.dumps(list(targets)),
                                    '--command-json', json.dumps(['{node}', 'suite.js', str(output)])],
-                                  capture_output=True, text=True, env=child_environment())
+                                  capture_output=True, text=True, env=bounded_environment(folder))
 
     def test_a_c8_join_that_throws_after_a_passing_suite_exits_2(self):
         """Job: contract: DR 068 G1, DYD-2355, a c8 campaign whose suite passed and whose join throws

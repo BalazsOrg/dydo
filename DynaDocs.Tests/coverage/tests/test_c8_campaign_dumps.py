@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from coverage_metric_fixtures import bounded_environment
+
 TOOLS = Path(__file__).resolve().parents[1]
 
 SUITE = r"""
@@ -42,7 +44,7 @@ class C8CampaignDumpTests(unittest.TestCase):
             campaign = subprocess.run(['node', str(TOOLS / 'javascript_coverage.cjs'), '--root', str(root),
                                        '--output', str(output), '--targets-json', json.dumps(['lib/a.js']),
                                        '--command-json', json.dumps(['{node}', 'suite.js', str(pids)])],
-                                      capture_output=True, text=True, timeout=120)
+                                      capture_output=True, text=True, timeout=120, env=bounded_environment(folder))
             self.assertEqual(0, campaign.returncode, campaign.stderr)
             dumps = sorted((output / 'tmp').glob('coverage-*.json'))
             writers = {int(dump.name.split('-')[1]) for dump in dumps}
