@@ -93,79 +93,8 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         }
     }
 
-    // B20's budget: the spec gives every rule a 250 ms match timeout. The hook reads the timeout of
-    // each Regex a rule runs from the rule object the guard runs, and changes no verdict.
-    [Fact]
-    [Trait("Job", "contract: guard-system-denylist.md every rule has a 250 ms match timeout")]
-    public async Task EveryRegexRule_HasTheSpecifiedMatchTimeout()
-    {
-        await InitProjectAsync();
-
-        var (result, budgets, matched) = GuardReadingBudgets("echo ready");
-
-        // Rules matched by a method are read through the rule that refuses their command: the
-        // password store below; the interpreter rules are L2's.
-        var read = budgets.Values.Where(rule => rule.Kind == StartupHook.RegexKind).Select(rule => rule.Ms).ToList();
-        Assert.True(read.Count >= 30 && read.All(ms => ms.Length == 1), $"too few rules with a Regex reported: {string.Join(" | ", budgets.Keys)}");
-        Assert.All(read.SelectMany(ms => ms), ms => Assert.Equal(250, ms));
-        Assert.Empty(matched);
-        Assert.True(result.ExitCode == 0 && result.Stdout == "", $"the budget read changed the verdict: {result.Stdout}\n{result.Stderr}");
-    }
-
-    // B20's budget for B16's rule: the password store is refused by a rule that asks the shell
-    // reading whether pass runs, after a Regex reads the raw text. The case finds that rule as the
-    // one that refused a password-store run, and reads its Regex's timeout.
-    [Fact]
-    [Trait("Job", "contract: guard-system-denylist.md every rule has a 250 ms match timeout, the password-store rule's included")]
-    public async Task PasswordStoreRule_HasTheSpecifiedMatchTimeout()
-    {
-        await InitProjectAsync();
-
-        var (result, budgets, matched) = GuardReadingBudgets("pass show prod/aws");
-
-        AssertDangerousDeny(result, "the budget read let `pass show prod/aws` through");
-        var rule = Assert.Single(matched);
-        Assert.True(budgets.TryGetValue(rule, out var read) && read.Ms.Length > 0, $"no Regex budget read for rule {rule}: {string.Join(" | ", budgets.Keys)}");
-        Assert.All(read.Ms, timeout => Assert.Equal(250, timeout));
-    }
-
-    // DYD-3548 proof, not a suite test: the budget of every rule, method rules included, reading
-    // each Regex a rule's method reaches two calls deep. Writes the table to DYD3548_BUDGET_OUT.
-    [Fact]
-    [Trait("Job", "proof: DYD-3548 B20 budget of every dangerous rule, removed after its run")]
-    public async Task BudgetProof_EveryRule()
-    {
-        await InitProjectAsync();
-
-        var (_, budgets, _) = GuardReadingBudgets("echo ready");
-        var (_, _, python) = GuardReadingBudgets("python - <<'EOF'\nprint(1)\nEOF");
-        var table = budgets.Select(rule => $"{rule.Key}: {rule.Value.Kind}: {string.Join(",", rule.Value.Ms)}")
-            .Append("python-stdin probe matched: " + string.Join(" | ", python));
-        if (Environment.GetEnvironmentVariable("DYD3548_BUDGET_OUT") is { Length: > 0 } outPath)
-            File.WriteAllLines(outPath, table);
-        var wrong = budgets.Where(rule => !python.Contains(rule.Key) && (rule.Value.Ms.Length == 0 || rule.Value.Ms.Any(ms => ms != 250)))
-            .Select(rule => $"{rule.Key} {rule.Value.Kind}: [{string.Join(",", rule.Value.Ms)}]").ToList();
-        Assert.True(wrong.Count == 0, "rules without a 250 ms budget on every Regex they reach: " + string.Join(" | ", wrong));
-    }
-
-    // Runs the guard with the budget read armed; returns each rule's kind and Regex budgets by
-    // "<index> of <count>", and the rules that matched.
-    private ((int ExitCode, string Stdout, string Stderr) Result, Dictionary<string, (string Kind, double[] Ms)> Budgets, List<string> Matched)
-        GuardReadingBudgets(string command)
-    {
-        var log = Path.Combine(HostScratch, "budget.log");
-        File.Delete(log);
-        var result = Guard(command, (StartupHook.TimeoutVariable, "budget"), (StartupHook.FiredLogVariable, log));
-        var lines = File.Exists(log) ? File.ReadAllLines(log) : [];
-        var budgets = lines.Where(l => l.StartsWith(StartupHook.BudgetMarker, StringComparison.Ordinal))
-            .Select(l => l[StartupHook.BudgetMarker.Length..].Split(": "))
-            .ToDictionary(parts => parts[0], parts => (parts[1], parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(ms => double.Parse(ms, CultureInfo.InvariantCulture)).ToArray()));
-        Assert.True(budgets.Count > 0, $"no budget read:\n{result.Stderr}");
-        var matched = lines.Where(l => l.StartsWith(StartupHook.MatchedMarker, StringComparison.Ordinal))
-            .Select(l => l[StartupHook.MatchedMarker.Length..]).ToList();
-        return (result, budgets, matched);
-    }
+    // B20's 250 ms budget per rule is read from the rule objects, not observed at the hook, so it is
+    // proof, not a suite test (DR 067 T5): the proof commit ebf5fd089 and the L1 record hold it.
 
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]

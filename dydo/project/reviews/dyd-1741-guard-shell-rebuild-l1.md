@@ -51,12 +51,10 @@ All files are under `DynaDocs.Tests/Integration/GuardShell/`, plus the extended
 | | `DangerAfterALongRun_IsRefusedOnEveryAttempt` | 18 | trap DYD-610 |
 | `DenylistProcessTests` | `GuardStartedInATurkishCasingCulture_RefusesTheCommand` | 18 | B23, trap DYD-610 |
 | | `RuleTimeout_RefusesAsTooComplexOnEveryAttempt` | 4 (first and last rule) | B20, trap DYD-723 |
-| | `EveryRegexRule_HasTheSpecifiedMatchTimeout` | 1 | B20 budget |
-| | `PasswordStoreRule_HasTheSpecifiedMatchTimeout` | 1 | B20 budget, B16's rule |
 | | `WithoutTheTimeout_TheSameCommandIsAllowed` | 2 | B20 twin |
 
-That is 21 methods and 321 rows, all passed on 2026-12-19
-(`run_tests.py --filter FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell`).
+That is 19 methods and 319 rows since DYD-3548 moved the two budget facts to proof (below); 21
+and 321 passed on 2026-12-19 (`run_tests.py --filter FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell`).
 
 Notes on the rows:
 - **B17 uses `/dev/loop0`.** A `dd` to `sd*`, `nvme*`, `vd*` or `mmcblk*` blocks anywhere in the
@@ -86,15 +84,14 @@ Notes on the rows:
   once. The hook fails the start when it finds no table, so a DYD-2257 rebuild that changes the
   table's shape turns the rows red with "re-seat the timeout fault", rather than passing. That
   coupling to the table's shape is deliberate.
-- **B20's budget is read, not supplied.** With `=budget` the hook changes no verdict. For each
-  rule it writes to the case's file the `MatchTimeout` of every `Regex` the rule runs: the rule's
-  own `Regex` instance, or, for a rule matched by a method, each parameterless static `Regex` its
-  body calls (read from its IL). It tags the line `regex` or `method`, and logs which rule matched.
-  `EveryRegexRule_*` asserts 250 ms for every `regex` rule. `PasswordStoreRule_*` sends
-  `pass show prod/aws`, takes the one rule that matched and refused it, and asserts that its
-  `Regex` was read and is 250 ms. That rule is `RunsPasswordStore`, and the `Regex` is
-  `OndrejPassRegex`. The read found that the interpreter rule's `PythonWordRegex` has no timeout:
-  [DYD-3507](https://linear.app/bodnar-balazs/issue/DYD-3507), which belongs to L2.
+- **B20's budget is proof, not a suite test** (DYD-3548, DR 067 T5). No hook call can observe a
+  rule's match timeout, so reading it from the rule objects is an implementation oracle. The
+  timeout rows above stay; the budget read left the suite. Proof commit `ebf5fd089` read every
+  `Regex` each of the 46 rules reaches, two calls deep: 41 `Regex` rules at 250 ms;
+  `RunsPasswordStore` 250; `IsRecursiveWorktreeDelete` 250 on all four (with only
+  `RecursiveFlagRegex` planted at 500, the proof names that rule); `RunsPythonFromStdin` -1 on
+  three ([DYD-3507](https://linear.app/bodnar-balazs/issue/DYD-3507), L2's); `RunsDestructiveGit`
+  reaches no `Regex`, word logic over the shell reading, so no match timeout applies (finding).
 - **B22's only configurable command rules are the nudges.** A `notice` nudge on `git push` lets
   `git push origin feature/x` through, and the force push is still refused. A `warn` nudge on the
   same text changes nothing either.
