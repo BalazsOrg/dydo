@@ -204,3 +204,4 @@ Part 2's 29 plants (P14-P41, F5) are in [its own red-check record](./dyd-1741-st
 - [The guard-hook rebuild](./dyd-1734-guard-hook-rebuild.md)
 - [Part 2's red-check record](./dyd-1741-statechart-plants-part2.md)
 - [Part 3: cases, traps and plants](./dyd-1741-statechart-part3.md)
+- [Round 1 fix: blockers, rows and plants](./dyd-1741-statechart-fix1.md)

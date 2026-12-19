@@ -8,6 +8,7 @@ type: reference
 Part 3's ([DYD-3333](https://linear.app/bodnar-balazs/issue/DYD-3333)) cases, traps and plants for
 [the statechart rebuild](./dyd-1741-statechart-rebuild.md), kept here so each record file stays under
 the size limit. The behaviour list and the shared fixtures are in the main record. Linux only.
+[The round 1 fix record](./dyd-1741-statechart-fix1.md) supersedes this one where they disagree.
 
 ## Fixtures added
 
@@ -40,9 +41,9 @@ the size limit. The behaviour list and the shared fixtures are in the main recor
 | B30 | `0` and `1` (the run's verdict), `2` (skill refusal, a private mode's tool error), `3` (plan, repair plan) |
 
 Open in part 3:
-- B28's "uncertainty retains scratch and a durable reason": no Linux row. Only a group drain that
-  cannot finish reaches it (`PosixStatechartOwner.RetainUncertain`), and no boundary input makes the
-  anchor's drain uncertain. The Windows cleanup helper's retention rows are part 4's.
+- B28's "uncertainty retains scratch and a durable reason": a replaced scratch path and an
+  unregistered reservation now have rows (round 1 fix). A group drain that cannot finish
+  (`PosixStatechartOwner.RetainUncertain`) still has none: no boundary input makes it uncertain.
 - B29's own claim, that TLC listens only on `127.0.0.1`, lives in the bootstrap jar's Java source,
   not in dydo. dydo's half is that TLC never runs without that bootstrap; that is the row above.
 
@@ -58,7 +59,7 @@ Open in part 3:
 | A runtime that does not answer the exact ready frame is never released | `StatechartReadyTests.ABootstrapWithoutTheExactReadyFrameNeverReceivesGo` | `ARuntimeThatAnswersAnotherReadyFrame_IsNeverReleased_AndNothingIsPlaced` (P70) | |
 | An installed link whose followed path leaves the root is rejected | `StatechartInventoryTests` | `AManagedComponentWhoseLinkLeavesIt_IsPlannedForRepair` (P71) | |
 | DYD-415: an extraction a crash left behind is swept by the next run | `StatechartAssetsTests.AnExtractionACrashLeftBehind_*` | `AnExtractionACrashLeftBehind_IsSweptByTheNextRun` (P72) | |
-| A long `TMPDIR` overflows `sun_path`; a socket directory others can enter is refused | `StatechartPosixChannelTests` | | the fallback is a fixed per-user folder, `/tmp/dydo-statechart-<uid>`: a row would write outside its sandbox, the one fixture blocker DYD-1781 names |
+| A long `TMPDIR` overflows `sun_path`; a socket directory others can enter is refused | `StatechartPosixChannelTests` | `ATempFolderTooLongForASocket_*` (round 1 fix): the sandbox refuses such a root before anything starts | the socket-directory half: the fallback is a fixed per-user folder outside every row, so no row may reach it |
 | A NUL inside a native argument vector would truncate the argument | `StatechartArgumentsTests` | | no boundary input carries a NUL: paths and environment values cannot hold one |
 
 Every other old row in `StatechartPosixLifecycleTests`, `StatechartPosixChannelTests`,
@@ -141,6 +142,5 @@ owner's verdict check and stayed green: the store's completion check refuses 2 a
 recorded plant opens both. P64's first form planted only the owner's digest check and stayed green:
 the request reload refuses a changed request too, so P64b opens both. P67's first run had no bound
 on the owner session's exit wait and hung the driver until the host stopped it at two hours; the
-bound above came from it. `LosingTheNpmLifetime_*` has no plant of its own for "stops control": an
-owner that ignores the lost lifetime waits for a frame, so the plant shows as the same timeout, and
-P58 shows its cleanup.
+bound above came from it. `LosingTheNpmLifetime_*`'s "stops control" now has its own plant, Q05 in
+the round 1 fix record; P58 shows its cleanup.

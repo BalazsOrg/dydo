@@ -106,7 +106,7 @@ public sealed class StatechartInstallTests : IDisposable
     [Trait("Job", "trap: a link through another link leaves the archive root although its lexical target stays inside")]
     public async Task ALinkThroughAnotherLinkThatLeavesTheArchive_IsRefused_AndWritesNothingOutside() =>
         await AssertRefusedWithNothingOutside(Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"), ("outside", "decoy"),
-            ("a/b/l", "@../../d"), ("escape", "@a/b/l/../../outside")), "link");
+            ("a/b/l", "@../../d"), ("escape", "@a/b/l/../../outside")), "leaves its root");
 
     private async Task AssertRefusedWithNothingOutside(byte[] bytes, string refusal)
     {
