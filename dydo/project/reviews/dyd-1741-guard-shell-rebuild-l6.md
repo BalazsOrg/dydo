@@ -281,8 +281,8 @@ The dydo hook refused these commands for their form only; each time the prescrib
 once for the identical task:
 - a heredoc writing the plant driver plus a `python3 -c` check (inline interpreter): the file
   editor, and the driver's own `--check` mode;
-- a heredoc after `cd`, and in round 1 a `cat` after `cd` (chained `cd`): the same command
-  without the `cd`;
+- a heredoc after `cd` (chained `cd`): the same command without the `cd`; in round 1 a `cat`
+  after `cd`: the files were read by literal path with the file reader (DYD-3513);
 - the hostile runs looping over `$run` (variable beside a write): two runs with literal paths.
 
 Round 1 also met the shipped indirect-dydo block on a read-only `grep` quoting that form: not

@@ -19,6 +19,9 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
 {
     private const string StartupHooksSwitch = "System.StartupHookProvider.IsSupported";
 
+    // A guard call ends in well under a second; the bound only stops a hung child from stalling the run.
+    private static readonly TimeSpan ChildDeadline = TimeSpan.FromSeconds(60);
+
     // Variables a developer or runner profile may set that would reach the child and change it:
     // shell start-up files, proxies, the globalization mode the culture rows need, a startup hook of
     // its own, dydo's own, and every XDG folder. HostIsolation's homes and git clearing come on top.
@@ -210,6 +213,13 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
+        // A hung child fails the row instead of stalling the run (DYD-3519), as the DYD-723 bound rows do.
+        if (!process.WaitForExit(ChildDeadline))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            Assert.Fail($"the guard child was still running after {ChildDeadline.TotalSeconds:0} s and was killed");
+        }
         process.WaitForExit();
         return (process.ExitCode, stdout.Result, stderr.Result);
     }

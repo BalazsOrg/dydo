@@ -30,15 +30,16 @@ public abstract class ShellNudgeCaseBase : GuardHookCaseBase
         var first = await GuardWithStdinAsync(payload);
         var retry = await GuardWithStdinAsync(payload);
         var named = first.Stderr.Contains(message);
-        var answer = (Decision(first), Decision(retry), named) switch
+        var namedOnRetry = retry.Stderr.Contains(message);
+        var answer = (Decision(first), Decision(retry), named, namedOnRetry) switch
         {
-            ("deny", "allow", true) => "warned",
-            ("allow", "allow", false) => "passed",
-            ("deny", "deny", false) => "refused",
+            ("deny", "allow", true, _) => "warned",
+            ("allow", "allow", false, false) => "passed",
+            ("deny", "deny", false, false) => "refused",
             _ => null
         };
         Assert.True(answer != null,
-            $"first {Decision(first)}, retry {Decision(retry)}, message named {named}\nfirst: {first.Stderr}\nretry: {retry.Stderr}");
+            $"first {Decision(first)}, retry {Decision(retry)}, message named {named}, on retry {namedOnRetry}\nfirst: {first.Stderr}\nretry: {retry.Stderr}");
         return answer!;
     }
 
