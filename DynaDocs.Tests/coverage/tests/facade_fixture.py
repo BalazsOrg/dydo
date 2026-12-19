@@ -12,9 +12,11 @@ calls the facade's own `main`; by default they do not exist, so no host cgroup d
 Every process a case starts is the fixture's to end: the facade runs in a session of its own, each
 stand-in records its pid, and teardown kills every one of them, bounded, whatever the case did.
 """
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
+import selectors
 import shutil
 import signal
 import subprocess
@@ -51,7 +53,9 @@ from pathlib import Path
 pid_file, marker, ignore = sys.argv[1:4]
 if ignore == "1":
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-Path(pid_file).write_text(str(__import__("os").getpid()))
+pending = Path(pid_file).with_suffix(".pending")
+pending.write_text(str(__import__("os").getpid()))
+pending.replace(pid_file)
 try:
     while True:
         time.sleep(0.05)
@@ -272,21 +276,44 @@ class FacadeRepository:
         except OSError:
             return False
 
-    def end_owned(self):
-        """Kill each facade and stand-in this case started, then reap the facades, bounded."""
+    def _pin_owned(self, handles, exits):
+        """Check ownership again after opening the pidfd in case the pid was reused."""
         for pid in [process.pid for process in self.processes] + self.owned_pids():
             if not self.owns(pid):
                 continue
-            for kill in (os.killpg, os.kill):
-                try:
-                    kill(pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
-        for process in self.processes:
             try:
-                process.communicate(timeout=10)
-            except (subprocess.TimeoutExpired, ValueError):
-                pass
+                handle = os.pidfd_open(pid)
+            except ProcessLookupError:
+                continue
+            handles.callback(os.close, handle)
+            if self.owns(pid):
+                exits.register(handle, selectors.EVENT_READ, pid)
+
+    def end_owned(self):
+        """Pin members before killing their groups. Pipe EOF alone cannot confirm their exit."""
+        deadline = time.monotonic() + 10
+        with ExitStack() as handles, selectors.DefaultSelector() as exits:
+            self._pin_owned(handles, exits)
+            for key in exits.get_map().values():
+                pid = key.data
+                try:
+                    if os.getsid(pid) == pid and self.owns(pid):
+                        os.killpg(pid, signal.SIGKILL)
+                    else:
+                        signal.pidfd_send_signal(key.fd, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+            for process in self.processes:
+                if process.returncode is None or not process.stdout.closed:
+                    process.communicate(timeout=max(0, deadline - time.monotonic()))
+            while exits.get_map():
+                ready = exits.select(max(0, deadline - time.monotonic()))
+                if not ready:
+                    pending = [key.data for key in exits.get_map().values()]
+                    raise TimeoutError(f"teardown could not confirm exit of {pending}")
+                for key, _ in ready:
+                    exits.unregister(key.fd)
 
     def await_file(self, path, seconds=30):
         deadline = time.monotonic() + seconds

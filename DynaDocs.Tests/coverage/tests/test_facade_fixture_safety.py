@@ -3,11 +3,15 @@
 These rows test the fixture, not the facade: a fixture that can write beside its scratch folder is a
 blocker under DYD-1781's bar. Round 1 of review (DYD-3413) found that a stand-in parsed `path=text`
 from one string, so a temp folder named `area=one` sent a write to its sibling `area`."""
+from itertools import count
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from facade_fixture import FacadeRepository, alive, fixture_parent
 
@@ -61,6 +65,34 @@ class FacadeFixtureSafetyTests(unittest.TestCase):
         survivors = [pid for pid in pids if alive(pid)]
         self.assertEqual([], survivors, "teardown left a process of the case running")
         self.assertLess(elapsed, 30)
+
+    def test_teardown_fails_if_a_detached_member_is_still_running_at_the_deadline(self):
+        """Job: trap: DYD-3417, closing the facade's pipes does not prove a detached member has exited"""
+        facade = FacadeRepository(self, parent=self.outer)
+        facade.environment["CHILD_ONE-TEST_MEMBER"] = "1"
+        outcome = facade.run("all")
+        self.assertEqual(0, outcome.code, outcome)
+        member = int((facade.scratch / "one-test.member.pid").read_text())
+        self.assertTrue(alive(member), f"detached member {member} exited before teardown")
+
+        with patch.object(signal, "SIGKILL", 0), patch.object(time, "monotonic", side_effect=count(step=30)):
+            with self.assertRaisesRegex(TimeoutError, str(member)):
+                facade.end_owned()
+
+    def test_timeout_ends_the_adapter_holding_the_pipes_and_still_fails_the_run(self):
+        """Job: trap: DYD-3417, an adapter holding both pipes open must not swallow a facade timeout or survive it"""
+        facade = FacadeRepository(self, parent=self.outer)
+        facade.mode("one-test", "ignore")
+        process = facade.run("all", wait=False)
+        facade.await_file(facade.scratch / "one-test.started")
+        adapter = facade.launches()[0]["pid"]
+
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            facade.finish(process, timeout=0)
+
+        self.assertEqual((False, False), (alive(process.pid), alive(adapter)), "facade or adapter survived timeout")
+        self.assertLess(time.monotonic() - started, 30)
 
     def test_a_stand_in_refuses_a_write_outside_its_scratch_folder(self):
         """Job: trap: DYD-3413 B1, a stand-in refuses a file action whose path leaves the case's scratch folder, and the target stays untouched"""
