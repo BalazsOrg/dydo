@@ -1,5 +1,5 @@
 ---
-explains: ["DynaDocs.Tests/coverage/gap_check.py", "DynaDocs.Tests/coverage/gap_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/GapCheckCommand.cs"]
+explains: ["DynaDocs.Tests/coverage/gap_check.py", "DynaDocs.Tests/coverage/gap_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/GapCheckCommand.cs", "dytest.profile.json"]
 area: reference
 type: reference
 ---
@@ -196,6 +196,26 @@ and cannot pass, until that ticket lands a reviewed mechanism. The `viewer` and 
 mutation rows are `unavailable` for a different reason: no TypeScript mutation mechanism is
 adopted, and no ticket currently tracks that gap. Whether a given candidate passes is what its result artifact says; no
 document stands in for a run.
+
+## DYTEST profile
+
+`dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
+read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
+holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
+lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
+tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
+`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
+only the `dydo.test` feature's tests are owned. The rest of the suite still runs through
+`run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
+
+On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
+any DYTEST install or version change, run `dytest gate setup-producers`:
+
+```bash
+dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
+dydo test --feature dydo.test
+dydo test gate --base <base> --feature dydo.test
+```
 
 ---
 
