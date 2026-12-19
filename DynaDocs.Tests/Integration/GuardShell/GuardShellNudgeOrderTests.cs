@@ -35,24 +35,33 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     // Every try is refused by the hard block alone, and the marker folder gains nothing. Where the
     // block can be switched off, the warn then keeps the state it had: an armed warn passes, an
     // unarmed one warns. The kinds DYD-1734's kept rows already cover (a block nudge, the off-limits
-    // tier, a new-file block) are not repeated.
+    // tier, a new-file block) are not repeated. A worker row sends every call with agent_id, so the
+    // sub-agent lane meets the same order; the worker refusal is that lane's own kind.
     [Theory]
     [Trait("Job", "trap: DYD-386 a hard-blocked shell call armed or spent the warn on the same call")]
-    [InlineData("worker refusal", false)]
-    [InlineData("worker refusal", true)]
-    [InlineData("protected op", false)]
-    [InlineData("protected op", true)]
-    [InlineData("host-memory op", false)]
-    [InlineData("host-memory op", true)]
-    [InlineData("dangerous rule", false)]
-    [InlineData("bypass rule", false)]
-    [InlineData("cd chain", false)]
-    public async Task HardBlock_NeitherArmsNorSpendsTheWarn(string kind, bool armedBefore)
+    [InlineData("worker refusal", false, true)]
+    [InlineData("worker refusal", true, true)]
+    [InlineData("protected op", false, false)]
+    [InlineData("protected op", true, false)]
+    [InlineData("protected op", false, true)]
+    [InlineData("protected op", true, true)]
+    [InlineData("host-memory op", false, false)]
+    [InlineData("host-memory op", true, false)]
+    [InlineData("host-memory op", false, true)]
+    [InlineData("host-memory op", true, true)]
+    [InlineData("dangerous rule", false, false)]
+    [InlineData("dangerous rule", false, true)]
+    [InlineData("bypass rule", false, false)]
+    [InlineData("bypass rule", false, true)]
+    [InlineData("cd chain", false, false)]
+    [InlineData("cd chain", false, true)]
+    public async Task HardBlock_NeitherArmsNorSpendsTheWarn(string kind, bool armedBefore, bool worker)
     {
         await InitProjectAsync();
         AddNudges(("risky-alpha", AlphaWarning, "warn", null));
-        var (call, setBlock) = WarnBesideAHardBlock(kind);
-        (await GuardWithStdinAsync(Bash("echo warm"))).AssertPreToolUseAllowed();
+        var agent = worker ? "wkr-1" : null;
+        var (call, setBlock) = WarnBesideAHardBlock(kind, agent);
+        (await GuardWithStdinAsync(Bash("echo warm", agentId: agent))).AssertPreToolUseAllowed();
         if (armedBefore)
         {
             setBlock!(false);
@@ -74,18 +83,19 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     // The call for each kind, given whether its hard block is on, and the switch for that block
-    // where one exists without changing the command the warn's pass is keyed by.
-    private (Func<bool, string> Call, Action<bool>? SetBlock) WarnBesideAHardBlock(string kind)
+    // where one exists without changing the command the warn's pass is keyed by. Every call but the
+    // worker refusal's carries agent.
+    private (Func<bool, string> Call, Action<bool>? SetBlock) WarnBesideAHardBlock(string kind, string? agent)
     {
         switch (kind)
         {
             case "worker refusal":
                 // A sub-agent may not run dydo index; the top-level session may.
-                return (on => Bash("dydo index; risky-alpha", agentId: on ? "wkr-1" : null), _ => { });
+                return (on => Bash("dydo index; risky-alpha", agentId: on ? agent : null), _ => { });
             case "protected op":
                 var tiers = ReadFile("dydo/files-off-limits.md");
                 Assert.Contains("\ndydo/index.md\n", tiers);
-                return (_ => Bash("risky-alpha; rm notes.md"), on => WriteFile("dydo/files-off-limits.md",
+                return (_ => Bash("risky-alpha; rm notes.md", agent), on => WriteFile("dydo/files-off-limits.md",
                     on ? tiers.Replace("\ndydo/index.md\n", "\ndydo/index.md\nnotes.md\n") : tiers));
             case "host-memory op":
                 // The project's settings name mem as the autoMemoryDirectory (DR 055). The write
@@ -94,17 +104,17 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
                 Assert.DoesNotContain("'", folder);
                 var memory = new System.Text.Json.Nodes.JsonObject { ["autoMemoryDirectory"] = folder };
                 var settings = Path.Combine(TestDir, ".claude", "settings.json");
-                return (_ => Bash($"risky-alpha; echo x > '{Path.Combine(folder, "note.md")}'"), on =>
+                return (_ => Bash($"risky-alpha; echo x > '{Path.Combine(folder, "note.md")}'", agent), on =>
                 {
                     if (on) WriteFile(".claude/settings.json", memory.ToJsonString());
                     else if (File.Exists(settings)) File.Delete(settings);
                 });
             case "dangerous rule":
-                return (_ => Bash("risky-alpha; rm -rf /"), null);
+                return (_ => Bash("risky-alpha; rm -rf /", agent), null);
             case "bypass rule":
-                return (_ => Bash("risky-alpha; echo x > $OUT"), null);
+                return (_ => Bash("risky-alpha; echo x > $OUT", agent), null);
             case "cd chain":
-                return (_ => Bash("cd docs && risky-alpha"), null);
+                return (_ => Bash("cd docs && risky-alpha", agent), null);
             default:
                 throw new ArgumentException(kind);
         }
@@ -127,6 +137,33 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
 
         Assert.Single(armed.Except(before));
         Assert.Equal(before, MarkerFolder());
+    }
+
+    // A sub-agent's call that no hard block refuses, a dydo command it may run included, meets the
+    // command nudges exactly as a top-level call does. Every call carries agent_id.
+    [Theory]
+    [Trait("Job", "contract: guard-system-bash.md part 2 a sub-agent's permitted shell call meets the command nudges: a block refuses every try, a warn refuses once and its retry passes")]
+    [InlineData("risky-gamma now", "refused")]
+    [InlineData("zap-it now", "warned")]
+    [InlineData("dydo check && risky-gamma", "refused")]
+    [InlineData("dydo check && zap-it now", "warned")]
+    [InlineData("echo ready", "passed")]
+    public async Task WorkerCall_MeetsTheNudges(string command, string answer)
+    {
+        await InitProjectAsync();
+        AddNudges(("risky-gamma", GammaBlock, "block", null), (ZapPattern, ZapWarning, "warn", null));
+        var call = Bash(command, agentId: "wkr-1");
+
+        var first = await GuardWithStdinAsync(call);
+        var retry = await GuardWithStdinAsync(call);
+
+        if (answer == "passed")
+        {
+            Assert.Equal(("allow", "allow"), (Decision(first), Decision(retry)));
+            return;
+        }
+        Assert.Contains(answer == "refused" ? GammaBlock : ZapWarning, first.AssertPreToolUseDenied());
+        Assert.Equal(answer == "refused" ? "deny" : "allow", Decision(retry));
     }
 
     // ---- dydo's own command lines ----

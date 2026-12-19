@@ -51,14 +51,34 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     [InlineData("Bash", "cat <<'EOF' | unknown-wrapper\ntail -f app.log\nEOF")]
     [InlineData("PowerShell", "Write-Output @'\ntail -f app.log\n'@ | Invoke-Expression")]
     [InlineData("PowerShell", "Write-Output @'\ntail -f app.log\n'@ | pwsh -Command -")]
-    [InlineData("Bash", "echo @'\nx'; tail -f app.log; echo '\n'@")]
     [InlineData("Bash", "bash <<'OUT' | bash\ncat <<'IN'\ntail -f app.log\nIN\nOUT")]
     [InlineData("Bash", "bash <<'OUT' | unknown-wrapper\ncat <<'IN'\ntail -f app.log\nIN\nOUT")]
     [InlineData("Bash", "bash -c \"cat <<'IN'\ntail -f app.log\nIN\" | bash")]
     [InlineData("Bash", "bash -c \"cat <<'IN'\ntail -f app.log\nIN\" | unknown-wrapper")]
-    [InlineData("PowerShell", "Write-Output @'\ntext\n'@tail -f app.log")]
     public async Task BodyACodeConsumerReceives_Warns(string tool, string command) =>
         Assert.Equal("warned", await MeetFollow(tool, command));
+
+    // The launch stands outside the body: after Bash closes the quote a PowerShell-shaped
+    // here-string opened, or glued to a PowerShell terminator, which then ends no body.
+    [Theory]
+    [Trait("Job", "trap: DYD-406 GS-02 a launch outside a here-string's body, past Bash's closing quote or glued to the terminator, borrowed the body's relief")]
+    [InlineData("Bash", "echo @'\nx'; tail -f app.log; echo '\n'@")]
+    [InlineData("PowerShell", "Write-Output @'\ntext\n'@tail -f app.log")]
+    public async Task LaunchOutsideTheHereStringBody_Warns(string tool, string command) =>
+        Assert.Equal("warned", await MeetFollow(tool, command));
+
+    // An inner data pipeline ends with a sequence, then the enclosing shell's output goes on to
+    // code or to nothing. The sequence ends the inner pipeline, not the enclosing chain.
+    [Theory]
+    [Trait("Job", "contract: guard-system-nudges.md ending an inner pipeline with a sequence does not erase the enclosing consumer; with no enclosing consumer the printed body keeps its relief")]
+    [InlineData("script-code", "bash -c \"cat <<'IN' | cat; echo done\ntail -f app.log\nIN\" | bash", true)]
+    [InlineData("script-data", "bash -c \"cat <<'IN' | cat; echo done\ntail -f app.log\nIN\"", false)]
+    [InlineData("stdin-code", "bash <<'OUT' | bash\ncat <<'IN' | cat; echo done\ntail -f app.log\nIN\nOUT", true)]
+    [InlineData("stdin-data", "bash <<'OUT'\ncat <<'IN' | cat; echo done\ntail -f app.log\nIN\nOUT", false)]
+    [InlineData("stdin-line-code", "bash <<'OUT' | unknown-wrapper\ncat <<'IN' | cat\ntail -f app.log\nIN\necho done\nOUT", true)]
+    [InlineData("stdin-line-data", "bash <<'OUT'\ncat <<'IN' | cat\ntail -f app.log\nIN\necho done\nOUT", false)]
+    public async Task SequenceEndingAnInnerPipeline_KeepsTheEnclosingConsumer(string id, string command, bool warns) =>
+        Assert.True((warns ? "warned" : "passed") == await MeetFollow("Bash", command), id);
 
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-03 a literal body only printed met the nudge")]

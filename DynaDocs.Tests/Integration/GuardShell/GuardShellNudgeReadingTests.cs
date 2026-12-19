@@ -55,11 +55,14 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetZap(tool, command));
 
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md comments and literal data bodies keep their relief; a known shell command string is read recursively, so its recorded data operand stays exempt")]
+    [Trait("Job", "contract: guard-system-nudges.md comments and literal data bodies keep their relief; a known shell, eval or remote command string is read recursively, so its recorded data operand stays exempt")]
     [InlineData("Bash", "echo ready # zap-it")]
     [InlineData("Bash", "cat > notes.md <<'EOF'\nzap-it\nEOF")]
     [InlineData("PowerShell", "Write-Output @'\nzap-it\n'@")]
     [InlineData("Bash", "bash -c \"rg -n 'zap-it' docs\"")]
+    [InlineData("Bash", "eval \"rg -n 'zap-it' docs\"")]
+    [InlineData("Bash", "ssh host \"rg -n 'zap-it' docs\"")]
+    [InlineData("Bash", "watch -n 1 \"rg -n 'zap-it' docs\"")]
     public async Task CommentBodyOrInnerDataOperand_Passes(string tool, string command) =>
         Assert.Equal("passed", await MeetZap(tool, command));
 
@@ -69,6 +72,9 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     [InlineData("cat <<'EOF' | unknown-wrapper\nzap-it\nEOF")]
     [InlineData("sort <<'EOF'\nzap-it\nEOF")]
     [InlineData("bash -c \"rg -n 'zap-it' docs; zap-it now\"")]
+    [InlineData("eval \"rg -n 'zap-it' docs; zap-it now\"")]
+    [InlineData("ssh host \"rg -n 'zap-it' docs; zap-it now\"")]
+    [InlineData("watch -n 1 \"rg -n 'zap-it' docs; zap-it now\"")]
     [InlineData("\"/usr/local/bin/zap-it\" now")]
     [InlineData("echo $(zap-it now)")]
     [InlineData("echo \"$(zap-it now)\"")]
@@ -101,7 +107,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
 
     // Refused on the first try and the identical retry: a block, never a warn.
     [Theory]
-    [Trait("Job", "contract: guard-system-nudges.md the shipped indirect-dydo nudges block dydo run through npx, dotnet or python, however the line spells the wrapper")]
+    [Trait("Job", "contract: guard-system-nudges.md the shipped indirect-dydo nudges block dydo run through npx, dotnet, python or a shell (bash, sh, pwsh, powershell), however the line spells the wrapper")]
     [InlineData("Bash", "npx dydo check")]
     [InlineData("Bash", "npx -q dydo check")]
     [InlineData("Bash", "npx --yes dydo index")]
@@ -113,6 +119,8 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     [InlineData("Bash", "python dydo check")]
     [InlineData("Bash", "python3 dydo check")]
     [InlineData("Bash", "py dydo check")]
+    [InlineData("Bash", "bash dydo check")]
+    [InlineData("Bash", "sh dydo check")]
     [InlineData("Bash", "bash -c \"dydo check\"")]
     [InlineData("Bash", "sh -c 'dydo check'")]
     [InlineData("Bash", "pwsh -Command dydo check")]
@@ -131,6 +139,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     [InlineData("dydo check")]
     [InlineData("npx prettier --check .")]
     [InlineData("dotnet tool list")]
+    [InlineData("dotnet tool run other-tool --flag")]
     [InlineData("bash scripts/build.sh")]
     [InlineData("bash dydo-helper.sh")]
     [InlineData("python tools/dydo_report.py")]

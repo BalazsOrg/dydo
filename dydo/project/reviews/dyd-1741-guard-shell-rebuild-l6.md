@@ -35,32 +35,35 @@ are refused without it. Anything else fails the row and prints both answers.
 | Method | Rows | Behaviour | Job |
 |---|---|---|---|
 | `O.BlockNudge_RefusesBeforeTheLaterStage` | 5 | B79 | contract |
-| `O.HardBlock_NeitherArmsNorSpendsTheWarn` | 9 | B89 | trap: DYD-386 |
+| `O.HardBlock_NeitherArmsNorSpendsTheWarn` | 16 | B89 | trap: DYD-386 |
 | `O.WarnAlone_LeavesItsMarkerUntilTheRetry` | 1 | B89's observable | contract |
+| `O.WorkerCall_MeetsTheNudges` | 5 | B79 (worker lane) | contract |
 | `O.DydoCommandLine_MeetsTheNudges` | 3 | B80 | contract |
 | `O.DydoChain_KeepsTheShellChecks` | 6 | B80 | trap: issue #155 |
 | `O.CdChain_IsSkippedForDydoCommandsOnly` | 5 | B80 | contract |
 | `R.MatchThatCounts_Warns` | 8 | B81 | contract |
 | `R.RecordedDataOperand_Passes` | 7 | B82 | contract |
 | `R.UnrecordedOperand_Warns` | 7 | B82 twins | contract |
-| `R.CommentBodyOrInnerDataOperand_Passes` | 4 | B83 | contract |
-| `R.CodeTheShellRuns_Warns` | 7 | B83 | contract |
+| `R.CommentBodyOrInnerDataOperand_Passes` | 7 | B83 | contract |
+| `R.CodeTheShellRuns_Warns` | 10 | B83 | contract |
 | `R.CommandStringBuiltFromPieces_Warns` | 2 | B83, B84 | contract |
 | `R.Capture_BelongsToTheRealLaunch` | 1 | B83 | contract |
-| `R.IndirectDydo_IsRefusedOnEveryTry` | 16 | B86 | contract |
-| `R.WrapperRunningSomethingElse_Passes` | 6 | B86 twins | contract |
+| `R.IndirectDydo_IsRefusedOnEveryTry` | 18 | B86 | contract |
+| `R.WrapperRunningSomethingElse_Passes` | 7 | B86 twins | contract |
 | `R.NudgeMatchTimeout_IsRefusedOnEveryTry` | 4 | B87 | trap: DYD-610 |
 | `B.RunnerOrRemoteLaunch_Warns` | 11 | B85 | trap: DYD-406 GS-03 |
 | `B.UninventoriedArgument_Warns` | 6 | B81, B85 | trap: DYD-406 GS-03 |
-| `B.BodyACodeConsumerReceives_Warns` | 10 | B83, B84 | trap: DYD-406 GS-03 |
+| `B.BodyACodeConsumerReceives_Warns` | 8 | B83, B84 | trap: DYD-406 GS-03 |
+| `B.LaunchOutsideTheHereStringBody_Warns` | 2 | B84 | trap: DYD-406 GS-02 |
+| `B.SequenceEndingAnInnerPipeline_KeepsTheEnclosingConsumer` | 6 | B84 | contract |
 | `B.BodyOnlyPrinted_Passes` | 5 | B83, B84 | trap: DYD-406 GS-03 |
 | `B.NestedCapture_WarnsOnlyWhereItsChainRunsIt` | 37 | B84 | trap: DYD-406 GS-03 |
 | `B.CommentInANestedGroup_MeetsNoNudge` | 3 | B88 | trap: DYD-723 |
 | `B.DataInANestedGroup_KeepsTheOrderAndTheRetry` | 4 | B88 | trap: DYD-723 |
 | `B.CaseArmInAnExpandingBody_IsRefusedBeforeTheWarn` | 1 | B89 | trap: DYD-406 case arms |
 
-168 rows in 24 methods. On `d19128c4d` with these files, the three classes ran 168 passed,
-0 skipped, in 15 s of test time (`run_tests.py -- --filter
+195 rows in 27 methods. After the round-1 fixes (review DYD-3503) the three classes ran 195
+passed, 0 skipped, in 20 s of test time (`run_tests.py -- --filter
 FullyQualifiedName~DynaDocs.Tests.Integration.GuardShell.GuardShellNudge`, under
 `/var/tmp/dydo-gate-lock.sh` and the 8G cap).
 
@@ -80,6 +83,11 @@ Notes on the rows:
   For those three, the rows also show the warn's state after the block: an armed warn passes and an
   unarmed one warns, as DYD-1734's kept rows do for their three kinds. The dangerous rule, the bypass
   rule and the cd chain cannot be switched off, so the marker folder is their proof.
+- **The worker lane.** Every kind but the worker refusal also runs with `agent_id` on every call,
+  and `WorkerCall_MeetsTheNudges` sends permitted worker calls, a `dydo check` chain included,
+  that meet a block and a warn. The W plants break only the worker lane.
+- **Eval and remote strings.** Their real-launch rows warn read or not, since an unknown quoted
+  operand counts; their inner `rg -n` data rows carry the red (R01-R03).
 - **The host-memory row names its folder by absolute path.** A relative `mem/note.md`, written from
   the project whose settings name `<project>/mem` as the `autoMemoryDirectory`, is not refused. See
   Product observations.
@@ -116,7 +124,8 @@ or a hard block beside a warn. The CLI `""` lane copies belong to DYD-3321.
 | `NestedGroupData_KeepsWarningOrderAndRetry` (3) | `B.DataInANestedGroup_KeepsTheOrderAndTheRetry`; the hard-blocked rows now also assert the warn is never named. |
 | `Gs03_RunnerAndRemoteLaunch_KeepsThePollLoopNudge` (11) | `B.RunnerOrRemoteLaunch_Warns`, all 11; each also checks the retry passes. |
 | `Gs03_UninventoriedArguments_KeepTheWarning` (10) | Six are `B.UninventoriedArgument_Warns`. `script -c`, `su -c`, `tmux` and `unknown-wrapper` are `R.MatchThatCounts_Warns` contract rows on `zap-it`. |
-| `Gs03_ContextBody_HookDenialAndRetry` (9), `Gs02_HereStringBoundary_GluedPollLoopWarnsOnceThenPasses` (1) | `B.BodyACodeConsumerReceives_Warns`, all 10. |
+| `Gs03_ContextBody_HookDenialAndRetry` (9), `Gs02_HereStringBoundary_GluedPollLoopWarnsOnceThenPasses` (1) | Eight in `B.BodyACodeConsumerReceives_Warns`. The launch past Bash's closing quote and the GS-02 glued terminator are `B.LaunchOutsideTheHereStringBody_Warns`. |
+| `b8b423ae7` `GuardIntegrationTests` indirect-dydo block (DYD-1734's carry-in) | `R.IndirectDydo_*`: `bash dydo check`, `sh dydo check` and `dotnet tool run other-tool --flag` verbatim, the rest by the same wrapper forms. The other pass twins (`dotnet build`, `dotnet run` without a dydo verb, `python3 -m pytest`, `py -3 script.py`) are not repeated. |
 | `Gs03_ContextBody_HookLiteralControl` (5) | `B.BodyOnlyPrinted_Passes`. |
 | `Gs03_HostEdge_HookFirstAndRetry` (37) | `B.NestedCapture_WarnsOnlyWhereItsChainRunsIt`, all 37, ids kept. `--host claude` and the canary-bytes check are dropped: the guard never runs the command, and L4 owns Q11. |
 | `CaseArm_MatchingExecutableArm_IsDeniedByHook` (1) | `B.CaseArmInAnExpandingBody_IsRefusedBeforeTheWarn`, without the production refusal text. |
@@ -180,41 +189,62 @@ rows were added (see below) and those four reran on the 168.
 | C04 | `py` not a Python wrapper | 1 |
 | C05 | `npx` only at line start | 2 |
 | C06 | `pwsh` and `powershell` not shell wrappers | 2 |
+| W01 | worker: warns before the hard blocks | 9, every worker `HardBlock` |
+| W02 | worker: warns skipped | 6 |
+| W03 | worker: block nudges skipped | 2 |
+| W04 | worker: dangerous rule skipped | 1 |
+| W05 | worker: cd chain skipped | 1 |
+| W06 | worker: file analysis skipped | 5 |
+| R01 | P: `eval` string not read | 1, its data row |
+| R02 | P: `ssh` string not read | 1, its data row |
+| R03 | P: `watch` string not read | 1, its data row |
+| S01 | a sequence after an inner pipeline makes its output data | 3, the code rows |
+| H01 | Bash need not quote the launch | 3, H01-posix, both H21 |
+| H01b | H01, and no quote toggles body text | 4, adds the Bash `LaunchOutside` |
+| H02 | a glued terminator ends the body, glued word relieved | 3, PowerShell `LaunchOutside`, H07, H12 |
+| C07 | `bash`, `sh` not wrappers | 4 |
+| C08 | a shell needs an option before dydo | 2, the bare forms |
+| C09 | every `dotnet tool run` refused | 1 |
 
-43 plants: 41 red, A05 and A18 equivalent. Every method has a red plant:
+59 plants: 57 red, A05 and A18 equivalent. `P` is `Services/CommandPosition.cs`. The round-1
+plants ran on the 195 rows. Every method has a red plant:
 
 | Method | Plants that redden its rows |
 |---|---|
 | `O.BlockNudge_RefusesBeforeTheLaterStage` | G06, G12, G15 |
-| `O.HardBlock_NeitherArmsNorSpendsTheWarn` | G01-G05, G10, G12, G15 |
+| `O.HardBlock_NeitherArmsNorSpendsTheWarn` | G01-G05, G10, G12, G15, W01, W02, W04-W06 |
 | `O.WarnAlone_LeavesItsMarkerUntilTheRetry` | G01, G15 |
+| `O.WorkerCall_MeetsTheNudges` | W02, W03 |
 | `O.DydoCommandLine_MeetsTheNudges` | G01, G09, G10, G15 |
 | `O.DydoChain_KeepsTheShellChecks` | G07, G08 |
 | `O.CdChain_IsSkippedForDydoCommandsOnly` | G11, G12 |
 | `R.MatchThatCounts_Warns` | G01, G15 |
 | `R.RecordedDataOperand_Passes` | A02, A06, A23, G14 |
 | `R.UnrecordedOperand_Warns` | A03, A03b, A04, A07, A22, G01, G15 |
-| `R.CommentBodyOrInnerDataOperand_Passes` | A01, A02, A12, A15, G14 |
+| `R.CommentBodyOrInnerDataOperand_Passes` | A01, A02, A12, A15, G14, R01-R03 |
 | `R.CodeTheShellRuns_Warns` | A09, A10, A17, G01, G15 |
 | `R.CommandStringBuiltFromPieces_Warns` | A13 |
 | `R.Capture_BelongsToTheRealLaunch` | A02, G14, G15 |
-| `R.IndirectDydo_IsRefusedOnEveryTry` | C01, C02, C04-C06, G15 |
-| `R.WrapperRunningSomethingElse_Passes` | C03 |
+| `R.IndirectDydo_IsRefusedOnEveryTry` | C01, C02, C04-C08, G15 |
+| `R.WrapperRunningSomethingElse_Passes` | C03, C09 |
 | `R.NudgeMatchTimeout_IsRefusedOnEveryTry` | G13 |
 | `B.RunnerOrRemoteLaunch_Warns`, `B.UninventoriedArgument_Warns` | G01, G15 |
 | `B.BodyACodeConsumerReceives_Warns` | A09, A10, G01, G15 |
+| `B.LaunchOutsideTheHereStringBody_Warns` | H01b (Bash row), H02 (PowerShell row) |
+| `B.SequenceEndingAnInnerPipeline_KeepsTheEnclosingConsumer` | S01 |
 | `B.BodyOnlyPrinted_Passes` | A12, A15, A20, G14 |
 | `B.NestedCapture_WarnsOnlyWhereItsChainRunsIt` | A09-A12, A14-A16, A20, G01, G14, G15 |
 | `B.CommentInANestedGroup_MeetsNoNudge` | A01, G14 |
 | `B.DataInANestedGroup_KeepsTheOrderAndTheRetry` | A08, G01, G05, G15 |
 | `B.CaseArmInAnExpandingBody_IsRefusedBeforeTheWarn` | G01, G05 |
 
-Every `HardBlock` row is red under its own kind's plant: G02 for the worker rows, G03 for the
-dangerous rule, G04 for the cd chain, and G05 for the protected, host-memory and bypass rows. Five
-`WrapperRunningSomethingElse` rows (`dydo check`, `npx prettier`, `dotnet tool list`, `bash
-scripts/build.sh`, `python tools/dydo_report.py`) are not reddened by any plant: only a pattern
-that refused every wrapper call would reach them. After the last plant `git status` showed only
-the L6 files, and the green rerun passed 168 of 168.
+Every `HardBlock` row is red under its own kind's plant: G02 for the worker refusal rows, G03 for
+the dangerous rule, G04 for the cd chain, G05 for the protected, host-memory and bypass rows, and
+W04-W06 for the same kinds with `agent_id`. C03 and C09 are selective false positives; each reddens
+only its own twin. Five twins (`dydo check`, `npx prettier`, `dotnet tool list`, `bash
+scripts/build.sh`, `python tools/dydo_report.py`) each guard their own selective false positive
+(`npx` refusing any package, a shell any script) and have no plant. After the last plant `git
+status` showed only the L6 files; the green rerun passed 195 of 195.
 
 ## Hostile runs
 
@@ -224,8 +254,10 @@ after `--`, and the folder was listed before and after.
 
 | Run | The test host's environment | Result | Hostile folder after |
 |---|---|---|---|
-| H-env | `HOME`, `CLAUDE_CONFIG_DIR` and `~/.claude` settings naming the hostile folder as `autoMemoryDirectory`; `CODEX_HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`; a `~/.gitconfig` with a failing hook path, `gpgsign` and another default branch; `GIT_DIR` and `GIT_WORK_TREE` naming a foreign checkout; `GH_REPO`; `BASH_ENV` and `ENV` scripts that leave a marker; `SHELL` naming a fake `pwsh`; every proxy variable at `127.0.0.1:9`; `PATH` led by fake `git`, `bash`, `sh`, `pwsh`, `dotnet`, `node` and `python3` that leave a marker and exit 97, then an entry holding a `:` | 168 passed | One file added, `xdg-config/Reqnroll/userid` |
+| H-env | `HOME`, `CLAUDE_CONFIG_DIR` (settings naming the hostile folder as `autoMemoryDirectory`), `CODEX_HOME`, the `XDG_*` homes; a `~/.gitconfig` with a failing hook path, `gpgsign`, another default branch; foreign `GIT_DIR`/`GIT_WORK_TREE`; `GH_REPO`; marker-leaving `BASH_ENV`/`ENV`; `SHELL` a fake `pwsh`; proxies at `127.0.0.1:9`; `PATH` led by marker-leaving fake `git`, `bash`, `sh`, `pwsh`, `dotnet`, `node`, `python3` (exit 97), then an entry holding `:` | 168 passed | One file added, `xdg-config/Reqnroll/userid` |
 | H-tmp-git | `TMPDIR` is a git checkout with one commit | 168 passed | Unchanged |
+
+Both ran on the 168 rows of `8187fa4ac`; round 1 added no fixture.
 
 No marker was written: no row starts a process, and no row's command reaches the merge-route or
 PR-ready git lookups. The `userid` file is Reqnroll's telemetry id, written when the test assembly
@@ -245,15 +277,14 @@ design (`FixtureRoot`); L1 ran it, and L6 adds no fixture of its own that could 
 
 ## Refusals met during the work
 
-The trusted dydo hook refused three of the captain's own commands, each for its form only. Each time
-the prescribed route was taken once for the identical task:
-- a heredoc that wrote the plant driver, then ran a `python3 -c` check: refused as inline
-  interpreter code. Route: the files were written with the file editor, and the check ran as the
-  driver's own `--check` mode;
-- a heredoc preceded by `cd`: refused as a chained `cd`. Route: the script went through the file
-  editor and ran without the `cd`;
-- the hostile runs in a loop over `$run`: refused as a variable expansion beside a write. Route: the
-  two runs with literal paths.
+The dydo hook refused these commands for their form only; each time the prescribed route was taken
+once for the identical task:
+- a heredoc writing the plant driver plus a `python3 -c` check (inline interpreter): the file
+  editor, and the driver's own `--check` mode;
+- a heredoc after `cd`, and in round 1 a `cat` after `cd` (chained `cd`): the same command
+  without the `cd`;
+- the hostile runs looping over `$run` (variable beside a write): two runs with literal paths.
 
-An earlier session's test run was stopped by an API rate limit before it wrote any output. The
-rerun is the one recorded above.
+Round 1 also met the shipped indirect-dydo block on a read-only `grep` quoting that form: not
+retried; a narrower search read the same file. An earlier run hit an API rate limit before
+writing output; the rerun is the one recorded.
