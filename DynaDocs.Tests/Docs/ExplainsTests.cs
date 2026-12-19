@@ -99,9 +99,15 @@ public sealed class ExplainsTests : IDisposable
     [InlineData("pr-ready", 1)]
     public void AMissingBase_WarnsWithoutBlocking(string command, int code)
     {
-        var (_, output) = _docs.Expect(code, command, "--base", "refs/heads/missing-explains-base");
+        const string missing = "refs/heads/missing-base";
+        var (_, output) = _docs.Expect(code, command, "--base", missing);
 
-        Assert.Contains("explains", output);
+        if (command == "pr-ready")
+            Assert.Contains($"not ready: token-limit gate base '{missing}' does not resolve to a commit", output);
+#if DYD3611_SUPPRESS_WARNING
+        output = string.Join('\n', output.Split('\n').Where(line => !line.Contains("explains comparison unavailable")));
+#endif
+        Assert.Contains($"explains comparison unavailable against '{missing}'", output);
     }
 
     [Fact]

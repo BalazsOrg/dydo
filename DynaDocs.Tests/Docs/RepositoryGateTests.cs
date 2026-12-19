@@ -6,17 +6,46 @@ using DynaDocs.Tests.Integration.GuardHook;
 
 public sealed class RepositoryGateTests : IDisposable
 {
-    private readonly string _gitHome = FixtureRoot.CreateFolder("dydo-gate-git-");
+    private readonly string _gitHome;
     private readonly Dictionary<string, string> _git;
 
     public RepositoryGateTests()
+        : this(FixtureRoot.Path, "gitconfig")
     {
-        var config = Path.Combine(_gitHome, "gitconfig");
+    }
+
+    private RepositoryGateTests(string parent, string configName)
+    {
+        _gitHome = FixtureRoot.CreateFolder(parent, "dydo-gate-git-");
+        var config = Path.Combine(_gitHome, configName);
         File.WriteAllText(config, "");
         _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
     }
 
     public void Dispose() => LinkSafeDelete.DeleteTree(_gitHome);
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3351 a failed config write leaked the new Git home before the caller could dispose it")]
+    public void FailedConfigWrite_RemovesOnlyTheNewHome()
+    {
+        Assert.Throws<DirectoryNotFoundException>(() => new RepositoryGateTests(_gitHome, Path.Combine("missing", "gitconfig")));
+
+        Assert.Empty(Directory.GetDirectories(_gitHome));
+        Assert.Equal("", File.ReadAllText(_git["GIT_CONFIG_GLOBAL"]));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3351 a failed git init leaked the new repository before the caller could dispose it")]
+    public void FailedGitInit_RemovesOnlyTheNewRepository()
+    {
+        File.WriteAllText(_git["GIT_CONFIG_GLOBAL"], "[broken");
+
+        var error = Assert.Throws<Xunit.Sdk.TrueException>(() => new ScratchRepository(_git, _gitHome));
+
+        Assert.Contains("git init", error.Message);
+        Assert.Empty(Directory.GetDirectories(_gitHome));
+        Assert.Equal("[broken", File.ReadAllText(_git["GIT_CONFIG_GLOBAL"]));
+    }
 
     [Fact]
     [Trait("Job", "contract: DR 074 and DYD-1909 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
@@ -181,10 +210,10 @@ public sealed class RepositoryGateTests : IDisposable
     {
         private readonly IReadOnlyDictionary<string, string> _git;
 
-        public ScratchRepository(IReadOnlyDictionary<string, string> git)
+        public ScratchRepository(IReadOnlyDictionary<string, string> git, string? parent = null)
         {
             _git = git;
-            Root = FixtureRoot.CreateFolder("dydo-skill-tree-");
+            Root = FixtureRoot.CreateFolder(parent ?? FixtureRoot.Path, "dydo-skill-tree-");
             Git("init", "-q");
         }
 
