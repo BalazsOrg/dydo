@@ -23,12 +23,12 @@ internal sealed class LinearBoard
 
     public LinearBoard Add(
         int number, string type = "unstarted", string? assignee = null, string labels = "Feature",
-        int priority = 0, string project = InMap, bool archived = false)
+        int priority = 0, string project = InMap, bool archived = false, int? parent = null)
     {
         // dydo reads labels(first: 10) and never pages them, so Linear never sends an eleventh (DR 063 §2).
         if (labels.Split(',').Length > 10)
             throw new ArgumentException("Linear sends at most the ten labels dydo asks for", nameof(labels));
-        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived);
+        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived, parent);
         return this;
     }
 
@@ -67,10 +67,12 @@ internal sealed class LinearBoard
     {
         var json = Issue(
             issue.Number, issue.Type, issue.Project, issue.Assignee,
+            parent: issue.Parent is int n ? $$"""{"id":"id-{{n}}","identifier":"DYD-{{n}}"}""" : "null",
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
         return issue.Archived ? Archived(json) : json;
     }
 
-    private sealed record Item(int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived);
+    private sealed record Item(int Number, string Type, string? Assignee, string Labels, int Priority, string Project,
+        bool Archived, int? Parent);
 }
