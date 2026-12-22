@@ -71,6 +71,84 @@ public class InstallNudgeTests : GuardHookTestBase
     public static TheoryData<string> OtherCommands => [.. NoInstalls];
 
     [Theory]
+    [Trait("Job", "trap: DYD-3278 a redirect hid a package or its target counted as a package")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s 2>/dev/null", "pnpm install")]
+    [InlineData("pnpm -C 'my viewer' install --frozen-lockfile --store-dir '/tmp/my store' > 'my log' 2>&1", "pnpm -C 'my viewer' install")]
+    [InlineData("pnpm install --frozen-lockfile 2>&1", "pnpm install")]
+    [InlineData("pnpm --store-dir '/tmp/my store' install --frozen-lockfile 2>log", "pnpm --store-dir '/tmp/my store' install")]
+    [InlineData("pnpm 2>log install --frozen-lockfile", "pnpm 2>log install")]
+    [InlineData("env CI=1 pnpm -C viewer install --frozen-lockfile 2>log --", "pnpm -C viewer install")]
+    [InlineData("npm ci --cache=/tmp/c >>log", "npm ci")]
+    [InlineData("npm ci --cache 2>/dev/null '/tmp/my cache'", "npm ci")]
+    [InlineData("dotnet restore 2>/dev/null 'my app.sln'", "dotnet restore")]
+    public async Task Redirect_LeavesRestoreQuietAndPackageVisible(string restore, string capture)
+    {
+        await InitProjectAsync("none");
+        AssertAllowed("Bash", await ShellAsync("Bash", restore));
+
+        foreach (var package in new[] { "left-pad", "'left-pad'", "\"left-pad\"" })
+        {
+            var command = $"{restore} {package}";
+            var first = await ShellAsync("Bash", command);
+            Assert.Contains($"needs the user's permission ({capture}).", first.AssertPreToolUseDenied());
+            AssertAllowed("Bash", await ShellAsync("Bash", command));
+        }
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-3279 only the documented restore options qualify, with either value separator")]
+    [InlineData("dotnet restore --no-cache")]
+    [InlineData("npm ci --offline")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s --offline")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir /tmp/s --offline")]
+    [InlineData("pnpm --store-dir /tmp/s install --offline --frozen-lockfile")]
+    public async Task UnlistedRestoreOption_MeetsTheInstallWarning(string command)
+    {
+        await InitProjectAsync("none");
+        var first = await ShellAsync("Bash", command);
+        Assert.Contains("Installing or adding a library or tool", first.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3280 quoted test data or an option value stole the real install verb")]
+    [InlineData("npm run test -- -t \"should install dependencies\"")]
+    [InlineData("pnpm --filter 'add' run test -- 'install dependencies'")]
+    [InlineData("npm --cache='/tmp/my cache' run test -- -t 'should update dependencies'")]
+    public async Task TestData_IsQuietAndDoesNotStealTheNextCapture(string test)
+    {
+        await InitProjectAsync("none");
+        AssertAllowed("Bash", await ShellAsync("Bash", test));
+
+        var first = await ShellAsync("Bash", $"{test}; pnpm --store-dir /tmp/s add left-pad");
+        Assert.Contains("needs the user's permission (pnpm --store-dir /tmp/s add).", first.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3276 a longer option name swallowed a following package")]
+    [InlineData("npm install --cache-min=9999")]
+    [InlineData("npm install --cache-max=0")]
+    public async Task CacheLimit_DoesNotTakeAnotherValue(string install)
+    {
+        await InitProjectAsync("none");
+        AssertAllowed("Bash", await ShellAsync("Bash", install));
+
+        var first = await ShellAsync("Bash", $"{install} 2>log 'left-pad'");
+        Assert.Contains("needs the user's permission (npm install).", first.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-nudges.md the first matching command supplies the capture")]
+    [InlineData("pip install requests; pnpm install 2>log left-pad", "pip install")]
+    [InlineData("pnpm install 2>log left-pad; pip install requests", "pnpm install")]
+    [InlineData("npm ci --cache '/tmp/my cache' | pnpm add left-pad", "pnpm add")]
+    public async Task FirstInstall_SuppliesTheCapture(string command, string capture)
+    {
+        await InitProjectAsync("none");
+        var first = await ShellAsync("Bash", command);
+        Assert.Contains($"needs the user's permission ({capture}).", first.AssertPreToolUseDenied());
+    }
+
+    [Theory]
     [MemberData(nameof(InstallCommands))]
     public async Task Install_MeetsTheNudgeOnce_AndTheSameRetryPasses(string command)
     {
