@@ -7,14 +7,41 @@ const path = require('node:path');
 const { test } = require('node:test');
 const pkg = require('../package.json');
 
+function copyPackage(root) {
+  const literalPath = /^\w[\w.-]*(?:\/\w[\w.-]*)*$/;
+  assert.ok(Array.isArray(pkg.files), 'Expected a package files list');
+  for (const entry of ['package.json', ...pkg.files]) {
+    const relative = entry.replace(/\/$/, '');
+    assert.match(relative, literalPath, 'Expected a relative package file or directory: ' + entry);
+    let parent = path.dirname(__dirname);
+    for (const part of relative.split('/').slice(0, -1)) {
+      parent = path.join(parent, part);
+      assert.ok(fs.lstatSync(parent).isDirectory(), 'Expected a package directory, not a link: ' + parent);
+    }
+    fs.cpSync(path.join(__dirname, '..', relative), path.join(root, relative), {
+      recursive: true,
+      filter(source) {
+        const stat = fs.lstatSync(source);
+        assert.ok(stat.isFile() || stat.isDirectory(), 'Unsupported package entry: ' + source);
+        return true;
+      },
+    });
+  }
+  const postinstall = pkg.scripts.postinstall.split(' ');
+  assert.equal(postinstall.length, 2, 'Expected node and a single postinstall script');
+  assert.equal(postinstall[0], 'node');
+  for (const script of [pkg.bin.dydo, postinstall[1]]) {
+    assert.match(script, literalPath, 'Expected a relative package script: ' + script);
+    assert.ok(fs.lstatSync(path.join(root, script)).isFile(), 'Expected a packaged script: ' + script);
+  }
+}
+
 function packageFixture(t) {
   const temp = fs.realpathSync(os.tmpdir());
   if (path.dirname(temp) === temp) throw new Error('Choose a temporary directory below the filesystem root');
   const root = fs.mkdtempSync(path.join(temp, 'dydo package-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
-  for (const entry of ['package.json', 'install.js', 'lib', 'bin']) {
-    fs.cpSync(path.join(__dirname, '..', entry), path.join(root, entry), { recursive: true });
-  }
+  copyPackage(root);
   const windows = process.platform === 'win32';
   const env = {
     HOME: root, USERPROFILE: root, TMP: root, TEMP: root, TMPDIR: root,
