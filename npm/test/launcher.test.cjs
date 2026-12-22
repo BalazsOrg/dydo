@@ -1,202 +1,135 @@
+'use strict';
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { after, test } = require('node:test');
-const childProcess = require('node:child_process');
-const { spawnSync } = childProcess;
+const { test } = require('node:test');
+const pkg = require('../package.json');
 
-const packageRoot = path.resolve(__dirname, '..');
-const launcherPath = require.resolve('../bin/dydo.cjs');
-const platformModule = require('../lib/platform');
-const pathsModule = require('../lib/paths');
-const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dydo-launcher-'));
-
-after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
-
-function prepareFixture() {
-  fs.rmSync(fixtureRoot, { recursive: true, force: true });
-  fs.mkdirSync(fixtureRoot, { recursive: true });
-  fs.cpSync(path.join(packageRoot, 'bin'), path.join(fixtureRoot, 'bin'), { recursive: true });
-  fs.cpSync(path.join(packageRoot, 'lib'), path.join(fixtureRoot, 'lib'), { recursive: true });
+function packageFixture(t) {
+  const temp = fs.realpathSync(os.tmpdir());
+  if (path.dirname(temp) === temp) throw new Error('Choose a temporary directory below the filesystem root');
+  const root = fs.mkdtempSync(path.join(temp, 'dydo package-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+  for (const entry of ['package.json', 'install.js', 'lib', 'bin']) {
+    fs.cpSync(path.join(__dirname, '..', entry), path.join(root, entry), { recursive: true });
+  }
+  const windows = process.platform === 'win32';
+  const env = {
+    HOME: root, USERPROFILE: root, TMP: root, TEMP: root, TMPDIR: root,
+    PATH: '/usr/bin:/bin',
+  };
+  // QUIRK(Node): spawn inherits NODE_V8_COVERAGE even with a replacement environment.
+  if (process.env.NODE_V8_COVERAGE) env.NODE_V8_COVERAGE = path.join(root, 'v8');
+  if (windows) {
+    env.SystemRoot = process.env.SystemRoot;
+    const system = path.join(env.SystemRoot, 'System32');
+    env.PATH = [system, path.join(system, 'WindowsPowerShell', 'v1.0')].join(';');
+    env.APPDATA = env.LOCALAPPDATA = root;
+  }
+  const native = path.join(root, 'native');
+  const binary = path.join(native, windows ? 'dydo.exe' : 'dydo');
+  const options = { cwd: root, env, timeout: 15000, windowsHide: true, encoding: 'utf8' };
+  function run(args, input) {
+    const result = spawnSync(process.execPath, args, { ...options, input });
+    assert.ifError(result.error);
+    assert.equal(result.signal, null, result.stderr);
+    return result;
+  }
+  function command(name, code) {
+    fs.mkdirSync(native);
+    if (windows) fs.copyFileSync(process.execPath, binary);
+    else fs.symlinkSync(process.execPath, binary);
+    fs.writeFileSync(path.join(root, name), code);
+  }
+  return { root, native, binary, options, run, command, launcher: pkg.bin.dydo };
 }
 
-function runLauncher(...args) {
-  return spawnSync(process.execPath, [path.join(fixtureRoot, 'bin', 'dydo.cjs'), ...args], {
-    encoding: 'utf8',
-    timeout: 30000
-  });
-}
+module.exports = { packageFixture };
 
-function installNodeFixture() {
-  const platform = require(path.join(fixtureRoot, 'lib', 'platform'));
-  const paths = require(path.join(fixtureRoot, 'lib', 'paths'));
-  const binaryPath = paths.getBinaryPath(platform.getPlatformInfo());
-  fs.mkdirSync(path.dirname(binaryPath), { recursive: true });
-  fs.copyFileSync(process.execPath, binaryPath);
-  return binaryPath;
-}
-
-function reloadCanonicalLauncher() {
-  delete require.cache[launcherPath];
-  require(launcherPath);
-}
-
-test('canonical launcher reports unsupported and missing-binary failures', (t) => {
-  const errors = [];
-  const exits = [];
-  const stopped = new Error('exit');
-  t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
-  t.mock.method(process, 'exit', (code) => { exits.push(code); throw stopped; });
-  t.mock.method(platformModule, 'getPlatformInfo', () => ({ supported: false, error: 'unsupported fixture' }));
-
-  assert.throws(reloadCanonicalLauncher, error => error === stopped);
-
-  platformModule.getPlatformInfo = () => ({ supported: true, binaryName: 'dydo-fixture' });
-  t.mock.method(pathsModule, 'getBinaryPath', () => 'missing-fixture');
-  t.mock.method(pathsModule, 'isBinaryInstalled', () => false);
-  assert.throws(reloadCanonicalLauncher, error => error === stopped);
-  assert.deepEqual(exits, [2, 2]);
-  assert.match(errors.join('\n'), /unsupported fixture/);
-  assert.match(errors.join('\n'), /binary not found/);
-});
-
-test('canonical launcher preserves child error, code, and signal exits', (t) => {
-  const children = [];
-  const exits = [];
-  const errors = [];
-  const stopped = new Error('exit');
-  let stopOnExit = false;
-  t.mock.method(platformModule, 'getPlatformInfo', () => ({ supported: true, binaryName: 'dydo-fixture' }));
-  t.mock.method(pathsModule, 'getBinaryPath', () => 'binary-fixture');
-  t.mock.method(pathsModule, 'isBinaryInstalled', () => true);
-  t.mock.method(childProcess, 'spawn', () => {
-    const child = new (require('node:events').EventEmitter)();
-    children.push(child);
-    return child;
-  });
-  t.mock.method(process, 'exit', code => {
-    exits.push(code);
-    if (stopOnExit) throw stopped;
-  });
-  t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
-
-  reloadCanonicalLauncher();
-  stopOnExit = true;
-  assert.throws(() => children[0].emit('error', new Error('launch fixture')), error => error === stopped);
-  stopOnExit = false;
-  reloadCanonicalLauncher();
-  stopOnExit = true;
-  assert.throws(() => children[1].emit('exit', 23, null), error => error === stopped);
-  stopOnExit = false;
-  reloadCanonicalLauncher();
-  stopOnExit = true;
-  assert.throws(() => children[2].emit('exit', null, 'SIGTERM'), error => error === stopped);
-  stopOnExit = false;
-  reloadCanonicalLauncher();
-  stopOnExit = true;
-  assert.throws(() => children[3].emit('exit', null, null), error => error === stopped);
-
-  assert.deepEqual(exits, [2, 23, 1, 0]);
-  assert.match(errors.join('\n'), /launch fixture/);
-});
-
-test('canonical platform and path helpers retain supported, unsupported, and marker behavior', (t) => {
-  let platform = 'win32';
-  let architecture = 'x64';
-  let markerExists = true;
-  const writes = [];
-  t.mock.method(os, 'platform', () => platform);
-  t.mock.method(os, 'arch', () => architecture);
-  t.mock.method(fs, 'existsSync', () => markerExists);
-  t.mock.method(fs, 'readFileSync', () => ' 3.0.0-beta.3 \n');
-  t.mock.method(fs, 'mkdirSync', (...args) => writes.push(['mkdir', ...args]));
-  t.mock.method(fs, 'writeFileSync', (...args) => writes.push(['write', ...args]));
-
-  const supported = platformModule.getPlatformInfo();
-  assert.deepEqual(supported, {
-    supported: true, platform: 'win32', arch: 'x64', rid: 'win-x64',
-    binaryName: 'dydo.exe', archiveExt: '.zip'
-  });
-  assert.match(platformModule.getDownloadUrl('3.0.0', supported), /v3\.0\.0\/dydo-win-x64\.zip$/);
-  platform = 'plan9';
-  architecture = 'mips';
-  assert.deepEqual(platformModule.getPlatformInfo(), {
-    supported: false, platform: 'plan9', arch: 'mips',
-    error: 'Unsupported platform: plan9-mips. Supported: win-x64, linux-x64, linux-arm64, osx-x64, osx-arm64'
-  });
-
-  assert.equal(pathsModule.isBinaryInstalled(supported), true);
-  assert.equal(pathsModule.getInstalledVersion(), '3.0.0-beta.3');
-  markerExists = false;
-  assert.equal(pathsModule.getInstalledVersion(), null);
-  pathsModule.setInstalledVersion('4.0.0');
-  assert.equal(writes.length, 2);
-  assert.equal(writes[0][0], 'mkdir');
-  assert.deepEqual(writes[1].slice(-1), ['4.0.0']);
-});
-
-test('reports a missing native binary with the documented exit status', () => {
-  prepareFixture();
-
-  const result = runLauncher('--version');
-
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /Error: dydo binary not found\./);
-});
-
-test('preserves Node 22 synchronous spawn failure for an invalid Windows executable', { skip: process.platform !== 'win32' }, () => {
-  prepareFixture();
-  const platform = require(path.join(fixtureRoot, 'lib', 'platform'));
-  const paths = require(path.join(fixtureRoot, 'lib', 'paths'));
-  const binaryPath = paths.getBinaryPath(platform.getPlatformInfo());
-  fs.mkdirSync(path.dirname(binaryPath), { recursive: true });
-  fs.writeFileSync(binaryPath, 'not a Windows executable');
-
-  const result = runLauncher('measure');
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /spawn UNKNOWN/);
-  assert.doesNotMatch(result.stderr, /Error launching dydo:/);
-});
-
-for (const status of [0, 23, 77]) {
-  test(`forwards representative arguments and streams from a native exit ${status}`, async (t) => {
-    prepareFixture();
-    const binaryPath = installNodeFixture();
-    const expectedArgs = ['--flag', 'two words', '', 'x"y', 'a&b', 'C:\\path with spaces\\file', 'é', '--'];
-    const script = `process.stdout.write('OUT:${status}\\n'); process.stderr.write('ERR:${status}\\n'); process.stdout.write(JSON.stringify(process.argv.slice(2))); process.exit(Number(process.argv[1]));`;
-
-    const result = { status: null, stdout: '', stderr: '' };
-    const fixtureLauncher = path.join(fixtureRoot, 'bin', 'dydo.cjs');
-    const originalArgv = process.argv;
-    t.after(() => { process.argv = originalArgv; });
-    process.argv = [process.execPath, fixtureLauncher, '-e', script, '--', String(status), ...expectedArgs];
-    t.mock.method(process, 'exit', code => { result.status = code; });
-    const spawn = childProcess.spawn;
-    let closed;
-    t.mock.method(childProcess, 'spawn', (command, args, options) => {
-      assert.equal(command, binaryPath);
-      assert.deepEqual(options, { stdio: 'inherit', windowsHide: false });
-      // Own the native child here: an intermediate launcher exits before its child closes.
-      const child = spawn(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
-      closed = new Promise(resolve => child.once('close', resolve));
-      t.after(async () => {
-        child.kill();
-        await closed;
-      });
-      child.stdout.setEncoding('utf8').on('data', data => { result.stdout += data; });
-      child.stderr.setEncoding('utf8').on('data', data => { result.stderr += data; });
-      return child;
+if (require.main === module) {
+  // Job: contract: DYD-105 preserves dydo arguments, standard streams and native exit status.
+  for (const status of [0, 23]) {
+    test(`dydo forwards a hook request and native exit ${status}`, t => {
+      const app = packageFixture(t);
+      fs.writeFileSync(path.join(app.root, 'console.cjs'), `
+        const cp = require('node:child_process');
+        const spawn = cp.spawn;
+        cp.spawn = (file, args, options) => {
+          if (options.windowsHide) throw new Error('ordinary command lost its console');
+          return spawn(file, args, options);
+        };
+      `);
+      app.command('guard', `
+        const input = require('node:fs').readFileSync(0, 'utf8');
+        console.log(JSON.stringify([process.argv.slice(2), input, process.env.DYDO_STATECHART_NPM_LIFETIME]));
+        console.error('hook diagnostic');
+        process.exitCode = ${status};
+      `);
+      const args = ['--flag', 'two words', '', 'x"y', 'a&b', 'C:\\path with spaces\\file', 'é', '--', 'statechart'];
+      const input = '{"tool_name":"Bash"}\n';
+      const result = app.run(['--require', './console.cjs', app.launcher, 'guard', ...args], input);
+      assert.equal(result.status, status, result.stderr);
+      assert.equal(result.stdout.trim(), JSON.stringify([args, input, null]));
+      assert.equal(result.stderr.trim(), 'hook diagnostic');
     });
+  }
 
-    delete require.cache[fixtureLauncher];
-    require(fixtureLauncher);
-    await closed;
+  // Job: trap: a skipped postinstall leaves a command on PATH with no binary to run.
+  test('dydo gives reinstall and .NET recovery when the binary is absent', t => {
+    const app = packageFixture(t);
+    const result = app.run([app.launcher, 'check']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /binary not found/i);
+    assert.match(result.stderr, /npm install -g dydo/);
+    assert.match(result.stderr, /dotnet tool install -g dydo/);
+  });
 
-    assert.equal(process.exit.mock.callCount(), 1);
-    assert.equal(result.status, status);
-    assert.equal(result.stdout, `OUT:${status}\n${JSON.stringify(expectedArgs)}`);
-    assert.equal(result.stderr, `ERR:${status}\n`);
+  // Job: contract: DYD-105 distinguishes a synchronous Windows spawn exception from a handled launch error.
+  test('an invalid Windows executable surfaces the synchronous spawn failure', t => {
+    const app = packageFixture(t);
+    fs.mkdirSync(app.native);
+    fs.writeFileSync(app.binary, 'invalid executable');
+    const args = [app.launcher, 'check'];
+    if (process.platform !== 'win32') {
+      fs.writeFileSync(path.join(app.root, 'windows.cjs'),
+        "require('node:child_process').spawn = () => { throw new Error('spawn UNKNOWN'); };");
+      args.unshift('--require', './windows.cjs');
+    }
+    const result = app.run(args);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /spawn UNKNOWN/);
+    assert.doesNotMatch(result.stderr, /Error launching dydo/);
+  });
+
+  // Job: trap: a native file can exist but fail to start, losing the reason for the launch failure.
+  test('a rejected spawn reports the OS error and exits 2', t => {
+    const app = packageFixture(t);
+    fs.mkdirSync(app.native);
+    fs.writeFileSync(app.binary, 'non-executable', { mode: 0o600 });
+    const args = [app.launcher, 'check'];
+    if (process.platform === 'win32') {
+      fs.writeFileSync(path.join(app.root, 'denied.cjs'), `
+        require('node:child_process').spawn = () => {
+          const child = new (require('node:events').EventEmitter)();
+          process.nextTick(() => child.emit('error', new Error('spawn EACCES')));
+          return child;
+        };
+      `);
+      args.unshift('--require', './denied.cjs');
+    }
+    const result = app.run(args);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /Error launching dydo: .*EACCES/);
+  });
+
+  // Job: trap: a signal leaves no native exit code and can accidentally become success.
+  test('a terminated command fails the caller with exit 1', t => {
+    const app = packageFixture(t);
+    app.command('check', "process.stdout.write('started', () => process.kill(process.pid, 'SIGTERM'));");
+    const result = app.run([app.launcher, 'check']);
+    assert.equal(result.stdout.trim(), 'started', result.stderr);
+    assert.equal(result.status, 1, result.stderr);
   });
 }
