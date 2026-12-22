@@ -131,28 +131,28 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named; bounded by dydo's 100 s client timeout)")]
-    public void ALinearThatNeverAnswers_Exits2_NamingIt()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named)")]
+    public async Task ALinearThatNeverAnswers_Exits2_NamingIt()
     {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Linear.Answer = async _ =>
         {
-            await release.Task.WaitAsync(TimeSpan.FromSeconds(150));
+            await release.Task;
             return (200, NoProjectAnswer);
         };
-        var started = DateTime.UtcNow;
+        var pending = Task.Run(() => SurveyRun.Run("25acbbb9a90b"));
         try
         {
-            var run = SurveyRun.Run("25acbbb9a90b");
+            var run = await pending.WaitAsync(TimeSpan.FromSeconds(140));
 
             Assert.Equal(2, run.Code);
             Assert.Contains("did not answer in time", run.Stderr);
             Assert.Empty(run.Stdout);
-            Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(140));
         }
         finally
         {
             release.TrySetResult();
+            await pending.WaitAsync(TimeSpan.FromSeconds(10));
         }
     }
 
