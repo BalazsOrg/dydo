@@ -53,11 +53,13 @@ Each path is one shell word, which can include quoted spaces. The store and cach
 accept both `--name path` and `--name=path`. Extra flags such as `--offline` or `--no-cache`
 on the three restores above warn. Bare `pnpm install` and `npm install` stay quiet.
 The JavaScript package managers warn on `add`, `dlx`, `create`, `update`, `up`, `upgrade`,
-`link` and `install` or `i` with a package.
+`link` and `install` or `i` with a package. Yarn's `global` and `workspace <name>` may come first.
 
 In Bash, a quoted number stays an argument. Both `--store-dir '2'>log` and
 `--store-dir '2'<<<x` give pnpm a directory named `2`. A package after either form warns.
 In `--store-dir 2>log /tmp/s`, the unquoted `2` selects stderr and `/tmp/s` is the directory.
+In `npm ci 2>&1>build.log`, the `1` belongs to the first of two adjacent redirects. This
+restore stays quiet. A package after `build.log` still warns.
 The combined output redirects `&>` and `&>>` take no leading descriptor, so
 `npm install 2&>log` requests the package `2`. A brace list such as `npm install {chalk,ora}`
 also warns, even when the shell reader stops at the opening brace.
@@ -66,19 +68,28 @@ Before the verb, npm's `--loglevel` and Yarn's `--cwd` each take a value. An npm
 `--global` can stand alone or take an explicit `true` or `false`. All three forms leave the
 following install verb visible.
 
-The guard sets aside a stored warning only when it can account for the arguments and
-redirects through the command boundary and identify a quiet restore or a run or test verb.
-An uncertain option value or a gap in the shell reading keeps the stored warning. For an
-unknown shell, both readings must support clearing it. Unfamiliar syntax can therefore warn
-even on a restore.
+The guard checks the spelling of each command word before treating a restore as quiet.
+In Bash, `--cache './artifacts/'*` can supply both a cache path and a package. Quoting the
+whole path as `'./artifacts/*'` or escaping the star as `./artifacts/\*` keeps it literal.
+An unset variable in `--cache $CACHE run install 'left-pad'` can leave `run` as the cache
+path and `install` as the verb. Both `$CACHE` and `"$CACHE"` can change value. A single-quoted
+`'$CACHE'` stays literal. A leading `NAME=$VALUE` and a `~` path cannot change the arguments, so
+`npm ci --cache ~/.npm` stays quiet. The guard never looks up variables or expands paths.
+
+Possible expansion, an uncertain option value or a gap in the shell reading keeps the
+stored warning. For an unknown shell, both readings must support clearing it. Unfamiliar
+syntax can therefore warn even on a restore, such as one split over lines with `\`.
 
 Other installers and commands the shell reader cannot resolve still use the stored pattern.
 It covers `npx -y`, `uv add`, `uv pip install`, `uv tool install`, `uvx`, `pipx`, `pip install`,
 `dotnet add`, `dotnet tool install`, `dotnet workload install`, `dotnet new install`, and installs
 with `apt`, `snap`, `flatpak`, `cargo`, `go`, `gem` and `brew`. A `pip install -r` still warns
 because the hook cannot establish whether the file names a new dependency. `uv sync --frozen`
-stays quiet. This check is best effort. A command in a shell script or an unfamiliar wrapper
-can escape detection.
+stays quiet.
+
+This check stops accidents, and it is best effort. It knowingly misses a command in a shell script
+or an unfamiliar wrapper, a program or verb the shell builds from a variable, `npx` without `-y`,
+`npm exec`, and rare verb aliases such as `npm in`.
 
 `dydo init` ships the warning. `dydo adopt` adds it when crossing 3.6.0 unless the same
 command pattern is already present. The guard recognizes the shipped warning by that pattern

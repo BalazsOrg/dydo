@@ -1,6 +1,8 @@
 namespace DynaDocs.Services;
 
-internal sealed class InstallCommandAnalysis
+using System.Text.RegularExpressions;
+
+internal sealed partial class InstallCommandAnalysis
 {
     private readonly HashSet<int> _resolved = [];
     private readonly List<Range> _warnings = [];
@@ -66,7 +68,11 @@ internal sealed class InstallCommandAnalysis
         words = [];
         var text = command.Source.Text;
         var end = command.WordRanges[program].End.Value;
-        var complete = !command.HeaderExpansion;
+        // A leading NAME=$VALUE sets one variable, whatever it expands to.
+        var assignments = command.Words.TakeWhile(word => word.Contains('=')).Count();
+        var literal = command.Source.Posix ? PosixLiteral() : PowerShellLiteral();
+        var complete = !command.HeaderExpansion
+            && command.WordRanges.Skip(assignments).All(span => literal.IsMatch(text[span]));
         foreach (var (span, word) in ArgumentSpans(command, program).OrderBy(part => part.Span.Start.Value))
         {
             var start = span.Start.Value;
@@ -76,8 +82,8 @@ internal sealed class InstallCommandAnalysis
                 continue;
             }
 
-            var gap = text.AsSpan(end, start - end).TrimStart(" \t");
-            if (!gap.IsEmpty && (word != null || !ReadRedirectPrefix(gap, command.Source, start, words)))
+            var gap = text[end..start].TrimStart(' ', '\t');
+            if (gap.Length != 0 && (word != null || !ReadFoldedNumbers(gap, text, start, words)))
                 complete = false;
             end = span.End.Value;
             if (word != null)
@@ -88,6 +94,15 @@ internal sealed class InstallCommandAnalysis
             end++;
         return complete && (end == text.Length || text[end] is ';' or '|' or '&' or '\n' or '\r' or ')' or '#');
     }
+
+    // One word that reaches the program as one argument, unchanged. An unquoted glob or brace and any
+    // variable or substitution can drop it or add others. A tilde always gives one argument.
+    [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n])*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
+    private static partial Regex PosixLiteral();
+
+    // PowerShell also reads curly quotes, splats, groups and --%, and can end an argument at its closing quote.
+    [GeneratedRegex("""^(?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E](?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E])*)\z""")]
+    private static partial Regex PowerShellLiteral();
 
     private static IEnumerable<(Range Span, string? Word)> ArgumentSpans(ShellReader.Command command, int program)
     {
@@ -117,28 +132,23 @@ internal sealed class InstallCommandAnalysis
         }
     }
 
-    private static bool ReadRedirectPrefix(ReadOnlySpan<char> prefix, ShellReader.Scope source, int redirect,
-        List<(string Text, int End)> words)
+    // The reader folds a number touching a redirect into it, even one that is an argument ('2'>log,
+    // 2&>log) or the previous redirect's target (2>&1>log). Only the first can be an argument.
+    private static bool ReadFoldedNumbers(string gap, string text, int redirect, List<(string Text, int End)> words)
     {
-        var raw = prefix.ToString();
-        if (raw.All(char.IsAsciiDigit))
-        {
-            if (source.Text[redirect] is '<' or '>')
-                return true;
-            if (source.Text[redirect] != '&')
-                return false;
-            words.Add((raw, redirect));
-            return true;
-        }
-
-        var reading = ShellReader.Read(raw, source.Posix);
-        if (reading.Failed || reading.Commands is not [var command]
-            || command.Words is not [var number] || number.Length == 0 || !number.All(char.IsAsciiDigit)
-            || command.RawWord(0) != raw)
+        var numbers = FoldedNumbers().Match(gap);
+        if (!numbers.Success)
             return false;
-        words.Add((number, redirect));
+
+        var first = numbers.Groups["first"];
+        var end = redirect - gap.Length + first.Length;
+        if (first.Success && (first.Value[0] is '\'' or '"' || text[end] == '&'))
+            words.Add((first.Value.Trim('\'', '"'), end));
         return true;
     }
+
+    [GeneratedRegex("""^(?<first>[0-9]+|'[0-9]+'|"[0-9]+")?(?:(?:&>>?|<[>&]?|>[>&|]?)[ \t]*(?:[0-9]+|'[0-9]+'|"[0-9]+"))*\z""")]
+    private static partial Regex FoldedNumbers();
 
     private enum Operation { Other, Run, Restore, Ci, Install, Add }
 
@@ -162,6 +172,8 @@ internal sealed class InstallCommandAnalysis
                     options = false;
                 else if (options && word.StartsWith('-'))
                     at = ReadOption(words, at);
+                else if (Verb == null && manager == "yarn" && word is "global" or "workspace")
+                    at += word == "workspace" ? 1 : 0;
                 else if (Verb == null)
                 {
                     VerbEnd = end;

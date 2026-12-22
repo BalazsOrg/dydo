@@ -14,6 +14,11 @@ A package after a redirect triggers the first warning, and a quoted test name co
 The guard checks for missing arguments before clearing a warning (DYD-3676, DYD-3679).
 This covers quoted numeric paths beside here-strings, numbers before combined output
 redirects, brace lists and npm flags with explicit Boolean values.
+The guard also keeps a warning when a glob or variable could change the arguments
+(DYD-3681). Adjacent redirects such as `npm ci 2>&1>build.log` leave the restore quiet
+and a trailing package visible (DYD-3682). A `~` path or a leading `NAME=$VALUE` keeps a
+restore quiet. `yarn global add` and `yarn workspace <name> add` now warn.
+The check stops accidents and is best effort. The guide lists what it knowingly misses.
 The stored pattern and adoption rules stay unchanged.
 
 ## Files Changed

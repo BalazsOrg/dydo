@@ -17,6 +17,7 @@ public class InstallNudgeTests : GuardHookTestBase
         "pnpm -r add x", "pnpm dlx create-vite", "pnpm create vite", "pnpm update", "pnpm up left-pad",
         "pnpm upgrade", "pnpm link ../x", "pnpm install left-pad", "pnpm i left-pad", "npm install left-pad",
         "npm install -D vitest", "npm i left-pad", "npm update", "yarn add left-pad", "bun add left-pad",
+        "yarn global add typescript", "yarn workspace web add left-pad",
         "npx -y cowsay", "npx --yes cowsay", "pnpx -p x y", "uv add requests", "uv remove requests",
         "uv pip install requests", "uv tool install ruff", "uv run --with rich python x.py", "uvx ruff",
         "pipx install black", "pip install x", "pip3 install x", ".venv/bin/pip install x",
@@ -51,7 +52,7 @@ public class InstallNudgeTests : GuardHookTestBase
         "pnpm install", "npm install", "pnpm install --frozen-lockfile",
         "pnpm install --frozen-lockfile --dir client", "pnpm install --frozen-lockfile; pnpm test",
         "pnpm install 2>&1 | tail -5", "pnpm install > log.txt", "npm install 2>&1", "npm ci",
-        "yarn install --frozen-lockfile", "bun install", "uv sync", "uv sync --frozen", "uv sync --locked",
+        "yarn install --frozen-lockfile", "yarn workspace web test", "bun install", "uv sync", "uv sync --frozen", "uv sync --locked",
         "uv run pytest", "dotnet restore", "dotnet tool restore", "pnpm test", "pnpm run build",
         "npm run install-hooks", "pip list", "pip freeze", "npm ls", "pnpm list", "uv pip list", "dotnet build",
         "dotnet test", "dotnet list package", "apt list --installed", "brew list", "cargo build", "go build ./...",
@@ -96,6 +97,10 @@ public class InstallNudgeTests : GuardHookTestBase
     [InlineData("env CI=1 pnpm -C viewer install --frozen-lockfile 2>log --", "pnpm -C viewer install")]
     [InlineData("npm ci --cache=/tmp/c >>log", "npm ci")]
     [InlineData("npm ci --cache 2>/dev/null '/tmp/my cache'", "npm ci")]
+    [InlineData("npm ci 2>&1>build.log", "npm ci")]
+    [InlineData("pnpm install --frozen-lockfile 2>&1>>log", "pnpm install")]
+    [InlineData("npm install --cache '2'>&1>log", "npm install")]
+    [InlineData("npm ci --cache 2&>1>log", "npm ci")]
     [InlineData("dotnet restore 2>/dev/null 'my app.sln'", "dotnet restore")]
     public async Task Redirect_LeavesRestoreQuietAndPackageVisible(string restore, string capture)
     {
@@ -150,6 +155,8 @@ public class InstallNudgeTests : GuardHookTestBase
     [InlineData("npm install '2'>log", "npm install")]
     [InlineData("npm install '2'<<<x", "npm install")]
     [InlineData("npm install 2&>log", "npm install")]
+    [InlineData("npm install '2'>&1>log", "npm install")]
+    [InlineData("npm install 2&>1>log", "npm install")]
     [InlineData("npm install 12&>>log", "npm install")]
     [InlineData("npm install 2>log 3&>other", "npm install")]
     [InlineData("npm --global true install 'left-pad'", "npm --global true install")]
@@ -170,6 +177,45 @@ public class InstallNudgeTests : GuardHookTestBase
         var first = await ShellAsync("Bash", command);
         Assert.Contains($"needs the user's permission ({capture}).", first.AssertPreToolUseDenied());
         AssertAllowed("Bash", await ShellAsync("Bash", command));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3681 expansion could supply a package or change the verb")]
+    [InlineData("npm install 2>log --cache './artifacts/'*", "npm install")]
+    [InlineData("npm install 2>log --cache=\"./artifacts/\"?", "npm install")]
+    [InlineData("npm install --cache './artifacts/'[ab]", "npm install")]
+    [InlineData("npm install --cache './artifacts/'\\\\*", "npm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=./cache/$STORE", "pnpm install")]
+    [InlineData("npm --global false --cache $CACHE run install 'left-pad'", "npm --global false --cache $CACHE run install")]
+    [InlineData("env CI=$FLAGS npm run install 'left-pad'", "npm run install")]
+    [InlineData("npm install $PACKAGE", "npm install")]
+    [InlineData("npm install ./packages/*.tgz", "npm install")]
+    [InlineData("npm --cache \"${CACHE}\" run install 'left-pad'", "npm --cache \"${CACHE}\" run install")]
+    public async Task ExpandingWord_KeepsTheFirstWarning(string command, string capture)
+    {
+        await InitProjectAsync("none");
+        var first = await ShellAsync(ClaudeBashLane, command);
+        Assert.Contains($"needs the user's permission ({capture}).", first.AssertPreToolUseDenied());
+        AssertAllowed(ClaudeBashLane, await ShellAsync(ClaudeBashLane, command));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3681 an expansion that cannot change the arguments stays quiet")]
+    [InlineData("npm install 2>log --cache './artifacts/*'")]
+    [InlineData("npm install 2>log --cache=\"./artifacts/?[ab]\"")]
+    [InlineData("npm install 2>log --cache './artifacts/'\\*")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=./cache/'$STORE'")]
+    [InlineData("npm --global false --cache '$CACHE' run install 'left-pad'")]
+    [InlineData("env CI='$FLAGS' npm run install 'left-pad'")]
+    [InlineData("npm --global false --cache \\$CACHE run install 'left-pad'")]
+    [InlineData("npm --cache \"\\$CACHE\" run test -- -t 'should install $VAR *'")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir ~/.pnpm-store")]
+    [InlineData("npm ci --cache=~/.npm 2>&1 | tail -3")]
+    [InlineData("NPM_TOKEN=$TOKEN npm ci 2>&1")]
+    public async Task StableArguments_KeepRestoresAndTestsQuiet(string command)
+    {
+        await InitProjectAsync("none");
+        AssertAllowed(ClaudeBashLane, await ShellAsync(ClaudeBashLane, command));
     }
 
     [Theory]
