@@ -63,8 +63,6 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
-    // A nudge's pattern is matched on the raw text, and a match counts only where its launch word
-    // counts under the bounded data-operand rules (DYD-406); captures come from that raw match.
     // The review-block nudge, shipped or a dydo.json copy (a pre-DYD-736 one refreshed by
     // MergeSystemNudges), also reads the body file of a gh pr create that is the line's only command (DYD-639).
     private static IEnumerable<(NudgeConfig Nudge, Match Match)> MatchingCommandNudges(string command, GuardEnv env,
@@ -95,7 +93,7 @@ public static partial class GuardCommand
     {
         var installs = InstallCommandAnalysis.Read(command, shell);
         var other = RunningMatches(pattern, command, matching)
-            .FirstOrDefault(hit => !installs.Parsed(hit.Match.Groups[1].Index)).Match;
+            .FirstOrDefault(hit => !installs.Resolved(hit.Match.Groups[1].Index)).Match;
         if (installs.FirstWarning(matching.Counts) is not { } warning
             || other != null && other.Groups[1].Index < warning.Start.Value)
             return other;

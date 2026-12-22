@@ -55,6 +55,16 @@ on the three restores above warn. Bare `pnpm install` and `npm install` stay qui
 The JavaScript package managers warn on `add`, `dlx`, `create`, `update`, `up`, `upgrade`,
 `link` and `install` or `i` with a package.
 
+In Bash, `--store-dir '2'>log` gives pnpm a directory named `2` and redirects output.
+In `--store-dir 2>log /tmp/s`, the unquoted `2` selects stderr and `/tmp/s` is the directory.
+A package after either form warns. A brace list such as `npm install {chalk,ora}` also warns,
+even when the shell reader stops at the opening brace.
+
+Before the verb, npm's `--loglevel` and Yarn's `--cwd` each take a value. If the guard cannot
+tell whether a leading option takes a value, it considers a possible install verb on either
+side of that choice and retains any warning from the stored pattern. For an unknown shell,
+both readings must resolve the command before the guard can set aside a pattern match.
+
 Other installers and commands the shell reader cannot resolve still use the stored pattern.
 It covers `npx -y`, `uv add`, `uv pip install`, `uv tool install`, `uvx`, `pipx`, `pip install`,
 `dotnet add`, `dotnet tool install`, `dotnet workload install`, `dotnet new install`, and installs

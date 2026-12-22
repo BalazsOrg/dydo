@@ -73,6 +73,13 @@ public class InstallNudgeTests : GuardHookTestBase
     [Theory]
     [Trait("Job", "trap: DYD-3278 a redirect hid a package or its target counted as a package")]
     [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s 2>/dev/null", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir '2'>log", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir \"2\">log", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir='2'>log", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir=2>log", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir 2>log /tmp/s", "pnpm install")]
+    [InlineData("pnpm install --frozen-lockfile 2>log", "pnpm install")]
+    [InlineData("npm ci --cache '12'>>log", "npm ci")]
     [InlineData("pnpm -C 'my viewer' install --frozen-lockfile --store-dir '/tmp/my store' > 'my log' 2>&1", "pnpm -C 'my viewer' install")]
     [InlineData("pnpm install --frozen-lockfile 2>&1", "pnpm install")]
     [InlineData("pnpm --store-dir '/tmp/my store' install --frozen-lockfile 2>log", "pnpm --store-dir '/tmp/my store' install")]
@@ -112,6 +119,8 @@ public class InstallNudgeTests : GuardHookTestBase
     [Theory]
     [Trait("Job", "trap: DYD-3280 quoted test data or an option value stole the real install verb")]
     [InlineData("npm run test -- -t \"should install dependencies\"")]
+    [InlineData("npm --loglevel warn run test -- -t 'should install dependencies'")]
+    [InlineData("yarn --cwd \"my project\" test -t 'should add dependencies'")]
     [InlineData("pnpm --filter 'add' run test -- 'install dependencies'")]
     [InlineData("npm --cache='/tmp/my cache' run test -- -t 'should update dependencies'")]
     public async Task TestData_IsQuietAndDoesNotStealTheNextCapture(string test)
@@ -121,6 +130,25 @@ public class InstallNudgeTests : GuardHookTestBase
 
         var first = await ShellAsync("Bash", $"{test}; pnpm --store-dir /tmp/s add left-pad");
         Assert.Contains("needs the user's permission (pnpm --store-dir /tmp/s add).", first.AssertPreToolUseDenied());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3676 incomplete shell words or option values hid a package from the first warning")]
+    [InlineData("npm install {chalk,ora}", "npm install")]
+    [InlineData("pnpm install --frozen-lockfile 2>log {chalk,ora}", "pnpm install")]
+    [InlineData("npm install '2'>log", "npm install")]
+    [InlineData("npm --loglevel warn install 'left-pad'", "npm --loglevel warn install")]
+    [InlineData("npm --loglevel warn install left-pad", "npm --loglevel warn install")]
+    [InlineData("yarn --cwd \"my project\" add left-pad", "yarn --cwd \"my project\" add")]
+    [InlineData("yarn --cwd client add left-pad", "yarn --cwd client add")]
+    [InlineData("npm --fetch-retries 2 install 'left-pad'", "npm --fetch-retries 2 install")]
+    [InlineData("npm --fetch-retries 2 install left-pad", "npm --fetch-retries 2 install")]
+    public async Task IncompleteArguments_CannotClearAPackageWarning(string command, string capture)
+    {
+        await InitProjectAsync("none");
+        var first = await ShellAsync("Bash", command);
+        Assert.Contains($"needs the user's permission ({capture}).", first.AssertPreToolUseDenied());
+        AssertAllowed("Bash", await ShellAsync("Bash", command));
     }
 
     [Theory]
