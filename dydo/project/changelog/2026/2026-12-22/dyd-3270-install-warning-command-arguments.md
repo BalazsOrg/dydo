@@ -15,11 +15,16 @@ The guard checks for missing arguments before clearing a warning (DYD-3676, DYD-
 This covers quoted numeric paths beside here-strings, numbers before combined output
 redirects, brace lists and npm flags with explicit Boolean values.
 The guard also keeps a warning when a glob or variable could change the arguments
-(DYD-3681). Adjacent redirects such as `npm ci 2>&1>build.log` leave the restore quiet
+(DYD-3681). A double-quoted plain variable stays one argument in Bash, so
+`npm ci --cache "$HOME/.npm"` stays quiet (DYD-3684). Adjacent redirects such as `npm ci 2>&1>build.log` leave the restore quiet
 and a trailing package visible (DYD-3682). A `~` path or a leading `NAME=$VALUE` keeps a
-restore quiet. `yarn global add` and `yarn workspace <name> add` now warn.
+restore quiet. `yarn global add` and `yarn workspace <name> add` now warn, and so do
+`dotnet package add`, `dotnet package update`, `dotnet tool exec` and `dnx` (DYD-3684).
 The check stops accidents and is best effort. The guide lists what it knowingly misses.
-The stored pattern and adoption rules stay unchanged.
+The stored pattern and adoption rules stay unchanged. A project whose `dydo.json` holds the current
+default gets all of this without an edit. A copy of an older default, such as the one 3.6.0 shipped,
+keeps its plain regex: `dotnet package add` stays silent and some locked restores still warn. Its
+owner gets the new behavior by replacing that pattern with the current default.
 
 ## Files Changed
 

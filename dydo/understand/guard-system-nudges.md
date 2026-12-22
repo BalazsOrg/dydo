@@ -36,8 +36,8 @@ The **install nudge** warns once when a command installs or adds a library or to
 with the user's permission in this conversation or an approved plan or ticket that names the
 install. Otherwise stop and ask. A quiet command grants no permission.
 
-The shipped warning reads the shell's command words for `pnpm`, `npm`, `yarn`, `bun` and
-`dotnet restore`. It distinguishes the verb from option values and later arguments. For example,
+The shipped warning reads the shell's command words for `pnpm`, `npm`, `yarn`, `bun`, `dotnet` and
+`dnx`. It distinguishes the verb from option values and later arguments. For example,
 `npm run test -- -t "should install dependencies"` runs a test. A redirect and its target
 consume no argument. In `pnpm install --frozen-lockfile 2>log 'left-pad'`, the package still
 triggers the warning. The message quotes the first matching command from the program through
@@ -49,11 +49,14 @@ its verb, with the original spelling and quotes.
 | `npm ci` | No package. An optional `--cache` selects the cache. |
 | `dotnet restore` | No argument or one project or solution path. |
 
-Each path is one shell word, which can include quoted spaces. The store and cache options
+Each path is one shell word, which can include quoted spaces. In Bash it can also hold a
+double-quoted plain variable, as in `npm ci --cache "$HOME/.npm"`. The store and cache options
 accept both `--name path` and `--name=path`. Extra flags such as `--offline` or `--no-cache`
 on the three restores above warn. Bare `pnpm install` and `npm install` stay quiet.
 The JavaScript package managers warn on `add`, `dlx`, `create`, `update`, `up`, `upgrade`,
 `link` and `install` or `i` with a package. Yarn's `global` and `workspace <name>` may come first.
+.NET's noun-first `dotnet package add` and `dotnet package update` warn. So do `dotnet tool exec` and
+`dnx`, which fetch and run a package. `dotnet package list`, `search`, `remove` and `download` stay quiet.
 
 In Bash, a quoted number stays an argument. Both `--store-dir '2'>log` and
 `--store-dir '2'<<<x` give pnpm a directory named `2`. A package after either form warns.
@@ -72,9 +75,12 @@ The guard checks the spelling of each command word before treating a restore as 
 In Bash, `--cache './artifacts/'*` can supply both a cache path and a package. Quoting the
 whole path as `'./artifacts/*'` or escaping the star as `./artifacts/\*` keeps it literal.
 An unset variable in `--cache $CACHE run install 'left-pad'` can leave `run` as the cache
-path and `install` as the verb. Both `$CACHE` and `"$CACHE"` can change value. A single-quoted
-`'$CACHE'` stays literal. A leading `NAME=$VALUE` and a `~` path cannot change the arguments, so
-`npm ci --cache ~/.npm` stays quiet. The guard never looks up variables or expands paths.
+path and `install` as the verb. In Bash, `"$CACHE"`, `"${CACHE}"` and `"${CACHE:-/tmp}"` always stay
+one argument, so they keep a restore quiet, as do a `~` path and a leading `NAME=$VALUE`. `"$(...)"`,
+`"$@"` and `"${array[@]}"` keep the warning. PowerShell can drop an empty quoted variable, so there
+every variable outside single quotes warns. The guard never looks up variables or expands paths.
+A separate check still refuses a variable beside a write to a file, as in
+`npm ci --cache "$HOME/.npm" 2>build.log`. Write the path out there.
 
 Possible expansion, an uncertain option value or a gap in the shell reading keeps the
 stored warning. For an unknown shell, both readings must support clearing it. Unfamiliar

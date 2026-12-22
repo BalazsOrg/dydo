@@ -44,13 +44,13 @@ internal sealed partial class InstallCommandAnalysis
                 continue;
 
             var manager = command.Words[program].ToLowerInvariant();
-            if (manager is not ("pnpm" or "npm" or "yarn" or "bun" or "dotnet"))
+            if (manager is not ("pnpm" or "npm" or "yarn" or "bun" or "dotnet" or "dnx"))
                 continue;
 
             var args = new PackageArguments(manager);
             var complete = TryReadArguments(command, program, out var words);
             args.Read(words);
-            if (manager == "dotnet" && args.Verb != Operation.Restore)
+            if (manager == "dotnet" && args.Verb is not (Operation.Restore or Operation.Add))
                 continue;
 
             var start = command.WordRanges[program].Start.Value;
@@ -95,12 +95,14 @@ internal sealed partial class InstallCommandAnalysis
         return complete && (end == text.Length || text[end] is ';' or '|' or '&' or '\n' or '\r' or ')' or '#');
     }
 
-    // One word that reaches the program as one argument, unchanged. An unquoted glob or brace and any
-    // variable or substitution can drop it or add others. A tilde always gives one argument.
-    [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n])*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
+    // One word that reaches the program as one argument. An unquoted glob, brace or variable, a
+    // substitution, "$@" or "${array[@]}" can drop it or add others. A tilde or a plain variable in
+    // double quotes, with or without a literal default, always gives one argument.
+    [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n]|\$(?=[A-Za-z_])|\$\{[A-Za-z_]\w*(?::?[-=][^"'\\$`{}]*)?\})*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
     private static partial Regex PosixLiteral();
 
     // PowerShell also reads curly quotes, splats, groups and --%, and can end an argument at its closing quote.
+    // Windows PowerShell drops an empty argument, so a quoted variable is no proof of one there.
     [GeneratedRegex("""^(?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E](?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E])*)\z""")]
     private static partial Regex PowerShellLiteral();
 
@@ -159,6 +161,7 @@ internal sealed partial class InstallCommandAnalysis
         public bool CanClearWarning => !_ambiguous && Verb is Operation.Run or Operation.Restore
             or Operation.Ci or Operation.Install;
         private bool _ambiguous;
+        private string _group = "";
         private readonly List<string> _operands = [];
         private readonly List<(string Name, string? Value)> _options = [];
 
@@ -174,6 +177,8 @@ internal sealed partial class InstallCommandAnalysis
                     at = ReadOption(words, at);
                 else if (Verb == null && manager == "yarn" && word is "global" or "workspace")
                     at += word == "workspace" ? 1 : 0;
+                else if (Verb == null && manager == "dotnet" && word is "package" or "tool")
+                    _group = word + " ";
                 else if (Verb == null)
                 {
                     VerbEnd = end;
@@ -184,9 +189,10 @@ internal sealed partial class InstallCommandAnalysis
             }
         }
 
-        private Operation Classify(string word) => (manager, word.ToLowerInvariant()) switch
+        private Operation Classify(string word) => (manager, _group + word.ToLowerInvariant()) switch
         {
             ("dotnet", "restore") => Operation.Restore,
+            ("dotnet", "package add" or "package update" or "tool exec" or "tool execute") or ("dnx", _) => Operation.Add,
             ("npm", "ci") => Operation.Ci,
             (_, "run" or "run-script" or "test" or "t") => Operation.Run,
             (_, "install" or "i") => Operation.Install,

@@ -24,6 +24,9 @@ public class InstallNudgeTests : GuardHookTestBase
         "python -m pip install x", "python3.12 -m pip install x", "py -m pip install x",
         "tools/world/.venv/bin/python -m pip install x", "dotnet add package Newtonsoft.Json",
         "dotnet tool install -g dotnet-ef", "dotnet tool update -g dotnet-ef", "dotnet workload install wasm-tools",
+        "dotnet package add Newtonsoft.Json", "git pull && dotnet package add Newtonsoft.Json",
+        "(cd src && dotnet package add Newtonsoft.Json)", "dotnet package update Newtonsoft.Json",
+        "dotnet tool exec dotnetsay", "dnx dotnetsay", "dnx --yes dotnetsay",
         "dotnet new install Foo.Templates", "apt install x", "apt-get install x", "sudo apt install x",
         "snap install x", "flatpak install x", "cargo install ripgrep", "go install example.com/x@latest",
         "gem install rails", "brew install jq", "env FOO=1 pip install x", "FOO=1 pip install x",
@@ -55,7 +58,8 @@ public class InstallNudgeTests : GuardHookTestBase
         "yarn install --frozen-lockfile", "yarn workspace web test", "bun install", "uv sync", "uv sync --frozen", "uv sync --locked",
         "uv run pytest", "dotnet restore", "dotnet tool restore", "pnpm test", "pnpm run build",
         "npm run install-hooks", "pip list", "pip freeze", "npm ls", "pnpm list", "uv pip list", "dotnet build",
-        "dotnet test", "dotnet list package", "apt list --installed", "brew list", "cargo build", "go build ./...",
+        "dotnet test", "dotnet list package", "dotnet package list", "dotnet package search json",
+        "dotnet package remove Newtonsoft.Json", "dotnet tool list", "dnx --help", "apt list --installed", "brew list", "cargo build", "go build ./...",
         "git commit -m 'pip install x'", "echo pnpm add x", "grep -r \"pip install\" docs",
         // DYD-3270: the allow-listed locked restores, with a temp or worktree-local store, cache or path.
         "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store",
@@ -190,7 +194,11 @@ public class InstallNudgeTests : GuardHookTestBase
     [InlineData("env CI=$FLAGS npm run install 'left-pad'", "npm run install")]
     [InlineData("npm install $PACKAGE", "npm install")]
     [InlineData("npm install ./packages/*.tgz", "npm install")]
-    [InlineData("npm --cache \"${CACHE}\" run install 'left-pad'", "npm --cache \"${CACHE}\" run install")]
+    [InlineData("npm ci --cache $HOME/.npm", "npm ci")]
+    [InlineData("npm ci --cache \"$(pwd)/.npm\"", "npm ci")]
+    [InlineData("npm ci --cache \"$@\"", "npm ci")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir \"${stores[@]}\"", "pnpm install")]
+    [InlineData("npm ci --cache \"$HOME/.npm\" 2>/dev/null left-pad", "npm ci")]
     public async Task ExpandingWord_KeepsTheFirstWarning(string command, string capture)
     {
         await InitProjectAsync("none");
@@ -212,10 +220,24 @@ public class InstallNudgeTests : GuardHookTestBase
     [InlineData("pnpm install --frozen-lockfile --store-dir ~/.pnpm-store")]
     [InlineData("npm ci --cache=~/.npm 2>&1 | tail -3")]
     [InlineData("NPM_TOKEN=$TOKEN npm ci 2>&1")]
+    [InlineData("npm ci --cache \"$HOME/.npm\" 2>/dev/null")]
+    [InlineData("pnpm install --frozen-lockfile --store-dir \"$HOME/.pnpm-store\"")]
+    [InlineData("npm ci --cache=\"${TMPDIR:-/tmp}/npm\" 2>&1 | tail -3")]
+    [InlineData("npm --cache \"${CACHE}\" run install 'left-pad'")]
     public async Task StableArguments_KeepRestoresAndTestsQuiet(string command)
     {
         await InitProjectAsync("none");
         AssertAllowed(ClaudeBashLane, await ShellAsync(ClaudeBashLane, command));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: guard-system-nudges.md a quoted variable is no proof of one argument in PowerShell")]
+    public async Task QuotedVariable_StillWarnsInPowerShell()
+    {
+        await InitProjectAsync("none");
+        var first = await ShellAsync("PowerShell", "npm ci --cache \"$env:TEMP/npm\"");
+        Assert.Contains("needs the user's permission (npm ci).", first.AssertPreToolUseDenied());
+        AssertAllowed("PowerShell", await ShellAsync("PowerShell", "npm ci --cache \"C:/temp/my npm\""));
     }
 
     [Theory]
@@ -235,6 +257,7 @@ public class InstallNudgeTests : GuardHookTestBase
     [Trait("Job", "contract: guard-system-nudges.md the first matching command supplies the capture")]
     [InlineData("pip install requests; pnpm install 2>log left-pad", "pip install")]
     [InlineData("pnpm install 2>log left-pad; pip install requests", "pnpm install")]
+    [InlineData("dotnet package list; dotnet package add Newtonsoft.Json", "dotnet package add")]
     [InlineData("npm ci --cache '/tmp/my cache' | pnpm add left-pad", "pnpm add")]
     public async Task FirstInstall_SuppliesTheCapture(string command, string capture)
     {
