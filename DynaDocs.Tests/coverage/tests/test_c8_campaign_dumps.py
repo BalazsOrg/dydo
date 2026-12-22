@@ -6,10 +6,10 @@ boundary such as 65,536 bytes."""
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
+from coverage_case import case_directory
 from coverage_metric_fixtures import bounded_environment
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -36,7 +36,7 @@ class C8CampaignDumpTests(unittest.TestCase):
     def test_the_join_reads_only_dumps_of_the_test_command_it_waited_for(self):
         """Job: contract: DYD-3258, every V8 dump a c8 campaign joins comes from its test command's
         own processes, which the campaign waits for, so none can be cut; one is over 64 KiB"""
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             root, output, pids = Path(folder) / 'repo', Path(folder) / 'out', Path(folder) / 'pids.json'
             (root / 'lib').mkdir(parents=True)
             (root / 'lib' / 'a.js').write_text('module.exports = 1;\n', encoding='utf-8')

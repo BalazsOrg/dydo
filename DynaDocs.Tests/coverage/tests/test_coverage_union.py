@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coverage_case import case_directory
 from coverage_metric_fixtures import bounded_environment
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -38,7 +39,7 @@ class PlatformUnionTests(unittest.TestCase):
         case every Git call, the fixture's and the union's own, runs in a bounded environment: no
         inherited GIT_* variable, user or system configuration, home or temp folder, so each acts on
         this checkout and nowhere else (DYD-3555 round 4, DYD-3562 round 5)."""
-        folder = tempfile.TemporaryDirectory()
+        folder = case_directory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
         environment = mock.patch.dict(os.environ, bounded_environment(self.folder), clear=True)

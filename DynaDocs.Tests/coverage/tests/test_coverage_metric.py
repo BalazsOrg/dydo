@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coverage_case import case_directory
 from coverage_metric_fixtures import _JS_JOIN_DRIVER, _Run, bounded_environment
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -50,7 +51,7 @@ class PointlessModuleTests(unittest.TestCase):
         """Job: contract: DR 068 G1, DYD-2355, a c8 row with no statement for a module that has a
         callable is a no-points note, not a declarative module carrying executable facts"""
         from gate_policy import coverage_notes
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             root, output = Path(folder).resolve() / 'repo', Path(folder).resolve() / 'out'
             (root / 'lib').mkdir(parents=True)
             (output / 'tmp').mkdir(parents=True)
@@ -127,12 +128,12 @@ class RecordedTestVerdictTests(unittest.TestCase):
         exit after its assertions passed leaves its tests passed and the campaign without a report,
         exit 2; a failing test still fails the suite"""
         lost = ("require('node:test')('a', () => { globalThis.__dydo_ts_coverage__ = { lost: 1n }; });\n")
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             campaign, suite = self.statechart_campaign(folder, lost)
         self.assertEqual(0, suite, campaign.stdout)
         self.assertEqual(2, campaign.returncode, campaign.stderr)
         self.assertIn('receipts were not written after the tests passed', campaign.stderr)
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             campaign, suite = self.statechart_campaign(folder, "require('node:test')('a', () => { throw 1; });\n")
         self.assertEqual(1, suite, campaign.stdout)
         self.assertEqual(1, campaign.returncode, campaign.stderr)
@@ -145,7 +146,7 @@ class RecordedTestVerdictTests(unittest.TestCase):
         locks = ("const fs = require('node:fs');\n"
                  "const { output } = JSON.parse(fs.readFileSync(process.env.DYDO_TYPESCRIPT_COVERAGE, 'utf8'));\n"
                  "require('node:test')('a', () => { fs.chmodSync(output, 0o500); });\n")
-        with tempfile.TemporaryDirectory() as folder:
+        with case_directory() as folder:
             try:
                 campaign, suite = self.statechart_campaign(folder, locks)
             finally:
