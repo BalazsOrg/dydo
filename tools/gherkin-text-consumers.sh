@@ -2,9 +2,8 @@
 # The changed-file Gherkin text-read report (DYD-1613). A heuristic, not a verifier: it lists lines
 # that look like a read of a Gherkin .feature file as text, as `possible text read (heuristic, not
 # verified)`. Line matching cannot parse code, so it has false positives (a call in a trailing
-# comment or a string) and misses (built paths, multi-line calls; an absolute path is also resolved
-# against the consumer's directory, DYD-3305). It never decides execution: no inventory of execution
-# routes is complete (a runner may be started from CI, by convention, or by another tool), so every
+# comment or a string) and misses (built paths, multi-line calls). It never decides execution:
+# a runner may be started from CI, by convention, or by another tool, so every
 # feature ends `execution unknown`. Informational. Run from the repository root:
 #
 #   bash tools/gherkin-text-consumers.sh [base]    # base defaults to origin/feature/dydo-4-0-0
@@ -15,7 +14,7 @@
 #
 # A line is listed as a possible read of feature F only when it is no comment (//, /*, *, # leader) and a read call
 # (read...(, Read...(, open() takes as its whole first argument one string literal that resolves to
-# F and to no other feature, relative to the repository root or to the reading file's directory.
+# F and to no other feature. Relative paths use the repository root and the reading file's directory.
 # That literal must close the call, or be followed only by an encoding (read...) or a read-only
 # mode ('r', 'rt', 'rb'). Any other line naming F's file name is `unattributed`, unless one of its
 # literals resolves to a different single feature. Markdown and .feature files are never consumers.
@@ -51,9 +50,14 @@ while IFS= read -r -d '' file; do
 done < "$tmp/features"
 
 resolve() { # resolve <reading file> <literal>: prints each existing feature the literal names
-  local dir path seen=''
-  dir=$(dirname -- "$1") || return 2
-  for path in "$2" "$dir/$2"; do
+  local path seen=''
+  local -a candidates=("$2")
+  if [[ "$2" != /* ]]; then
+    local dir
+    dir=$(dirname -- "$1") || return 2
+    candidates+=("$dir/$2")
+  fi
+  for path in "${candidates[@]}"; do
     path=$(realpath -m --relative-to=. -- "$path") || return 2
     if [ -n "${feature[$path]:-}" ] && [ "$path" != "$seen" ]; then printf '%s\n' "$path"; seen=$path; fi
   done
@@ -135,7 +139,6 @@ done
 echo "gherkin text reads against $base (merge base ${fork:0:8}): $scoped feature files in scope"
 echo "heuristic, not verified: line matching cannot parse code, so it has false positives (a read" \
   "call inside a trailing comment or a string) and misses (paths built at run time, multi-line" \
-  "calls, absolute paths, which it also resolves against the consumer's directory); execution is" \
-  "always unknown"
+  "calls); execution is always unknown"
 [ "${#report[@]}" -eq 0 ] || printf '%s\n' "${report[@]}"
 exit 0
