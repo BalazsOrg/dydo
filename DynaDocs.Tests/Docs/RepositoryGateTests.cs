@@ -14,7 +14,7 @@ public sealed class RepositoryGateTests : IDisposable
     {
     }
 
-    private RepositoryGateTests(string parent, string configName)
+    private RepositoryGateTests(string parent, string configName, Action? cleanup = null)
     {
         _gitHome = FixtureRoot.CreateFolder(parent, "dydo-gate-git-");
         try
@@ -23,10 +23,22 @@ public sealed class RepositoryGateTests : IDisposable
             File.WriteAllText(config, "");
             _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
         }
-        catch
+        catch (Exception setup)
         {
-            Dispose();
+            CleanupAfterFailedSetup(setup, cleanup ?? Dispose);
             throw;
+        }
+    }
+
+    private static void CleanupAfterFailedSetup(Exception setup, Action cleanup)
+    {
+        try
+        {
+            cleanup();
+        }
+        catch (Exception failure)
+        {
+            throw new AggregateException(setup, failure);
         }
     }
 
@@ -53,6 +65,38 @@ public sealed class RepositoryGateTests : IDisposable
         Assert.Contains("git init", error.Message);
         Assert.Empty(Directory.GetDirectories(_gitHome));
         Assert.Equal("[broken", File.ReadAllText(_git["GIT_CONFIG_GLOBAL"]));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3619 a cleanup failure hid the original repository fixture setup error")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FailedCleanup_PreservesBothErrorsAndTheirStacks(bool configWrite)
+    {
+        var cleanup = new IOException("Could not delete the fixture");
+        void FailCleanup() => throw cleanup;
+
+        AggregateException error;
+        if (configWrite)
+        {
+            error = Assert.Throws<AggregateException>(() =>
+                new RepositoryGateTests(_gitHome, Path.Combine("missing", "gitconfig"), FailCleanup));
+            var setup = Assert.IsType<DirectoryNotFoundException>(error.InnerException);
+            Assert.Contains("missing", setup.Message);
+            Assert.Contains(nameof(RepositoryGateTests) + "..ctor", setup.StackTrace);
+        }
+        else
+        {
+            File.WriteAllText(_git["GIT_CONFIG_GLOBAL"], "[broken");
+            error = Assert.Throws<AggregateException>(() => new ScratchRepository(_git, _gitHome, FailCleanup));
+            var setup = Assert.IsType<Xunit.Sdk.TrueException>(error.InnerException);
+            Assert.Contains("git init", setup.Message);
+            Assert.Contains(nameof(ScratchRepository) + "..ctor", setup.StackTrace);
+        }
+
+        Assert.Equal(2, error.InnerExceptions.Count);
+        Assert.Same(cleanup, error.InnerExceptions[1]);
+        Assert.Contains(nameof(FailCleanup), cleanup.StackTrace);
     }
 
     [Fact]
@@ -218,7 +262,7 @@ public sealed class RepositoryGateTests : IDisposable
     {
         private readonly IReadOnlyDictionary<string, string> _git;
 
-        public ScratchRepository(IReadOnlyDictionary<string, string> git, string? parent = null)
+        public ScratchRepository(IReadOnlyDictionary<string, string> git, string? parent = null, Action? cleanup = null)
         {
             _git = git;
             Root = FixtureRoot.CreateFolder(parent ?? FixtureRoot.Path, "dydo-skill-tree-");
@@ -226,9 +270,9 @@ public sealed class RepositoryGateTests : IDisposable
             {
                 Git("init", "-q");
             }
-            catch
+            catch (Exception setup)
             {
-                Dispose();
+                CleanupAfterFailedSetup(setup, cleanup ?? Dispose);
                 throw;
             }
         }
