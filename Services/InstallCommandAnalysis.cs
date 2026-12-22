@@ -46,67 +46,108 @@ internal sealed class InstallCommandAnalysis
                 continue;
 
             var args = new PackageArguments(manager);
-            args.Read(Arguments(command, program));
+            var complete = TryReadArguments(command, program, out var words);
+            args.Read(words);
             if (manager == "dotnet" && args.Verb != Operation.Restore)
                 continue;
 
             var start = command.WordRanges[program].Start.Value;
-            var complete = HasCommandBoundary(command);
-            if (!reading.Failed && complete && args.HasKnownVerbPosition)
-                result._resolved.Add(start);
             if (args.Warns(complete))
                 result._warnings.Add(start..args.VerbEnd);
+            else if (!reading.Failed && complete && args.CanClearWarning)
+                result._resolved.Add(start);
         }
         return result;
     }
 
-    private static bool HasCommandBoundary(ShellReader.Command command)
+    private static bool TryReadArguments(ShellReader.Command command, int program,
+        out List<(string Text, int End)> words)
     {
-        if (!command.UncertainFeed)
-            return true;
-
-        var end = command.WordRanges[^1].End.Value;
-        if (command.RedirectTargets.Count > 0)
-            end = Math.Max(end, command.RedirectTargets[^1].Range.End.Value);
+        words = [];
         var text = command.Source.Text;
+        var end = command.WordRanges[program].End.Value;
+        var complete = !command.HeaderExpansion;
+        foreach (var (span, word) in ArgumentSpans(command, program).OrderBy(part => part.Span.Start.Value))
+        {
+            var start = span.Start.Value;
+            if (start < end)
+            {
+                complete = false;
+                continue;
+            }
+
+            var gap = text.AsSpan(end, start - end).TrimStart(" \t");
+            if (!gap.IsEmpty && (word != null || !ReadRedirectPrefix(gap, command.Source, start, words)))
+                complete = false;
+            end = span.End.Value;
+            if (word != null)
+                words.Add((word, end));
+        }
+
         while (end < text.Length && text[end] is ' ' or '\t')
             end++;
-        return end == text.Length || text[end] is ';' or '|' or '&' or '\n' or '\r' or ')' or '#';
+        return complete && (end == text.Length || text[end] is ';' or '|' or '&' or '\n' or '\r' or ')' or '#');
     }
 
-    private static List<(string Text, int End)> Arguments(ShellReader.Command command, int program)
+    private static IEnumerable<(Range Span, string? Word)> ArgumentSpans(ShellReader.Command command, int program)
     {
-        var words = new List<(string Text, int End)>();
-        var next = program + 1;
+        var from = command.WordRanges[program].End.Value;
+        for (var i = program + 1; i < command.Words.Count; i++)
+            yield return (command.WordRanges[i], command.Words[i]);
+
         foreach (var target in command.RedirectTargets)
         {
-            var start = target.Range.Start.Value;
-            if (start < command.WordRanges[program].End.Value)
+            if (target.Range.Start.Value < from)
                 continue;
-
-            var descriptor = target.Operator.TrimEnd('<', '>', '&', '|');
-            if (descriptor.All(char.IsAsciiDigit))
-                continue;
-
-            while (next < command.Words.Count && command.WordRanges[next].Start.Value < start)
-            {
-                words.Add((command.Words[next], command.WordRanges[next].End.Value));
-                next++;
-            }
-            words.Add((descriptor, start + descriptor.Length));
+            var prefix = target.Operator.TrimEnd('<', '>', '&', '|');
+            var start = target.Range.Start.Value + prefix.Length;
+            yield return (start..target.Range.End, null);
         }
-        for (; next < command.Words.Count; next++)
-            words.Add((command.Words[next], command.WordRanges[next].End.Value));
-        return words;
+
+        foreach (var body in command.Bodies)
+        {
+            if (body.Kind != ShellReader.BodyKind.HereWord || body.Whole.Start.Value < from)
+                continue;
+            var text = command.Source.Text;
+            var end = body.Whole.Start.Value;
+            while (end > from && text[end - 1] is ' ' or '\t')
+                end--;
+            if (end >= from + 3 && text.AsSpan(end - 3, 3).SequenceEqual("<<<"))
+                yield return ((end - 3)..body.Whole.End, null);
+        }
     }
 
-    private enum Operation { Other, Restore, Ci, Install, Add }
+    private static bool ReadRedirectPrefix(ReadOnlySpan<char> prefix, ShellReader.Scope source, int redirect,
+        List<(string Text, int End)> words)
+    {
+        var raw = prefix.ToString();
+        if (raw.All(char.IsAsciiDigit))
+        {
+            if (source.Text[redirect] is '<' or '>')
+                return true;
+            if (source.Text[redirect] != '&')
+                return false;
+            words.Add((raw, redirect));
+            return true;
+        }
+
+        var reading = ShellReader.Read(raw, source.Posix);
+        if (reading.Failed || reading.Commands is not [var command]
+            || command.Words is not [var number] || number.Length == 0 || !number.All(char.IsAsciiDigit)
+            || command.RawWord(0) != raw)
+            return false;
+        words.Add((number, redirect));
+        return true;
+    }
+
+    private enum Operation { Other, Run, Restore, Ci, Install, Add }
 
     private sealed class PackageArguments(string manager)
     {
         public Operation? Verb { get; private set; }
         public int VerbEnd { get; private set; }
-        public bool HasKnownVerbPosition => Verb != null && !_ambiguous;
+        public bool CanClearWarning => !_ambiguous && Verb is Operation.Run or Operation.Restore
+            or Operation.Ci or Operation.Install;
         private bool _ambiguous;
         private readonly List<string> _operands = [];
         private readonly List<(string Name, string? Value)> _options = [];
@@ -135,6 +176,7 @@ internal sealed class InstallCommandAnalysis
         {
             ("dotnet", "restore") => Operation.Restore,
             ("npm", "ci") => Operation.Ci,
+            (_, "run" or "run-script" or "test" or "t") => Operation.Run,
             (_, "install" or "i") => Operation.Install,
             (_, "add" or "dlx" or "create" or "update" or "up" or "upgrade" or "link") => Operation.Add,
             _ => Operation.Other
@@ -157,11 +199,18 @@ internal sealed class InstallCommandAnalysis
                 return at + 1;
             }
 
+            if (Verb == null && manager == "npm" && next is "true" or "false")
+            {
+                _options.Add((word, next));
+                _ambiguous |= !IsFlag(word);
+                return at + 1;
+            }
+
             _options.Add((word, null));
-            if (Verb == null && next != null && !next.StartsWith('-') && !IsFlag(word))
+            if (Verb == null && !IsFlag(word))
             {
                 _ambiguous = true;
-                if (Classify(next) == Operation.Other)
+                if (next != null && !next.StartsWith('-') && Classify(next) is Operation.Other or Operation.Run)
                     return at + 1;
             }
             return at;

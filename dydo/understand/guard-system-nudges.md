@@ -55,15 +55,22 @@ on the three restores above warn. Bare `pnpm install` and `npm install` stay qui
 The JavaScript package managers warn on `add`, `dlx`, `create`, `update`, `up`, `upgrade`,
 `link` and `install` or `i` with a package.
 
-In Bash, `--store-dir '2'>log` gives pnpm a directory named `2` and redirects output.
+In Bash, a quoted number stays an argument. Both `--store-dir '2'>log` and
+`--store-dir '2'<<<x` give pnpm a directory named `2`. A package after either form warns.
 In `--store-dir 2>log /tmp/s`, the unquoted `2` selects stderr and `/tmp/s` is the directory.
-A package after either form warns. A brace list such as `npm install {chalk,ora}` also warns,
-even when the shell reader stops at the opening brace.
+The combined output redirects `&>` and `&>>` take no leading descriptor, so
+`npm install 2&>log` requests the package `2`. A brace list such as `npm install {chalk,ora}`
+also warns, even when the shell reader stops at the opening brace.
 
-Before the verb, npm's `--loglevel` and Yarn's `--cwd` each take a value. If the guard cannot
-tell whether a leading option takes a value, it considers a possible install verb on either
-side of that choice and retains any warning from the stored pattern. For an unknown shell,
-both readings must resolve the command before the guard can set aside a pattern match.
+Before the verb, npm's `--loglevel` and Yarn's `--cwd` each take a value. An npm flag such as
+`--global` can stand alone or take an explicit `true` or `false`. All three forms leave the
+following install verb visible.
+
+The guard sets aside a stored warning only when it can account for the arguments and
+redirects through the command boundary and identify a quiet restore or a run or test verb.
+An uncertain option value or a gap in the shell reading keeps the stored warning. For an
+unknown shell, both readings must support clearing it. Unfamiliar syntax can therefore warn
+even on a restore.
 
 Other installers and commands the shell reader cannot resolve still use the stored pattern.
 It covers `npx -y`, `uv add`, `uv pip install`, `uv tool install`, `uvx`, `pipx`, `pip install`,
