@@ -28,15 +28,15 @@ asks before it changes anything you wrote.
   counted as bytes divided by 4. Files you don't touch are not checked.
 - **Pull requests.** `dydo pr-ready --opening` lets a writer open a pull request before its review.
 - **Survey.** `dydo survey board <project>` shows a Linear Project's open work: what runs, who holds
-  it, and what waits on you. GAP(#536): it also opens with work that has gone quiet, and
-  `dydo survey <project>` no longer reports on the old lane ledger.
+  it, and what waits on you. It opens with work that has gone quiet. `dydo survey <project>` no
+  longer reports on the old lane ledger.
 - **Archive.** `dydo archive` deletes a branch or worktree only after it has saved a copy you can
   restore for 30 days. GAP(DYD-1261): how it replaces `dydo clean`, what happens to the old 90-day
   archive and the `clean` settings in `dydo.json`.
 - **Protected files.** `dydo guard lift <minutes> [path]` opens a protected file, such as
   `dydo.json`, for a limited time. Only you can run it, from your own terminal.
 - **Link checks.** `dydo check`, `fix` and `graph` follow a link to the exact file. Step 6 covers it.
-- **Mode.** GAP(#533): `dydo mode set` keeps the old value when a write fails, and `dydo mode show`
+- **Mode.** `dydo mode set` keeps the old value when a write fails, and `dydo mode show`
   prints `overnight: unknown` and exits 2 when it cannot read its file. It used to say `off`.
 - **Tests.** `dydo test` passes its arguments to DYTEST, on Linux. DYTEST is optional and separate,
   and `dydo gap-check` works as before. GAP(DYD-1373): `dydo code-check`. GAP(DYD-971): the default
@@ -66,8 +66,8 @@ asks before it changes anything you wrote.
    start with the 4.0.0 copy.
 
    The 4.0.0 updater doesn't copy the tests dydo keeps for its own skills. It removes and reports
-   the copies an older update brought in, and checks that none are still tracked before it records
-   the update. Tests your project wrote stay. It also restores the executable bit that older updates
+   the unchanged copies an older update brought in. A copy your project changed stays until you
+   decide, and tests your project wrote stay. It also restores the executable bit that older updates
    dropped from the statechart scripts.
 2. **After the merge has removed dydo's tests,** take out any exception the project added for
    `skills/engineering/statechart/scripts/test` in its own test or lint settings. Ask first.
@@ -137,7 +137,7 @@ asks before it changes anything you wrote.
     install. Where the project still has the old default, show the user the new `pattern`. The user
     pastes it in, or opens the file for the agent with `dydo guard lift 30 dydo.json`. Leave a
     pattern the project changed.
-12. **Clean up the shell profile.** GAP(#539): `dydo init` now adds its completion lines once, even
+12. **Clean up the shell profile.** `dydo init` now adds its completion lines once, even
     when several run together. Older versions could add them many times, which slows every new
     shell. If the user's profile holds more than one `# dydo shell completions` block, show them the
     count and ask before removing the extra ones.
