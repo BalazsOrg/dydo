@@ -20,7 +20,7 @@ function managed(relative) {
   return undefined;
 }
 
-export function javaPath() {
+function javaPath() {
   if (process.env.JAVA) return process.env.JAVA;
   return managed((dir) => {
     const content = path.join(dir, "java", "content");
@@ -30,7 +30,7 @@ export function javaPath() {
   });
 }
 
-export function jarPath() {
+function jarPath() {
   return process.env.TLA2TOOLS || managed((dir) => path.join(dir, "tlc", "tla2tools.jar"));
 }
 
@@ -69,7 +69,7 @@ export function runTlc({ folder, spec, config, extra = [], dump = false }) {
 
 // The graph TLC dumps: for each node its variables, parsed into JavaScript values; the initial nodes;
 // and each step as [action, from node, to node].
-export function readDot(text) {
+function readDot(text) {
   const nodes = new Map();
   const initial = new Set();
   const steps = [];
@@ -94,7 +94,7 @@ export function readDot(text) {
 const unescape = (label) => label.replace(/\\(.)/g, (...match) => (match[1] === "n" ? "\n" : match[1]));
 
 // One state's label: "/\ name = value" for each variable, a value possibly over several lines.
-export function readState(text) {
+function readState(text) {
   const values = {};
   const parts = ("\n" + text).split(/\n\/\\ /).slice(1);
   for (const part of parts) {
@@ -108,7 +108,7 @@ export function readState(text) {
 
 // A TLA+ value as TLC prints it: a string, a Boolean, an integer, a set {..}, a tuple <<..>>, or a
 // record [f |-> v, ..]. A set and a tuple become arrays, a record an object.
-export function readValue(text) {
+function readValue(text) {
   let i = 0;
   const space = () => {
     while (i < text.length && /\s/.test(text[i])) i++;
