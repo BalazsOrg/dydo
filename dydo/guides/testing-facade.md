@@ -66,6 +66,13 @@ valid peers and return 2. Mutation's argv structure is checked without requiring
 coverage row declares its suite verdict, that row's single instrumented run is the stack's one test
 execution and the test row is derived from it instead of launching the suite a second time.
 
+`gate static` measures the whole tree and exits 1 on any finding. Whether a change passes is
+`release_static.py`'s verdict on that run, by
+[DR 068 rule 5](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#decision).
+It fails on a finding in a changed file, a type error in any file and a finding that names no tracked file,
+and reports the rest. It exits 2 on a stack that was not completely measured at this commit. CI runs it with
+`--since` for Python, statechart and .NET; the release runs it with `--released` for every stack.
+
 Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
 `result.json` under the manifest's repository-contained `artifactRoot`. It records schema,
 candidate commit and dirty state, operation, selected stacks, ordered rows, and aggregate exit.
