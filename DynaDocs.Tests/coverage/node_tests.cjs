@@ -23,6 +23,8 @@ function maintainedTests(root) {
     ...discover(path.join(root, 'DynaDocs.Tests', 'coverage', 'tests')),
     ...discover(path.join(root, 'npm', 'test')),
     ...discover(path.join(root, 'lint', 'eslint-plugin-dydo', 'test')),
+    ...discover(path.join(root, 'lint', 'structure')),
+    ...discover(path.join(root, 'tools', 'frontend-test-placement', '__tests__')),
   ];
   files.sort((left, right) => left.localeCompare(right, 'en'));
   return files;

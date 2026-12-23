@@ -88,15 +88,6 @@ function marked(mark: NodeMark | EdgeMark | undefined): { className?: string; st
   return { className: `refresh-${mark.kind}`, ...delay };
 }
 
-/** React Flow takes the nodes it is handed into its store, and draws them, only in an effect after that render. */
-function Drawn({ nodes, onDrawn }: { nodes: MapFlowNode[]; onDrawn: () => void }) {
-  const drawn = useStore((state) => state.nodes);
-  useEffect(() => {
-    if (drawn === nodes) onDrawn();
-  }, [drawn, nodes, onDrawn]);
-  return null;
-}
-
 interface ViewportProps {
   nodes: MapFlowNode[];
   focus: string | null;
@@ -133,5 +124,14 @@ function Viewport({ nodes, focus, fitKey, centreKey, onReady }: ViewportProps) {
     });
     return () => { live = false; cancelAnimationFrame(frame); };
   }, [nodes, focus, fitKey, centreKey, fitView, onReady]);
+  return null;
+}
+
+/** React Flow takes the nodes it is handed into its store, and draws them, only in an effect after that render. */
+function Drawn({ nodes, onDrawn }: { nodes: MapFlowNode[]; onDrawn: () => void }) {
+  const drawn = useStore((state) => state.nodes);
+  useEffect(() => {
+    if (drawn === nodes) onDrawn();
+  }, [drawn, nodes, onDrawn]);
   return null;
 }

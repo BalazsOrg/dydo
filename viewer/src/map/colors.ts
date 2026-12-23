@@ -4,6 +4,15 @@ import type { Theme } from '../theme/theme';
 export const DARK_CARD = '#1c1d22';
 const DARK_PLATE = '#141518';
 
+/** How a status colour is drawn on each theme's surfaces. */
+export function statusPalette(hex: string, theme: Theme): StatusPalette {
+  if (theme === 'light') {
+    const readable = readableColor(hex);
+    return { readable, frame: readable, card: wash(hex, 0.2), plate: wash(hex, 0.1) };
+  }
+  return { readable: readableOnDark(hex), frame: darkWash(hex, 0.45, DARK_PLATE), card: darkWash(hex, 0.1), plate: darkWash(hex, 0.06, DARK_PLATE) };
+}
+
 /** A status colour dark enough to read on a white card: very light colours are mixed toward slate. */
 export function readableColor(hex: string): string {
   const rgb = parseHex(hex);
@@ -13,6 +22,11 @@ export function readableColor(hex: string): string {
   return toHex([mix(rgb[0], 100), mix(rgb[1], 116), mix(rgb[2], 139)]);
 }
 
+/** The colour mixed into white at the given strength: an opaque wash for card backgrounds. */
+export function wash(hex: string, strength: number): string {
+  return mixInto([255, 255, 255], hex, strength);
+}
+
 /** A status colour light enough to read on a dark card: dark colours are mixed toward pale slate. */
 export function readableOnDark(hex: string): string {
   const rgb = parseHex(hex);
@@ -20,11 +34,6 @@ export function readableOnDark(hex: string): string {
   if (luminance(rgb) >= 0.42) return hex;
   const mix = (channel: number, pale: number): number => Math.round(channel * 0.3 + pale * 0.7);
   return toHex([mix(rgb[0], 203), mix(rgb[1], 213), mix(rgb[2], 225)]);
-}
-
-/** The colour mixed into white at the given strength: an opaque wash for card backgrounds. */
-export function wash(hex: string, strength: number): string {
-  return mixInto([255, 255, 255], hex, strength);
 }
 
 /** The colour mixed into a dark surface, the dark card by default: a faint tint rather than a pastel. */
@@ -43,20 +52,10 @@ export interface StatusPalette {
   plate: string;
 }
 
-/** How a status colour is drawn on each theme's surfaces. */
-export function statusPalette(hex: string, theme: Theme): StatusPalette {
-  if (theme === 'light') {
-    const readable = readableColor(hex);
-    return { readable, frame: readable, card: wash(hex, 0.2), plate: wash(hex, 0.1) };
-  }
-  return { readable: readableOnDark(hex), frame: darkWash(hex, 0.45, DARK_PLATE), card: darkWash(hex, 0.1), plate: darkWash(hex, 0.06, DARK_PLATE) };
-}
-
 type Rgb = [number, number, number];
 
-/** A malformed colour reads as slate. */
-function rgbOf(hex: string): Rgb {
-  return parseHex(hex) ?? [100, 116, 139];
+function luminance([r, g, b]: Rgb): number {
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }
 
 function mixInto(base: Rgb, hex: string, strength: number): string {
@@ -65,8 +64,13 @@ function mixInto(base: Rgb, hex: string, strength: number): string {
   return toHex([mix(0), mix(1), mix(2)]);
 }
 
-function luminance([r, g, b]: Rgb): number {
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+function toHex(rgb: Rgb): string {
+  return `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** A malformed colour reads as slate. */
+function rgbOf(hex: string): Rgb {
+  return parseHex(hex) ?? [100, 116, 139];
 }
 
 function parseHex(hex: string): Rgb | null {
@@ -74,8 +78,4 @@ function parseHex(hex: string): Rgb | null {
   if (match?.[1] === undefined) return null;
   const value = Number.parseInt(match[1], 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-function toHex(rgb: Rgb): string {
-  return `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }

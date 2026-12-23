@@ -23,6 +23,17 @@ internal static class PushedRepository
         Git(tree, "push", "-u", "origin", "feature");
     }
 
+    /// <summary>
+    /// Gives <c>tree</c> a merge target holding everything committed so far, <c>origin/target</c>, as
+    /// its <c>origin/HEAD</c>, the default pr-ready's token-limit gate compares against. A branch of its
+    /// own, so <c>feature</c> stays an ordinary branch to the guard.
+    /// </summary>
+    public static void AddTarget(string tree)
+    {
+        Git(tree, "update-ref", "refs/remotes/origin/target", "HEAD");
+        Git(tree, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/target");
+    }
+
     public static void Commit(string tree, string message)
     {
         Git(tree, "add", "-A");

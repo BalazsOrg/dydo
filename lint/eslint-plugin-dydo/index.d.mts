@@ -1,6 +1,6 @@
 interface DydoRule {
   meta?: object;
-  create: (context: unknown) => Record<string, ((...nodes: never[]) => unknown) | undefined>;
+  create: (context: unknown) => Record<string, ((...nodes: unknown[]) => void) | undefined>;
 }
 
 interface DydoPlugin {
@@ -16,5 +16,10 @@ interface DydoPlugin {
 }
 
 declare const plugin: DydoPlugin;
+
+export declare function guardClassOrder<Context>(sortClasses: {
+  meta?: object;
+  create: (context: Context) => object;
+}): DydoRule;
 
 export default plugin;

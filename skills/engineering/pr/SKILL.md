@@ -45,7 +45,7 @@ PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Revi
 </details>
 ```
 
-Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --body <that file>` as its own command before opening or readying the PR, and fix what it reports. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
+Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --body <that file> --base origin/<the PR's target branch>` as its own command before opening or readying the PR, and fix what it reports. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
 
 ## Sections
 

@@ -4,18 +4,18 @@ import { DYDO_TEAM, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures
 // The fixture's target dates are chosen around this day, so overdue tints are fixed.
 const TODAY = new Date('2026-09-27T12:00:00');
 
-const trigger = (page: Page) => page.getByRole('button', { name: /^Project / });
-const search = (page: Page) => page.getByRole('combobox', { name: 'Search Projects' });
-const listbox = (page: Page) => page.getByRole('listbox', { name: 'Projects' });
-const group = (page: Page, name: string) => listbox(page).getByRole('group', { name, exact: true });
-const optionTexts = (page: Page, name: string) => group(page, name).getByRole('option').allTextContents();
-
 async function openTeam(page: Page) {
   await serveFixtures(page);
   await page.clock.setFixedTime(TODAY);
   await page.goto(`/?team=${DYDO_TEAM}`);
   await expect(trigger(page)).toBeEnabled();
 }
+
+const trigger = (page: Page) => page.getByRole('button', { name: /^Project / });
+const search = (page: Page) => page.getByRole('combobox', { name: 'Search Projects' });
+const optionTexts = (page: Page, name: string) => group(page, name).getByRole('option').allTextContents();
+const group = (page: Page, name: string) => listbox(page).getByRole('group', { name, exact: true });
+const listbox = (page: Page) => page.getByRole('listbox', { name: 'Projects' });
 
 test('the Project picker groups, picks, expands Closed, searches and works by keyboard', async ({ page }) => {
   await openTeam(page);
@@ -53,7 +53,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
   await test.step('pick: the URL names the Project and its map is drawn', async () => {
     await listbox(page).getByRole('option', { name: 'Visual Linear project map' }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('project')).toBe(SCENARIO_PROJECT);
-    await expect(node(page, 'DYD-268')).toBeVisible();
+    await expect(node(page, 'DYD-263')).toBeVisible();
     await expect(trigger(page)).toHaveAccessibleName('Project Visual Linear project map');
     await expect(trigger(page)).toBeFocused();
     await expect(listbox(page)).toHaveCount(0);

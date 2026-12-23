@@ -170,7 +170,6 @@ function join(root, output, targets, metrics = loadMetrics()) {
   return { schema: 1, modules };
 }
 
-// Under c8, runs the test command and records its own exit at `verdict`, apart from c8's exit.
 function suiteRun(verdict, command) {
   const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env });
   if (result.error) throw result.error;
@@ -204,22 +203,27 @@ function campaign(root, output, targets, command) {
   const c8 = path.join(__dirname, 'node_modules', 'c8', 'bin', 'c8.js');
   if (!fs.existsSync(c8) || !fs.statSync(c8).isFile()) throw new Error(`c8 coverage tool unavailable: ${c8}`);
   const metrics = loadMetrics();
-  const argv = [c8, '--all', '--exclude-after-remap=false', '--reports-dir', output,
-    '--temp-directory', path.join(output, 'tmp'), '--reporter=json', '--reporter=lcov'];
-  for (const target of targets) argv.push('--include', target.replaceAll('\\', '/'));
+  const dumps = path.join(output, 'tmp');
+  fs.mkdirSync(dumps, { recursive: true });
+  // QUIRK(foreground-child 3.3.1): c8's runner starts a watchdog that writes a V8 dump nobody waits for (DYD-3258).
   const verdict = path.join(output, 'suite.json');
-  argv.push('--', process.execPath, __filename, '--suite-run', verdict,
-    ...command.map(item => item === '{node}' ? process.execPath : item));
-  const result = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
-  if (result.error) throw result.error;
-  if (!Number.isInteger(result.status)) return 130;
+  const suiteArgv = [__filename, '--suite-run', verdict, ...command.map(item => item === '{node}' ? process.execPath : item)];
+  const run = spawnSync(process.execPath, suiteArgv,
+    { cwd: root, stdio: 'inherit', env: { ...process.env, NODE_V8_COVERAGE: dumps } });
+  if (run.error) throw run.error;
+  if (!Number.isInteger(run.status)) return 130;
+  const argv = [c8, 'report', '--all', '--exclude-after-remap=false', '--reports-dir', output,
+    '--temp-directory', dumps, '--reporter=json', '--reporter=lcov'];
+  for (const target of targets) argv.push('--include', target.replaceAll('\\', '/'));
+  const report = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
+  if (report.error) throw report.error;
+  if (!Number.isInteger(report.status)) return 130;
   // The test command's own exit is the verdict; c8's exit says only whether its report was written (DYD-2355).
   const suite = recordedSuite(verdict);
-  // c8 exits with its test command's exit, which carries a failure the command could not record.
-  if (suite === null && result.status === UNRECORDED_FAILURE) return 1;
-  if (suite === null) throw new Error(`The test command recorded no verdict; c8 exited ${result.status}`);
+  if (suite === null && run.status === UNRECORDED_FAILURE) return 1;
+  if (suite === null) throw new Error(`The test command recorded no verdict; it exited ${run.status}`);
   if (suite !== 0) return suite === 130 ? 130 : 1;
-  if (result.status !== 0) throw new Error(`c8 exited ${result.status} after the tests passed`);
+  if (report.status !== 0) throw new Error(`c8 exited ${report.status} after the tests passed`);
   fs.writeFileSync(path.join(output, 'joined.json'), JSON.stringify(join(root, output, targets, metrics), null, 2) + '\n');
   return 0;
 }
