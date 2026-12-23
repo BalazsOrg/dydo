@@ -99,13 +99,10 @@ the base pin only adds a refusal. In order, it checks:
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
   the repository's config or attributes, so no merge driver decides. A conflict is refused, naming the
-  files. So is a hand-shaped merge into the target among the PR's commits: its first parent is a
-  commit of the target, and its tree is not the automatic merge of its parents. Both refusals name the
-  fix. For a conflict: merge the target into the ticket branch, resolve it there, and get the resolution
-  a new Review; the head's PASS then covers it. A hand-shaped merge stays in the branch's history, so
-  start the ticket branch again at the merge's other parent, merge the target into that, resolve it
-  there, carry over any later work, and get the result a new Review. No DYTEST
-  receipt for the combined tree is asked for yet (DYD-3496).
+  files and the fix: merge the target into the ticket branch, resolve it there, and get the resolution a
+  new Review. A merge resolved by hand among the PR's own commits is the ticket's work, which the PASS on
+  the head covers; the merge into the target itself is never shaped by hand, since only this tree lands.
+  No DYTEST receipt for the combined tree is asked for yet (DYD-3496).
 - **Checks:** every check suite, latest check run and legacy commit status on the SHA is read to
   the last page. The fixed in-code inert-app list, matched by GitHub App slug, contains only
   `blacksmith-sh`. A listed app's suite is ignored only when its status is `queued`, `in_progress`,

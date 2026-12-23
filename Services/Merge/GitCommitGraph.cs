@@ -21,17 +21,6 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
 
-    public bool Contains(string tip, string commit)
-    {
-        var answer = Git("merge-base", "--is-ancestor", commit, tip);
-        return answer.ExitCode is 0 or 1
-            ? answer.Ok
-            : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
-    }
-
-    public IReadOnlyList<string> MergesSince(string tip, string head) =>
-        Lines(Ask($"list the merges in {CommitSha.Short(head)}", "rev-list", "--merges", head, "^" + tip));
-
     public string? LandingOf(string tip, string commit)
     {
         var what = $"tell how {CommitSha.Short(commit)} came into {CommitSha.Short(tip)}";

@@ -9,12 +9,6 @@ internal interface ICommitGraph
     /// <summary>Makes the commits and their history readable, fetching from origin those the checkout lacks.</summary>
     void Require(params string[] commits);
 
-    /// <summary>Whether <paramref name="commit"/> is <paramref name="tip"/> or one of its ancestors.</summary>
-    bool Contains(string tip, string commit);
-
-    /// <summary>The merge commits <paramref name="head"/> holds and <paramref name="tip"/> does not, newest first.</summary>
-    IReadOnlyList<string> MergesSince(string tip, string head);
-
     /// <summary>The commit on <paramref name="tip"/>'s first-parent line that brought <paramref name="commit"/> in; null when none did.</summary>
     string? LandingOf(string tip, string commit);
 
