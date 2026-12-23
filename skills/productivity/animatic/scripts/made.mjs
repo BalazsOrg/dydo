@@ -9,7 +9,7 @@ export class Made {
   constructor(build, storyboard) {
     this.build = build;
     this.dir = path.join(build, "made");
-    this.storyboard = path.basename(storyboard);
+    this.storyboard = storyboard;
   }
 
   records() {

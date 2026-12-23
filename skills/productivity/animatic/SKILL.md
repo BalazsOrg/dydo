@@ -95,11 +95,16 @@ The build writes `animatic.mp4` (constant 30fps H.264) and `sheet.png`. It verif
 
 Keep source files, generated frames, cached speech and final outputs at distinct paths. If the CLI reports a collision, choose another output path or move the input and update the storyboard. A build verifies its staged movie before replacing the files an earlier build of the storyboard made. Each newly voiced line is kept as soon as it passes its check, so a run that fails or is stopped later reuses it. A new line never replaces an existing file. The speaking rate is saved after the outputs. It is the average of up to eight measurements per voice, and failing to save one only prints a note. A measurement requires more than 20 seconds of generated speech and uses the original audio duration. Frame holds, trims, gaps and supplied recordings do not affect the rate. Warnings still deliver the movie. If a rollback fails, keep the reported backup directory for recovery.
 
-**Files in the way.** Before any voicing or drawing, a build stops when an output path holds a file that no earlier build of this storyboard made, or that changed since. An animatic made before dydo 4.0.0 stops like this once. Leave those files alone and don't ask: run the same command with `--to <a new folder>`, which takes the movie, `sheet.png` and `build/`. Keep that flag on every later command for this storyboard, and tell the user in one line where the video is now and why.
+**Files in the way.** Before any voicing or drawing, a build stops when an output path holds a file that no earlier build of this storyboard made, or that changed since. An animatic made before dydo 4.0.0, or whose storyboard has moved, stops like this once. The message lists the files. Leave them alone and don't ask:
+
+1. Pick a new folder for this storyboard alone. If the old `build/voice/` exists, copy it to `<new folder>/build/voice/`, so lines already voiced are not voiced, or paid for, again.
+2. Run `build` with `--to <new folder>`, without any `-o` or `--sheet`: those two override it. The movie, `sheet.png` and `build/` go there.
+3. Keep `--to` on every later command for this storyboard, and read and hand over the files in that folder: the old ones are still in the work folder.
+4. Tell the user in one line where the video is now and why.
 
 Generated frames and speech are cached. Identical lines share one take per voice. Older takes may contain clipped audio, so the first `speak` or `build` after upgrading leaves them in place and regenerates the requested lines. If standalone `stitch` reports missing speech, run `speak` first. The CLI ignores old speaking rates that may include frame holds. Keep any paid or online narration within the user's authorization.
 
-Give each supplied recording at least one audio sample. For an intentional pause use `seconds` alone. Code frames with an unrecognized file extension use escaped plain text. Set `lang` to select a supported language. HTML frames reload on each render so the CLI can check the local assets they use.
+Give each supplied recording at least one audio sample. For an intentional pause use `seconds` alone. Code frames with an unrecognized file extension use escaped plain text. Set `lang` to select a supported language. HTML frames reload on each render, because the files they load can change.
 
 Done when `build` ends with `no warnings`.
 

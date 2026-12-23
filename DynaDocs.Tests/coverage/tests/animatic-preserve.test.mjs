@@ -87,7 +87,7 @@ for (const alias of ["symlink", "hardlink", "parent"]) {
     assert.equal(f.read(alias === "parent" ? "alias/art.png" : "alias"), "original");
     if (alias === "parent") fs.unlinkSync(f.file("alias"));
     preserved(f);
-    stopped(result, /collision|conflict/i);
+    stopped(result, alias === "symlink" ? /in the way/ : /collision/);
   });
 }
 

@@ -8,6 +8,7 @@ import { earlier } from "./animatic-record.mjs";
 const env = { SYNTH_OK: "1", WPS: "20", EXPECT_FRAMES: "39" };
 const outputs = ["animatic.mp4", "sheet.png", "build/01.png", "build/frames.json", "build/timeline.json"];
 const build = (f, ...flags) => f.run("build", ["--target", "0", ...flags], env);
+const buildOf = (f, STORY, ...flags) => f.run("build", ["--target", "0", ...flags], { ...env, STORY });
 const records = (f, dir = "build/made/") => fs.readdirSync(f.file(dir)).map(name => JSON.parse(f.read(dir + name)));
 
 function project(t, extra = "") {
@@ -18,19 +19,53 @@ function project(t, extra = "") {
   return f;
 }
 
-// Job: contract: animatic/SKILL.md, a refusal names every file in the way before any voice or frame work.
+// Job: contract: DYD-3992 points 1 and 2, a refusal names every file in the way before any voice or frame work, and no flag forces it.
 test("files no build made stop the build at once, all in one message", t => {
   const f = project(t);
   for (const name of outputs) f.put(name, "mine " + name);
   const before = fs.readdirSync(f.file("."), { recursive: true }).sort();
-  const result = build(f);
-  stopped(result, /^animatic: Files in the way\./m);
-  for (const name of outputs) {
-    assert.ok(result.output.includes("  " + f.file(name) + "\n"), name);
-    assert.equal(f.read(name), "mine " + name);
+  for (const flags of [[], ["--force"]]) {
+    const result = build(f, ...flags);
+    stopped(result, /^animatic: Files in the way\./m);
+    for (const name of outputs) {
+      assert.ok(result.output.includes("  " + f.file(name) + "\n"), name);
+      assert.equal(f.read(name), "mine " + name);
+    }
+    assert.match(result.output, /Move them, or put this animatic elsewhere with --to <folder>/);
+    assert.deepEqual(fs.readdirSync(f.file("."), { recursive: true }).sort(), before);
   }
-  assert.match(result.output, /Move them, or put this animatic elsewhere with --to <folder>/);
-  assert.deepEqual(fs.readdirSync(f.file("."), { recursive: true }).sort(), before);
+});
+
+// Job: trap: DYD-4018, a folder or a link at one output's path hid the other files in the way.
+for (const [label, make] of [
+  ["folder", file => fs.mkdirSync(file)],
+  ["link to a folder", file => fs.symlinkSync(path.dirname(file), file, "junction")],
+  ["link to nothing", file => fs.symlinkSync(file + ".gone", file, "junction")],
+]) {
+  test("a " + label + " at an output's path is listed with the other files in the way", t => {
+    const f = project(t);
+    make(f.file("animatic.mp4"));
+    f.put("sheet.png", "mine");
+    const result = build(f);
+    stopped(result, /in the way/);
+    assert.deepEqual(result.output.match(/^ {2}.*$/gm).sort(), ["  " + f.file("animatic.mp4"), "  " + f.file("sheet.png")]);
+    assert.ok(!fs.lstatSync(f.file("animatic.mp4")).isFile());
+  });
+}
+
+// Job: trap: DYD-3992, a storyboard of the same file name replaced another one's animatic in a shared --to folder.
+test("another folder's storyboard of the same name does not replace files, and the first still does", t => {
+  const f = project(t);
+  for (const name of ["one", "two"]) f.put(name + "/story.json", JSON.stringify([{ image: "../art.png", say: "Hello from " + name }]));
+  succeeds(buildOf(f, "one/story.json", "--to", "shared"), /no warnings/);
+  const files = () => outputs.map(name => f.read("shared/" + name));
+  const before = files();
+  const result = buildOf(f, "two/story.json", "--to", "shared");
+  stopped(result, /in the way/);
+  assert.equal(result.output.match(/^ {2}.*$/gm).length, outputs.length);
+  assert.deepEqual(files(), before);
+  fs.symlinkSync(f.file("one"), f.file("alias"), "junction");
+  succeeds(buildOf(f, "alias/story.json", "--to", "shared"), /no warnings/);
 });
 
 // Job: contract: animatic/SKILL.md, one new folder is the way out for every output, on this build and the next.
@@ -62,7 +97,7 @@ test("a rebuild replaces its own files until one of them is edited", t => {
   assert.equal(f.read("kept.png"), "drawn over");
 });
 
-// Job: contract: animatic/SKILL.md, only a readable record of this storyboard counts.
+// Job: contract: DYD-3992 point 3, only a readable record of this storyboard counts.
 for (const [label, change] of [
   ["missing", (f, name) => fs.rmSync(f.file(name))],
   ["damaged", (f, name) => f.put(name, f.read(name).slice(0, -20))],
@@ -81,7 +116,7 @@ for (const [label, change] of [
   });
 }
 
-// Job: trap: DYD-3945, a file that arrived or changed while the build ran was replaced.
+// Job: contract: DYD-3992 point 1, the outputs are checked once more right before publishing.
 for (const [label, name] of [["arrives at", "animatic.mp4"], ["changes at", "sheet.png"]]) {
   test("a file that " + label + " an output's path during the build is kept", t => {
     const f = project(t, `
@@ -99,7 +134,7 @@ for (const [label, name] of [["arrives at", "animatic.mp4"], ["changes at", "she
   });
 }
 
-// Job: contract: DYD-3862, two builds at once leave records a later build can use.
+// Job: contract: DYD-3992 point 3, two builds at once leave records a later build can use.
 test("two builds of one storyboard at once leave usable records", t => {
   const f = project(t, `
     const write = fs.writeFileSync;
@@ -121,7 +156,7 @@ test("two builds of one storyboard at once leave usable records", t => {
   assert.equal(records(f).length, 1);
 });
 
-// Job: trap: DYD-3862, records that disagree after two builds at once made a later build refuse its own cached frame.
+// Job: contract: DYD-3992 point 3, records that disagree after two builds at once still let a later build replace its own frame.
 test("a rebuild carries on the record that matches the file", t => {
   const f = project(t);
   succeeds(build(f), /no warnings/);

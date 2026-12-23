@@ -9,6 +9,6 @@ export function earlier(f, ...names) {
   for (const name of names) {
     if (fs.existsSync(f.file(name))) files[path.posix.relative("build", name)] = createHash("sha256").update(fs.readFileSync(f.file(name))).digest("hex");
   }
-  f.put(record, JSON.stringify({ storyboard: "story.json", files }));
+  f.put(record, JSON.stringify({ storyboard: fs.realpathSync.native(f.file("story.json")), files }));
   return f;
 }

@@ -13,6 +13,8 @@
 //   node animatic.mjs speak  <storyboard.json>
 //   node animatic.mjs stitch <storyboard.json> [-o animatic.mp4] [--gap 0.3]
 //
+// --to <folder>, on build, render, speak and stitch: puts build/, movie and sheet there.
+//
 // Voice flags, on any verb: --engine say|sapi|espeak-ng|espeak|kokoro,
 // --voice <name>, --tts-command "<cmd>". Style flag, on build and render:
 // --css <file>, a stylesheet layered over kit/house.css for generated frames.
@@ -34,7 +36,7 @@
 //   { "audio": "takes/03.wav", "html": "frames/03.html" }        your own speech
 //   { "seconds": 2, "image": "end.png" }                         a silent hold
 //
-// Everything generated lands in a `build/` folder beside the storyboard.
+// Everything generated lands in `build/` beside the storyboard or in --to.
 // Dependencies live in one shared folder, $ANIMATIC_HOME (default
 // ~/.cache/animatic), so every project reuses one install and one model.
 

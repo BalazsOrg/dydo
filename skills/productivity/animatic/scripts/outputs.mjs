@@ -194,9 +194,12 @@ function planOutputs(sb, house) {
   }
   const voices = planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
   inputs.push(...["rates.json", "rates"].map(name => path.join(HOME, name)).filter(file => fs.existsSync(file)));
+  // The file name alone would make two storyboards sharing a --to folder one.
+  outputs.made = new Made(build, effective(path.resolve(storyboardArg)));
+  const found = outputs.made.inTheWay(targets);
+  if (!found.every(file => fs.lstatSync(file).isFile())) refuse(found);
   outputs.plan(inputs, [...targets, ...voices]);
-  outputs.made = new Made(build, storyboardArg);
-  refuse(outputs.made.inTheWay(targets));
+  refuse(found);
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
 }
 

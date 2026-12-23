@@ -42,7 +42,7 @@ function browser(t) {
   return f;
 }
 
-// Job: trap: DYD-2612, a file a page uses can be the destination even on a cached rebuild.
+// Job: contract: DYD-3992, a file no build made is refused as an output, here one a page loads.
 for (const verb of ["build", "render", "screenshot"]) {
   test("a file a page uses is not replaced by " + verb, t => {
     const f = browser(t);
@@ -289,7 +289,7 @@ test("module boundary before using optional Shiki with a missing lazy entry", t 
   assert.equal(f.actions(), "");
 });
 
-// Job: trap: a generated frame's linked stylesheet can load local files on a previous render.
+// Job: contract: DYD-3992, a file no build made is refused as an output, here one a cached stylesheet loads.
 test("a file a cached stylesheet uses is not replaced", t => {
   const f = isolated(t);
   f.put("style.css", "body {background-image:url(" + pathToFileURL(f.file("asset.png")).href + ")}");
