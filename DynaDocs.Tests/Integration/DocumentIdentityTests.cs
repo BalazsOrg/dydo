@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration;
 
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -10,7 +11,7 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 public sealed class DocumentIdentityTests : IDisposable
 {
     private const string Guide = "---\narea: guides\ntype: guide\n---\n\n# Guide\n\n";
-    private readonly DocsProject _project = new();
+    private readonly DocsCase _project = new();
 
     [SkippableTheory]
     [InlineData("a", "A")]
@@ -102,7 +103,7 @@ public sealed class DocumentIdentityTests : IDisposable
     {
         var source = _project.Write("source.md", Guide + "[[target]] and [[Target]]\n");
         _project.Write("guides/target.md", Guide + "Lower\n");
-        Skip.If(File.Exists(_project.DocPath("guides/Target.md")), "The filesystem folds case.");
+        Skip.If(File.Exists(_project.Doc("guides/Target.md")), "The filesystem folds case.");
         _project.Write("guides/Target.md", Guide + "Upper\n");
 
         var fix = DydoCli.RunCombined("fix", source);
@@ -163,8 +164,8 @@ public sealed class DocumentIdentityTests : IDisposable
 
     private void RequireDistinctFolders(string here, string other)
     {
-        Directory.CreateDirectory(_project.DocPath($"guides/{here}"));
-        Skip.If(Directory.Exists(_project.DocPath($"guides/{other}")), "These paths name the same folder on this volume.");
+        Directory.CreateDirectory(_project.Doc($"guides/{here}"));
+        Skip.If(Directory.Exists(_project.Doc($"guides/{other}")), "These paths name the same folder on this volume.");
     }
 
     public void Dispose() => _project.Dispose();

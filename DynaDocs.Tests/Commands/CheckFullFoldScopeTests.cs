@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Commands;
 
+using DynaDocs.Tests.Docs;
 using DynaDocs.Utils;
 
 [Collection("Integration")]
@@ -32,8 +33,8 @@ public sealed class CheckFullFoldScopeTests
         Assert.Equal(guide, File.ReadAllText(Path.Combine(alternate, "selected.md")));
 
         Directory.CreateDirectory(Path.Combine(docs, "_system"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsProject.ValidConfig);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsProject.Hub);
+        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
+        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
         File.WriteAllText(Path.Combine(guides, "control.md"),
             "---\narea: guides\ntype: guide\n---\n\n# Control\n\n[Missing](./missing-control.md)\n");
 

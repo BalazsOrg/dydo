@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Services;
+using DynaDocs.Tests.Docs;
 
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1815 scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
@@ -18,7 +19,7 @@ public sealed class ScanExclusionTests
     [InlineData("agents/workspace", @"agents\workspace")]
     public void Check_ExplicitScopeReportsTheDistinctSibling(string excluded, string sibling)
     {
-        using var project = new DocsProject(Config);
+        using var project = new DocsCase(Config);
         var scope = WriteDistinctSiblings(project, excluded, sibling);
 
         var (checkCode, report) = DydoCli.RunCombined("check", scope);
@@ -35,7 +36,7 @@ public sealed class ScanExclusionTests
     [InlineData("agents/workspace", @"agents\workspace")]
     public void Fix_ExplicitScopeRenamesAndReportsTheDistinctSibling(string excluded, string sibling)
     {
-        using var project = new DocsProject(Config);
+        using var project = new DocsCase(Config);
         var scope = WriteDistinctSiblings(project, excluded, sibling);
 
         var (fixCode, fixes) = DydoCli.RunCombined("fix", scope);
@@ -49,7 +50,7 @@ public sealed class ScanExclusionTests
     [Fact]
     public void Fix_HonorsBuiltInsAndEachConfiguredPrefix()
     {
-        using var project = new DocsProject("""
+        using var project = new DocsCase("""
             {"version":1,"structure":{"root":"dydo"},"scanExclude":["Guides/","guides/","notes/draft"]}
             """);
         project.Write("Guides/First Doc.md", "# First\n");
@@ -74,23 +75,23 @@ public sealed class ScanExclusionTests
     [InlineData("notes/a/b", @"notes/a\b")]
     public void FolderEnumeration_OnlyOmitsTheExcludedTree(string excluded, string sibling)
     {
-        using var project = new DocsProject(Config);
+        using var project = new DocsCase(Config);
         project.Write($"{excluded}/child/doc.md", "# Scratch\n");
-        Skip.If(Directory.Exists(project.DocPath(sibling)), "Both spellings name the same folder on this filesystem.");
+        Skip.If(Directory.Exists(project.Doc(sibling)), "Both spellings name the same folder on this filesystem.");
         project.Write($"{sibling}/child/doc.md", "# Guide\n");
 
         var folders = new DocScanner(new MarkdownParser()).GetAllFolders(project.Docs);
 
-        Assert.Contains(project.DocPath(sibling), folders);
-        Assert.Contains(project.DocPath($"{sibling}/child"), folders);
-        Assert.DoesNotContain(project.DocPath(excluded), folders);
-        Assert.DoesNotContain(project.DocPath($"{excluded}/child"), folders);
+        Assert.Contains(project.Doc(sibling), folders);
+        Assert.Contains(project.Doc($"{sibling}/child"), folders);
+        Assert.DoesNotContain(project.Doc(excluded), folders);
+        Assert.DoesNotContain(project.Doc($"{excluded}/child"), folders);
     }
 
-    private static string WriteDistinctSiblings(DocsProject project, string excluded, string sibling)
+    private static string WriteDistinctSiblings(DocsCase project, string excluded, string sibling)
     {
         project.Write($"{excluded}/Scratch File.md", "# Scratch\n");
-        var scope = project.DocPath(sibling);
+        var scope = project.Doc(sibling);
         Skip.If(Directory.Exists(scope), "Both spellings name the same folder on this filesystem.");
         project.Write($"{sibling}/Guide File.md", "# Guide\n");
         return scope;

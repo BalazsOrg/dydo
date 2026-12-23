@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration;
 
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -11,7 +12,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
 {
     private const string Guide = "---\narea: guides\ntype: guide\n---\n\n# Guide\n\n";
     private const string Metadata = "---\narea: guides\ntype: guide\nsummary: |\n  ~~~\n  [metadata](./hidden.md)\n---\n\n# Guide\n\n";
-    private readonly DocsProject _project = new();
+    private readonly DocsCase _project = new();
 
     [Theory]
     [InlineData(@"C:\", "")]
@@ -142,7 +143,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     public void Check_OnlyTheActualRuleDocumentInheritsItsRule(string stored, string canonical, string warning)
     {
         var path = _project.Write(stored, Guide + "[Describe the project in 2-3 sentences]\n**Fill this in.**\n");
-        var opens = File.Exists(_project.DocPath(canonical));
+        var opens = File.Exists(_project.Doc(canonical));
         output.WriteLine("Canonical spelling opens stored file: " + opens);
         var check = DydoCli.RunCombined("check", path);
         Assert.True(check.Code is 0 or 1, check.Output);

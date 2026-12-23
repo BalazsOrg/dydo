@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration;
 
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -10,7 +11,7 @@ using Xunit.Abstractions;
 public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposable
 {
     private const string Guide = "---\narea: guides\ntype: guide\n---\n\n# Guide\n\n";
-    private readonly DocsProject _project = new();
+    private readonly DocsCase _project = new();
 
     [SkippableTheory]
     [InlineData(@"a\-b", "[[target]]", "")]
@@ -112,7 +113,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     {
         var source = _project.Write("guides/start.md", Guide + "[open](./Setup.md#guide)\n");
         _project.Write("guides/setup.md", Guide);
-        var opens = File.Exists(_project.DocPath("guides/Setup.md"));
+        var opens = File.Exists(_project.Doc("guides/Setup.md"));
 
         var check = DydoCli.RunCombined("check", source);
         var incoming = DydoCli.RunCombined("graph", "guides/setup.md", "--incoming");
@@ -133,10 +134,10 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     public void CheckAndGraph_SeparateUnselectedSpellingCannotBorrowTheSelectedDocsEdge()
     {
         _project.Write("guides/setup.md", Guide);
-        Skip.If(File.Exists(_project.DocPath("guides/setup.MD")), "The volume folds case.");
+        Skip.If(File.Exists(_project.Doc("guides/setup.MD")), "The volume folds case.");
         _project.Write("guides/setup.MD", Guide);
         Skip.If(Directory.GetFiles(_project.Docs, "*.md", SearchOption.AllDirectories)
-            .Contains(_project.DocPath("guides/setup.MD")), "Both spellings are scanned.");
+            .Contains(_project.Doc("guides/setup.MD")), "Both spellings are scanned.");
         var source = _project.Write("guides/start.md", Guide + "[open](./setup.MD)\n");
 
         var check = DydoCli.RunCombined("check", source);

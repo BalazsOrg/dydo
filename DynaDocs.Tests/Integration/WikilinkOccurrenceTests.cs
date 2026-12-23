@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration;
 
 using System.Text;
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -11,7 +12,7 @@ using Xunit.Abstractions;
 public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposable
 {
     private const string Header = "---\r\narea: guides\r\ntype: guide\r\nsummary: |\r\n  [[target]]\r\n---\r\n\r\n# Guide\r\n\r\n";
-    private readonly DocsProject _project = new();
+    private readonly DocsCase _project = new();
 
     [Theory]
     [InlineData("`[[target]]` then [[target]]", "`[[target]]` then [target](./target.md)")]

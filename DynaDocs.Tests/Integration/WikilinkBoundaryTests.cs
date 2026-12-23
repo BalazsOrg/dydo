@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration;
 
 using System.Text;
 using System.Text.Json;
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Xunit.Abstractions;
 
@@ -12,7 +13,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     private const string Definitions = "\r\n\r\n[read]: https://example.com/original\r\n[name]: https://example.com/other";
     private const string OriginalLink = "<a href=\"https://example.com/original\">read</a>";
     private const string NewLink = "<a href=\"./two.md\">name</a>";
-    private readonly DocsProject _project = new();
+    private readonly DocsCase _project = new();
 
     [Theory]
     [Trait("Job", "trap: DYD-2675 an unfinished alias absorbed an existing inline HTML link")]
@@ -115,7 +116,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
         Assert.Equal($"<p>{unresolved}{separator}<a href=\"./two.md\">{label}</a></p>", html.TrimEnd());
 
         _project.Write("guides/missing.md", Header + "## Details\r\n");
-        var source = _project.DocPath("guides/source.md");
+        var source = _project.Doc("guides/source.md");
         var later = DydoCli.RunCombined("fix", source);
         var repaired = File.ReadAllText(source)[Header.Length..];
         output.WriteLine(later.Output + "Later: " + JsonSerializer.Serialize(repaired));
@@ -251,7 +252,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
         Assert.Equal($"<p>![[missing]]<!-- -->{NewLink}</p>", html.TrimEnd());
 
         _project.Write("guides/missing.md", Header + "## Details\r\n");
-        var source = _project.DocPath("guides/source.md");
+        var source = _project.Doc("guides/source.md");
         var later = DydoCli.RunCombined("fix", source);
         var repaired = File.ReadAllText(source);
         var rendered = Markdown.ToHtml(repaired[Header.Length..]).TrimEnd();

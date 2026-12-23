@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
+using DynaDocs.Tests.Docs;
+
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1830 a malformed target can abort graph before the next link")]
 public sealed class GraphMalformedLinkTests
@@ -12,8 +14,8 @@ public sealed class GraphMalformedLinkTests
         var root = Directory.CreateTempSubdirectory("dydo-1830-").FullName;
         var docs = Path.Combine(root, "dydo");
         Directory.CreateDirectory(Path.Combine(docs, "guides"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsProject.ValidConfig);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsProject.Hub);
+        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
+        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
         File.WriteAllText(Path.Combine(docs, "guides", "start.md"),
             $"# Start\n\n[Broken](./miss\0ing.md)\n{laterLine}\n");
 

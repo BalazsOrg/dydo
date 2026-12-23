@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Commands;
 
+using DynaDocs.Tests.Docs;
 using DynaDocs.Utils;
 
 [Collection("Integration")]
@@ -28,8 +29,8 @@ public sealed class FixFullFoldScopeTests
 
         Assert.Equal("Straße", Path.GetFileName(Assert.Single(Directory.GetDirectories(guides))));
         Directory.CreateDirectory(Path.Combine(docs, "_system"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsProject.ValidConfig);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsProject.Hub);
+        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
+        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
 
         const string guide = "---\narea: guides\ntype: guide\n---\n\n";
         const string original = "See [[destination]].\n";

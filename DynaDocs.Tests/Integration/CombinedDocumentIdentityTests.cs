@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration;
 
 using System.Text;
+using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -22,11 +23,11 @@ public sealed class CombinedDocumentIdentityTests
     [InlineData("agents/workspace", @"agents\workspace", "./agents%5Cworkspace/target.md")]
     public void Fix_LinksOnlyToTheEligibleSibling(string excluded, string eligible, string expected)
     {
-        using var project = new DocsProject(Config);
+        using var project = new DocsCase(Config);
         var excludedPath = $"{excluded}/target.md";
         var eligiblePath = $"{eligible}/target.md";
         var excludedFile = project.Write(excludedPath, Guide + "## Here\n\n[[start]]\n");
-        Skip.If(Directory.Exists(project.DocPath(eligible)), "Both spellings name the same folder on this volume.");
+        Skip.If(Directory.Exists(project.Doc(eligible)), "Both spellings name the same folder on this volume.");
 
         var target = project.Write(eligiblePath, Guide + "## Here\n\nEligible.\n");
         var source = project.Write("start.md", Guide + "[[target#here|Read]]\n");

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
+using DynaDocs.Tests.Docs;
+
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1833 a malformed first Related link can abort FutureFeature validation")]
 public sealed class CheckMalformedRelatedLinkTests
@@ -38,9 +40,9 @@ public sealed class CheckMalformedRelatedLinkTests
         var features = Path.Combine(docs, "project", "future-features");
         Directory.CreateDirectory(features);
         Directory.CreateDirectory(Path.Combine(docs, "_system"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsProject.ValidConfig);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsProject.Hub);
-        File.WriteAllText(Path.Combine(docs, "files-off-limits.md"), DocsProject.OffLimits);
+        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
+        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
+        File.WriteAllText(Path.Combine(docs, "files-off-limits.md"), DocsCase.OffLimits);
         File.WriteAllText(Path.Combine(features, "idea.md"),
             "---\narea: project\ntype: concept\nstatus: idea\n---\n\n# Idea\n\n" +
             "## Rationale\n\nWorth retaining.\n\n## Related\n\n" +
