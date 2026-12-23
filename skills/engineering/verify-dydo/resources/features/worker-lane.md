@@ -5,8 +5,9 @@
 `Commands/GuardCommand.WorkerLane.cs` classifies every dydo command: worker-allowed, or on the
 top-level-only list. A hook call carrying `agent_id` is a sub-agent's, and `Commands/GuardCommand.cs`
 refuses any dydo command word outside the allowed subcommands and options. A refusal prints both
-lists. `GuardRoutesWorkerLaneTests` checks that every registered command is on exactly one list, and
-covers the guard's decisions and shell parsing in every shell lane.
+lists. `GuardRoutesWorkerLaneTests` checks that every registered command is on exactly one list. It
+checks allow and deny decisions across six shell lanes and includes Bash and PowerShell parsing
+cases. No case sends Codex's `unified_exec`.
 
 ## Which callers this is
 
