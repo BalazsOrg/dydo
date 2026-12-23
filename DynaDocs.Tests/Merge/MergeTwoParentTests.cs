@@ -37,8 +37,8 @@ public sealed class MergeTwoParentTests : IDisposable
         var commit = Assert.Single(_s.GitHub.Writes, write => write.Path == Commits).Body!;
         Assert.Equal(Tree, commit["tree"]!.GetValue<string>());
         Assert.Equal([Tip, Sha], commit["parents"]!.AsArray().Select(parent => parent!.GetValue<string>()));
-        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Current}\n"
-            + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: {PassLine()[..200]}", commit["message"]!.GetValue<string>());
+        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Build}\n"
+            + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: DYD-9 {FakeReviews.CommentUrl}", commit["message"]!.GetValue<string>());
         var move = Assert.Single(_s.GitHub.Writes, write => write.Path == "graphql").Body!["variables"]!["input"]!;
         Assert.Equal(RepositoryId, move["repositoryId"]!.GetValue<string>());
         var update = move["refUpdates"]!.AsArray().Single()!;
@@ -134,6 +134,22 @@ public sealed class MergeTwoParentTests : IDisposable
         _s.FastForwardEligible();
         _s.GitHub.On("POST", "graphql", Reply(0));
         _s.GitHub.On("GET", Branch, Reply(200, _s.BranchJson), Reply(200, BranchAt(MergeSha)));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
+        Assert.Equal([Receipt], Lines(stdout));
+    }
+
+    // Another merge landed on top before the re-read: the ref holds the merge commit without being at it.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged)")]
+    public void AMoveWhoseAnswerWasLost_UnderALaterMerge_IsMerged()
+    {
+        _s.FastForwardEligible();
+        _s.GitHub.On("POST", "graphql", Reply(0));
+        _s.GitHub.On("GET", Branch, Reply(200, _s.BranchJson), Reply(200, BranchAt(Moved)));
+        _s.GitHub.On("GET", Compare(MergeSha, Moved), Reply(200, """{ "status": "ahead" }"""));
 
         var (exit, stdout, stderr) = _s.Merge();
 
