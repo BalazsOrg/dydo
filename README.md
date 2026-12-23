@@ -207,7 +207,7 @@ dydo has no OpenCode init mode.
 | `dydo guard` | Evaluate one tool call against the hook rules and nudges (run by the hooks) |
 | `dydo guard lift <minutes> [path]` | Open one protected path, or the whole protected tier, for writing until it expires (user only) |
 | `dydo validate` | Validate local configuration and nudges |
-| `dydo gap-check [args]` | Run the test runner configured in `dydo.json`, passing the arguments through |
+| `dydo code-check [args]` | Run the project's check runner configured in `dydo.json`, passing the arguments through |
 | `dydo test [args]` / `dydo test gate [args]` / `dydo test dashboard [args]` | Run `dytest run`, `dytest gate` or `dytest dashboard` with the same arguments (needs DYTEST `v0.2.0` on PATH: `pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'`) |
 | `dydo mode show` / `dydo mode set <flag> <value>` | List or set this machine's mode flags (`overnight`) |
 | `dydo clean [<worktree>...] [--all]` | Remove linked worktrees, archiving their uncommitted work first (`--dry-run` previews) |
