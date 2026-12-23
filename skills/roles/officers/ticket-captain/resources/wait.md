@@ -2,6 +2,11 @@
 
 Your parts are out, each on its sub-ticket.
 
+On every resume, including a late reply or restart, and before dispatching or forwarding a result, follow “One dispatcher” in `/wayfinder`.
+For a liveness finding and on restart before picking up parts, check for unfinished recovery,
+even in Todo. Read only “Recover a ticket” in `skills/roles/officers/coordinator/SKILL.md`
+from the repository root. You remain the officer for the parts you dispatched.
+
 **When a part comes back**
 
 | It ended with | Do this |

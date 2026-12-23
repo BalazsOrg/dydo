@@ -23,8 +23,9 @@ resource.
    for both startup and shutdown. Record the current mode and prepare the warning/retry and
    independent readback steps before proceeding.
 2. Hold the muster by the chief of staff's checklist, `chief-of-staff/resources/muster.md`. Use
-   `grilling` for decisions and `wizard` for terminal steps only. Proceed once every included coordinator confirms
-   its agreed work is runnable and every gap has the user's explicit disposition.
+   `grilling` for decisions and `wizard` for terminal steps only. Exclude work its owner has authority
+   to defer and has recorded as held. Get the user's explicit disposition for every remaining gap
+   that needs their authority. Proceed only once each included coordinator confirms its agreed work is runnable.
 3. Follow the preflight's warning/retry for `dydo mode set overnight on`. Wait for the setter to
    return its result, then run `dydo mode show` in a separate later tool call, never in parallel,
    and require `overnight: on`. On refusal, failure or missing readback, report activation incomplete
