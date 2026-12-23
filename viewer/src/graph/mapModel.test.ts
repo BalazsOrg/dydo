@@ -91,6 +91,14 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
     expect(signals(graph, ['P'])).toMatchObject({ P: none });
   });
 
+  it('names an outside blocker once on the collapsed card that holds two tickets it blocks', () => {
+    const graph = makeGraph(
+      [makeIssue('Q'), makeIssue('P', { parentId: 'Q' }), makeIssue('A', { parentId: 'P' }), makeIssue('B', { parentId: 'P' }), makeIssue('Y')],
+      [blocks('Y', 'A'), blocks('Y', 'B')],
+    );
+    expect(signals(graph, ['P'])['P']).toEqual([0, 'Y', '']);
+  });
+
   it('marks a card whose own work or a sub-ticket\'s has gone quiet', () => {
     const graph = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('C', { parentId: 'A', type: 'started', work: quiet }), makeIssue('X', { work: quiet })]);
     expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], C: [0, '', 'C'], X: [0, '', 'X'] });

@@ -147,7 +147,7 @@ function blockersElsewhere(graph: Graph, view: ViewOptions, tree: IssueTree): Ma
     if (type !== 'blocks' || blocker === undefined || blocked === undefined || isClosed(blocker) || isClosed(blocked)) continue;
     const card = tree.anchor(to, view.collapsed);
     const plate = tree.path(card).at(-2);
-    if (plate !== undefined && !tree.path(from).includes(plate)) found.set(card, [...(found.get(card) ?? []), blocker]);
+    if (plate !== undefined && !tree.path(from).includes(plate)) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
   }
   return found;
 }

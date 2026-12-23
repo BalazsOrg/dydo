@@ -901,7 +901,7 @@ body,
 
 .refresh-ring.refresh-header {
   inset: -4px -4px auto;
-  height: 107px;
+  height: calc(var(--header) + 11px);
 }
 
 @keyframes refresh-pulse {

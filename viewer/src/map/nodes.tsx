@@ -61,7 +61,7 @@ function PlateNode({ id, data, selected }: NodeProps<MapFlowNode>) {
       <RefreshLayers
         id={id}
         ring={ring}
-        region="header"
+        region={{ header: cardSize(data.node).height }}
         drawOld={(previous) => (
           <Plate node={previous} selected={selected}>
             <PlateHeader node={previous} />

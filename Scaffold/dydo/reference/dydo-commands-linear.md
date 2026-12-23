@@ -79,9 +79,11 @@ A card also says what Linear records of the work on its ticket, by the same rule
 - **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not plain.
 - **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
 - **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
+  `+<n>` counts the others.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
-A card without any of these stays short. Hover a chip or the line for the whole of it.
+A card without any of these stays short. Hovering names every ticket behind the line, `liveness` and `⛓`, and
+the Review behind the verdict.
 
 A Project opens on its top-level tickets: every card with children starts collapsed, on every
 visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
