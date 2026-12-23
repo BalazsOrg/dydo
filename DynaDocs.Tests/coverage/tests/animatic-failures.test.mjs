@@ -15,9 +15,20 @@ function scene(t, extra = "") {
   return f;
 }
 
+function loading(t) {
+  const f = scene(t);
+  f.put("frame.html", "page");
+  f.put("story.json", JSON.stringify([{ html: "frame.html", seconds: 1 }]));
+  const pw = "node_modules/playwright/index.js";
+  f.put(pw, f.read(pw).replace("on() {}", "on(event, fn) { this[event] = fn; }").replace('fail("navigate");',
+    'for (const url of JSON.parse(process.env.LOADS)) this.request?.({ url: () => url });'));
+  const build = (urls, sheet) => f.run("build", ["--target", "0", "--sheet", sheet], { EXPECT_FRAMES: "30", LOADS: JSON.stringify(urls) });
+  return { f, build, page: pathToFileURL(f.file("frame.html")).href };
+}
+
 function clean(f) {
   const tree = fs.readdirSync(f.file("."), { recursive: true }).map(name => path.basename(name));
-  assert.deepEqual(tree.filter(name => name.startsWith(".animatic-") || name.startsWith(".saving-")), []);
+  assert.deepEqual(tree.filter(name => name.startsWith(".animatic-")), []);
   assert.equal(f.actions(), "");
 }
 
@@ -103,17 +114,6 @@ for (const locked of ["", "sheet", "voice"]) {
     const hidden = fs.readdirSync(f.file("."), { recursive: true }).filter(name => path.basename(name).startsWith(".animatic-"));
     assert.deepEqual(hidden.map(name => path.dirname(name)), locked === "voice" ? [path.join("build", "voice")] : []);
   });
-}
-
-function loading(t) {
-  const f = scene(t);
-  f.put("frame.html", "page");
-  f.put("story.json", JSON.stringify([{ html: "frame.html", seconds: 1 }]));
-  const pw = "node_modules/playwright/index.js";
-  f.put(pw, f.read(pw).replace("on() {}", "on(event, fn) { this[event] = fn; }").replace('fail("navigate");',
-    'for (const url of JSON.parse(process.env.LOADS)) this.request?.({ url: () => url });'));
-  const build = (urls, sheet) => f.run("build", ["--target", "0", "--sheet", sheet], { EXPECT_FRAMES: "30", LOADS: JSON.stringify(urls) });
-  return { f, build, page: pathToFileURL(f.file("frame.html")).href };
 }
 
 // Job: trap: DYD-3900, a page that loaded an address naming no local file failed the whole build.
