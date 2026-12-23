@@ -13,8 +13,8 @@ internal sealed class FakeCommits : ICommitGraph
     {
     }
 
-    public IReadOnlyList<TargetCommit> LineSince(string tip, string head) =>
-        [new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n")];
+    public TargetCommit? EntryOf(string tip, string head) =>
+        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         (MergeScenario.Tree, commit == MergeScenario.MergeSha ? [MergeScenario.Tip, MergeScenario.Sha] : [MergeScenario.Tip]);

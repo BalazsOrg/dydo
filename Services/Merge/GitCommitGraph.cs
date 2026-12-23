@@ -21,13 +21,17 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
 
-    // NUL ends a record and a commit message cannot hold one; no other character does, whatever a message holds.
-    public IReadOnlyList<TargetCommit> LineSince(string tip, string head)
+    // The commits between the two that hold the head, met with the first-parent line. NUL ends a record and a message cannot hold one.
+    public TargetCommit? EntryOf(string tip, string head)
     {
-        var log = Git("log", "-z", "--first-parent", "--no-show-signature", "--format=%H%n%P%n%B", tip, "^" + head);
-        return log.Ok
-            ? [.. log.Entries.Select(entry => entry.Replace("\r\n", "\n").Split('\n', 3)).Select(commit => new TargetCommit(commit[0], commit[1].Split(' '), commit[2]))]
-            : throw Unanswered($"list the commits of {CommitSha.Short(tip)}", log);
+        var what = $"tell how {CommitSha.Short(head)} came into {CommitSha.Short(tip)}";
+        var holding = Lines(Ask(what, "rev-list", "--ancestry-path", tip, "^" + head)).ToHashSet();
+        var line = Lines(Ask(what, "rev-list", "--first-parent", tip, "^" + head));
+        if (line.LastOrDefault(holding.Contains) is not { } entry)
+            return null;
+        var record = Ask(what, "log", "-1", "--no-show-signature", "--format=%P%n%B", entry).Replace("\r\n", "\n").Split('\n', 2);
+        var parents = record[0].Split(' ');
+        return parents[0] == head ? null : new TargetCommit(entry, parents, record[1]);
     }
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>

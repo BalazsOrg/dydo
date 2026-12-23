@@ -8,8 +8,8 @@ using static GitHubJson;
 
 /// <summary>
 /// <c>dydo merge</c>: merge a reviewed PR into its <c>feature/*</c> base with a merge commit, or refuse.
-/// In order: the repository is origin's; a closed PR is reconciled first (its SHA already in a feature
-/// base, by a merge that keeps the pins, is success, so a rerun after a lost answer is safe); the base is a feature branch and not the
+/// In order: the repository is origin's; a SHA the feature base holds already is success only by the merge
+/// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch and not the
 /// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
 /// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS; the two combine cleanly, and git's
 /// automatic merge of them is the tree that lands; its checks are green. The merge
@@ -72,16 +72,24 @@ internal sealed partial class PullRequestMerge
     private int Merge(bool dryRun)
     {
         var pull = ReadPull();
-        if (pull.Closed)
-            return Reconcile(pull);
-
         var defaultBranch = ReadDefaultBranch();
-        CheckPull(pull, defaultBranch);
-        // GitHub can show a landed PR as open for a while, so what the branch holds comes before the pin and every other check.
-        var branch = ReadBranch(pull.Base) ?? throw Moved(pull.Base);
-        if (Integrated(pull, TipOf(branch, pull.Base)))
-            return ExitCodes.Success;
-        if (TipOf(branch, pull.Base) is var tip && tip != _pin)
+        if (!pull.Closed)
+            CheckPull(pull, defaultBranch);
+        else if (!IsFeatureBase(pull.Base, defaultBranch))
+            throw Closed();
+        // What the branch holds comes before the pin, the head and every other check: GitHub can still show a landed PR as open.
+        if (pull.Merged)
+            return VouchFor(pull);
+        var branch = ReadBranch(pull.Base) ?? throw (pull.Closed ? Closed() : Moved(pull.Base));
+        var tip = TipOf(branch, pull.Base);
+        if (Contains(tip, _sha))
+            return VouchFor(pull);
+        if (pull.Closed)
+            throw Closed();
+        if (pull.HeadSha != _sha)
+            throw MergeStop.Refused($"PR #{_number} head is {Short(pull.HeadSha)}, not the reviewed {Short(_sha)}; "
+                + $"review {Short(pull.HeadSha)} or merge what was reviewed");
+        if (tip != _pin)
             throw OffThePin(pull.Base, tip);
         var pass = ReviewPass(pull, _pin);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
@@ -98,9 +106,9 @@ internal sealed partial class PullRequestMerge
         }
 
         var message = CommitMessage(pull, pass);
-        var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull, tree, message) : PostMerge(pull, message);
+        var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
-            return Merged(pull);
+            return VouchFor(pull);
         CheckLanded(pull.Base, merge, tree);
         Report(pull, merge, defaultBranch);
         return ExitCodes.Success;
@@ -116,15 +124,6 @@ internal sealed partial class PullRequestMerge
         return pull != null && string.Equals(pull.BaseRepo, _checkout.Origin.FullName, StringComparison.OrdinalIgnoreCase)
             ? pull
             : throw MergeStop.Refused($"PR #{_number} is not a pull request in {_checkout.Origin}");
-    }
-
-    private int Reconcile(PullRequest pull)
-    {
-        var feature = IsFeatureBase(pull.Base, ReadDefaultBranch());
-        if (feature && pull.Merged)
-            return Merged(pull);
-        var tip = feature ? Text(ReadBranch(pull.Base), "commit", "sha") : null;
-        return tip != null && Integrated(pull, tip) ? ExitCodes.Success : throw MergeStop.Refused($"PR #{_number} is closed");
     }
 
     private string ReadDefaultBranch()
@@ -150,9 +149,6 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"PR #{_number} targets {pull.Base}; dydo merge merges only into feature/* branches - "
                 + "into master, main or the default branch a one-way change lands by the user's click, "
                 + "and a two-way change's AFK route is not built yet");
-        if (pull.HeadSha != _sha)
-            throw MergeStop.Refused($"PR #{_number} head is {Short(pull.HeadSha)}, not the reviewed {Short(_sha)}; "
-                + $"review {Short(pull.HeadSha)} or merge what was reviewed");
     }
 
     private bool IsFeatureBase(string name, string defaultBranch) =>
@@ -195,6 +191,8 @@ internal sealed partial class PullRequestMerge
     }
 
     // The tip comes from the branch ref: a PR's base.sha can be stale long after the branch advanced.
+    private MergeStop Closed() => MergeStop.Refused($"PR #{_number} is closed");
+
     private MergeStop OffThePin(string name, string tip) =>
         MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
 

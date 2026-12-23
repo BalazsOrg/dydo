@@ -113,14 +113,14 @@ the base pin only adds a refusal. In order, it checks:
   `HOST/OWNER/REPO`; the checkout's git top level must be the `dydo.json` folder. git runs without
   inherited `GIT_*` variables, and gh runs as `gh api` with `--hostname` set to origin's host and
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
-- **A landed PR first:** when its base is a feature branch (as below) that already holds the SHA, the
-  run prints `already integrated` and exits `0`, so a rerun after a lost answer is safe. That holds for a
-  closed PR and for one GitHub still shows as open, in a dry run too. The commit that landed this PR is checked again
-  as when it landed, against the pin its `Target-Tip` trailer records: a bad landing exits `2` on every
-  rerun. It is the merge that has the PR's head as another parent, whatever its title, or else the commit
-  `dydo merge` worded for this PR and branch. When GitHub says the PR is merged but
-  no read of the branch shows it within about four seconds, what landed is unverified and the run
-  exits `2`. Any other closed PR is refused.
+- **A SHA already in the base first:** when its feature branch (as below) holds the SHA, for a closed PR and
+  for one GitHub still shows as open, in a dry run too, the run prints `already integrated` and exits `0`
+  only if the SHA came in through the merge this command makes: the tip it was made for and the SHA as
+  its only parents, and git's automatic tree. So a rerun after a landing or a lost answer is safe. A SHA
+  that came in any other way exits `2`: the `error:` line names the merge it came in through and how that
+  differs. When another PR built on this one was meant to bring it in, close this PR by hand; otherwise
+  what landed needs merge review. A PR GitHub says is merged also exits `2` when no read of the branch
+  shows its SHA within about four seconds. Any other closed PR is refused.
 - **The PR:** not a draft, and from the same repository, not a fork.
 - **Base:** refused when it is GitHub's `default_branch`, read fresh on every run, or the local
   `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
