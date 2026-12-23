@@ -44,7 +44,7 @@ public sealed class MergeLandingTests : IDisposable
 
         var message = Assert.Single(_s.GitHub.Writes).Body!["commit_message"]!.GetValue<string>();
         Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Build}\n"
-            + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: {PassLine()[..200]}", message);
+            + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: DYD-9 {FakeReviews.CommentUrl}", message);
     }
 
     // Two builds can share a version: the installed 3.6.0 and a later build of the branch both said "dydo 3.6.0".
