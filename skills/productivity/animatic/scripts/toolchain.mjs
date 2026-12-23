@@ -31,7 +31,7 @@ const die = (message, code = 1) => {
 };
 
 process.on("uncaughtException", error => {
-  die([error, ...(error?.errors ?? [])].map(cause => cause?.message ?? String(cause)).join("\n"));
+  die([error, error?.errors ?? []].flat().map(cause => cause?.message ?? String(cause)).join("\n"));
 });
 
 // ---------------------------------------------------------------- arguments

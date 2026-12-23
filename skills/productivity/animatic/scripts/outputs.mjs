@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { flags, HOME, storyboardArg, ttsKey, verb } from "./toolchain.mjs";
+import { discard } from "./media.mjs";
 import { checkJobParent } from "./native-speech.mjs";
 import { speak, voiceFile } from "./speech.mjs";
 
@@ -110,7 +111,9 @@ class Outputs {
       const url = request.url();
       if (!url.startsWith("file:")) return;
       if (moment) moment.localAssets = true;
-      this.loaded.add(fileURLToPath(url));
+      try {
+        this.loaded.add(fileURLToPath(url));
+      } catch {}
     });
   }
 
@@ -140,10 +143,12 @@ class Outputs {
 
   cleanup() {
     for (const dir of this.directories.values()) {
-      if (!this.retain.has(dir)) fs.rmSync(dir, { recursive: true, force: true });
+      if (!this.retain.has(dir)) discard(dir);
     }
     for (const dir of this.created.sort((a, b) => b.length - a.length)) {
-      if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+      try {
+        fs.rmdirSync(dir);
+      } catch {}
     }
   }
 }
