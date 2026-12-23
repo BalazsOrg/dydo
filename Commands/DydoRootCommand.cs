@@ -35,6 +35,7 @@ public static class DydoRootCommand
         rootCommand.Subcommands.Add(TokenLimitCommand.Create());
         rootCommand.Subcommands.Add(MergeCommand.Create());
         rootCommand.Subcommands.Add(StatechartCommand.Create());
+        rootCommand.Subcommands.Add(UsageCommand.Create());
 
         var versionCommand = new Command("version", "Display version information");
         versionCommand.SetAction(_ =>

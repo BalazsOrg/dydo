@@ -190,6 +190,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo statechart doctor](./dydo-commands-utilities.md#dydo-statechart-doctor)
 
+### dydo usage
+
+[dydo usage](./dydo-commands-utilities.md#dydo-usage)
+
 ### dydo completions
 
 [dydo completions](./dydo-commands-utilities.md#dydo-completions)

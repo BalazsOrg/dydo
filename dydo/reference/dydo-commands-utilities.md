@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/ValidateCommand.cs", "Commands/GapCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs"]
+explains: ["Commands/ValidateCommand.cs", "Commands/GapCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/UsageCommand.cs", "Services/Usage/**", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs"]
 area: reference
 type: reference
 ---
@@ -136,6 +136,48 @@ Probes run hidden under registered native ownership. Diagnostic JSON distinguish
 candidate compatibility from verified checking readiness. Exit `2` means checking
 readiness is not established; it is never a chart verdict or installation approval.
 This operation changes no PATH, home settings or managed prerequisites.
+
+### dydo usage
+
+Show which provider has quota left now and when the others come back, read through the CLIProxyAPI
+running on this machine. It is read-only.
+
+```bash
+dydo usage
+dydo usage --json    # one JSON object instead of text
+```
+
+Each provider gets one line, the one to use first at the top, with its accounts under it. An account
+is named by its provider and a number, never by its name or e-mail address, and times are UTC.
+
+| State | `--json` | Meaning |
+|---|---|---|
+| `room now` | `room` | Every reported window has at least 20% left |
+| `low` | `low` | A window has less than 20% left |
+| `unknown` | `unknown` | The quota could not be read; the line says why |
+| `no room, back <time>` | `out` | A window is spent, or the proxy is cooling the account down; `backAt` is when the last of those ends |
+
+- A provider's state is its best account's. Within a state, the soonest reset comes first, then the
+  most quota left.
+- `expiring soon` marks weekly quota that is left and resets within 24 hours: use it or lose it.
+- A field that is missing, or holds a sentinel such as `-1`, is said to be not reported. Once a
+  window's reset has passed, its old percentage is dropped.
+- A provider can rate-limit the usage request itself (HTTP 429). That account is then `unknown`,
+  which does not mean its quota is spent.
+- It does not show when a subscription ends, nor limits that apply to one model only.
+- Usage is read for Claude and Codex accounts. Disabled accounts are left out.
+
+`--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt` and
+`accounts`; an account has `account`, `state`, `backAt`, `expiringSoon`, `problem` and `windows`, each
+with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`.
+
+It exits `0` once the accounts are listed, even when some are `unknown`, and `2` when the proxy is
+not running, refuses the key or lists no readable accounts, or when the key file cannot be used.
+
+The proxy answers only to its management key, which dydo reads from
+`~/.local/share/cliproxyapi/management.key`. That key can also change the proxy's settings and
+accounts, so dydo sends it only to `127.0.0.1:8317`, in two fixed calls that list the accounts and
+read each one's usage, and never prints it. No option changes the address or the file.
 
 ### dydo completions
 

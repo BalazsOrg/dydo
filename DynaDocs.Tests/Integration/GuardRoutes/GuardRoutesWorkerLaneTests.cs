@@ -18,7 +18,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
 
     // The two lists, copied from the spec's text.
     private static readonly string[] SpecAllowed =
-        ["check", "fix", "gap-check", "test", "graph", "validate", "mode", "archive", "clean", "pr-ready", "token-limit", "merge", "survey", "statechart", "help", "version"];
+        ["check", "fix", "gap-check", "test", "graph", "validate", "mode", "archive", "clean", "pr-ready", "token-limit", "merge", "survey", "statechart", "usage", "help", "version"];
 
     private static readonly string[] SpecTopLevel = ["init", "adopt", "index", "guard", "map", "completions", "_complete"];
 
@@ -53,7 +53,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     public static TheoryData<string> AllowedCommands => new()
     {
         "dydo fix dydo/guides", "dydo gap-check", "dydo test gate", "dydo test dashboard", "dydo graph stats", "dydo validate", "dydo mode show",
-        "dydo archive list", "dydo clean --all", "dydo token-limit --base origin/main", "dydo survey P-DYD-46", "dydo statechart",
+        "dydo archive list", "dydo clean --all", "dydo token-limit --base origin/main", "dydo survey P-DYD-46", "dydo usage --json", "dydo statechart",
         "dydo statechart install-skill --root work", "dydo statechart resume --request request.json",
         "dydo help", "dydo version", "dydo -h", "dydo --version",
     };
