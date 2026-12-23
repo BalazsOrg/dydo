@@ -3,15 +3,17 @@ title: "A captain and its ticket"
 ---
 stateDiagram-v2
   %% Written by hand. The simple view of the process the role skills describe, for reading.
-  %% Captain.tla on CaptainBase.tla beside it is the comprehensive model, held to register.md; skills are checked against it.
+  %% Captain.tla on CaptainBase.tla beside it is the comprehensive model, held to the register (entry page: register.md);
+  %% skills are checked against it.
   %% view-map.mjs shows each model state as one state here, puts each model action under one arrow here or inside
   %% one state, and gives each arrow the condition its words claim; check-chart.mjs proves this view faithful on
   %% every step TLC finds the model can take, testing each arrow's condition on every step under it, and fails on
   %% any change to the words below: they are the words he approved (DYD-1440), pinned by digest, with the nine
   %% labels he accepted on DYD-1657 ("Chart wording: Balazs's ruling", 2026-12-02).
   %% Each arrow is one case, but for the two Done arrows, whose "or" he accepted. The comment above an arrow
-  %% names what it rests on: a C, W or G and a number is a key of register-sources.md, any other letter and number a rule
-  %% of Spec: dydo 4.0.0.
+  %% names what it rests on. A C, W or G with a number is a key of register-sources.md; an FR, IQ, SP or RM with a number
+  %% is a row of the register, in the file register.md gives for that prefix; any other letter with a number is a rule of
+  %% Spec: dydo 4.0.0.
   %% His rulings on DYD-1621 (2026-12-02) made part of eight arrows' words and three states' untrue: there is no
   %% Fix ticket (a blocker is a Bug under the ticket judged), the change's own captain repairs its merge, and a
   %% change is Done only when it is merged. The writer does not merge: it hands its change back mergeable and In

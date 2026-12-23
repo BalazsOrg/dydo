@@ -1,10 +1,11 @@
-// Written by hand. Checks that the register, register.md and the register-*.md parts beside it, stays the closed list the model is held to, and that the
-// model and its properties rest on it.
+// Written by hand. Checks that the register, every register*.md beside this file, stays the closed list
+// the model is held to, and that the model and its properties rest on it.
 //
 // Usage: node statechart/captain/check-register.mjs   (no arguments). Exit 0 when it holds, 1 with
 // every problem.
 //
 // It fails on:
+// - a register file with no "## " heading, and a row in a section that is not its part's;
 // - a spec rule ID (K1-K34, R1-R34, S1-S26, H1-H24, L1-L23, T1-T23, D1-D12, Y1-Y9, N1-N15), or a
 //   source key the register defines (C, W and G), that no row cites, in a part or under "Not an order";
 // - a row whose ID is not its part's prefix with a number, an ID used twice, a mark other than action
@@ -18,8 +19,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
-const register = readdirSync(here(".")).filter((name) => /^register(-\w+)?\.md$/.test(name)).sort()
-  .map((name) => readFileSync(here("./" + name), "utf8")).join("\n");
 const model = readFileSync(here("./Captain.tla"), "utf8");
 const base = readFileSync(here("./CaptainBase.tla"), "utf8");
 const properties = readFileSync(here("../../verification/statechart/captain/CaptainProperties.tla"), "utf8");
@@ -28,13 +27,16 @@ const registered = readFileSync(here("../../verification/statechart/captain/Capt
 const problems = [];
 const say = (text) => problems.push(text);
 
-// The register's sections, by their "## " headings.
+// The register's sections, by their "## " headings; a file's lines before its first heading are under "".
 const sections = new Map();
-let heading = "";
-for (const line of register.split("\n")) {
-  const h = /^## (.+)$/.exec(line);
-  if (h) heading = h[1];
-  else sections.set(heading, (sections.get(heading) ?? "") + line + "\n");
+for (const name of readdirSync(here(".")).filter((file) => /^register.*\.md$/i.test(file)).sort()) {
+  let heading = "";
+  for (const line of readFileSync(here(".") + name, "utf8").split("\n")) {
+    const h = /^## (.+)$/.exec(line);
+    if (h) heading = h[1];
+    else sections.set(heading, (sections.get(heading) ?? "") + line + "\n");
+  }
+  if (!heading) say(name + " has no ## heading");
 }
 const cells = (line) => line.split("|").slice(1, -1).map((cell) => cell.trim());
 const tableRows = (text) => (text ?? "").split("\n").filter((line) => line.startsWith("| ") && !/^\| -+|^\|---/.test(line));
@@ -42,6 +44,9 @@ const tableRows = (text) => (text ?? "").split("\n").filter((line) => line.start
 const parts = { FR: "Part 1: the frame", IQ: "Part 2: intake and Questions", SP: "Part 3: the split", RM: "Part 4: review and merge" };
 for (const name of Object.values(parts)) if (!sections.has(name)) say("the register has no section " + name);
 if (!sections.has("Not an order")) say("the register has no section Not an order");
+for (const [name, text] of sections)
+  for (const [, id, prefix] of text.matchAll(/^\| *((FR|IQ|SP|RM)\d+) *\|/gm))
+    if (parts[prefix] !== name) say(id + ": its row is outside " + parts[prefix]);
 
 const spec = { K: 34, R: 34, S: 26, H: 24, L: 23, T: 23, D: 12, Y: 9, N: 15 };
 const specIds = Object.entries(spec).flatMap(([letter, n]) => Array.from(Array(n).keys(), (i) => letter + (i + 1)));

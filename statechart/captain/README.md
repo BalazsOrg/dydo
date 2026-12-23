@@ -8,7 +8,7 @@ The twin has two levels, as Balazs set them at the DYD-1440 walkthrough: "One th
 
 - **The model**, `CaptainBase.tla` and `Captain.tla`, is the comprehensive level. A skill line is checked against it.
 - **The simple view**, `chart.mmd`, is the chart he approved for reading: 11 states and 23 arrows. Each model state is shown as one of its states, and each model step under one of its arrows or inside one of its states. Where a ruling he has recorded makes the words untrue, the agent changing the model changes those words and re-pins them (W45, "Change it"). A case whose chart change needs his approval, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is listed in `mismatches` in `view-map.mjs`, for him; none is listed now.
-- **The register**, `register.md`, is the closed list of rules the model is held to. Every rule of his recorded words and the spec is in it, as an action, a property, or not an order with its reason.
+- **The register** is the closed list of rules the model is held to; `register.md` is its entry page and links its other files. Every rule of his recorded words and the spec is in it: as an action or a property in its part's file, or under "Not an order" in `register.md` with its reason.
 
 ## Where it stands: the frame
 
@@ -78,7 +78,7 @@ The properties the model must keep are hand-written too, in [verification/statec
 
 `mutants.mjs` shows the checks bite. Each mutant changes one line of a copy of the model, and the check it names must fail on it: the view check for the PASS arrow taken on a FAIL, the FAIL arrow on a PASS, a close before the result is in, a held ticket taken, the next parts cut on a met contract, a hand-back that overwrites its reason, a change returned unproved, and thirteen more; the frame's eleven properties for thirty more, among them a captain's verdict beside the reviewer's, an officer's proof beside the captain's, a verdict written under another event's name, a change closed before it is merged, a sub-review that files Bugs, a FAIL with no Bugs filed, a Review ticket reused or reopened, and a re-plan that leaves the work ticket closed.
 
-`check-register.mjs` checks that the register stays closed: every spec rule and every source key it defines is cited by a row; every action in `Next` is named by a row of part 1 and its comment cites a row; every registered property is named after its property row; and every row a file cites exists.
+`check-register.mjs` checks that the register stays closed: every spec rule and every source key it defines is cited by a row; every action in `Next` is named by a row of part 1 and its comment cites a row; every registered property is named after its property row; every row a file cites exists; and no register file or row goes unread.
 
 ## Change it
 

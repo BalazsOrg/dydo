@@ -7,8 +7,8 @@
 \* round is a new Review ticket; a change is Done only when it is merged, and its own captain repairs
 \* its merge; a sub-review hands back findings only. It holds the steps for each arrow of the chart he
 \* approved (chart.mmd, DYD-1440), and the few steps inside a chart state that the arrows' conditions
-\* need. Each action names the register rows it rests on (register.md). The phase parts replace the
-\* actions of their section with the full process their register rows name: part 2 intake and
+\* need. Each action names the register rows it rests on (register.md, the register's entry page, says
+\* which file holds them). The phase parts replace the actions of their section with the full process their register rows name: part 2 intake and
 \* Questions, part 3 the split, part 4 review and merge. Until then the frame is the chart's level,
 \* and no more.
 \*

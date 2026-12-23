@@ -1,7 +1,7 @@
 ---- MODULE CaptainProperties ----
 EXTENDS Captain
 
-\* Hand-written from the register's rows (statechart/captain/register.md), never from the model: a
+\* Hand-written from the register's rows (entry page: statechart/captain/register.md), never from the model: a
 \* property says what its row requires, and when the model breaks one, the model is wrong. Each
 \* property names its row. These are the frame's properties (part 1, DYD-1504); the parts that build
 \* the phases add the properties their rows name.

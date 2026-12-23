@@ -2,9 +2,9 @@
 
 This register is the closed list of rules that order a captain's work. The captain model (`CaptainBase.tla`, `Captain.tla`) and its properties (`verification/statechart/captain/`) are judged against it, and against nothing else. Written by hand at DYD-1504.
 
-- **Closed.** After its one completeness review, a reviewer judges the model against these rows, not against an open list. A rule found later is added here first, in its part's section with the next free ID. The row cites where the rule comes from, and the date it was found. Only then do the model and its properties cite it.
+- **Closed.** After its one completeness review, a reviewer judges the model against these rows, not against an open list. A rule found later is added to the register first, in its part's file ("Its rows" below) with the next free ID. The row cites where the rule comes from, and the date it was found. Only then do the model and its properties cite it.
 - **Its one completeness review** was DYD-1504's review r1 (Codex `gpt-6.2-sol`). The rows it found missing are in, each marked "found at review r1". Rows found later say so the same way ("found at review r2").
-- **Every source line is here.** Each rule of the three sources is either a row that orders the work, or a line under "Not an order" with its reason. `check-register.mjs` fails when a spec rule ID or a source key of [the sources](register-sources.md) appears in no row.
+- **Every source line is here.** Each rule of the sources is either a row that orders the work, or a line under "Not an order" with its reason. `check-register.mjs` fails when a spec rule ID or a source key of [the sources](register-sources.md) appears in no row.
 - **Precedence.** When sources conflict, his latest recorded words win, then the spec, then the decision records (C1, W11). "Conflicts settled" at the end lists each case.
 
 ## Marks and parts
@@ -23,7 +23,7 @@ Every row belongs to one part of the model. Its ID prefix names the part:
 | SP | 3, the split | Cutting, Waiting | [register-split.md](register-split.md) |
 | RM | 4, review and merge | InReview, Fixing, Merging | [register-review.md](register-review.md) |
 
-**Built as** names the actions and properties that carry the row. For part 1 they exist now. For parts 2 to 4 the row says `owed`, and names the frame's placeholder action where one stands in. The part that builds the row writes its names here.
+**Built as** names the actions and properties that carry the row. For part 1 they exist now. For parts 2 to 4 the row says `owed`, and names the frame's placeholder action where one stands in. The part that builds the row writes its names in that column.
 
 ## Not an order
 
