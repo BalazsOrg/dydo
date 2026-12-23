@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
+using Dytest.TestTags;
 
 /// <summary>
 /// <c>dydo test</c>, <c>dydo test gate</c> and <c>dydo test dashboard</c> through the built CLI, against a
@@ -38,6 +39,7 @@ public sealed class TestPassThroughProcessTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.test"), EndToEndTest, Contract("dydo test passes arguments, output and exit code through to dytest unchanged")]
     [InlineData(new[] { "test" }, "run")]
     [InlineData(new[] { "test", "gate" }, "gate")]
     [InlineData(new[] { "test", "dashboard" }, "dashboard")]
@@ -57,6 +59,7 @@ public sealed class TestPassThroughProcessTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.test"), EndToEndTest, Contract("without dytest on PATH, dydo test prints one line naming the pinned install and exits non-zero")]
     [InlineData("test")]
     [InlineData("test", "gate")]
     [InlineData("test", "dashboard")]
