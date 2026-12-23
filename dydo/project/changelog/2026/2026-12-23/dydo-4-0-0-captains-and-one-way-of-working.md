@@ -41,11 +41,19 @@ asks before it changes anything you wrote.
 - **Tests.** `dydo test` passes its arguments to DYTEST, on Linux. DYTEST is optional and separate,
   and `dydo gap-check` works as before. GAP(DYD-1373): `dydo code-check`. GAP(DYD-971): the default
   gates.
-- **Map.** `dydo map` opens with every card collapsed, and the address bar remembers what you
-  expand. GAP(DYD-3250, DYD-3251, DYD-3252): which closed tickets it shows, the new order and what
-  a card says.
-- **Merge.** `dydo merge` now says when it ignores a check that an app queued and never ran.
-  GAP(DYD-903): what it demands of a review. GAP(DYD-1207): merging into the default branch.
+- **Map.** `dydo map` shows open tickets and those closed in the last 3 days, faded. It opens with
+  every card collapsed, and the address bar remembers what you expand. GAP(DYD-3251, DYD-3252): the
+  new order and what a card says.
+- **Merge.** `dydo merge` now needs `LINEAR_API_KEY`. It reads the Review ticket that the pull
+  request's PASS line names, and merges only when that ticket is Done and holds the same PASS. It
+  also refuses a conflict before it writes anything. GAP(DYD-1207): merging into the default branch.
+- **Specs.** A feature's spec is now a Linear document on its Project, not a file in the repository.
+  Step 8 covers specs you already have.
+- **Decision records.** `dydo check` looks up the principles a record cites in `applies:` and
+  `weighed:`. A name it can't find is an error only when it could read your whole list of
+  principles. Otherwise it is a warning.
+- **Animatics.** GAP(DYD-3862): rebuilding an animatic made before 4.0.0. dydo 3.6.0 and older had
+  no animatic skill, so this is only for a project that used its own copy or a preview of 4.0.0.
 - **Usage.** GAP(DYD-1146): `dydo usage`, which shows how much quota each provider has left.
 
 ## What happens by itself
@@ -103,45 +111,51 @@ asks before it changes anything you wrote.
    - A link whose upper or lower case differs from the file's name is now broken on Linux.
    - Logs, archives and other test output tracked under `dydo/project/changelog/` now fail the
      check. Only Markdown written by people belongs there. Ask before removing a file.
-7. **After the merge, let large files through.** Five files dydo ships are over the token limit.
+7. **After the merge, let large files through.** Four files dydo ships are over the token limit.
    With the user's OK, list those the project gained or changed in `token-limit.ignore` at the
    project root, each under its own `#` line with the reason:
    - `skills/engineering/statechart/scripts/pnpm-lock.yaml`
    - `skills/engineering/verify-dydo/resources/officer-transition/guard-mode-set-corpus.json`
    - `skills/engineering/verify-dydo/scripts/officer_transition.py`
    - `skills/productivity/animatic/kit/house.css`
-   - `skills/productivity/animatic/scripts/animatic.mjs`
 
    To use another limit for the project, the user sets `tokenLimit.tokens` in `dydo.json`.
-8. **After the merge, name your models.** Ask the user which models and effort levels their agents
+8. **After the merge, move your feature specs.** dydo no longer ships
+   `dydo/reference/working-specs/`. If the project has specs of its own there, show the user the
+   list and ask, for each, whether to move it to a Linear document on its Project, keep it, or
+   delete it. Change nothing in Linear or in the folder without that answer.
+9. **After the merge, name your models.** Ask the user which models and effort levels their agents
    may use, and write them in `skills/roles/officers/ticket-captain/resources/roster.md`.
    Captains choose from that page. GAP(roster): the page still holds `{roster_placeholder}`.
-9. **After the merge, update coverage commands.** Skip this step if the project doesn't use
-   `dydo gap-check` or keep a copy of `gap_check.py`.
-   - Replace `gate coverage` with `report coverage` in `testing.runner` in `dydo.json`, in scripts
+10. **After the merge, update coverage commands.** Skip this step if the project doesn't use
+    `dydo gap-check` or keep a copy of `gap_check.py`.
+    - Replace `gate coverage` with `report coverage` in `testing.runner` in `dydo.json`, in scripts
      and in CI, keeping any `--stack` argument. The old form still works in 4.0.0 and prints a
      notice.
-   - Replace an unedited copy of `gap_check.py` with the new
+    - Replace an unedited copy of `gap_check.py` with the new
      `dydo/reference/gap-check.example.py` from dydo's repository. In an edited copy, merge the
      `report coverage` part by hand.
-   - A coverage run now fails only when its own tests fail or it writes no report. Remove a CI step
+    - A coverage run now fails only when its own tests fail or it writes no report. Remove a CI step
      that relied on it to enforce a percentage, and run `gate static` where the complexity and
      parameter limits must hold.
-10. **After activation, commit the new hooks.** `.claude/settings.json`, `.codex/hooks.json` and
+11. **After activation, commit the new hooks.** `.claude/settings.json`, `.codex/hooks.json` and
     `.codex/rules/dydo.rules` change. With Codex, the user reopens the project and trusts the
     changed hooks. Until then Codex runs without the guard.
-11. **After activation, refresh two warnings in `dydo.json`.** `dydo adopt` doesn't change a warning
+12. **After activation, refresh two warnings in `dydo.json`.** `dydo adopt` doesn't change a warning
     that is already there, so a project from 3.6.0 keeps the old install warning, which misses
     `dotnet package add` and stops some harmless restores. For the install warning and the one about
     documents outside `dydo/`, compare `pattern` with the `dydo.json` of the updater's reference
     install. Where the project still has the old default, show the user the new `pattern`. The user
     pastes it in, or opens the file for the agent with `dydo guard lift 30 dydo.json`. Leave a
     pattern the project changed.
-12. **Clean up the shell profile.** `dydo init` now adds its completion lines once, even
+13. **Clean up the shell profile.** `dydo init` now adds its completion lines once, even
     when several run together. Older versions could add them many times, which slows every new
     shell. If the user's profile holds more than one `# dydo shell completions` block, show them the
     count and ask before removing the extra ones.
-13. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
+14. **Before the first `dydo merge`,** ask the user to set `LINEAR_API_KEY` where their agents run,
+    if they use `dydo merge`. Without it every merge is refused. Pull requests already open need a
+    PASS line that ends with `; review <Review ticket>`.
+15. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
     `Implementing`, `In Review` and `Ready to Merge`, after moving any open ticket in them to
     `In Progress`. The updater keeps and reports statuses only the project has, so it leaves this to
     the owner. Keep only `FutureFeature`, `Backlog`, `Todo`, `In Progress`, `Done`, `Canceled` and
@@ -149,7 +163,7 @@ asks before it changes anything you wrote.
 
     GAP(DYD-2862): the captain skill still sets `In Review` when a change is ready.
     GAP(DYD-1076): Getting Started still says to keep the three statuses until dydo ships.
-14. **In Linear, add the new labels, with the user's OK.** Add `Review` and `Wayfinding` to the
+16. **In Linear, add the new labels, with the user's OK.** Add `Review` and `Wayfinding` to the
     `Type` group. Add a `Scope` group with `Leaf evidence check`, `Ticket review`,
     `Feature / Milestone` and `Inquisition`. Put `Merge` and the old `Inquisition` Type on no new
     ticket. Old tickets keep them. After the manual rename below, create whichever of the Linear
