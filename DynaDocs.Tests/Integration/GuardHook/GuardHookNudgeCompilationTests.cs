@@ -3,15 +3,16 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Commands;
 
 /// <summary>
-/// How often the guard compiles a nudge's pattern. Every allowed call reads the nudges, so a second
-/// compile of each one was time added to every tool call an agent makes. The patterns counted are the
-/// case's own: the shipped ones may have been compiled by an earlier case in this process.
+/// How often the guard compiles a nudge's pattern. Every allowed shell call reads the command nudges twice,
+/// so a second compile of each one was time added to every shell call an agent makes. The case's own patterns
+/// must be compiled exactly once. An earlier case in this process may have compiled the shipped ones, so
+/// those, the new-file one included, must only never be compiled twice.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardHookNudgeCompilationTests : GuardHookCaseBase
 {
     [Theory]
-    [Trait("Job", "trap: DYD-1215 the block check and the warn check each compiled every nudge pattern, on every allowed call; twin: a nudge added to dydo.json between two calls still fires")]
+    [Trait("Job", "trap: DYD-1215 the block check and the warn check each compiled every nudge pattern, on every allowed shell call; twin: a nudge added to dydo.json between two calls still fires")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ANudgePattern_IsCompiledOncePerProcess_AndANewOneStillFires(bool codex)
@@ -31,7 +32,7 @@ public sealed class GuardHookNudgeCompilationTests : GuardHookCaseBase
             var again = await Call("git status", codex);
             Assert.True(again.IsPreToolUseAllowed, again.Stderr);
             var refused = await Call($"echo {added}", codex);
-            Assert.True(Decision(refused) == "deny", refused.Stderr);
+            Assert.True(Decision(refused) == "deny", $"the added block nudge should refuse the call, but it was allowed\n{refused.Stderr}");
             Assert.Contains("BLOCKED: Added.", refused.Stderr);
         }
         finally

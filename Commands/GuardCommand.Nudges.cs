@@ -142,7 +142,7 @@ public static partial class GuardCommand
 
     private static readonly TimeSpan NudgeMatchTimeout = TimeSpan.FromMilliseconds(250);
 
-    // A pattern alone decides how it compiles, so a changed dydo.json only adds patterns (DYD-1215).
+    // A pattern's text alone decides how it compiles, so no change to dydo.json makes an entry stale (DYD-1215).
     private static readonly ConcurrentDictionary<string, Regex?> CompiledNudges = new(StringComparer.Ordinal);
 
     /// <summary>Told each nudge pattern as it is compiled, so a test can count them; unset outside tests.</summary>
