@@ -13,8 +13,9 @@ using DynaDocs.Utils;
 /// workdir, else the session's, else the project root), or for a named branch (<c>--head</c>,
 /// <c>gh pr ready BRANCH</c>, a REST <c>head</c> field) every worktree with that branch checked out;
 /// one git lists but cannot open is refused. A refusal names every tree it checked. A call acting on
-/// another repository (host, owner and name) is refused, since its trees are not here, and a call
-/// wrapped in a shell or eval is refused unread. It stops an accident, not a deliberate bypass. A
+/// another repository (host, owner and name) is checked in the checkout of it that <c>env -C DIR gh</c>
+/// names, and refused without one, since its trees are not here. A call wrapped in a shell or eval is
+/// refused unread. It stops an accident, not a deliberate bypass. A
 /// directory outside git is not this rule's business, wrapped or not.
 /// </summary>
 public static partial class GuardCommand
@@ -46,12 +47,20 @@ public static partial class GuardCommand
         // A placeholder api path names the checkout's own owner or name for the part it leaves out.
         var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
         var origin = RepositoryId(originUrl);
-        if (calls.Select(c => c.Repo).OfType<string>().Select(r => PrCallScanner.InRepository(r, originUrl))
-                .FirstOrDefault(r => RepositoryId(r) is not { } named || named != origin) is { } foreign)
-            return RefusePr($"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
-                "  Its branch is not in these trees, so run it from that repo's checkout.");
+        List<PrCall> own = [];
+        List<string> elsewhere = [];
+        foreach (var call in calls)
+        {
+            if (ForeignRepository(call, originUrl) is not { } foreign)
+                own.Add(call);
+            else if (NamedCheckout(call) is { } checkout)
+                elsewhere.AddRange(TreeLines([call], checkout.Directory, checkout.Problems, hostSentNoCwd: false));
+            else
+                return RefusePr($"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
+                    "  Its branch is not in these trees, so run it in that repo's checkout, named by its full path: env -C /full/path/to/checkout gh ...");
+        }
 
-        var lines = TreeLines(calls, directory, directoryProblems, cwd == null);
+        List<string> lines = [.. TreeLines(own, directory, directoryProblems, cwd == null), .. elsewhere.Distinct()];
         if (lines.Count == 0)
             return null;
 
@@ -60,6 +69,22 @@ public static partial class GuardCommand
             lines.Add("  If another worktree holds the PR's branch, name the branch to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH.");
         return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
+
+    // The repository a call names when it is not the one at originUrl, a placeholder part filled in.
+    private static string? ForeignRepository(PrCall call, string originUrl) =>
+        call.Repo != null && PrCallScanner.InRepository(call.Repo, originUrl) is var named
+            && (RepositoryId(named) is not { } id || id != RepositoryId(originUrl))
+            ? named
+            : null;
+
+    // The checkout a call runs in by its own env -C, and that tree's problems, when it is certainly one of
+    // the repository the call names: a full path, a work tree, and that repository as its origin (DYD-1089).
+    private static (string Directory, List<string> Problems)? NamedCheckout(PrCall call) =>
+        call.Directory is { } directory && Path.IsPathFullyQualified(directory) && Directory.Exists(directory)
+            && ForeignRepository(call, GitRunner.Run(directory, "remote", "get-url", "origin").Text) == null
+            && PrReadyCheck.TreeProblems(directory) is { } problems
+            ? (directory, problems)
+            : null;
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.
     private static List<string> TreeLines(List<PrCall> calls, string directory, List<string> directoryProblems, bool hostSentNoCwd)

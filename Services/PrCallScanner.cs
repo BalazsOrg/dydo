@@ -229,12 +229,24 @@ internal static partial class PrCallScanner
         var program = CommandPosition.ProgramName(words[at]);
         var rest = words.Skip(at + 1).ToList();
         if (program == "gh")
-            return GhCall(rest, GhRepo(assignments, inheritedRepo));
+            return GhCall(rest, GhRepo(assignments, inheritedRepo)) is { } call
+                ? call with { Directory = EnvDirectory([.. words.Take(at)]) }
+                : null;
 
         return CommandPosition.ScriptOf(program, rest) is { } script && Wraps(script, depth)
             ? new PrCall(null, Wrapper: program)
             : null;
     }
+
+    // The folder in "env -C DIR gh", the words before gh. Any other word there could move gh again or
+    // point it at another repository, so then the call names no folder (DYD-1089).
+    private static string? EnvDirectory(List<string> beforeGh) => beforeGh switch
+    {
+        [var env, "-C" or "--chdir", var directory] when CommandPosition.ProgramName(env) == "env" => directory,
+        [var env, var option] when CommandPosition.ProgramName(env) == "env"
+            && option.StartsWith("--chdir=", StringComparison.Ordinal) => option["--chdir=".Length..],
+        _ => null,
+    };
 
     // GH_REPO after the assignments and env changes, left to right: set, emptied, unset, or cleared by env -i.
     private static string? GhRepo(List<(string Name, string Value)> changes, string? inheritedRepo) =>

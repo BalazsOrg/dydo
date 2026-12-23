@@ -7,6 +7,8 @@ namespace DynaDocs.Services;
 /// null when it acts on the directory's own. A host it names is kept (<c>HOST/OWNER/REPO</c>).
 /// <see cref="Branch"/> is the head branch it names, or null when it takes the directory's own;
 /// <see cref="BranchForm"/> is the text that named it. <see cref="Wrapper"/> is the shell, eval or
-/// program hiding the call, or null.
+/// program hiding the call, or null. <see cref="Directory"/> is the folder an <c>env -C DIR</c> right
+/// before gh runs it in, as written, or null.
 /// </summary>
-internal sealed record PrCall(string? Repo, string? Branch = null, string? BranchForm = null, string? Wrapper = null);
+internal sealed record PrCall(string? Repo, string? Branch = null, string? BranchForm = null, string? Wrapper = null,
+    string? Directory = null);
