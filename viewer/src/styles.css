@@ -525,7 +525,7 @@ body,
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: 18px;
   white-space: nowrap;
 }
@@ -542,14 +542,21 @@ body,
 .work-chip,
 .more {
   flex: none;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 1px solid var(--label-border);
   border-radius: 5px;
   background: var(--label-surface);
   color: var(--text-secondary);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 16px;
+}
+
+/* All four chips fit a card; a longer key or count shortens this one. */
+.work-chip.outside {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .work-chip.good {
