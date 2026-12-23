@@ -1,8 +1,7 @@
 import type { XYPosition } from '@xyflow/react';
 import type { ElkExtendedEdge, ElkPort } from 'elkjs/lib/elk-api';
 import type { EdgeEnd, MapModel } from '../graph/mapModel';
-import { LANE, type Size, type Slot } from './arrange';
-import type { Box } from './layout';
+import { LANE, type Box, type Size, type Slot } from './arrange';
 
 /** Where an edge that belongs to an expanded plate itself meets it: beside its header, clear of the edges to its children. */
 const HEADER_MIDDLE = 48;

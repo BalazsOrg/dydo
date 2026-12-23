@@ -4,7 +4,7 @@ import type { ELK as Elk, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
 import type { XYPosition } from '@xyflow/react';
 import type { LevelLink, MapLevel, MapModel, MapNode } from '../graph/mapModel';
 import type { MapGroup } from '../graph/mapOrder';
-import { arrange, type Size, type Slot } from './arrange';
+import { arrange, type Box, type Size, type Slot } from './arrange';
 import { Crossings } from './crossings';
 import { toFlow, type MapFlow } from './toFlow';
 
@@ -18,9 +18,6 @@ const PLATE_PADDING = { top: PLATE_HEADER + 34, side: 18 } as const;
 export function createElk(): Elk {
   return new ELK({ workerFactory: () => new Worker(elkWorkerUrl) });
 }
-
-/** A node's box, placed from its plate's corner, or from the map's at top level. */
-export type Box = XYPosition & Size;
 
 /**
  * Lays out every level by the same steps, the innermost first, as a plate is as big as what it holds: ELK puts each

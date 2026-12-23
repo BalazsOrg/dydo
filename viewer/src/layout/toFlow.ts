@@ -1,6 +1,6 @@
 import { MarkerType, type Edge, type Node, type XYPosition } from '@xyflow/react';
 import type { MapEdge, MapModel, MapNode, MapNodeKind } from '../graph/mapModel';
-import type { Box } from './layout';
+import type { Box } from './arrange';
 
 // Each theme sets these in styles.css, so the edges, their arrowheads and the legend follow it.
 export const EDGE_COLORS = { blocks: 'var(--edge-blocks)', muted: 'var(--edge-muted)', related: 'var(--edge-related)' } as const;

@@ -1,7 +1,12 @@
+import type { XYPosition } from '@xyflow/react';
+
 export interface Size {
   width: number;
   height: number;
 }
+
+/** A node's box, placed from its plate's corner, or from the map's at top level. */
+export type Box = XYPosition & Size;
 
 /** Where a group goes, and the lanes around it that no card stands in, for links that leave the plate. */
 export interface Slot {
