@@ -19,35 +19,36 @@ internal sealed record AccountUsage(
         {
             if (LimitReached || Cooling || Spent.Any())
                 return UsageState.Out;
-            if (Longest?.LeftPercent == null)
+            if (Week?.LeftPercent == null)
                 return UsageState.Unknown;
             return Windows.Any(window => window.LeftPercent < LowPercent) ? UsageState.Low : UsageState.Room;
         }
     }
 
-    /// <summary>When an account that is out has room again: once its last block ends, or null when no end, or not every end, is reported.</summary>
+    /// <summary>
+    /// When an account that is out has room again: once its last block ends. It is null unless the
+    /// answer proves it, so when any window is unknown, a spent window or the cooldown has no reported
+    /// end, or the provider reports a limit that no spent window explains.
+    /// </summary>
     public DateTimeOffset? BackAt
     {
         get
         {
-            // A limit with no spent window has no reported end, whatever the proxy's own retry time; and a
-            // short window's reset frees nothing for certain while the longest window is not reported.
-            if (Spent.Any() ? Longest?.LeftPercent == null : LimitReached)
-                return null;
-
+            var unproven = Windows.Count == 0 || Windows.Any(window => window.LeftPercent == null) || (LimitReached && !Spent.Any());
             List<DateTimeOffset?> ends = [.. Spent.Select(window => window.ResetsAt)];
             if (Cooling)
                 ends.Add(CoolingUntil);
-            return ends.Contains(null) ? null : ends.Max();
+            return unproven || ends.Contains(null) ? null : ends.Max();
         }
     }
 
-    private UsageWindow? Longest => Windows.Count > 0 ? Windows[0] : null;
+    // UsageWindow.Read lists the week first, reported or not; there is no window at all when the usage could not be read.
+    private UsageWindow? Week => Windows.Count > 0 ? Windows[0] : null;
 
     private IEnumerable<UsageWindow> Spent => Windows.Where(window => window.LeftPercent <= 0);
 
-    /// <summary>Quota in the longest window that is lost unless it is used within a day.</summary>
-    public bool ExpiringSoon(DateTimeOffset now) => Longest is { LeftPercent: > 0, ResetsAt: { } reset } && reset - now <= Soon;
+    /// <summary>Weekly quota that is lost unless it is used within a day.</summary>
+    public bool ExpiringSoon(DateTimeOffset now) => Week is { LeftPercent: > 0, ResetsAt: { } reset } && reset - now <= Soon;
 
     /// <summary>
     /// Spec R14's order: room first, then the soonest reset (or return, for an account that is out),
@@ -55,8 +56,8 @@ internal sealed record AccountUsage(
     /// </summary>
     public static IEnumerable<AccountUsage> InOrder(IEnumerable<AccountUsage> accounts) => accounts
         .OrderBy(account => account.State)
-        .ThenBy(account => (account.State == UsageState.Out ? account.BackAt : account.Longest?.ResetsAt) ?? DateTimeOffset.MaxValue)
-        .ThenByDescending(account => account.Longest?.LeftPercent ?? 0)
+        .ThenBy(account => account.BackAt ?? account.Week?.ResetsAt ?? DateTimeOffset.MaxValue)
+        .ThenByDescending(account => account.Week?.LeftPercent ?? 0)
         .ThenBy(account => account.Provider, StringComparer.Ordinal)
         .ThenBy(account => account.Number);
 }

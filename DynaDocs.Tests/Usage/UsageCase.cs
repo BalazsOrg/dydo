@@ -58,6 +58,29 @@ internal sealed class UsageCase : IDisposable
     public static string Codex(int used, string reset) =>
         $$$"""{"rate_limit":{"primary_window":{"used_percent":{{{used}}},"limit_window_seconds":604800,"reset_at":{{{reset}}}},"secondary_window":null}}""";
 
+    /// <summary>An answer whose week and 5h window are each open, spent, endless, passed or missing.</summary>
+    public static string Windows(string provider, string week, string fiveHours) => provider == "claude"
+        ? $$"""{"seven_day":{{Window(week, "2026-12-26T12:00:00Z")}},"five_hour":{{Window(fiveHours, "2026-12-23T15:00:00Z")}} }"""
+        : $$"""{"rate_limit":{"primary_window":{{Window(fiveHours, 1798038000, 18000)}},"secondary_window":{{Window(week, 1798286400, 604800)}} } }""";
+
+    private static string Window(string kind, string reset) => kind switch
+    {
+        "missing" => "null",
+        "open" => $$"""{"utilization":40,"resets_at":"{{reset}}"}""",
+        "spent" => $$"""{"utilization":100,"resets_at":"{{reset}}"}""",
+        "endless" => """{"utilization":100,"resets_at":null}""",
+        _ => """{"utilization":100,"resets_at":"2026-12-21T12:00:00Z"}""",
+    };
+
+    private static string Window(string kind, int reset, int seconds) => kind switch
+    {
+        "missing" => "null",
+        "open" => $$"""{"used_percent":40,"limit_window_seconds":{{seconds}},"reset_at":{{reset}}}""",
+        "spent" => $$"""{"used_percent":100,"limit_window_seconds":{{seconds}},"reset_at":{{reset}}}""",
+        "endless" => $$"""{"used_percent":100,"limit_window_seconds":{{seconds}},"reset_at":-1}""",
+        _ => $$"""{"used_percent":100,"limit_window_seconds":{{seconds}},"reset_at":1797854400}""",
+    };
+
     public void Dispose()
     {
         Proxy.Dispose();

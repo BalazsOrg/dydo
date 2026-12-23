@@ -59,6 +59,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         json.WriteString("account", account.Name);
         WriteState(json, account);
         json.WriteBoolean("expiringSoon", account.ExpiringSoon(now));
+        WriteTime(json, "coolingUntil", account.CoolingUntil);
         json.WriteString("problem", account.Problem);
         json.WriteStartArray("windows");
         foreach (var window in account.Windows)
@@ -96,6 +97,8 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         List<string> parts = [State(account), .. account.Windows.Select(Window)];
         if (account.ExpiringSoon(now))
             parts[1] += ", expiring soon";
+        if (account.Cooling)
+            parts.Add(account.CoolingUntil is { } until ? $"cooling down until {When(until)}" : "cooling down, no end reported");
         if (account.Problem != null)
             parts.Add(account.Problem);
         return $"{account.Name}: {string.Join("; ", parts)}";
@@ -105,7 +108,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
     {
         UsageState.Room => "room now",
         UsageState.Low => "low",
-        UsageState.Out => account.BackAt is { } back ? $"no room, back {When(back)}" : "no room, no return time reported",
+        UsageState.Out => account.BackAt is { } back ? $"no room, back {When(back)}" : "no room, return time not known",
         _ => "unknown",
     };
 

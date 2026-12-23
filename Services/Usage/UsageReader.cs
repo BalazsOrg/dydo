@@ -37,8 +37,6 @@ internal static class UsageReader
             limitReached = UsageWindow.LimitReached(usage.RootElement);
             if (limitReached && !windows.Any(window => window.LeftPercent <= 0))
                 problem = "the provider says its limit is reached";
-            else if (windows.Count == 0)
-                problem = "the usage answer holds no quota window";
         }
         catch (UsageUnavailableException ex)
         {

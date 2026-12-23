@@ -35,25 +35,58 @@ public sealed class UsageCommandTests : IDisposable
             """
             dydo usage 2026-12-23 12:00 UTC
             codex: room now
-              codex 2: room now; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d)
-              codex 1: low; weekly 19% left, resets 2026-12-26 12:00 UTC (in 3d)
+              codex 2: room now; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d); 5h quota not reported
+              codex 1: low; weekly 19% left, resets 2026-12-26 12:00 UTC (in 3d); 5h quota not reported
             claude: no room, back 2026-12-26 12:00 UTC (in 3d)
               claude 1: no room, back 2026-12-26 12:00 UTC (in 3d); weekly 0% left, resets 2026-12-26 12:00 UTC (in 3d); 5h 90% left, resets 2026-12-23 15:00 UTC (in 3h)
 
             """.ReplaceLineEndings("\n"), stdout.ReplaceLineEndings("\n"));
     }
 
+    // The whole rule, for both providers. The clock is 2026-12-23 12:00 UTC, the 5h window resets at
+    // 15:00 and the week on 2026-12-26 12:00; "endless" is spent with no reset reported, "passed" is
+    // spent with a reset already behind the clock.
     [Theory]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account at any window's limit has no room until the last spent window resets")]
-    [InlineData(50, 100, "2026-12-23T15:00:00Z")]
-    [InlineData(100, 100, "2026-12-26T12:00:00Z")]
-    public void ASpentWindow_LeavesNoRoomUntilItResets(double weeklyUsed, double shortUsed, string back)
+    [Trait("Job", "contract: DYD-3785 a return time is given only when every spent window reports its reset and no window is unknown; trap: DYD-3774 and DYD-3784, where a reset that did not prove it was shown as the return")]
+    [InlineData("open", "open", "room now", null)]
+    [InlineData("open", "spent", "no room, back 2026-12-23 15:00 UTC (in 3h)", "2026-12-23T15:00:00Z")]
+    [InlineData("open", "endless", "no room, return time not known", null)]
+    [InlineData("open", "missing", "room now", null)]
+    [InlineData("spent", "open", "no room, back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z")]
+    [InlineData("spent", "spent", "no room, back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z")]
+    [InlineData("spent", "endless", "no room, return time not known", null)]
+    [InlineData("spent", "missing", "no room, return time not known", null)]
+    [InlineData("spent", "passed", "no room, return time not known", null)]
+    [InlineData("endless", "open", "no room, return time not known", null)]
+    [InlineData("endless", "spent", "no room, return time not known", null)]
+    [InlineData("endless", "endless", "no room, return time not known", null)]
+    [InlineData("endless", "missing", "no room, return time not known", null)]
+    [InlineData("missing", "open", "unknown", null)]
+    [InlineData("missing", "spent", "no room, return time not known", null)]
+    [InlineData("missing", "endless", "no room, return time not known", null)]
+    [InlineData("missing", "missing", "unknown", null)]
+    [InlineData("passed", "spent", "no room, return time not known", null)]
+    public void TheReturnTime_IsGivenOnlyWhenTheWindowsProveIt(string week, string fiveHours, string state, string? backAt)
     {
-        Proxy.Account("c1", "claude", UsageCase.Claude(weeklyUsed, InThreeDaysIso, shortUsed));
+        foreach (var provider in new[] { "claude", "codex" })
+            Proxy.Account(provider, provider, UsageCase.Windows(provider, week, fiveHours));
 
-        var provider = _case.Json().GetProperty("providers")[0];
+        Assert.All(["claude", "codex"], provider => Assert.Equal($"{provider}: {state}", _case.Line($"{provider}:")));
+        Assert.All(_case.Json().GetProperty("providers").EnumerateArray(), provider =>
+            Assert.Equal(backAt, provider.GetProperty("backAt").GetString()));
+    }
 
-        Assert.Equal(("out", back), (provider.GetProperty("state").GetString(), provider.GetProperty("backAt").GetString()));
+    [Theory]
+    [Trait("Job", "contract: DYD-3785 a cooldown counts as one more block: with every window known the account is back when the last block ends, and a cooldown with no end leaves the return unknown")]
+    [InlineData("open", "2026-12-23T14:30:00Z", "claude: no room, back 2026-12-23 14:30 UTC (in 2h 30m)")]
+    [InlineData("spent", "2026-12-23T14:30:00Z", "claude: no room, back 2026-12-23 15:00 UTC (in 3h)")]
+    [InlineData("spent", "2026-12-23T16:00:00Z", "claude: no room, back 2026-12-23 16:00 UTC (in 4h)")]
+    [InlineData("spent", "", "claude: no room, return time not known")]
+    public void ACooldown_EndsTheReturnTimeWithTheLastBlock(string fiveHours, string until, string expected)
+    {
+        Proxy.Account("c1", "claude", UsageCase.Windows("claude", "open", fiveHours), coolingUntil: until);
+
+        Assert.Equal(expected, _case.Line("claude:"));
     }
 
     [Theory]
@@ -84,7 +117,7 @@ public sealed class UsageCommandTests : IDisposable
     {
         Proxy.Account("x1", "codex", UsageCase.Codex(40, reset));
 
-        Assert.Equal("codex 1: room now; weekly 60% left, no reset time reported", _case.Line("codex 1:"));
+        Assert.Equal("codex 1: room now; weekly 60% left, no reset time reported; 5h quota not reported", _case.Line("codex 1:"));
         Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("windows")[0].GetProperty("resetsAt").ValueKind);
     }
 
@@ -114,7 +147,7 @@ public sealed class UsageCommandTests : IDisposable
     {
         Proxy.Account("x1", "codex", UsageCase.Codex(100, "1797854400"));
 
-        Assert.Equal("codex 1: unknown; weekly quota not reported since its reset 2026-12-21 12:00 UTC", _case.Line("codex 1:"));
+        Assert.Equal("codex 1: unknown; weekly quota not reported since its reset 2026-12-21 12:00 UTC; 5h quota not reported", _case.Line("codex 1:"));
     }
 
     [Fact]
@@ -129,11 +162,11 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account the proxy is cooling down has no room until the time the proxy gives, or with no time given")]
-    [InlineData("2026-12-23T14:30:00Z", "claude 1: no room, back 2026-12-23 14:30 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
-    [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, back 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
-    [InlineData("", "claude 1: no room, no return time reported; the usage request answered HTTP 429 (rate limited)")]
-    [InlineData("15:00:00Z", "claude 1: no room, no return time reported; the usage request answered HTTP 429 (rate limited)")]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account the proxy is cooling down has no room; the cooldown's end is shown as that, and is no return time while the usage is not reported")]
+    [InlineData("2026-12-23T14:30:00Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:30 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("15:00:00Z", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
     public void ACoolingAccount_HasNoRoomUntilTheProxysTime(string until, string expected)
     {
         Proxy.Account("c1", "claude", "{}", status: 429, coolingUntil: until);
@@ -143,42 +176,41 @@ public sealed class UsageCommandTests : IDisposable
 
     [Theory]
     [Trait("Job", "trap: DYD-3766 Codex said its limit was reached while the window that caused it was not reported, and the account read as having room")]
-    [InlineData(""" "allowed":false,"limit_reached":true """, "no room, no return time reported", "; the provider says its limit is reached")]
-    [InlineData(""" "allowed":true,"limit_reached":true """, "no room, no return time reported", "; the provider says its limit is reached")]
-    [InlineData(""" "allowed":false """, "no room, no return time reported", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":false,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":true,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":false """, "no room, return time not known", "; the provider says its limit is reached")]
     [InlineData(""" "allowed":true,"limit_reached":false """, "room now", "")]
     public void ALimitTheProviderReports_LeavesNoRoom_WithNoGuessedReturn(string flags, string state, string reason)
     {
         const string window = """{"used_percent":40,"limit_window_seconds":604800,"reset_at":1798286400}""";
         Proxy.Account("x1", "codex", $$$"""{"rate_limit":{{{{flags}}},"primary_window":{{{window}}}}}""");
 
-        Assert.Equal($"codex 1: {state}; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d){reason}", _case.Line("codex 1:"));
+        Assert.Equal($"codex 1: {state}; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d); 5h quota not reported{reason}", _case.Line("codex 1:"));
         Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
     }
 
     [Theory]
     [Trait("Job", "trap: DYD-3774 the proxy's retry time was shown as the return of an account whose provider reports a limit and no end to it")]
-    [InlineData(null)]
-    [InlineData("2026-12-23T14:30:00Z")]
-    public void AReportedLimitWithNoEnd_HasNoReturnTime_WhateverTheProxysRetryTime(string? coolingUntil)
+    [InlineData(null, "")]
+    [InlineData("2026-12-23T14:30:00Z", "; cooling down until 2026-12-23 14:30 UTC (in 2h 30m)")]
+    public void AReportedLimitWithNoEnd_HasNoReturnTime_WhateverTheProxysRetryTime(string? coolingUntil, string cooldown)
     {
-        Proxy.Account("x1", "codex", """{"rate_limit":{"allowed":false,"primary_window":null}}""", coolingUntil: coolingUntil);
+        Proxy.Account("x1", "codex", """{"rate_limit":{"allowed":false,"primary_window":{"used_percent":40,"limit_window_seconds":604800,"reset_at":1798286400},"secondary_window":{"used_percent":40,"limit_window_seconds":18000,"reset_at":1798038000}}}""", coolingUntil: coolingUntil);
 
-        Assert.Equal("codex 1: no room, no return time reported; the provider says its limit is reached", _case.Line("codex 1:"));
-        Assert.Equal("codex: no room, no return time reported", _case.Line("codex:"));
+        Assert.Equal($"codex 1: no room, return time not known; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d); 5h 60% left, resets 2026-12-23 15:00 UTC (in 3h){cooldown}; the provider says its limit is reached", _case.Line("codex 1:"));
+        Assert.Equal("codex: no room, return time not known", _case.Line("codex:"));
         Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-1146 a spent 5h window's reset is no return time while the weekly quota is not reported")]
-    public void ASpentShortWindow_HasNoReturnTime_WhileTheWeekIsUnknown()
+    [Trait("Job", "trap: DYD-3767 a 5h window reported without a week was taken for the week, so the account read as having room and as expiring soon")]
+    public void AShortWindowAlone_IsNotTakenForTheWeek()
     {
-        Proxy.Account("c1", "claude", """{"seven_day":null,"five_hour":{"utilization":100,"resets_at":"2026-12-23T15:00:00+00:00"}}""");
+        Proxy.Account("x1", "codex", """{"rate_limit":{"primary_window":{"used_percent":40,"limit_window_seconds":18000,"reset_at":1798038000}}}""");
 
         Assert.Equal(
-            "claude 1: no room, no return time reported; weekly quota not reported; 5h 0% left, resets 2026-12-23 15:00 UTC (in 3h)",
-            _case.Line("claude 1:"));
-        Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
+            "codex 1: unknown; weekly quota not reported; 5h 60% left, resets 2026-12-23 15:00 UTC (in 3h)", _case.Line("codex 1:"));
+        Assert.False(FirstAccount().GetProperty("expiringSoon").GetBoolean());
     }
 
     [Fact]
