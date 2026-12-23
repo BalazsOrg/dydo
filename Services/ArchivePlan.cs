@@ -13,7 +13,7 @@ using DynaDocs.Serialization;
 /// is never read through: it goes to <see cref="Links"/> once, with its target, so the archive records it
 /// without copying anything out of the tree.
 /// Of the other files git ignores, one ignored by itself, such as <c>.env</c>, is in <see cref="Ignored"/> and kept.
-/// A folder ignored as a whole, an ignored link and an untracked repository are only named in <see cref="LeftOut"/>,
+/// A folder ignored as a whole, an ignored link, an untracked repository and what a submodule ignores are only named in <see cref="LeftOut"/>,
 /// unless they are build output.
 /// </summary>
 internal sealed record ArchivePlan(
@@ -55,7 +55,7 @@ internal sealed record ArchivePlan(
             [.. others[true]],
             links,
             // Git lists an untracked repository as one folder; one that gets here can be cloned again.
-            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false]],
+            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false], .. NestedRepositories.IgnoredInSubmodules(worktree)],
             evidence.Entries.Length - kept.Length);
     }
 
@@ -64,7 +64,7 @@ internal sealed record ArchivePlan(
         GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
 
     // A trailing slash marks a folder, whose own name counts too.
-    private static bool InBuildFolder(string path) =>
+    internal static bool InBuildFolder(string path) =>
         path.Split('/').SkipLast(1).Any(folder => BuildFolders.Contains(folder, StringComparer.OrdinalIgnoreCase));
 
     private static bool IsBuildOutput(string path, IReadOnlyList<string> dydoRoots) =>

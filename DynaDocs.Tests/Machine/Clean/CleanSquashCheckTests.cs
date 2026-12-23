@@ -5,7 +5,7 @@ using static CleanCase;
 /// <summary>
 /// The squash check <c>dydo archive clean</c> runs when a branch's tip is not on origin's default: a merge in a
 /// scratch bare repository that borrows the object store, in its object format, reading no config,
-/// no inherited <c>GIT_*</c> and no attributes (dydo-commands-worktrees.md, Branches).
+/// no inherited <c>GIT_*</c> and no attributes (dydo-commands-archive-clean.md, Branches).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSquashCheckTests : IDisposable

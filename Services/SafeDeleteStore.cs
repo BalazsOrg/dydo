@@ -132,6 +132,6 @@ internal sealed class SafeDeleteStore(string root, TextWriter output)
     internal static void Describe(TextWriter writer, SafeDeleteManifest manifest)
     {
         writer.WriteLine($"{manifest.Id}: {WorktreeEntry.OneLine(manifest.Worktree ?? manifest.Branch ?? "")}; created {manifest.Created:O}; expires {manifest.Expires:O}; complete={manifest.Complete}; {manifest.DeleteOutcome}");
-        foreach (var tip in manifest.Tips) writer.WriteLine($"  {tip.Id} {tip.Oid} bundle={tip.BundleRef} restore={tip.RecoveryRef(manifest.Id)} ({tip.Source})");
+        foreach (var tip in manifest.Tips) writer.WriteLine($"  {tip.Id} {tip.Oid} bundle={tip.BundleRef} restore={tip.RecoveryRef(manifest.Id)} ({WorktreeEntry.OneLine(tip.Source)})");
     }
 }

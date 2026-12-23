@@ -10,7 +10,7 @@ using DynaDocs.Utils;
 /// tree are unlinked before anything recursive runs (<see cref="LinkSafeDelete"/>), and a local branch
 /// is deleted only when <see cref="MergedBranchJudge"/> finds its tip merged into origin's default branch. The main
 /// checkout, the tree holding the current directory, locked trees, trees in the middle of a Git operation, trees that contain another
-/// worktree or repository, trees whose submodules hold work (<see cref="SubmoduleWork"/>), trees whose dydo.json cannot be parsed, trees in use and T3's
+/// worktree, trees with a submodule or another repository that holds work (<see cref="NestedRepositories"/>), trees whose dydo.json cannot be parsed, trees in use and T3's
 /// trees are skipped with the reason.
 /// Prints one line per worktree, ending with what happened to its branch. A dry run changes nothing, so it runs no
 /// busy check (the Windows probe moves the folder) and says so.
@@ -119,15 +119,11 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return $"a Git operation is under way there ({operation}); finish or abort it first";
         if (SafeDeleteGit.Require(folder ? tree.Path : record, "ls-files", "--unmerged").Length > 0)
             return "it has unresolved conflicts; resolve or discard them first";
-        if (!folder)
-            return null;
-        var roots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out var unknown);
-        if (roots == null)
-            return unknown;
-        evidenceRoots = roots;
-        if (NestedRepositories.Holding(tree.Path, !run.DryRun) is { } nested)
-            return $"it contains {nested}; commit and push that, or move it out, first";
-        return SubmoduleWork.Find(tree.Path, !run.DryRun) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
+        string? unknown = null;
+        if (folder)
+            evidenceRoots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out unknown) ?? [];
+        return unknown ?? NestedRepositories.Holding(folder ? tree.Path : null, record, !run.DryRun)
+            ?? (run.DryRun || !folder ? null : dependencies.FindUse(tree.Path));
     }
 
     private static (bool Delete, string Reason) Verdict(WorktreeEntry tree, Run run)
@@ -139,9 +135,11 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (!verdict.Delete)
             return verdict;
         // The default is merged into itself, so the judge alone would let it go.
-        if (run.Repository.DefaultBranches().Append(run.Judge.DefaultBranchName).Any(Same))
+        if (run.Defaults.Select(known => known.Branch).Append(run.Judge.DefaultBranchName).Any(Same))
             return (false, "it is or may be the default branch");
-        return run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)) ? (false, "another worktree has it checked out") : verdict;
+        if (run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)))
+            return (false, "another worktree has it checked out");
+        return run.Repository.DefaultElsewhere(tree.Branch, "origin") is { } elsewhere ? (false, elsewhere) : verdict;
     }
 
     // Another registered worktree, or the repository itself, that would be deleted with the folder.
@@ -189,7 +187,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
                 return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
         if (DeletionProblem(tree.Path) is { } problem)
             return new Outcome($"failed {WorktreeEntry.OneLine(tree.Path)}: it could not be removed completely: {WorktreeEntry.OneLine(problem)}"
-                + (entry == null ? "" : $"; all its work is archived in {entry}") + BranchNote(tree, (false, "worktree partly removed"), "kept"), Removed: false, Failed: true);
+                + (entry == null ? "" : $"; all its work is archived in {entry}") + BranchNote(tree, (false, "worktree not removed, or only in part"), "kept"), Removed: false, Failed: true);
         var deleted = verdict.Delete && DeleteMergedBranch(currentDirectory, tree.Branch!, tree.Head!);
         return new Outcome(Describe(tree, entry, "removed", "archived and removed") + BuildOutputNote(plan)
             + BranchNote(tree, verdict, deleted ? "deleted" : "kept"), Removed: true, Failed: false);
@@ -265,7 +263,9 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (plan.SkippedBuildOutput > 0)
             warnings.WriteLine($"  {BuildOutputSkipped(plan)}");
         if (plan.LeftOut.Count > 0)
-            warnings.WriteLine($"  To keep every file: dydo archive worktree {path}");
+            warnings.WriteLine(NestedRepositories.Any(work.Tree.Path)
+                ? "  To keep any of these, copy it out first; dydo archive worktree does not take a worktree with a repository inside"
+                : $"  To keep every file: dydo archive worktree {path}");
         if (entry == null)
             return;
         var bytes = UncommittedArchive.SizeOf(work.Tree.Path, plan);
@@ -303,6 +303,9 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, bool All, bool DryRun, DateTime Now)
     {
         public HashSet<string> Written { get; } = [];
+
+        /// <summary>Read before this run's fetch, which can make Git name a default, so a dry run and a real one protect the same branches.</summary>
+        public IReadOnlyList<(string Branch, string Said)> Defaults { get; } = Repository.DefaultBranches();
 
         /// <summary>What a dry run would have archived so far, in bytes.</summary>
         public long Planned { get; set; }

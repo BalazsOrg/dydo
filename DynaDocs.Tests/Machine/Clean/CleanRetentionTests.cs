@@ -9,7 +9,7 @@ using static CleanCase;
 
 /// <summary>
 /// The archive's retention, listing and size cap, and what a dry run leaves alone
-/// (dydo-commands-archive-clean.md, Retention, --dry-run, Busy worktrees; configuration.md, clean).
+/// (dydo-commands-worktrees.md, dydo archive, retention; dydo-commands-archive-clean.md, --dry-run, Busy worktrees; configuration.md, clean).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanRetentionTests : IDisposable
@@ -25,7 +25,7 @@ public sealed class CleanRetentionTests : IDisposable
     [InlineData(10, false, false)]
     [InlineData(91, true, true)]
     [InlineData(89, false, true)]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, every run prunes archive entries older than 90 days")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, every run prunes archive entries older than 90 days")]
     public void ARun_PrunesEntriesOlderThanNinetyDays(int daysOld, bool pruned, bool former)
     {
         var entry = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-daysOld), "entry", 10, former);
@@ -38,7 +38,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, then the oldest entries until the archive fits clean.archiveSizeCapMb from the nearest dydo.json")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, then the oldest entries until the archive fits clean.archiveSizeCapMb from the nearest dydo.json")]
     public void ARun_PrunesTheOldestEntriesPastTheSizeCap()
     {
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
@@ -84,7 +84,7 @@ public sealed class CleanRetentionTests : IDisposable
         nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, entries written by the same run are never pruned, even past the cap")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, entries written by the same run are never pruned, even past the cap")]
     public void TheEntryARunWrites_IsNeverPrunedByThatRun()
     {
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");

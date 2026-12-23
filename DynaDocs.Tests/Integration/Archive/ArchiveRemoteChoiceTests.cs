@@ -33,8 +33,10 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.NotEmpty(asked);
         Assert.All(asked, repository => Assert.Equal("repos/owner/" + chosen, repository));
         var served = File.ReadAllLines(Host.SshLog);
-        Assert.NotEmpty(served);
-        Assert.All(served, line => Assert.EndsWith($"'owner/{chosen}.git'", line));
+        Assert.Contains($"git-upload-pack 'owner/{chosen}.git'", served);
+        // Any other remote is only asked, once, which branch is its default.
+        Assert.Equal(remotes.Where(remote => remote != chosen).Select(remote => $"git-upload-pack 'owner/{remote}.git'"),
+            served.Where(line => !line.EndsWith($"'owner/{chosen}.git'", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -61,8 +63,9 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.Contains("integration-line", result.Stdout);
         Assert.Equal(kept, GitIn(team, "for-each-ref", "--format=%(refname) %(objectname)"));
         var served = File.ReadAllLines(Host.SshLog);
-        Assert.NotEmpty(served);
-        Assert.All(served, line => Assert.Equal("git-upload-pack 'team/repo.git'", line));
+        Assert.Contains("git-upload-pack 'team/repo.git'", served);
+        // origin is only asked, once, which branch is its default.
+        Assert.Equal($"git-upload-pack '{Slug}.git'", Assert.Single(served, line => line != "git-upload-pack 'team/repo.git'"));
         var refs = GitHub.Calls().SelectMany(call => call).Where(a => a.StartsWith("qualifiedName=", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(refs);
         Assert.All(refs, asked => Assert.Equal("qualifiedName=refs/heads/topic", asked));

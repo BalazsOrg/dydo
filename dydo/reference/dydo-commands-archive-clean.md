@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/ArchivePlan.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/SubmoduleWork.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
+explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/ArchivePlan.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
 area: reference
 type: reference
 ---
@@ -30,17 +30,17 @@ failed worktree always keeps its branch, and its line says so.
 
 - **Never touched:** the main checkout, the worktree holding the current directory, a T3 worktree, a locked
   worktree, one a running process is using, one that contains another registered worktree or the repository itself, one
-  that contains a Git repository of its own holding work its remotes lack (uncommitted changes or commits), wherever that is, or one whose remotes cannot be asked, one in the middle of a Git operation (a merge, rebase or bisect, or a Git
+  with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, rebase or bisect, or a Git
   command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
-- **Submodules:** the archive reads only the worktree itself, so a worktree with an initialized
-  submodule that has staged, unstaged or untracked changes, or a commit on any local ref (HEAD, a
-  branch, a tag, the stash) that none of its remote refs reach, is skipped with a reason naming the
-  submodule: commit and push it, or clean it, first. A worktree whose
-  submodules are clean and pushed is removed as usual.
-- **Asking the remotes:** a remote-tracking ref can outlive the branch it names, so a real run asks the remotes of each submodule and inner repository what
-  they hold, which takes a connection to them. It changes none of the inner repository's own refs. The commits that count
-  are those its HEAD, a branch, a tag or the stash names, not one only a remote-tracking ref does. A dry run goes by the refs.
+- **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
+  work its remotes lack, and the reason names it. That goes for submodules, untracked and ignored clones, in build output too, a repository
+  begun in a tracked folder, and every one of these inside another. Work is a staged, unstaged, hidden or
+  untracked change, or a commit that a HEAD or any ref names, except `refs/remotes/` and `refs/prefetch/`, which only copy what a remote held.
+  It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
+  Files in the folder of a submodule that is not set up keep the worktree too; Git lists none of them.
+- **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
+  one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
   hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
@@ -48,8 +48,8 @@ failed worktree always keeps its branch, and its line says so.
   HEAD, and commits only the worktree's own log, its `refs/worktree/`, or the log of a branch this run deletes names. A branch or a tag holds a commit; a remote-tracking ref of `origin` does
   only after this run has fetched. A link among those paths is never followed or copied: its
   path, whether it links a directory or a file, and its target are recorded.
-- **What is not:** folders ignored as a whole, ignored links, and clones of repositories their remotes hold in full. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
-  when they matter. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
+- **What is not:** folders ignored as a whole, ignored links, clones of repositories their remotes hold in full, and whatever a submodule ignores, its `.env` included. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
+  when they matter, or copy them out first when a repository is inside, which `dydo archive worktree` does not take. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
   not archived and not named; under `<root>/agents/` the worktree's line counts it.
 - **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the entries this one will push
   out over the size cap, the archive path and the restore command.
@@ -68,7 +68,7 @@ failed worktree always keeps its branch, and its line says so.
   not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
   prints `archive not pruned` with the reason and exits `2`.
 - **The default branch stays:** the one origin names now, and every branch [dydo archive](./dydo-commands-worktrees.md#dydo-archive) protects as a possible
-  default. So does a branch another worktree has checked out.
+  default, as they were known before this run's fetch. So does a branch another worktree has checked out.
 - **Branches:** after `git fetch --prune origin`, the local branch is deleted when its tip is
   reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
   rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly
@@ -93,7 +93,7 @@ failed worktree always keeps its branch, and its line says so.
   folder is and the `Move-Item` that puts it back; dydo locks the worktree so `git worktree prune`
   keeps it meanwhile (unlock it after the move), and the run goes on.
 - **`--dry-run`** prints the same lines and the same archive warning with `would`, and changes
-  nothing: no fetch (branches are judged against the last fetch), no archive, no removal, no prune,
+  nothing: no fetch (branches are judged against the last fetch; the remotes are only asked which branch is their default), no archive, no removal, no prune,
   no index rewrite (dydo runs git with optional locks off, so reads do not refresh a stat cache),
   and no busy check, since the Windows check renames the folder; each line says the busy check was not
   run.

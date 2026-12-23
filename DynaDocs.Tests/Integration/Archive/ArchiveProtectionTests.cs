@@ -121,10 +121,16 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    // origin/HEAD is unset, so nothing here says that trunk is origin's default; the run contacts upstream only, the selected one.
-    [Fact]
-    [Trait("Job", "trap: DYD-3960 archive branch with another remote selected passed every default-branch check while origin/HEAD was unset")]
-    public async Task ABranchThatMayBeAnotherRemotesDefault_IsRefused()
+    // Upstream is the selected remote in every row; only what origin answers, or that it does not, tells about trunk.
+    [Theory]
+    [InlineData("origin/HEAD is unset", "it is the default branch of origin")]
+    [InlineData("origin/HEAD is out of date", "it is the default branch of origin")]
+    [InlineData("origin was never fetched", "it is the default branch of origin")]
+    [InlineData("origin does not answer", "it may be the default branch of origin, which did not answer")]
+    [InlineData("origin names none", "it may be the default branch of origin, which names none")]
+    [InlineData("the branch tracks upstream", "it is the default branch of origin")]
+    [Trait("Job", "trap: DYD-3960 and DYD-4001 blocker 2, archive branch with another remote selected passed every default-branch check while origin/HEAD was unset or out of date")]
+    public async Task ABranchThatMayBeAnotherRemotesDefault_IsRefused(string state, string reason)
     {
         var origin = GitHubRemote("origin", "owner/repo");
         GitHubRemote("upstream", "upstream/repo");
@@ -132,14 +138,70 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Git("push", "-q", "origin", "trunk");
         GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
         Git("switch", "-q", "-c", "work");
-        Git("branch", "-D", "main");
+        if (state.EndsWith("out of date", StringComparison.Ordinal))
+            Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        else
+            Git("branch", "-D", "main");
+        switch (state)
+        {
+            case "origin was never fetched":
+                Git("update-ref", "-d", "refs/remotes/origin/trunk");
+                Git("update-ref", "-d", "refs/remotes/origin/main");
+                break;
+            case "origin does not answer":
+                Directory.Move(origin, origin + ".away");
+                break;
+            case "origin names none":
+                GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/never-made");
+                break;
+            case "the branch tracks upstream":
+                Git("config", "branch.trunk.remote", "upstream");
+                break;
+        }
         var before = Targets();
 
-        var result = await DydoAsync("archive", "branch", "trunk", "--remote", "upstream");
+        string[] remote = state == "the branch tracks upstream" ? [] : ["--remote", "upstream"];
+        var result = await DydoAsync(["archive", "branch", "trunk", .. remote]);
 
         result.AssertExitCode(2);
-        Assert.Contains("may be the default of origin", result.Stdout);
+        Assert.Contains(reason, result.Stdout);
         Assert.Equal(before, Targets());
+    }
+
+    // origin's default moved from main to trunk and kept main, which is ordinary now, but origin/HEAD here still says main.
+    [Fact]
+    [Trait("Job", "trap: DYD-3837 the refusal of a branch an old origin/HEAD names told to set init.defaultBranch, after which it came back word for word")]
+    public async Task TheAdviceOnAFormerDefault_Works()
+    {
+        var origin = GitHubRemote("origin", "owner/repo");
+        Git("push", "-q", "origin", "main:refs/heads/trunk");
+        Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        Git("switch", "-q", "-c", "work");
+
+        var refused = await DydoAsync("archive", "branch", "--dry-run", "main");
+        Git("fetch", "-q", "origin");
+        Git("remote", "set-head", "origin", "--auto");
+        var after = await DydoAsync("archive", "branch", "--dry-run", "main");
+
+        Assert.Contains("git fetch origin, then git remote set-head origin --auto", refused.Stdout);
+        Assert.DoesNotContain("default", after.Stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3835 the tips archive list names and the note on another upstream printed names raw, which could reorder the line")]
+    public async Task ANameThatReordersALine_IsPrintedAsItsCode()
+    {
+        Git("branch", "bidi\u202exyz");
+        Git("config", "branch.bidi\u202exyz.merge", "refs/heads/other\u202exyz");
+
+        var archived = await DydoAsync("archive", "branch", "bidi\u202exyz");
+        var listed = await DydoAsync("archive", "list");
+
+        archived.AssertSuccess();
+        Assert.Contains("other\\u202exyz", archived.Stdout);
+        Assert.Contains("logs/refs/heads/bidi\\u202exyz", listed.Stdout);
+        Assert.DoesNotContain('\u202e', archived.Stdout + listed.Stdout);
     }
 
     [Fact]

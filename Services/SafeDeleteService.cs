@@ -73,7 +73,8 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         config.Validate();
         var remote = branch == null ? null : repository.SelectRemote(branch, requestedRemote);
         repository.Eligible(branch, tree, dependencies, dryRun, remote != null);
-        if (branch != null) repository.RefuseOtherRemotesDefault(branch, remote);
+        if (branch != null && repository.DefaultElsewhere(branch, remote) is { } elsewhere)
+            throw new InvalidDataException($"Default branch is protected: {WorktreeEntry.OneLine(branch)} stays, because {elsewhere}");
         var cwd = tree?.Path ?? directory;
         SafeDeleteRepository.SupportedState(cwd);
         var local = branch == null ? null : SafeDeleteGit.Ref(directory, "refs/heads/" + branch);
@@ -261,7 +262,13 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         if (branch == null) return;
         var upstream = SafeDeleteGit.Read(directory, "config", "--get", $"branch.{branch}.merge");
         if (upstream.Ok && upstream.Text.Trim() != "refs/heads/" + branch)
-            output.WriteLine($"Differently named integration upstream {upstream.Text.Trim()} kept; only refs/heads/{branch} is targeted");
+            output.WriteLine(WorktreeEntry.OneLine($"Differently named integration upstream {upstream.Text.Trim()} kept; only refs/heads/{branch} is targeted"));
+    }
+
+    private string Outcome(Exception ex)
+    {
+        if (_started) return "archives retained; inspect reported deletion progress before retrying";
+        return ex.InnerException is ProbeStrandedException ? "nothing else was changed" : "nothing was changed";
     }
 
     private int Execute(Action action, string? advice = null)
@@ -269,7 +276,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         try { action(); return 0; }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
-            output.WriteLine($"archive: {ex.Message}; {advice ?? (_started ? "archives retained; inspect reported deletion progress before retrying" : "nothing was changed")}");
+            output.WriteLine($"archive: {ex.Message}; {advice ?? Outcome(ex)}");
             return 2;
         }
     }

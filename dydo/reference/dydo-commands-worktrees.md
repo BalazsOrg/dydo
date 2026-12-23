@@ -79,10 +79,11 @@ recovery path. Failed later steps keep the verified archive, report what remains
 cannot promise rollback of an earlier remote deletion.
 
 Main/current/locked/missing/in-use worktrees, checked-out branches and the default branch are
-protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs each name a default. When none of them does, the user's
-`init.defaultBranch`, `main` and `master` are all protected. When none of those exists either, or another remote than the selected one also has the branch and its
-HEAD is not known here, `branch` and `worktree` refuse and say how to settle it: `git config --local init.defaultBranch <name>`.
-With a sole or selected remote, the remote's own answer counts. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
+protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs as last fetched each name a default. When none of them does, the user's
+`init.defaultBranch`, `main` and `master` are all protected. Besides, every remote is asked which branch is its default now, whichever one the run goes to, and
+that branch is protected. A remote that does not answer protects the branch when it had it at the last fetch, or was never fetched; one that names no default, when it
+had it and the repository's own `init.defaultBranch` does not settle it. When nothing at all tells, `branch` and `worktree` refuse every branch.
+Each refusal says what names the branch and how to change that. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
 ownership refuse. Unsupported Windows reparse points, alternate streams, hard links and filesystem

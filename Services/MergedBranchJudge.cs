@@ -63,7 +63,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         var target = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
         var targetTree = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
         if (new[] { target, targetTree }.FirstOrDefault(result => !result.Ok) is { } failed)
-            return failed.Error;
+            return failed.ErrorLine;
 
         // A conflicted merge has no tree: the tip holds changes origin does not.
         var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip);
@@ -90,7 +90,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             var fetch = GitRunner.Run(repository, "fetch", "--prune", "origin");
             if (!fetch.Ok)
             {
-                _unavailable = $"git fetch --prune origin failed: {fetch.Error}";
+                _unavailable = $"git fetch --prune origin failed: {fetch.ErrorLine}";
                 return;
             }
         }

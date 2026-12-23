@@ -66,6 +66,56 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.True(_case.HasBranch(name));
     }
 
+    // trunk is merged into origin's master, so only the other remote's answer keeps it.
+    [Theory]
+    [InlineData("its HEAD here is unset", "it is the default branch of upstream")]
+    [InlineData("its HEAD here is out of date", "it is the default branch of upstream")]
+    [InlineData("it was never fetched", "it is the default branch of upstream")]
+    [InlineData("it does not answer", "it may be the default branch of upstream, which did not answer")]
+    [InlineData("it does not answer and never had the branch", null)]
+    [Trait("Job", "trap: DYD-4013, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
+    public void AnotherRemotesDefault_IsKept(string state, string? reason)
+    {
+        var upstream = Path.Combine(_case.Root, "upstream.git");
+        Git(_case.Root, "clone", "-q", "--bare", _case.Origin, upstream);
+        Git(_case.Main, "remote", "add", "upstream", upstream);
+        Git(_case.Main, "config", "remote.upstream.followRemoteHEAD", "never");
+        var tree = _case.AddWorktree("trunk");
+        if (!state.EndsWith("never had the branch", StringComparison.Ordinal))
+            Git(tree, "push", "-q", upstream, "trunk");
+        if (!state.EndsWith("never fetched", StringComparison.Ordinal))
+            Git(_case.Main, "fetch", "-q", "upstream");
+        if (state.EndsWith("out of date", StringComparison.Ordinal))
+            Git(_case.Main, "symbolic-ref", "refs/remotes/upstream/HEAD", "refs/remotes/upstream/master");
+        Git(upstream, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        if (state.StartsWith("it does not answer", StringComparison.Ordinal))
+            Directory.Move(upstream, upstream + ".away");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.True(real.Code == 0 && dry.Code == 0, dry.Stdout + real.Stdout);
+        Assert.Contains(reason == null ? "branch trunk would be deleted (" : $"branch trunk would be kept ({reason}", dry.Stdout);
+        Assert.Contains(reason == null ? "branch trunk deleted (" : $"branch trunk kept ({reason}", real.Stdout);
+        Assert.Equal(reason != null, _case.HasBranch("trunk"));
+    }
+
+    // Nothing says which branch is the default until a real run's fetch makes Git set origin/HEAD, so both must go by what was here before.
+    [Fact]
+    [Trait("Job", "trap: DYD-4013, a dry run kept a branch named main and the real run deleted it, because its fetch had set origin/HEAD")]
+    public void ADryRunAndARealOne_KeepTheSameBranch()
+    {
+        var tree = _case.AddWorktree("main");
+        Git(_case.Main, "remote", "set-head", "origin", "--delete");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.Contains("branch main would be kept (it is or may be the default branch)", dry.Stdout);
+        Assert.Contains("branch main kept (it is or may be the default branch)", real.Stdout);
+        Assert.True(_case.HasBranch("main"));
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-3951, the fallback that deletes a merged branch by its ref would take one another worktree has checked out, which git branch -d refuses")]
     public void ABranchAnotherWorktreeHasCheckedOut_IsKept()
@@ -111,6 +161,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
 
         Assert.True(code == (subcommand == "clean" ? 0 : 2), output);
         Assert.Contains("may be the default", output);
+        Assert.Equal(subcommand != "clean", output.Contains("git symbolic-ref HEAD refs/heads/<name>", StringComparison.Ordinal));
         Assert.True(GitRunnerOk(bare, "rev-parse", "--verify", "HEAD"), "the bare repository's HEAD names nothing");
     }
 

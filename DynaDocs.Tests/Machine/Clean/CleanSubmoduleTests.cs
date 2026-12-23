@@ -4,7 +4,7 @@ using static CleanCase;
 
 /// <summary>
 /// A worktree with an initialized submodule: the archive reads only the worktree itself, so
-/// submodule work keeps the tree (dydo-commands-archive-clean.md, Submodules).
+/// submodule work keeps the tree (dydo-commands-archive-clean.md, Submodules and clones).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSubmoduleTests : IDisposable

@@ -51,7 +51,7 @@ internal sealed class SafeDeleteRepository
 
     internal string? SelectRemote(string? branch, string? requested)
     {
-        var remotes = SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var remotes = Remotes();
         var selected = requested;
         if (selected == null && branch != null)
         {
@@ -71,11 +71,10 @@ internal sealed class SafeDeleteRepository
 
     internal string? RemoteOid(string remote, string branch)
     {
-        var lines = SafeDeleteGit.Require(Directory, "ls-remote", "--symref", "--", remote, "HEAD", $"refs/heads/{branch}").Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var defaultRef = lines.FirstOrDefault(line => line.StartsWith("ref: refs/heads/", StringComparison.Ordinal) && line.EndsWith("\tHEAD", StringComparison.Ordinal));
-        if (defaultRef == null) throw new InvalidDataException("Remote default branch is unknown; target retained");
-        if (defaultRef[5..^5] == "refs/heads/" + branch) throw new InvalidDataException("Remote default branch is protected");
-        return lines.FirstOrDefault(line => line.EndsWith("\trefs/heads/" + branch, StringComparison.Ordinal))?.Split('\t')[0];
+        var listing = SafeDeleteGit.Require(Directory, "ls-remote", "--symref", "--", remote, "HEAD", $"refs/heads/{branch}");
+        var named = NamedHead(listing) ?? throw new InvalidDataException("Remote default branch is unknown; target retained");
+        if (named == branch) throw new InvalidDataException("Remote default branch is protected");
+        return listing.Split('\n').FirstOrDefault(line => line.EndsWith("\trefs/heads/" + branch, StringComparison.Ordinal))?.Split('\t')[0];
     }
 
     internal void Eligible(string? branch, WorktreeEntry? tree, SafeDeleteDependencies dependencies, bool dryRun, bool remoteChecked)
@@ -105,23 +104,32 @@ internal sealed class SafeDeleteRepository
             catch (ProbeStrandedException ex)
             {
                 SafeDeleteGit.Read(Directory, "worktree", "lock", "--reason", $"dydo archive probe stranded at {ex.Probe}", tree.Path);
-                throw new InvalidDataException($"Busy probe stranded; registered worktree locked. Recover {ex.Probe} to {tree.Path} before unlocking. {ex.Message}");
+                throw new InvalidDataException($"Busy probe stranded; registered worktree locked. Recover {ex.Probe} to {tree.Path} before unlocking. {ex.Message}", ex);
             }
         }
     }
 
     /// <summary>
-    /// The branches that are, or may be, this repository's default: its own <c>init.defaultBranch</c>, a bare repository's
-    /// HEAD and what its remotes' HEADs name. When none of these tells, the user's <c>init.defaultBranch</c>,
-    /// <c>main</c> and <c>master</c> count, as far as they exist here. Empty when nothing tells.
+    /// The branches that are, or may be, this repository's default, each with what says so and how to change that: its own
+    /// <c>init.defaultBranch</c>, a bare repository's HEAD and what its remotes' HEADs named last. When none of these tells, the
+    /// user's <c>init.defaultBranch</c>, <c>main</c> and <c>master</c> count, as far as they exist here. Empty when nothing tells.
     /// </summary>
-    internal IReadOnlyList<string> DefaultBranches()
+    internal IReadOnlyList<(string Branch, string Said)> DefaultBranches()
     {
-        var told = new[] { Configured("--local"), BareHead() }.Where(Here).Select(name => name!).Concat(RemoteHeads()).Distinct().ToList();
-        return told.Count > 0 ? told : [.. new[] { Configured(), "main", "master" }.Where(Here).Select(name => name!).Distinct()];
+        var told = new[]
+        {
+            (Branch: Configured("--local"), Said: "this repository's init.defaultBranch names it, and git config --local init.defaultBranch <name> changes that"),
+            (Branch: BareHead(), Said: "this bare repository's HEAD names it, and git symbolic-ref HEAD refs/heads/<name> changes that"),
+        }.Where(known => Here(known.Branch)).Select(known => (known.Branch!, known.Said)).Concat(RemoteHeads()).ToList();
+        return told.Count > 0 ? told : [.. new[] { Configured(), "main", "master" }.Where(Here).Distinct().Select(name => (name!, $"if another branch is, {Tell}"))];
     }
 
-    private bool Here(string? name) => name != null && SafeDeleteGit.Ref(Directory, "refs/heads/" + name) != null;
+    private bool Here(string? name) => name != null
+        && (SafeDeleteGit.Ref(Directory, "refs/heads/" + name) != null || Remotes().Any(remote => Copy(remote, name) != null));
+
+    private string? Copy(string remote, string branch) => SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/{branch}");
+
+    private string[] Remotes() => SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
     private string? Configured(params string[] scope) =>
         SafeDeleteGit.Read(Directory, ["config", .. scope, "--get", "init.defaultBranch"]) is { Ok: true } value && value.Text.Trim().Length > 0 ? value.Text.Trim() : null;
@@ -135,26 +143,52 @@ internal sealed class SafeDeleteRepository
     }
 
     // A remote's HEAD whose branch is gone says nothing.
-    private IEnumerable<string> RemoteHeads()
+    private IEnumerable<(string Branch, string Said)> RemoteHeads()
     {
-        foreach (var line in SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname) %(symref)", "refs/remotes").Split('\n'))
+        const string remotes = "refs/remotes/";
+        foreach (var line in SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname) %(symref)", remotes).Split('\n'))
             if (line.Split(' ') is [var name, { Length: > 0 } target] && name.EndsWith("/HEAD", StringComparison.Ordinal)
                 && target.StartsWith(name[..^4], StringComparison.Ordinal) && SafeDeleteGit.Ref(Directory, target) != null)
-                yield return target[(name.Length - 4)..];
+            {
+                var remote = WorktreeEntry.OneLine(name[remotes.Length..^5]);
+                yield return (target[(name.Length - 4)..], $"{remote} named it when it was last asked, and git fetch {remote}, then git remote set-head {remote} --auto asks again");
+            }
     }
 
     /// <summary>
-    /// Refuses a branch that a remote other than the selected one also has while that remote's default is not known here.
-    /// Only the selected remote is ever contacted, so the others go by what the last fetch left.
+    /// Why <paramref name="branch"/> is, or may be, the default of a remote other than <paramref name="asked"/>, which answers for
+    /// itself, or null. Each is asked now: what it named before can be out of date. One that does not answer, or
+    /// names none, counts when it has the branch as far as is known here.
     /// </summary>
-    internal void RefuseOtherRemotesDefault(string branch, string? selected)
+    internal string? DefaultElsewhere(string branch, string? asked)
     {
-        if (Here(Configured("--local"))) return;
-        var other = SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(remote => remote != selected
-            && SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/HEAD") == null && SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/{branch}") != null);
-        if (other != null)
-            throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} may be the default of {other}; git remote set-head {other} --auto finds out, or {Tell}");
+        foreach (var remote in Remotes().Where(remote => remote != asked))
+        {
+            if (!_heads.TryGetValue(remote, out var head))
+                _heads[remote] = head = SafeDeleteGit.Read(Directory, "ls-remote", "--symref", "--", remote, "HEAD");
+            var (named, of) = (NamedHead(head.Text), $"it may be the default branch of {WorktreeEntry.OneLine(remote)}, which");
+            if (string.Equals(named, branch, PathContainment.Comparison))
+                return $"it is the default branch of {WorktreeEntry.OneLine(remote)}";
+            var mayHave = Copy(remote, branch) != null || !head.Ok && !Fetched(remote);
+            if (named != null || !mayHave)
+                continue;
+            if (!head.Ok)
+                return $"{of} did not answer ({head.ErrorLine}); run this again when it does, or drop a remote that is gone with git remote remove";
+            // The repository's own word settles what the remote leaves open.
+            if (!Here(Configured("--local")))
+                return $"{of} names none; {Tell}";
+        }
+        return null;
     }
+
+    private readonly Dictionary<string, GitResult> _heads = [];
+
+    // Without a copy of any of its branches, nothing here says which ones it has.
+    private bool Fetched(string remote) => SafeDeleteGit.Require(Directory, "for-each-ref", "--count=1", $"refs/remotes/{remote}/").Length > 0;
+
+    // "ref: refs/heads/main<TAB>HEAD" names the default; a remote answering without it names none.
+    private static string? NamedHead(string listing) =>
+        listing.Split('\n').FirstOrDefault(line => line.StartsWith("ref: refs/heads/", StringComparison.Ordinal) && line.EndsWith("\tHEAD", StringComparison.Ordinal))?["ref: refs/heads/".Length..^5];
 
     private const string Tell = "say which one is the default with git config --local init.defaultBranch <name>";
 
@@ -168,8 +202,9 @@ internal sealed class SafeDeleteRepository
             throw new InvalidDataException("Symbolic local branch refs are unsupported");
         if (string.Equals(branch, mainBranch, PathContainment.Comparison)) throw new InvalidDataException("The main checkout's branch is protected");
         var defaults = DefaultBranches();
-        if (defaults.Any(name => string.Equals(branch, name, PathContainment.Comparison)))
-            throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} is or may be the default; if another branch is, {Tell}");
+        var naming = defaults.Where(known => string.Equals(branch, known.Branch, PathContainment.Comparison)).Select(known => known.Said).ToList();
+        if (naming.Count > 0)
+            throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} is or may be the default; {string.Join("; ", naming)}");
         // The remote's own answer protects its default when this branch goes there too.
         if (defaults.Count == 0 && !remoteChecked)
             throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {Tell}");

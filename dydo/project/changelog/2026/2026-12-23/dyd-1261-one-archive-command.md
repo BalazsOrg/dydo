@@ -20,7 +20,8 @@ one cleanup. The job of `dydo clean` is now
   such as `.env`, and the exact bytes of files Git converts.
 - The default branch stays. Before, `dydo archive branch master` deleted it in a repository with no remote while the main checkout stood on another branch, and
   `dydo clean` deleted the local one with a worktree on it.
-- A worktree that contains another registered worktree, or a Git repository holding work its remotes lack, is refused; before, that went with it.
+- A worktree that contains another registered worktree, or a submodule or clone holding work its remotes lack, is refused; before, that went with it
+  unless a submodule's own status or remote-tracking refs showed it. What a submodule ignores is named as `NOT KEPT`.
 - One run holds the archive at a time.
 - A refused restore leaves nothing behind (DYD-3407). Before, a restore refused for changed shared Git settings left its
   branch and worktree, so the retry collided.
@@ -37,8 +38,9 @@ Nothing has to change for scripts to keep working. To move to the new name:
 3. Expect new refusals: a worktree in the middle of a merge, rebase or bisect, with unresolved conflicts, with another worktree inside, or a
    repository holding work its remotes lack, or under any folder T3's settings name. `--all` skips one whose folder is missing. A second
    run at the same time exits 2. A worktree with submodules or clones inside needs their remotes to answer.
-   `archive branch` and `archive worktree` refuse a branch that is or may be the default, and every branch while nothing tells which one is; settle that once with
-   `git config --local init.defaultBranch <name>`. `archive clean` keeps such a branch.
+   `archive branch` and `archive worktree` refuse a branch that is or may be the default of this repository or any of its remotes, and every branch while nothing tells
+   which one is. The refusal says what names the branch and how to change that; where nothing does, settle it once with
+   `git config --local init.defaultBranch <name>`. `archive clean` keeps such a branch. All three ask every remote which branch is its default, so remove remotes that are gone.
 4. Every `dydo archive clean`, and every `branch` or `worktree` run that succeeds, now applies `clean.archiveSizeCapMb` to uncommitted-work entries, not only `dydo clean`, and never to one
    younger than a day.
 5. A folder ignored as a whole is still not archived by `clean`. The `WARNING:` names it as `NOT KEPT`; use
@@ -49,8 +51,8 @@ Nothing has to change for scripts to keep working. To move to the new name:
 
 - `Commands/ArchiveCommand.cs`, `Commands/CleanCommand.cs`, `Commands/HelpCommand.cs`
 - `Services/Uncommitted*.cs`, `Services/ArchiveCleanup.cs`, `Services/ArchiveFailure.cs`, `Services/RestoreUndo.cs`,
-  `Services/WorktreeCleaner.cs`, `Services/WorktreeWork.cs`, `Services/NestedRepositories.cs`, `Services/SubmoduleWork.cs`, `Services/WorktreeEntry.cs`, `Services/ArchivePlan.cs`,
-  `Services/MergedBranchJudge.cs`, `Utils/PathContainment.cs`; `Services/CleanArchive.cs` is gone
+  `Services/WorktreeCleaner.cs`, `Services/WorktreeWork.cs`, `Services/NestedRepositories.cs`, `Services/InnerRepository.cs`, `Services/WorktreeEntry.cs`, `Services/ArchivePlan.cs`,
+  `Services/MergedBranchJudge.cs`, `Utils/PathContainment.cs`; `Services/CleanArchive.cs` and `Services/SubmoduleWork.cs` are gone
 - `Services/SafeDelete*.cs`; restore and proof moved to their own files for the size limit
 - `Models/Uncommitted*.cs`, `Serialization/SafeDeleteJsonContext.cs`
 - `DynaDocs.Tests/Machine/Clean/` and `DynaDocs.Tests/Integration/Archive/`

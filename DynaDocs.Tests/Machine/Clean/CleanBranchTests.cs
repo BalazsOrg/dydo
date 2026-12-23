@@ -5,7 +5,7 @@ using static CleanCase;
 
 /// <summary>
 /// What <c>dydo archive clean</c> does with a removed worktree's local branch: deleted when origin's default
-/// branch holds everything on it, kept with the reason otherwise (dydo-commands-worktrees.md, Branches).
+/// branch holds everything on it, kept with the reason otherwise (dydo-commands-archive-clean.md, Branches).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanBranchTests : IDisposable
