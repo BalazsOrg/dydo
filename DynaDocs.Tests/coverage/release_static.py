@@ -1,0 +1,87 @@
+"""Judge the whole-tree static run by the files a release changes (DR 068 G5).
+
+Usage: python release_static.py [--since REF]
+
+`gap_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
+since REF, by default the last release tag before this commit, fails the release. So does one no file of this
+tree is named in, and a stack that was not measured at this commit.
+"""
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = "DynaDocs.Tests/coverage/results/adapters"
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True,
+                          encoding="utf-8").stdout
+
+
+def last_release(root):
+    return git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD^").strip()
+
+
+def listed(root, *args):
+    return {path for path in git(root, *args, "-z").split("\0") if path}
+
+
+def static_stacks(root):
+    manifest = json.loads((root / "DynaDocs.Tests/coverage/gap_check.json").read_text(encoding="utf-8"))
+    return [stack["name"] for stack in manifest["stacks"] if stack["capabilities"]["static"]["state"] == "configured"]
+
+
+def strings(value):
+    if isinstance(value, str):
+        return {value}
+    nested = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return set().union(*map(strings, nested))
+
+
+def unmeasured(summary, commit):
+    """Why the stack's summary is no measurement of this commit, or None."""
+    if not summary.is_file():
+        return "no static result"
+    report = json.loads(summary.read_text(encoding="utf-8"))
+    if report["candidate"]["commit"] != commit:
+        return f"measured at {report['candidate']['commit']}, not at {commit}"
+    if report["gaps"] or report["exitCode"] not in (0, 1):
+        return f"incomplete: {json.dumps(report['gaps'])[:500]}"
+    return None
+
+
+def judge(root, since):
+    """The findings that fail the release, those only reported, and the stacks nothing measured."""
+    changed = listed(root, "diff", "--name-only", f"{since}...HEAD")
+    tracked = listed(root, "ls-files")
+    commit = git(root, "rev-parse", "HEAD").strip()
+    failing, reported, missing = [], [], []
+    for stack in static_stacks(root):
+        summary = root / RESULTS / f"{stack}-static.json"
+        reason = unmeasured(summary, commit)
+        if reason:
+            missing.append(f"{stack}: {reason}")
+            continue
+        for finding in json.loads(summary.read_text(encoding="utf-8"))["findings"]:
+            named = strings(finding) & tracked
+            (failing if not named or named & changed else reported).append(f"{stack}: {json.dumps(finding)[:400]}")
+    return failing, reported, missing
+
+
+def main(argv=None, root=ROOT):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--since")
+    since = parser.parse_args(argv).since or last_release(root)
+    failing, reported, missing = judge(root, since)
+    print(f"Static findings, by the files changed since {since}")
+    for title, rows in (("Not measured", missing), ("In files this release changes", failing),
+                        ("Elsewhere, reported only", reported)):
+        print(f"\n{title}: {len(rows)}", *rows, sep="\n  ")
+    return 2 if missing else int(bool(failing))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

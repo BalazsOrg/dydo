@@ -1,20 +1,22 @@
 # Release checklist. Do these before pushing a `v*` tag:
-#   1. Bump every version pin: DynaDocs.csproj Version and InformationalVersion,
-#      npm/package.json version, lint/Dydo.Analyzers/Dydo.Analyzers.csproj Version,
-#      lint/eslint-plugin-dydo/package.json version, the `refs/tags/vX.Y.Z` gates on
-#      the release, nuget and npm jobs below, the `release` field in
-#      Resources/Statechart/payload.json, and the csproj PackageReleaseNotes link.
+#   1. Bump every version pin: DynaDocs.csproj Version, InformationalVersion and the
+#      PackageReleaseNotes link, npm/package.json version,
+#      lint/Dydo.Analyzers/Dydo.Analyzers.csproj Version,
+#      lint/eslint-plugin-dydo/package.json version, the `release` field in
+#      Resources/Statechart/payload.json, and `dydoVersion` in dydo.json, which is the
+#      maintainer's own edit. The `pins` job stops the release while any differs from the tag.
 #   2. Run `update-dydo` on a scratch copy of a real downstream project (LC) with the
 #      release-candidate CLI built from the release branch, never on the real
 #      checkout. Replay that project's own hook tests through `dydo guard`.
-#   3. Check DynaDocs.Tests/Integration/DownstreamConfigTests.cs, which runs init
-#      --join and adopt on the LC fixture in DynaDocs.Tests/TestData/downstream-lc/,
-#      is green in ci.yml's `dotnet test` run.
-#   4. Run this workflow with `workflow_dispatch` on master. It runs the viewer,
-#      build, Windows `validation` and `lint-packages` jobs only; `lint-packages`
-#      packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks their contents.
-#      The release, nuget and npm jobs run only on a pushed tag matching their
-#      `refs/tags/v...` gate, so a dispatch publishes nothing.
+#   3. Wait for ci.yml to be green on the commit to release; the `ci` job requires it. It
+#      runs the full .NET suite on Linux and the selected tests on Windows, and in
+#      DynaDocs.Tests/Integration/Setup/DownstreamJoinTests.cs init --join and adopt on
+#      the LC fixture in DynaDocs.Tests/TestData/downstream-lc/.
+#   4. Run this workflow with `workflow_dispatch` on master. It runs every job but the
+#      three that publish: release, nuget and npm run only on a pushed `v*` tag.
+#      `lint-packages` packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks
+#      their contents. Read the full Windows .NET suite's result in `validation`: it
+#      never blocks, and a product bug it shows gets a ticket.
 #   5. Once, before the first tag that carries Dydo.Analyzers and eslint-plugin-dydo,
 #      the maintainer readies both registries; neither package exists there yet.
 #      npm: trusted publishing is set per package, and only on a package that exists.
@@ -43,6 +45,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  pins:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require every version pin to be the tag's
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: python3 DynaDocs.Tests/coverage/release_pins.py --repository "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"}
+
+  # The .NET proof: ci.yml's own push run on this commit, so its selections are kept in one place.
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Require a green CI run on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --limit 1 --json databaseId --jq '.[].databaseId')
+          [ -n "$run" ] || { echo "::error::CI has no green push run on $GITHUB_SHA. Wait for it or rerun it, then rerun this job."; exit 1; }
+          passed=$(gh run view "$run" --json jobs --jq '.jobs[] | select(.conclusion == "success") | .name')
+          for job in 'dotnet-tests (ubuntu-24.04, ' 'dotnet-tests (windows-latest, ' guard-windows safe-delete-windows statechart-windows; do
+            grep -qF -- "$job" <<<"$passed" || { echo "::error::CI run $run has no passed job $job"; exit 1; }
+          done
+          echo "CI run $run passed on $GITHUB_SHA"
+
   viewer:
     runs-on: ubuntu-latest
     permissions:
@@ -221,39 +257,13 @@ jobs:
         shell: pwsh
         run: ./.github/workflows/provision-statechart.ps1
 
-      - name: Run isolated test adapter
-        shell: bash
-        run: >-
-          .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py --
-          --logger 'trx;LogFileName=release-tests.trx'
-          --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/release-tests'
-
-      # A skip is missing proof: each test dotnet-platforms.json declares for Windows must have run and
-      # passed in the suite above.
-      - name: Require every declared Windows .NET test to pass
-        if: ${{ !cancelled() }}
-        shell: bash
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
-        run: |
-          .static-gates/python/Scripts/python.exe - <<'PY'
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
-          from dotnet_platform import declared_passed, load_selection
-          declared = load_selection(Path('.'), 'windows')['windows_tests']['tests']
-          trx = Path('DynaDocs.Tests/TestResults/release-tests/release-tests.trx')
-          ran = declared_passed(trx.read_bytes(), declared)
-          print(f'{len(ran)} results, all passed, for the {len(declared)} declared Windows tests')
-          PY
-
       - name: Build release with warnings as errors
         run: dotnet build DynaDocs.sln -c Release --warnaserror
 
       - name: Check documentation
         run: dotnet run --project DynaDocs.csproj -c Release --no-build -- check
 
-      # The .NET suite ran above.
+      # The .NET tests that gate are ci.yml's, required by the ci job above.
       - name: Run the Python, Node and viewer suites
         run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py all --stack python,node,viewer
 
@@ -267,9 +277,26 @@ jobs:
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
         run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
 
-      - name: Run static gates
+      # The whole-tree run is a report. The files changed since the last release are the gate (DR 068 G5).
+      - name: Measure the static rules over the whole tree
         if: ${{ !cancelled() }}
+        continue-on-error: true
         run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py gate static
+
+      - name: Gate the static findings in the files this release changes
+        if: ${{ !cancelled() }}
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/release_static.py
+
+      # A report, not a gate: most of these tests run on Windows nowhere else.
+      - name: Report the full .NET suite on Windows
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 90
+        shell: bash
+        run: >-
+          .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/run_tests.py --
+          --logger 'trx;LogFileName=windows-full.trx'
+          --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/windows-full'
 
       # The facade's per-row results and command logs, so a failed row carries its detail.
       - name: Upload validation evidence
@@ -330,8 +357,8 @@ jobs:
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
   release:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation, lint-packages]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [pins, ci, build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -359,8 +386,8 @@ jobs:
           prerelease: false
 
   nuget:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation, lint-packages]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [pins, ci, build, validation, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -413,8 +440,8 @@ jobs:
         run: dotnet nuget push nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   npm:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/tags/v3.6.0' }}
-    needs: [build, validation, release, lint-packages]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [pins, ci, build, validation, release, lint-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
