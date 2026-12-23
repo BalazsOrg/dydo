@@ -12,7 +12,7 @@ using DynaDocs.Commands;
 public sealed class GuardHookNudgeCompilationTests : GuardHookCaseBase
 {
     [Theory]
-    [Trait("Job", "trap: DYD-1215 the block check and the warn check each compiled every nudge pattern, on every allowed shell call; twin: a nudge added to dydo.json between two calls still fires")]
+    [Trait("Job", "trap: DYD-1215 the block check and the warn check each compiled every command nudge's pattern, on every allowed shell call; twin: a nudge added to dydo.json between two calls still fires")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ANudgePattern_IsCompiledOncePerProcess_AndANewOneStillFires(bool codex)
