@@ -12,7 +12,7 @@ mmdc -i flow.mmd -o frames/04.png -w 1920 -H 1080 -t dark -b '#101011'
 node "<animatic>/scripts/animatic.mjs" screenshot http://localhost:3000/orders -o frames/05.png <flags>
 ```
 
-For a missing screenshot dependency, follow [the render-stage check and approval steps](../animatic/SKILL.md#1-read-the-toolchain).
+`screenshot` never replaces a file: give each one a new name. For a missing screenshot dependency, follow [the render-stage check and approval steps](../animatic/SKILL.md#1-read-the-toolchain).
 
 ## A style of their own
 

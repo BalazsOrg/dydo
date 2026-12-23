@@ -301,7 +301,8 @@ function fixture(t) {
     syncBuiltinESMExports();
   `);
   function run(verb, extra = [], env = {}) {
-    const input = { stitch: ["story.json"], say: ["Hello"], speak: ["story.json"], build: ["story.json"], render: ["story.json"] };
+    const story = [env.STORY ?? "story.json"];
+    const input = { stitch: story, say: ["Hello"], speak: story, build: story, render: story };
     const defaults = extra.includes("--engine") ? [] : ["--engine", "kokoro", "--voice", "af_heart"];
     const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
       ...defaults, ...extra], {

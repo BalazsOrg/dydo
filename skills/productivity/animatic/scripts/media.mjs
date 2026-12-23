@@ -7,14 +7,24 @@ import { fileURLToPath } from "node:url";
 export const FPS = 30;
 export const SR = 48000;
 
+export function discard(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {}
+}
+
+const scratches = new Set();
+process.once("exit", () => scratches.forEach(discard));
+
 // Keep intermediate files private even when the caller chooses an output
 // beside existing files. WSL speech jobs can request a Windows-visible parent.
 export async function withScratch(work, parent = os.tmpdir()) {
   const dir = fs.mkdtempSync(path.join(parent, "animatic-"));
+  scratches.add(dir);
   try {
     return await work(dir);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    discard(dir);
   }
 }
 

@@ -13,6 +13,8 @@
 //   node animatic.mjs speak  <storyboard.json>
 //   node animatic.mjs stitch <storyboard.json> [-o animatic.mp4] [--gap 0.3]
 //
+// --to <folder>, on build, render, speak and stitch: puts build/, movie and sheet there.
+//
 // Voice flags, on any verb: --engine say|sapi|espeak-ng|espeak|kokoro,
 // --voice <name>, --tts-command "<cmd>". Style flag, on build and render:
 // --css <file>, a stylesheet layered over kit/house.css for generated frames.
@@ -34,7 +36,7 @@
 //   { "audio": "takes/03.wav", "html": "frames/03.html" }        your own speech
 //   { "seconds": 2, "image": "end.png" }                         a silent hold
 //
-// Everything generated lands in a `build/` folder beside the storyboard.
+// Everything generated lands in `build/` beside the storyboard or in --to.
 // Dependencies live in one shared folder, $ANIMATIC_HOME (default
 // ~/.cache/animatic), so every project reuses one install and one model.
 
@@ -81,7 +83,7 @@ const readEntries = () => {
 
 const readStoryboard = (entries = readEntries()) => {
   const dir = path.dirname(path.resolve(storyboardArg));
-  const build = path.join(dir, "build");
+  const build = path.join(flags.to === undefined ? dir : path.resolve(String(flags.to)), "build");
   const at = (p) => (p === undefined ? undefined : path.resolve(dir, p));
   let prev;
   const moments = entries.map((e, i) => {
@@ -366,14 +368,13 @@ const verbs = {
   estimate: async () => printPlan(plan(readEntries())),
   screenshot: async () => {
     if (!storyboardArg || typeof flags.o !== "string") die("usage: animatic.mjs screenshot <url> -o frame.png");
-    const url = new URL(storyboardArg);
     const out = path.resolve(flags.o);
-    outputs.plan(url.protocol === "file:" ? [fileURLToPath(url)] : [], [out]);
+    if (fs.existsSync(out)) die(`${out} exists. Move it, or choose another -o path.`);
+    outputs.plan([], [out]);
     await prepare();
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-      outputs.watch(page);
       await page.goto(storyboardArg, { waitUntil: "load" });
       await page.screenshot({ path: outputs.stage(out) });
     } finally {
