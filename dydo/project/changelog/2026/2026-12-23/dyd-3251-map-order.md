@@ -15,7 +15,7 @@ blocking chain as the top row, and the other groups below it, oldest left. The
 
 Each level is laid out for itself, the innermost first, where ELK used to lay out a group with everything inside
 it at once. ELK still places the cards of a group and routes the links between them. A link that ends inside an
-expanded card now follows free lanes between the groups there, and so does a link between a card and a ticket inside
+expanded card has a lane of its own between the groups there, and so does a link between a card and a ticket inside
 it, which used to be drawn straight across the others.
 
 ## Files Changed
