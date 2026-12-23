@@ -19,30 +19,27 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
     public void Dispose() => _host.Dispose();
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    [Trait("Job", "trap: DYD-1843 init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block; where file locks do nothing, as with .NET's switch that turns them off, init adds none")]
-    public async Task ManyInitsAtOnce_AddOneCompletionBlock_OrNoneWithoutFileLocks(bool locks, bool profileExists)
+    [InlineData(true, true, Block)]
+    [InlineData(false, true, "")]
+    [InlineData(true, false, Block)]
+    [InlineData(false, false, Block)]
+    [Trait("Job", "trap: DYD-1843 init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block; where file locks do nothing, as with .NET's switch that turns them off, init leaves a profile that exists alone, and still creates a missing one once")]
+    public async Task ManyInitsAtOnce_AddOneCompletionBlock_OrNoneWithoutFileLocks(bool locks, bool profileExists, string added)
     {
         if (OperatingSystem.IsWindows())
             return; // there the profile is under the real UserProfile known folder, which no HOME moves
-        var profile = Path.Combine(_host.Home, ".bashrc");
-        var original = new string('#', 20_000_000) + "\n";
+        var profile = Path.Combine(_host.Home, profileExists ? ".bashrc" : ".bash_profile");
+        var original = profileExists ? new string('#', 20_000_000) + "\n" : "";
         if (profileExists)
             File.WriteAllText(profile, original);
 
         var results = await Task.WhenAll(Enumerable.Range(0, Processes).Select(index => InitAsync(index, locks)));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, $"dydo init none exited {result.ExitCode}, expected 0\n{result.Output}"));
-        if (!profileExists)
-        {
-            Assert.Empty(Directory.GetFiles(_host.Home, ".bash*")); // an empty .bash_profile would hide ~/.profile
-            return;
-        }
         var after = File.ReadAllText(profile);
         Assert.True(after.StartsWith(original, StringComparison.Ordinal), "the profile's own text changed");
-        Assert.Equal(locks ? Block : "", after[original.Length..]);
+        Assert.Equal(added, after[original.Length..]);
+        Assert.Equal([profile], Directory.GetFiles(_host.Home, ".bash*"));
     }
 
     private async Task<(int ExitCode, string Output)> InitAsync(int index, bool locks)

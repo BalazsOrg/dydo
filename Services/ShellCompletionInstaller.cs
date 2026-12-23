@@ -47,55 +47,91 @@ public static class ShellCompletionInstaller
             return null;
 
         var block = $"\n{Marker}\n{sourcingLine}\n";
-        using var profile = OpenLocked(profilePath);
+        using var profile = OpenOrCreate(profilePath, block);
+        var installed = profile == null || Extend(profile, shell, block);
+
+        return installed ? $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})" : null;
+    }
+
+    private static bool Extend(FileStream profile, string shell, string block)
+    {
         var bytes = new byte[profile.Length];
         profile.ReadExactly(bytes);
         var encoding = EncodingOf(bytes);
-        var installed = shell == "powershell" && RepairLegacyLines(profile, bytes, encoding)
+        return shell == "powershell" && RepairLegacyLines(profile, bytes, encoding)
             || AppendBlock(profile, bytes, block, encoding);
+    }
 
-        return installed ? $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})" : null;
+    // The profile as an exclusive handle, or null when there was none and this call wrote it.
+    private static FileStream? OpenOrCreate(string profilePath, string block)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(profilePath))
+                    return OpenLocked(profilePath);
+                CreateWith(profilePath, block);
+                return null;
+            }
+            catch (IOException) when (waited.Elapsed < LockWait)
+            {
+                Thread.Sleep(10); // another install holds the profile, or has just created it
+            }
+        }
+    }
+
+    // Written whole beside its place and moved there only while nothing is: no lock needed, and a failure leaves no
+    // empty profile, which for bash would hide ~/.profile.
+    private static void CreateWith(string profilePath, string block)
+    {
+        EnsureProfileDirectory(profilePath);
+        var temporary = $"{profilePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporary, block);
+            File.Move(temporary, profilePath);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     // The profile is its own lock, so every path that leads to it, links included, meets the same one.
     // A named mutex would not do: in the native build it reaches no other process.
     private static FileStream OpenLocked(string profilePath)
     {
-        EnsureProfileDirectory(profilePath);
-        var waited = Stopwatch.StartNew();
-        while (true)
+        var profile = new FileStream(profilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        try
         {
-            try
-            {
-                var created = !File.Exists(profilePath); // wrong only when another install got in between, which the next try sees
-                var profile = new FileStream(profilePath, created ? FileMode.CreateNew : FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-                if (IsLocked(profilePath))
-                    return profile;
-                profile.Dispose();
-                if (created && new FileInfo(profilePath).Length == 0)
-                    File.Delete(profilePath);
-                throw new NotSupportedException($"File locks do not work on {profilePath}.");
-            }
-            catch (IOException) when (waited.Elapsed < LockWait)
-            {
-                Thread.Sleep(10);
-            }
+            RequireLock(profilePath);
+            return profile;
+        }
+        catch
+        {
+            profile.Dispose();
+            throw;
         }
     }
 
-    // Some file systems, and a .NET switch, let every open succeed. A second open shows whether the first one holds.
-    private static bool IsLocked(string profilePath)
+    // Some file systems, and a .NET switch, let every open succeed. Only a second open refused because the file is in
+    // use shows that the first one holds; any other failure shows nothing, and the profile is left alone.
+    private static void RequireLock(string profilePath)
     {
         try
         {
             using (new FileStream(profilePath, FileMode.Open, FileAccess.Read, FileShare.None))
-                return false;
+                throw new NotSupportedException($"File locks do not work on {profilePath}.");
         }
-        catch (IOException)
+        catch (IOException error) when (InUse(error))
         {
-            return true;
         }
     }
+
+    // EWOULDBLOCK on Linux and on macOS, ERROR_SHARING_VIOLATION on Windows.
+    private static bool InUse(IOException error) => error.HResult is 11 or 35 or unchecked((int)0x80070020);
 
     private static Encoding EncodingOf(byte[] bytes)
     {
