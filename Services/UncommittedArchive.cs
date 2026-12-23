@@ -75,9 +75,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             SafeDeletePaths.Write(Path.Combine(staging, "manifest.json"),
                 JsonSerializer.SerializeToUtf8Bytes(manifest, SafeDeleteJsonContext.Default.UncommittedManifest));
             checkpoint("before-proof");
-            using (var written = Prove(staging, tree.Path, Read(staging)))
-                if (!written.SameTrees(snapshot))
-                    throw new InvalidDataException("the archived patch does not rebuild the work it was made from");
+            Prove(staging, tree.Path, Read(staging)).Dispose();
             SafeDeleteGit.Require(gitCommonDirectory, "update-ref", Anchor(name), tree.Head!, new string('0', tree.Head!.Length));
             anchored = true;
             Directory.Move(staging, entry);

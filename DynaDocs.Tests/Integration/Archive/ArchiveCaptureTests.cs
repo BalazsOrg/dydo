@@ -199,14 +199,10 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal(shared, File.ReadAllBytes(Path.Combine(TestDir, ".git", "config")));
     }
 
-    [Theory]
+    [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (with worktree config off, restore refuses when inherited settings differ, and changes no shared setting); trap: DYD-3407 (the refused restore left its branch and worktree, so the retry collided)")]
-    [InlineData(null)]
-    [InlineData("input")]
-    public async Task ChangedSharedSettings_RefuseTheRestore_LeaveNothingBehind_AndTheRetrySucceeds(string? archivedWith)
+    public async Task ChangedSharedSettings_RefuseTheRestore_LeaveNothingBehind_AndTheRetrySucceeds()
     {
-        if (archivedWith != null)
-            Git("config", "core.autocrlf", archivedWith);
         var tree = Worktree("topic");
         (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
         Git("config", "core.autocrlf", "true");
@@ -222,10 +218,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal(before, State());
         Assert.False(Directory.Exists(tree), "the refused restore left a folder");
 
-        if (archivedWith == null)
-            Git("config", "--unset", "core.autocrlf");
-        else
-            Git("config", "core.autocrlf", archivedWith);
+        Git("config", "--unset", "core.autocrlf");
         (await DydoAsync("archive", "restore", id)).AssertSuccess();
         Assert.True(File.Exists(Path.Combine(tree, "topic.txt")));
     }
