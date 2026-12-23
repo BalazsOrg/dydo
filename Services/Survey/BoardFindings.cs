@@ -5,8 +5,7 @@ using DynaDocs.Services.Map.Contract;
 
 /// <summary>
 /// What on the board asks for an officer's look (dydo 4.0.0 S23, S24): quiet work, shoulds left under a Done
-/// parent, one thread recorded on two lanes, and a landed Project's leftover spec. A kind that names many tickets is
-/// one line, and each of them is marked on its own row of the board.
+/// parent, one thread recorded on two lanes, and a landed Project's leftover spec.
 /// </summary>
 internal sealed class BoardFindings
 {
@@ -70,14 +69,15 @@ internal sealed class BoardFindings
 
     private TimeSpan QuietFor(MapIssue issue) => _now - _read.Details[issue.Id].LastSign;
 
-    // Per thread, the topmost open tickets its link is recorded on: a ticket inside another of them is one lane with it.
+    // Per thread, the innermost open tickets its link is recorded on. A ticket and its parts are one lane, and each
+    // lane has its own innermost ticket, so two of them are two tickets of which neither is part of the other.
     private IEnumerable<(string Thread, List<string> Keys)> SharedThreads() =>
         _open.Select(issue => (Issue: issue, Thread: SurveyBoard.RecordedHolder(_read.Details[issue.Id])))
             .Where(held => held.Thread is not null).GroupBy(held => held.Thread!, held => held.Issue)
             .Select(thread =>
             {
-                var ids = thread.Select(issue => issue.Id).ToHashSet();
-                return (thread.Key, thread.Where(issue => !_read.Details[issue.Id].Ancestors.Any(ids.Contains)).Select(issue => issue.Identifier).ToList());
+                var above = thread.SelectMany(issue => _read.Details[issue.Id].Ancestors).ToHashSet();
+                return (thread.Key, thread.Where(issue => !above.Contains(issue.Id)).Select(issue => issue.Identifier).ToList());
             })
             .Where(shared => shared.Item2.Count > 1);
 

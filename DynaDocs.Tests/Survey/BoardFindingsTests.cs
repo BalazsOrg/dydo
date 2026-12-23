@@ -95,20 +95,21 @@ public sealed class BoardFindingsTests : IDisposable
 
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S23 (one thread link on two open tickets where neither is part of the other)")]
-    [InlineData("started", null, "DYD-1, DYD-3")]
-    [InlineData("unstarted", null, "DYD-1, DYD-3")]
-    [InlineData("completed", null, null)]
-    [InlineData("started", 1, null)]
-    [InlineData("started", 2, null)]
-    [InlineData("started", 4, null)]
-    public void OneThread_RecordedOnTwoLanes_IsListed(string third, int? above, string? listed)
+    [InlineData("1 2", "", "DYD-1, DYD-2")]
+    [InlineData("1 3", "", "DYD-1, DYD-3")]
+    [InlineData("1 4", "", null)]
+    [InlineData("1 2", "2<1", null)]
+    [InlineData("1 2", "4<1 2<4", null)]
+    [InlineData("1 2 3", "2<1", "DYD-2, DYD-3")]
+    [InlineData("1 2 3", "2<1 3<1", "DYD-2, DYD-3")]
+    public void OneThread_RecordedOnTwoLanes_IsListed(string held, string parts, string? listed)
     {
-        // DYD-2 is part of DYD-1, and so is DYD-4, which is Done; DYD-3 stands alone, or is part of one of them.
-        _board.Add(1, "started").Add(2, "started").Under(1, 2).Add(4, "completed").Under(1, 4).Add(3, third);
-        if (above is { } parent)
-            _board.Under(parent, 3);
-        foreach (var held in new[] { 1, 2, 3 })
-            _board.Attach(held, "T3 · writer · model", Thread);
+        // DYD-1 and DYD-2 are in progress, DYD-3 waits in Todo and DYD-4 is Done; "2<1" makes DYD-2 a part of DYD-1.
+        _board.Add(1, "started").Add(2, "started").Add(3).Add(4, "completed");
+        foreach (var part in parts.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            _board.Under(part[2] - '0', part[0] - '0');
+        foreach (var ticket in held.Split(' '))
+            _board.Attach(ticket[0] - '0', "T3 · writer · model", Thread);
 
         Assert.Equal(
             listed is null ? ["none"] : [$"shared-thread {Thread} is recorded on {listed}, and none of them is part of another"],
