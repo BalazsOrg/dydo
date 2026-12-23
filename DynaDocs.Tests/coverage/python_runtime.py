@@ -33,8 +33,30 @@ def _body_contains(node, point):
             and (end_line, end_column) <= (node.end_lineno, node.end_col_offset))
 
 
+def _class_fields(owner):
+    pending = list(owner.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.AnnAssign) and node.simple:
+            yield node
+        elif not isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.expr)):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _class_annotation_helper(code, points, classes):
+    if code.co_name != '__annotate__' or not points:
+        return False
+    owner = classes.get(code.co_firstlineno)
+    if owner is None or code.co_qualname.split('.')[-2:] != [owner.name, '__annotate__']:
+        return False
+    fields = list(_class_fields(owner))
+    return all(any(_body_contains(field, point) for field in fields) for point in points)
+
+
 def _callable_inventory(source, path):
     tree = ast.parse(source, path)
+    classes = {(node.decorator_list or [node])[0].lineno: node
+               for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef))]
     rows = []
     lines = source.splitlines()
@@ -42,6 +64,8 @@ def _callable_inventory(source, path):
         if not code.co_flags & inspect.CO_NEWLOCALS or code.co_name in ('<listcomp>', '<setcomp>', '<dictcomp>', '<genexpr>'):
             continue
         points = _positions(code)
+        if _class_annotation_helper(code, points, classes):
+            continue
         matches = [node for node in nodes if getattr(node, 'name', '<lambda>') == code.co_name
                    and points and all(_body_contains(_body(node), point) for point in points)]
         matches = [node for node in matches if not any(
