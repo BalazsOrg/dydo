@@ -26,8 +26,9 @@ internal static class LinearJson
         string? assignee = null,
         string parent = "null",
         string? labels = null,
-        int? priority = null) => $$"""
-        "id":"id-{{number}}","identifier":"DYD-{{number}}","title":"Issue {{number}}","url":"https://linear.app/x/issue/DYD-{{number}}",
+        int? priority = null,
+        string? title = null) => $$"""
+        "id":"id-{{number}}","identifier":"DYD-{{number}}","title":"{{title ?? $"Issue {number}"}}","url":"https://linear.app/x/issue/DYD-{{number}}",
         "archivedAt":null,"state":{{State(type)}},"assignee":{{(assignee == null ? "null" : $$"""{"name":"{{assignee}}"}""")}},
         "parent":{{parent}},"team":{"id":"t-dyd","key":"DYD"},"project":{{project}}{{(labels == null ? "" : $",\"labels\":{labels}")}}{{(priority == null ? "" : $",\"priority\":{priority}")}}
         """;

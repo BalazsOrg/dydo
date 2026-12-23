@@ -16,6 +16,8 @@ internal static class LinearQueries
 
     private const string PageInfo = "pageInfo { hasNextPage endCursor }";
 
+    private const string Comments = $"comments {{ nodes {{ createdAt body parent {{ id }} }} {PageInfo} }}";
+
     public static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>
     {
         ["Teams"] = $$"""
@@ -34,6 +36,22 @@ internal static class LinearQueries
                 relations { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
                 inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
             }
+            """,
+        // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
+        ["BoardIssues"] = $$"""
+            query BoardIssues($projectId: String!, $after: String) {
+              project(id: $projectId) { id name url issues(after: $after, filter: { or: [
+                { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
+                { state: { type: { eq: "completed" } }, labels: { some: { name: { eq: "Review" } } } }
+              ] }) { {{PageInfo}} nodes {
+                {{Issue}} createdAt parent { id identifier labels(first: 10) { nodes { name color } } }
+                attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
+                relations { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
+                inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
+            }
+            """,
+        ["IssueCommentsPage"] = $$"""
+            query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
             """,
         ["ProjectContent"] = """
             query ProjectContent($projectId: String!) { project(id: $projectId) { content } }

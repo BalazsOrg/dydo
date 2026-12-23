@@ -1,0 +1,230 @@
+namespace DynaDocs.Tests.Survey;
+
+using DynaDocs.Tests.Map;
+
+/// <summary>
+/// <c>dydo survey board &lt;project&gt;</c> as a caller runs it: open work by group with what runs on each ticket,
+/// its recorded holder and its latest Review verdict, then open shoulds and nits, then what Linear records as
+/// waiting on the user (dydo 4.0.0 R17, S22, S26, H7; dydo-commands-linear.md dydo survey).
+/// </summary>
+public sealed class SurveyBoardTests : IDisposable
+{
+    private const string Pr = "https://github.com/x/y/pull/7";
+    private const string PassLine =
+        "PASS - rubric/type: code; candidate d9ce3933d5723aff6a820fbd357bec104a98ccbd; base 0568f03e811ba6c3afccad111fe2800dd2f8716a; review https://linear.app/x/issue/DYD-2";
+
+    private readonly LinearCase _case = LinearCase.Start();
+    private readonly LinearBoard _board = new();
+
+    public SurveyBoardTests() => _board.ServeOn(Linear);
+
+    private FakeLinear Linear => _case.Linear;
+
+    public void Dispose() => _case.Dispose();
+
+    private static string[] Board()
+    {
+        var run = SurveyRun.Run("board", "25acbbb9a90b");
+        Assert.True(run.Code == 0, $"exit {run.Code}, expected 0: {run.Stderr}");
+        return run.Lines;
+    }
+
+    /// <summary>The ticket's own row on the board, which starts with its key.</summary>
+    private static string Row(int number) =>
+        Assert.Single(Board(), line => line.StartsWith($"  DYD-{number} ", StringComparison.Ordinal));
+
+    /// <summary>The verdict on DYD-1's row, or null when it shows none.</summary>
+    private static string? Verdict() =>
+        Row(1).Split(" | ").SingleOrDefault(part => part.StartsWith("review: ", StringComparison.Ordinal))?["review: ".Length..];
+
+    private static string[] Under(string heading) =>
+        [.. Board().SkipWhile(line => !line.StartsWith(heading, StringComparison.Ordinal)).Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S22 (open tickets by group: a parent with its parts, a blocker with what it blocks, a ticket with its open Review)")]
+    public void OpenTickets_AreGroupedByWhatTiesThem_OldestGroupFirst()
+    {
+        _board.Add(1, "started").Add(2, parent: 1).Add(3, "backlog").Add(4).Blocks(1, 4)
+            .Add(5, "started", labels: "Review", title: "Review DYD-4").Related(5, 4)
+            .Add(6, "completed").Add(7, "canceled");
+
+        var lines = Board();
+
+        Assert.Matches(@"^dydo survey board Map \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ: 5 open$", lines[0]);
+        Assert.Equal(["Group DYD-1", "DYD-1", "DYD-2", "DYD-4", "DYD-5", "Group DYD-3", "DYD-3"],
+            lines.Skip(1).TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal))
+                .Select(line => line.StartsWith("Group", StringComparison.Ordinal) ? line : line.Trim().Split(' ')[0]));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S13 S22 (a started ticket shows its state, labels, age, newest thread link and what runs on it; the assignee names no holder)")]
+    public void AStartedTicket_ShowsItsHolder_AndWhatRunsOnIt()
+    {
+        _board.Add(1, "started", "Ada", "Feature,AFK", daysOld: 3)
+            .Attach(1, "T3 · writer · model", "t3-thread://here/old", minute: 1).Attach(1, "PR", Pr, minute: 9)
+            .Comment(1, "[T3 · writer · model](t3-thread://here/new)", minute: 2)
+            .Comment(1, "Asked t3-thread://here/other about it", minute: 3)
+            .Add(2, "started", parent: 1).Add(3, parent: 1).Add(4, "started", labels: "Review", title: "Review DYD-1, round 2").Related(4, 1);
+
+        Assert.Equal(
+            "  DYD-1 Issue 1 | In Progress [Feature, AFK] | 3d | recorded holder: t3-thread://here/new | now: DYD-2 Issue 2 | now: DYD-4 Review DYD-1, round 2",
+            Row(1));
+        Assert.Contains("| recorded holder: — ", Row(2) + " ");
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 R17 (the Review ticket holds PASS or FAIL; the forms reviewers write)")]
+    [InlineData(PassLine, "PASS DYD-2")]
+    [InlineData("**PASS** · Independent Ticket review.\n\n" + PassLine, "PASS DYD-2")]
+    [InlineData("## Round 1 · PASS with one should\n\n" + PassLine, "PASS DYD-2")]
+    [InlineData("## FAIL — 1 blocker, 3 shoulds\n\nThe last round's PASS no longer holds.", "FAIL DYD-2")]
+    [InlineData("Scope: Ticket review\r\n\r\n**FAIL**\r\n\r\nBlocker: it breaks.", "FAIL DYD-2")]
+    [InlineData("## Rulings\n\nBoth nits need no fix.", "unknown DYD-2")]
+    [InlineData("PASS would need another round.", "unknown DYD-2")]
+    [InlineData(PassLine + "\n\n## FAIL — 1 blocker", "unknown DYD-2")]
+    public void ACompletedReview_GivesTheVerdictItsCommentDeclares(string comment, string verdict)
+    {
+        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1").Related(2, 1).Comment(2, comment);
+
+        Assert.Equal(verdict, Verdict());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 R17 (the verdict shows on the ticket the Review judged: named in its title, linked beside it, or its parent)")]
+    [InlineData("Review r2: DYD-1 after DYD-3", null, "3", "PASS DYD-2")]
+    [InlineData("Review DYD-3 and DYD-1 at d9ce3933", null, "", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", 9, "1", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", 1, "8", "PASS DYD-2")]
+    [InlineData("Review DYD-3", 1, "1", null)]
+    [InlineData("Review the fix at d9ce3933", 9, "1,3", "unknown (which round judged it is unclear)")]
+    [InlineData("Read the code", 7, "1", null)]
+    public void AVerdict_GoesToTheTicketItsReviewJudged(string title, int? parent, string related, string? verdict)
+    {
+        _board.Add(9).Add(1, "started", parent: parent == 9 ? 9 : null).Add(3, parent: parent == 9 ? 9 : null)
+            .Add(7, "started", labels: "Review", title: "Review the lane").Add(8, parent: 3)
+            .Add(2, "completed", labels: "Review", title: title, parent: parent).Comment(2, PassLine);
+        foreach (var far in related.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            _board.Related(2, int.Parse(far, System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Equal(verdict, Verdict());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 R17 (the latest Review's verdict: an older PASS never stands in for a newer round, and a running round leaves the last verdict up)")]
+    [InlineData("completed", "## FAIL — 1 blocker", "FAIL DYD-3")]
+    [InlineData("completed", "No verdict yet.", "unknown DYD-3")]
+    [InlineData("started", "", "PASS DYD-2")]
+    public void TheNewestCompletedRound_GivesTheVerdict(string newer, string comment, string verdict)
+    {
+        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1").Comment(2, PassLine, minute: 50)
+            .Add(3, newer, labels: "Review", title: "Review DYD-1, round 2").Comment(3, comment, minute: 5);
+
+        Assert.Equal(verdict, Verdict());
+    }
+
+    [Fact]
+    [Trait("Job", "edge: a verdict or a click record past the ten comments the first read asks for")]
+    public void CommentsPastTheFirstTen_AreRead()
+    {
+        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1");
+        for (var n = 0; n < 10; n++)
+            _board.Comment(2, $"Note {n}");
+        _board.Comment(2, PassLine);
+
+        Assert.Equal("PASS DYD-2", Verdict());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S22 (open shoulds with their age, a Done parent's included, and open nits)")]
+    public void OpenShouldsAndNits_AreListed()
+    {
+        _board.Add(1, "completed").Add(2, labels: "Bug,should", parent: 1, daysOld: 9).Add(3, "backlog", labels: "nit")
+            .Add(4, "completed", labels: "Bug,should");
+
+        Assert.Equal(["should DYD-2 9d Issue 2", "nit DYD-3 Issue 3"], Under("Open shoulds and nits"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S22 H7 (what waits on the user: open HITL tickets, with a thread link or a visible lack of one)")]
+    public void OpenHitlTickets_WaitOnTheUser()
+    {
+        _board.Add(1, "started", labels: "Question,HITL", daysOld: 2).Attach(1, "T3 · envoy · model", "t3-thread://here/envoy")
+            .Add(2, labels: "Grilling,HITL").Add(3, "completed", labels: "Question,HITL").Add(4, "started", labels: "Feature,AFK");
+
+        Assert.Equal(
+            ["HITL DYD-1 2d Issue 1 | In Progress | recorded holder: t3-thread://here/envoy", "HITL DYD-2 0d Issue 2 | Todo | recorded holder: —"],
+            Under("Waiting on the user, as recorded in Linear (not verified)"));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S22 H7, DYD-2651 (a click request recorded on the change's ticket is listed with its link until it is withdrawn or landed; a conflicting or incomplete record is unknown)")]
+    [InlineData("click requested DYD-1 " + Pr, "Click requested: " + Pr)]
+    [InlineData("click requested DYD-1 " + Pr, "**Click requested:** [PR 7](" + Pr + ")\n\nReview DYD-2 passed.")]
+    [InlineData("click requested DYD-1 " + Pr, "Click requested: " + Pr, "Click withdrawn: " + Pr, "Click requested: " + Pr)]
+    [InlineData(null, "Click requested: " + Pr, "Click landed: " + Pr)]
+    [InlineData(null, "He may want a click: " + Pr)]
+    [InlineData("click unknown DYD-1 (a click record does not name exactly one PR)", "Click requested on the PR")]
+    public void ARecordedClickRequest_IsListed_UntilItEnds(string? listed, params string[] comments)
+    {
+        _board.Add(1, "started").Attach(1, "PR", Pr);
+        for (var n = 0; n < comments.Length; n++)
+            _board.Comment(1, comments[n], minute: n);
+
+        Assert.Equal(listed is null ? [] : [listed], Under("Waiting on the user"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S22, DYD-2651 (click records that conflict show as unknown, never as a request)")]
+    public void ClickRecordsAtTheSameInstant_ThatDisagree_AreUnknown()
+    {
+        _board.Add(1, "started").Comment(1, "Click requested: " + Pr).Comment(1, "Click landed: " + Pr);
+
+        Assert.Equal([$"click unknown DYD-1 {Pr} (its newest click records conflict)"], Under("Waiting on the user"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S26, DR 063 §1 (the board reads Linear afresh on every run, only queries it, and writes and keeps nothing)")]
+    public void TheBoard_OnlyReads_AfreshEveryTime()
+    {
+        _board.Add(1, "started");
+        var before = _case.Env.Listing();
+
+        Assert.Contains("In Progress", Row(1));
+        _board.Add(1);
+        Assert.Contains("Todo", Row(1));
+
+        Assert.Equal(["BoardIssues", "BoardIssues"], Linear.Calls.Select(call => call.Operation));
+        Assert.Equal(before, _case.Env.Listing());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (the board takes exactly one Project; anything else is a usage error, exit 2, before any request)")]
+    [InlineData("board")]
+    [InlineData("board", "25acbbb9a90b", "25acbbb9a90c")]
+    [InlineData("board", "dydo 4.0.0")]
+    public void TheBoard_WithoutOneProject_IsAUsageError(params string[] arguments)
+    {
+        var run = SurveyRun.Run(arguments);
+
+        Assert.Equal(2, run.Code);
+        Assert.Contains("Project", run.Stderr);
+        Assert.Empty(run.Stdout);
+        Assert.Empty(Linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a read that fails part way exits 2 and prints no part of a board)")]
+    public void AFailurePartWay_PrintsNoBoard()
+    {
+        _board.Add(1, "started");
+        for (var n = 0; n < 11; n++)
+            _board.Comment(1, $"Note {n}");
+        Linear.Serve(call => call.Operation == "BoardIssues" ? _board.Answer(call) : """{"data":{"issue":null}}""");
+
+        var run = SurveyRun.Run("board", "25acbbb9a90b");
+
+        Assert.Equal(2, run.Code);
+        Assert.Contains("ticket id-1", run.Stderr);
+        Assert.Empty(run.Stdout);
+    }
+}

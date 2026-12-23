@@ -1,17 +1,22 @@
 namespace DynaDocs.Tests.Survey;
 
+using System.Text.Json;
 using DynaDocs.Tests.Map;
 using static DynaDocs.Tests.Map.LinearJson;
 
 /// <summary>
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers
 /// dydo's queries: each Project issue a node with its relations both ways, issues outside the Project
-/// only as their far ends, and the Project body as <c>content</c>. Issue n is DYD-n, "Issue n".
+/// only as their far ends, and the Project body as <c>content</c>. Issue n is DYD-n, "Issue n", opened
+/// just after issue n-1. The board's read gets only what its filter asks for: open issues and completed Reviews.
 /// </summary>
 internal sealed class LinearBoard
 {
     private readonly Dictionary<int, Item> _issues = [];
     private readonly List<(string Id, string Type, int From, int To)> _relations = [];
+    private readonly List<(int Issue, string Json)> _attachments = [];
+    private readonly List<(int Issue, string Json)> _comments = [];
+    private readonly DateTimeOffset _today = DateTimeOffset.UtcNow.AddHours(-2);
 
     public string Body { get; set; } = "";
 
@@ -23,18 +28,35 @@ internal sealed class LinearBoard
 
     public LinearBoard Add(
         int number, string type = "unstarted", string? assignee = null, string labels = "Feature",
-        int priority = 0, string project = InMap, bool archived = false)
+        int priority = 0, string project = InMap, bool archived = false,
+        int? parent = null, string? title = null, int daysOld = 0)
     {
         // dydo reads labels(first: 10) and never pages them, so Linear never sends an eleventh (DR 063 §2).
         if (labels.Split(',').Length > 10)
             throw new ArgumentException("Linear sends at most the ten labels dydo asks for", nameof(labels));
-        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived);
+        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived, parent, title,
+            _today.AddDays(-daysOld).AddSeconds(number));
         return this;
     }
 
     public LinearBoard Blocks(int from, int to, string? id = null) => Relate("blocks", from, to, id);
 
     public LinearBoard Related(int from, int to) => Relate("related", from, to, null);
+
+    /// <param name="minute">When it was written; a later minute is newer.</param>
+    public LinearBoard Comment(int issue, string body, int minute = 0, bool reply = false)
+    {
+        _comments.Add((issue, $$"""{"createdAt":"{{At(minute)}}","body":{{JsonSerializer.Serialize(body)}},"parent":{{(reply ? """{"id":"c"}""" : "null")}}}"""));
+        return this;
+    }
+
+    public LinearBoard Attach(int issue, string title, string url, int minute = 0)
+    {
+        _attachments.Add((issue, $$"""{"createdAt":"{{At(minute)}}","title":"{{title}}","url":"{{url}}"}"""));
+        return this;
+    }
+
+    private string At(int minute) => _today.AddMinutes(minute).ToString("O");
 
     private LinearBoard Relate(string type, int from, int to, string? id)
     {
@@ -48,29 +70,59 @@ internal sealed class LinearBoard
     {
         if (call.Operation == "ProjectContent")
             return ProjectContent(Body);
+        if (call.Operation == "IssueCommentsPage")
+            return $$"""{"data":{"issue":{"comments":{{Connection(string.Join(",", Of(_comments, int.Parse(call.Var("id")![3..], System.Globalization.CultureInfo.InvariantCulture)).Skip(10)))}} } } }""";
 
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap).OrderBy(issue => issue.Number).Select(NodeOf).ToList();
+        var board = call.Operation == "BoardIssues";
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)))
+            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, board)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
         return IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
     }
 
-    private string NodeOf(Item issue) => Node(
-        Json(issue),
+    private static bool OnBoard(Item issue) =>
+        issue.Type is not ("completed" or "canceled" or "duplicate")
+        || (issue.Type == "completed" && issue.Labels.Split(',').Contains("Review"));
+
+    private static IEnumerable<string> Of(List<(int Issue, string Json)> items, int issue) =>
+        items.Where(item => item.Issue == issue).Select(item => item.Json);
+
+    private string BoardFields(Item issue)
+    {
+        var comments = Of(_comments, issue.Number).ToList();
+        return $$"""
+            ,"createdAt":"{{issue.Created:O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            "comments":{{Connection(string.Join(",", comments.Take(10)), more: comments.Count > 10, cursor: "k10")}}
+            """;
+    }
+
+    private string NodeOf(Item issue, bool board) => Node(
+        Json(issue, board) + (board ? BoardFields(issue) : ""),
         relations: Connection(string.Join(",", _relations.Where(r => r.From == issue.Number)
             .Select(r => Outgoing(r.Id, r.Type, Json(_issues[r.To]))))),
         inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number)
             .Select(r => Incoming(r.Id, r.Type, Json(_issues[r.From])))),
             more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
-    private static string Json(Item issue)
+    private string Json(Item issue, bool board = false)
     {
         var json = Issue(
-            issue.Number, issue.Type, issue.Project, issue.Assignee,
+            issue.Number, issue.Type, issue.Project, issue.Assignee, title: issue.Title, parent: Parent(issue, board),
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
         return issue.Archived ? Archived(json) : json;
     }
 
-    private sealed record Item(int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived);
+    private string Parent(Item issue, bool board)
+    {
+        if (issue.Parent is not { } parent)
+            return "null";
+        var labels = board ? $",\"labels\":{Labels(_issues[parent].Labels.Split(','))}" : "";
+        return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
+    }
+
+    private sealed record Item(
+        int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived,
+        int? Parent, string? Title, DateTimeOffset Created);
 }
