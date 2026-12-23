@@ -36,7 +36,7 @@ public sealed class BoardFindingsTests : IDisposable
     [InlineData("a quiet ticket with an open part", false)]
     [InlineData("a quiet ticket with an open Review", false)]
     [InlineData("a quiet ticket with only a should and a nit under it", true)]
-    [InlineData("a quiet sub-ticket", true)]
+    [InlineData("a quiet sub-ticket with an open part of its own", true)]
     [InlineData("a quiet ticket with a liveness comment ten minutes ago", false)]
     [InlineData("a quiet ticket whose last comment is older than its last change", true)]
     public void QuietWork_RaisesLiveness_AfterTwoHours(string of, bool raised)
@@ -50,7 +50,7 @@ public sealed class BoardFindingsTests : IDisposable
             case "a quiet ticket with only a should and a nit under it":
                 _board.Add(2, labels: "Bug,should").Under(1, 2).Add(3, labels: "nit").Under(1, 3);
                 break;
-            case "a quiet sub-ticket": _board.Add(2, "completed").Under(2, 1); break;
+            case "a quiet sub-ticket with an open part of its own": _board.Add(2, "completed").Under(2, 1).Add(3).Under(1, 3); break;
             case "a quiet ticket with a liveness comment ten minutes ago":
                 _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: 110);
                 break;
