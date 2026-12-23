@@ -29,17 +29,16 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
     }
 
-    // The commits between the two that hold the head, met with the first-parent line. NUL ends a record and a message cannot hold one.
-    public TargetCommit? EntryOf(string tip, string head)
+    // The commits between the two that hold the head, met with the first-parent line.
+    public LoggedCommit? EntryOf(string tip, string head)
     {
         var what = $"tell how {CommitSha.Short(head)} came into {CommitSha.Short(tip)}";
         var holding = Lines(Ask(what, "rev-list", "--ancestry-path", tip, "^" + head)).ToHashSet();
         var line = Lines(Ask(what, "rev-list", "--first-parent", tip, "^" + head));
         if (line.LastOrDefault(holding.Contains) is not { } entry)
             return null;
-        var record = Ask(what, "log", "-1", "--no-show-signature", "--format=%P%n%B", entry).Replace("\r\n", "\n").Split('\n', 2);
-        var parents = record[0].Split(' ');
-        return parents[0] == head ? null : new TargetCommit(entry, parents, record[1]);
+        var commit = Log(what, "-1", entry)[0];
+        return commit.Parents[0] == head ? null : commit;
     }
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
@@ -54,6 +53,40 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             ? merge
             : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; nothing merged: {merge.Error}");
     }
+
+    public IReadOnlyList<LoggedCommit> History(params string[] tips) => Log("read the history of the merge", ["--topo-order", .. tips]);
+
+    // A commit's record starts with \x01 and its SHA; a status and a path follow for each file, every entry ended by NUL.
+    public IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips)
+    {
+        var changes = new Dictionary<string, IReadOnlyList<FileChange>>();
+        var files = new List<FileChange>();
+        using var entries = Ask("read what each commit changed", ["log", "-z", "--no-show-signature", "--no-merges", "--no-renames", "--name-status", "--format=%x01%H", .. tips])
+            .Split('\0').AsEnumerable().GetEnumerator();
+        while (entries.MoveNext())
+        {
+            var entry = entries.Current.Trim('\n');
+            if (entry.StartsWith('\x01'))
+                changes[entry[1..]] = files = [];
+            else if (entry.Length > 0 && entries.MoveNext())
+                files.Add(new FileChange(entry, entries.Current));
+        }
+        return changes;
+    }
+
+    public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on)
+    {
+        var (trees, error) = AutomaticMerge.Undone(root, commit.Sha, commit.Parents[0], on);
+        return error == null ? trees : throw MergeStop.ToolError($"git could not tell what undid {CommitSha.Short(commit.Sha)}; nothing merged: {error}");
+    }
+
+    // NUL ends a record, and a message cannot hold one.
+    private List<LoggedCommit> Log(string what, params string[] range) =>
+    [
+        .. Ask(what, ["log", "-z", "--no-show-signature", "--format=%H%n%P%n%T%n%B", .. range]).Replace("\r\n", "\n")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(record => record.Split('\n', 4))
+            .Select(record => new LoggedCommit(record[0], record[1].Split(' ', StringSplitOptions.RemoveEmptyEntries), record[2], record[3]))
+    ];
 
     private string Ask(string what, params string[] arguments)
     {
