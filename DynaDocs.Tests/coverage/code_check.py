@@ -10,12 +10,19 @@ import time
 import uuid
 from pathlib import Path
 
-import code_check_rows
-from code_check_manifest import CAPS, EXITS, ContractError, contained, prepare_row, read_manifest, result
-from code_check_memory import MemoryCap, memory_cap
-from code_check_rows import (CLEANUP_SECONDS, EXECUTION_SECONDS_MAXIMUM, INTERRUPTED_BEFORE_COVERAGE,
-                             WINDOWS_PYTHON_COVERAGE_SECONDS, defer_interrupt, deferral_applies,
-                             install_interrupt_handlers, run_row, suite_verdict)
+# `python -I` and `-P` leave this folder off the path. Bytecode beside the runner would dirty the tree it records.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+try:
+    import code_check_rows
+    from code_check_manifest import CAPS, EXITS, ContractError, contained, prepare_row, read_manifest, result
+    from code_check_memory import MemoryCap, memory_cap
+    from code_check_rows import (CLEANUP_SECONDS, EXECUTION_SECONDS_MAXIMUM, INTERRUPTED_BEFORE_COVERAGE,
+                                 WINDOWS_PYTHON_COVERAGE_SECONDS, defer_interrupt, deferral_applies,
+                                 install_interrupt_handlers, run_row, suite_verdict)
+except ModuleNotFoundError as error:  # Exit 1 would read as a measured failure.
+    print(f"Incomplete runner: {error}. Every code_check_*.py file belongs beside {__file__}.", file=sys.stderr)
+    sys.exit(2)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")

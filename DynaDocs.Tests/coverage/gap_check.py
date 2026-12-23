@@ -4,8 +4,12 @@
 run_tests.py and coverage.yml still use this name.
 """
 import sys
+from pathlib import Path
 
-from code_check import ContractError, main, memory_cap
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+
+from code_check import ContractError, main, memory_cap  # noqa: E402
 
 __all__ = ["ContractError", "main", "memory_cap"]
 

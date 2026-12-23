@@ -239,7 +239,8 @@ asking, and report each such case as a dydo defect with its repro.
   whatever their name. Follow that file from each one's base (step 4) to new (`git log --follow`,
   `git diff --find-renames <base> <new>`); list upstream's edits, rename or deletion to carry over.
   Upstream split the file, leaving a forwarder or nothing at its path: keep the project's copy
-  whole, with its edits. Compare it with the split files together, and list their changes.
+  whole, with its edits. `git show --stat` on the commit that shrank the file names the split
+  files; compare the copy with them together, and list their changes.
 - CLI: `dydo version` equals new.
 - Skill projection: step 8's link lines.
 - Entry file: where the reference writes it; step 7's `init` warnings name others for the user.

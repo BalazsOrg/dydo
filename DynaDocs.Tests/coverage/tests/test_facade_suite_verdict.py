@@ -135,10 +135,10 @@ class ExampleSyncTests(unittest.TestCase):
                               env=clean_environment(self.facade.scratch, self.facade.bin))
 
     def test_check_exits_2_until_the_example_carries_the_canonical_bytes(self):
-        """Job: contract: testing-facade.md Manifest and adaptation, --check exits 2 when any file of the example differs or is missing; a sync writes the canonical bytes, after which --check exits 0"""
+        """Job: contract: testing-facade.md Manifest and adaptation, --check exits 2 when any file of the example differs, in line endings too, or is missing; a sync writes the canonical bytes, after which --check exits 0"""
         missing = self.sync("--check")
         written = self.sync()
-        (self.target / RUNNER_FILES[-1]).write_bytes(b"edited")
+        (self.target / RUNNER_FILES[-1]).write_bytes(RUNNER_FILES[-1].encode() + b"\nrunner\n")
         differs = self.sync("--check")
         repaired = self.sync()
         matches = self.sync("--check")
@@ -148,11 +148,12 @@ class ExampleSyncTests(unittest.TestCase):
                          {path.name: path.read_bytes() for path in self.target.iterdir()})
 
     def test_the_repository_example_is_the_canonical_runner(self):
-        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/code-check-example holds the derived copy of the canonical runner, which starts there as it stands"""
+        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/code-check-example holds the derived copy of the canonical runner and its manifest, nothing else, and starts there as it stands"""
         example = Path(COVERAGE).parents[1] / "dydo/reference/code-check-example"
-        started = subprocess.run([sys.executable, "-B", str(example / "code_check.py"), "capabilities"],
+        started = subprocess.run([sys.executable, str(example / "code_check.py"), "capabilities"],
                                  capture_output=True, text=True, timeout=60)
 
+        self.assertEqual({*RUNNER_FILES, "code_check.json"}, {path.name for path in example.iterdir()})
         for name in RUNNER_FILES:
             self.assertEqual((COVERAGE / name).read_bytes(), (example / name).read_bytes(), name)
         self.assertNotIn("Traceback", started.stderr)
