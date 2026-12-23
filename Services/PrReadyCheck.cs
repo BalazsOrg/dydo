@@ -70,9 +70,9 @@ internal static class PrReadyCheck
         var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
         if (counts is ["0", "0", ..])
             return null;
-        // Named by the checkout git read, which a folder in it, or a worktree git cannot open, is not.
+        // No path to quote: the caller names the tree. A plain merge would replace an ignored file in its way.
         var remedy = counts is ["0", ..]
-            ? $"if the tree is clean, fast-forward it: git -C \"{GitRunner.Run(directory, "rev-parse", "--show-toplevel").Text.Trim()}\" merge --ff-only \"@{{upstream}}\""
+            ? "if that tree is clean, run in it: git merge --ff-only --no-overwrite-ignore"
             : "push or pull until they match";
         return $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); {remedy}";
     }

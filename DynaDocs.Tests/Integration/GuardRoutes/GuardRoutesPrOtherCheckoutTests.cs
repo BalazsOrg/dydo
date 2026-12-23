@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using System.Text.RegularExpressions;
+using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
@@ -67,12 +68,33 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         var refused = await Call("gh pr ready topic");
 
         Assert.True(Decision(refused) == "deny", refused.Stderr);
-        var command = FastForward().Match(refused.Stderr);
-        Assert.True(command.Success, $"the refusal should give the fast-forward command\n{refused.Stderr}");
-        Git(TestDir, "-C", command.Groups["tree"].Value, "merge", "--ff-only", "@{upstream}");
+        Assert.Contains($"Checked: {Wt}", refused.Stderr);
+        var merged = RunOffered(refused.Stderr);
+        Assert.True(merged.Ok, merged.Error);
 
         var retried = await Call("gh pr ready topic");
         Assert.True(retried.IsPreToolUseAllowed, retried.Stderr);
+    }
+
+    // git status calls the tree clean, and a plain fast-forward would replace the ignored file.
+    [Fact]
+    [Trait("Job", "trap: DYD-3736 the offered fast-forward silently replaced an ignored local file with the incoming one")]
+    public async Task TheOfferedFastForward_KeepsAnIgnoredFileInTheWay()
+    {
+        await Checkouts();
+        FallBehind();
+        File.AppendAllText(Path.Combine(TestDir, ".git", "info", "exclude"), "\nlater.txt\n");
+        var ignored = Path.Combine(Wt, "later.txt");
+        File.WriteAllText(ignored, "local\n");
+        Assert.Empty(Git(Wt, "status", "--porcelain").Text);
+        var head = Git(Wt, "rev-parse", "HEAD").Text;
+
+        var refused = await Call("gh pr ready topic");
+        var merged = RunOffered(refused.Stderr);
+
+        Assert.False(merged.Ok, "the fast-forward should stop at the ignored file");
+        Assert.Equal("local\n", File.ReadAllText(ignored));
+        Assert.Equal(head, Git(Wt, "rev-parse", "HEAD").Text);
     }
 
     [Fact]
@@ -90,6 +112,17 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         Assert.DoesNotContain("--ff-only", refused.Stderr);
     }
 
-    [GeneratedRegex(@"git -C ""(?<tree>[^""]+)"" merge --ff-only ""@\{upstream\}""")]
+    /// <summary>
+    /// Runs the refusal's command in the worktree its Checked line names. It holds no path and nothing a
+    /// shell reads specially, so its words are what any shell passes to git.
+    /// </summary>
+    private GitResult RunOffered(string refusal)
+    {
+        var offered = FastForward().Match(refusal);
+        Assert.True(offered.Success, $"the refusal should end a line with the fast-forward command\n{refusal}");
+        return GitRunner.Run(Wt, offered.Groups["args"].Value.Split(' '));
+    }
+
+    [GeneratedRegex(@"git (?<args>merge --ff-only[a-z -]*)\r?$", RegexOptions.Multiline)]
     private static partial Regex FastForward();
 }
