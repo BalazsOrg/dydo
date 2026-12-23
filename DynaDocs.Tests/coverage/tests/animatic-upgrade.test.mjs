@@ -46,7 +46,7 @@ function project(t, entries, extra = "") {
   `);
   f.put("animatic.mp4", "previous");
   f.put("build/timeline.json", "prior");
-  return earlier(f, "animatic.mp4", "build/timeline.json", ...entries.map((_entry, i) => "build/" + String(i + 1).padStart(2, "0") + ".png"));
+  return earlier(f, "animatic.mp4", "build/timeline.json", ...Object.keys(entries).map(i => "build/" + String(Number(i) + 1).padStart(2, "0") + ".png"));
 }
 
 function preserved(f) {
