@@ -46,7 +46,7 @@ public static class HelpCommand
         Console.WriteLine("  archive worktree <p>  Archive every file and index, then remove a linked worktree and its branch");
         Console.WriteLine("  archive list          List 30-day archives and recovery refs; --dry-run on deletion changes nothing");
         Console.WriteLine("  archive restore <id>  Restore locally; --branch/--path choose new names; --remote creates absent original ref");
-        Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body)");
+        Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body; --opening before review)");
         Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
         Console.WriteLine("                         Merge a reviewed PR into its feature/* branch (--dry-run checks only)");
