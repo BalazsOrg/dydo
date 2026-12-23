@@ -1,0 +1,135 @@
+namespace DynaDocs.Tests.Merge;
+
+using System.Text.Json.Nodes;
+using DynaDocs.Commands;
+using static DynaDocs.Tests.Integration.PushedRepository;
+using static FakeGitHub;
+using static MergeScenario;
+
+/// <summary>
+/// <see cref="MergeScenario"/> with real commits in its checkout, so <c>dydo merge</c> asks git itself what
+/// the merge gives; GitHub stays the canned one, and origin is never reached. Both branches start at one
+/// commit: <c>feature/x</c>, the target, and <c>ticket</c>, the PR's. <see cref="Merge"/> runs the command
+/// line for the two branches' tips.
+/// </summary>
+internal sealed class RealMerge : IDisposable
+{
+    private readonly string _originalDirectory = Environment.CurrentDirectory;
+
+    public RealMerge(string origin = "https://github.com/acme/widgets.git")
+    {
+        Scenario = new MergeScenario(origin);
+        try
+        {
+            foreach (var (name, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("http.proxy", "http://127.0.0.1:9") })
+                Git(Scenario.Root, "config", name, value);
+            Run("switch", "-c", Target);
+            Base = Commit("base", ("shared.txt", "one\ntwo\nthree\n"));
+            Run("branch", "ticket");
+        }
+        catch
+        {
+            Scenario.Dispose();
+            throw;
+        }
+    }
+
+    public MergeScenario Scenario { get; }
+
+    public FakeGitHub GitHub => Scenario.GitHub;
+
+    /// <summary>The commit both branches start at, which the PR's PASS names as its base.</summary>
+    public string Base { get; }
+
+    public string Tip => Run("rev-parse", $"refs/heads/{Target}");
+
+    public string Head => Run("rev-parse", "refs/heads/ticket");
+
+    /// <summary>The commit the PR's PASS names; the PR's head unless a test says otherwise.</summary>
+    public string? Reviewed { get; set; }
+
+    /// <summary>The tree GitHub reports for the landed merge; the one git gives unless a test says otherwise.</summary>
+    public string? LandedTree { get; set; }
+
+    public void Dispose()
+    {
+        Environment.CurrentDirectory = _originalDirectory;
+        Scenario.Dispose();
+    }
+
+    public string Run(params string[] arguments) => Git(Scenario.Root, arguments).Text.Trim();
+
+    /// <summary>Commits the files on the current branch and returns the commit.</summary>
+    public string Commit(string message, params (string Path, string Text)[] files)
+    {
+        foreach (var (path, text) in files)
+            File.WriteAllText(Path.Combine(Scenario.Root, path), text);
+        Run("add", "-A");
+        Run("commit", "--allow-empty", "-m", message);
+        return Run("rev-parse", "HEAD");
+    }
+
+    public string CommitOn(string branch, string message, params (string Path, string Text)[] files)
+    {
+        Run("switch", branch);
+        return Commit(message, files);
+    }
+
+    /// <summary>The target and the ticket each change a file of their own.</summary>
+    public void Diverge()
+    {
+        CommitOn(Target, "target work", ("target.txt", "target\n"));
+        CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
+    }
+
+    /// <summary>Merges <paramref name="other"/> into <paramref name="branch"/>; with <paramref name="hand"/>, a file is changed by hand in the merge.</summary>
+    public string MergeInto(string branch, string other, string? hand = null)
+    {
+        Run("switch", branch);
+        Run("merge", "--no-ff", "--no-commit", other);
+        return hand == null ? Commit($"merge {other} into {branch}") : Commit($"merge {other} into {branch}", ("shared.txt", hand));
+    }
+
+    /// <summary>The tree <c>git merge</c> itself gives for the two branches, in a detached checkout.</summary>
+    public string AutomaticTree()
+    {
+        Run("switch", "--detach", Tip);
+        Run("merge", "--no-ff", "-m", "expected", Head);
+        return Run("rev-parse", "HEAD^{tree}");
+    }
+
+    /// <summary>Runs <c>dydo merge</c> as typed, for the ticket's head onto the target's tip.</summary>
+    public (int Exit, string Stdout, string Stderr) Merge(bool dryRun = false, string? head = null)
+    {
+        var tip = Tip;
+        head ??= Head;
+        Serve(tip, head);
+        Environment.CurrentDirectory = Scenario.Root;
+        string[] arguments = ["7", "--match-head-commit", head, "--match-base-commit", tip, .. dryRun ? ["--dry-run"] : Array.Empty<string>()];
+        return ConsoleCapture.All(() => MergeCommand.Create(_ => GitHub).Parse(arguments).Invoke());
+    }
+
+    private void Serve(string tip, string head)
+    {
+        var pull = Pull(Body(PassLine(Reviewed ?? head, reviewBase: Base)));
+        pull["head"]!["sha"] = head;
+        var merged = pull.DeepClone();
+        merged["state"] = "closed";
+        merged["merged"] = true;
+        GitHub.On("GET", Pulls, Reply(200, pull), Reply(200, merged));
+        GitHub.On("GET", Branch, Reply(200, BranchAt(tip)));
+        GitHub.On("GET", Compare(Base, tip), Reply(200, """{ "status": "ahead" }"""));
+        GitHub.On("GET", Compare(tip, head), Reply(200, new JsonObject { ["status"] = Contains(head, tip) ? "ahead" : "diverged" }));
+        GitHub.On("GET", Suites.Replace(Sha, head), Reply(200, SuitePage(Suite("GitHub Actions", "completed", "success"))));
+        GitHub.On("GET", Runs.Replace(Sha, head), Reply(200, RunPage(MergeScenario.Run("build", "completed", "success"))));
+        GitHub.On("GET", Statuses.Replace(Sha, head), Reply(200, """{ "state": "pending", "total_count": 0, "statuses": [] }"""));
+        GitHub.On("GET", MergeCommit, _ => Reply(200, $$"""
+            { "sha": "{{MergeSha}}", "tree": { "sha": "{{LandedTree ?? AutomaticTree()}}" }, "parents": [ { "sha": "{{tip}}" }, { "sha": "{{head}}" } ] }
+            """));
+        GitHub.On("POST", $"{Repo}/git/commits", Reply(201, new JsonObject { ["sha"] = MergeSha }));
+        GitHub.On("POST", "graphql", Reply(200, """{ "data": { "updateRefs": { "clientMutationId": null } } }"""));
+    }
+
+    private bool Contains(string commit, string ancestor) =>
+        DynaDocs.Services.GitRunner.Run(Scenario.Root, "merge-base", "--is-ancestor", ancestor, commit).Ok;
+}
