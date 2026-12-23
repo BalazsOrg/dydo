@@ -53,6 +53,15 @@ def _class_annotation_helper(code, points, classes):
     return all(any(_body_contains(field, point) for field in fields) for point in points)
 
 
+def _innermost_owners(code, points, nodes):
+    matches = [node for node in nodes if getattr(node, 'name', '<lambda>') == code.co_name
+               and points and all(_body_contains(_body(node), point) for point in points)]
+    return [node for node in matches if not any(
+        other is not node and _body_contains(_body(node), (
+            _body(other).lineno, _body(other).end_lineno, _body(other).col_offset, _body(other).end_col_offset))
+        for other in matches)]
+
+
 def _callable_inventory(source, path):
     tree = ast.parse(source, path)
     classes = {(node.decorator_list or [node])[0].lineno: node
@@ -66,12 +75,7 @@ def _callable_inventory(source, path):
         points = _positions(code)
         if _class_annotation_helper(code, points, classes):
             continue
-        matches = [node for node in nodes if getattr(node, 'name', '<lambda>') == code.co_name
-                   and points and all(_body_contains(_body(node), point) for point in points)]
-        matches = [node for node in matches if not any(
-            other is not node and _body_contains(_body(node), (
-                _body(other).lineno, _body(other).end_lineno, _body(other).col_offset, _body(other).end_col_offset))
-            for other in matches)]
+        matches = _innermost_owners(code, points, nodes)
         if len(matches) != 1:
             raise ValueError(f'Missing or ambiguous callable body/code-object join: {path}:{code.co_firstlineno}')
         node = matches[0]
