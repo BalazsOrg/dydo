@@ -49,7 +49,7 @@ public static class HelpCommand
         Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body; --opening before review)");
         Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
-        Console.WriteLine("                         Merge a reviewed PR into its feature/* branch (--dry-run checks only)");
+        Console.WriteLine("                         Merge a reviewed PR into its feature/* branch, or a two-way one into master (--dry-run checks only)");
         Console.WriteLine();
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");

@@ -37,6 +37,13 @@
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
 
+    <!-- The commit the build came from, which dydo merge records with the version and the build's own id. -->
+    <Target Name="StampSourceCommit" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+        <ItemGroup Condition="'$(SourceRevisionId)' != ''">
+            <AssemblyMetadata Include="SourceCommit" Value="$(SourceRevisionId)" />
+        </ItemGroup>
+    </Target>
+
     <Import Project="Resources/Statechart/payload.items.props" />
     <ItemGroup>
         <EmbeddedResource Include="@(StatechartPayload)" LogicalName="%(ResourceName)" />

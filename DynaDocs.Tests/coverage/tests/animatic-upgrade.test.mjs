@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { test } from "node:test";
 import { approval, fixture, model, stopped, succeeds, weights } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 const command = ["--tts-command", "synthesize {out}", "--target", "0"];
 const noTarget = ["--target", "0"];
@@ -45,7 +46,7 @@ function project(t, entries, extra = "") {
   `);
   f.put("animatic.mp4", "previous");
   f.put("build/timeline.json", "prior");
-  return f;
+  return earlier(f, "animatic.mp4", "build/timeline.json", ...Object.keys(entries).map(i => "build/" + String(Number(i) + 1).padStart(2, "0") + ".png"));
 }
 
 function preserved(f) {

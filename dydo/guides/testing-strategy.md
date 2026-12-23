@@ -174,7 +174,7 @@ Moved to [Testing Measurements](./testing-measurements.md#net-platform-coverage)
 
 ### Dormant guard performance proofs
 
-Moved to [Testing Measurements](./testing-measurements.md#dormant-guard-performance-proofs).
+[Retired in 4.0.0](../project/changelog/2026/2026-12-23/dyd-892-retire-release-proof.md).
 
 ## Related
 

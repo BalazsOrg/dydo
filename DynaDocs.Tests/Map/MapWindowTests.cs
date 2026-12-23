@@ -1,0 +1,109 @@
+namespace DynaDocs.Tests.Map;
+
+using System.Net;
+using System.Text.Json;
+
+/// <summary>
+/// Which tickets <c>dydo map</c> shows: a Project's open ones, those closed in the last three days, and every closed
+/// ticket above one of them. Linear does the filtering (dydo 4.0.0 S19, S21; DR 070 §12; DYD-3248).
+/// </summary>
+public sealed class MapWindowTests : IDisposable
+{
+    private readonly LinearCase _case = LinearCase.Start();
+    private readonly LinearBoard _board = new();
+
+    public MapWindowTests() => _board.ServeOn(_case.Linear);
+
+    public void Dispose() => _case.Dispose();
+
+    private async Task<JsonElement> Graph()
+    {
+        Answer? answer = null;
+        await MapRun.Serve(async browser => answer = await browser.Graph(), "--no-browser");
+        Assert.True(answer!.Status == HttpStatusCode.OK, answer.Body);
+        return answer.Json;
+    }
+
+    private static List<string> Keys(JsonElement graph, string list = "issues") =>
+        [.. graph.GetProperty(list).EnumerateArray().Select(issue => issue.GetProperty("identifier").GetString()!).Order()];
+
+    private static List<string> Links(JsonElement graph) =>
+        [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S19, S21 (a ticket completed, canceled or marked duplicate in the last 3 days is shown with when it closed; an older one is not)")]
+    [InlineData("completed")]
+    [InlineData("canceled")]
+    [InlineData("duplicate")]
+    public async Task AClosedTicket_IsShown_ForThreeDays(string type)
+    {
+        _board.Add(1).Add(2, type).Closed(2, hours: 71).Add(3, type).Closed(3, hours: 96);
+
+        var graph = await Graph();
+
+        Assert.Equal(["DYD-1", "DYD-2"], Keys(graph));
+        var closed = graph.GetProperty("issues")[1].GetProperty("closedAt").GetDateTimeOffset();
+        Assert.InRange(DateTimeOffset.UtcNow - closed, TimeSpan.FromHours(71), TimeSpan.FromHours(71.1));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo 4.0.0 S21 (Linear filters on state and completion time, so a Project's old closed tickets are never paged)")]
+    public async Task OldClosedTickets_CostNoRequest()
+    {
+        _board.Add(1);
+        for (var n = 2; n <= 200; n++)
+            _board.Add(n, "completed").Closed(n, hours: 96);
+
+        Assert.Equal(["DYD-1"], Keys(await Graph()));
+        Assert.Single(_case.Linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-3248 Balázs 19 December (every closed ticket above a shown one stays, at any depth and however old; nothing else under them does)")]
+    public async Task ClosedTicketsAboveAShownOne_Stay_HoweverOldAndDeep()
+    {
+        // DYD-1 is open under a chain of nine long closed tickets, DYD-2 to DYD-10, each with a closed child of its own.
+        _board.Add(1);
+        for (var n = 2; n <= 10; n++)
+            _board.Add(n, "completed").Closed(n, hours: 1000).Under(n, n - 1).Add(n + 20, "completed").Closed(n + 20, hours: 1000).Under(n, n + 20);
+
+        var graph = await Graph();
+
+        Assert.Equal(Enumerable.Range(1, 10).Select(n => $"DYD-{n}").Order(), Keys(graph));
+        Assert.Equal(
+            Enumerable.Range(1, 9).Select(n => $"id-{n + 1}").Append(null),
+            graph.GetProperty("issues").EnumerateArray().OrderBy(issue => int.Parse(issue.GetProperty("identifier").GetString()![4..], System.Globalization.CultureInfo.InvariantCulture))
+                .Select(issue => issue.GetProperty("parentId").GetString()));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DR 052 §5, DYD-3248 (the map is one Project's non-archived tickets, so an archived parent or one in another Project is not drawn, nor what is above it)")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AParentTheMapCannotShow_IsLeftOut_WithWhatIsAboveIt(bool archived)
+    {
+        _board.Add(1).Under(2, 1)
+            .Add(2, "completed", project: archived ? LinearJson.InMap : LinearJson.InOther, archived: archived).Closed(2, hours: 1000).Under(3, 2)
+            .Add(3, "completed").Closed(3, hours: 1000);
+
+        Assert.Equal(["DYD-1"], Keys(await Graph()));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 052 §5 as DR 070 §12 amends it (a resolved blocker keeps its relation while both ends are shown, in the Project or outside it)")]
+    public async Task ARelation_IsKept_WhileBothEndsAreShown()
+    {
+        _board.Add(1).Under(5, 1)
+            .Add(2, "completed").Closed(2, hours: 48).Blocks(2, 1)
+            .Add(3, "completed").Closed(3, hours: 96).Blocks(3, 1)
+            .Add(5, "completed").Closed(5, hours: 1000).Blocks(3, 5).Blocks(5, 2)
+            .Add(6, "completed", project: LinearJson.InOther).Closed(6, hours: 48).Blocks(6, 1)
+            .Add(7, "completed", project: LinearJson.InOther).Closed(7, hours: 96).Blocks(7, 1);
+
+        var graph = await Graph();
+
+        Assert.Equal(["DYD-1", "DYD-2", "DYD-5"], Keys(graph));
+        Assert.Equal(["DYD-6"], Keys(graph, "external"));
+        Assert.Equal(["id-2>id-1", "id-5>id-2", "id-6>id-1"], Links(graph));
+    }
+}

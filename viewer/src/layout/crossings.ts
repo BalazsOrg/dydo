@@ -1,0 +1,141 @@
+import type { XYPosition } from '@xyflow/react';
+import type { EdgeEnd, MapModel } from '../graph/mapModel';
+import type { Box, PlateLine } from './arrange';
+
+/** Where an edge that belongs to an expanded plate itself meets it: beside its header, clear of the edges to its children. */
+const HEADER_MIDDLE = 48;
+
+/** One end of an edge on its way through a plate. No two share one, so a reader can tell which ticket blocks which. */
+export interface Line extends PlateLine {
+  /** The card of the plate's level that the line comes from or goes to: the edge's own node, or the plate that holds it. */
+  child: string;
+}
+
+/** Part of an edge's route, measured from the corner of the plate it runs in. */
+interface Leg {
+  plate: string | null;
+  points: XYPosition[];
+}
+
+/**
+ * The routes of all edges. ELK routes each edge on the level that has both its ends; an end that is deeper is
+ * reached by one leg through each plate around it.
+ */
+export class Crossings {
+  private readonly boxes: ReadonlyMap<string, Box>;
+  private readonly expanded: ReadonlySet<string | null>;
+  /** The plate each node is in, and the one whose level each edge is routed on. */
+  private readonly plateOf = new Map<string, string | null>();
+  /** Every end that sits in a plate below the level where its edge is routed. */
+  private readonly deep: EdgeEnd[];
+  private readonly inside: ReadonlySet<EdgeEnd>;
+  /** Each edge's middle, as ELK routed it, and each line's leg, from its card to the plate's side. */
+  private readonly middles = new Map<string, Leg>();
+  private readonly legs = new Map<string, Leg>();
+
+  constructor({ nodes, levels, inside }: MapModel, boxes: ReadonlyMap<string, Box>) {
+    this.boxes = boxes;
+    this.expanded = new Set(levels.map(({ plate }) => plate));
+    this.inside = new Set(inside);
+    nodes.forEach((node) => this.plateOf.set(node.id, node.parentId));
+    levels.forEach(({ plate, links }) => links.forEach((link) => this.plateOf.set(link.edge.id, plate)));
+    const ends = levels.flatMap(({ links }) => links.flatMap((link) => [link.source, link.target]));
+    this.deep = [...ends.filter(({ path }) => path.length > 1), ...inside];
+  }
+
+  /** The lines between the cards in this plate and its sides. */
+  linesIn(plate: string): Line[] {
+    return this.deep
+      .filter((end) => around(end).includes(plate))
+      .map((end) => ({
+        key: keyOf(end),
+        side: end.side,
+        inside: this.inside.has(end) && end.path[0] === plate,
+        child: end.path[end.path.indexOf(plate) + 1] ?? '',
+      }));
+  }
+
+  /** How far down its card a line meets it: where it comes out of an expanded plate, beside that plate's header, or at a card's middle. */
+  heightAt({ child, key }: Pick<Line, 'child' | 'key'>): number {
+    return this.comesOut(child, key) ?? this.middleOf(child);
+  }
+
+  /** How far down an expanded plate the line comes out of it, or undefined where it ends at the card itself. */
+  comesOut(card: string, key: string): number | undefined {
+    return this.legs.get(`${card} ${key}`)?.points.at(-1)?.y;
+  }
+
+  /** The middle of a card, or of an expanded plate's header. */
+  middleOf(card: string): number {
+    return this.expanded.has(card) ? HEADER_MIDDLE : (this.boxes.get(card)?.height ?? 0) / 2;
+  }
+
+  isExpanded(card: string): boolean {
+    return this.expanded.has(card);
+  }
+
+  addMiddle(edge: string, points: XYPosition[]): void {
+    this.middles.set(edge, { plate: this.plateOf.get(edge) ?? null, points });
+  }
+
+  addLeg(plate: string, line: Line, points: XYPosition[]): void {
+    this.legs.set(`${plate} ${line.key}`, { plate, points });
+  }
+
+  /** Every routed edge's bend points on the map, once every level is laid out. */
+  routes(): Map<string, XYPosition[]> {
+    const legs = new Map(this.deep.map((end) => [keyOf(end), this.legsOf(end)]));
+    return new Map(
+      [...this.middles.keys(), ...[...this.inside].map((end) => end.edge)].map((edge) => {
+        const middle = this.middles.get(edge);
+        const out = legs.get(keyOf({ side: 'source', edge })) ?? [];
+        const into = legs.get(keyOf({ side: 'target', edge })) ?? [];
+        return [edge, straightened([...out, ...(middle === undefined ? [] : this.onMap(middle)), ...into.toReversed()])];
+      }),
+    );
+  }
+
+  /** The way from an end's own node out through every plate around it, on the map. */
+  private legsOf(end: EdgeEnd): XYPosition[] {
+    return around(end).toReversed().flatMap((plate) => {
+      const leg = this.legs.get(`${plate} ${keyOf(end)}`);
+      return leg === undefined ? [] : this.onMap(leg);
+    });
+  }
+
+  private onMap({ plate, points }: Leg): XYPosition[] {
+    let x = 0;
+    let y = 0;
+    for (let up = plate; up !== null; up = this.plateOf.get(up) ?? null) {
+      x += this.boxes.get(up)?.x ?? 0;
+      y += this.boxes.get(up)?.y ?? 0;
+    }
+    return points.map((point) => ({ x: point.x + x, y: point.y + y }));
+  }
+}
+
+/** The plates an end is reached through, outermost first. */
+function around({ path }: EdgeEnd): string[] {
+  return path.slice(0, -1);
+}
+
+function keyOf({ side, edge }: Pick<EdgeEnd, 'side' | 'edge'>): string {
+  return `${side} ${edge}`;
+}
+
+/** The same route without points that repeat or lie on a straight run. */
+function straightened(points: XYPosition[]): XYPosition[] {
+  const kept: XYPosition[] = [];
+  for (const point of points) {
+    const last = kept.at(-1);
+    const before = kept.at(-2);
+    if (last?.x === point.x && last.y === point.y) continue;
+    if (last !== undefined && before !== undefined && onOneLine(before, last, point)) kept.pop();
+    kept.push(point);
+  }
+  return kept;
+}
+
+function onOneLine(a: XYPosition, b: XYPosition, c: XYPosition): boolean {
+  return (a.x === b.x && b.x === c.x) || (a.y === b.y && b.y === c.y);
+}

@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 const outputs = ["animatic.mp4", "sheet.png", "build/01.png", "build/frames.json", "build/timeline.json"];
 const env = { EXPECT_FRAMES: "30" };
@@ -34,7 +35,7 @@ function scene(t) {
     };
     syncBuiltinESMExports();
   `);
-  return f;
+  return earlier(f, ...outputs);
 }
 
 function preserved(f, names = outputs) {
@@ -86,7 +87,7 @@ for (const alias of ["symlink", "hardlink", "parent"]) {
     assert.equal(f.read(alias === "parent" ? "alias/art.png" : "alias"), "original");
     if (alias === "parent") fs.unlinkSync(f.file("alias"));
     preserved(f);
-    stopped(result, /collision|conflict/i);
+    stopped(result, alias === "symlink" ? /in the way/ : /collision/);
   });
 }
 
@@ -131,17 +132,18 @@ test("preserve sample on failed synthesis and replace on success", t => {
   assert.match(f.read("sample.wav"), /^RIFF/);
 });
 
-// Job: trap: screenshot errors may follow a partial file write.
-for (const target of ["input", "output"]) {
-  test("preserve screenshot " + target, t => {
+// Job: trap: screenshot errors may follow a partial file write, and a page may use the file at the output path.
+for (const target of ["art.png", "sheet.png", "new.png"]) {
+  test("preserve files around a screenshot to " + target, t => {
     const f = scene(t);
     const module = "node_modules/playwright/index.js";
     f.put(module, f.read(module).replace('fs.writeFileSync(path, "frame");', 'fs.writeFileSync(path, "partial"); throw Error("capture failed");'));
     const url = pathToFileURL(f.file("art.png")).href;
-    const result = f.run("screenshot", [url, "-o", target === "input" ? "art.png" : "sheet.png"]);
+    const result = f.run("screenshot", [url, "-o", target]);
     assert.equal(f.read("art.png"), "original");
     preserved(f);
-    stopped(result, target === "input" ? /collision|conflict/i : /capture failed/);
+    stopped(result, target === "new.png" ? /capture failed/ : /exists\. Move it, or choose another -o path/);
+    assert.ok(!fs.existsSync(f.file("new.png")));
   });
 }
 
@@ -287,6 +289,7 @@ test("preserve retired cached frame serving as a source", t => {
   const old = "build/02.png";
   f.put(old, "caller");
   f.put("build/frames.json", JSON.stringify({ [f.file(old)]: { key: "old" } }));
+  earlier(f, "build/frames.json");
   f.put("story.json", JSON.stringify([{ image: old, seconds: 1 }]));
   const result = f.run("build", [], env);
   assert.equal(f.read(old), "caller");

@@ -52,9 +52,13 @@ public static partial class GuardCommand
                 "  Its branch is not in these trees, so run it from that repo's checkout.");
 
         var lines = TreeLines(calls, directory, directoryProblems, cwd == null);
-        return lines.Count == 0
-            ? null
-            : RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
+        if (lines.Count == 0)
+            return null;
+
+        // A number or URL does not say which branch it is, and nothing here asks GitHub (DYD-2274).
+        if (calls.Any(c => c.Branch == null))
+            lines.Add("  If another worktree holds the PR's branch, name the branch to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH.");
+        return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.

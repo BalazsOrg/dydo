@@ -1,0 +1,75 @@
+/** A drawn link between two tickets of one level, as seen there: each end is the ticket itself or the card that holds it. */
+export interface SiblingLink {
+  from: string;
+  to: string;
+  blocks: boolean;
+}
+
+/** Linked tickets of one level, or one that is linked to none. */
+export interface MapGroup {
+  /** Its longest blocking chain first, then the others, oldest first. */
+  ids: string[];
+  chain: string[];
+}
+
+/** The groups of one level in map order: the mainline is the top row, the rest go below it, oldest left. */
+export interface MapOrder {
+  /** The group with the longest blocking chain, or null when nothing here blocks anything. */
+  mainline: MapGroup | null;
+  rest: MapGroup[];
+}
+
+/**
+ * Orders the tickets of one level, the top one or an expanded card's (dydo 4.0.0 S20). `openedAt` gives when a ticket
+ * was opened, in milliseconds; an external one has no say in its group's age and answers `Infinity`.
+ */
+export function mapOrder(ids: string[], links: SiblingLink[], openedAt: (id: string) => number): MapOrder {
+  const oldestFirst = [...ids].sort((a, b) => (openedAt(a) < openedAt(b) ? -1 : Number(openedAt(a) > openedAt(b))));
+  const chainFrom = chains(links);
+  // Each group is found at its oldest ticket, so the groups come out oldest first.
+  const groups = connectedGroups(oldestFirst, links).map((group) => {
+    const chain = longest(group.map(chainFrom));
+    return { ids: [...chain, ...group.filter((id) => !chain.includes(id))], chain };
+  });
+  const top = longest(groups.map((group) => group.chain));
+  const mainline = top.length > 1 ? (groups.find((group) => group.chain === top) ?? null) : null;
+  return { mainline, rest: groups.filter((group) => group !== mainline) };
+}
+
+/** The longest blocking chain from a ticket on. A loop, which cards that block each other both ways can make, ends where it closes. */
+function chains(links: SiblingLink[]): (id: string) => string[] {
+  const known = new Map<string, string[]>();
+  const from = (id: string): string[] => {
+    const found = known.get(id);
+    if (found !== undefined) return found;
+    known.set(id, []);
+    const chain = [id, ...longest(links.filter((link) => link.blocks && link.from === id).map((link) => from(link.to)))];
+    known.set(id, chain);
+    return chain;
+  };
+  return from;
+}
+
+/** The first of the longest. */
+function longest(all: string[][]): string[] {
+  return all.reduce((best, chain) => (chain.length > best.length ? chain : best), []);
+}
+
+/** Groups of ids joined by links, each in the order of `ids` and placed at its first. */
+function connectedGroups(ids: string[], links: SiblingLink[]): string[][] {
+  const neighbours = new Map<string, string[]>(ids.map((id) => [id, []]));
+  links.forEach(({ from, to }) => {
+    neighbours.get(from)?.push(to);
+    neighbours.get(to)?.push(from);
+  });
+  const groupOf = new Map<string, string>();
+  for (const id of ids) {
+    const pending = [id];
+    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+      if (groupOf.has(next)) continue;
+      groupOf.set(next, id);
+      pending.push(...(neighbours.get(next) ?? []));
+    }
+  }
+  return [...new Set(groupOf.values())].map((first) => ids.filter((id) => groupOf.get(id) === first));
+}

@@ -40,19 +40,19 @@ public sealed class MergeReviewTests : IDisposable
 
     [Theory]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS line counts fenced or not, after any dash, with optional colons and backticks); trap: DYD-618, DYD-624")]
-    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate {0}; base {1}; reviewer/model: r. Checks: holds.")]
-    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate: {0}; base {1}; reviewer/model: r.")]
-    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate {0}; base: {1}; reviewer/model: r.")]
-    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate: {0}; base: {1}; reviewer/model: r.")]
-    [InlineData("```text\nPASS - rubric/type: code; candidate {0}; base {1}.\n```")]
-    [InlineData("PASS – rubric/type: code; candidate {0}; base {1}.")]
-    [InlineData("PASS — rubric/type: code; candidate {0}; base {1}.")]
-    [InlineData("PASS—rubric/type: code; candidate {0}; base {1}.")]
-    [InlineData("  PASS -  rubric/type:  Code ; candidate {0}; base {1}.")]
-    [InlineData("PASS - rubric/type: docs; contract DYD-1; candidate `{0}`; base `{1}`.")]
-    [InlineData("PASS - rubric/type: code; candidate {0}; base {1}; reviewer/model: r. Deferred: 1. Where: a.cs:3; severity: should; owner: code-writer.")]
-    [InlineData("PASS - rubric/type: code; candidate {2}; base {1}.")]
-    [InlineData("Round 1 FAILed on a nit.\n\n### Round 2\n\nPASS - rubric/type: code; candidate {0}; base {1}.")]
+    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate {0}; base {1}; reviewer/model: r. Checks: holds.; review DYD-9")]
+    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate: {0}; base {1}; reviewer/model: r.; review DYD-9")]
+    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate {0}; base: {1}; reviewer/model: r.; review DYD-9")]
+    [InlineData("PASS - rubric/type: code; contract DYD-1; candidate: {0}; base: {1}; reviewer/model: r.; review DYD-9")]
+    [InlineData("```text\nPASS - rubric/type: code; candidate {0}; base {1}.; review DYD-9\n```")]
+    [InlineData("PASS – rubric/type: code; candidate {0}; base {1}.; review DYD-9")]
+    [InlineData("PASS — rubric/type: code; candidate {0}; base {1}.; review DYD-9")]
+    [InlineData("PASS—rubric/type: code; candidate {0}; base {1}.; review DYD-9")]
+    [InlineData("  PASS -  rubric/type:  Code ; candidate {0}; base {1}.; review DYD-9")]
+    [InlineData("PASS - rubric/type: docs; contract DYD-1; candidate `{0}`; base `{1}`.; review DYD-9")]
+    [InlineData("PASS - rubric/type: code; candidate {0}; base {1}; reviewer/model: r. Deferred: 1. Where: a.cs:3; severity: should; owner: code-writer.; review DYD-9")]
+    [InlineData("PASS - rubric/type: code; candidate {2}; base {1}.; review DYD-9")]
+    [InlineData("Round 1 FAILed on a nit.\n\n### Round 2\n\nPASS - rubric/type: code; candidate {0}; base {1}.; review DYD-9")]
     public void APassLineForTheSha_Counts(string line)
     {
         var (exit, stdout, stderr) = MergeWithBody(Body(string.Format(line, Sha, ReviewBase, Sha.ToUpperInvariant())));
@@ -65,16 +65,16 @@ public sealed class MergeReviewTests : IDisposable
 
     [Theory]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (only a PASS line in the section, naming the SHA in its candidate field, counts)")]
-    [InlineData("prose", "Round 2 PASS - rubric/type: code; candidate {0}.")]
-    [InlineData("prose", "PASS - rubric/type: code, fix-hop re-review.")]
-    [InlineData("no candidate field", "PASS - rubric/type: code; reviewer/model: r. Checks: the candidate {0} holds.")]
-    [InlineData("six hex digits", "PASS - rubric/type: code; candidate 012345.")]
-    [InlineData("41 hex digits", "PASS - rubric/type: code; candidate {0}8.")]
-    [InlineData("another SHA", "PASS - rubric/type: code; candidate 0123456789abcdef0123456789abcdef01234568.")]
+    [InlineData("prose", "Round 2 PASS - rubric/type: code; candidate {0}.; review DYD-9")]
+    [InlineData("prose", "PASS - rubric/type: code, fix-hop re-review.; review DYD-9")]
+    [InlineData("no candidate field", "PASS - rubric/type: code; reviewer/model: r. Checks: the candidate {0} holds.; review DYD-9")]
+    [InlineData("six hex digits", "PASS - rubric/type: code; candidate 012345.; review DYD-9")]
+    [InlineData("41 hex digits", "PASS - rubric/type: code; candidate {0}8.; review DYD-9")]
+    [InlineData("another SHA", "PASS - rubric/type: code; candidate 0123456789abcdef0123456789abcdef01234568.; review DYD-9")]
     [InlineData("before the section", "PASS - rubric/type: code; candidate {0}.\n\n## Independent review\n\nNone yet.")]
-    [InlineData("after the next level-two heading", "## Independent review\n\nPending.\n\n## Notes\n\nPASS - rubric/type: code; candidate {0}.")]
-    [InlineData("after a level-one heading", "## Independent review\n\nPending.\n\n# Appendix\n\nPASS - rubric/type: code; candidate {0}.")]
-    [InlineData("no section", "Closes DYD-1.\n\nPASS - rubric/type: code; candidate {0}.")]
+    [InlineData("after the next level-two heading", "## Independent review\n\nPending.\n\n## Notes\n\nPASS - rubric/type: code; candidate {0}.; review DYD-9")]
+    [InlineData("after a level-one heading", "## Independent review\n\nPending.\n\n# Appendix\n\nPASS - rubric/type: code; candidate {0}.; review DYD-9")]
+    [InlineData("no section", "Closes DYD-1.\n\nPASS - rubric/type: code; candidate {0}.; review DYD-9")]
     public void AnythingButAPassLineForTheSha_IsRefused(string what, string body)
     {
         var text = string.Format(body, Sha);
@@ -113,7 +113,7 @@ public sealed class MergeReviewTests : IDisposable
         _s.GitHub.On("GET", Compare(ReviewBase[..8], Tip), Reply(200, """{ "status": "ahead" }"""));
 
         var (exit, _, stderr) = MergeWithBody(Body(
-            $"PASS - rubric/type: merge; contract DYD-400; candidate {prefix}; base {ReviewBase[..8]}, second parent 7f11ef46; reviewer/model: r. Checks: hunks hold."));
+            $"PASS - rubric/type: merge; contract DYD-400; candidate {prefix}; base {ReviewBase[..8]}, second parent 7f11ef46; review DYD-9; reviewer/model: r. Checks: hunks hold."));
 
         Assert.Equal(expected, exit);
         if (expected == 1)
@@ -125,7 +125,7 @@ public sealed class MergeReviewTests : IDisposable
     #region Rubric and FAIL
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a code, docs or merge PASS merges, and the merge's Review trailer is that line)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a code, docs or merge PASS merges, and the merge's Review trailer references that verdict)")]
     [InlineData("code")]
     [InlineData("docs")]
     [InlineData("merge")]
@@ -136,7 +136,7 @@ public sealed class MergeReviewTests : IDisposable
         var (exit, _, stderr) = _s.Merge();
 
         Assert.True(exit == 0, stderr);
-        Assert.EndsWith("\nReview: " + PassLine(rubric: rubric)[..200], Assert.Single(_s.GitHub.Writes).Body!["commit_message"]!.GetValue<string>());
+        Assert.EndsWith($"\nReview: DYD-9 {FakeReviews.CommentUrl}", Assert.Single(_s.GitHub.Writes).Body!["commit_message"]!.GetValue<string>());
     }
 
     [Theory]
@@ -201,7 +201,7 @@ public sealed class MergeReviewTests : IDisposable
     [InlineData("; reviewer/model: r; base: pending")]
     public void APassNamingNoBase_MergesWithANote(string suffix)
     {
-        _s.PullJson["body"] = Body($"PASS - rubric/type: code; candidate {Sha}{suffix}");
+        _s.PullJson["body"] = Body($"PASS - rubric/type: code; candidate {Sha}{suffix}; review DYD-9");
 
         var (exit, stdout, stderr) = _s.Merge();
 

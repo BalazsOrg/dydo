@@ -28,7 +28,7 @@ public sealed class MergeCommandLineTests : IDisposable
     private (int Exit, string Stdout, string Stderr) Invoke(params string[] args)
     {
         Environment.CurrentDirectory = _s.Root;
-        return ConsoleCapture.All(() => MergeCommand.Create(_ => _s.GitHub).Parse(args).Invoke());
+        return ConsoleCapture.All(() => MergeCommand.Create(_s.Sources).Parse(args).Invoke());
     }
 
     private static string[] Pins(string? head, string? pin) =>
@@ -96,6 +96,7 @@ public sealed class MergeCommandLineTests : IDisposable
         _s.GitHub.On("GET", Branch, Reply(200, BranchAt(tip)));
         _s.GitHub.On("GET", Compare(ReviewBase, tip), Reply(200, """{ "status": "ahead" }"""));
         _s.GitHub.On("GET", Compare(tip, Sha), Reply(200, """{ "status": "diverged" }"""));
+        _s.GitHub.On("GET", Compare(Sha, tip), Reply(200, """{ "status": "diverged" }"""));
         _s.GitHub.On("GET", MergeCommit, Reply(200, MergeCommitJson(tip)));
 
         var (exit, _, stderr) = Invoke("7", "--match-head-commit", upperHead ? Sha.ToUpperInvariant() : Sha,

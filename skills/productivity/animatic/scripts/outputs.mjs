@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { flags, HOME, storyboardArg, ttsKey, verb } from "./toolchain.mjs";
+import { Made } from "./made.mjs";
+import { discard } from "./media.mjs";
 import { checkJobParent } from "./native-speech.mjs";
 import { speak, voiceFile } from "./speech.mjs";
 
 function effective(file) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (stat) return fs.realpathSync.native(file);
-  return path.join(effective(path.dirname(file)), path.basename(file));
+  const parent = path.dirname(file);
+  if (parent === file) throw Error("Unavailable drive or folder: " + file);
+  return path.join(effective(parent), path.basename(file));
 }
 
 function keys(file) {
@@ -19,10 +22,17 @@ function keys(file) {
   return result;
 }
 
+function refuse(files) {
+  if (!files.length) return;
+  throw Error("Files in the way. No earlier build of this storyboard made them, or they changed since:\n"
+    + files.map(file => "  " + file + "\n").join("")
+    + "None of them was replaced. Move them, or put this animatic elsewhere with --to <folder>. "
+    + "For the movie or the sheet alone, use -o or --sheet.");
+}
+
 class Outputs {
   constructor() {
     this.reserved = new Map();
-    this.loaded = new Set();
     this.staged = new Map();
     this.directories = new Map();
     this.created = [];
@@ -105,19 +115,15 @@ class Outputs {
   }
 
   watch(page, moment) {
-    if (moment) moment.localAssets = false;
+    moment.localAssets = false;
     page.on("request", request => {
-      const url = request.url();
-      if (!url.startsWith("file:")) return;
-      if (moment) moment.localAssets = true;
-      this.loaded.add(fileURLToPath(url));
+      if (request.url().startsWith("file:")) moment.localAssets = true;
     });
   }
 
   publish() {
-    // Navigation discovers resources that are absent from the storyboard.
-    // Reconcile those paths (including links) before replacing any outputs.
-    if (this.loaded.size) this.plan([...this.loaded], [...this.reserved.keys()]);
+    refuse(this.made?.inTheWay([...this.staged.keys()]) ?? []);
+    const settle = this.made?.add(this.staged);
     const changes = [];
     try {
       for (const [file, temp] of this.staged) changes.push(this.replace(file, temp));
@@ -135,15 +141,18 @@ class Outputs {
       if (this.retain.size) throw new AggregateError(failures, "Rollback incomplete. Inspect " + [...this.retain].join(", "));
       throw error;
     }
+    settle?.();
     for (const work of this.published) work();
   }
 
   cleanup() {
     for (const dir of this.directories.values()) {
-      if (!this.retain.has(dir)) fs.rmSync(dir, { recursive: true, force: true });
+      if (!this.retain.has(dir)) discard(dir);
     }
     for (const dir of this.created.sort((a, b) => b.length - a.length)) {
-      if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
+      try {
+        fs.rmdirSync(dir);
+      } catch {}
     }
   }
 }
@@ -161,12 +170,12 @@ function planMoments({ dir, build, moments }, { rendering, voicing, stitching },
     else if (stitching) inputs.push(m.png);
     if ((voicing || stitching) && m.say !== undefined && !m.audio) voices.add(voiceFile(build, m, ttsKey()));
   }
-  if (voicing) targets.push(...voices);
-  else inputs.push(...voices);
+  if (!voicing) inputs.push(...voices);
+  return voicing ? [...voices] : [];
 }
 
 function planOutputs(sb, house) {
-  const { dir, build } = sb;
+  const { build } = sb;
   const rendering = verb === "build" || verb === "render";
   const stitching = verb === "build" || verb === "stitch";
   const voicing = verb === "build" || verb === "speak";
@@ -176,16 +185,21 @@ function planOutputs(sb, house) {
     inputs.push(house);
     if (flags.css) inputs.push(path.resolve(String(flags.css)));
     targets.push(path.join(build, "frames.json"));
-    if (verb === "build") flags.sheet ??= path.join(dir, "sheet.png");
+    if (verb === "build") flags.sheet ??= path.join(path.dirname(build), "sheet.png");
     if (flags.sheet) targets.push(path.resolve(String(flags.sheet)));
   }
   if (stitching) {
-    sb.movie = path.resolve(String(flags.o ?? flags.out ?? path.join(dir, "animatic.mp4")));
+    sb.movie = path.resolve(String(flags.o ?? flags.out ?? path.join(path.dirname(build), "animatic.mp4")));
     targets.push(sb.movie, path.join(build, "timeline.json"));
   }
-  planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
+  const voices = planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
   inputs.push(...["rates.json", "rates"].map(name => path.join(HOME, name)).filter(file => fs.existsSync(file)));
-  outputs.plan(inputs, targets);
+  // The file name alone would make two storyboards sharing a --to folder one.
+  outputs.made = new Made(build, effective(path.resolve(storyboardArg)));
+  const found = outputs.made.inTheWay(targets);
+  if (!found.every(file => fs.lstatSync(file).isFile())) refuse(found);
+  outputs.plan(inputs, [...targets, ...voices]);
+  refuse(found);
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
 }
 
