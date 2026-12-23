@@ -128,7 +128,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo archive clean
 
-[dydo archive clean](./dydo-commands-worktrees.md#dydo-archive-clean)
+[dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean)
 
 ### dydo archive list
 
@@ -140,7 +140,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo clean
 
-[dydo clean](./dydo-commands-worktrees.md#dydo-clean)
+[dydo clean](./dydo-commands-archive-clean.md#dydo-clean)
 
 ### dydo pr-ready
 

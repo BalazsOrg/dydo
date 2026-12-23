@@ -6,7 +6,7 @@ using static CleanCase;
 
 /// <summary>
 /// The archive <c>dydo archive clean</c> writes before it removes a worktree holding uncommitted work, and
-/// how it fails when it cannot (dydo-commands-worktrees.md, Uncommitted work, Restore, Removal).
+/// how it fails when it cannot (dydo-commands-archive-clean.md, Uncommitted work, Restore, Removal).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanArchiveTests : IDisposable
@@ -16,7 +16,7 @@ public sealed class CleanArchiveTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     public void UncommittedWork_IsArchived_AndTheRestoreRecipeBringsItBack()
     {
         var tree = _case.AddWorktree("feature");
@@ -95,7 +95,7 @@ public sealed class CleanArchiveTests : IDisposable
     [InlineData("dydo", null, null)]
     [InlineData("docs", """{"structure":{"root":"docs"}}""", null)]
     [InlineData("notes", null, """{"structure":{"root":"./notes"}}""")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; DYD-3807 blocker 1, build output (bin, obj, node_modules, .vs, any case) need not be, and the line counts the skipped build output")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; DYD-3807 blocker 1, build output (bin, obj, node_modules, .vs, any case) need not be, and the line counts the skipped build output")]
     public void EvidenceUnderEveryDydoRoot_IsArchived_ButNotBuildOutput(string root, string? atHead, string? inTree)
     {
         var tree = _case.AddWorktree("feature");
@@ -124,7 +124,7 @@ public sealed class CleanArchiveTests : IDisposable
     // HEAD's dydo.json names docs, the working tree's names notes, and dydo is the default: three
     // different roots at once, ignored evidence under each.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
     public void EvidenceUnderThreeDifferentRootsAtOnce_IsAllArchived()
     {
         var tree = _case.AddWorktree("feature");

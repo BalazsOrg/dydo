@@ -4,7 +4,7 @@ using static CleanCase;
 
 /// <summary>
 /// What a worktree can contain beyond its own files: another repository or worktree, ignored folders, and commits only the
-/// worktree knows; and that the tree taken is the one named (dydo-commands-worktrees.md, dydo archive clean).
+/// worktree knows; and that the tree taken is the one named (dydo-commands-archive-clean.md, dydo archive clean).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanContentsTests : IDisposable
@@ -58,7 +58,59 @@ public sealed class CleanContentsTests : IDisposable
 
         Assert.True(code == 0, stdout + stderr);
         Assert.False(Directory.Exists(tree));
-        Assert.Equal(named, stderr.Contains("NOT KEPT   keep/", StringComparison.Ordinal));
+        Assert.Equal(named, stderr.Contains($"NOT KEPT   {folder.Split('/')[0]}/", StringComparison.Ordinal));
+    }
+
+    // The clone's own tracking ref still names the commit, as after a closed pull request nobody fetched since.
+    [Theory]
+    [InlineData("bin/tool", "its branch is gone from the remote", false)]
+    [InlineData("keep/tool", "its branch is gone from the remote", false)]
+    [InlineData("keep/tool", "the remote cannot be reached", false)]
+    [InlineData("keep/tool", "the remote moved on from it", true)]
+    [InlineData("keep/tool", "a tag of the remote names it", true)]
+    [Trait("Job", "trap: DYD-3951 blocker 2, a repository inside the worktree went though its commit was only in its own stale remote-tracking ref; its remotes are asked, and its own refs stay as they were")]
+    public void AnInnerRepositorysCommits_GoOnlyWhenItsRemoteHoldsThem(string folder, string state, bool goes)
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "keep/\nbin/\n");
+        Commit(tree, "ignore keep");
+        var remote = Path.Combine(_case.Root, "tool.git");
+        Git(_case.Root, "clone", "-q", "--bare", _case.Origin, remote);
+        var inner = Path.Combine(tree, folder);
+        Git(_case.Main, "clone", "-q", remote, inner);
+        Git(inner, "config", "user.name", "Test");
+        Git(inner, "config", "user.email", "test@example.com");
+        Git(inner, "switch", "-q", "-c", "topic");
+        CommitFile(inner, "tool.txt", "only here\n");
+        Git(inner, "push", "-q", "origin", "topic");
+        switch (state)
+        {
+            case "its branch is gone from the remote":
+                Git(remote, "update-ref", "-d", "refs/heads/topic");
+                break;
+            case "the remote cannot be reached":
+                Directory.Move(remote, remote + ".away");
+                break;
+            case "the remote moved on from it":
+                var next = Git(inner, "commit-tree", "-p", "topic", "-m", "next", "topic^{tree}").Text.Trim();
+                Git(inner, "push", "-q", remote, $"{next}:refs/heads/topic");
+                Git(inner, "gc", "-q", "--prune=now");
+                break;
+            default:
+                Git(remote, "tag", "v1", "topic");
+                Git(remote, "update-ref", "-d", "refs/heads/topic");
+                break;
+        }
+        var refs = Git(inner, "for-each-ref").Text;
+
+        var (code, stdout, _) = _case.Clean("feature");
+
+        Assert.Equal(goes ? 0 : 2, code);
+        Assert.Equal(!goes, Directory.Exists(inner));
+        if (goes)
+            return;
+        Assert.StartsWith($"skipped {tree}: it contains another Git repository, {folder}/", LineFor(stdout, tree));
+        Assert.Equal(refs, Git(inner, "for-each-ref").Text);
     }
 
     [Fact]
@@ -131,12 +183,21 @@ public sealed class CleanContentsTests : IDisposable
     {
         var tree = _case.AddWorktree("feature");
         Write(tree, "module/f.go", "only here\n");
-        File.SetUnixFileMode(Path.Combine(tree, "module"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        // The twin: a read-only folder outside, reached by a link from inside the read-only one, stays as it is.
+        const UnixFileMode readOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+        var outside = _case.Machine.Folder("outside");
+        Write(outside, "kept.txt", "outside\n");
+        Directory.CreateSymbolicLink(Path.Combine(tree, "module", "link"), outside);
+        File.SetUnixFileMode(outside, readOnly);
+        File.SetUnixFileMode(Path.Combine(tree, "module"), readOnly);
 
         var (code, stdout, stderr) = _case.Clean("feature");
 
         Assert.True(code == 0, stdout + stderr);
         Assert.False(Directory.Exists(tree));
+        Assert.Equal(readOnly, File.GetUnixFileMode(outside));
+        File.SetUnixFileMode(outside, readOnly | UnixFileMode.UserWrite);
+        Assert.Equal("outside\n", File.ReadAllText(Path.Combine(outside, "kept.txt")));
         Restore(Assert.Single(_case.ArchiveEntries()));
         Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "module", "f.go")));
     }

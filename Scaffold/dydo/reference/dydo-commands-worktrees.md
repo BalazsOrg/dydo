@@ -24,7 +24,7 @@ dydo archive restore <id> [--branch <new-name>] [--path <new-path>] [--remote]
 
 `branch` and `worktree` keep everything for 30 days and delete the branch too, locally and on the remote. `clean` removes
 worktrees in bulk, keeps their uncommitted work for 90 days, keeps unmerged branches and never touches a remote;
-[its section](#dydo-archive-clean) has its rules. The rest of this section is about `branch` and `worktree`.
+[its own page](./dydo-commands-archive-clean.md) has its rules. The rest of this section is about `branch` and `worktree`.
 
 The selected upstream chooses only the remote. Only the local branch's **same-name** remote ref is
 targeted; a differently named integration upstream is reported as kept. With no upstream, select
@@ -78,8 +78,10 @@ recovery path. Failed later steps keep the verified archive, report what remains
 cannot promise rollback of an earlier remote deletion.
 
 Main/current/locked/missing/in-use worktrees, checked-out branches and the default branch are
-protected. The repository's own `init.defaultBranch` names the default, or else its remotes' HEADs; without either, the user's `init.defaultBranch`,
-`main` and `master` are all protected; when none exists, set the repository's own first. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
+protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs each name a default. When none of them does, the user's
+`init.defaultBranch`, `main` and `master` are all protected. When none of those exists either, or another remote than the selected one also has the branch and its
+HEAD is not known here, `branch` and `worktree` refuse and say how to settle it: `git config --local init.defaultBranch <name>`.
+With a sole or selected remote, the remote's own answer counts. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
 ownership refuse. Unsupported Windows reparse points, alternate streams, hard links and filesystem
@@ -133,93 +135,6 @@ directory; otherwise the run refuses and names both.
 - `--remote <remote>` selects a configured remote for the attached branch.
 - `--dry-run` prints intent and estimates without fetching or changing the target.
 
-### dydo archive clean
-
-Remove linked worktrees and archive only the work git does not already hold. To keep every file and delete the branch too,
-use `dydo archive worktree`.
-
-```bash
-dydo archive clean --dry-run <worktree>...   # what would happen; changes nothing
-dydo archive clean <worktree>...             # remove the named worktrees, by path or branch name
-dydo archive clean --all                     # every linked worktree it may remove
-```
-
-Run it from outside the worktrees, with `--dry-run` first. Naming none, or naming some with
-`--all`, is a usage error with exit `2`. `--all` also reaches other
-sessions' worktrees, so first confirm no session is live. Each worktree
-gets one line: removed, archived and removed (with the archive entry), skipped (with the reason) or
-failed (with the reason), followed by whether its local branch was deleted or kept; a skipped or
-failed worktree always keeps its branch, and its line says so.
-
-- **Never touched:** the main checkout, the worktree holding the current directory, a T3 worktree, a locked
-  worktree, one a running process is using, one that contains another registered worktree or the repository itself, one
-  that contains a Git repository of its own holding work its remotes lack (uncommitted changes or commits), wherever that is, one in the middle of a Git operation (a merge, rebase or bisect, or a Git
-  command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
-  `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
-- **Submodules:** the archive reads only the worktree itself, so a worktree with an initialized
-  submodule that has staged, unstaged or untracked changes, or a commit on any local ref (HEAD, a
-  branch, a tag, the stash) that none of its remote refs reach, is skipped with a reason naming the
-  submodule: commit and push it, or clean it, first. A worktree whose
-  submodules are clean and pushed is removed as usual.
-- **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
-  hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`;
-  dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
-  `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits nothing else holds: a detached
-  HEAD, and commits only the worktree's own log, its `refs/worktree/`, or the log of a branch this run deletes names. A branch or a tag holds a commit; a remote-tracking ref of `origin` does
-  only after this run has fetched. A link among those paths is never followed or copied: its
-  path, whether it links a directory or a file, and its target are recorded.
-- **What is not:** folders ignored as a whole, ignored links, and clones of repositories their remotes hold in full. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
-  when they matter. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
-  not archived and not named; under `<root>/agents/` the worktree's line counts it.
-- **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the entries this one will push
-  out over the size cap, the archive path and the restore command.
-- **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
-  `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
-  `evidence/`, `ignored/` and `manifest.json`
-  (worktree, branch, HEAD, commits, files, sizes, hashes, time, links). The ref `refs/dydo-archive/<id>` keeps its commits from Git's garbage
-  collection and goes with the entry.
-- **Copy, prove, check again, remove:** the copy is written under a temporary name and proved from the bytes on disk:
-  the patches must rebuild exactly the tracked work, every copied file must match its hash, and the changed files are rebuilt in a scratch folder
-  the way `restore` does it and compared. Only then does it become an
-  entry. The check compares the staged version and the bytes of each changed file; it does not ask
-  Git whether a file changed. A worktree that would not come back this way is not removed. The worktree is read once more just before it is removed. If the copy fails, as on a full
-  disk, or the worktree changed meanwhile, its line is `failed` and nothing is removed. A run stopped at any point leaves the
-  worktree or a finished entry; an unfinished copy keeps its `.incomplete-` name and is listed. When `<git common dir>/dydo` or a folder of the archive in it is a link, dydo does
-  not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
-  prints `archive not pruned` with the reason and exits `2`.
-- **Branches:** after `git fetch --prune origin`, the local branch is deleted when its tip is
-  reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
-  rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly
-  `origin/<default>`'s tree, so the branch holds nothing origin lacks. That merge runs in a scratch bare
-  repository that borrows the real object store and reads no config, no
-  inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
-  to the repository. Otherwise the branch is kept and the line says why (not merged,
-  no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
-  so a stale local `origin/HEAD` never decides; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
-  still points at the tip found on origin. Remote branches are never
-  touched.
-- **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
-  follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
-  work); when that fails, as with paths past 260 characters on Windows, dydo deletes the folder
-  itself through the extended-length path and removes its registration. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
-  has, its commits and its staged version, and drops its registration.
-- **Busy worktrees:** on Windows a worktree counts as in use when its folder cannot be renamed (a
-  process has its working directory or an open file inside); on Linux when a process's working
-  directory is inside it. macOS has no detection, so stop processes there first. If the Windows
-  rename cannot be moved back, even after retries, that worktree's line is `failed`, naming where the
-  folder is and the `Move-Item` that puts it back; dydo locks the worktree so `git worktree prune`
-  keeps it meanwhile (unlock it after the move), and the run goes on.
-- **`--dry-run`** prints the same lines and the same archive warning with `would`, and changes
-  nothing: no fetch (branches are judged against the last fetch), no archive, no removal, no prune,
-  no index rewrite (dydo runs git with optional locks off, so reads do not refresh a stat cache),
-  and no busy check, since the Windows check renames the folder; each line says the busy check was not
-  run.
-
-Exit `0` when nothing failed; exit `2` when a removal failed, when a named worktree was not
-removed (unknown or never touched), or when another run holds the archive. With `--all`, skips
-exit `0`.
-
 ### dydo archive list
 
 List every archive entry: its identity, expiry and what it holds, with completeness, deletion progress and recoverable tips for `branch` and `worktree`
@@ -239,15 +154,7 @@ and the links, its other commits under `refs/dydo-restored/<id>/`, on its own br
 repository, the restore refuses. A refusal names the entry's folder, where the files are. A submodule that stood at another commit than the staged one
 is named with that commit; restore does not check submodules out. When a Git filter cannot run, the restore goes on and says so.
 
-### dydo clean
-
-The former name of [dydo archive clean](#dydo-archive-clean). It takes the same arguments, does exactly what that command does, and
-says on stderr where it went; `dydo clean --archive` is `dydo archive list`. Entries it archived before the move stay in
-`<git common dir>/dydo/clean-archive/`: `dydo archive list` names them, `dydo archive restore` restores them and
-the archive's one cleanup removes them after their 90 days. Any real run also adds a ref `refs/dydo-archive/<id>` for each whose commit is still there.
-Nothing new is written in that folder. The changes of such an entry come back staged. Restore names, as `NOT RESTORED`, each file the entry lists as
-changed but holds no change for.
-
 ## Related
 
 - [CLI Commands Reference](./dydo-commands.md)
+- [Archive clean](./dydo-commands-archive-clean.md)

@@ -29,6 +29,16 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         }
     }
 
+    /// <summary>The branch origin's default is, as this run judges by it, or null when origin has none it could name.</summary>
+    public string? DefaultBranchName
+    {
+        get
+        {
+            Prepare();
+            return _target?["origin/".Length..];
+        }
+    }
+
     /// <summary>The verdict and its reason, such as <c>merged into origin/master</c>.</summary>
     public (bool Delete, string Reason) Judge(string tip)
     {

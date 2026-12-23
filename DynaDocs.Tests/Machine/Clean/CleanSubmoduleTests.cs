@@ -4,7 +4,7 @@ using static CleanCase;
 
 /// <summary>
 /// A worktree with an initialized submodule: the archive reads only the worktree itself, so
-/// submodule work keeps the tree (dydo-commands-worktrees.md, Submodules).
+/// submodule work keeps the tree (dydo-commands-archive-clean.md, Submodules).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSubmoduleTests : IDisposable
@@ -67,7 +67,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
     public void ATreeWithACleanPushedSubmodule_IsRemoved()
     {
         var tree = _case.AddWorktree("feature");

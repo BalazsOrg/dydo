@@ -125,16 +125,23 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (roots == null)
             return unknown;
         evidenceRoots = roots;
-        if (NestedRepositories.Holding(tree.Path) is { } nested)
+        if (NestedRepositories.Holding(tree.Path, !run.DryRun) is { } nested)
             return $"it contains {nested}; commit and push that, or move it out, first";
-        return SubmoduleWork.Find(tree.Path) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
+        return SubmoduleWork.Find(tree.Path, !run.DryRun) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
     }
 
     private static (bool Delete, string Reason) Verdict(WorktreeEntry tree, Run run)
     {
         if (tree.Branch == null)
             return (false, "detached HEAD");
-        return run.Repository.DefaultBranches().Contains(tree.Branch) ? (false, "it is or may be the default branch") : run.Judge.Judge(tree.Head!);
+        var verdict = run.Judge.Judge(tree.Head!);
+        bool Same(string? branch) => string.Equals(branch, tree.Branch, PathContainment.Comparison);
+        if (!verdict.Delete)
+            return verdict;
+        // The default is merged into itself, so the judge alone would let it go.
+        if (run.Repository.DefaultBranches().Append(run.Judge.DefaultBranchName).Any(Same))
+            return (false, "it is or may be the default branch");
+        return run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)) ? (false, "another worktree has it checked out") : verdict;
     }
 
     // Another registered worktree, or the repository itself, that would be deleted with the folder.
@@ -180,8 +187,9 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         using (var now = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete))
             if (!now.Matches(work, entry))
                 return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
-        if (!DeleteWorktree(tree.Path))
-            return Failure(tree, "the folder could not be deleted" + (entry == null ? "" : $"; its work is archived in {entry}"));
+        if (DeletionProblem(tree.Path) is { } problem)
+            return new Outcome($"failed {WorktreeEntry.OneLine(tree.Path)}: it could not be removed completely: {WorktreeEntry.OneLine(problem)}"
+                + (entry == null ? "" : $"; all its work is archived in {entry}") + BranchNote(tree, (false, "worktree partly removed"), "kept"), Removed: false, Failed: true);
         var deleted = verdict.Delete && DeleteMergedBranch(currentDirectory, tree.Branch!, tree.Head!);
         return new Outcome(Describe(tree, entry, "removed", "archived and removed") + BuildOutputNote(plan)
             + BranchNote(tree, verdict, deleted ? "deleted" : "kept"), Removed: true, Failed: false);
@@ -195,6 +203,18 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     // git worktree remove drops only this tree's registration, also once its folder is gone;
     // git worktree prune would drop every tree whose folder is away, such as one on an unmounted drive.
+    private string? DeletionProblem(string path)
+    {
+        try
+        {
+            return DeleteWorktree(path) ? null : "its folder is still there";
+        }
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
+        {
+            return ex.Message;
+        }
+    }
+
     private bool DeleteWorktree(string path)
     {
         if (Directory.Exists(path))
@@ -241,7 +261,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         Name("evidence   ", plan.Evidence);
         Name("ignored    ", plan.Ignored);
         Name("link       ", plan.Links.Select(link => $"{link.Path} -> {link.Target}"), " (recorded, not followed)");
-        Name("NOT KEPT   ", plan.LeftOut, " (ignored)");
+        Name("NOT KEPT   ", plan.LeftOut);
         if (plan.SkippedBuildOutput > 0)
             warnings.WriteLine($"  {BuildOutputSkipped(plan)}");
         if (plan.LeftOut.Count > 0)

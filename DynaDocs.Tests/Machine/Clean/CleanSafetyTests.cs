@@ -6,7 +6,7 @@ using static CleanCase;
 
 /// <summary>
 /// Work <c>dydo archive clean</c> could lose: kinds the former <c>dydo clean</c> dropped, a tree that changes under it,
-/// a write that fails, a run that is stopped and a second run beside it (dydo-commands-worktrees.md, dydo archive clean).
+/// a write that fails, a run that is stopped and a second run beside it (dydo-commands-archive-clean.md, dydo archive clean).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSafetyTests : IDisposable
@@ -127,7 +127,7 @@ public sealed class CleanSafetyTests : IDisposable
     [InlineData("untracked file")]
     [InlineData("archived untracked file")]
     [InlineData("detached commit")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a worktree that changes after its work was archived is not removed; the next run archives the new state and removes it")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree that changes after its work was archived is not removed; the next run archives the new state and removes it")]
     public void ATreeThatChangesAfterItWasArchived_IsKept(string change)
     {
         var tree = change == "detached commit" ? Path.Combine(_case.Root, "loose") : _case.AddWorktree("feature");
@@ -158,7 +158,7 @@ public sealed class CleanSafetyTests : IDisposable
     [InlineData("damaged patch")]
     [InlineData("damaged after the proof")]
     [InlineData("full disk")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, nothing is removed before the copy on disk is proved; a failed write or a damaged copy leaves the worktree whole and no entry or ref behind")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, nothing is removed before the copy on disk is proved; a failed write or a damaged copy leaves the worktree whole and no entry or ref behind")]
     public void ACopyThatIsNotProved_RemovesNothing_AndLeavesNoEntry(string failure)
     {
         var tree = _case.AddWorktree("feature");
@@ -203,6 +203,7 @@ public sealed class CleanSafetyTests : IDisposable
 
         Assert.True(restored == 0, output);
         Assert.Contains("a Git filter could not run", output);
+        Assert.DoesNotContain("former dydo clean", output);
         Assert.Equal(before, Work(tree));
     }
 
@@ -210,7 +211,7 @@ public sealed class CleanSafetyTests : IDisposable
     [Theory]
     [InlineData("before-proof", 0)]
     [InlineData("before-clean-delete", 1)]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a run stopped at any step leaves the worktree or a finished entry, never a half-written one, and the next run finishes")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a run stopped at any step leaves the worktree or a finished entry, never a half-written one, and the next run finishes")]
     public void ARunThatIsStopped_LosesNothing_AndTheNextOneFinishes(string step, int finished)
     {
         var tree = _case.AddWorktree("feature");
@@ -231,7 +232,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a second run while one holds the archive changes nothing and says why")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a second run while one holds the archive changes nothing and says why")]
     public void ASecondRunAtTheSameTime_ChangesNothing()
     {
         var tree = _case.AddWorktree("feature");
@@ -255,7 +256,7 @@ public sealed class CleanSafetyTests : IDisposable
     [Theory]
     [InlineData("conflict")]
     [InlineData("merge")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a worktree in the middle of a Git operation or with unresolved conflicts is kept with its reason")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree in the middle of a Git operation or with unresolved conflicts is kept with its reason")]
     public void AnUnfinishedMerge_KeepsTheTree(string state)
     {
         var tree = _case.AddWorktree("feature");
@@ -297,7 +298,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean --all skips a worktree whose folder is missing, which may be on a drive that is not mounted; naming it drops its registration")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all skips a worktree whose folder is missing, which may be on a drive that is not mounted; naming it drops its registration")]
     public void All_KeepsATreeWhoseFolderIsAway_UntilItIsNamed()
     {
         var away = _case.AddWorktree("away");

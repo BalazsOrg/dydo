@@ -10,6 +10,7 @@ using DynaDocs.Utils;
 internal sealed partial class SafeDeleteService(string directory, SafeDeleteDependencies dependencies, TextWriter output)
 {
     private SafeDeleteGitHubTarget? _gitHubTarget;
+    private bool _started;
 
     internal int Archive(string kind, string target, string? requestedRemote, bool dryRun) => Execute(() =>
     {
@@ -27,10 +28,11 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         {
             var unknown = remoteOid != null && !SafeDeleteGit.Read(directory, "cat-file", "-e", remoteOid).Ok;
             output.WriteLine($"Dry run: archiveBytes={estimates.Archive}; proofScratchBytes={estimates.Scratch}; sumBytes={checked(estimates.Archive + estimates.Scratch)}; remote objects={(unknown ? "unknown; lower-bound estimate (no fetch)" : "present or absent")}; remote transfer size is not promised before transfer");
-            output.WriteLine($"Would archive {target}, then delete remote={remote ?? "none"}, worktree={tree?.Path ?? "none"}, localBranch={branch ?? "none"}; busy probe not run");
+            output.WriteLine(WorktreeEntry.OneLine($"Would archive {target}, then delete remote={remote ?? "none"}, worktree={tree?.Path ?? "none"}, localBranch={branch ?? "none"}; busy probe not run"));
             return;
         }
         using var held = store.Lock();
+        _started = true;
         var fetchedRef = "refs/dydo-fetch/" + manifest.Id;
         try
         {
@@ -71,6 +73,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         config.Validate();
         var remote = branch == null ? null : repository.SelectRemote(branch, requestedRemote);
         repository.Eligible(branch, tree, dependencies, dryRun, remote != null);
+        if (branch != null) repository.RefuseOtherRemotesDefault(branch, remote);
         var cwd = tree?.Path ?? directory;
         SafeDeleteRepository.SupportedState(cwd);
         var local = branch == null ? null : SafeDeleteGit.Ref(directory, "refs/heads/" + branch);
@@ -261,12 +264,12 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             output.WriteLine($"Differently named integration upstream {upstream.Text.Trim()} kept; only refs/heads/{branch} is targeted");
     }
 
-    private int Execute(Action action, string advice = "archives retained; inspect reported deletion progress before retrying")
+    private int Execute(Action action, string? advice = null)
     {
         try { action(); return 0; }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
-            output.WriteLine($"archive: {ex.Message}; {advice}");
+            output.WriteLine($"archive: {ex.Message}; {advice ?? (_started ? "archives retained; inspect reported deletion progress before retrying" : "nothing was changed")}");
             return 2;
         }
     }

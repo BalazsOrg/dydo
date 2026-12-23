@@ -8,7 +8,7 @@ namespace DynaDocs.Services;
 internal static class NestedRepositories
 {
     /// <summary>The first repository whose removal would lose work, with why, or null.</summary>
-    public static string? Holding(string worktree)
+    public static string? Holding(string worktree, bool askRemotes)
     {
         var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
         var ignored = ArchivePlan.IgnoredTops(worktree);
@@ -17,7 +17,7 @@ internal static class NestedRepositories
         // Git lists an untracked repository as one folder, and an ignored folder without looking inside.
         return untracked.Entries.Concat(ignored.Entries).Where(path => path.EndsWith('/'))
             .SelectMany(path => In(new DirectoryInfo(Path.Combine(worktree, path)), path))
-            .Select(path => (Path: path, Problem: SubmoduleWork.Problem(Path.Combine(worktree, path))))
+            .Select(path => (Path: path, Problem: SubmoduleWork.Problem(Path.Combine(worktree, path), askRemotes)))
             .Where(repository => repository.Problem != null)
             .Select(repository => $"another Git repository, {repository.Path}, which {repository.Problem}").FirstOrDefault();
     }

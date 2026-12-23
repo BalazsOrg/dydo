@@ -112,12 +112,34 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         }
         branch.AssertExitCode(2);
         Assert.Contains(refusal, branch.Stdout);
+        Assert.EndsWith("; nothing was changed", branch.Stdout.Trim());
         Assert.Equal(before, Targets());
         var tree = Path.Combine(Host.Scratch, "trees", named);
         Git("worktree", "add", "-q", tree, named);
         (await DydoAsync("archive", "worktree", tree)).AssertExitCode(2);
         Assert.True(Directory.Exists(tree));
         Assert.Empty(ArchiveIds());
+    }
+
+    // origin/HEAD is unset, so nothing here says that trunk is origin's default; the run contacts upstream only, the selected one.
+    [Fact]
+    [Trait("Job", "trap: DYD-3960 archive branch with another remote selected passed every default-branch check while origin/HEAD was unset")]
+    public async Task ABranchThatMayBeAnotherRemotesDefault_IsRefused()
+    {
+        var origin = GitHubRemote("origin", "owner/repo");
+        GitHubRemote("upstream", "upstream/repo");
+        Git("switch", "-q", "-c", "trunk");
+        Git("push", "-q", "origin", "trunk");
+        GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        Git("switch", "-q", "-c", "work");
+        Git("branch", "-D", "main");
+        var before = Targets();
+
+        var result = await DydoAsync("archive", "branch", "trunk", "--remote", "upstream");
+
+        result.AssertExitCode(2);
+        Assert.Contains("may be the default of origin", result.Stdout);
+        Assert.Equal(before, Targets());
     }
 
     [Fact]

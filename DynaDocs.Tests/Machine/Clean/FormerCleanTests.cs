@@ -5,7 +5,7 @@ using static CleanCase;
 
 /// <summary>
 /// What a user of the former <c>dydo clean</c> keeps: the old command name, and every entry it archived, listed,
-/// restored and expired by the one archive (DYD-1261; spec N10; dydo-commands-worktrees.md, dydo clean).
+/// restored and expired by the one archive (DYD-1261; spec N10; dydo-commands-archive-clean.md, dydo clean).
 /// </summary>
 [Collection("Integration")]
 public sealed class FormerCleanTests : IDisposable
@@ -118,6 +118,7 @@ public sealed class FormerCleanTests : IDisposable
             _ => null,
         };
         Assert.Equal(lost != null, output.Contains("NOT RESTORED", StringComparison.Ordinal));
+        Assert.Contains("this entry is the former dydo clean's", output);
         if (lost != null)
             Assert.Contains($"NOT RESTORED {lost}:", output);
     }
@@ -243,7 +244,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, an expired entry takes the ref that kept its commit")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, an expired entry takes the ref that kept its commit")]
     public void AnExpiredEntry_TakesItsRefWithIt()
     {
         var tree = _case.AddWorktree("feature");

@@ -87,7 +87,7 @@ internal sealed partial class SafeDeleteService
                 SafeDeleteGit.Require(directory, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:", "--", manifest.Remote!, $"{manifest.RemoteOid}:refs/heads/{manifest.Branch}");
             }
         });
-        output.WriteLine($"Restored primary {manifest.PrimaryOid} to {branch ?? "detached HEAD"}{(path == null ? "" : " at " + path)}; archive retained");
+        output.WriteLine(WorktreeEntry.OneLine($"Restored primary {manifest.PrimaryOid} to {branch ?? "detached HEAD"}{(path == null ? "" : " at " + path)}; archive retained"));
         SafeDeleteStore.Describe(output, manifest);
     }
 

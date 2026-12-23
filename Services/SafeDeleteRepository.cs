@@ -111,21 +111,52 @@ internal sealed class SafeDeleteRepository
     }
 
     /// <summary>
-    /// The branches that are, or may be, this repository's default. A repository that says so itself is taken at its word:
-    /// its own <c>init.defaultBranch</c>, then what its remotes' HEADs name. Otherwise the user's
-    /// <c>init.defaultBranch</c>, <c>main</c> and <c>master</c> all count, as far as they exist here. Empty when nothing tells.
+    /// The branches that are, or may be, this repository's default: its own <c>init.defaultBranch</c>, a bare repository's
+    /// HEAD and what its remotes' HEADs name. When none of these tells, the user's <c>init.defaultBranch</c>,
+    /// <c>main</c> and <c>master</c> count, as far as they exist here. Empty when nothing tells.
     /// </summary>
     internal IReadOnlyList<string> DefaultBranches()
     {
-        string? Named(params string[] scope) =>
-            SafeDeleteGit.Read(Directory, ["config", .. scope, "--get", "init.defaultBranch"]) is { Ok: true } value && value.Text.Trim().Length > 0 ? value.Text.Trim() : null;
-        bool Here(string? name) => name != null && SafeDeleteGit.Ref(Directory, "refs/heads/" + name) != null;
-        if (Named("--local") is { } own && Here(own)) return [own];
-        var remotes = SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname) %(symref)", "refs/remotes").Split('\n')
-            .Select(line => line.Split(' ')).Where(line => line.Length == 2 && line[0].EndsWith("/HEAD", StringComparison.Ordinal) && line[1].Length > line[0].Length - 4)
-            .Select(line => line[1][(line[0].Length - 4)..]).Distinct().ToList();
-        return remotes.Count > 0 ? remotes : [.. new[] { Named(), "main", "master" }.Where(Here).Select(name => name!).Distinct()];
+        var told = new[] { Configured("--local"), BareHead() }.Where(Here).Select(name => name!).Concat(RemoteHeads()).Distinct().ToList();
+        return told.Count > 0 ? told : [.. new[] { Configured(), "main", "master" }.Where(Here).Select(name => name!).Distinct()];
     }
+
+    private bool Here(string? name) => name != null && SafeDeleteGit.Ref(Directory, "refs/heads/" + name) != null;
+
+    private string? Configured(params string[] scope) =>
+        SafeDeleteGit.Read(Directory, ["config", .. scope, "--get", "init.defaultBranch"]) is { Ok: true } value && value.Text.Trim().Length > 0 ? value.Text.Trim() : null;
+
+    private string? BareHead()
+    {
+        const string heads = "refs/heads/";
+        if (SafeDeleteGit.Read(Common, "rev-parse", "--is-bare-repository").Text.Trim() != "true") return null;
+        var head = SafeDeleteGit.Read(Common, "symbolic-ref", "-q", "HEAD").Text.Trim();
+        return head.StartsWith(heads, StringComparison.Ordinal) ? head[heads.Length..] : null;
+    }
+
+    // A remote's HEAD whose branch is gone says nothing.
+    private IEnumerable<string> RemoteHeads()
+    {
+        foreach (var line in SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname) %(symref)", "refs/remotes").Split('\n'))
+            if (line.Split(' ') is [var name, { Length: > 0 } target] && name.EndsWith("/HEAD", StringComparison.Ordinal)
+                && target.StartsWith(name[..^4], StringComparison.Ordinal) && SafeDeleteGit.Ref(Directory, target) != null)
+                yield return target[(name.Length - 4)..];
+    }
+
+    /// <summary>
+    /// Refuses a branch that a remote other than the selected one also has while that remote's default is not known here.
+    /// Only the selected remote is ever contacted, so the others go by what the last fetch left.
+    /// </summary>
+    internal void RefuseOtherRemotesDefault(string branch, string? selected)
+    {
+        if (Here(Configured("--local"))) return;
+        var other = SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(remote => remote != selected
+            && SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/HEAD") == null && SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/{branch}") != null);
+        if (other != null)
+            throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} may be the default of {other}; git remote set-head {other} --auto finds out, or {Tell}");
+    }
+
+    private const string Tell = "say which one is the default with git config --local init.defaultBranch <name>";
 
     private void EligibleBranch(string? branch, WorktreeEntry? tree, bool remoteChecked)
     {
@@ -136,13 +167,12 @@ internal sealed class SafeDeleteRepository
         if (SafeDeleteGit.Read(Directory, "symbolic-ref", "-q", "refs/heads/" + branch).Ok)
             throw new InvalidDataException("Symbolic local branch refs are unsupported");
         if (string.Equals(branch, mainBranch, PathContainment.Comparison)) throw new InvalidDataException("The main checkout's branch is protected");
-        const string tell = "say which one is the default with git config --local init.defaultBranch <name>";
         var defaults = DefaultBranches();
         if (defaults.Any(name => string.Equals(branch, name, PathContainment.Comparison)))
-            throw new InvalidDataException($"Local default branch is protected: {branch} is or may be the default; if another branch is, {tell}");
+            throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} is or may be the default; if another branch is, {Tell}");
         // The remote's own answer protects its default when this branch goes there too.
         if (defaults.Count == 0 && !remoteChecked)
-            throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {tell}");
+            throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {Tell}");
         if (Trees.Any(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))))
             throw new InvalidDataException("Branch is checked out elsewhere");
     }
