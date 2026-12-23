@@ -2,7 +2,7 @@ namespace DynaDocs.Services.Map;
 
 using System.Text.Json;
 using DynaDocs.Services.Map.Contract;
-using static LinearBoardRead;
+using static LinearWork;
 
 internal sealed partial class LinearReader
 {
@@ -18,30 +18,32 @@ internal sealed partial class LinearReader
         inverseRelations(first: 25) { nodes { {{InverseRelationFields}} } pageInfo { hasNextPage endCursor } }
         """;
 
-    // Linear does the filtering, so a Project's old closed work costs nothing to read. The completed Reviews
-    // stay in, because they hold the verdicts. The inner `and` is needed: Linear reads two fields side by side
-    // in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
-    //
-    // A page stays under Linear's 10k points. On 2026-12-23 an issue cost about 30, plus 2.6 for each relation
-    // asked for; comments cost nothing.
+    // Everything LinearWork holds of an issue. A page of 55 stays under Linear's 10k points: on 2026-12-23 an issue
+    // cost about 30, plus 2.6 for each relation asked for; comments cost nothing.
+    private const string WorkFields = $$"""
+        ...IssueFields
+        {{LinkFields}}
+        updatedAt
+        parent { state { type } labels(first: 10) { nodes { name color } } }
+        attachments(first: 10) { nodes { {{AttachmentFields}} } pageInfo { hasNextPage endCursor } }
+        comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
+        """;
+
+    // Filters for an `or`. Linear does the filtering, so a Project's old closed work costs nothing to read. The
+    // completed Reviews stay in, because they hold the verdicts. The inner `and` is needed: Linear reads two fields
+    // side by side in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
+    private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
+    private const string CompletedReviews =
+        """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
+
     private const string BoardIssuesQuery = $$"""
         query BoardIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
             name status { type }
             documents(first: 10, filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
-            issues(first: 55, after: $after, filter: { or: [
-              { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
-              { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
-            ] }) {
+            issues(first: 55, after: $after, filter: { or: [{{OpenTickets}} {{CompletedReviews}}] }) {
               pageInfo { hasNextPage endCursor }
-              nodes {
-                ...IssueFields
-                {{LinkFields}}
-                updatedAt
-                parent { state { type } labels(first: 10) { nodes { name color } } }
-                attachments(first: 10) { nodes { {{AttachmentFields}} } pageInfo { hasNextPage endCursor } }
-                comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
-              }
+              nodes { {{WorkFields}} }
             }
           }
         }
@@ -63,6 +65,15 @@ internal sealed partial class LinearReader
             },
             nodes.Add, ct);
 
+        var specs = project.GetProperty("documents").GetProperty("nodes").EnumerateArray()
+            .Select(document => new LinearBoardRead.Document(Text(document, "title"), Text(document, "url"))).ToList();
+        return new LinearBoardRead(
+            new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
+            await ReadWorkAsync(nodes, ct));
+    }
+
+    private async Task<LinearWork> ReadWorkAsync(List<JsonElement> nodes, CancellationToken ct)
+    {
         var relations = new List<MapRelation>();
         var details = new Dictionary<string, DetailsForIssue>();
         nodes.RemoveAll(IsArchived);
@@ -79,12 +90,9 @@ internal sealed partial class LinearReader
                 [.. Ancestors(node)]);
         }
 
-        var specs = project.GetProperty("documents").GetProperty("nodes").EnumerateArray()
-            .Select(document => new Document(Text(document, "title"), Text(document, "url"))).ToList();
         List<MapIssue> issues = [.. nodes.Select(ToIssue)];
         var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
-        return new LinearBoardRead(
-            new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
+        return new LinearWork(
             issues,
             // Both ends of a relation inside the Project send it.
             [.. relations.Where(relation => !archived.Contains(relation.From) && !archived.Contains(relation.To))

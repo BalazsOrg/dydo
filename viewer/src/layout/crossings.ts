@@ -3,9 +3,6 @@ import type { ElkExtendedEdge, ElkPort } from 'elkjs/lib/elk-api';
 import type { EdgeEnd, MapModel } from '../graph/mapModel';
 import { LANE, type Box, type Size, type Slot } from './arrange';
 
-/** Where an edge that belongs to an expanded plate itself meets it: beside its header, clear of the edges to its children. */
-const HEADER_MIDDLE = 48;
-
 /** Part of an edge's route, measured from the corner of the plate it runs in. */
 interface Leg {
   plate: string | null;
@@ -18,6 +15,8 @@ interface Leg {
  */
 export class Crossings {
   private readonly boxes: ReadonlyMap<string, Box>;
+  /** Where an edge of an expanded plate itself meets it: at the middle of its header, clear of the edges to its children. */
+  private readonly headerMiddle: ReadonlyMap<string, number>;
   /** The plate each node is in, and the one whose level each edge is routed on. */
   private readonly plateOf = new Map<string, string | null>();
   /** Every end that sits in a plate below the level where its edge is routed. */
@@ -27,8 +26,10 @@ export class Crossings {
   private readonly middles = new Map<string, Leg>();
   private readonly legs = new Map<string, Leg[]>();
 
+  /** @param boxes Each node's box as it stands; at this point, every plate's is its header. */
   constructor({ nodes, levels, inside }: MapModel, boxes: ReadonlyMap<string, Box>) {
     this.boxes = boxes;
+    this.headerMiddle = new Map([...boxes].map(([id, { height }]) => [id, height / 2]));
     this.inside = new Set(inside);
     nodes.forEach((node) => this.plateOf.set(node.id, node.parentId));
     levels.forEach(({ plate, links }) => links.forEach((link) => this.plateOf.set(link.edge.id, plate)));
@@ -69,7 +70,7 @@ export class Crossings {
     const own = ports.get(id);
     const box = this.boxes.get(id);
     if (own === undefined || box === undefined || !this.deep.some(({ path }) => path[0] === id)) return id;
-    const y = end.path.length > 1 ? this.heightAt(end, id) : HEADER_MIDDLE;
+    const y = end.path.length > 1 ? this.heightAt(end, id) : (this.headerMiddle.get(id) ?? 0);
     const port = `${id}:${end.side}:${String(y)}`;
     if (!own.some((known) => known.id === port)) {
       const [x, side] = end.side === 'source' ? [box.width, 'EAST'] : [0, 'WEST'];

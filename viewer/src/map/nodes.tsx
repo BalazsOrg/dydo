@@ -2,6 +2,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import type { Issue } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
+import { cardSize } from '../layout/cardSize';
 import type { MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
 import { statusPalette } from './colors';
@@ -33,7 +34,7 @@ function IssueCard({ node, selected, children }: { node: MapNode; selected: bool
       data-identifier={issue.identifier}
     >
       {children}
-      <IssueSummary issue={issue} pickable={pickable} color={palette.readable} />
+      <IssueSummary node={node} color={palette.readable} />
     </div>
   );
 }
@@ -85,7 +86,7 @@ function Plate({ node, selected, children }: { node: MapNode; selected: boolean;
         pickable && 'pickable',
         selected && 'selected',
       )}
-      style={{ borderColor: palette.frame, background: collapsed ? undefined : palette.plate, ...started(issue) }}
+      style={{ borderColor: palette.frame, background: collapsed ? undefined : palette.plate, ...headerHeight(node), ...started(issue) }}
       data-identifier={issue.identifier}
     >
       {children}
@@ -98,12 +99,17 @@ function started(issue: Issue): React.CSSProperties {
   return issue.state.type === 'started' ? ({ '--status': issue.state.color } as React.CSSProperties) : {};
 }
 
+/** The stylesheet sizes the header and places the pill by it. */
+function headerHeight(node: MapNode): React.CSSProperties {
+  return { '--header': `${String(cardSize(node).height)}px` } as React.CSSProperties;
+}
+
 function PlateHeader({ node }: { node: MapNode }) {
-  const { issue, pickable } = node;
+  const { issue } = node;
   const palette = statusPalette(issue.state.color, useTheme());
   return (
     <div className="plate-header" style={{ borderLeftColor: issue.state.color, background: palette.card }}>
-      <IssueSummary issue={issue} pickable={pickable} color={palette.readable} />
+      <IssueSummary node={node} color={palette.readable} />
     </div>
   );
 }

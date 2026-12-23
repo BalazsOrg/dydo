@@ -132,6 +132,12 @@ describe('layoutMap', () => {
     }
   });
 
+  it('gives a card and a plate header room for the rows they show', async () => {
+    const work = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
+    const { at } = await drawn(makeGraph([{ ...opened('P', 1), work }, opened('A', 2, 'P'), { ...opened('X', 3), work }]));
+    expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 34]);
+  });
+
   it('keeps a blocker left when a related link points the other way', async () => {
     const { at } = await drawn(makeGraph([opened('A', 1), opened('B', 2)], [related('B', 'A'), blocks('A', 'B')]), true);
     expect(at('A').right).toBeLessThan(at('B').x);
