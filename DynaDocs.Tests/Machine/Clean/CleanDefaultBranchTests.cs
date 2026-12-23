@@ -75,7 +75,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [InlineData("it does not answer, and a fetch takes only its master", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it lost its address", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it does not answer and never had the branch", null)]
-    [Trait("Job", "trap: DYD-4013, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
+    [Trait("Job", "trap: DYD-4013 and DYD-4044, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
     public void AnotherRemotesDefault_IsKept(string state, string? reason)
     {
         // The name comes back in git's error, where it must not reorder the line.
@@ -131,7 +131,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-4043, a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
+    [Trait("Job", "trap: DYD-4043 and DYD-4104, a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
     public void ARemoteWithoutAnAddress_IsNotAsked()
     {
         // dydo drops GIT_CONFIG_GLOBAL for some of its calls, so the setting is in both places git may read.
@@ -145,6 +145,9 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Git(submodule, "switch", "-q", "-c", "topic");
         CommitFile(submodule, "topic.txt", "pushed\n");
         Git(submodule, "push", "-q", "origin", "topic");
+        // Copies left behind by a remote of that name, once taken out of the config by hand, do not bring it back.
+        Git(_case.Main, "update-ref", "refs/remotes/a-fork/plain", "plain");
+        Git(submodule, "update-ref", "refs/remotes/a-fork/topic", "topic");
 
         var (code, stdout, _) = _case.Clean(plain, holder);
 
