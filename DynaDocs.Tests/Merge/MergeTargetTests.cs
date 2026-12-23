@@ -62,7 +62,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge (any other closed PR is refused)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (any other closed PR, one GitHub does not say merged into its feature base, is refused)")]
     [InlineData("not integrated")]
     [InlineData("base deleted")]
     [InlineData("base is master")]
@@ -71,6 +71,8 @@ public sealed class MergeTargetTests : IDisposable
     public void AnyOtherClosedPr_IsRefused(string why)
     {
         Closed(why == "not integrated" ? "diverged" : "ahead");
+        if (why is "not integrated" or "base deleted")
+            _s.PullJson["merged"] = false;
         switch (why)
         {
             case "base deleted":

@@ -43,8 +43,21 @@ public sealed class MergeLandingTests : IDisposable
         _s.Merge();
 
         var message = Assert.Single(_s.GitHub.Writes).Body!["commit_message"]!.GetValue<string>();
-        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Current}\n"
+        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Build}\n"
             + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: {PassLine()[..200]}", message);
+    }
+
+    // Two builds can share a version: the installed 3.6.0 and a later build of the branch both said "dydo 3.6.0".
+    [Fact]
+    [Trait("Job", "contract: DYD-903 (the Dydo-Merge trailer names the build that ran: version, the assembly's own id and its source commit)")]
+    public void TheTrailer_NamesTheBuildThatRan()
+    {
+        _s.Merge();
+
+        var trailer = Assert.Single(_s.GitHub.Writes).Body!["commit_message"]!.GetValue<string>().Split('\n').Single(line => line.StartsWith("Dydo-Merge: ", StringComparison.Ordinal));
+        var build = typeof(DydoVersion).Assembly.ManifestModule.ModuleVersionId;
+        Assert.NotEqual(Guid.Empty, build);
+        Assert.Matches($"^Dydo-Merge: dydo {System.Text.RegularExpressions.Regex.Escape(DydoVersion.Current)}; build {build}; commit [0-9a-f]{{40}}$", trailer);
     }
 
     [Fact]
@@ -108,6 +121,7 @@ public sealed class MergeLandingTests : IDisposable
     public void AShaAlreadyInTheBase_IsAlreadyIntegrated()
     {
         _s.GitHub.On("POST", Merges, Reply(204));
+        _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "diverged" }"""), Reply(200, """{ "status": "ahead" }"""));
 
         var (exit, stdout, stderr) = _s.Merge();
 
@@ -121,10 +135,12 @@ public sealed class MergeLandingTests : IDisposable
     [InlineData("still shows open, GitHub answers 204")]
     public void ARerunAfterALostMergeAnswer_IsAlreadyIntegrated(string rerun)
     {
+        var absent = Reply(200, """{ "status": "diverged" }""");
+        var present = Reply(200, """{ "status": "ahead" }""");
+        _s.GitHub.On("GET", Compare(Sha, Tip), rerun == "closed and integrated" ? [absent, present] : [absent, absent, present]);
         if (rerun == "closed and integrated")
         {
             _s.GitHub.On("POST", Merges, Reply(0));
-            _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "ahead" }"""));
         }
         else
         {
