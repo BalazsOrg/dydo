@@ -128,13 +128,14 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-4043, a setting such as remote.upstream.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
+    [Trait("Job", "trap: DYD-4043, a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
     public void ARemoteWithoutAnAddress_IsNotAsked()
     {
         // dydo drops GIT_CONFIG_GLOBAL for some of its calls, so the setting is in both places git may read.
         foreach (var config in new[] { _case.Machine.GlobalConfig, Path.Combine(_case.Machine.Home, ".gitconfig") })
-            File.AppendAllText(config, "[remote \"upstream\"]\n\tprune = true\n");
-        Assert.Contains("upstream", Git(_case.Main, "remote").Text);
+            File.AppendAllText(config, "[remote \"a-fork\"]\n\tprune = true\n");
+        // It sorts before origin, so it would be asked first.
+        Assert.StartsWith("a-fork", Git(_case.Main, "remote").Text);
         var plain = _case.AddWorktree("plain");
         var holder = _case.AddWorktree("holder");
         var submodule = _case.AddSubmodule(holder);
