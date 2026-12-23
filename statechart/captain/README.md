@@ -45,12 +45,15 @@ The facts a rule decides on (the ticket as found on dispatch, its result, the pr
 
 | File | What it is |
 |---|---|
-| [register.md](register.md) | The closed rule register. |
+| [register.md](register.md) | The closed rule register: how to read it, what orders no step, and the conflicts settled. |
+| [register-sources.md](register-sources.md) | The register's sources, each under its key. |
+| [register-frame.md](register-frame.md), [register-intake.md](register-intake.md), [register-split.md](register-split.md), [register-review.md](register-review.md) | The register's rows, one file for each part of the model. |
 | [CaptainBase.tla](CaptainBase.tla) | The shared frame: the variables, the event record, `TypeOK` and `Init`. |
 | [Captain.tla](Captain.tla), `Captain.cfg` | The model's actions and `Next`, for the TLC model checker. Each action names the register rows it rests on. |
 | [chart.mmd](chart.mmd) | The simple view. One arrow is one case in plain words, but for the two Done arrows whose "or" he accepted (W44); the comment above it names what it rests on. |
 | [view-map.mjs](view-map.mjs) | How the two relate: the chart state that shows each model state, the chart arrows and states each action's steps belong to, each arrow's condition, and the model cases no chart words are true of. |
-| [positions.md](positions.md) | Who sees what: the skills and context each position gets, and how to check a skill file against the model. |
+| [positions.md](positions.md) | Who sees what: the skills and context each position gets. |
+| [positions-basis.md](positions-basis.md) | How a Question runs, what each position's row rests on, and how to check a skill file against the model. |
 | `check-chart.mjs`, `chart-words.mjs`, `tlc.mjs` | The view check, its strict reader of `chart.mmd`, and its TLC runner and graph reader. |
 | `check-register.mjs` | The register check. |
 | `mutants.mjs` | Wrong models the checks must catch. |
@@ -79,7 +82,7 @@ The properties the model must keep are hand-written too, in [verification/statec
 
 ## Change it
 
-A rule is added to `register.md` first, in its part's section, with where it comes from. Then the model: change the process in `Captain.tla`, in the section of the row's part, with the rows each action rests on in its comment. A step records its events in `event`; a new event name goes into `EventNames`, and a new fact a rule decides on gets a variable in `CaptainBase.tla`, in the section of the part that needs it. Give each new state and action its places in `view-map.mjs`. A model step that crosses between two chart states must stand under a chart arrow whose condition holds of it, and a model state must be shown as a chart state whose words are true of it. When no chart words fit, do not bend them. Where a ruling he has already recorded makes the words untrue, change the words it makes untrue and nothing else, re-pin them in `check-chart.mjs`, and list each old → new wording in the PR body: he sees the change there and is not asked first (W45). His words are never polished. New wording no ruling covers, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is his to approve: list the case in `mismatches` in `view-map.mjs` and bring it to him, and the new pin goes with his approval. Then check it.
+A rule is added to the register first, in its part's file, with where it comes from. Then the model: change the process in `Captain.tla`, in the section of the row's part, with the rows each action rests on in its comment. A step records its events in `event`; a new event name goes into `EventNames`, and a new fact a rule decides on gets a variable in `CaptainBase.tla`, in the section of the part that needs it. Give each new state and action its places in `view-map.mjs`. A model step that crosses between two chart states must stand under a chart arrow whose condition holds of it, and a model state must be shown as a chart state whose words are true of it. When no chart words fit, do not bend them. Where a ruling he has already recorded makes the words untrue, change the words it makes untrue and nothing else, re-pin them in `check-chart.mjs`, and list each old → new wording in the PR body: he sees the change there and is not asked first (W45). His words are never polished. New wording no ruling covers, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is his to approve: list the case in `mismatches` in `view-map.mjs` and bring it to him, and the new pin goes with his approval. Then check it.
 
 ## Check it
 

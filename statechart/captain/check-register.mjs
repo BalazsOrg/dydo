@@ -1,4 +1,4 @@
-// Written by hand. Checks that register.md stays the closed list the model is held to, and that the
+// Written by hand. Checks that the register, register.md and the register-*.md parts beside it, stays the closed list the model is held to, and that the
 // model and its properties rest on it.
 //
 // Usage: node statechart/captain/check-register.mjs   (no arguments). Exit 0 when it holds, 1 with
@@ -14,11 +14,12 @@
 //   not start with a property row's ID, or that its row's "Built as" does not name;
 // - an action in the model's Next that no row of part 1 names, or whose comment cites no row;
 // - a row ID cited in the model or the properties that the register lacks.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
-const register = readFileSync(here("./register.md"), "utf8");
+const register = readdirSync(here(".")).filter((name) => /^register(-\w+)?\.md$/.test(name)).sort()
+  .map((name) => readFileSync(here("./" + name), "utf8")).join("\n");
 const model = readFileSync(here("./Captain.tla"), "utf8");
 const base = readFileSync(here("./CaptainBase.tla"), "utf8");
 const properties = readFileSync(here("../../verification/statechart/captain/CaptainProperties.tla"), "utf8");
@@ -39,8 +40,8 @@ const cells = (line) => line.split("|").slice(1, -1).map((cell) => cell.trim());
 const tableRows = (text) => (text ?? "").split("\n").filter((line) => line.startsWith("| ") && !/^\| -+|^\|---/.test(line));
 
 const parts = { FR: "Part 1: the frame", IQ: "Part 2: intake and Questions", SP: "Part 3: the split", RM: "Part 4: review and merge" };
-for (const name of Object.values(parts)) if (!sections.has(name)) say("register.md has no section " + name);
-if (!sections.has("Not an order")) say("register.md has no section Not an order");
+for (const name of Object.values(parts)) if (!sections.has(name)) say("the register has no section " + name);
+if (!sections.has("Not an order")) say("the register has no section Not an order");
 
 const spec = { K: 34, R: 34, S: 26, H: 24, L: 23, T: 23, D: 12, Y: 9, N: 15 };
 const specIds = Object.entries(spec).flatMap(([letter, n]) => Array.from(Array(n).keys(), (i) => letter + (i + 1)));
@@ -108,7 +109,7 @@ if (problems.length) {
 const count = (prefix, mark) => [...rows.values()].filter((r) => r.prefix === prefix && (!mark || r.mark === mark)).length;
 const lines = tableRows(sections.get("Not an order")).length - 1;
 console.log(
-  "register.md is closed: " + rows.size + " rows that order the work (" +
+  "the register is closed: " + rows.size + " rows that order the work (" +
     Object.keys(parts).map((p) => p + " " + count(p) + ": " + count(p, "action") + " actions, " + count(p, "property") + " properties").join("; ") +
     "), and " + lines + " lines of sources that order no step; every one of the " + specIds.length + " spec rules and " +
     sourceKeys.length + " other source keys is cited; " + modelActions.length + " model actions and " + registeredProperties.length +
