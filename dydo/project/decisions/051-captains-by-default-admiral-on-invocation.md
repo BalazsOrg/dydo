@@ -108,7 +108,7 @@ When the writer returns a proved part for the officer to wire into the whole,
 the whole's Review covers that part after wiring. At the leaf, a fresh reviewer
 may check the evidence. That check is optional under
 [R6](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349).
-The [captain register](../../../statechart/captain/register.md) spells out
+The captain register, `statechart/captain/register.md` from the repository root, spells out
 these two routes in IQ2, IQ25 and SP17.
 
 Under R5 the writer supplies the proof and a fresh reviewer judges the change.
