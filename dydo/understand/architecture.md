@@ -1,7 +1,7 @@
 ---
 area: understand
 type: concept
-explains: ["Commands/**", "Services/**", "Models/**", "Rules/**", "Utils/**", "DynaDocs.csproj", "setup-skills.mjs"]
+explains: ["Program.cs", "Commands/**", "Services/**", "Models/**", "Rules/**", "Utils/**", "Serialization/*JsonContext.cs", "DynaDocs.csproj", "setup-skills.mjs"]
 ---
 
 # Architecture Overview
