@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixture, approval, succeeds, stopped } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 function isolated(t, extra = "") {
   const f = fixture(t);
@@ -41,9 +42,9 @@ function browser(t) {
   return f;
 }
 
-// Job: trap: DYD-2612, a loaded subresource can be the destination even on a cached rebuild.
+// Job: trap: DYD-2612, a file a page uses can be the destination even on a cached rebuild.
 for (const verb of ["build", "render", "screenshot"]) {
-  test("loaded asset collision for " + verb, t => {
+  test("a file a page uses is not replaced by " + verb, t => {
     const f = browser(t);
     const url = pathToFileURL(f.file("frame.html")).href;
     const good = { build: ["--sheet", "safe.png"], render: ["--sheet", "safe.png"], screenshot: [url, "-o", "safe.png"] };
@@ -57,7 +58,7 @@ for (const verb of ["build", "render", "screenshot"]) {
     assert.equal(f.read("style.css"), previous);
     assert.equal(f.read("alias.png"), "art");
     assert.equal(f.read("safe.png"), "frame");
-    stopped(result, /collision|conflict/i);
+    stopped(result, /in the way|exists/);
     clean(f);
   });
 }
@@ -88,6 +89,7 @@ for (const verb of ["build", "stitch"]) {
       const f = failedWrite(t);
       const old = ["animatic.mp4", "sheet.png", "build/01.png", "build/timeline.json"];
       for (const name of old) f.put(name, "old " + name);
+      earlier(f, ...old);
       f.put("story.json", JSON.stringify([{ image: "art.png", say: "A line", seconds: 22 }]));
       const env = { SYNTH_OK: "1", WPS: String(20 / 22), EXPECT_FRAMES: "660" };
       const args = ["--target", "0"];
@@ -288,7 +290,7 @@ test("module boundary before using optional Shiki with a missing lazy entry", t 
 });
 
 // Job: trap: a generated frame's linked stylesheet can load local files on a previous render.
-test("loaded asset collision through cached CSS", t => {
+test("a file a cached stylesheet uses is not replaced", t => {
   const f = isolated(t);
   f.put("style.css", "body {background-image:url(" + pathToFileURL(f.file("asset.png")).href + ")}");
   f.put("asset.png", "source");
@@ -299,12 +301,12 @@ test("loaded asset collision through cached CSS", t => {
   succeeds(f.run("render", flags), /rendered/);
   const result = f.run("render", [...flags, "--sheet", "asset.png"]);
   assert.equal(f.read("asset.png"), "source");
-  stopped(result, /collision|conflict/i);
+  stopped(result, /in the way/);
   clean(f);
 });
 
-// Job: trap: adding newly discovered inputs must preserve the initial destination identity.
-test("loaded asset check retains the original target identity", t => {
+// Job: trap: an earlier output can be swapped for another file while the frames are drawn.
+test("a file swapped in during a render is not replaced", t => {
   const f = browser(t);
   const pw = "node_modules/playwright/index.js";
   f.put(pw, f.read(pw).replace('if (!sheet) {', `
@@ -313,9 +315,10 @@ test("loaded asset check retains the original target identity", t => {
       fs.writeFileSync("view.png", "newer");
   `));
   f.put("view.png", "earlier");
+  earlier(f, "view.png");
   const result = f.run("render", ["--sheet", "view.png"]);
   assert.equal(f.read("earlier.png"), "earlier");
   assert.equal(f.read("view.png"), "newer");
-  stopped(result, /output changed/i);
+  stopped(result, /in the way/);
   clean(f);
 });

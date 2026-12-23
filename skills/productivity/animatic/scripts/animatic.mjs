@@ -81,7 +81,7 @@ const readEntries = () => {
 
 const readStoryboard = (entries = readEntries()) => {
   const dir = path.dirname(path.resolve(storyboardArg));
-  const build = path.join(dir, "build");
+  const build = path.join(flags.to === undefined ? dir : path.resolve(String(flags.to)), "build");
   const at = (p) => (p === undefined ? undefined : path.resolve(dir, p));
   let prev;
   const moments = entries.map((e, i) => {
@@ -366,14 +366,13 @@ const verbs = {
   estimate: async () => printPlan(plan(readEntries())),
   screenshot: async () => {
     if (!storyboardArg || typeof flags.o !== "string") die("usage: animatic.mjs screenshot <url> -o frame.png");
-    const url = new URL(storyboardArg);
     const out = path.resolve(flags.o);
-    outputs.plan(url.protocol === "file:" ? [fileURLToPath(url)] : [], [out]);
+    if (fs.existsSync(out)) die(`${out} exists. Move it, or choose another -o path.`);
+    outputs.plan([], [out]);
     await prepare();
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-      outputs.watch(page);
       await page.goto(storyboardArg, { waitUntil: "load" });
       await page.screenshot({ path: outputs.stage(out) });
     } finally {

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 const command = ["--tts-command", "synthesize {out}", "--target", "0"];
 const noTarget = ["--target", "0"];
@@ -69,6 +70,7 @@ for (const verb of ["say", "speak", "build"]) {
       const f = converter(t);
       const previous = ["sample.wav", "sheet.png", "animatic.mp4", "build/timeline.json"];
       for (const output of previous) f.put(output, "previous");
+      earlier(f, ...previous);
       const result = f.run(verb, command, { WPS: "20", EXPECT_FRAMES: "78", CONVERSION: mode });
       const lines = verb === "say" ? 1 : 2;
       if (mode === "retry") {
@@ -125,6 +127,7 @@ test("conversion outcome rejects a damaged cached take and regenerates just that
   f.put("build/01.png", "one");
   f.put("build/02.png", "two");
   f.put("animatic.mp4", "previous");
+  earlier(f, "animatic.mp4");
   stopped(f.run("stitch", command, env), /speech|take/i);
   assert.equal(f.read("animatic.mp4"), "previous");
   succeeds(f.run("speak", command, env), /voiced 1 line .*1 cached/);

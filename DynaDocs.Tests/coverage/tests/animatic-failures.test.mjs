@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 const long = { SYNTH_OK: "1", WPS: String(20 / 22), EXPECT_FRAMES: "660" };
 
@@ -22,7 +23,7 @@ function loading(t) {
   const pw = "node_modules/playwright/index.js";
   f.put(pw, f.read(pw).replace("on() {}", "on(event, fn) { this[event] = fn; }").replace('fail("navigate");',
     'for (const url of JSON.parse(process.env.LOADS)) this.request?.({ url: () => url });'));
-  const build = (urls, sheet) => f.run("build", ["--target", "0", "--sheet", sheet], { EXPECT_FRAMES: "30", LOADS: JSON.stringify(urls) });
+  const build = urls => f.run("build", ["--target", "0"], { EXPECT_FRAMES: "30", LOADS: JSON.stringify(urls) });
   return { f, build, page: pathToFileURL(f.file("frame.html")).href };
 }
 
@@ -64,6 +65,7 @@ test("a failed rollback prints its causes", t => {
     };`);
   f.put("animatic.mp4", "previous movie");
   f.put("sheet.png", "previous sheet");
+  earlier(f, "animatic.mp4", "sheet.png");
   const result = f.run("build", ["--target", "0"], long);
   stopped(result, /^animatic: Rollback incomplete\. Inspect /m);
   assert.match(result.output, /disk full/);
@@ -122,24 +124,6 @@ test("a page may load addresses that name no local file", t => {
   const folder = page.slice(0, page.lastIndexOf("/") + 1);
   const urls = ["file://cdn.example/x.js", folder + "a%2Fb.png", folder + "%zz.png", folder + "%ff.png", page + "/", page + "/logo.png", folder,
     folder + "iVBORw0KGgo/".repeat(900), folder + "missing/logo.png", "file:", "https://cdn.example/x.js", "data:text/plain,x"];
-  succeeds(build(urls, "sheet.png"), /verified: /);
+  succeeds(build(urls), /verified: /);
   clean(f);
 });
-
-// Job: trap: DYD-3903, an output loaded through another spelling of its address was replaced.
-for (const [spelling, name, respell] of [
-  ["its plain address", "logo.png", url => url],
-  ["a loopback address", "logo.png", url => url.replace("file://", "file://127.0.0.1")],
-  ["a loopback name with a query", "logo.png", url => url.replace("file://", "file://a.localhost") + "?v=1#top"],
-  ["a bare percent sign", "100%.png", url => url.replace("%25", "%")],
-  ["an escaped slash kept in its name", "a%2Fb.png", url => url.replace("%252F", "%2F")],
-]) {
-  test("a page that loads an output through " + spelling + " stops the build", t => {
-    const { f, build, page } = loading(t);
-    f.put(name, "the user's logo");
-    const url = respell(page.replace("frame.html", encodeURIComponent(name)));
-    stopped(build([url], name), /Output collision/);
-    assert.equal(f.read(name), "the user's logo");
-    clean(f);
-  });
-}
