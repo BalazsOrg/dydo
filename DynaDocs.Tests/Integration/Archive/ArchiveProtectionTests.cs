@@ -50,6 +50,31 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
+    [Theory]
+    [Trait("Job", "contract: DYD-1261 comment 10bae93d (a refused T3 worktree is named in one line: its path, its branch or detached HEAD, and why; by every subcommand that removes worktrees)")]
+    [InlineData("worktree", "topic", "t3-1")]
+    [InlineData("worktree", null, "t3-1")]
+    [InlineData("worktree", "topic", "line\nbreak")]
+    [InlineData("clean", "topic", "t3-1")]
+    [InlineData("clean", null, "line\nbreak")]
+    public async Task ARefusedT3Worktree_IsNamedInOneLine(string subcommand, string? branch, string folder)
+    {
+        var tree = Path.Combine(Host.Scratch, ".t3", "worktrees", folder);
+        Git(["worktree", "add", "-q", .. branch == null ? new[] { "--detach" } : ["-b", branch], tree]);
+        File.WriteAllText(Path.Combine(tree, "draft.txt"), "not committed\n");
+        var before = Targets();
+
+        var result = await DydoAsync("archive", subcommand, tree);
+
+        result.AssertExitCode(2);
+        var line = Assert.Single(result.Stdout.Split('\n'), text => text.Contains(tree.Replace("\n", "\\u000a", StringComparison.Ordinal), StringComparison.Ordinal));
+        Assert.Contains(branch == null ? "detached HEAD" : $"branch {branch}", line);
+        Assert.Contains("T3's worktree folder", line);
+        Assert.Equal(before, Targets());
+        Assert.Empty(ArchiveIds());
+        Assert.Equal("not committed\n", File.ReadAllText(Path.Combine(tree, "draft.txt")));
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (T3 settings retain only their own roots; an ordinary worktree beside them is archived)")]
     public async Task T3SettingsNamingAnotherRoot_LeaveAnOrdinaryWorktreeArchivable()

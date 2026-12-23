@@ -113,6 +113,8 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return null;
         if (SafeDeleteRepository.InProgress(SafeDeleteGit.Require(tree.Path, "rev-parse", "--absolute-git-dir")) is { } operation)
             return $"a Git operation is under way there ({operation}); finish or abort it first";
+        if (SafeDeleteGit.Require(tree.Path, "ls-files", "--unmerged").Length > 0)
+            return "it has unresolved conflicts; resolve or discard them first";
         var roots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out var unknown);
         if (roots == null)
             return unknown;
@@ -160,7 +162,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     }
 
     private static Outcome Failure(WorktreeEntry tree, string reason) =>
-        new($"failed {tree.Path}: {reason}{Kept(tree)}", Removed: false, Failed: true);
+        new($"failed {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(reason)}{Kept(tree)}", Removed: false, Failed: true);
 
     // A tree that stays keeps its branch too.
     private static string Kept(WorktreeEntry tree) => BranchNote(tree, (false, "worktree not removed"), "kept");
@@ -251,7 +253,10 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         public static Work Read(WorktreeEntry tree, IReadOnlyList<string> evidenceRoots, string repository)
         {
             var folder = Directory.Exists(tree.Path);
-            if (folder && SafeDeleteGit.Require(tree.Path, "rev-parse", "--verify", "HEAD") != tree.Head)
+            // A commit made on the branch meanwhile is safe there; one on a detached HEAD, or on another branch, would go unseen.
+            if (folder && (tree.Branch == null
+                    ? SafeDeleteGit.Require(tree.Path, "rev-parse", "--verify", "HEAD") != tree.Head
+                    : SafeDeleteGit.Read(tree.Path, "symbolic-ref", "-q", "HEAD").Text.Trim() != "refs/heads/" + tree.Branch))
                 throw new InvalidDataException("its HEAD moved while it was being read; run this again");
             var unheld = tree.Branch == null && SafeDeleteGit.Require(repository, "for-each-ref", "--count=1", "--contains", tree.Head!,
                 "refs/heads", "refs/tags", "refs/remotes").Length == 0;

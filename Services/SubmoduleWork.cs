@@ -3,7 +3,7 @@ namespace DynaDocs.Services;
 /// <summary>
 /// Work inside a worktree's initialized submodules that removing the tree would lose. The archive reads
 /// only the superproject, and a linked worktree keeps its submodules' git directories inside its own
-/// admin folder, so <c>dydo clean</c> keeps any tree with a submodule that has staged, unstaged or
+/// admin folder, so <c>dydo archive clean</c> keeps any tree with a submodule that has staged, unstaged or
 /// untracked changes, or a commit on any local ref (HEAD, a branch, a tag, the stash) that none of that
 /// submodule's remote refs reach. Clean, pushed submodules go with the tree.
 /// </summary>

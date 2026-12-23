@@ -126,6 +126,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo archive worktree](./dydo-commands-worktrees.md#dydo-archive-worktree)
 
+### dydo archive clean
+
+[dydo archive clean](./dydo-commands-worktrees.md#dydo-archive-clean)
+
 ### dydo archive list
 
 [dydo archive list](./dydo-commands-worktrees.md#dydo-archive-list)

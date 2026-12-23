@@ -5,15 +5,19 @@ namespace DynaDocs.Services;
 /// file (<see cref="WorkingTree"/>) and the staged version (<see cref="StagedTree"/>). Two equal
 /// snapshots hold the same tracked work, and a patch is proved by applying it to HEAD and comparing trees.
 /// The index is a copy and every object written goes to a scratch store that borrows the real one, so a
-/// snapshot changes nothing in the repository. Files hidden by assume-unchanged or skip-worktree are read too.
+/// snapshot changes nothing the repository holds. The scratch is in the worktree's own git folder, which goes when the tree does. Files hidden by assume-unchanged or skip-worktree are read too.
 /// </summary>
 internal sealed class UncommittedSnapshot : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Path.GetTempPath(), "dydo-snapshot-" + Guid.NewGuid().ToString("N"));
+    private readonly string _scratch;
     private readonly string _directory;
     private int _indexes;
 
-    private UncommittedSnapshot(string directory) => _directory = directory;
+    private UncommittedSnapshot(string directory)
+    {
+        _directory = directory;
+        _scratch = Path.Combine(SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir"), "dydo-snapshot-" + Guid.NewGuid().ToString("N"));
+    }
 
     public string HeadTree { get; private set; } = "";
 

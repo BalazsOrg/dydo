@@ -105,8 +105,8 @@ A sub-captain raises its hand by returning to its officer; a comment on the tick
 the work is blocked, a Question Ticket wired as a blocker are the captain's rungs. The writer captain's
 one pre-code comment naming lanes or an inexact contract is its scoped exception, not a hand-raise.
 A blocked captain releases: post the resume SHA, push the branch, clean the worktrees it or its sub-captains
-made (lanes, merge checkouts, temp checkouts) with `dydo clean --dry-run <worktree>`, then
-`dydo clean <worktree>`, run from outside that tree, return the parent to Todo and unassign. The
+made (lanes, merge checkouts, temp checkouts) with `dydo archive clean --dry-run <worktree>`, then
+`dydo archive clean <worktree>`, run from outside that tree, return the parent to Todo and unassign. The
 worktree its thread runs in belongs to T3: leave it. A user takeover does the same; a dead session leaves its
 last recorded commit SHA without a final push. The coordinator's next wake picks up blocker-cleared work (H5).
 
