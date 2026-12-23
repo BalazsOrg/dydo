@@ -5,8 +5,8 @@ using System.Text.Json;
 using static LinearJson;
 
 /// <summary>
-/// What <c>GET /api/graph</c> answers for one Project: every issue across Linear's pages, the far ends
-/// outside it, and only <c>blocks</c> and <c>related</c> relations, with archived issues and every
+/// What <c>GET /api/graph</c> answers for one Project: every issue its read asks for across Linear's pages
+/// (<see cref="MapWindowTests"/> has which ones), the far ends outside it, and only <c>blocks</c> and <c>related</c> relations, with archived issues and every
 /// relation touching one excluded and resolved blockers kept (DR 052 §1 §5; plan API contract, b995a19).
 /// </summary>
 public sealed class MapGraphTests : IDisposable
@@ -33,7 +33,7 @@ public sealed class MapGraphTests : IDisposable
             .Select(r => $"{r.GetProperty("id")} {r.GetProperty("type")} {r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
     [Fact]
-    [Trait("Job", "contract: DR 052 §1 (the whole Project: every issue across Linear's pages)")]
+    [Trait("Job", "contract: DR 052 §1 (every issue the map shows, across Linear's pages)")]
     public async Task EveryIssue_IsRead_AcrossPages()
     {
         static string Page(int from, int count) => string.Join(",", Enumerable.Range(from, count).Select(n => Node(Issue(n))));
@@ -51,7 +51,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: plan API contract (b995a19) Graph project and Issue fields: state with colour, assignee, parent, team, project, labels with colour")]
+    [Trait("Job", "contract: plan API contract (b995a19) Graph project and Issue fields: state with colour, assignee, parent, team, project, labels with colour; DYD-3250 when it was opened and closed")]
     public async Task EachIssue_CarriesItsFields()
     {
         Linear.Serve(_ => IssuesPage(string.Join(",",
@@ -72,6 +72,7 @@ public sealed class MapGraphTests : IDisposable
             (state.GetProperty("name").GetString(), state.GetProperty("type").GetString(), state.GetProperty("color").GetString()));
         Assert.Equal("Ada", one.GetProperty("assignee").GetString());
         Assert.Equal(("t-dyd", "DYD"), (one.GetProperty("team").GetProperty("id").GetString(), one.GetProperty("team").GetProperty("key").GetString()));
+        Assert.Equal(("2026-12-01T09:00:00.000Z", null), (one.GetProperty("createdAt").GetString(), one.GetProperty("closedAt").GetString()));
         Assert.Equal((ProjectId, "Map"),
             (one.GetProperty("project").GetProperty("id").GetString(), one.GetProperty("project").GetProperty("name").GetString()));
         var label = Assert.Single(one.GetProperty("labels").EnumerateArray());
@@ -103,11 +104,8 @@ public sealed class MapGraphTests : IDisposable
     [Trait("Job", "contract: DR 052 §5 (a far end outside the Project is external, with its Project or none)")]
     public async Task FarEndsOutsideTheProject_AreExternal_WithTheirProjectOrNone()
     {
-        Linear.Serve(_ => IssuesPage(Node(Issue(1),
-            relations: Connection(Outgoing("r-out", "related", Issue(9, project: InOther))),
-            inverseRelations: Connection(string.Join(",",
-                Incoming("r-none", "blocks", Issue(8, project: NoProject)),
-                Incoming("r-other", "blocks", Issue(9, project: InOther)))))));
+        new LinearBoard().Add(1).Add(8, project: NoProject).Add(9, project: InOther)
+            .Related(1, 9).Blocks(8, 1).Blocks(9, 1).ServeOn(Linear);
 
         var graph = await Graph();
 
@@ -116,7 +114,7 @@ public sealed class MapGraphTests : IDisposable
         var external = graph.GetProperty("external").EnumerateArray().ToDictionary(i => i.GetProperty("id").GetString()!);
         Assert.Equal(JsonValueKind.Null, external["id-8"].GetProperty("project").ValueKind);
         Assert.Equal("p-other", external["id-9"].GetProperty("project").GetProperty("id").GetString());
-        Assert.Equal(["r-none blocks id-8>id-1", "r-other blocks id-9>id-1", "r-out related id-1>id-9"], Relations(graph));
+        Assert.Equal(["r-blocks-8-1 blocks id-8>id-1", "r-blocks-9-1 blocks id-9>id-1", "r-related-1-9 related id-1>id-9"], Relations(graph));
     }
 
     [Theory]
@@ -126,16 +124,14 @@ public sealed class MapGraphTests : IDisposable
     [InlineData("incoming far end")]
     public async Task AnArchivedIssue_IsExcluded_WithEveryRelationTouchingIt(string where)
     {
-        Linear.Serve(_ => IssuesPage(where switch
+        var board = new LinearBoard().Add(1);
+        _ = where switch
         {
-            "member" => string.Join(",",
-                Node(Issue(1), inverseRelations: Connection(Incoming("r1", "blocks", Archived(Issue(3))))),
-                Node(Archived(Issue(3)), relations: Connection(Outgoing("r1", "blocks", Issue(1))))),
-            "outgoing far end" => Node(Issue(1),
-                relations: Connection(Outgoing("r1", "blocks", Archived(Issue(9, project: InOther))))),
-            _ => Node(Issue(1),
-                inverseRelations: Connection(Incoming("r1", "related", Archived(Issue(9, project: NoProject))))),
-        }));
+            "member" => board.Add(3, archived: true).Blocks(3, 1),
+            "outgoing far end" => board.Add(9, project: InOther, archived: true).Blocks(1, 9),
+            _ => board.Add(9, project: NoProject, archived: true).Related(9, 1),
+        };
+        board.ServeOn(Linear);
 
         var graph = await Graph();
 
@@ -159,43 +155,39 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-264 an issue with more than ten relations each way overflows into further pages, read until both lists end")]
+    [Trait("Job", "trap: DYD-264 an issue with more relations than one page holds overflows into further pages, read until both lists end")]
     public async Task RelationsPastTheFirstPage_AreReadUntilBothListsEnd()
     {
-        // Linear's first page holds ten each way: 13 outgoing and 13 incoming relations overflow both lists.
-        static string Out(int from, int to, string project = InOther) =>
-            string.Join(",", Enumerable.Range(from, to - from + 1).Select(n => Outgoing($"r-o{n}", "blocks", Issue(n, project: project))));
-        static string In(int from, int to, string project = InOther) =>
-            string.Join(",", Enumerable.Range(from, to - from + 1).Select(n => Incoming($"r-i{n}", "related", Issue(n, project: project))));
-        Linear.Serve(call => (call.Operation, call.Var("after"), call.Var("invAfter")) switch
+        static string Out(int from, int to) =>
+            string.Join(",", Enumerable.Range(from, to - from + 1).Select(n => Outgoing($"r-o{n}", "blocks", $"\"id\":\"id-{n}\"")));
+        static string In(int from, int to) =>
+            string.Join(",", Enumerable.Range(from, to - from + 1).Select(n => Incoming($"r-i{n}", "related", $"\"id\":\"id-{n}\"")));
+        Linear.Serve(call => (call.Operation, call.Var("after")) switch
         {
-            ("ProjectIssues", _, _) => IssuesPage(Node(Issue(1),
-                relations: Connection(Out(101, 110), more: true, cursor: "out1"),
-                inverseRelations: Connection(In(201, 210), more: true, cursor: "in1"))),
-            ("IssueRelationsPage", "out1", "in1") => RelationsPage(
-                Connection(Out(111, 113), cursor: "out2"),
-                Connection(In(211, 212), more: true, cursor: "in2")),
-            // A finished list keeps its last cursor and answers an empty page.
-            ("IssueRelationsPage", "out2", "in2") => RelationsPage(
-                Connection("", cursor: "out2"),
-                Connection(In(213, 213, NoProject), cursor: "in3")),
-            _ => throw new InvalidOperationException($"unexpected {call.Operation} {call.Var("after")} {call.Var("invAfter")}"),
+            ("MapIssues", _) => IssuesPage(Node(Issue(1),
+                relations: Connection(Out(101, 125), more: true, cursor: "out1"),
+                inverseRelations: Connection(In(201, 225), more: true, cursor: "in1"))),
+            ("IssueOutgoingPage", "out1") => MorePage("relations", Connection(Out(126, 128))),
+            ("IssueIncomingPage", "in1") => MorePage("inverseRelations", Connection(In(226, 227), more: true, cursor: "in2")),
+            ("IssueIncomingPage", "in2") => MorePage("inverseRelations", Connection(In(228, 228))),
+            ("MapLinkedIssues", _) => LinkedPage([.. Enumerable.Range(101, 28).Concat(Enumerable.Range(201, 28)).Select(n => Issue(n, project: InOther))]),
+            _ => throw new InvalidOperationException($"unexpected {call.Operation} {call.Var("after")}"),
         });
 
         var graph = await Graph();
 
-        var expected = Enumerable.Range(101, 13).Select(n => $"r-o{n}").Concat(Enumerable.Range(201, 13).Select(n => $"r-i{n}"));
+        var expected = Enumerable.Range(101, 28).Select(n => $"r-o{n}").Concat(Enumerable.Range(201, 28).Select(n => $"r-i{n}"));
         Assert.Equal(expected.Order(), graph.GetProperty("relations").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).Order());
-        Assert.Equal(Enumerable.Range(101, 13).Concat(Enumerable.Range(201, 13)).Select(n => $"id-{n}").Order(), Ids(graph, "external"));
-        Assert.Equal(2, Linear.CallsTo("IssueRelationsPage"));
-        Assert.All(Linear.Calls.Where(call => call.Operation == "IssueRelationsPage"), call => Assert.Equal("id-1", call.Var("id")));
+        Assert.Equal(Enumerable.Range(101, 28).Concat(Enumerable.Range(201, 28)).Select(n => $"id-{n}").Order(), Ids(graph, "external"));
+        Assert.Equal(5, Linear.Calls.Count);
+        Assert.All(Linear.Calls.Where(call => call.Operation.EndsWith("Page", StringComparison.Ordinal)), call => Assert.Equal("id-1", call.Var("id")));
     }
 
     [Fact]
     [Trait("Job", "contract: plan API contract (b995a19) not_found 404 when an issue whose relations overflow is gone mid-read")]
     public async Task AnOverflowingIssueGoneMidRead_IsNotFound()
     {
-        Linear.Serve(call => call.Operation == "ProjectIssues"
+        Linear.Serve(call => call.Operation == "MapIssues"
             ? IssuesPage(Node(Issue(1), relations: Connection("", more: true, cursor: "c")))
             : """{"data":{"issue":null}}""");
         Answer? answer = null;

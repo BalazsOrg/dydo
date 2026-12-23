@@ -31,6 +31,7 @@ internal static class CheckDocValidator
         var rules = CreateRules(linkResolver, typesService);
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };
         result.AddRange(ExplainsCheck.Validate(docsToValidate, basePath));
+        result.AddRange(DecisionCitationCheck.Validate(docsToValidate, allDocs, basePath));
         if (baseRef != null)
             result.AddRange(ExplainsCheck.Warnings(docsToValidate, basePath, baseRef)
                 .Select(message => new Violation("explains", "Explains", message, ViolationSeverity.Warning)));

@@ -66,7 +66,7 @@ explains:
 
 DynaDocs (dydo) is a documentation, skill-authoring, and guardrail framework for AI coding assistants.
 It makes durable project context explicit and versioned, then authors shared methods as native skills
-for coding agent runtimes. Linear owns live project management; dydo/Git owns knowledge, temporary feature specs and reviewed proof.
+for coding agent runtimes. Linear owns live project management; dydo/Git owns knowledge and reviewed proof.
 
 This repository is both the dydo implementation and a living example of its documentation model. Claude
 Code and Codex own runtime identity, permissions, process lifecycle, worktree isolation, and native
@@ -82,8 +82,8 @@ agent coordination.
 - **Documentation tooling** - `dydo check`, `dydo fix`, indexes, and graph commands keep knowledge usable.
 - **Reviewed delivery knowledge** - Decisions, audits, and assimilation evidence remain in Git.
 
-dydo does not manage Linear objects or mirror their state. A fresh project scaffolds durable knowledge,
-with optional [working specs](../reference/working-specs/_working-specs.md); FutureFeatures live in Linear.
+dydo does not manage Linear objects or mirror their state. A fresh project scaffolds durable knowledge;
+feature specs and FutureFeatures live in Linear.
 
 ## Technology
 

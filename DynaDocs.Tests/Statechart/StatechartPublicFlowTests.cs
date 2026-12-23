@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Statechart;
 
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
@@ -122,7 +121,7 @@ public class StatechartPublicFlowTests
         using var scope = new StatechartTestDirectory();
         Model(scope.Path);
         var assets = new StatechartAssets();
-        var root = Path.Combine(scope.Path, "dependencies", assets.LockDigest, RuntimeInformation.RuntimeIdentifier);
+        var root = Path.Combine(scope.Path, "dependencies", assets.LockDigest, StatechartRuntime.Identifier);
         Directory.CreateDirectory(Path.Combine(root, "tlc"));
         File.WriteAllText(Path.Combine(root, ".statechart-store"), assets.LockDigest);
         var damaged = Path.Combine(root, "tlc", "tla2tools.jar");
@@ -139,7 +138,7 @@ public class StatechartPublicFlowTests
         using var scope = new StatechartTestDirectory();
         Model(scope.Path);
         var path = RequestOf(await Invoke(scope.Path, ["statechart", "spaced model.tla", "--out", "chart"]));
-        var store = new StatechartRequests(Home(scope.Path), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+        var store = new StatechartRequests(Home(scope.Path), new StatechartAssets(), StatechartRuntime.Identifier);
         var request = store.Load(path, validateInputs: false);
         Directory.CreateDirectory(request.Output);
         File.WriteAllText(Path.Combine(request.Output, "report.md"), "Bound breaks");
@@ -159,7 +158,7 @@ public class StatechartPublicFlowTests
         var resumed = await Invoke(scope.Path, ["statechart", "resume", "--request", path]);
         Assert.Equal(2, resumed.Exit);
         Assert.True(File.Exists(path));
-        var managed = new StatechartManaged(Home(scope.Path), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+        var managed = new StatechartManaged(Home(scope.Path), new StatechartAssets(), StatechartRuntime.Identifier);
         Assert.Equal(["node", "java", "tlc", "pele"], StatechartManaged.Missing(managed.Read()));
     }
 
@@ -209,7 +208,7 @@ public class StatechartPublicFlowTests
         await StatechartStandIns.WithoutCallerRuntimes(() => StatechartStandIns.Serve(served, async root =>
         {
             var assets = StatechartStandIns.Assets(StatechartStandIns.Lock(root, served, StatechartStandIns.Sha256(served["/tlc/tla2tools.jar"])));
-            var rid = RuntimeInformation.RuntimeIdentifier;
+            var rid = StatechartRuntime.Identifier;
             var home = Home(scope.Path);
             var flow = new StatechartFlow(home, assets, rid, Run);
             var store = new StatechartRequests(home, assets, rid);

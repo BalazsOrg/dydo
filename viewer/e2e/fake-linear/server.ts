@@ -62,9 +62,9 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
             .map(({ id, name, url, status, targetDate, completedAt, canceledAt }) => ({ id, name, url, status, targetDate, completedAt, canceledAt }))),
         },
       };
-    case 'ProjectIssues': {
+    case 'MapIssues': {
       const project = find(workspace.projects, variables['projectId']);
-      const issues = workspace.issues.filter((issue) => issue.projectId === project.id);
+      const issues = workspace.issues.filter((issue) => issue.projectId === project.id && inWindow(issue));
       return {
         project: {
           id: project.id,
@@ -74,21 +74,30 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
         },
       };
     }
+    case 'MapAncestors':
+    case 'MapLinkedIssues': {
+      const named = workspace.issues.filter((issue) => query.includes(`"${issue.id}"`));
+      return { issues: connection(named.filter((issue) => operation === 'MapAncestors' || inWindow(issue)).map((issue) => projectIssue(workspace, issue))) };
+    }
     default:
       throw new Error(`the fake Linear does not answer ${String(operation)}`);
   }
 }
 
+/** What the map's filter asks for: open issues, and those closed in the last three days. */
+function inWindow(issue: FakeIssue): boolean {
+  return issue.closedAt === null || Date.now() - Date.parse(issue.closedAt) <= 3 * 24 * 60 * 60 * 1000;
+}
+
 function projectIssue(workspace: Workspace, issue: FakeIssue) {
-  const fields = (id: string) => issueFields(workspace, find(workspace.issues, id));
   return {
     ...issueFields(workspace, issue),
     relations: connection(workspace.relations
       .filter((relation) => relation.from === issue.id)
-      .map((relation) => ({ id: relation.id, type: relation.type, relatedIssue: fields(relation.to) }))),
+      .map((relation) => ({ id: relation.id, type: relation.type, relatedIssue: { id: relation.to } }))),
     inverseRelations: connection(workspace.relations
       .filter((relation) => relation.to === issue.id)
-      .map((relation) => ({ id: relation.id, type: relation.type, issue: fields(relation.from) }))),
+      .map((relation) => ({ id: relation.id, type: relation.type, issue: { id: relation.from } }))),
   };
 }
 
@@ -105,13 +114,28 @@ function issueFields(workspace: Workspace, issue: FakeIssue) {
     title: issue.title,
     url: issue.url,
     archivedAt: null,
+    createdAt: issue.createdAt,
+    completedAt: issue.state.type === 'completed' ? issue.closedAt : null,
+    canceledAt: issue.state.type === 'completed' ? null : issue.closedAt,
     state: issue.state,
     assignee: issue.assignee === null ? null : { name: issue.assignee },
-    parent: null,
+    parent: parentOf(workspace, issue),
     team: { id: issue.teamId, key: find(workspace.teams, issue.teamId).key },
     project: project === null ? null : { id: project.id, name: project.name },
     labels: { nodes: issue.labels },
   };
+}
+
+interface FakeParent {
+  id: string;
+  identifier: string;
+  parent: FakeParent | null;
+}
+
+function parentOf(workspace: Workspace, issue: FakeIssue): FakeParent | null {
+  if (issue.parentId === null) return null;
+  const parent = find(workspace.issues, issue.parentId);
+  return { id: parent.id, identifier: parent.identifier, parent: parentOf(workspace, parent) };
 }
 
 function find<T extends { id: string }>(items: T[], id: string | null | undefined): T {

@@ -16,7 +16,6 @@ explains:
 - DynaDocs.Tests/coverage/*platform*.*
 - DynaDocs.Tests/coverage/coverage_union.py
 - DynaDocs.Tests/coverage/windows_job.py
-- DynaDocs.Tests/coverage/release?proof*
 - viewer/*.json
 - viewer/*.config.ts
 - viewer/pnpm-lock.yaml
@@ -32,7 +31,6 @@ explains:
 - skills/productivity/animatic/PROVENANCE.md
 - .github/workflows/ci.yml
 - .github/workflows/coverage.yml
-- .github/workflows/guard-performance-proofs.yml
 ---
 
 # Testing Measurements
@@ -137,8 +135,9 @@ under the strict typecheck, but its own unused bindings are listed rather than j
 lacks is the walker, the clone and cycle gates, the unused-binding gate, and coverage measurement.
 The moment its bytes change, it leaves this gap and becomes a measured target.
 
-The `animatic` skill's JavaScript under `skills/productivity/animatic/scripts/` is vendored upstream
-code, which DR 048 excludes; it is not a gap. The same rule decides it: the skill's `PROVENANCE.md`
+The Node stack measures the adapted `animatic.mjs` CLI and its local modules under
+`skills/productivity/animatic/scripts/`. Only `frames.mjs` still matches upstream.
+DR 048 excludes that file from measurement. The skill's `PROVENANCE.md`
 pins the upstream commit and lists each script's Git blob hash, and the inventory lists a script
 still byte-identical to its line in `excluded` with the reason `vendored-upstream`, its `origin`
 carrying the record, commit, upstream path and blob. No node static or coverage row reads it, knip's
@@ -199,35 +198,6 @@ Native error codes are read in the native call's own statement, as in
 and each visit flushes its trace through a P/Invoke that replaces the thread's last error. Visits
 fall at statement and branch boundaries, so a read in a later statement sees the visit's error,
 not the native call's.
-
-## Dormant guard performance proofs
-
-The guard performance proofs are currently unavailable. The test rewrite removed
-`BashCommandAnalyzerTests`, including the proofs and their coverage witnesses. The map in
-`DynaDocs.Tests/coverage/release-proofs.json` still names them
-([DYD-1227](https://linear.app/bodnar-balazs/issue/DYD-1227)).
-
-The proofs measured time and memory on commands up to 100,000 characters long.
-[DYD-859](https://linear.app/bodnar-balazs/issue/DYD-859) reserves them for fundamental changes
-to command reading, a new reader architecture or a suspected regression. They stay out of
-ordinary test runs, routine CI and required checks. Instrumented coverage should run the
-cheaper witnesses and the `Shared` proofs, which serve as their own witnesses.
-
-The test project no longer sets a runsettings filter. For coverage, the .NET runner applies
-the map's `PerformanceProof!=Release` filter on Linux. On Windows it selects the tests named
-in `dotnet-platforms.json`.
-
-The local command, `.static-gates/python/bin/python DynaDocs.Tests/coverage/release_proof.py run`,
-requires the full-gate lock and 8G cap. It requests an uninstrumented Release build in an
-isolated worktree with `-p:PerformanceProofs=true` and selects
-`PerformanceProof=Release|PerformanceProof=Shared`. The project no longer uses that property.
-The runner requires all 120 mapped results, including the Release build check, to pass. It writes
-`DynaDocs.Tests/coverage/results/release-proof/receipt.json`. Without the deleted tests, the
-local run cannot produce a passing receipt.
-
-Missing results give no evidence of a slowdown. Diagnose a measured regression without relaxing
-the bounds or rerunning until it passes. The passing runs on `3b08adaf` and `30c2884c` are
-historical evidence for [DYD-723](https://linear.app/bodnar-balazs/issue/DYD-723).
 
 ## Recorded gate correction: three dynamic Vulture uses
 
