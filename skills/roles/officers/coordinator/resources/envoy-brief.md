@@ -49,7 +49,7 @@ After release check the whole path again against prior reports.
 | Grilling | `/grilling` and `/domain-modeling` |
 | Walkthrough | `/walkthrough` |
 | Wayfinding | `/wayfinder` |
-| Question at stage `research` | `/ticket-captain`, with its Research resource |
+| Question at stage `research` | `/ticket-captain` and `/research` |
 | Choice needing preparation | Defer to the convening captain on its own ticket by `/council`. No separate dispatch. |
 | Question at stage `his-call` | `/co-thinker` |
 | Enablement | Name `/wizard` in every Enablement brief. Use it only for setup he runs. Otherwise show the verified step only he can take. |

@@ -185,7 +185,7 @@ public sealed class SurveyFindingsTests : IDisposable
     public void OrdinaryReviewsAndSubReviews_KeepTheirOffers_EvenWhenTheParentRowIsMissing(string type, string offer)
     {
         const string round = "Review,Inquisition";
-        _board.Add(1, "started", "Ada", labels: round)
+        _board.Add(1, "started", "Ada", labels: round).Add(99, "started", labels: round, project: InOther)
             .Add(2, type, labels: "Review,Ticket review")
             .Add(3, type, labels: round).Under(1, 3)
             .Add(4, type, labels: round).Under(99, 4)
