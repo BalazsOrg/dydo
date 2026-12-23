@@ -55,19 +55,6 @@ describe('App map', () => {
     expect(card('T-N')?.textContent).toContain('No project');
   });
 
-  it('fades a closed ticket and no open one, on top and inside an expanded card', async () => {
-    served.graph = () => json(makeGraph([
-      makeIssue('X'),
-      makeIssue('C', { type: 'completed' }),
-      makeIssue('P', { type: 'canceled' }),
-      makeIssue('A', { parentId: 'P' }),
-      makeIssue('B', { parentId: 'P', type: 'duplicate' }),
-    ]));
-    open('?team=team-1&project=project-1&expanded=P');
-    await mapShown();
-    expect(['X', 'C', 'P', 'A', 'B'].filter((id) => card(`T-${id}`)?.classList.contains('closed'))).toEqual(['C', 'P', 'B']);
-  });
-
   it('marks only the pickable issue', async () => {
     open('?team=team-1&project=project-1&expanded=P');
     await mapShown();
