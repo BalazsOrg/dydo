@@ -35,10 +35,14 @@ def static_stacks(root):
 
 
 def strings(value):
+    """Every string a finding holds, its paths among them, whatever its collector calls them."""
     if isinstance(value, str):
         return {value}
-    nested = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
-    return set().union(*map(strings, nested))
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, list):
+        return set()
+    return set().union(*map(strings, value))
 
 
 def unmeasured(summary, commit):

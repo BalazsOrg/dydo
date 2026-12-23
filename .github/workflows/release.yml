@@ -19,14 +19,15 @@
 #      never blocks, and a product bug it shows gets a ticket.
 #   5. Once, before the first tag that carries Dydo.Analyzers and eslint-plugin-dydo,
 #      the maintainer readies both registries; neither package exists there yet.
-#      npm: trusted publishing is set per package, and only on a package that exists.
+#      npm: trusted publishing is set per package, and only on a package that exists. A new
+#      trusted publisher expires unless it publishes within 2 days, so do b and c just before the tag.
 #        a. With npm >= 11.15.0 and account 2FA on, publish a placeholder from a
 #           scratch copy of lint/eslint-plugin-dydo:
 #           `npm version 0.0.0 --no-git-tag-version`, then `npm publish --access public`.
 #        b. `npm trust github eslint-plugin-dydo --file release.yml --repo BalazsOrg/dydo --env npm --allow-publish`,
 #           or npmjs.com > eslint-plugin-dydo > Settings > Trusted Publisher > GitHub
 #           Actions with BalazsOrg, dydo, release.yml and environment npm.
-#        c. Check that dydo's own trusted publisher names BalazsOrg/dydo too.
+#        c. Give dydo itself the same trusted publisher; npm cannot edit one, so delete the old one.
 #      NuGet: nuget.org > Trusted Publishing, the policy the nuget job logs in with
 #      (owner balazsbodnar). Its Repository Owner is BalazsOrg, Repository dydo,
 #      Workflow File release.yml, Environment nuget, and its scope allows pushing new
