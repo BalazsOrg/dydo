@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { earlier } from "./animatic-record.mjs";
 
 const project = n => ".animatic-packages-" + n;
 
@@ -103,6 +104,7 @@ function recordedStory(f, audio) {
   f.put("story.json", JSON.stringify([{ audio, seconds: 1, frame: { type: "title", headline: "Recorded" } }]));
   f.put(audio, recording());
   f.put("build/01.png", "frame");
+  earlier(f, "build/01.png");
 }
 
 // Job: trap: DYD-2603, an actual input take and a caller's concat list were overwritten even on failure.
@@ -115,6 +117,7 @@ for (const verb of ["stitch", "build"]) {
       if (verb === "stitch") f.put("build/track.wav", "existing track");
       f.put("build/frames.ffconcat", "existing list");
       f.put("result.mp4", "previous movie");
+      earlier(f, "result.mp4");
       const scratch = f.file("private temp");
       fs.mkdirSync(scratch);
       const env = { TMPDIR: scratch, TMP: scratch, TEMP: scratch, EXPECT_FRAMES: "30" };
