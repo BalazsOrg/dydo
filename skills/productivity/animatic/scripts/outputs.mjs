@@ -27,6 +27,8 @@ class Outputs {
     this.loaded = new Set();
     this.staged = new Map();
     this.directories = new Map();
+    this.created = [];
+    this.published = [];
     this.retain = new Set();
   }
 
@@ -53,7 +55,18 @@ class Outputs {
   }
 
   scratch(dir) {
-    if (!this.directories.has(dir)) this.directories.set(dir, fs.mkdtempSync(path.join(dir, ".animatic-")));
+    if (!this.directories.size) {
+      for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143]]) {
+        process.once(signal, () => process.exit(code));
+      }
+    }
+    if (!this.directories.has(dir)) {
+      const missing = [];
+      for (let at = dir; !fs.existsSync(at); at = path.dirname(at)) missing.push(at);
+      fs.mkdirSync(dir, { recursive: true });
+      this.created.push(...missing);
+      this.directories.set(dir, fs.mkdtempSync(path.join(dir, ".animatic-")));
+    }
     return this.directories.get(dir);
   }
 
@@ -68,9 +81,29 @@ class Outputs {
     return temp;
   }
 
+  unchanged(file) {
+    return JSON.stringify(keys(file)) === JSON.stringify(this.reserved.get(file));
+  }
+
+  keep(file) {
+    const temp = this.staged.get(file);
+    const copy = temp + ".keep";
+    try {
+      if (!this.unchanged(file)) return;
+      fs.copyFileSync(temp, copy);
+      fs.renameSync(copy, file);
+      this.staged.delete(file);
+    } catch {
+      fs.rmSync(copy, { force: true });
+    }
+  }
+
+  afterPublish(work) {
+    this.published.push(work);
+  }
+
   replace(file, temp) {
-    const expected = this.reserved.get(file);
-    if (JSON.stringify(keys(file)) !== JSON.stringify(expected)) throw Error("Output changed: " + file);
+    if (!this.unchanged(file)) throw Error("Output changed: " + file);
     if (!fs.lstatSync(temp).isFile()) throw Error("Missing staged output: " + temp);
     const dir = this.scratch(path.dirname(file));
     const backup = fs.existsSync(file) ? path.join(dir, "previous", path.basename(file)) : null;
@@ -119,11 +152,15 @@ class Outputs {
       if (this.retain.size) throw new AggregateError(failures, "Rollback incomplete. Inspect " + [...this.retain].join(", "));
       throw error;
     }
+    for (const work of this.published) work();
   }
 
   cleanup() {
     for (const dir of this.directories.values()) {
       if (!this.retain.has(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    }
+    for (const dir of this.created) {
+      if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
     }
   }
 }
@@ -171,21 +208,21 @@ function planOutputs(sb, house) {
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
 }
 
-// Seed only the requested cached takes. New or regenerated voices stay private
-// until the entire command succeeds, just like screenshots and the final MP4.
 async function voiceStage({ build, moments }) {
   const temp = outputs.scratch(path.join(build, "voice"));
   fs.mkdirSync(path.join(temp, "voice"));
   const key = ttsKey();
+  const takes = new Map();
   for (const m of moments) {
     if (m.say === undefined || m.audio) continue;
     const dest = voiceFile(build, m, key);
     const wav = outputs.stage(dest, voiceFile(temp, m, key));
     if (fs.existsSync(dest)) fs.copyFileSync(dest, wav);
+    takes.set(wav, dest);
     m.generated = true;
   }
   if (moments.some(m => m.generated)) checkJobParent(path.join(temp, "voice"));
-  await speak({ build: temp, moments });
+  await speak({ build: temp, moments, keep: wav => outputs.keep(takes.get(wav)) });
 }
 
 export { outputs, planOutputs, voiceStage };

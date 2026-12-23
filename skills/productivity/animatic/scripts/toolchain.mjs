@@ -96,9 +96,15 @@ function firstArgument(text) {
   return text.trim().match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/)?.slice(1).find(Boolean);
 }
 
+function expand(word) {
+  return word.replace(/^~(?=\/)/, () => os.homedir())
+    .replace(/\$(?:\w+|\{\w+\})/g, name => process.env[name.replace(/\W/g, "")] ?? "");
+}
+
 function checkCommand(command) {
-  const bin = typeof command === "string" && firstArgument(command);
-  if (!bin) die("missing --tts-command");
+  const program = typeof command === "string" && firstArgument(command.trim().replace(/^(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+)+/, ""));
+  if (!program) die("missing --tts-command");
+  const bin = expand(program);
   const name = path.basename(bin).toLowerCase().replace(/\.(exe|cmd)$/, "");
   if (["npx", "npm", "pnpm", "yarn", "bunx", "uvx", "pipx"].includes(name)) {
     die("use an installed voice executable instead of an on-demand installer");
@@ -106,7 +112,7 @@ function checkCommand(command) {
   if (!onPath(bin)) die(`voice command unavailable: ${bin}`);
   if (name === "piper") {
     const model = firstArgument(command.split(/\s(?:--model|-m)(?:=|\s+)/)[1] ?? "");
-    const file = model?.replace(/^~\//, () => os.homedir() + path.sep);
+    const file = model && expand(model);
     if (!file || !isFile(file)) die(`Piper requires a local --model file: ${model ?? "missing"}`);
   }
 }

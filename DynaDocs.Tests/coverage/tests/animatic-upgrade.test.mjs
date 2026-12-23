@@ -122,7 +122,7 @@ for (const terminal of [false, true]) {
     assert.equal(f.read("Other"), terminal ? "xxxx" : "xx");
     if (terminal) {
       stopped(result, /failed 4 times/);
-      assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
+      assert.equal(fs.readdirSync(f.file("build/voice")).length, 1);
       preserved(f);
     } else {
       succeeds(result, /voiced/);
@@ -333,7 +333,7 @@ test("upgrade local Kokoro voice lost between lines", t => {
   const env = { SYNTH_OK: "1" };
   succeeds(f.run("check"), /Ready/);
   stopped(f.run("build", noTarget, env), /af_heart/);
-  assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
+  assert.equal(fs.readdirSync(f.file("build/voice")).length, 1);
   preserved(f);
   succeeds(f.run("build", [...noTarget, "--voice", "af_bella"], env), /voiced 2 lines/);
   assert.equal(f.actions(), "");

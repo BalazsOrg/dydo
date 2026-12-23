@@ -81,9 +81,9 @@ function failedWrite(t) {
   `);
 }
 
-// Job: trap: DYD-2612, an actual partial calibration write was outside rollback.
+// Job: trap: DYD-2612, an actual partial output write was outside rollback.
 for (const verb of ["build", "stitch"]) {
-  for (const failure of ["rates.json", "timeline.json"]) {
+  for (const failure of ["timeline.json"]) {
     test("late write failure in " + verb + " at " + failure, t => {
       const f = failedWrite(t);
       const old = ["animatic.mp4", "sheet.png", "build/01.png", "build/timeline.json"];

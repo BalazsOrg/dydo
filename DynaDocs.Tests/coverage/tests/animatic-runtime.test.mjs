@@ -88,13 +88,15 @@ for (const verb of ["say", "speak", "build"]) {
   }
 }
 
-// Job: trap: only the failed member of a mixed batch may be retried.
+// Job: trap: DYD-3715, only the failed member of a mixed batch may be voiced again, in this run or the next.
 test("conversion outcome keeps good peers while a line fails repeatedly", t => {
   const f = converter(t);
   const result = f.run("speak", command, { CONVERSION: "peers", WPS: "20" });
   stopped(result, /failed 4 times/);
   assert.equal(f.read("conversions").length, 5);
-  assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
+  assert.equal(fs.readdirSync(f.file("build/voice")).length, 1);
+  clean(f);
+  succeeds(f.run("speak", command, { CONVERSION: "retry", WPS: "20" }), /voiced 1 line \(1 cached\)/);
   clean(f);
 });
 

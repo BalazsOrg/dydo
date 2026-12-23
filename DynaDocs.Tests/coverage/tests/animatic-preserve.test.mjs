@@ -84,6 +84,7 @@ for (const alias of ["symlink", "hardlink", "parent"]) {
     const result = f.run("build", ["-o", alias === "parent" ? "alias/art.png" : "alias"], env);
     assert.equal(f.read("art.png"), "original");
     assert.equal(f.read(alias === "parent" ? "alias/art.png" : "alias"), "original");
+    if (alias === "parent") fs.unlinkSync(f.file("alias"));
     preserved(f);
     stopped(result, /collision|conflict/i);
   });
@@ -224,14 +225,14 @@ test("preserve generated voice used as input or movie", t => {
   preserved(f);
 });
 
-// Job: trap: a failed build's first voice or frame must not leak into a later build.
-test("preserve empty destinations on late failure", t => {
+// Job: trap: DYD-3715, a failed build leaves no first frame or movie behind, but keeps the narration it finished.
+test("preserve empty destinations and finished narration on late failure", t => {
   const f = scene(t);
   for (const name of outputs) f.hide(name);
   f.put("story.json", JSON.stringify([{ image: "art.png", say: "Hello" }]));
   stopped(f.run("build", [], { SYNTH_OK: "1", WPS: "20", BLOCK_MOVE: "build/timeline.json" }), /blocked publication/);
   for (const name of outputs) assert.ok(!fs.existsSync(f.file(name)), name);
-  assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
+  assert.equal(fs.readdirSync(f.file("build/voice")).length, 1);
   preserved(f, []);
 });
 

@@ -87,6 +87,9 @@ const voiced = (wav) => {
 };
 
 async function synthBatch(todo, errors) {
+  const finish = j => {
+    if (voiced(j.wav)) j.keep?.(j.wav);
+  };
   const command = flags["tts-command"];
   const engine = command ? null : engineName();
   const attempt = async (j) => {
@@ -97,6 +100,7 @@ async function synthBatch(todo, errors) {
         else if (engine === "kokoro") await speakKokoro(j.text, j.wav, base);
         else await speakOne(engine, j.text, j.wav, base);
       }, path.dirname(j.wav));
+      finish(j);
     } catch (e) {
       errors.set(j, e.message);
     }
@@ -104,6 +108,7 @@ async function synthBatch(todo, errors) {
   if (!command && engine === "sapi") {
     try {
       await withScratch(dir => speakSapi(todo, dir), path.dirname(todo[0].wav));
+      todo.forEach(finish);
     } catch (e) {
       for (const j of todo) errors.set(j, e.message);
     }
@@ -171,20 +176,27 @@ const readRates = () => {
 // Keep the numeric keys for older readers. Only measurements taken from
 // speech samples are reliable enough to reject a plan before synthesis.
 const measuredRate = key => readRates()["pcm:" + key];
-const saveRate = (key, rate, stage) => {
-  fs.mkdirSync(HOME, { recursive: true });
+const saveRate = (key, rate) => {
   const measured = Number(rate.toFixed(3));
-  fs.writeFileSync(stage(RATES), JSON.stringify({ ...readRates(), [key]: measured, ["pcm:" + key]: measured }, null, 2));
+  const temp = `${RATES}.${process.pid}`;
+  try {
+    fs.mkdirSync(HOME, { recursive: true });
+    fs.writeFileSync(temp, JSON.stringify({ ...readRates(), [key]: measured, ["pcm:" + key]: measured }, null, 2));
+    fs.renameSync(temp, RATES);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    console.warn(`speaking rate not saved: ${error.message}`);
+  }
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 
-const speak = async ({ build, moments }) => {
+const speak = async ({ build, moments, keep }) => {
   const key = ttsKey();
   const takes = new Map();
   for (const m of moments) {
     if (m.say === undefined || m.audio) continue;
     m.audio = voiceFile(build, m, key);
-    if (!takes.has(m.audio)) takes.set(m.audio, { text: m.say, wav: m.audio, where: `entry ${m.n}` });
+    if (!takes.has(m.audio)) takes.set(m.audio, { text: m.say, wav: m.audio, where: `entry ${m.n}`, keep });
   }
   const jobs = [...takes.values()].filter(j => !voiced(j.wav));
   await synthAll(jobs);

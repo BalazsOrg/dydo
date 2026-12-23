@@ -104,7 +104,7 @@ const stitch = async ({ movie: out, build, moments }) => {
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
   fs.writeFileSync(outputs.stage(path.join(build, "timeline.json")), JSON.stringify(timeline, null, 2));
   if (spokenSamples > 20 * SR && spokenWords > 0) {
-    saveRate(key, spokenWords * SR / spokenSamples, file => outputs.stage(file));
+    outputs.afterPublish(() => saveRate(key, spokenWords * SR / spokenSamples));
   }
   return { out, movie, timeline, images, total: t, frames };
 };

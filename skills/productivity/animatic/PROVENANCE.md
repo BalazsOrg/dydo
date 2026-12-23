@@ -24,8 +24,9 @@ the stitcher's file output. It tests conversion of recordings and fresh speech t
 48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
 Sheet HTML, speech sources, converted takes, stitch inputs and verification
 lists use private temporary directories. Commands check declared inputs and local files
-requested by the browser for output collisions. They stage deliverables and speech
-calibration privately. A build verifies the staged movie before
+requested by the browser for output collisions. They stage deliverables
+privately, keep each checked take as it is voiced, and save the speaking rate after
+publication. A build verifies the staged movie before
 publication and rolls back earlier replacements if publication fails. Screenshots use
 the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing
