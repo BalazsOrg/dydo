@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
 /// <summary>
-/// The merge-route hard blocks (DYD-425, DR 061 decision 7): agents merge only through dydo merge,
-/// into a feature/* branch, and the default branch is the user's. Every caller, top-level or
+/// The merge-route hard blocks (DYD-425, DR 061 decision 7): agents merge only through dydo merge, which
+/// judges itself what may land on the default branch; no other way there is an agent's. Every caller, top-level or
 /// sub-agent, is refused a raw PR merge (<see cref="PrCallScanner.FindMergeRoutes"/>; gh's base is not
 /// readable offline, so every base), a default-branch change, and a git push that updates
 /// <c>master</c>, <c>main</c> (any case) or the name the local <c>origin/HEAD</c> points at. A push
@@ -23,11 +23,11 @@ public static partial class GuardCommand
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.Merge) is { } merge)
             return RefusePr("BLOCKED: Agents merge PRs only through dydo merge, never with gh or the GitHub API (DR 061).",
                 $"  Detected: {merge.Form}",
-                "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <feature-tip sha40>,",
-                "  which merges a reviewed PR into its feature/* branch. Read the feature tip from the branch ref",
-                "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid;",
-                "  dydo merge does not merge into the default branch: a one-way change lands there by the",
-                "  user's click, and a two-way change's AFK route is not built yet.");
+                "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <base-tip sha40>,",
+                "  which merges a reviewed PR into its feature/* branch. Read the base's tip from the branch ref",
+                "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid.",
+                "  Into the default branch it merges only a two-way PR with complete evidence; when it refuses,",
+                "  the PR waits for the user's click.");
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.DefaultBranchChange) is { } change)
             return RefusePr("BLOCKED: Agents do not change the repository's default branch; the default branch is the user's (DR 061).",
                 $"  Detected: {change.Form}",
@@ -40,7 +40,7 @@ public static partial class GuardCommand
             if (PushedBranch(push.Destination!, tree) is { } branch && DefaultBranchMatch(branch, tree) is { } target)
                 return RefusePr($"BLOCKED: This git push updates {target}, the default branch, and the default branch is the user's (DR 061).",
                     $"  Detected: {push.Form}",
-                    "  Push your own branch and integrate it into its feature/* branch with dydo merge.");
+                    "  Push your own branch, open a PR from it and merge that with dydo merge.");
         }
         return null;
     }
