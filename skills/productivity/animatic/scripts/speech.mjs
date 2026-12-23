@@ -6,11 +6,17 @@ import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE
 
 // Older writers could cache a playable fragment after a failed command.
 // Leave those files intact and share only takes from the checked writer.
+const numbered = (base, n, extension) => base + (n > 1 ? "-" + n : "") + extension;
+
 const voiceFile = (build, m, key) => {
-  const base = path.join(build, "voice", sha(`pcm-v2\n${key}\n${m.say}`));
+  const dir = path.join(build, "voice");
+  const base = sha(`pcm-v2\n${key}\n${m.say}`);
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+  const take = names.find(name => name.startsWith(base) && /^(-\d+)?\.wav$/.test(name.slice(base.length)) && voiced(path.join(dir, name)));
+  if (take) return path.join(dir, take);
   for (let n = 1; ; n++) {
-    const file = base + (n > 1 ? "-" + n : "") + ".wav";
-    if (!fs.lstatSync(file, { throwIfNoEntry: false }) || voiced(file)) return file;
+    const file = path.join(dir, numbered(base, n, ".wav"));
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })) return file;
   }
 };
 
@@ -176,34 +182,18 @@ const voiceLabel = () => {
 // voice actually in use. stitch learns it from longer narrations.
 const LEGACY_RATES = path.join(HOME, "rates.json");
 const DEFAULT_RATE = 2.3;
-const rateFile = key => path.join(HOME, "rates", sha(key) + ".json");
+const rateFiles = key => [1, 2, 3, 4, 5, 6, 7, 8].map(n => path.join(HOME, "rates", numbered(sha(key), n, ".json")));
 const readRate = (file, key) => {
   try {
     const rate = JSON.parse(fs.readFileSync(file, "utf8"))[key];
     if (Number.isFinite(rate) && rate > 0) return rate;
   } catch {}
 };
-const measuredRate = key => readRate(rateFile(key), key) ?? readRate(LEGACY_RATES, "pcm:" + key);
-const storeRate = (file, key, text) => {
-  if (fs.existsSync(file) && !readRate(file, key)) throw Error("unrecognized file at " + file);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const scratch = fs.mkdtempSync(path.join(path.dirname(file), ".saving-"));
-  try {
-    const temp = path.join(scratch, path.basename(file));
-    fs.writeFileSync(temp, text);
-    fs.renameSync(temp, file);
-  } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
-  }
+const measuredRate = key => {
+  const rates = rateFiles(key).map(file => readRate(file, key)).filter(Boolean);
+  if (!rates.length) return readRate(LEGACY_RATES, "pcm:" + key);
+  return rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
 };
-const saveRate = (key, rate) => {
-  try {
-    storeRate(rateFile(key), key, JSON.stringify({ [key]: Number(rate.toFixed(3)) }));
-  } catch (error) {
-    console.warn(`speaking rate not saved cleanly: ${error.message}`);
-  }
-};
-const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 
 const addFile = (source, file) => {
   try {
@@ -213,6 +203,37 @@ const addFile = (source, file) => {
     fs.copyFileSync(source, file, fs.constants.COPYFILE_EXCL);
   }
 };
+
+const addRate = (source, files) => {
+  for (const file of files) {
+    try {
+      return addFile(source, file);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+};
+
+const storeRate = (key, text) => {
+  const dir = path.join(HOME, "rates");
+  fs.mkdirSync(dir, { recursive: true });
+  const scratch = fs.mkdtempSync(path.join(dir, ".saving-"));
+  try {
+    const temp = path.join(scratch, "rate.json");
+    fs.writeFileSync(temp, text);
+    addRate(temp, rateFiles(key));
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+};
+const saveRate = (key, rate) => {
+  try {
+    storeRate(key, JSON.stringify({ [key]: Number(rate.toFixed(3)) }));
+  } catch (error) {
+    console.warn(`speaking rate not saved cleanly: ${error.message}`);
+  }
+};
+const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 
 const keepTake = (build, m, key, wav) => {
   for (;;) {

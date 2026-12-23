@@ -24,13 +24,13 @@ function clean(f) {
 // Job: trap: DYD-3714 and DYD-3724, builds that finished together lost a video or the other voice's rate.
 test("builds with different voices that save together keep both videos and both rates", t => {
   const f = scene(t, `
-    const move = fs.renameSync;
-    fs.renameSync = (src, dest) => {
+    const link = fs.linkSync;
+    fs.linkSync = (src, dest) => {
       if (path.basename(path.dirname(dest)) === "rates" && !process.env.NESTED) {
         const other = child.nested([process.argv[1], "build", "story.json", "--target", "0", "--engine", "kokoro", "--voice", "af_bella", "-o", "other.mp4", "--sheet", "other.png"]);
         if (other.status !== 0) throw Error(other.stdout + other.stderr);
       }
-      move(src, dest);
+      link(src, dest);
     };`);
   f.put("tools.mjs", f.read("tools.mjs").replace("    child.spawnSync = (command", `    const real = child.spawnSync;
     child.nested = args => real(process.execPath, ["--import", "./tools.mjs", ...args], { encoding: "utf8", env: { ...process.env, NESTED: "1" } });
@@ -43,9 +43,10 @@ test("builds with different voices that save together keep both videos and both 
 });
 
 // Job: trap: DYD-3714, an estimate that cannot be saved must not cost the video or the exit code.
-for (const step of ["mkdtempSync", "renameSync", "rmSync"]) {
+for (const step of ["mkdtempSync", "copyFileSync", "rmSync"]) {
   test("a build delivers although saving its speaking rate fails at " + step, t => {
     const f = scene(t, `
+      fs.linkSync = () => { throw Object.assign(Error("no hard links"), { code: "EPERM" }); };
       const call = fs.${step};
       fs.${step} = (...args) => {
         if (args.some(arg => typeof arg === "string" && arg.includes(path.sep + "rates" + path.sep))) throw Error("read-only cache");
@@ -123,17 +124,65 @@ test("a take that cannot be saved stops the run without another call", t => {
   clean(f);
 });
 
-// Job: trap: DYD-3734, optional rate storage stopped a ready build, and a save could take over another file.
-for (const [label, file] of [["folder", "rates"], ["file", "rates/949a6ca50b144c0d.json"]]) {
-  test("a build delivers and leaves an unusable rate " + label + " alone", t => {
-    const f = scene(t);
-    f.put(file, "existing");
-    succeeds(f.run("build", ["--target", "0"], long), /speaking rate not saved cleanly/);
-    assert.equal(f.read("animatic.mp4"), "video");
-    assert.equal(f.read(file), "existing");
+// Job: trap: DYD-3734, optional rate storage stopped a ready build.
+test("a build delivers and leaves an unusable rate folder alone", t => {
+  const f = scene(t);
+  f.put("rates", "existing");
+  succeeds(f.run("build", ["--target", "0"], long), /speaking rate not saved cleanly/);
+  assert.equal(f.read("animatic.mp4"), "video");
+  assert.equal(f.read("rates"), "existing");
+  clean(f);
+});
+
+const rateName = "rates/949a6ca50b144c0d";
+
+// Job: trap: DYD-3744, saving a rate replaced a file the storyboard shows, or one that had just arrived.
+for (const arrival of ["before", "during"]) {
+  test("a rate never replaces a file that arrived " + arrival + " the build", t => {
+    const f = scene(t, `
+      const link = fs.linkSync;
+      fs.linkSync = (from, to) => {
+        if (path.basename(to) === "949a6ca50b144c0d.json" && process.env.ARRIVE) fs.writeFileSync(to, "original", { flag: "wx" });
+        link(from, to);
+      };`);
+    const original = arrival === "before" ? '{"kokoro:af_heart":3,"notes":"original"}' : "original";
+    if (arrival === "before") {
+      f.put(rateName + ".json", original);
+      f.put("story.json", JSON.stringify([{ frame: { type: "code", path: rateName + ".json", src: rateName + ".json", lang: "json" }, say: "A line", seconds: 22 }]));
+    }
+    succeeds(f.run("build", ["--target", "0"], { ...long, ARRIVE: arrival === "during" ? "1" : "" }), /verified: /);
+    assert.equal(f.read(rateName + ".json"), original);
+    assert.equal(JSON.parse(f.read(rateName + "-2.json"))[rateKey], 0.091);
     clean(f);
   });
 }
+
+// Job: contract: animatic/SKILL.md, the rate is the average of up to eight measurements, none of them replaced.
+test("the estimate averages the measurements and a ninth is not kept", t => {
+  const f = scene(t);
+  const file = n => rateName + (n > 1 ? "-" + n : "") + ".json";
+  f.put(file(1), JSON.stringify({ [rateKey]: 2 }));
+  f.put(file(2), "damaged");
+  for (const n of [3, 4, 5, 6, 7, 8]) f.put(file(n), JSON.stringify({ [rateKey]: 4 }));
+  succeeds(f.run("estimate", ["story.json"]), /3\.71 words\/s \(measured/);
+  const before = [1, 2, 3, 4, 5, 6, 7, 8].map(n => f.read(file(n)));
+  const result = f.run("build", ["--target", "0"], long);
+  succeeds(result, /verified: /);
+  assert.doesNotMatch(result.output, /not saved/);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => f.read(file(n))), before);
+  assert.equal(fs.readdirSync(f.file("rates")).length, 8);
+});
+
+// Job: trap: DYD-3747, removing the damaged original hid the line voiced again, and it was voiced a third time.
+test("a line voiced again is reused after the damaged one is removed", t => {
+  const { f, take } = occupied(t);
+  succeeds(f.run("speak", [], long), /voiced 1 line \(0 cached\)/);
+  fs.unlinkSync(f.file(take));
+  succeeds(f.run("speak", [], long), /voiced 0 lines \(1 cached\)/);
+  succeeds(f.run("build", ["--target", "0"], long), /voiced 0 lines \(1 cached\)/);
+  succeeds(f.run("stitch", [], long), /1 moments/);
+  clean(f);
+});
 
 // Job: trap: DYD-3715, a stopped run threw away paid narration and left a hidden folder.
 test("a stopped run keeps finished narration and leaves no scratch folder", { skip: process.platform === "win32" }, t => {

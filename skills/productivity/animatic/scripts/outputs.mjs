@@ -1,5 +1,3 @@
-// Plan a command's entire write set before creating even the build directory.
-// Stages share temporary files. Only publication changes caller-visible files.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
