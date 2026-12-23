@@ -11,6 +11,9 @@ using System.Text.RegularExpressions;
 /// </summary>
 internal static partial class IndependentReview
 {
+    /// <summary>The line a writer puts in the section to open a PR before its review.</summary>
+    public const string PendingLine = "Pending independent review.";
+
     public static bool HasSection(string body) => SectionRegex().IsMatch(body);
 
     public static List<ReviewVerdict> Parse(string body)
@@ -26,6 +29,35 @@ internal static partial class IndependentReview
                 verdict.Groups["rubric"].Value.Trim().ToLowerInvariant(),
                 Sha(CandidateRegex().Match(fields)), Sha(BaseRegex().Match(fields)), verdict.Value.Trim());
         })];
+    }
+
+    /// <summary>
+    /// Why <paramref name="body"/> is not one whose review is still pending, or null when it is. Lines are
+    /// compared as text, never as rendered Markdown: one section, ending the body, holding
+    /// <see cref="PendingLine"/>, the template's closing tag and at most a tool's attribution line. A
+    /// <c>rubric/type:</c> anywhere, which every verdict <see cref="Parse"/> reads must hold, is refused,
+    /// so no pending body can also be a reviewed one.
+    /// </summary>
+    public static string? PendingProblem(string body)
+    {
+        if (body.Contains("rubric/type:", StringComparison.OrdinalIgnoreCase))
+            return "the body holds a reviewer verdict ('rubric/type:'), so its review is not pending; "
+                + "check a reviewed body without --opening, or take that text out";
+
+        var sections = SectionRegex().Matches(body);
+        if (sections.Count != 1)
+            return sections.Count == 0
+                ? "the body has no '## Independent review' section"
+                : $"the body has {sections.Count} '## Independent review' sections, counting code blocks and comments; keep one";
+
+        var section = sections[0];
+        var lines = section.Groups["section"].Value.Split('\n').Select(line => line.TrimEnd()).Where(line => line != "").ToArray();
+        return section.Index + section.Length == body.Length
+            && lines is [PendingLine, "</details>", .. var rest]
+            && (rest is [] || rest is [var line] && line.StartsWith("🤖 Generated with ", StringComparison.Ordinal))
+                ? null
+                : $"the '## Independent review' section must end the body, holding only '{PendingLine}' and then </details>, "
+                    + "each on its own line; only a '🤖 Generated with' line may follow";
     }
 
     private static string? Sha(Match field) => field.Success ? field.Groups["sha"].Value.ToLowerInvariant() : null;

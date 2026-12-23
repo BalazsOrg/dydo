@@ -211,7 +211,7 @@ dydo has no OpenCode init mode.
 | `dydo test [args]` / `dydo test gate [args]` / `dydo test dashboard [args]` | Run `dytest run`, `dytest gate` or `dytest dashboard` with the same arguments (needs DYTEST `v0.2.0` on PATH: `pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'`) |
 | `dydo mode show` / `dydo mode set <flag> <value>` | List or set this machine's mode flags (`overnight`) |
 | `dydo clean [<worktree>...] [--all]` | Remove linked worktrees, archiving their uncommitted work first (`--dry-run` previews) |
-| `dydo pr-ready [path] [--body <file>]` | Check a tree is committed and pushed before a PR opens (`--body` also checks the PR body) |
+| `dydo pr-ready [path] [--opening] [--body <file>]` | Check a tree is committed and pushed before a PR opens (`--body` also checks the PR body, `--opening` one whose review is pending) |
 | `dydo map [--no-browser]` | Serve a read-only map of a Linear Project on localhost (needs `LINEAR_API_KEY`) |
 | `dydo survey <project>` | Print a read-only digest of a Linear Project's lanes (needs `LINEAR_API_KEY`) |
 | `dydo completions <shell>` | Print a completion script for `bash`, `zsh`, or `powershell` |
