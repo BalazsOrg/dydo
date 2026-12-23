@@ -28,10 +28,10 @@ The runtime modes add, per selected host:
 
 | Host | Files | What they carry |
 |---|---|---|
-| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment nudge, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
+| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment and token-limit nudges, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
 | `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
-| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment nudge |
+| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
 | `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
 | `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
@@ -184,8 +184,9 @@ In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty s
 action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
 carries the `BLOCKED:` text, which still goes to stderr too. See [Guard System](../understand/guard-system.md)
 for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. That
-call never blocks, and neither does a PostToolUse payload the guard can parse: it exits `0`, with at most one
-`additionalContext` object on stdout, the skill-comment nudge
+call never blocks, and neither does a PostToolUse payload the guard can parse. The hook exits `0`
+and writes at most one JSON object to stdout. Its `additionalContext` field can carry the
+skill-comment nudge, the token-limit nudge, or both
 ([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
 every operation, reads included. **Protected** paths are readable by any tool and writable by none,

@@ -117,6 +117,7 @@ internal sealed class DocsCase : IDisposable
         GitIn(tree, "commit", "-q", "-m", "seed");
         GitIn(tree, "remote", "add", "origin", origin);
         GitIn(tree, "push", "-q", "-u", "origin", "feature");
+        Integration.PushedRepository.AddTarget(tree);
     }
 
     public void Commit(string message)
