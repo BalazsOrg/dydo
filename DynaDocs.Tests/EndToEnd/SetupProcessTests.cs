@@ -1,71 +1,24 @@
 namespace DynaDocs.Tests.EndToEnd;
 
-using System.Diagnostics;
 using System.Text.Json.Nodes;
-using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// Project setup through the built CLI, the way a user runs it: <c>dotnet dydo.dll</c> in a fresh
 /// folder, the answer read from the process exit code and streams (getting-started.md steps 1, 2
-/// and 8; dydo-commands-utilities.md Exit Codes). The process gets scratch homes and a SHELL no
-/// profile detection knows, and its project sits under <see cref="FixtureRoot"/>.
+/// and 8; dydo-commands-utilities.md Exit Codes). Its <see cref="EndToEndProject"/> gets a
+/// SHELL no profile detection knows.
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class SetupProcessTests : IDisposable
 {
-    private readonly string _projectDir;
-    private readonly string _dllPath;
-    private readonly HostIsolation _host = new(FixtureRoot.Path);
+    private readonly EndToEndProject _project;
 
-    public SetupProcessTests(EndToEndFixture fixture)
-    {
-        _dllPath = fixture.DllPath;
-        try
-        {
-            _projectDir = FixtureRoot.CreateFolder("dydo-e2e-setup-");
-            var foreign = FixtureRoot.ConfigsDeciding(_projectDir).ToList();
-            Assert.True(foreign.Count == 0, $"A dydo.json above the case's project would decide it: {string.Join(", ", foreign)}");
-        }
-        catch
-        {
-            Dispose();
-            throw;
-        }
-    }
+    public SetupProcessTests(EndToEndFixture fixture) =>
+        _project = new EndToEndProject(fixture, "dydo-e2e-setup-", shell: "dydo-test-no-shell");
 
-    public void Dispose()
-    {
-        try { if (_projectDir != null) Directory.Delete(_projectDir, true); }
-        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
-        _host.Dispose();
-        GC.SuppressFinalize(this);
-    }
+    public void Dispose() => _project.Dispose();
 
-    private (int ExitCode, string Stdout, string Stderr) Run(params string[] arguments)
-    {
-        var start = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = _projectDir,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var (name, value) in _host.Variables)
-            if (value == null) start.Environment.Remove(name);
-            else start.Environment[name] = value;
-        start.Environment["SHELL"] = "dydo-test-no-shell";
-        start.ArgumentList.Add(_dllPath);
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-
-        using var process = Process.Start(start)!;
-        process.StandardInput.Close();
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
-        process.WaitForExit();
-        return (process.ExitCode, stdout.Result, stderr.Result);
-    }
+    private (int ExitCode, string Stdout, string Stderr) Run(params string[] arguments) => _project.Run("", arguments);
 
     private static void AssertExit(int expected, (int ExitCode, string Stdout, string Stderr) result, string step) =>
         Assert.True(result.ExitCode == expected, $"{step}: exit {result.ExitCode}, expected {expected}\n{result.Stdout}\n{result.Stderr}");
@@ -83,9 +36,9 @@ public sealed class SetupProcessTests : IDisposable
 
         AssertExit(0, validate, "dydo validate");
         Assert.DoesNotContain("Warnings", validate.Stderr);
-        var config = JsonNode.Parse(File.ReadAllText(Path.Combine(_projectDir, "dydo.json")))!;
+        var config = JsonNode.Parse(File.ReadAllText(Path.Combine(_project.Folder, "dydo.json")))!;
         Assert.Equal(release, (string?)config["dydoVersion"]);
-        Assert.True(File.Exists(Path.Combine(_projectDir, ".claude", "settings.json")), "no committed Claude settings");
+        Assert.True(File.Exists(Path.Combine(_project.Folder, ".claude", "settings.json")), "no committed Claude settings");
     }
 
     [Theory]
@@ -111,7 +64,7 @@ public sealed class SetupProcessTests : IDisposable
     public void ExitCodes_ReachTheShell()
     {
         AssertExit(0, Run("init", "none"), "dydo init none");
-        var path = Path.Combine(_projectDir, "dydo.json");
+        var path = Path.Combine(_project.Folder, "dydo.json");
         var config = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         config["nudges"] = new JsonArray(new JsonObject { ["pattern"] = "x", ["message"] = "m", ["severity"] = "loud" });
         File.WriteAllText(path, config.ToJsonString());

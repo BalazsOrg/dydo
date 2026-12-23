@@ -58,9 +58,6 @@ internal static class LinearJson
     public static string IssuesPage(string nodes, bool more = false, string? cursor = null, string projectId = ProjectId) =>
         $$"""{"data":{"project":{"id":"{{projectId}}","name":"Map","url":"https://linear.app/x/project/map-25acbbb9a90b","issues":{{Connection(nodes, more, cursor)}} } } }""";
 
-    public static string ProjectContent(string content) =>
-        $$"""{"data":{"project":{"content":{{System.Text.Json.JsonSerializer.Serialize(content)}} } } }""";
-
     public static string RelationsPage(string relations, string inverseRelations) =>
         $$"""{"data":{"issue":{"relations":{{relations}},"inverseRelations":{{inverseRelations}} } } }""";
 

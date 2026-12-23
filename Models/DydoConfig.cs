@@ -42,4 +42,8 @@ public class DydoConfig
     [JsonPropertyName("clean")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CleanConfig? Clean { get; set; }
+
+    [JsonPropertyName("survey")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SurveyConfig? Survey { get; set; }
 }

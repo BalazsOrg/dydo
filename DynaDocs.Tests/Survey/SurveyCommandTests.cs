@@ -164,7 +164,7 @@ public sealed partial class SurveyCommandTests : IDisposable
         {
             "ProjectIssues" => IssuesPage(Node(Issue(1), relations: Connection("", more: true, cursor: "c1"))),
             "IssueRelationsPage" => """{"data":{"issue":null}}""",
-            _ => ProjectContent(""),
+            _ => throw new InvalidOperationException(call.Operation),
         });
 
         var run = SurveyRun.Run("25acbbb9a90b");
@@ -200,8 +200,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a successful read exits 0 with no findings too)")]
     public void AQuietProject_Exits0_WithZeroFindings()
     {
-        // An empty ledger section and no issues: nothing to find under any rule, retired or kept.
-        new LinearBoard { Body = "## Ledger\n" }.ServeOn(Linear);
+        new LinearBoard().Add(1, "started").Add(2, "completed").ServeOn(Linear);
 
         var run = SurveyRun.Run("25acbbb9a90b");
 
@@ -210,7 +209,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key, the body of the Project it read; writes nothing, keeps nothing)")]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key; writes nothing, keeps nothing)")]
     public void ASurvey_OnlyReads_Once_AndWritesNothing()
     {
         var before = Env.Listing();
@@ -218,8 +217,7 @@ public sealed partial class SurveyCommandTests : IDisposable
         var run = SurveyRun.Run("25acbbb9a90b");
 
         Assert.Equal(0, run.Code);
-        Assert.Equal(1, Linear.CallsTo("ProjectIssues"));
-        Assert.Equal(ProjectId, Assert.Single(Linear.Calls, call => call.Operation == "ProjectContent").Var("projectId"));
+        Assert.Equal("ProjectIssues", Assert.Single(Linear.Calls).Operation);
         Assert.All(Linear.Calls, call =>
         {
             Assert.Equal(FakeLinear.Key, call.Authorization);
