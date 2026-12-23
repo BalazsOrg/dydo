@@ -107,6 +107,13 @@ const own = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('X
 const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
 const shared = [blocks('A', 'D'), blocks('B', 'D'), blocks('A', 'C')];
 
+// In P, A blocks B and six others, and seven more block B: many lines on facing sides of two cards of the chain.
+const [blocked, blockers] = [6, 7].map((count, side) => Array.from({ length: count }, (_, index) => `${side === 0 ? 'X' : 'Y'}${String(index)}`));
+const fan = makeGraph(
+  [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), ...[...(blocked ?? []), ...(blockers ?? [])].map((id) => opened(id, 4, 'P'))],
+  [blocks('A', 'B'), ...(blocked ?? []).map((id) => blocks('A', id)), ...(blockers ?? []).map((id) => blocks(id, 'B'))],
+);
+
 const running = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
 
 /** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
@@ -115,12 +122,12 @@ function meet(one: Point[], two: Point[]): boolean {
   return turns(one).some((turn) => turns(two).includes(turn));
 }
 
-/** Whether two routes run along one line for more than a rounded corner. */
+/** Whether two routes run so close that their strokes touch, for more than a rounded corner. */
 function shareAStretch(one: Point[], two: Point[]): boolean {
   const runs = (points: Point[]) => points.slice(1).map((to, index) => ({ from: points[index] ?? to, to }));
   return runs(one).some((a) => runs(two).some((b) => (['x', 'y'] as const).some((along) => {
     const across = along === 'x' ? 'y' : 'x';
-    if (a.from[across] !== a.to[across] || b.from[across] !== b.to[across] || Math.abs(a.from[across] - b.from[across]) > 1) return false;
+    if (a.from[across] !== a.to[across] || b.from[across] !== b.to[across] || Math.abs(a.from[across] - b.from[across]) >= 2) return false;
     const end = Math.min(Math.max(a.from[along], a.to[along]), Math.max(b.from[along], b.to[along]));
     return end - Math.max(Math.min(a.from[along], a.to[along]), Math.min(b.from[along], b.to[along])) > 8;
   })));
@@ -155,6 +162,7 @@ describe('layoutMap', () => {
     ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, work: running } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
     ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
     ['two cards that block one, inside a card', makeGraph(trunk, shared)],
+    ['many lines between two cards of the chain', fan],
     ['the same, with links that leave and enter', makeGraph(trunk, [...shared, blocks('A', 'Y'), blocks('X', 'D')])],
   ])('routes an edge at right angles from its blocker to what it blocks, clear of every other card and of links it has no ticket in common with: %s', async (_, graph) => {
     const { flow, at } = await drawn(graph);
@@ -181,6 +189,15 @@ describe('layoutMap', () => {
           expect(through).toBe(false);
         }
       });
+    }
+  });
+
+  it('keeps the chain level whichever of its links comes first, one from inside a card of it included', async () => {
+    const issues = [opened('P', 1), opened('Q', 2, 'P'), opened('B', 3, 'P'), opened('D', 4, 'P'), opened('q', 5, 'Q')];
+    const links = [blocks('q', 'B'), blocks('Q', 'D'), blocks('Q', 'B')];
+    for (const order of [links, links.toReversed()]) {
+      const { at } = await drawn(makeGraph(issues, order));
+      expect(at('B').y).toBe(at('Q').y);
     }
   });
 
