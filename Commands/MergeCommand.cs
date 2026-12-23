@@ -13,7 +13,8 @@ public static class MergeCommand
 {
     public static Command Create() => Create(host => new GhApi(host));
 
-    internal static Command Create(Func<string, IGitHubApi> connect)
+    /// <param name="commits">Reads the checkout's commits; git itself unless a test names commits git does not have.</param>
+    internal static Command Create(Func<string, IGitHubApi> connect, Func<string, ICommitGraph>? commits = null)
     {
         var prArgument = new Argument<int>("pr-number") { Description = "The pull request to merge" };
         // Both pins are validated by the merge itself, so a missing value is the same refusal as a short one.
@@ -35,7 +36,7 @@ public static class MergeCommand
         command.Options.Add(baseOption);
         command.Options.Add(dryRunOption);
         command.SetAction(parseResult => PullRequestMerge.Run(Environment.CurrentDirectory,
-            parseResult.GetValue(prArgument), parseResult.GetValue(headOption), parseResult.GetValue(baseOption), parseResult.GetValue(dryRunOption), connect));
+            parseResult.GetValue(prArgument), parseResult.GetValue(headOption), parseResult.GetValue(baseOption), parseResult.GetValue(dryRunOption), connect, commits));
         return command;
     }
 }

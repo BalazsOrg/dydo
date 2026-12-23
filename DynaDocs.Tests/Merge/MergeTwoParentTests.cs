@@ -37,7 +37,7 @@ public sealed class MergeTwoParentTests : IDisposable
         var commit = Assert.Single(_s.GitHub.Writes, write => write.Path == Commits).Body!;
         Assert.Equal(Tree, commit["tree"]!.GetValue<string>());
         Assert.Equal([Tip, Sha], commit["parents"]!.AsArray().Select(parent => parent!.GetValue<string>()));
-        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Current}\n"
+        Assert.Equal($"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets get a frame\n\nDydo-Merge: dydo {DydoVersion.Build}\n"
             + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: {PassLine()[..200]}", commit["message"]!.GetValue<string>());
         var move = Assert.Single(_s.GitHub.Writes, write => write.Path == "graphql").Body!["variables"]!["input"]!;
         Assert.Equal(RepositoryId, move["repositoryId"]!.GetValue<string>());

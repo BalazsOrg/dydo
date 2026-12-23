@@ -19,6 +19,7 @@ internal sealed class MergeScenario : IDisposable
     public const string Tip = "1111111111111111111111111111111111111111";
     public const string ReviewBase = "2222222222222222222222222222222222222222";
     public const string MergeSha = "3333333333333333333333333333333333333333";
+    /// <summary>The tree of the head, and of its merge into the target.</summary>
     public const string Tree = "4444444444444444444444444444444444444444";
     /// <summary>A target tip from before the ref advanced, such as a PR's stale <c>base.sha</c>.</summary>
     public const string Stale = "6666666666666666666666666666666666666666";
@@ -84,6 +85,9 @@ internal sealed class MergeScenario : IDisposable
 
     public FakeGitHub GitHub { get; } = new();
 
+    /// <summary>The commits the fake SHAs name, which git does not have.</summary>
+    public FakeCommits Commits { get; } = new();
+
     /// <summary>The open PR's first answer; a test edits it before <see cref="Merge"/>.</summary>
     public JsonObject PullJson { get; }
 
@@ -112,19 +116,18 @@ internal sealed class MergeScenario : IDisposable
     public TargetBranch FastForwardEligible(Dictionary<string, string[]>? parents = null, string? landsMeanwhile = null)
     {
         GitHub.On("GET", Compare(Tip, Sha), Reply(200, """{ "status": "ahead" }"""));
-        GitHub.On("GET", $"{Repo}/git/commits/{Sha}", Reply(200, $$"""{ "sha": "{{Sha}}", "tree": { "sha": "{{Tree}}" } }"""));
         return new TargetBranch(GitHub, parents ?? new() { [Sha] = [Tip] }, landsMeanwhile);
     }
 
     /// <summary>Each line <c>dydo merge</c> printed, without line ends.</summary>
     public static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
 
-    public (int Exit, string Stdout, string Stderr) Merge(string? sha = Sha, bool dryRun = false, string? directory = null, string? pin = Tip) =>
+    public (int Exit, string Stdout, string Stderr) Merge(string? sha = Sha, bool dryRun = false, string? directory = null, string? pin = Tip, bool realGit = false) =>
         ConsoleCapture.All(() => PullRequestMerge.Run(directory ?? Root, Number, sha, pin, dryRun, host =>
         {
             Host = host;
             return GitHub;
-        }, Waits.Add));
+        }, realGit ? null : _ => Commits, Waits.Add));
 
     public static string Compare(string baseRef, string head) => $"{Repo}/compare/{baseRef}...{head}?per_page=1";
 
@@ -140,7 +143,7 @@ internal sealed class MergeScenario : IDisposable
 
     /// <summary>The merge commit GitHub wrote, onto <paramref name="firstParent"/>.</summary>
     public static JsonObject MergeCommitJson(string firstParent) => JsonNode.Parse($$"""
-        { "sha": "{{MergeSha}}", "parents": [ { "sha": "{{firstParent}}" }, { "sha": "{{Sha}}" } ] }
+        { "sha": "{{MergeSha}}", "tree": { "sha": "{{Tree}}" }, "parents": [ { "sha": "{{firstParent}}" }, { "sha": "{{Sha}}" } ] }
         """)!.AsObject();
 
     public static string PassLine(string candidate = Sha, string rubric = "code", string? reviewBase = ReviewBase) =>
