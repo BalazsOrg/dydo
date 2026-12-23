@@ -62,12 +62,16 @@ deprecation notice to stderr. `capabilities` checks the same stack, isolation, c
 contracts without running children or creating result artifacts. Valid configuration, including
 declared unavailable capabilities, returns 0; malformed entries are reported as invalid alongside
 valid peers and return 2. Mutation's argv structure is checked without requiring `--since` for inspection.
-`gate static` measures the whole tree, so its findings are a report. The gate is
-`release_static.py --since BASE`, which reads that run and fails only on findings in files changed since
-`BASE`; CI runs it for Python, statechart and .NET, and the release for every stack.
 `--force-run` selects every test, static, and coverage row; it never runs mutation. When a stack's
 coverage row declares its suite verdict, that row's single instrumented run is the stack's one test
 execution and the test row is derived from it instead of launching the suite a second time.
+
+`gate static` measures the whole tree and exits 1 on any finding. Whether a change passes is
+`release_static.py`'s verdict on that run, by
+[DR 068 rule 5](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#decision).
+It fails on a finding in a changed file, a type error in any file and a finding that names no tracked file,
+and reports the rest. It exits 2 on a stack that was not completely measured at this commit. CI runs it with
+`--since` for Python, statechart and .NET; the release runs it with `--released` for every stack.
 
 Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
 `result.json` under the manifest's repository-contained `artifactRoot`. It records schema,

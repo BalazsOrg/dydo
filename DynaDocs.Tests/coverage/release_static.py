@@ -4,10 +4,10 @@ Usage: python release_static.py --released TAG...
        python release_static.py --since REF [--stack NAME]
 
 `gap_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
-since REF or the last release fails this one. So does one no file of this tree is named in, and a stack that was
-not measured at this commit. `--stack` judges the one stack a CI job measured. The last release is the newest of
-the published TAGs that this commit follows: a tag whose own release was refused is not one, so what it was
-refused for stays in the comparison.
+since REF or the last release fails this one. So does a type error in any file, one no file of this tree is named
+in, and a stack that was not measured at this commit. `--stack` judges the one stack a CI job measured. The last
+release is the newest of the published TAGs that this commit follows: a tag whose own release was refused is not
+one, so what it was refused for stays in the comparison.
 """
 import argparse
 import json
@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = "DynaDocs.Tests/coverage/results/adapters"
+# A change can break the types of a file it does not touch, and that code does not compile.
+ANYWHERE = {"typescript-build"}
 
 
 def git(root, *args):
@@ -76,7 +78,8 @@ def judge(root, since, stacks):
             continue
         for finding in json.loads(summary.read_text(encoding="utf-8"))["findings"]:
             named = strings(finding) & tracked
-            (failing if not named or named & changed else reported).append(f"{stack}: {json.dumps(finding)[:400]}")
+            fails = finding.get("gate") in ANYWHERE or not named or named & changed
+            (failing if fails else reported).append(f"{stack}: {json.dumps(finding)[:400]}")
     return failing, reported, missing
 
 
@@ -97,7 +100,7 @@ def main(argv=None, root=ROOT):
         return 2
     failing, reported, missing = judge(root, since, stacks)
     print(f"Static findings, by the files changed since {since}")
-    for title, rows in (("Not measured", missing), ("In changed files", failing),
+    for title, rows in (("Not measured", missing), ("Failing", failing),
                         ("Elsewhere, reported only", reported)):
         print(f"\n{title}: {len(rows)}", *rows, sep="\n  ")
     return 2 if missing else int(bool(failing))
