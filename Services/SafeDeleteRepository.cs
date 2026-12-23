@@ -119,7 +119,7 @@ internal sealed class SafeDeleteRepository
         var told = new[]
         {
             (Branch: Configured("--local"), Said: "this repository's init.defaultBranch names it, and git config --local init.defaultBranch <name> changes that"),
-            (Branch: BareHead(), Said: $"this bare repository's HEAD names it, and git --git-dir='{WorktreeEntry.OneLine(Common)}' symbolic-ref HEAD refs/heads/<name> changes that"),
+            (Branch: BareHead(), Said: $"this bare repository's HEAD names it, and git --git-dir='{WorktreeEntry.OneLine(Common.Replace("'", "'\\''", StringComparison.Ordinal))}' symbolic-ref HEAD refs/heads/<name> changes that"),
         }.Where(known => Here(known.Branch)).Select(known => (known.Branch!, known.Said)).Concat(RemoteHeads()).ToList();
         return told.Count > 0 ? told : [.. new[] { Configured(), "main", "master" }.Where(Here).Distinct().Select(name => (name!, $"if another branch is, {Tell}"))];
     }

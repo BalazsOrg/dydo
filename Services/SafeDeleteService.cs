@@ -40,7 +40,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             {
                 dependencies.Checkpoint("before-fetch");
                 CheckSpace(repository.Common, Estimate(cwd, manifest), config);
-                SafeDeleteGit.Require(directory, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--", remote!, $"refs/heads/{branch}:{fetchedRef}");
+                SafeDeleteGit.Require(directory, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-recurse-submodules", "--", remote!, $"refs/heads/{branch}:{fetchedRef}");
                 if (SafeDeleteGit.Ref(directory, fetchedRef) != remoteOid) throw new InvalidDataException("Remote moved during fetch; retained");
                 CheckSpace(repository.Common, Estimate(cwd, manifest), config);
             }

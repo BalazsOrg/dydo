@@ -45,6 +45,22 @@ public sealed class CleanFetchTests : IDisposable
         Assert.Equal(commit, DynaDocs.Services.GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", reference).Text.Trim());
     }
 
+    // git fetch goes into submodules by their own settings when the user has set it to.
+    [Fact]
+    [Trait("Job", "trap: DYD-4092, the same loss one step further in: the fetch reached into the main checkout's submodules")]
+    public void ASubmoduleOfTheMainCheckout_IsLeftAlone()
+    {
+        File.AppendAllText(_case.Machine.GlobalConfig, "[protocol \"file\"]\n\tallow = always\n[fetch]\n\trecurseSubmodules = true\n");
+        var submodule = _case.AddSubmodule(_case.Main);
+        Git(submodule, "tag", "mine", Git(submodule, "commit-tree", "-m", "mine", "HEAD^{tree}").Text.Trim());
+        Git(submodule, "config", "remote.origin.fetch", "+refs/tags/*:refs/tags/*");
+
+        var (code, stdout, _) = _case.Clean(_case.AddWorktree("feature"));
+
+        Assert.True(code == 0, stdout);
+        Assert.True(DynaDocs.Services.GitRunner.Run(submodule, "rev-parse", "--verify", "--quiet", "refs/tags/mine").Ok, "the submodule's tag is gone");
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-archive-clean.md Branches, a repository that keeps no copy of origin's branches keeps its own, in a dry run too")]
     public void AMirrorsBranch_IsKept_WithTheReason()

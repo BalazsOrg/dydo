@@ -135,7 +135,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     private (string? Problem, string? Advice) Unanswered(string remote, GitResult failed)
     {
         var kept = Git("rev-parse", "--absolute-git-dir").Text.Trim();
-        var places = PathContainment.Within(kept, folder) ? folder : $"{folder} and {kept}";
+        // One that a clone keeps elsewhere stays, and its commits with it.
+        var places = PathContainment.Within(kept, folder) || !Goes(kept) ? folder : $"{folder} and {kept}";
         return ($"could not be compared with its remote {remote} ({failed.ErrorLine})", $"run this again when it answers, or remove {places} yourself");
     }
 

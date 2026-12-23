@@ -71,6 +71,34 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.All(refs, asked => Assert.Equal("qualifiedName=refs/heads/topic", asked));
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4092 archive branch's fetch went into the checkout's submodules by the user's settings, and pruned a tag never pushed")]
+    public async Task TheFetch_LeavesTheCheckoutsSubmodulesAlone()
+    {
+        PublishedTopic();
+        Git("switch", "-q", "-c", "work");
+        var library = Path.Combine(Host.Scratch, "library.git");
+        GitIn(Host.Scratch, "clone", "-q", "--bare", TestDir, library);
+        // By hand, as git submodule is a shell script and this host has no shell tools.
+        var submodule = Path.Combine(TestDir, "lib");
+        GitIn(Host.Scratch, "clone", "-q", library, submodule);
+        File.WriteAllText(Path.Combine(TestDir, ".gitmodules"), $"[submodule \"lib\"]\n\tpath = lib\n\turl = {library}\n");
+        Git("config", "submodule.lib.url", library);
+        Git("-c", "advice.addEmbeddedRepo=false", "add", ".gitmodules", "lib");
+        Git("commit", "-q", "-m", "add the library");
+        GitIn(submodule, "tag", "mine", GitIn(submodule, "commit-tree", "-m", "mine", "HEAD^{tree}"));
+        foreach (var (key, value) in new[] { ("protocol.file.allow", "always"), ("remote.origin.fetch", "+refs/tags/*:refs/tags/*") })
+            GitIn(submodule, "config", key, value);
+        Git("config", "fetch.recurseSubmodules", "true");
+        Git("config", "fetch.prune", "true");
+
+        // The fake has no answer for after the remote deletion, so the run stops there; the fetch and the entry come before.
+        await DydoAsync("archive", "branch", "topic");
+
+        Assert.Single(ArchiveIds());
+        Assert.Contains("mine", GitIn(submodule, "tag", "--list"));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the remote's live default and feature/* branches are protected)")]
     [InlineData("the remote's default is topic")]

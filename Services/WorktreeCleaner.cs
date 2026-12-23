@@ -141,7 +141,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return (false, "another worktree has it checked out");
         // Origin has answered for itself, unless it failed right after the fetch.
         var asked = run.Judge.OriginAnswered ? "origin" : null;
-        return run.Repository.DefaultElsewhere(tree.Branch, asked) is var (why, _) ? (false, $"{why}; dydo archive branch takes it once that is settled") : verdict;
+        return run.Repository.DefaultElsewhere(tree.Branch, asked) is var (why, _) ? (false, $"{why}; delete it yourself once that is settled") : verdict;
     }
 
     // Another registered worktree, or the repository itself, that would be deleted with the folder.

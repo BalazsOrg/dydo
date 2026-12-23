@@ -114,6 +114,24 @@ public sealed class CleanInnerRepositoryTests : IDisposable
         });
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-3837, the line about a silent remote told to remove a git directory outside the worktree, which would have kept the commits")]
+    public void AGitDirectoryThatStays_IsNotNamedForRemoval()
+    {
+        var tree = _case.AddWorktree("feature");
+        var outside = Path.Combine(_case.Root, "kept-git");
+        var remote = Path.Combine(_case.Root, "tool.git");
+        Git(_case.Root, "clone", "-q", "--bare", _case.Origin, remote);
+        Git(_case.Main, "clone", "-q", $"--separate-git-dir={outside}", remote, Path.Combine(tree, "bin", "tool"));
+        Directory.Move(remote, remote + ".away");
+
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 2, stdout);
+        Assert.Contains($"or remove {Path.Combine(tree, "bin", "tool")}", stdout);
+        Assert.DoesNotContain(outside, stdout);
+    }
+
     private void Arrange(string work, string tree, string submodule)
     {
         switch (work)

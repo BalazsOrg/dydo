@@ -73,6 +73,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [InlineData("it was never fetched", "it is the default branch of upstream")]
     [InlineData("it does not answer", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it does not answer, and a fetch takes only its master", "it may be the default branch of upstream, which did not answer")]
+    [InlineData("it lost its address", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it does not answer and never had the branch", null)]
     [Trait("Job", "trap: DYD-4013, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
     public void AnotherRemotesDefault_IsKept(string state, string? reason)
@@ -92,6 +93,8 @@ public sealed class CleanDefaultBranchTests : IDisposable
         if (state.EndsWith("out of date", StringComparison.Ordinal))
             Git(_case.Main, "symbolic-ref", "refs/remotes/upstream/HEAD", "refs/remotes/upstream/master");
         Git(upstream, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        if (state.EndsWith("lost its address", StringComparison.Ordinal))
+            Git(_case.Main, "config", "--unset", "remote.upstream.url");
         if (state.StartsWith("it does not answer", StringComparison.Ordinal))
             Directory.Move(upstream, upstream + ".away");
 
@@ -188,7 +191,8 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [Trait("Job", "trap: DYD-3951 blocker 1, the branch a bare repository's HEAD names was archived and deleted, which left the HEAD naming nothing")]
     public void ABareRepositorysHead_IsNotDeleted(string subcommand)
     {
-        var bare = Path.Combine(_case.Root, "bare.git");
+        // The quote must not end the one in the advice.
+        var bare = Path.Combine(_case.Root, "o'brien.git");
         Git(_case.Root, "clone", "-q", "--bare", _case.Origin, bare);
         Git(bare, "branch", "develop", "master");
         Git(bare, "branch", "main", "master");
@@ -211,7 +215,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
 
         Assert.True(code == (subcommand == "clean" ? 0 : 2), output);
         Assert.Contains("may be the default", output);
-        Assert.Equal(subcommand != "clean", output.Contains($"git --git-dir='{bare}' symbolic-ref HEAD refs/heads/<name>", StringComparison.Ordinal));
+        Assert.Equal(subcommand != "clean", output.Contains($"git --git-dir='{bare.Replace("'", "'\\''", StringComparison.Ordinal)}' symbolic-ref HEAD refs/heads/<name>", StringComparison.Ordinal));
         Assert.True(GitRunnerOk(bare, "rev-parse", "--verify", "HEAD"), "the bare repository's HEAD names nothing");
     }
 
