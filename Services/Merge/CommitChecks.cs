@@ -24,6 +24,8 @@ internal static class CommitChecks
     /// </summary>
     private static readonly HashSet<string> InertApps = ["blacksmith-sh"];
 
+    private static readonly HashSet<string> KeptRules = ["deletion", "non_fast_forward", "required_status_checks"];
+
     /// <summary>
     /// Null when the checks are green, else the refusal reason. <paramref name="ignored"/> names each
     /// inert app's suite the rule ignored, so no suite is hidden silently (DYD-1105); a refusal names
@@ -54,6 +56,18 @@ internal static class CommitChecks
         return problems.Count == 0 ? null : $"checks on {Short(sha)} are not green: {string.Join("; ", problems)}{named}";
     }
 
+    /// <summary>
+    /// What the target asks of a merge that neither <see cref="Refusal"/> nor an unforced two-parent move answers, or null.
+    /// GitHub lets some accounts past such a rule, so its silence would prove nothing.
+    /// </summary>
+    public static string? Unchecked(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
+    {
+        if (At(branch, "protection", "enabled") is not JsonValue enabled || !enabled.TryGetValue<bool>(out var on) || on)
+            return $"{target} has branch protection";
+        var rules = Rules(github, repo, sha, target).Select(rule => Text(rule, "type") ?? "an unnamed rule").Except(KeptRules).ToList();
+        return rules.Count == 0 ? null : $"{target}'s rules ask for {string.Join(", ", rules)}";
+    }
+
     // Only recognized unfinished states and a valid zero run count establish the listed-app exception.
     private static bool IsInert(JsonNode suite) =>
         Text(suite, "app", "slug") is { } slug && InertApps.Contains(slug)
@@ -76,11 +90,14 @@ internal static class CommitChecks
         IEnumerable<string?> fromProtection = Text(protection, "enforcement_level") is null or "off"
             ? []
             : Items(protection, "contexts").Select(context => Text(context));
-        var fromRulesets = Pages(github, $"{repo}/rules/branches/{target}", sha, PlanHasNoRulesets)
+        var fromRulesets = Rules(github, repo, sha, target)
             .Where(rule => Text(rule, "type") == "required_status_checks")
             .SelectMany(rule => Items(rule, "parameters", "required_status_checks").Select(check => Text(check, "context")));
         return fromProtection.Concat(fromRulesets).OfType<string>().Distinct();
     }
+
+    private static IEnumerable<JsonNode> Rules(IGitHubApi github, string repo, string sha, string target) =>
+        Pages(github, $"{repo}/rules/branches/{target}", sha, PlanHasNoRulesets);
 
     // A private repository on GitHub's free plan cannot have rulesets, and GitHub answers 403 asking for
     // an upgrade; any other refusal to show them stays an error.

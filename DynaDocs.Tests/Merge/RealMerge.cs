@@ -10,21 +10,22 @@ using static MergeScenario;
 /// <summary>
 /// <see cref="MergeScenario"/> with real commits in its checkout, so <c>dydo merge</c> asks git itself what
 /// the merge gives; GitHub stays the canned one, and origin is never reached. Both branches start at one
-/// commit: <c>feature/x</c>, the target, and <c>ticket</c>, the PR's. <see cref="Merge"/> runs the command
-/// line for the two branches' tips.
+/// commit: the target, <c>feature/x</c> unless a test names another, and <c>ticket</c>, the PR's.
+/// <see cref="Merge"/> runs the command line for the two branches' tips.
 /// </summary>
 internal sealed class RealMerge : IDisposable
 {
     private readonly string _originalDirectory = Environment.CurrentDirectory;
 
-    public RealMerge(string origin = "https://github.com/acme/widgets.git")
+    public RealMerge(string origin = "https://github.com/acme/widgets.git", string into = Target)
     {
+        Into = into;
         Scenario = new MergeScenario(origin);
         try
         {
             foreach (var (name, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("http.proxy", "http://127.0.0.1:9") })
                 Git(Scenario.Root, "config", name, value);
-            Run("switch", "-c", Target);
+            Run("symbolic-ref", "HEAD", $"refs/heads/{into}");
             Base = Commit("base", ("shared.txt", "one\ntwo\nthree\n"));
             Run("branch", "ticket");
         }
@@ -39,10 +40,19 @@ internal sealed class RealMerge : IDisposable
 
     public FakeGitHub GitHub => Scenario.GitHub;
 
+    /// <summary>The target branch.</summary>
+    public string Into { get; }
+
+    /// <summary>What the PR's body opens with, before the text every body holds.</summary>
+    public string Lead { get; set; } = "";
+
+    /// <summary>Changes what GitHub serves, after <see cref="Serve"/> and before the command runs.</summary>
+    public Action? Arrange { get; set; }
+
     /// <summary>The commit both branches start at, which the PR's PASS names as its base.</summary>
     public string Base { get; }
 
-    public string Tip => Run("rev-parse", $"refs/heads/{Target}");
+    public string Tip => Run("rev-parse", $"refs/heads/{Into}");
 
     public string Head => Run("rev-parse", "refs/heads/ticket");
 
@@ -63,6 +73,10 @@ internal sealed class RealMerge : IDisposable
         Environment.CurrentDirectory = _originalDirectory;
         Scenario.Dispose();
     }
+
+    public string BranchPath => $"{Repo}/branches/{Into}";
+
+    public string RulesPath => $"{Repo}/rules/branches/{Into}?per_page=100&page=1";
 
     /// <summary>Runs git in the checkout.</summary>
     public string Run(params string[] arguments) => Git(Scenario.Root, arguments).Text.Trim();
@@ -86,7 +100,7 @@ internal sealed class RealMerge : IDisposable
     /// <summary>The target and the ticket each change a file of their own.</summary>
     public void Diverge()
     {
-        CommitOn(Target, "target work", ("target.txt", "target\n"));
+        CommitOn(Into, "target work", ("target.txt", "target\n"));
         CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
     }
 
@@ -121,6 +135,7 @@ internal sealed class RealMerge : IDisposable
         var tip = Tip;
         head ??= Head;
         Serve(tip, head);
+        Arrange?.Invoke();
         return Dydo(tip, head, dryRun);
     }
 
@@ -136,15 +151,18 @@ internal sealed class RealMerge : IDisposable
     public void Serve(string tip, string head)
     {
         string[] verdicts = [PassLine(Reviewed ?? head, reviewBase: Base), .. Verdicts == null ? Array.Empty<string>() : [Verdicts]];
-        var pull = Pull(Body(verdicts));
+        var pull = Pull(Lead + Body(verdicts));
+        pull["base"]!["ref"] = Into;
         pull["head"]!["sha"] = head;
         pull["head"]!["ref"] = HeadRef;
         Scenario.PullJson["body"] = pull["body"]!.DeepClone();
         var merged = pull.DeepClone();
         merged["state"] = "closed";
         merged["merged"] = true;
-        GitHub.On("GET", Pulls, Reply(200, pull), Reply(200, merged));
-        GitHub.On("GET", Branch, Reply(200, BranchAt(tip)));
+        GitHubReply[] open = Into == Target ? [Reply(200, pull)] : [Reply(200, pull), Reply(200, pull)];
+        GitHub.On("GET", Pulls, [.. open, Reply(200, merged)]);
+        GitHub.On("GET", BranchPath, Reply(200, BranchAt(tip)));
+        GitHub.On("GET", RulesPath, Reply(200, "[]"));
         GitHub.On("GET", Compare(Base, tip), Reply(200, """{ "status": "ahead" }"""));
         GitHub.On("GET", Compare(head, tip), Reply(200, new JsonObject { ["status"] = Contains(tip, head) ? "ahead" : "diverged" }));
         GitHub.On("GET", Compare(tip, head), Reply(200, new JsonObject { ["status"] = Contains(head, tip) ? "ahead" : "diverged" }));

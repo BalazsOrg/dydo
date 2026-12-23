@@ -104,6 +104,8 @@ internal sealed partial class PullRequestMerge
 
     private void CheckReviewedBase(ReviewVerdict pass, string commit, string target)
     {
+        if (pass.Base == null && !FeatureBranch.IsValid(target, _checkout.Root))
+            throw MergeStop.Refused($"the PASS for {Short(commit)} names no base, and a merge into {target} needs the one it was reviewed against");
         if (pass.Base == null)
             Console.WriteLine($"note: the PASS for {Short(commit)} names no base; the base check is skipped");
         else if (!Contains(_pin, pass.Base))

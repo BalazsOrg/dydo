@@ -1,0 +1,204 @@
+namespace DynaDocs.Tests.Merge;
+
+using System.Text.Json.Nodes;
+using static FakeGitHub;
+using static MergeScenario;
+
+/// <summary>
+/// <c>dydo merge</c> into master without the user's click (4.0.0 spec R26, R29, N6): the evidence it needs, the
+/// second look right before landing, and what it says it did not check.
+/// </summary>
+[Collection("Integration")]
+public sealed class MasterRouteTests : MasterMerge
+{
+    private const string NoReceipt = "note: not checked: a green DYTEST receipt for the combined tree";
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a two-way PR into master with whole evidence merges, dry run and real, and the missing receipt check is said)")]
+    public void ATwoWayPrWithWholeEvidence_LandsOnMaster()
+    {
+        var dry = _m.Merge(dryRun: true);
+        Assert.True(dry.Exit == 0, dry.Stderr);
+        Assert.Equal([NoReceipt, $"would merge {_m.Head[..12]} into master at {_m.Tip[..12]} (PR #7)"],
+            Lines(dry.Stdout).Select(line => line.StartsWith(NoReceipt, StringComparison.Ordinal) ? NoReceipt : line));
+        Assert.Empty(_m.GitHub.Writes);
+
+        Assert.StartsWith(NoReceipt, AssertLands()[0], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (the review and CI rules of a feature merge hold for master too)")]
+    [InlineData("no PASS", "refused: PR #7's Independent review holds no PASS for candidate")]
+    [InlineData("a FAIL beside the PASS", "refused: the review section also holds a FAIL for")]
+    [InlineData("a Review that is not Done", "refused: Review DYD-9 is In Review, not Done")]
+    [InlineData("red CI", "refused: checks on")]
+    [InlineData("no CI", "refused: no checks reported on")]
+    [InlineData("a check master requires is missing", "refused: checks on")]
+    public void WithoutThatEvidence_ItIsRefused(string missing, string refusal)
+    {
+        var suites = Suites.Replace(Sha, _m.Head);
+        switch (missing)
+        {
+            case "no PASS":
+                _m.Reviewed = Stale;
+                break;
+            case "a FAIL beside the PASS":
+                _m.Verdicts = $"FAIL - rubric/type: code; candidate {_m.Head}; base {_m.Base}";
+                break;
+            case "a Review that is not Done":
+                _m.Scenario.Reviews.State = new() { ["name"] = "In Review", ["type"] = "started" };
+                break;
+            case "red CI":
+                _m.Arrange = () => _m.GitHub.On("GET", suites, Reply(200, SuitePage(Suite("GitHub Actions", "completed", "failure"))));
+                break;
+            case "no CI":
+                _m.Arrange = () => _m.GitHub.On("GET", suites, Reply(200, SuitePage()));
+                break;
+            default:
+                _m.Arrange = () => _m.GitHub.On("GET", _m.RulesPath,
+                    Reply(200, """[{ "type": "required_status_checks", "parameters": { "required_status_checks": [{ "context": "gate" }] } }]"""));
+                break;
+        }
+
+        AssertRefused(refusal);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base says nothing of what it was judged against, so master refuses it)")]
+    public void APassWithoutABase_IsRefused()
+    {
+        _m.Arrange = () =>
+        {
+            var pull = ServedPull();
+            pull["body"] = _m.Lead + Body(PassLine(_m.Head, reviewBase: null));
+            _m.Scenario.PullJson["body"] = pull["body"]!.DeepClone();
+            _m.GitHub.On("GET", Pulls, Reply(200, pull));
+        };
+
+        AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base");
+    }
+
+    // The head's CI ran on the head's own tree. That is the tree master gets only while the head holds master's tip.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R26, R29 (gates are green on the combined tree with current master only when the head holds it; a clean sync keeps the PASS)")]
+    public void AHeadBehindMaster_IsRefusedUntilItSyncs()
+    {
+        _m.Reviewed = _m.Head;
+        _m.CommitOn(Master, "another landing", ("other.txt", "other\n"));
+
+        var refusal = AssertRefused($"refused: {_m.Head[..12]} does not hold master's tip {_m.Tip[..12]}");
+        Assert.Contains("merge origin/master into the branch, wait for its CI and rerun", refusal);
+
+        _m.MergeInto("ticket", Master);
+        AssertLands();
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R29 (master that moves after the checks keeps the merge out, and nothing lands)")]
+    public void MasterThatMovesBeforeTheLanding_KeepsTheMergeOut()
+    {
+        _m.Arrange = () =>
+        {
+            _m.GitHub.On("GET", _m.BranchPath, Reply(200, BranchAt(_m.Tip)), Reply(200, BranchAt(Moved)));
+            _m.GitHub.On("GET", Compare(_m.Head, Moved), Reply(200, """{ "status": "diverged" }"""));
+            _m.GitHub.On("GET", Compare(MergeSha, Moved), Reply(200, """{ "status": "diverged" }"""));
+            _m.GitHub.On("POST", "graphql", Reply(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "A ref update was rejected" } ] }"""));
+        };
+
+        var (exit, stdout, stderr) = _m.Merge();
+
+        Assert.True(exit == 1, $"exit {exit}: {stdout}{stderr}");
+        Assert.StartsWith("refused: master moved or no longer exists on acme/widgets; nothing merged", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain(_m.GitHub.Writes, write => write.Path == Merges);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27, R29 (a PR that changes while the checks run is not the one they judged)")]
+    [InlineData("its door")]
+    [InlineData("its base")]
+    [InlineData("back to a draft")]
+    public void APrThatChangesDuringTheChecks_IsRefused(string change)
+    {
+        _m.Arrange = () =>
+        {
+            var pull = ServedPull();
+            var changed = pull.DeepClone();
+            switch (change)
+            {
+                case "its door":
+                    changed["body"] = pull["body"]!.GetValue<string>().Replace(TwoWay, "**Door:** one-way: it migrates data");
+                    break;
+                case "its base":
+                    changed["base"]!["ref"] = "feature/x";
+                    break;
+                default:
+                    changed["draft"] = true;
+                    break;
+            }
+            _m.GitHub.On("GET", Pulls, Reply(200, pull), Reply(200, changed));
+        };
+
+        var (exit, stdout, stderr) = _m.Merge();
+
+        Assert.True(exit == 1, $"exit {exit}: {stdout}{stderr}");
+        Assert.StartsWith("refused: PR #7 changed while it was checked; nothing merged - rerun", stderr, StringComparison.Ordinal);
+        Assert.Empty(_m.GitHub.Writes);
+    }
+
+    // A person's click, or a merge by hand, is not this command's landing.
+    [Theory]
+    [Trait("Job", "contract: dydo-merge-into-master (a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2)")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARerunAfterTheLanding_SaysWhoseMergeItWas(bool own)
+    {
+        var (pin, head) = (_m.Tip, _m.Head);
+        _m.Run("switch", Master);
+        _m.Run("merge", "--no-ff", "-m", "Merge pull request #7 from acme/tauntphoenix/dyd-1-frame" + (own ? $"\n\nTarget-Tip: {pin}" : ""), "ticket");
+        _m.Serve(_m.Tip, head);
+        var closed = ServedPull();
+        closed["state"] = "closed";
+        closed["merged"] = true;
+        _m.GitHub.On("GET", Pulls, Reply(200, closed));
+
+        var (exit, stdout, stderr) = _m.Dydo(pin, head);
+
+        Assert.True(exit == (own ? 0 : 2), $"exit {exit}: {stdout}{stderr}");
+        Assert.StartsWith(own ? "already integrated (no new merge commit): PR #7" : "error: master already holds", own ? stdout : stderr, StringComparison.Ordinal);
+        Assert.Empty(_m.GitHub.Writes);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec N6 (a landing PR lands on its own review of the feature branch's head, and the unseen walkthrough is said)")]
+    public void AFeatureBranchOfManyMergedPrs_LandsOnItsOwnReview()
+    {
+        _m.HeadRef = "feature/x";
+        foreach (var part in new[] { "one", "two", "three" })
+        {
+            _m.Run("switch", "-c", part, "ticket");
+            _m.Commit($"part {part}", ($"{part}.txt", $"{part}\n"));
+            _m.MergeInto("ticket", part);
+        }
+
+        Assert.Contains("note: not checked: the user's acceptance of feature/x at its landing walkthrough, which comes before this merge", AssertLands());
+    }
+
+    // The steps' usual last push would land the restore on the feature branch without a PR or a review.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a landing reverted on master is refused, and its steps push to a branch of their own, never to the feature branch)")]
+    public void ARevertedLanding_IsNotRestoredOntoTheFeatureBranchDirectly()
+    {
+        _m.HeadRef = "feature/x";
+        _m.Run("switch", Master);
+        _m.Run("merge", "--no-ff", "-m", "Merge pull request #6 from acme/feature/x", "ticket");
+        _m.Run("revert", "--no-edit", "-m", "1", "HEAD");
+        var revert = _m.Tip;
+        _m.CommitOn("ticket", "repair", ("repair.txt", "repair\n"));
+
+        var refusal = AssertRefused("refused: master reverted commits this branch builds on");
+
+        Assert.Contains($"  git push origin HEAD:refs/heads/restore-{revert[..12]}\n", refusal);
+        Assert.Contains("open a PR from it into feature/x", refusal);
+        Assert.DoesNotContain("HEAD:refs/heads/feature/x", refusal);
+    }
+}

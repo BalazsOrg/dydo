@@ -1,0 +1,208 @@
+namespace DynaDocs.Tests.Merge;
+
+using System.Text.Json.Nodes;
+using static FakeGitHub;
+using static MergeScenario;
+
+/// <summary>
+/// The PRs into a default branch that <c>dydo merge</c> leaves to the user's click (4.0.0 spec R27): one-way, not
+/// clearly two-way, or touching what guards master. When it cannot tell, it refuses.
+/// </summary>
+[Collection("Integration")]
+public sealed class MasterRefusalTests : MasterMerge
+{
+    #region The door
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (the body declares the PR two-way, alone or with a sentence after it)")]
+    [InlineData("**Door:** two-way\r\n\r\n")]
+    [InlineData("\n**Door:** Two-way.\n")]
+    [InlineData("**Door:** two-way. A revert restores the old text.\n")]
+    public void ATwoWayDoor_IsRead(string lead)
+    {
+        _m.Lead = lead;
+
+        AssertLands();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27 (a PR declared one-way waits for the user's click)")]
+    [InlineData("**Door:** one-way: it migrates data; restore the backup\n\n")]
+    [InlineData("**Door:** One-way by kind, because it changes the guard.\n\n")]
+    public void AOneWayPr_IsRefused(string lead)
+    {
+        _m.Lead = lead;
+
+        AssertRefused("refused: PR #7 is declared one-way, so it lands on master by the user's click");
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a PR that declares no door, or an unclear one, waits for the user's click)")]
+    [InlineData("")]
+    [InlineData("**Door:**\n\n")]
+    [InlineData("**Door:** <two-way | one-way: what a revert cannot undo>\n\n")]
+    [InlineData("**Door:** two-way?\n\n")]
+    [InlineData("**Door:** two-way for the code, but it migrates data\n\n")]
+    [InlineData("**Door:** two-way. The migration is one-way.\n\n")]
+    [InlineData("**Door:** not two-way\n\n")]
+    [InlineData("Door: two-way\n\n")]
+    [InlineData("This PR's door is two-way.\n\n")]
+    [InlineData("Widgets get a frame.\n\n**Door:** two-way\n\n")]
+    [InlineData("<!--\n**Door:** two-way\n-->\n\n")]
+    [InlineData("**Door:** two-way\n\n**Door:** one-way: it migrates data\n\n")]
+    [InlineData("**Door:** two-way\n\n- **Door**: one-way\n\n")]
+    public void ADoorThatIsMissingOrUnclear_IsRefused(string lead)
+    {
+        _m.Lead = lead;
+
+        AssertRefused("refused: PR #7 does not clearly declare itself two-way, so it lands on master by the user's click; "
+            + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and holds no other door line");
+    }
+
+    #endregion
+
+    #region What guards master
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27 (a PR that changes what guards master is one-way whatever its door says)")]
+    [InlineData(".github/workflows/ci.yml")]
+    [InlineData("Guard/Rules.cs")]
+    [InlineData("dydo.json")]
+    public void AChangeToWhatGuardsMaster_IsRefused(string path)
+    {
+        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, Path.GetDirectoryName(path)!));
+        _m.CommitOn("ticket", "guard work", (path, "{}\n"));
+
+        AssertRefused($"refused: PR #7 changes what guards master ({path}), so it is one-way and lands by the user's click");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R27 (moving a guarded file away changes what guards master)")]
+    public void AGuardedFileMovedAway_IsRefused()
+    {
+        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, "Guard"));
+        _m.CommitOn(Master, "a rule", ("Guard/Rules.cs", "one rule\nand its long enough text\n"));
+        _m.MergeInto("ticket", Master);
+        _m.Run("mv", "Guard/Rules.cs", "Rules.cs");
+        _m.Commit("move the rule");
+
+        AssertRefused("refused: PR #7 changes what guards master (Guard/Rules.cs), so it is one-way");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R27 (a file the list does not name keeps a two-way PR two-way)")]
+    public void AFileBesideAGuardedOne_StillLands()
+    {
+        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, "Guard", "docs"));
+        _m.CommitOn("ticket", "docs", ("Guard/docs/Rules.cs", "text\n"), ("Guard/readme.md", "text\n"));
+
+        AssertLands();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27 (the list is the user's decision, so master without a readable one takes nothing on this route)")]
+    [InlineData("{}")]
+    [InlineData("""{ "guardPaths": null }""")]
+    [InlineData("""{ "guardPaths": ".github/" }""")]
+    [InlineData("""{ "guardPaths": [".github/", null] }""")]
+    [InlineData("""{ "guardPaths": [" "] }""")]
+    [InlineData("""{ "guardPaths": ["/.github/"] }""")]
+    [InlineData("""{ "guardPaths": ["./.github/"] }""")]
+    [InlineData("not json")]
+    [InlineData(null)]
+    public void MasterWithoutAReadableList_IsRefused(string? config)
+    {
+        if (config == null)
+        {
+            _m.Run("switch", Master);
+            _m.Run("rm", "--cached", "dydo.json");
+            _m.Run("commit", "-m", "no dydo.json");
+        }
+        else
+        {
+            _m.CommitOn(Master, "another dydo.json", ("dydo.json", config));
+        }
+        _m.Run("switch", "-f", "ticket");
+        _m.Run("merge", "--no-edit", Master);
+        File.WriteAllText(Path.Combine(_m.Scenario.Root, "dydo.json"), """{ "guardPaths": [] }""");
+
+        AssertRefused($"refused: dydo.json on master at {_m.Tip[..12]} holds no readable guardPaths");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R27 (an empty list is a decision: only dydo.json itself is guarded)")]
+    public void AnEmptyList_GuardsOnlyDydoJson()
+    {
+        _m.CommitOn(Master, "nothing guarded", ("dydo.json", """{ "guardPaths": [] }"""));
+        _m.MergeInto("ticket", Master);
+
+        AssertLands();
+    }
+
+    // Direct writes can pass such a rule on an account GitHub lets past it, so the route never leans on GitHub to stop it.
+    [Theory]
+    [Trait("Job", "contract: dydo-merge-into-master (a rule of master's the command does not check itself is refused, never bypassed)")]
+    [InlineData("a ruleset asks for a pull request", "refused: master's rules ask for pull_request")]
+    [InlineData("branch protection", "refused: master has branch protection")]
+    public void ARuleOfMastersItDoesNotCheck_IsRefused(string rule, string refusal)
+    {
+        _m.Arrange = rule == "branch protection"
+            ? () => ServeBranch("enabled", JsonValue.Create(true))
+            : () => _m.GitHub.On("GET", _m.RulesPath, Reply(200, """[{ "type": "deletion" }, { "type": "pull_request" }]"""));
+
+        AssertRefused(refusal);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-merge-into-master (rules a fast-forward of master keeps do not refuse)")]
+    public void RulesTheMergeKeeps_StillLetItLand()
+    {
+        _m.Arrange = () => _m.GitHub.On("GET", _m.RulesPath, Reply(200, """[{ "type": "deletion" }, { "type": "non_fast_forward" }]"""));
+
+        AssertLands();
+    }
+
+    #endregion
+
+    #region Which branch
+
+    [Theory]
+    [Trait("Job", "contract: DR 061 §2 (the default branch's refusal is lifted for master or main alone, and only where GitHub and origin/HEAD agree)")]
+    [InlineData("master", "trunk", null, "refused: master is a default branch name (this repository's default is trunk)")]
+    [InlineData("master", "master", "trunk", "refused: master is this repository's default branch, but the local origin/HEAD names trunk")]
+    [InlineData("master", "feature/x", "master", "refused: master is this repository's default branch (master)")]
+    [InlineData("trunk", "trunk", null, "refused: trunk is this repository's default branch (trunk)")]
+    [InlineData("Master", "Master", null, "refused: Master is this repository's default branch (Master)")]
+    public void AnyOtherDefaultBranch_IsRefused(string target, string defaultBranch, string? originHead, string refusal)
+    {
+        if (originHead != null)
+            _m.Run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + originHead);
+        DefaultBranchIs(defaultBranch);
+        _m.Arrange = () =>
+        {
+            var pull = ServedPull();
+            pull["base"]!["ref"] = target;
+            _m.GitHub.On("GET", Pulls, Reply(200, pull));
+        };
+
+        AssertRefused(refusal);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 061 §2 (main is the route's other name)")]
+    public void Main_IsMergedIntoLikeMaster()
+    {
+        using var main = new RealMerge(into: "main") { Lead = TwoWay + "\n\n" };
+        main.GitHub.On("GET", Repo, Reply(200, new JsonObject { ["full_name"] = "acme/widgets", ["default_branch"] = "main", ["node_id"] = RepositoryId }));
+        main.CommitOn("main", "a list", ("dydo.json", """{ "guardPaths": [] }"""));
+        main.MergeInto("ticket", "main");
+        main.CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
+
+        var (exit, stdout, stderr) = main.Merge(dryRun: true);
+
+        Assert.True(exit == 0, stderr);
+        Assert.Contains($"would merge {main.Head[..12]} into main at {main.Tip[..12]} (PR #7)", Lines(stdout));
+    }
+
+    #endregion
+}

@@ -46,6 +46,16 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             ? (tree, parents)
             : throw MergeStop.ToolError($"git named no tree for {CommitSha.Short(commit)}; nothing merged");
 
+    public string? File(string commit, string path)
+    {
+        var what = $"read {path} at {CommitSha.Short(commit)}";
+        return Ask(what, "ls-tree", "--name-only", commit, "--", path).Length == 0 ? null : Ask(what, "cat-file", "blob", $"{commit}:{path}");
+    }
+
+    public IReadOnlyList<string> ChangedPaths(string from, string to) =>
+        Ask($"tell what {CommitSha.Short(to)} changes", "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", "--name-only", from, to)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
     public AutomaticMerge Merge(string first, string second)
     {
         var merge = AutomaticMerge.Of(root, first, second);
