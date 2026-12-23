@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { flags, HOME, storyboardArg, ttsKey, verb } from "./toolchain.mjs";
 import { checkJobParent } from "./native-speech.mjs";
-import { rateFile, speak, voiceFile } from "./speech.mjs";
+import { speak, voiceFile } from "./speech.mjs";
 
 function effective(file) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
@@ -70,32 +70,17 @@ class Outputs {
     return this.directories.get(dir);
   }
 
-  stage(file, temp) {
+  stage(file) {
     if (!this.reserved.has(file)) throw Error("Unplanned output: " + file);
-    if (!temp) {
-      const dir = path.join(this.scratch(path.dirname(file)), "new");
-      fs.mkdirSync(dir, { recursive: true });
-      temp = path.join(dir, path.basename(file));
-    }
+    const dir = path.join(this.scratch(path.dirname(file)), "new");
+    fs.mkdirSync(dir, { recursive: true });
+    const temp = path.join(dir, path.basename(file));
     this.staged.set(file, temp);
     return temp;
   }
 
   unchanged(file) {
     return JSON.stringify(keys(file)) === JSON.stringify(this.reserved.get(file));
-  }
-
-  keep(file) {
-    const temp = this.staged.get(file);
-    const copy = temp + ".keep";
-    try {
-      if (fs.lstatSync(file, { throwIfNoEntry: false })) return;
-      fs.copyFileSync(temp, copy);
-      fs.renameSync(copy, file);
-      this.staged.delete(file);
-    } catch {
-      fs.rmSync(copy, { force: true });
-    }
   }
 
   afterPublish(work) {
@@ -201,28 +186,16 @@ function planOutputs(sb, house) {
     targets.push(sb.movie, path.join(build, "timeline.json"));
   }
   planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
-  inputs.push(path.join(HOME, "rates.json"));
-  if (stitching) targets.push(rateFile(ttsKey()));
-  else inputs.push(rateFile(ttsKey()));
+  inputs.push(...["rates.json", "rates"].map(name => path.join(HOME, name)).filter(file => fs.existsSync(file)));
   outputs.plan(inputs, targets);
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
 }
 
 async function voiceStage({ build, moments }) {
-  const temp = outputs.scratch(path.join(build, "voice"));
-  fs.mkdirSync(path.join(temp, "voice"));
-  const key = ttsKey();
-  const takes = new Map();
-  for (const m of moments) {
-    if (m.say === undefined || m.audio) continue;
-    const dest = voiceFile(build, m, key);
-    const wav = outputs.stage(dest, voiceFile(temp, m, key));
-    if (fs.existsSync(dest)) fs.copyFileSync(dest, wav);
-    takes.set(wav, dest);
-    m.generated = true;
-  }
-  if (moments.some(m => m.generated)) checkJobParent(path.join(temp, "voice"));
-  await speak({ build: temp, moments, keep: wav => outputs.keep(takes.get(wav)) });
+  const scratch = path.join(outputs.scratch(path.join(build, "voice")), "voice");
+  fs.mkdirSync(scratch);
+  if (moments.some(m => m.say !== undefined && !m.audio)) checkJobParent(scratch);
+  await speak({ build, moments, scratch });
 }
 
 export { outputs, planOutputs, voiceStage };

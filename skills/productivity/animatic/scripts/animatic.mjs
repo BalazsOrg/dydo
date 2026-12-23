@@ -319,7 +319,6 @@ async function planBuild(entries) {
     p = plan(entries, sb.moments);
     if (p.over) {
       printPlan(p);
-      outputs.publish();
       die("shorten the plan before rendering. Narration is cached", 2);
     }
   }
@@ -395,7 +394,6 @@ const verbs = {
     const sb = readStoryboard();
     if (sb.moments.some(m => m.say !== undefined && !m.audio)) await prepare();
     await voiceStage(sb);
-    outputs.publish();
   },
   say: async () => {
     if (storyboardArg === undefined) die('usage: animatic.mjs say "<one line>" [-o sample.wav]');

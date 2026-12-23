@@ -6,7 +6,13 @@ import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE
 
 // Older writers could cache a playable fragment after a failed command.
 // Leave those files intact and share only takes from the checked writer.
-const voiceFile = (build, m, key) => path.join(build, "voice", sha(`pcm-v2\n${key}\n${m.say}`) + ".wav");
+const voiceFile = (build, m, key) => {
+  const base = path.join(build, "voice", sha(`pcm-v2\n${key}\n${m.say}`));
+  for (let n = 1; ; n++) {
+    const file = base + (n > 1 ? "-" + n : "") + ".wav";
+    if (!fs.lstatSync(file, { throwIfNoEntry: false }) || voiced(file)) return file;
+  }
+};
 
 const run = (cmd, args, { input, shell = false, inherit = false } = {}) =>
   new Promise((resolve, reject) => {
@@ -88,7 +94,12 @@ const voiced = (wav) => {
 
 async function synthBatch(todo, errors) {
   const finish = j => {
-    if (voiced(j.wav)) j.keep?.(j.wav);
+    if (!voiced(j.wav)) return;
+    try {
+      j.keep?.();
+    } catch (error) {
+      j.unsaved = error;
+    }
   };
   const command = flags["tts-command"];
   const engine = command ? null : engineName();
@@ -173,7 +184,8 @@ const readRate = (file, key) => {
   } catch {}
 };
 const measuredRate = key => readRate(rateFile(key), key) ?? readRate(LEGACY_RATES, "pcm:" + key);
-const storeRate = (file, text) => {
+const storeRate = (file, key, text) => {
+  if (fs.existsSync(file) && !readRate(file, key)) throw Error("unrecognized file at " + file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const scratch = fs.mkdtempSync(path.join(path.dirname(file), ".saving-"));
   try {
@@ -186,23 +198,51 @@ const storeRate = (file, text) => {
 };
 const saveRate = (key, rate) => {
   try {
-    storeRate(rateFile(key), JSON.stringify({ [key]: Number(rate.toFixed(3)) }));
+    storeRate(rateFile(key), key, JSON.stringify({ [key]: Number(rate.toFixed(3)) }));
   } catch (error) {
     console.warn(`speaking rate not saved cleanly: ${error.message}`);
   }
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
 
-const speak = async ({ build, moments, keep }) => {
+const addFile = (source, file) => {
+  try {
+    fs.linkSync(source, file);
+  } catch (error) {
+    if (error.code === "EEXIST") throw error;
+    fs.copyFileSync(source, file, fs.constants.COPYFILE_EXCL);
+  }
+};
+
+const keepTake = (build, m, key, wav) => {
+  for (;;) {
+    const file = voiceFile(build, m, key);
+    if (voiced(file)) return;
+    try {
+      return addFile(wav, file);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+};
+
+const speak = async ({ build, moments, scratch }) => {
   const key = ttsKey();
   const takes = new Map();
   for (const m of moments) {
     if (m.say === undefined || m.audio) continue;
-    m.audio = voiceFile(build, m, key);
-    if (!takes.has(m.audio)) takes.set(m.audio, { text: m.say, wav: m.audio, where: `entry ${m.n}`, keep });
+    const file = voiceFile(build, m, key);
+    if (!takes.has(file)) {
+      const wav = voiced(file) ? file : path.join(scratch, path.basename(file));
+      takes.set(file, { text: m.say, wav, cached: wav === file, where: `entry ${m.n}`, keep: () => keepTake(build, m, key, wav) });
+    }
+    m.audio = takes.get(file).wav;
+    m.generated = true;
   }
-  const jobs = [...takes.values()].filter(j => !voiced(j.wav));
+  const jobs = [...takes.values()].filter(j => !j.cached);
   await synthAll(jobs);
+  const lost = jobs.find(j => j.unsaved);
+  if (lost) die(`${lost.where}: cannot save its narration: ${lost.unsaved.message}`);
   console.log(`voiced ${jobs.length} line${jobs.length === 1 ? "" : "s"} (${takes.size - jobs.length} cached)`);
 };
 
@@ -214,6 +254,6 @@ const duration = (file) => {
 
 
 export {
-  voiceFile, pool, toWav, synthAll, voiceLabel, measuredRate, rateFile, saveRate, DEFAULT_RATE,
+  voiceFile, pool, toWav, synthAll, voiceLabel, measuredRate, saveRate, DEFAULT_RATE,
   wordCount, speak, duration,
 };

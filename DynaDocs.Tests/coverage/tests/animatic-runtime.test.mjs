@@ -128,7 +128,9 @@ test("conversion outcome rejects a damaged cached take and regenerates just that
   stopped(f.run("stitch", command, env), /speech|take/i);
   assert.equal(f.read("animatic.mp4"), "previous");
   succeeds(f.run("speak", command, env), /voiced 1 line .*1 cached/);
-  assert.deepEqual(fs.readFileSync(f.file(take)), original);
+  assert.equal(fs.statSync(f.file(take)).size, 60);
+  const again = "build/voice/" + name.replace(".wav", "-2.wav");
+  assert.ok(fs.readFileSync(f.file(again)).equals(original));
   succeeds(f.run("stitch", command, env), /moments/);
   clean(f);
 });
