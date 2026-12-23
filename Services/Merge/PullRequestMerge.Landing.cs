@@ -1,6 +1,8 @@
 namespace DynaDocs.Services.Merge;
 
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using DynaDocs.Utils;
 using static CommitSha;
 using static GitHubJson;
 
@@ -25,24 +27,48 @@ internal sealed partial class PullRequestMerge
         };
     }
 
-    // What landed is checked against what was approved: the pin and the head as its only parents, in that
-    // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
     private void CheckLanded(string target, string merge, string tree)
     {
-        const string review = "the merge landed and its actual parents need merge review";
-        var landed = $"PR #{_number} merged into {target} as {Short(merge)}, but its";
-        var commit = Expect(_github.Send("GET", $"{_repo}/git/commits/{merge}"), 200, $"{landed} parents could not be read; {review}");
-        var parents = Items(commit, "parents").Select(parent => Text(parent, "sha") ?? "unnamed").ToList();
-        var (first, second) = (parents.ElementAtOrDefault(0) ?? "unnamed", parents.ElementAtOrDefault(1) ?? "unnamed");
-        if (first != _pin)
-            throw MergeStop.ToolError($"{landed} first parent is {Short(first)}, not the pinned {Short(_pin)}; {review}");
+        var commit = Expect(_github.Send("GET", $"{_repo}/git/commits/{merge}"), 200, $"{Landed(target, merge)} parents could not be read; {ReviewParents}");
+        HoldToPins(target, merge, (Text(commit, "tree", "sha") ?? "unnamed", [.. Items(commit, "parents").Select(parent => Text(parent, "sha") ?? "unnamed")]), (_pin, tree));
+    }
+
+    // The SHA is in the target already: a rerun after a lost answer, or work another PR brought in. The first answer may
+    // have been that a bad merge landed, so the merge that has the SHA as its other parent is checked again. Its pin is the
+    // one its own trailer records, since the caller may pin the tip it moved to; a merge dydo did not write records none.
+    private int AlreadyIntegrated(PullRequest pull, string tip)
+    {
+        _commits.Require(tip, _sha);
+        if (_commits.LandingOf(tip, _sha) is { } merge && _commits.Read(merge) is var landed && landed.Parents.Skip(1).Contains(_sha))
+        {
+            var pin = TargetTipRegex().Matches(_commits.Message(merge)).LastOrDefault()?.Groups["pin"].Value ?? landed.Parents[0];
+            HoldToPins(pull.Base, merge, landed, (pin, _commits.Merge(landed.Parents[0], _sha).Tree));
+        }
+        Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
+        return ExitCodes.Success;
+    }
+
+    [GeneratedRegex(@"^Target-Tip: (?<pin>[0-9a-f]{40})$", RegexOptions.Multiline)]
+    private static partial Regex TargetTipRegex();
+
+    private const string ReviewParents = "the merge landed and its actual parents need merge review";
+
+    private string Landed(string target, string merge) => $"PR #{_number} merged into {target} as {Short(merge)}, but its";
+
+    // What landed is checked against what was approved: the pin and the head as its only parents, in that
+    // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
+    private void HoldToPins(string target, string merge, (string Tree, IReadOnlyList<string> Parents) actual, (string Pin, string? Tree) approved)
+    {
+        var landed = Landed(target, merge);
+        var (first, second) = (actual.Parents.ElementAtOrDefault(0) ?? "unnamed", actual.Parents.ElementAtOrDefault(1) ?? "unnamed");
+        if (first != approved.Pin)
+            throw MergeStop.ToolError($"{landed} first parent is {Short(first)}, not the pinned {Short(approved.Pin)}; {ReviewParents}");
         if (second != _sha)
-            throw MergeStop.ToolError($"{landed} second parent is {second}, not the reviewed head {_sha}; {review}");
-        if (parents.Count > 2)
-            throw MergeStop.ToolError($"{landed} parents number {parents.Count}, not two; {review}");
-        var actual = Text(commit, "tree", "sha") ?? "unnamed";
-        if (actual != tree)
-            throw MergeStop.ToolError($"{landed} tree is {actual}, not {tree}, git's automatic merge of its parents; "
+            throw MergeStop.ToolError($"{landed} second parent is {second}, not the reviewed head {_sha}; {ReviewParents}");
+        if (actual.Parents.Count > 2)
+            throw MergeStop.ToolError($"{landed} parents number {actual.Parents.Count}, not two; {ReviewParents}");
+        if (actual.Tree != approved.Tree)
+            throw MergeStop.ToolError($"{landed} tree is {actual.Tree}, not {approved.Tree ?? "a conflict"}, git's automatic merge of its parents; "
                 + "the merge landed and its actual tree needs merge review");
     }
 

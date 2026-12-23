@@ -15,6 +15,12 @@ internal interface ICommitGraph
     /// <summary>The merge commits <paramref name="head"/> holds and <paramref name="tip"/> does not, newest first.</summary>
     IReadOnlyList<string> MergesSince(string tip, string head);
 
+    /// <summary>The commit on <paramref name="tip"/>'s first-parent line that brought <paramref name="commit"/> in; null when none did.</summary>
+    string? LandingOf(string tip, string commit);
+
+    /// <summary>The commit's whole message, with <c>\n</c> line ends.</summary>
+    string Message(string commit);
+
     /// <summary>The commit's tree and its parents, in order.</summary>
     (string Tree, IReadOnlyList<string> Parents) Read(string commit);
 

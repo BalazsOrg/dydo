@@ -93,6 +93,17 @@ internal sealed class MergeScenario : IDisposable
 
     public JsonObject BranchJson { get; } = BranchAt(Tip);
 
+    /// <summary>What <c>dydo merge</c> reads instead of GitHub and git.</summary>
+    public MergeSources Sources => new(host =>
+    {
+        Host = host;
+        return GitHub;
+    })
+    {
+        Commits = _ => Commits,
+        Wait = Waits.Add
+    };
+
     /// <summary>The host <c>dydo merge</c> asked to talk to.</summary>
     public string? Host { get; private set; }
 
@@ -123,11 +134,7 @@ internal sealed class MergeScenario : IDisposable
     public static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
 
     public (int Exit, string Stdout, string Stderr) Merge(string? sha = Sha, bool dryRun = false, string? directory = null, string? pin = Tip, bool realGit = false) =>
-        ConsoleCapture.All(() => PullRequestMerge.Run(directory ?? Root, Number, sha, pin, dryRun, host =>
-        {
-            Host = host;
-            return GitHub;
-        }, realGit ? null : _ => Commits, Waits.Add));
+        ConsoleCapture.All(() => PullRequestMerge.Run(directory ?? Root, new MergeRequest(Number, sha, pin, dryRun), realGit ? Sources with { Commits = root => new GitCommitGraph(root) } : Sources));
 
     public static string Compare(string baseRef, string head) => $"{Repo}/compare/{baseRef}...{head}?per_page=1";
 

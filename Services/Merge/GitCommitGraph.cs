@@ -32,6 +32,16 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     public IReadOnlyList<string> MergesSince(string tip, string head) =>
         Lines(Ask($"list the merges in {CommitSha.Short(head)}", "rev-list", "--merges", head, "^" + tip));
 
+    public string? LandingOf(string tip, string commit)
+    {
+        var what = $"tell how {CommitSha.Short(commit)} came into {CommitSha.Short(tip)}";
+        var holding = Lines(Ask(what, "rev-list", "--ancestry-path", tip, "^" + commit)).ToHashSet();
+        return Lines(Ask(what, "rev-list", "--first-parent", tip, "^" + commit)).LastOrDefault(holding.Contains);
+    }
+
+    public string Message(string commit) =>
+        Ask($"read {CommitSha.Short(commit)}", "log", "-1", "--no-show-signature", "--format=%B", commit).ReplaceLineEndings("\n");
+
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         Lines(Ask($"read {CommitSha.Short(commit)}", "rev-parse", commit + "^{tree}", commit + "^@")) is [var tree, .. var parents]
             ? (tree, parents)

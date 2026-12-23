@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
 using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 using static MergeScenario;
@@ -57,6 +58,7 @@ internal sealed class RealMerge : IDisposable
         Scenario.Dispose();
     }
 
+    /// <summary>Runs git in the checkout.</summary>
     public string Run(params string[] arguments) => Git(Scenario.Root, arguments).Text.Trim();
 
     /// <summary>Commits the files on the current branch and returns the commit.</summary>
@@ -104,15 +106,23 @@ internal sealed class RealMerge : IDisposable
         var tip = Tip;
         head ??= Head;
         Serve(tip, head);
-        Environment.CurrentDirectory = Scenario.Root;
-        string[] arguments = ["7", "--match-head-commit", head, "--match-base-commit", tip, .. dryRun ? ["--dry-run"] : Array.Empty<string>()];
-        return ConsoleCapture.All(() => MergeCommand.Create(_ => GitHub).Parse(arguments).Invoke());
+        return Dydo(tip, head, dryRun);
     }
 
-    private void Serve(string tip, string head)
+    /// <summary>Runs <c>dydo merge</c> as typed with these pins, against whatever GitHub serves now.</summary>
+    public (int Exit, string Stdout, string Stderr) Dydo(string tip, string head, bool dryRun = false)
+    {
+        Environment.CurrentDirectory = Scenario.Root;
+        string[] arguments = ["7", "--match-head-commit", head, "--match-base-commit", tip, .. dryRun ? ["--dry-run"] : Array.Empty<string>()];
+        return ConsoleCapture.All(() => MergeCommand.Create(Scenario.Sources with { Commits = root => new GitCommitGraph(root) }).Parse(arguments).Invoke());
+    }
+
+    /// <summary>Serves the open PR, reviewed and green, with the target at <paramref name="tip"/>.</summary>
+    public void Serve(string tip, string head)
     {
         var pull = Pull(Body(PassLine(Reviewed ?? head, reviewBase: Base)));
         pull["head"]!["sha"] = head;
+        Scenario.PullJson["body"] = pull["body"]!.DeepClone();
         var merged = pull.DeepClone();
         merged["state"] = "closed";
         merged["merged"] = true;
