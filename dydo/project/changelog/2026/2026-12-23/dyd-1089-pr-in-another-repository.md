@@ -1,0 +1,24 @@
+---
+area: project
+type: changelog
+date: 2026-12-23
+---
+
+# DYD-1089 - A PR in another repository can be opened from this one's session
+
+## Summary
+
+An agent that prepared a branch in another repository could not open its PR. The
+[PR-ready check](../../../../understand/guard-system-enforcement.md#also-enforced) refused every call on
+another repository and told the agent to run it from that repository's checkout, which a session bound to
+this one cannot do. The agent can now name that checkout by its full path,
+`env -C /full/path/to/checkout gh pr create --repo OWNER/REPO ...`. The guard then checks that checkout by
+the rules it applies to its own, and the refusal gives this form. When the guard can't tell for certain
+that the folder is a checkout of the named repository, it refuses as before.
+
+## Files Changed
+
+- `Commands/GuardCommand.PrReady.cs`, `Services/PrCall.cs` and `Services/PrCallScanner.cs`
+- `Services/PrCallScanner.BodyFile.cs`, moved unchanged out of `Services/PrCallScanner.cs`
+- `DynaDocs.Tests/Integration/GuardRoutes/GuardRoutesPrOtherRepositoryTests.cs`
+- `dydo/understand/guard-system-enforcement.md` and this entry
