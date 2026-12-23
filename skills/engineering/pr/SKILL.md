@@ -3,7 +3,9 @@ name: pr
 description: "Use when writing a PR body."
 ---
 
-Write the body for the PR's **merger**: whoever is meant to merge it, often not the user but a coordinator, a captain or a council. The top is theirs: what they must see to merge or refuse, and nothing else. Everything an agent checks goes below, collapsed, so a human merger never filters through it.
+Write for whoever will merge the PR. Only the user can merge a one-way PR. Officers may merge only two-way PRs.
+
+Put what the merger needs to decide at the top. Collapse the agent checks below.
 
 Use this template for writing the PR body:
 
@@ -59,11 +61,10 @@ The door line comes first, then the sentence; nothing precedes them. A human mer
 
 ### Videos
 
-Videos are optional help for the merger. Attach both, one or neither, by what this merger will inspect; that holds for a big PR too, and most PRs need none.
+Videos are optional. Include only what helps the merger decide.
 
 - **App recording**: someone or something driving the app through the change, showing how the feature actually behaves. Consider one when seeing the feature driven helps this merger decide, typically for a bigger user-visible change. Evidence names it too.
-- **Explainer**: a narrated walk through the problem and how it was solved, made with the `animatic` skill. Consider one when hearing the reasoning helps this merger more than reading it. It goes alongside the Summary, not in place of it.
-- **Both** when each adds something the other does not; **neither** when the body already gives the merger enough.
+- **Explainer.** Skip `/animatic` when an officer merges. When the user merges, use `/animatic` only if a narrated walkthrough adds to the written Summary. Keep the Summary.
 
 Link them on the line under the sentence.
 
