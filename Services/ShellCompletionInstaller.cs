@@ -1,10 +1,12 @@
 namespace DynaDocs.Services;
 
+using System.Diagnostics;
 using System.Text;
 
 public static class ShellCompletionInstaller
 {
     private const string Marker = "# dydo shell completions";
+    private static readonly TimeSpan LockWait = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
     /// Returns a status message on success, or null if skipped/failed.
@@ -26,6 +28,11 @@ public static class ShellCompletionInstaller
         }
     }
 
+    /// <summary>
+    /// Adds the completion block to a profile that lacks it. The marker check and the write share one
+    /// exclusive handle on the profile, so installs running at once add one block between them. A
+    /// profile that stays locked throws, and is left untouched.
+    /// </summary>
     public static string? InstallToProfile(string shell, string profilePath)
     {
         var sourcingLine = shell switch
@@ -40,26 +47,47 @@ public static class ShellCompletionInstaller
             return null;
 
         var block = $"\n{Marker}\n{sourcingLine}\n";
-        if (shell == "powershell")
-        {
-            if (!InstallPowerShellProfile(profilePath, block))
-                return null;
-        }
-        else
-        {
-            if (File.Exists(profilePath) && File.ReadAllText(profilePath).Contains(Marker))
-                return null;
+        using var profile = OpenLocked(profilePath);
+        var bytes = new byte[profile.Length];
+        profile.ReadExactly(bytes);
+        var installed = shell == "powershell"
+            ? InstallPowerShellProfile(profile, bytes, block)
+            : AppendBlock(profile, bytes, block, Encoding.UTF8);
 
-            EnsureProfileDirectory(profilePath);
-            File.AppendAllText(profilePath, block);
-        }
-
-        return $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})";
+        return installed ? $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})" : null;
     }
 
-    private static bool InstallPowerShellProfile(string profilePath, string block)
+    // The profile is its own lock, so every path that leads to it, links included, meets the same one.
+    // A named mutex would not do: in the native build it reaches no other process.
+    private static FileStream OpenLocked(string profilePath)
     {
-        var bytes = File.Exists(profilePath) ? File.ReadAllBytes(profilePath) : [];
+        EnsureProfileDirectory(profilePath);
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(profilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (waited.Elapsed < LockWait)
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
+
+    private static bool AppendBlock(FileStream profile, byte[] bytes, string block, Encoding encoding)
+    {
+        if (bytes.AsSpan().IndexOf(encoding.GetBytes(Marker)) >= 0)
+            return false;
+
+        profile.Seek(0, SeekOrigin.End); // the end as it is now: a program that ignores the lock may have added text
+        profile.Write(encoding.GetBytes(block));
+        return true;
+    }
+
+    private static bool InstallPowerShellProfile(FileStream profile, byte[] bytes, string block)
+    {
         using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         reader.Peek();
         var encoding = reader.CurrentEncoding;
@@ -76,17 +104,12 @@ public static class ShellCompletionInstaller
                 start = offset;
             }
             migrated.Write(bytes.AsSpan(start));
-            File.WriteAllBytes(profilePath, migrated.ToArray());
+            profile.Position = 0;
+            profile.Write(migrated.ToArray());
             return true;
         }
 
-        if (bytes.AsSpan().IndexOf(encoding.GetBytes(Marker)) >= 0)
-            return false;
-
-        EnsureProfileDirectory(profilePath);
-        using var profile = new FileStream(profilePath, FileMode.Append, FileAccess.Write);
-        profile.Write(encoding.GetBytes(block));
-        return true;
+        return AppendBlock(profile, bytes, block, encoding);
     }
 
     private static List<int> LegacyInsertionOffsets(byte[] bytes, Encoding encoding)
@@ -124,39 +147,38 @@ public static class ShellCompletionInstaller
             Directory.CreateDirectory(dir);
     }
 
-    public static (string? Shell, string? ProfilePath) DetectShell()
+    public static (string? Shell, string? ProfilePath) DetectShell() => SelectProfile(
+        Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows(), Environment.GetFolderPath, File.Exists);
+
+    /// <summary>
+    /// The profile the user's shell reads, or nulls when no known shell is named or the folder that
+    /// holds its profile is missing or not a full path: a path built on that would land in the working
+    /// directory (DYD-3049).
+    /// </summary>
+    internal static (string? Shell, string? ProfilePath) SelectProfile(
+        string? shell, bool windows, Func<Environment.SpecialFolder, string> folder, Func<string, bool> exists)
     {
-        // Check $SHELL env var on all platforms first (handles Git Bash on Windows)
-        var shellEnv = Environment.GetEnvironmentVariable("SHELL");
+        // $SHELL decides on every platform, so Git Bash on Windows gets its own profile.
+        if (Names(shell, "zsh"))
+            return Under(Environment.SpecialFolder.UserProfile, "zsh", home => Path.Combine(home, ".zshrc"));
 
-        if (!string.IsNullOrEmpty(shellEnv))
-        {
-            if (shellEnv.EndsWith("/zsh") || shellEnv.EndsWith("\\zsh"))
-            {
-                var zshrc = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    ".zshrc");
-                return ("zsh", zshrc);
-            }
+        if (Names(shell, "bash"))
+            return Under(Environment.SpecialFolder.UserProfile, "bash", home =>
+                exists(Path.Combine(home, ".bashrc")) ? Path.Combine(home, ".bashrc") : Path.Combine(home, ".bash_profile"));
 
-            if (shellEnv.EndsWith("/bash") || shellEnv.EndsWith("\\bash"))
-            {
-                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                var bashrc = Path.Combine(home, ".bashrc");
-                var bashProfile = Path.Combine(home, ".bash_profile");
-
-                var profile = File.Exists(bashrc) ? bashrc : bashProfile;
-                return ("bash", profile);
-            }
-        }
-
-        if (string.IsNullOrEmpty(shellEnv) && OperatingSystem.IsWindows())
-        {
-            var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            var profilePath = Path.Combine(docs, "PowerShell", "Microsoft.PowerShell_profile.ps1");
-            return ("powershell", profilePath);
-        }
+        if (string.IsNullOrEmpty(shell) && windows)
+            return Under(Environment.SpecialFolder.MyDocuments, "powershell",
+                documents => Path.Combine(documents, "PowerShell", "Microsoft.PowerShell_profile.ps1"));
 
         return (null, null);
+
+        (string?, string?) Under(Environment.SpecialFolder root, string name, Func<string, string> profile)
+        {
+            var directory = folder(root);
+            return Path.IsPathFullyQualified(directory) ? (name, profile(directory)) : (null, null);
+        }
     }
+
+    private static bool Names(string? shell, string name) =>
+        shell != null && (shell.EndsWith("/" + name) || shell.EndsWith("\\" + name));
 }
