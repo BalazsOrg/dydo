@@ -3,13 +3,13 @@ namespace DynaDocs.Services;
 using DynaDocs.Models;
 using DynaDocs.Utils;
 
-internal sealed class DecisionCitationCheck(string projectRoot, List<DocFile> allDocs)
+internal sealed class DecisionCitationCheck(string projectRoot, ILookup<string, DocFile> allDocs)
 {
     private readonly Dictionary<string, PrincipleList> _lists = new(StringComparer.Ordinal);
 
     public static List<Violation> Validate(List<DocFile> selected, List<DocFile> allDocs, string docsRoot)
     {
-        var check = new DecisionCitationCheck(PathUtils.FindProjectRoot(docsRoot) ?? docsRoot, allDocs);
+        var check = new DecisionCitationCheck(PathUtils.FindProjectRoot(docsRoot) ?? docsRoot, PrincipleList.ByTitle(allDocs));
         return selected.Where(doc => doc.Frontmatter?.Type == "decision")
             .SelectMany(doc => DecisionCitation.Read(doc.Content).Select(citation => check.Finding(doc.RelativePath, citation)))
             .OfType<Violation>().ToList();
@@ -25,15 +25,15 @@ internal sealed class DecisionCitationCheck(string projectRoot, List<DocFile> al
                 : "weighed has an entry dydo cannot read; write '<slug> over <slug>, because <reason>', in quotes inside [ ]");
 
         var lists = Candidates(slug).Where(list => list.Exists).ToList();
-        if (lists.Any(list => list.Active.Contains(slug))) return null;
+        if (lists.Any(list => list.Declares(slug))) return null;
         var cites = $"{citation.Field} cites '{slug}'";
-        if (lists.Any(list => list.Retired.Contains(slug)))
+        if (lists.Any(list => list.Retired(slug)))
             return citation.Field == "applies" ? null : Found(ViolationSeverity.Warning, $"{cites}, which is retired");
         if (lists.Count == 0)
             return Found(ViolationSeverity.Warning, $"{cites}, but this project has no list of principles for that prefix");
-        var gaps = lists.SelectMany(list => list.Gaps).ToList();
-        return gaps.Count > 0
-            ? Found(ViolationSeverity.Warning, $"{cites}, which dydo cannot confirm: missing or incomplete {string.Join(", ", gaps)}")
+        var doubts = lists.SelectMany(list => list.Doubts(slug)).ToList();
+        return doubts.Count > 0
+            ? Found(ViolationSeverity.Warning, $"{cites}, which dydo cannot confirm: {string.Join("; ", doubts)}")
             : Found(ViolationSeverity.Error, $"{cites}, which is no principle or axiom of this project");
     }
 

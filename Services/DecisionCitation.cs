@@ -90,9 +90,9 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
     [GeneratedRegex(@"(?:\A|\s)#.*")]
     private static partial Regex Comment();
 
-    [GeneratedRegex(@"\A[\w.-]+\z")]
+    [GeneratedRegex(@"\A[\w-]{1,100}\z")]
     private static partial Regex Token();
 
-    [GeneratedRegex(@"\A(?<winner>[\w.-]+)\s+over\s+(?<loser>[\w.-]+)(?=[\s,]|\z)")]
+    [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})(?=[\s,]|\z)")]
     private static partial Regex Weighed();
 }
