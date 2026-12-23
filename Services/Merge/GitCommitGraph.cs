@@ -37,9 +37,13 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
             .Where(merge => LandedBranchRegex().Match(merge[1]) is { Success: true } subject && subject.Groups["branch"].Value == branch)
             .Select(merge => merge[0])];
 
-    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string landing, string tip, string other) =>
-        [.. Lines(Ask($"list the reverts since {CommitSha.Short(landing)}", "rev-list", "--grep=^This reverts commit ", tip, other, "^" + landing))
-            .SelectMany(revert => RevertedRegex().Matches(Message(revert)).Select(match => (Revert: revert, Reverted: match.Groups["sha"].Value)))];
+    public IReadOnlyList<string> LeftOut((string Parent, string Merge) landing, string tip, string head)
+    {
+        var (files, error) = AutomaticMerge.LeftOut(root, landing, tip, head);
+        return error == null
+            ? files
+            : throw MergeStop.ToolError($"git could not tell whether {CommitSha.Short(tip)} still holds {CommitSha.Short(landing.Merge)}; nothing merged: {error}");
+    }
 
     public string? LandingOf(string tip, int pullRequest, string head)
     {
@@ -76,9 +80,6 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
         MergeStop.ToolError($"git could not {what}; nothing merged: {answer.Error}");
 
     private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, NoReplacements, arguments);
-
-    [GeneratedRegex(@"^This reverts commit (?<sha>[0-9a-f]{40})\b", RegexOptions.Multiline)]
-    private static partial Regex RevertedRegex();
 
     [GeneratedRegex(@"^Merge pull request #\d+ from [^/]+/(?<branch>.+)$")]
     private static partial Regex LandedBranchRegex();

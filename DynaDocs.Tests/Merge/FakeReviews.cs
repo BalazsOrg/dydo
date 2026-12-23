@@ -34,6 +34,9 @@ internal sealed class FakeReviews(Func<string> body) : HttpMessageHandler
     /// <summary>One field of the ticket replaced with this JSON.</summary>
     public (string Field, string Json)? Broken { get; set; }
 
+    /// <summary>The only page <see cref="Broken"/> is on; null for every page.</summary>
+    public int? BrokenPage { get; set; }
+
     /// <summary>What Linear answers instead of the ticket; an exception is thrown as the client would see it.</summary>
     public Func<HttpResponseMessage>? Instead { get; set; }
 
@@ -75,7 +78,7 @@ internal sealed class FakeReviews(Func<string> body) : HttpMessageHandler
                 ["pageInfo"] = new JsonObject { ["hasNextPage"] = page + 1 < pages.Length, ["endCursor"] = (page + 1).ToString() }
             }
         };
-        if (Broken is var (field, json))
+        if (Broken is var (field, json) && (BrokenPage ?? page) == page)
             issue[field] = JsonNode.Parse(json);
         return Reply(HttpStatusCode.OK, new JsonObject { ["data"] = new JsonObject { ["issue"] = issue } }.ToJsonString());
     }

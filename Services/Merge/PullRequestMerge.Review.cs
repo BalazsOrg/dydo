@@ -88,7 +88,7 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"Review {key} holds no PASS for {Short(commit)}", verdicts.Where(entry => entry.Verdict is { Pass: true, Candidate: not null })
                 .Select(entry => $"found PASS for {Short(entry.Verdict.Candidate!)}").Distinct());
         var match = judged.FirstOrDefault(entry => entry.Verdict.Rubric == pass.Rubric && SameBase(entry.Verdict.Base, pass.Base)
-            && entry.Verdict.Reviews.All(review => review == key || review == ticket.Key));
+            && (entry.Verdict.Reviews == null || entry.Verdict.Reviews is [var own] && (own == key || own == ticket.Key)));
         return match.Verdict == null
             ? throw MergeStop.Refused($"Review {key}'s PASS for {Short(commit)} differs from the PR's: the Review says {Terms(judged[0].Verdict)}, "
                 + $"the PR says {Terms(pass)}; the PR's line repeats the Review's own, ending with '; review <Review ticket link>'")
@@ -96,7 +96,7 @@ internal sealed partial class PullRequestMerge
     }
 
     private static string Terms(ReviewVerdict verdict) => $"rubric {verdict.Rubric}, base {(verdict.Base == null ? "none" : Short(verdict.Base))}"
-        + (verdict.Reviews.Count == 0 ? "" : $", review {string.Join(" and ", verdict.Reviews)}");
+        + verdict.Reviews switch { null => "", [] => ", review unclear", var keys => $", review {string.Join(" and ", keys)}" };
 
     private static bool SameBase(string? left, string? right) => left == null || right == null
         ? left == right

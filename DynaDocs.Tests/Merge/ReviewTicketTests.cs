@@ -59,6 +59,8 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("; review dyd-9")]
     [InlineData("; reviewer/model: r, DYD-9")]
     [InlineData("; review [DYD-9](https://linear.app/acme/issue/DYD-8)")]
+    [InlineData("; review DYD-9; review DYD-8")]
+    [InlineData("; review DYD-9; review pending")]
     public void APassNamingNoSingleReview_IsRefused(string field)
     {
         _s.PullJson["body"] = Body($"PASS - rubric/type: code; candidate {Sha}; base {ReviewBase}{field}");
@@ -111,6 +113,12 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("no base", "PASS - rubric/type: code; candidate " + Sha, "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("a copied verdict", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's: the Review says rubric code, base 222222222222, review DYD-8")]
     [InlineData("two Reviews", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-9, DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a second review field", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-9; review DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a second review field with a colon", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-9; Review:DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a lower-case link", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review https://linear.app/acme/issue/dyd-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a link whose text says otherwise", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review [DYD-9](https://linear.app/acme/issue/dyd-8/review)", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a field that names no ticket", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review pending", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("an empty field", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     public void APassTheReviewDoesNotHold_IsRefused(string what, string comment, string refusal)
     {
         _s.Reviews.Pages = [["Started.", comment]];
@@ -125,6 +133,8 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("")]
     [InlineData("; review [DYD-9](https://linear.app/acme/issue/DYD-9/review-dyd-1)")]
     [InlineData("; review [https://linear.app/acme/issue/DYD-9](<https://linear.app/acme/issue/DYD-9>)")]
+    [InlineData("; review https://linear.app/acme/issue/dyd-9/review-dyd-1498-at-7b21e8de")]
+    [InlineData("; reviewer/model: r; review: DYD-9")]
     public void TheReviewsOwnLine_NeedNotNameItself(string field)
     {
         _s.Reviews.Pages = [[$"PASS - rubric/type: code; candidate {Sha}; base {ReviewBase}{field}"]];
@@ -140,6 +150,10 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("trashed", "1")]
     [InlineData("state", "\"completed\"")]
     [InlineData("labels", "[]")]
+    [InlineData("labels", """{ "nodes": [ { "name": "Review", "parent": { "name": "Type" } }, 42 ] }""")]
+    [InlineData("labels", """{ "nodes": [ { "name": "Review", "parent": { "name": "Type" } }, { "name": "x", "parent": "Type" } ] }""")]
+    [InlineData("labels", """{ "nodes": [ { "name": "Review", "parent": { "name": "Type" } }, { "name": null, "parent": null } ] }""")]
+    [InlineData("identifier", "null")]
     [InlineData("comments", """{ "nodes": [ { "url": "u", "body": 1 } ], "pageInfo": { "hasNextPage": false } }""")]
     [InlineData("comments", """{ "nodes": [], "pageInfo": { "hasNextPage": "no" } }""")]
     [InlineData("comments", """{ "nodes": [], "pageInfo": { "hasNextPage": true, "endCursor": null } }""")]
@@ -149,6 +163,20 @@ public sealed class ReviewTicketTests : IDisposable
         _s.Reviews.Broken = (field, value);
 
         AssertRefused("could not read Review DYD-9 from Linear: its answer is incomplete");
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (every page of the ticket is read whole: a later one of another shape, or of a ticket changed meanwhile, refuses); trap: DYD-3750 4")]
+    [InlineData("trashed", "\"true\"")]
+    [InlineData("trashed", "true")]
+    [InlineData("state", """{ "name": "In Progress", "type": "started" }""")]
+    public void AFirstPageUnlikeTheLast_RefusesTheMerge(string field, string value)
+    {
+        _s.Reviews.Pages = [[PassLine()], ["Thanks."]];
+        _s.Reviews.Broken = (field, value);
+        _s.Reviews.BrokenPage = 0;
+
+        AssertRefused("could not read Review DYD-9 from Linear: ");
     }
 
     [Fact]

@@ -17,7 +17,7 @@ internal sealed class FakeCommits : ICommitGraph
 
     public IReadOnlyList<string> LandedFrom(string tip, string branch) => [];
 
-    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string landing, string tip, string other) => [];
+    public IReadOnlyList<string> LeftOut((string Parent, string Merge) landing, string tip, string head) => [];
 
     public string? LandingOf(string tip, int pullRequest, string head) => MergeScenario.MergeSha;
 

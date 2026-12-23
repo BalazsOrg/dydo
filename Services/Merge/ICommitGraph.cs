@@ -16,10 +16,10 @@ internal interface ICommitGraph
     IReadOnlyList<string> LandedFrom(string tip, string branch);
 
     /// <summary>
-    /// The commits either tip holds and <paramref name="landing"/> does not whose message says <c>This reverts
-    /// commit</c>, each with every commit it says so of.
+    /// The files whose change by an earlier merge neither <paramref name="tip"/> nor its automatic merge with
+    /// <paramref name="head"/> holds; none when the two conflict.
     /// </summary>
-    IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string landing, string tip, string other);
+    IReadOnlyList<string> LeftOut((string Parent, string Merge) landing, string tip, string head);
 
     /// <summary>
     /// The commit on <paramref name="tip"/>'s first-parent line that landed the PR: the newest whose subject names it, as GitHub and

@@ -56,6 +56,7 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
         http.Timeout = Patience;
         var linear = new LinearGraphQL(http, Endpoint, authorization);
         List<ReviewComment> comments = [];
+        ReviewTicket? first = null;
         string? after = null;
         while (true)
         {
@@ -63,28 +64,36 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
             var issue = data.GetProperty("issue");
             if (issue.ValueKind == JsonValueKind.Null)
                 throw Unreadable(key, "it has no such ticket");
+            var ticket = Ticket(issue);
+            first ??= ticket;
+            if (ticket != first)
+                throw Unreadable(key, "it changed while it was read");
             var page = issue.GetProperty("comments");
             comments.AddRange(page.GetProperty("nodes").EnumerateArray().Select(comment => new ReviewComment(Text(comment, "url"), Text(comment, "body"))));
             if (!page.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean())
-                return Ticket(issue, comments);
+                return ticket with { Comments = comments };
             var next = Text(page.GetProperty("pageInfo"), "endCursor");
             after = next != after ? next : throw new InvalidOperationException("Linear gave the same page again.");
         }
     }
 
-    private static ReviewTicket Ticket(JsonElement issue, List<ReviewComment> comments)
+    // Every field and label is read, whichever of them decides, so an answer broken anywhere counts as none.
+    private static ReviewTicket Ticket(JsonElement issue)
     {
         var state = issue.GetProperty("state");
+        var labels = issue.GetProperty("labels").GetProperty("nodes").EnumerateArray().Select(Label).ToList();
         return new ReviewTicket(Text(issue, "identifier"), Text(state, "name"), Text(state, "type") == "completed",
-            issue.GetProperty("labels").GetProperty("nodes").EnumerateArray().Any(IsReviewType),
-            Trashed(issue.GetProperty("trashed")), comments);
+            labels.Contains(("Type", "Review")), Trashed(issue.GetProperty("trashed")), []);
     }
 
     // Null on a ticket that was never deleted; anything but a boolean says nothing.
     private static bool Trashed(JsonElement flag) => flag.ValueKind != JsonValueKind.Null && flag.GetBoolean();
 
-    private static bool IsReviewType(JsonElement label) =>
-        Text(label, "name") == "Review" && label.GetProperty("parent") is { ValueKind: JsonValueKind.Object } group && Text(group, "name") == "Type";
+    private static (string? Group, string Name) Label(JsonElement label)
+    {
+        var group = label.GetProperty("parent");
+        return (group.ValueKind == JsonValueKind.Null ? null : Text(group, "name"), Text(label, "name"));
+    }
 
     private static string Text(JsonElement element, string name) =>
         element.GetProperty(name).GetString() ?? throw new InvalidOperationException($"Linear gave no {name}.");

@@ -135,13 +135,14 @@ the base pin only adds a refusal. In order, it checks:
   tree is git's automatic merge of them and whose second parent the target's tip contains. A
   `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
-- **A reverted landing:** when the target reverted an earlier merge of this PR's branch, git still counts
-  that work as merged, so a clean merge of the repair would leave it out, also after the branch synced
-  the revert in. The command refuses, naming the revert, until something reverts it in turn: merge the
-  target into the ticket branch, `git revert <revert>` there, and get the result a new Review. It knows
-  the branch's merges by their subject, `Merge pull request #<n> from <owner>/<branch>`, and a revert by the
-  line `git revert` writes, `This reverts commit <sha>.`; a change restored by hand carries that line too. The
-  same work landing again from a branch of another name is not recognised.
+- **A reverted landing:** when the target took out what an earlier merge of this PR's branch landed, git
+  still counts that work as merged, so a clean merge of the repair would leave it out, also after the
+  branch synced the revert in. The command compares what the files hold, never what a message says: a
+  file whose landed change neither the target nor this merge holds is refused, by name. The fix is to
+  merge the target into the ticket branch, `git revert` there the commit that took the change out, and get the
+  result a new Review. A file reworked since, where the change no longer applies, is left to the reviewer. The
+  branch's merges are known by their subject, `Merge pull request #<n> from <owner>/<branch>`, so work that is
+  meant to stay out lands without it from a branch of another name.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
