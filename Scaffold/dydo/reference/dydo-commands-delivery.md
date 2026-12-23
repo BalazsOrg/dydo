@@ -101,7 +101,8 @@ the base pin only adds a refusal. In order, it checks:
   PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
   base check was skipped.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
-  PASS line for the commit must end with `; review <Review ticket key or link>`, naming one ticket. The
+  PASS line for the commit must end with `; review <Review ticket>`: its key, its Linear link, or a
+  Markdown link of either, and nothing else. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
   label `Review` of the group `Type`, not be deleted, and hold in its comments a PASS line for the same
   commit, rubric and base, naming no other Review, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a

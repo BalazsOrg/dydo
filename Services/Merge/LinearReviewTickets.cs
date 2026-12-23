@@ -57,6 +57,7 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
         var linear = new LinearGraphQL(http, Endpoint, authorization);
         List<ReviewComment> comments = [];
         ReviewTicket? first = null;
+        HashSet<string> asked = [];
         string? after = null;
         while (true)
         {
@@ -73,7 +74,7 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
             var next = page.GetProperty("pageInfo").GetProperty("endCursor").GetString();
             if (!page.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean())
                 return ticket with { Comments = comments };
-            after = next != after ? next : throw new InvalidOperationException("Linear named no next page.");
+            after = next != null && asked.Add(next) ? next : throw new InvalidOperationException("Linear named no new page.");
         }
     }
 

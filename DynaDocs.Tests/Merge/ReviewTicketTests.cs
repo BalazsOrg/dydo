@@ -41,6 +41,10 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("https://linear.app/acme/issue/DYD-9/review-dyd-1-at-0123")]
     [InlineData("[DYD-9](https://linear.app/acme/issue/DYD-9)")]
     [InlineData("dyd-9")]
+    [InlineData("DYD-9.")]
+    [InlineData("<https://linear.app/acme/issue/DYD-9>")]
+    [InlineData("https://linear.app/acme/issue/DYD-9/review-dyd-1#comment-93314733")]
+    [InlineData("[https://linear.app/acme/issue/DYD-9](<https://linear.app/acme/issue/DYD-9>)")]
     public void AFinishedReviewHoldingThePass_Merges(string link)
     {
         _s.PullJson["body"] = Body($"PASS - rubric/type: code; candidate {Sha}; base {ReviewBase}; review {link}");
@@ -60,6 +64,9 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("; reviewer/model: r, DYD-9")]
     [InlineData("; review [DYD-9](https://linear.app/acme/issue/DYD-8)")]
     [InlineData("; review [dyd-8](https://linear.app/acme/issue/DYD-9)")]
+    [InlineData("; review [_dyd-8_](https://linear.app/acme/issue/DYD-9)")]
+    [InlineData("; review DYD-9, after round 2")]
+    [InlineData("; review https://example.com/issue/DYD-9")]
     [InlineData("; review DYD-9; review DYD-8")]
     [InlineData("; review DYD-9; review pending")]
     public void APassNamingNoSingleReview_IsRefused(string field)
@@ -119,6 +126,10 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("a lower-case link", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review https://linear.app/acme/issue/dyd-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("a link whose text says otherwise", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review [DYD-9](https://linear.app/acme/issue/dyd-8/review)", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("lower-case text over another link", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review [dyd-8](https://linear.app/acme/issue/DYD-9)", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("emphasis over another link", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review [_dyd-8_](https://linear.app/acme/issue/DYD-9)", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("bold text over the link", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review [**DYD-9**](https://linear.app/acme/issue/DYD-9)", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("words around the key", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-9 as agreed", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("another site", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review https://example.com/issue/DYD-9", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("a field that names no ticket", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review pending", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("an empty field", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     public void APassTheReviewDoesNotHold_IsRefused(string what, string comment, string refusal)
@@ -127,6 +138,23 @@ public sealed class ReviewTicketTests : IDisposable
 
         var stderr = AssertRefused(refusal);
         Assert.Equal(what == "another commit", stderr.Contains("found PASS for 777777777777"));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R17 (a line that names two commits or two bases passes neither, and fails each)")]
+    [InlineData("PASS", "candidate " + Sha + "; candidate " + Moved + "; base " + ReviewBase, "holds no PASS for")]
+    [InlineData("PASS", "candidate " + Moved + "; candidate " + Sha + "; base " + ReviewBase, "holds no PASS for")]
+    [InlineData("PASS", "candidate " + Sha + "; base " + ReviewBase + "; base " + Stale, "holds no PASS for")]
+    [InlineData("FAIL", "candidate " + Moved + "; candidate " + Sha + "; base " + ReviewBase, "also holds a FAIL for")]
+    public void ALineThatContradictsItself_IsHeldAgainstTheMerge(string verdict, string fields, string refusal)
+    {
+        var line = $"{verdict} - rubric/type: code; {fields}; review DYD-9";
+        _s.Reviews.Pages = [[verdict == "FAIL" ? PassLine() : "Started.", line]];
+        AssertRefused($"Review DYD-9 {refusal} {Commit}");
+
+        _s.PullJson["body"] = verdict == "FAIL" ? Body(PassLine(), line) : Body(line);
+        _s.Reviews.Pages = [[PassLine()]];
+        AssertRefused(verdict == "FAIL" ? $"the review section also holds a FAIL for {Commit}" : $"PR #7's Independent review holds no PASS for candidate {Commit}");
     }
 
     // skills/roles/officers/ticket-captain/resources/review.md gives the comment's line without its own key.
@@ -187,6 +215,21 @@ public sealed class ReviewTicketTests : IDisposable
     [Fact]
     [Trait("Job", "contract: DYD-903 (Linear leaves the deletion flag null on a ticket never deleted)")]
     public void ANullDeletionFlag_IsNotDeleted() => AssertMergesWith("trashed", "null");
+
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (a page that says more follow must name a new one, or the read stops there); trap: DYD-3783 2")]
+    [InlineData("null")]
+    [InlineData("\"1\"")]
+    [InlineData("\"0\"")]
+    public void AMiddlePageThatNamesNoNewPage_StopsTheRead(string cursor)
+    {
+        _s.Reviews.Pages = [[PassLine()], ["Thanks."], ["Last."]];
+        _s.Reviews.BrokenPage = 1;
+        _s.Reviews.Broken = ("pageInfo", $$"""{ "hasNextPage": true, "endCursor": {{cursor}} }""");
+
+        AssertRefused("could not read Review DYD-9 from Linear: its answer is incomplete");
+        Assert.InRange(_s.Reviews.Calls.Count, 2, 6);
+    }
 
     [Fact]
     [Trait("Job", "contract: DYD-903 (Linear gives no cursor after the last page)")]
