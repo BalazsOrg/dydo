@@ -29,9 +29,13 @@ what he alone has the authority to settle.
    captain's Research resource (`skills/roles/officers/ticket-captain/resources/research.md`), the
    whole of it. Before a ticket exists, write what that resource owes in your reply to the user
    instead of on a ticket, and skip its ending: take the answer, then go on to step 2.
-   Once a ticket exists, open a Research ticket for a fresh captain instead (a captain at level 0
-   sends it to its officer by Ask), and take the answer it reports back. Done when
-   every question still standing is one only the user can answer.
+   Once a ticket exists, only the authorised dispatch owner sends a fresh captain on a Research
+   ticket. If that is not you, pass the need and the following instruction to the ticket's officer
+   (at level 0, by Ask). For the dispatch, follow Brief
+   (`skills/roles/officers/ticket-captain/resources/brief.md`) and copy the hold instructions from
+   “One dispatcher” in `/wayfinder` into the brief.
+   Take the answer the captain reports back. Done when every question still standing is one only
+   the user can answer.
 2. **Name the real choice.** Separate what is known from what is assumed, then frame the live options
    with what each one buys and what it costs, drawn by `show-me` when a shape says it faster than
    prose. Done when every option carries its trade-off and nothing assumed is dressed as settled.
