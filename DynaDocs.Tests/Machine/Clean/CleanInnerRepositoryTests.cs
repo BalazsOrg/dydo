@@ -24,6 +24,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     [InlineData("an edit hidden by assume-unchanged", Changes)]
     [InlineData("a new file while it is marked inactive", Changes)]
     [InlineData("a pushed branch that is gone from the remote", "submodule lib " + Lost)]
+    [InlineData("a branch gone from the remote that a killed run had fetched", "submodule lib " + Lost)]
     [InlineData("a commit only refs/original names", "submodule lib " + Lost)]
     [InlineData("a commit only a remote in the same tree has", "submodule lib has commits on no remote ref, not counting a remote inside this worktree")]
     [InlineData("a file in its folder while it is not set up", "submodule lib is not set up, but its folder holds files")]
@@ -76,9 +77,10 @@ public sealed class CleanInnerRepositoryTests : IDisposable
                 break;
         }
 
+        var dry = _case.Clean("--dry-run", tree);
         var (code, stdout, _) = _case.Clean(tree);
 
-        Assert.True(code == 0, stdout);
+        Assert.True(dry.Code == 0 && code == 0, dry.Stdout + stdout);
         Assert.False(Directory.Exists(tree));
     }
 
@@ -125,6 +127,11 @@ public sealed class CleanInnerRepositoryTests : IDisposable
             case "a pushed branch that is gone from the remote":
                 PushTopic(submodule);
                 Git(Library, "update-ref", "-d", "refs/heads/topic");
+                break;
+            case "a branch gone from the remote that a killed run had fetched":
+                PushTopic(submodule);
+                Git(Library, "update-ref", "-d", "refs/heads/topic");
+                Git(submodule, "update-ref", "refs/dydo-asked/0/heads/topic", "topic");
                 break;
             case "a commit only refs/original names":
                 PushTopic(submodule);
