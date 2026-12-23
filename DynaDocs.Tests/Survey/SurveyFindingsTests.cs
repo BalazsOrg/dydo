@@ -165,6 +165,37 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-2947 root Inquisitions must be commissioned even when all blockers close")]
+    public void RootInquisitions_AreNeverOffered_ButStillBecomeUnblocked()
+    {
+        const string round = "Review,Inquisition";
+        _board.Add(1, labels: round).Add(2, "backlog", labels: "Review,L2,L3,L4,L5,L6,L7,L8,L9,Inquisition")
+            .Add(3, labels: round).Add(4, "backlog", labels: "inquisition,review")
+            .Add(5, "completed").Blocks(5, 3).Blocks(5, 4)
+            .Add(6, labels: "Bug").Related(6, 1)
+            .Add(7, assignee: "Ada", labels: "Bug").Related(7, 1);
+
+        Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2947 ordinary Reviews and sub-reviews inheriting Inquisition scope lose their offers")]
+    [InlineData("unstarted", "pickable")]
+    [InlineData("backlog", "uncontracted")]
+    public void OrdinaryReviewsAndSubReviews_KeepTheirOffers_EvenWhenTheParentRowIsMissing(string type, string offer)
+    {
+        const string round = "Review,Inquisition";
+        _board.Add(1, "started", "Ada", labels: round)
+            .Add(2, type, labels: "Review,Ticket review")
+            .Add(3, type, labels: round, parent: 1)
+            .Add(4, type, labels: round, parent: 99)
+            .Add(5, type, labels: round + ",nit", parent: 1)
+            .Add(6, type, labels: round, parent: 1).Blocks(1, 6);
+
+        Assert.Equal([$"{offer} DYD-2", $"{offer} DYD-3", $"{offer} DYD-4"], Survey().Keys);
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (findings sorted by kind and then key)")]
     public void Findings_AreSortedByKind_ThenByKey()
     {
