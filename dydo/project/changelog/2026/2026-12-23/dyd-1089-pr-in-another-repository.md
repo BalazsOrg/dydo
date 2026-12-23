@@ -19,9 +19,13 @@ named in this form won't do. The guard does not read the body file of a call beh
 form meets the review-block warning once and passes on the retry, unless the project raised that nudge to
 `block`.
 
+The `guard-windows` CI job now also runs the two test classes for PRs whose branch sits in another checkout or
+another repository.
+
 ## Files Changed
 
 - `Commands/GuardCommand.PrReady.cs`, `Services/PrCall.cs` and `Services/PrCallScanner.cs`
 - `Services/PrCallScanner.BodyFile.cs`, moved unchanged out of `Services/PrCallScanner.cs`
 - `DynaDocs.Tests/Integration/GuardRoutes/GuardRoutesPrOtherRepositoryTests.cs`
+- `.github/workflows/ci.yml`: two classes added to `GUARD_CLASSES`
 - `dydo/understand/guard-system-enforcement.md` and this entry

@@ -206,6 +206,8 @@ jobs:
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrOtherCheckoutTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrOtherRepositoryTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyTreeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyBodyTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesBodyFileTests
