@@ -155,7 +155,7 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `room now` | `room` | Every reported window has at least 20% left |
 | `low` | `low` | A window has less than 20% left |
 | `unknown` | `unknown` | The quota could not be read; the line says why |
-| `no room, back <time>` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down; `backAt` is when the last of those ends, where that is reported |
+| `no room, back <time>` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down; `backAt` is when the last of those ends, and is given only when every end is reported |
 
 - A provider's state is its best account's. Within a state, the soonest reset comes first, then the
   most quota left.

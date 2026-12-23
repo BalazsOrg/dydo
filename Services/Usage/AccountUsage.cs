@@ -30,6 +30,11 @@ internal sealed record AccountUsage(
     {
         get
         {
+            // A limit with no spent window has no reported end, whatever the proxy's own retry time; and a
+            // short window's reset frees nothing for certain while the longest window is not reported.
+            if (Spent.Any() ? Longest?.LeftPercent == null : LimitReached)
+                return null;
+
             List<DateTimeOffset?> ends = [.. Spent.Select(window => window.ResetsAt)];
             if (Cooling)
                 ends.Add(CoolingUntil);

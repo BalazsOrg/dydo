@@ -156,13 +156,29 @@ public sealed class UsageCommandTests : IDisposable
         Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
     }
 
-    [Fact]
-    [Trait("Job", "contract: DYD-1146 a limit the provider reports counts even when it reports no window")]
-    public void AReportedLimitWithNoWindow_LeavesNoRoom()
+    [Theory]
+    [Trait("Job", "trap: DYD-3774 the proxy's retry time was shown as the return of an account whose provider reports a limit and no end to it")]
+    [InlineData(null)]
+    [InlineData("2026-12-23T14:30:00Z")]
+    public void AReportedLimitWithNoEnd_HasNoReturnTime_WhateverTheProxysRetryTime(string? coolingUntil)
     {
-        Proxy.Account("x1", "codex", """{"rate_limit":{"allowed":false,"primary_window":null}}""");
+        Proxy.Account("x1", "codex", """{"rate_limit":{"allowed":false,"primary_window":null}}""", coolingUntil: coolingUntil);
 
         Assert.Equal("codex 1: no room, no return time reported; the provider says its limit is reached", _case.Line("codex 1:"));
+        Assert.Equal("codex: no room, no return time reported", _case.Line("codex:"));
+        Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1146 a spent 5h window's reset is no return time while the weekly quota is not reported")]
+    public void ASpentShortWindow_HasNoReturnTime_WhileTheWeekIsUnknown()
+    {
+        Proxy.Account("c1", "claude", """{"seven_day":null,"five_hour":{"utilization":100,"resets_at":"2026-12-23T15:00:00+00:00"}}""");
+
+        Assert.Equal(
+            "claude 1: no room, no return time reported; weekly quota not reported; 5h 0% left, resets 2026-12-23 15:00 UTC (in 3h)",
+            _case.Line("claude 1:"));
+        Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
     }
 
     [Fact]
