@@ -113,6 +113,20 @@ public sealed class ModeTests : IDisposable
         Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), Mode("show"));
     }
 
+    [Theory]
+    [InlineData("utf-8", false)]
+    [InlineData("utf-8", true)]
+    [InlineData("utf-16", true)]
+    [Trait("Job", "trap: DYD-2723 twin, refusing damaged bytes must not refuse a store an editor saved with a byte order mark or as UTF-16, nor text that holds the replacement character itself")]
+    public void Show_OverAStoreAnEditorSaved_ReadsItsValue(string encoding, bool byteOrderMark)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
+        var saved = System.Text.Encoding.GetEncoding(encoding);
+        File.WriteAllBytes(Store, [.. byteOrderMark ? saved.GetPreamble() : [], .. saved.GetBytes("{\"overnight\":\"on\",\"note\":\"\ufffd\"}")]);
+
+        Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), Mode("show"));
+    }
+
     [SkippableTheory]
     [InlineData("folder is a file")]
     [InlineData("store is a folder")]
