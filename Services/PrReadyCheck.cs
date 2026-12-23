@@ -67,44 +67,15 @@ internal static class PrReadyCheck
             return "HEAD has no upstream; push the branch with git push -u";
 
         var name = upstream.Text.Trim();
-        var counts = UpstreamCounts(directory);
-        return counts is ["0", "0", ..]
-            ? null
-            : UpstreamMismatch(name, counts[0], counts[1]);
+        var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
+        if (counts is ["0", "0", ..])
+            return null;
+        // Named by the checkout git read, which a folder in it, or a worktree git cannot open, is not.
+        var remedy = counts is ["0", ..]
+            ? $"if the tree is clean, fast-forward it: git -C \"{GitRunner.Run(directory, "rev-parse", "--show-toplevel").Text.Trim()}\" merge --ff-only \"@{{upstream}}\""
+            : "push or pull until they match";
+        return $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); {remedy}";
     }
-
-    private static string UpstreamMismatch(string upstream, string ahead, string behind) =>
-        $"HEAD differs from its upstream {upstream} ({ahead} ahead, {behind} behind); push or pull until they match";
-
-    /// <summary>
-    /// Whether git opens <paramref name="tree"/> itself, on <paramref name="branch"/>. In a listed worktree
-    /// that lost its .git file, git walks up and answers for the checkout around it.
-    /// </summary>
-    public static bool Holds(string tree, string branch)
-    {
-        var opened = GitRunner.Run(tree, "rev-parse", "--show-prefix", "--symbolic-full-name", "HEAD");
-        return opened.Ok && Lines(opened) is ["", var head, ..] && head == $"refs/heads/{branch}";
-    }
-
-    /// <summary>
-    /// How many commits <paramref name="tree"/> is behind origin's <paramref name="branch"/> when that is
-    /// all <paramref name="problems"/>, its <see cref="TreeProblems"/>, found; otherwise 0. The found
-    /// problem must be this very mismatch, so a fetch meanwhile cannot make it stand for another.
-    /// </summary>
-    public static int OnlyBehindOrigin(string tree, string branch, List<string> problems)
-    {
-        var upstream = GitRunner.Run(tree, "rev-parse", "--symbolic-full-name", "@{upstream}");
-        return upstream.Ok && Lines(upstream)[0] == $"refs/remotes/origin/{branch}"
-            && UpstreamCounts(tree) is ["0", var behind, ..]
-            && problems is [var only] && only == UpstreamMismatch($"origin/{branch}", "0", behind)
-            && int.TryParse(behind, out var count) ? count : 0;
-    }
-
-    private static string[] Lines(GitResult result) => result.Text.Replace("\r\n", "\n").Split('\n');
-
-    // Commits only HEAD has, then commits only its upstream has.
-    private static string[] UpstreamCounts(string directory) =>
-        GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
 
     private static readonly HashSet<string> OutputFolders = new(StringComparer.OrdinalIgnoreCase)
     {
