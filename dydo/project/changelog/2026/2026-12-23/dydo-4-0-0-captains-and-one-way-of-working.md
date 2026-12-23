@@ -65,11 +65,11 @@ asks before it changes anything you wrote.
    in place for the merge. If an older updater brought you to this step, stop before merging and
    start with the 4.0.0 copy.
 
-   The 4.0.0 updater skips `test` and `tests` folders inside skills shipped by dydo, removes and
-   reports any tracked copies, and checks that none are still tracked before it records the update.
-   Skills that belong only to your project keep their tests. It also restores the executable bit
-   that older updates dropped from the statechart scripts.
-2. **After removing the test folders,** take out any exception the project added for
+   The 4.0.0 updater doesn't copy the tests dydo keeps for its own skills. It removes and reports
+   the copies an older update brought in, and checks that none are still tracked before it records
+   the update. Tests your project wrote stay. It also restores the executable bit that older updates
+   dropped from the statechart scripts.
+2. **After the merge has removed dydo's tests,** take out any exception the project added for
    `skills/engineering/statechart/scripts/test` in its own test or lint settings. Ask first.
 3. **During the merge, follow these moves and renames.** Carry the project's edits to the new path.
    - `skills/roles/crew/research/` is now `skills/engineering/research/`. Move an edited copy too:
