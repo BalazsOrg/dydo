@@ -6,7 +6,7 @@ The records [the register](register.md)'s rows cite, each under its key.
 
 **The spec.** `Spec: dydo 4.0.0` (Linear document `8bc07731-1edc-40f4-a1f1-41279e70db30`, updatedAt 2026-11-22T02:27:46.083Z). Its rules are cited by their own IDs: K1-K34, R1-R34, S1-S26, H1-H24, L1-L23, T1-T23, D1-D12, Y1-Y9, N1-N15. Sections 1 and 3 to 6 (goals, out of scope, acceptance checks, drift, open questions) hold no rules of their own.
 
-**The key ideas**, each with the record it rests on. `dydo/core.md`, a temporary page of the 4.0.0 rework, first gathered them, and it retired with the rework (W6). A rule below is in this register's words; only what stands in quotation marks is his. C0 was the page's line about itself, and went with it.
+**The key ideas**, each with the record it rests on. `dydo/core.md`, a temporary page of the 4.0.0 rework, first gathered them, and it retired with the rework (W6). A rule below is in this register's words; words in quotation marks are quoted from the record named beside them. C0 was the page's line about itself, and went with it.
 
 | Key | The rule | The record it rests on |
 |---|---|---|
