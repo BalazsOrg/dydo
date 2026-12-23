@@ -420,4 +420,4 @@ if (!Object.hasOwn(verbs, verb)) {
   process.exit(verb ? 1 : 0);
 }
 if (!["estimate", "stitch"].includes(verb)) guardImports(HOME);
-await verbs[verb]();
+await verbs[verb]().catch(error => die([error, ...(error.errors ?? [])].map(cause => cause.message).join("\n")));
