@@ -6,12 +6,13 @@ using static LinearBoardRead;
 
 internal sealed partial class LinearReader
 {
-    // Linear does the filtering, so a Project's old closed work costs nothing to read. The closed Reviews
-    // stay in, because they hold the verdicts.
+    // Linear does the filtering, so a Project's old closed work costs nothing to read. The completed Reviews
+    // stay in, because they hold the verdicts. The inner `and` is needed: Linear reads two fields side by side
+    // in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
     private const string BoardFilter = """
         , filter: { or: [
           { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
-          { state: { type: { eq: "completed" } }, labels: { some: { name: { eq: "Review" } } } }
+          { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
         ] }
         """;
 
@@ -29,7 +30,8 @@ internal sealed partial class LinearReader
 
     /// <summary>
     /// A Project's open work and its completed Reviews, with what the map's graph leaves out: when each
-    /// ticket was opened, its attachments and comments, and its parent's labels.
+    /// ticket was opened, its attachments and comments, and its parent's labels. On 2026-12-23 a page cost
+    /// 5,310 of Linear's 10k points, and a Project with 349 open tickets and 553 Reviews took 166 requests.
     /// </summary>
     public async Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct)
     {

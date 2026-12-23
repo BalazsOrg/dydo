@@ -38,7 +38,8 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
                 .ToDictionary(group => group.Key, Latest));
     }
 
-    // The title's own words come first, then a link to a ticket beside the Review, then its parent.
+    // The keys that open the title, else the parent, else the one linked ticket. A link never outranks the
+    // parent: the tickets linked beside a Review are the blockers and shoulds it filed, or the fixes it checked.
     private static (IEnumerable<string> Ids, bool Certain) Judged(MapIssue review, IEnumerable<MapIssue> issues, List<MapIssue> linked)
     {
         var team = review.Identifier[..(review.Identifier.LastIndexOf('-') + 1)];
@@ -47,12 +48,9 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
         if (named.Count > 0)
             return (issues.Where(issue => named.Contains(issue.Identifier)).Select(issue => issue.Id), true);
 
-        var beside = linked.Where(issue => issue.ParentId == review.ParentId).ToList();
-        if (beside.Count == 0 && review.ParentId is { } parent)
-            return ([parent], true);
-
-        var candidates = beside.Count > 0 ? beside : linked;
-        return (candidates.Select(issue => issue.Id), candidates.Count == 1);
+        return review.ParentId is { } parent
+            ? ([parent], true)
+            : (linked.Select(issue => issue.Id), linked.Count == 1);
     }
 
     private static string Latest(IEnumerable<Round> rounds)

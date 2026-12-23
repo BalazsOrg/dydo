@@ -98,126 +98,50 @@ the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 
 #### Board
 
-`dydo survey board <project>` groups open tickets by parent, blocking links and active Reviews.
-Groups appear oldest first. Each row gives the state, labels, age in whole days, recorded holder
-and any running parts or Reviews. On a started ticket, the board shows the latest recorded T3
-thread link from a `T3 · <role> · <model>` attachment or a one-line top-level comment.
-A dash means there is no unique link to show. The board cannot verify who still holds the ticket.
-Treat the output as private because it can contain those links. The board follows additional
-pages of labels, attachments and comments. The read fails before printing the board if labels
-or pagination metadata are incomplete or a continuation cursor is missing or repeated.
+`dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
+proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
+work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+A read that fails part way exits `2` and prints no board. Treat the output as private, because it
+can hold thread links.
 
-The board considers work related to or blocking a Review, including closed tickets and
-links outside the Project. It reads parent labels even when the parent has closed and has no
-row. A Review under another Review contributes findings only. A running root Review appears
-under `now` while the last completed result remains visible.
-
-The newest completed round by creation time determines the verdict. The Review must be a
-linked sibling of the work. With no ticket key in the title, exactly one linked work ticket
-must qualify. With keys, the title must start with the subject key or with `Review` followed
-by the key. After `Review` the board accepts an optional round (`r6` or `round 6`) and an
-optional separator (`of`, `for`, a colon, a middle dot or a dash). Matching ignores case.
-Only one linked work key may appear in the title. For example, `Review r6: DYD-1` identifies
-DYD-1. A later phrase such as `following review for DYD-10` cannot select DYD-10.
-If the evidence disagrees, the board shows `unknown` for the linked work and any directly
-named subject. Missing links, placement under the wrong parent, ambiguous matches and ties
-between the newest rounds also give `unknown` in place of an older verdict.
-
-Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
-Exactly one top-level comment must declare a verdict. Replies do not count. A declaration
-starts with `PASS` or `FAIL`, optionally preceded by `Verdict:`, on a heading or ordinary line.
-The word must end the line or be followed by a dash, middle dot, colon, comma or period.
-Only headings and scope lines may precede the declaration. The Review's scope must appear
-once, as a field in the declaration (for example `## FAIL · Ticket review`) or on its own
-line, optionally prefixed with `Scope:`. A mention in discussion cannot establish scope.
-
-The board reads each Markdown heading as one unit. In a heading underlined with
-`---` or `===` (Setext), line breaks become spaces. A wrapped `Ticket review` can
-therefore name the scope. A heading that reads `Previous round Ticket review` cannot.
-Likewise, `Notes from earlier Blockers` ends the previous section without opening a
-`Blockers` section. Emphasis and link labels follow the same rule.
-
-The board matches the text Markdown displays. It decodes character references once,
-so `Block&#101;rs` reads as `Blockers` and `Block&#120;ers` reads as `Blockxers`.
-Heading markers, list markers and emphasis delimiters are part of Markdown structure.
-Visible punctuation stays in the text. For example, `**FAIL**` declares a verdict,
-while `\# FAIL` and `\*\*FAIL\*\*` do not.
-
-A PASS needs exactly one ordinary line outside headings and list items in this form,
-using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
+**Groups.** A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews
+form one group, the oldest first. A row reads:
 
 ```text
-PASS - rubric/type: code; candidate <head SHA>; base <base SHA>
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | now: <KEY> <title> | review: <verdict> <Review KEY>
 ```
 
-This line can declare PASS itself. In that case it starts the verdict body. When it
-follows a PASS declaration, it supplies only the candidate and base. It leaves the
-current section open, so a list under `Blockers` still counts and entries under
-`Shoulds` or `Nits` remain outside the blocker findings.
+- `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
+  `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means no link is recorded.
+- `now` names each started sub-ticket, and each started Review of the ticket.
+- `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
+  last verdict up.
 
-Any further declaration, repeated scope or extra standalone signature gives `unknown`,
-even if the verdicts agree. A second comment declaring a verdict also makes the result
-unknown, even when that record lacks evidence. The board reads ordinary prose
-and link labels. It ignores quotes, nested lists, code and images, including image descriptions.
-List markers alone supply no text. Inline code, images and inline HTML tags keep the
-surrounding fragments separate.
+**Which ticket a Review judged.** The keys that open its title decide: `Review DYD-1 …`,
+`Review r2: DYD-1 …`, `Review DYD-1 and DYD-2 …`. Without one it is the Review's parent, or, with no
+parent, its only linked ticket. So a Review that sits beside its ticket names it in its title. A Review
+under another Review is a seat of it and gives no verdict.
 
-A written blocker is required for FAIL and contradicts PASS. Either verdict becomes
-`unknown` when the evidence conflicts. The board recognizes two forms.
+**What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
+such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It
+reads `unknown` when no line does, when lines disagree, or when the newest round fits several tickets.
+An older verdict never stands in for it.
 
-- A line starting with `Blocker` or `blocker`, separated from the finding by whitespace,
-  a colon, a middle dot or a dash, counts in the verdict body or under
-  `Findings`, `Review findings`, `Round findings` or `Blockers`. This includes labelled
-  opening lines of top-level list items.
-- Only under `Blocker` or `Blockers` can an unlabelled finding count. The board checks
-  the opening line of each top-level Markdown list item. Another top-level heading ends
-  the section, even when empty or containing only code or an image. A heading inside a
-  quote or code block leaves the section open.
+**Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
 
-Only CR, LF and CRLF start another Markdown source line. A form feed, next line
-(U+0085), line separator (U+2028) or paragraph separator (U+2029) stays within
-the line, as does a character reference for whitespace. In ordinary prose,
-`Blocker: Missing&#10;input.` supplies one finding, while
-`Notes&#10;Blocker: Missing input.` does not start a labelled finding.
+**Waiting on the user, as recorded in Linear (not verified).** Each open `HITL` ticket with its state and
+recorded holder, then each click request an open ticket records for a one-way PR. The request and its end are
+top-level comments on the change's ticket that open with one of these lines:
 
-Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
-also accept the singular. Shoulds and Nits supply no blockers. A finding must include a
-visible letter. After removing the optional blocker label, the board skips the following
-forms only when they account for the whole finding.
+```text
+Click requested: <PR URL>
+Click withdrawn: <PR URL>
+Click landed: <PR URL>
+```
 
-- A placeholder can be `NA`, `N/A`, `not applicable`, `TBD` or `TODO`.
-- An absence statement starts with `none`, `nothing`, or a count such as `no blocking issues`.
-  The count uses `no`, `zero` or `0`, optional `blocking`, then `blocker`, `finding` or `issue`
-  in the singular or plural.
-- An absence statement may add `found`, `identified` or `reported` (optionally preceded by
-  `was` or `were`), `to report`, `remain`, `remains` or `remaining`. With or without that
-  addition, it may end with `at`, `in` or `for`, then `this scope`, `this round` or `this review`.
-
-Matching ignores case. Whitespace and punctuation may surround the text or separate
-the optional additions. The board skips `No blockers found.` and `Nothing to report.`
-It counts `No issue key is printed for a completed review.` as a finding. These checks
-use fixed wording. Other ways of saying there are no blockers can count as findings.
-
-The final line must identify the holder thread recorded on that Review at verdict time.
-The signature occupies an ordinary line. A link in a heading (including one underlined
-with `---` or `===`), a list item or its indented continuation cannot sign the verdict.
-An unindented signature directly after a list is accepted even without a blank line.
-The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
-in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
-occupy the whole line, with a plain label starting with `T3 · ` and no title. The label
-can include character references such as `&middot;`. Formatting inside it disqualifies
-the signature. Holder links and signatures use the parsed Markdown destination.
-It must match the recorded thread and contain no whitespace. For example,
-`[T3 · reviewer · model](t3-thread://local/reviewer)`,
-`[T3 · reviewer · model](t3-thread&#58;//local/reviewer)` and
-`[T3 · reviewer · model](<t3-thread://local/reviewer>)` identify the same destination.
-Missing or conflicting evidence gives `unknown`. The board cannot authenticate the
-commenter or authorize a merge.
-
-The board also lists open tickets labelled `should` or `nit`, even under closed parents, and GitHub
-PRs attached to open work. The [workspace standard](./linear-workspace-standard.md#tickets)
-reserves a user's click for one-way changes into master. A PR link alone cannot establish
-whether that click is due. The board marks the list unverified and never contacts GitHub.
+The newest line for a PR counts. A record that names no single PR, or two newest records that
+disagree, prints as `click unknown`.
 
 #### Digest
 

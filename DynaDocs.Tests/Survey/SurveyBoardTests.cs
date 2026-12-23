@@ -90,18 +90,18 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo 4.0.0 R17 (the verdict shows on the ticket the Review judged: named in its title, linked beside it, or its parent)")]
+    [Trait("Job", "contract: dydo 4.0.0 R17 (the verdict shows on the ticket the Review judged: named in its title, else its parent, else its one linked ticket)")]
     [InlineData("Review r2: DYD-1 after DYD-3", null, "3", "PASS DYD-2")]
     [InlineData("Review DYD-3 and DYD-1 at d9ce3933", null, "", "PASS DYD-2")]
-    [InlineData("Review the fix at d9ce3933", 9, "1", "PASS DYD-2")]
-    [InlineData("Review the fix at d9ce3933", 1, "8", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", 1, "3,8", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", null, "1", "PASS DYD-2")]
     [InlineData("Review DYD-3", 1, "1", null)]
-    [InlineData("Review the fix at d9ce3933", 9, "1,3", "unknown (which round judged it is unclear)")]
+    [InlineData("Review the fix at d9ce3933", null, "1,3", "unknown (which round judged it is unclear)")]
     [InlineData("Read the code", 7, "1", null)]
     public void AVerdict_GoesToTheTicketItsReviewJudged(string title, int? parent, string related, string? verdict)
     {
-        _board.Add(9).Add(1, "started", parent: parent == 9 ? 9 : null).Add(3, parent: parent == 9 ? 9 : null)
-            .Add(7, "started", labels: "Review", title: "Review the lane").Add(8, parent: 3)
+        _board.Add(1, "started").Add(3).Add(7, "started", labels: "Review", title: "Review the lane")
+            .Add(8, labels: "Bug,blocker", parent: 1)
             .Add(2, "completed", labels: "Review", title: title, parent: parent).Comment(2, PassLine);
         foreach (var far in related.Split(',', StringSplitOptions.RemoveEmptyEntries))
             _board.Related(2, int.Parse(far, System.Globalization.CultureInfo.InvariantCulture));

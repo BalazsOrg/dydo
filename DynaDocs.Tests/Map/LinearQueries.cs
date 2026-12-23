@@ -42,7 +42,7 @@ internal static class LinearQueries
             query BoardIssues($projectId: String!, $after: String) {
               project(id: $projectId) { id name url issues(after: $after, filter: { or: [
                 { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
-                { state: { type: { eq: "completed" } }, labels: { some: { name: { eq: "Review" } } } }
+                { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
               ] }) { {{PageInfo}} nodes {
                 {{Issue}} createdAt parent { id identifier labels(first: 10) { nodes { name color } } }
                 attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
