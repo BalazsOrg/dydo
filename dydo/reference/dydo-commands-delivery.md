@@ -126,7 +126,7 @@ the base pin only adds a refusal. In order, it checks:
   PASS line for the commit must end with `; review <Review ticket key or link>`, naming one ticket. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
   label `Review` of the group `Type`, not be deleted, and hold in its comments a PASS line for the same
-  commit, rubric and base, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a
+  commit, rubric and base, naming no other Review, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a
   ticket it does not know and an incomplete answer all refuse with the reason; none passes silently, and
   `DYDO_LINEAR_ENDPOINT` has no effect here. Linear cannot show who reviewed, since agents share one
   user, so an independent reviewer stays the officer's to arrange.
@@ -135,11 +135,13 @@ the base pin only adds a refusal. In order, it checks:
   tree is git's automatic merge of them and whose second parent the target's tip contains. A
   `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
-- **A reverted landing:** when the target reverted an earlier merge of this branch's work, git counts that
-  work as merged, so a clean merge of the repair would leave it out. The command refuses, naming the
-  revert, until the branch itself reverts it (`git revert <revert>` after merging the target in) under a
-  new Review. It recognises a revert by the message `git revert` writes, `This reverts commit <sha>`, on
-  the target and not in the reviewed commit.
+- **A reverted landing:** when the target reverted an earlier merge of this PR's branch, git still counts
+  that work as merged, so a clean merge of the repair would leave it out, also after the branch synced
+  the revert in. The command refuses, naming the revert, until something reverts it in turn: merge the
+  target into the ticket branch, `git revert <revert>` there, and get the result a new Review. It knows
+  the branch's merges by their subject, `Merge pull request #<n> from <owner>/<branch>`, and a revert by the
+  line `git revert` writes, `This reverts commit <sha>.`; a change restored by hand carries that line too. The
+  same work landing again from a branch of another name is not recognised.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without

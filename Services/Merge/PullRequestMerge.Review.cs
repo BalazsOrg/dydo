@@ -70,7 +70,7 @@ internal sealed partial class PullRequestMerge
     // show who wrote it, since agents share one Linear user, so independence stays its officer's to keep.
     private string TicketVerdict(ReviewVerdict pass, string commit)
     {
-        var key = pass.Review ?? throw MergeStop.Refused($"the PASS for {Short(commit)} does not name one Review ticket; "
+        var key = pass.Reviews is [var named] ? named : throw MergeStop.Refused($"the PASS for {Short(commit)} does not name one Review ticket; "
             + "its line ends with '; review <Review ticket link>', the finished Review that holds the verdict");
         var ticket = _reviews.Read(key);
         if (ticket.Deleted)
@@ -87,14 +87,16 @@ internal sealed partial class PullRequestMerge
         if (judged.Count == 0)
             throw MergeStop.Refused($"Review {key} holds no PASS for {Short(commit)}", verdicts.Where(entry => entry.Verdict is { Pass: true, Candidate: not null })
                 .Select(entry => $"found PASS for {Short(entry.Verdict.Candidate!)}").Distinct());
-        var match = judged.FirstOrDefault(entry => entry.Verdict.Rubric == pass.Rubric && SameBase(entry.Verdict.Base, pass.Base));
+        var match = judged.FirstOrDefault(entry => entry.Verdict.Rubric == pass.Rubric && SameBase(entry.Verdict.Base, pass.Base)
+            && entry.Verdict.Reviews.All(review => review == key || review == ticket.Key));
         return match.Verdict == null
             ? throw MergeStop.Refused($"Review {key}'s PASS for {Short(commit)} differs from the PR's: the Review says {Terms(judged[0].Verdict)}, "
-                + $"the PR says {Terms(pass)}; copy the Review's line into the PR")
+                + $"the PR says {Terms(pass)}; the PR's line repeats the Review's own, ending with '; review <Review ticket link>'")
             : $"{key} {match.Url}";
     }
 
-    private static string Terms(ReviewVerdict verdict) => $"rubric {verdict.Rubric}, base {(verdict.Base == null ? "none" : Short(verdict.Base))}";
+    private static string Terms(ReviewVerdict verdict) => $"rubric {verdict.Rubric}, base {(verdict.Base == null ? "none" : Short(verdict.Base))}"
+        + (verdict.Reviews.Count == 0 ? "" : $", review {string.Join(" and ", verdict.Reviews)}");
 
     private static bool SameBase(string? left, string? right) => left == null || right == null
         ? left == right

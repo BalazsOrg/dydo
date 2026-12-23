@@ -67,7 +67,8 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
             comments.AddRange(page.GetProperty("nodes").EnumerateArray().Select(comment => new ReviewComment(Text(comment, "url"), Text(comment, "body"))));
             if (!page.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean())
                 return Ticket(issue, comments);
-            after = Text(page.GetProperty("pageInfo"), "endCursor");
+            var next = Text(page.GetProperty("pageInfo"), "endCursor");
+            after = next != after ? next : throw new InvalidOperationException("Linear gave the same page again.");
         }
     }
 
@@ -76,8 +77,11 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
         var state = issue.GetProperty("state");
         return new ReviewTicket(Text(issue, "identifier"), Text(state, "name"), Text(state, "type") == "completed",
             issue.GetProperty("labels").GetProperty("nodes").EnumerateArray().Any(IsReviewType),
-            issue.GetProperty("trashed").ValueKind == JsonValueKind.True, comments);
+            Trashed(issue.GetProperty("trashed")), comments);
     }
+
+    // Null on a ticket that was never deleted; anything but a boolean says nothing.
+    private static bool Trashed(JsonElement flag) => flag.ValueKind != JsonValueKind.Null && flag.GetBoolean();
 
     private static bool IsReviewType(JsonElement label) =>
         Text(label, "name") == "Review" && label.GetProperty("parent") is { ValueKind: JsonValueKind.Object } group && Text(group, "name") == "Type";

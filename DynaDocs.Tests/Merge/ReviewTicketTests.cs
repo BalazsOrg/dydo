@@ -109,12 +109,57 @@ public sealed class ReviewTicketTests : IDisposable
     [InlineData("another rubric", "PASS - rubric/type: docs; candidate " + Sha + "; base " + ReviewBase, "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("another base", "PASS - rubric/type: code; candidate " + Sha + "; base " + Stale, "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     [InlineData("no base", "PASS - rubric/type: code; candidate " + Sha, "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
+    [InlineData("a copied verdict", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's: the Review says rubric code, base 222222222222, review DYD-8")]
+    [InlineData("two Reviews", "PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase + "; review DYD-9, DYD-8", "Review DYD-9's PASS for " + Commit + " differs from the PR's")]
     public void APassTheReviewDoesNotHold_IsRefused(string what, string comment, string refusal)
     {
         _s.Reviews.Pages = [["Started.", comment]];
 
         var stderr = AssertRefused(refusal);
         Assert.Equal(what == "another commit", stderr.Contains("found PASS for 777777777777"));
+    }
+
+    // skills/roles/officers/ticket-captain/resources/review.md gives the comment's line without its own key.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R17 (the Review's own line may leave out its key, or name it in any form)")]
+    [InlineData("")]
+    [InlineData("; review [DYD-9](https://linear.app/acme/issue/DYD-9/review-dyd-1)")]
+    [InlineData("; review [https://linear.app/acme/issue/DYD-9](<https://linear.app/acme/issue/DYD-9>)")]
+    public void TheReviewsOwnLine_NeedNotNameItself(string field)
+    {
+        _s.Reviews.Pages = [[$"PASS - rubric/type: code; candidate {Sha}; base {ReviewBase}{field}"]];
+
+        var (exit, _, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (a Linear answer whose fields are of another kind than asked for refuses the merge); trap: DYD-3737 4")]
+    [InlineData("trashed", "\"true\"")]
+    [InlineData("trashed", "1")]
+    [InlineData("state", "\"completed\"")]
+    [InlineData("labels", "[]")]
+    [InlineData("comments", """{ "nodes": [ { "url": "u", "body": 1 } ], "pageInfo": { "hasNextPage": false } }""")]
+    [InlineData("comments", """{ "nodes": [], "pageInfo": { "hasNextPage": "no" } }""")]
+    [InlineData("comments", """{ "nodes": [], "pageInfo": { "hasNextPage": true, "endCursor": null } }""")]
+    [InlineData("comments", """{ "nodes": [], "pageInfo": { "hasNextPage": true, "endCursor": "same" } }""")]
+    public void AnAnswerOfAnotherShape_RefusesTheMerge(string field, string value)
+    {
+        _s.Reviews.Broken = (field, value);
+
+        AssertRefused("could not read Review DYD-9 from Linear: its answer is incomplete");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-903 (Linear leaves the deletion flag null on a ticket never deleted)")]
+    public void ANullDeletionFlag_IsNotDeleted()
+    {
+        _s.Reviews.Broken = ("trashed", "null");
+
+        var (exit, _, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
     }
 
     [Theory]

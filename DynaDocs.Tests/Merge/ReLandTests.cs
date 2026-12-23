@@ -36,7 +36,7 @@ public sealed class ReLandTests : IDisposable
         var real = _m.Merge();
 
         Assert.Equal((1, 1), (dry.Exit, real.Exit));
-        Assert.StartsWith($"refused: {Target} reverted {_landed[..12]} in {revert[..12]}", real.Stderr, StringComparison.Ordinal);
+        Assert.StartsWith($"refused: {Target} reverted {_landed[..12]}, this branch's earlier merge, in {revert[..12]}, ", real.Stderr, StringComparison.Ordinal);
         Assert.Equal(dry.Stderr, real.Stderr);
         Assert.Contains($"git revert {revert[..12]}", real.Stderr);
         Assert.Contains("new Review", real.Stderr);
@@ -48,6 +48,7 @@ public sealed class ReLandTests : IDisposable
     [InlineData("the repair alone")]
     [InlineData("the branch had synced its own landing")]
     [InlineData("a clean sync of the revert under the earlier PASS")]
+    [InlineData("a clean sync of the revert under a new PASS")]
     public void ARepairWithoutTheRevertedChange_IsRefused(string history)
     {
         if (history == "the branch had synced its own landing")
@@ -57,8 +58,10 @@ public sealed class ReLandTests : IDisposable
         }
         _m.Reviewed = _m.CommitOn("ticket", "repair", ("repair.txt", "repair\n"));
         var revert = RevertOnTheTarget(_landed);
-        if (history == "a clean sync of the revert under the earlier PASS")
+        if (history.StartsWith("a clean sync", StringComparison.Ordinal))
             _m.MergeInto("ticket", Target);
+        if (history.EndsWith("a new PASS", StringComparison.Ordinal))
+            _m.Reviewed = _m.Head;
 
         AssertRefused(revert);
     }
@@ -85,6 +88,49 @@ public sealed class ReLandTests : IDisposable
         var revert = RevertOnTheTarget(_landed);
         _m.Run("revert", "--no-edit", revert);
         _m.CommitOn("ticket", "repair", ("repair.txt", "repair\n"));
+
+        var (exit, _, stderr) = _m.Merge();
+
+        Assert.True(exit == 0, stderr);
+    }
+
+    // The branch that restored the change by hand says so in a message, as git revert would.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a change restored by hand counts when a commit of the branch says it reverts the revert)")]
+    public void AChangeRestoredByHand_Merges()
+    {
+        var revert = RevertOnTheTarget(_landed);
+        _m.MergeInto("ticket", Target);
+        _m.Commit($"restore the ticket\n\nThis reverts commit {revert}.", ("ticket.txt", "restored and repaired\n"));
+
+        var (exit, _, stderr) = _m.Merge();
+
+        Assert.True(exit == 0, stderr);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a landing reverted, restored and reverted again is reverted)")]
+    public void ALandingRevertedAgain_IsRefused()
+    {
+        var first = RevertOnTheTarget(_landed);
+        _m.Run("revert", "--no-edit", first);
+        var restored = _m.Tip;
+        _m.Run("revert", "--no-edit", restored);
+        _m.CommitOn("ticket", "repair", ("repair.txt", "repair\n"));
+
+        AssertRefused(first);
+    }
+
+    // Built on the ticket's commits, but another ticket's work: restoring the reverted change is not its call.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (work stacked on a reverted ticket is not told to restore it); trap: DYD-3737 2")]
+    [InlineData("tauntphoenix/dyd-2-stacked")]
+    [InlineData("dyd-1-frame")]
+    public void WorkStackedOnTheRevertedTicket_Merges(string branch)
+    {
+        RevertOnTheTarget(_landed);
+        _m.CommitOn("ticket", "stacked work", ("stacked.txt", "stacked\n"));
+        _m.HeadRef = branch;
 
         var (exit, _, stderr) = _m.Merge();
 

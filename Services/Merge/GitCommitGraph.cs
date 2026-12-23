@@ -31,10 +31,15 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
             : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
     }
 
-    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string head, string tip) =>
-        [.. Lines(Ask($"list the reverts in {CommitSha.Short(tip)}", "rev-list", "--topo-order", "--grep=^This reverts commit ", tip, "^" + head))
-            .SelectMany(revert => RevertedRegex().Matches(Message(revert)).Select(match => (Revert: revert, Reverted: match.Groups["sha"].Value)))
-            .Where(entry => Git("cat-file", "-e", entry.Reverted + "^{commit}").Ok && Contains(tip, entry.Reverted))];
+    public IReadOnlyList<string> LandedFrom(string tip, string branch) =>
+        [.. Lines(Ask($"list the merges in {CommitSha.Short(tip)}", "log", "--first-parent", "--merges", "--no-show-signature", "--format=%H%x09%s", tip))
+            .Select(line => line.Split('\t', 2))
+            .Where(merge => LandedBranchRegex().Match(merge[1]) is { Success: true } subject && subject.Groups["branch"].Value == branch)
+            .Select(merge => merge[0])];
+
+    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string landing, string tip, string other) =>
+        [.. Lines(Ask($"list the reverts since {CommitSha.Short(landing)}", "rev-list", "--grep=^This reverts commit ", tip, other, "^" + landing))
+            .SelectMany(revert => RevertedRegex().Matches(Message(revert)).Select(match => (Revert: revert, Reverted: match.Groups["sha"].Value)))];
 
     public string? LandingOf(string tip, int pullRequest, string head)
     {
@@ -74,6 +79,9 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 
     [GeneratedRegex(@"^This reverts commit (?<sha>[0-9a-f]{40})\b", RegexOptions.Multiline)]
     private static partial Regex RevertedRegex();
+
+    [GeneratedRegex(@"^Merge pull request #\d+ from [^/]+/(?<branch>.+)$")]
+    private static partial Regex LandedBranchRegex();
 
     private static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }

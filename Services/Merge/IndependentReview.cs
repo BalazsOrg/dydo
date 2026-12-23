@@ -27,14 +27,14 @@ internal static partial class IndependentReview
             var fields = verdict.Groups["fields"].Value;
             return new ReviewVerdict(verdict.Groups["verdict"].Value == "PASS",
                 verdict.Groups["rubric"].Value.Trim().ToLowerInvariant(),
-                Sha(CandidateRegex().Match(fields)), Sha(BaseRegex().Match(fields)), Ticket(ReviewRegex().Match(fields)));
+                Sha(CandidateRegex().Match(fields)), Sha(BaseRegex().Match(fields)), Tickets(ReviewRegex().Match(fields)));
         })];
 
     private static string? Sha(Match field) => field.Success ? field.Groups["sha"].Value.ToLowerInvariant() : null;
 
-    // A Markdown link names its ticket twice, in its text and its URL; two different keys name no one ticket.
-    private static string? Ticket(Match field) =>
-        TicketKeyRegex().Matches(field.Groups["review"].Value).Select(key => key.Value).Distinct().ToList() is [var key] ? key : null;
+    // A Markdown link names its ticket twice, in its text and its URL.
+    private static List<string> Tickets(Match field) =>
+        [.. TicketKeyRegex().Matches(field.Groups["review"].Value).Select(key => key.Value).Distinct()];
 
     // The section runs to the next level-one or level-two heading, as dydo pr-ready reads it.
     [GeneratedRegex(@"^##[ \t]+Independent review[ \t]*\r?$(?<section>[\s\S]*?)(?=^#{1,2}[ \t]|\z)",

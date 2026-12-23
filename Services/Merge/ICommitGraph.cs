@@ -12,12 +12,14 @@ internal interface ICommitGraph
     /// <summary>Whether <paramref name="commit"/> is <paramref name="tip"/> or one of its ancestors.</summary>
     bool Contains(string tip, string commit);
 
+    /// <summary>The merges on <paramref name="tip"/>'s first-parent line whose subject names <paramref name="branch"/> as the PR's branch, newest first.</summary>
+    IReadOnlyList<string> LandedFrom(string tip, string branch);
+
     /// <summary>
-    /// The commits <paramref name="tip"/> holds and <paramref name="head"/> does not whose message says
-    /// <c>This reverts commit</c>, newest first, each with the commit it reverted; one that names a commit
-    /// <paramref name="tip"/> does not hold reverted nothing here and is left out.
+    /// The commits either tip holds and <paramref name="landing"/> does not whose message says <c>This reverts
+    /// commit</c>, each with every commit it says so of.
     /// </summary>
-    IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string head, string tip);
+    IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string landing, string tip, string other);
 
     /// <summary>
     /// The commit on <paramref name="tip"/>'s first-parent line that landed the PR: the newest whose subject names it, as GitHub and

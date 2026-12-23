@@ -85,7 +85,7 @@ internal sealed partial class PullRequestMerge
             return ExitCodes.Success;
         AtThePin(branch, pull.Base);
         var review = ApprovedReview(pull);
-        RevertedLanding.Refuse(_commits, pull.Base, pull.HeadRef, _pin, review.Commit);
+        RevertedLanding.Refuse(_commits, pull.Base, pull.HeadRef, _pin, _sha);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
         if (CommitChecks.Refusal(_github, _repo, _sha, pull.Base, branch, out var ignored) is { } checks)
