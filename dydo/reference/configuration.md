@@ -71,6 +71,7 @@ gives no project off-limits patterns.
 | `integrations.codex` | boolean | Whether Codex integration is wired. |
 | `scanExclude` | string[] | Paths excluded from documentation scanning. |
 | `nudges` | object[] | Project guard rules. |
+| `guardPaths` | string[] | Files, folders and globs, from the project root, that guard the default branch. A PR that changes one, or `dydo.json`, is one-way, and `dydo merge` leaves it to the user. Without the field, `dydo merge` merges nothing into the default branch. See [Merging into the Default Branch](./dydo-merge-into-master.md#the-list). |
 | `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo gap-check`. The executable is the first item; later empty arguments are preserved. |
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
 | `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |

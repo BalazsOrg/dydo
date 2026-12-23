@@ -50,15 +50,13 @@ a pending body until the reviewer's PASS line replaces the pending one.
 
 ### dydo merge
 
-Merge a reviewed PR into its `feature/*` branch with a merge commit. The command refuses a merge into
-`master`, `main` or the default branch, and no option overrides a refusal. By policy a two-way PR into
-master merges AFK by its officer and a one-way one only by the user's click
-([Working-Tree Standard](../guides/working-tree-standard.md#merging)); the command's AFK route into
-master is not built yet.
+Merge a reviewed PR into its `feature/*` branch with a merge commit. No option overrides a refusal. Into
+the default branch the command merges only a two-way PR that also meets the rules in
+[Merging into the Default Branch](./dydo-merge-into-master.md); a one-way one lands by the user's click.
 
 ```bash
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # every read and check; merges nothing
-dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's feature/* base at <tip>
+dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's base at <tip>
 ```
 
 `--match-head-commit` takes the full 40-character SHA of the PR head: the commit the reviewer passed, or
@@ -74,7 +72,7 @@ the base pin only adds a refusal. In order, it checks:
   `HOST/OWNER/REPO`; the checkout's git top level must be the `dydo.json` folder. git runs without
   inherited `GIT_*` variables, and gh runs as `gh api` with `--hostname` set to origin's host and
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
-- **A SHA already in the base first:** when its feature branch (as below) holds the SHA, for a closed PR and
+- **A SHA already in the base first:** when its base (as below) holds the SHA, for a closed PR and
   for one GitHub still shows as open, in a dry run too, the run prints `already integrated` and exits `0`
   only if the SHA came in through a merge this command made: the tip its `Target-Tip` trailer names and
   the SHA as its only parents, and git's automatic tree. A merge made with GitHub's button has no such
@@ -84,8 +82,8 @@ the base pin only adds a refusal. In order, it checks:
   what landed needs merge review. A PR GitHub says is merged also exits `2` when no read of the branch
   shows its SHA within about four seconds. Any other closed PR is refused.
 - **The PR:** not a draft, and from the same repository, not a fork.
-- **Base:** refused when it is GitHub's `default_branch`, read fresh on every run, or the local
-  `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
+- **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
+  `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
   segments, each starting with a letter or digit (`[A-Za-z0-9][A-Za-z0-9._-]*`), and pass
   `git check-ref-format --branch`. An unreadable default branch is refused.
 - **Head:** the PR head must equal the SHA.

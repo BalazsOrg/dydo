@@ -165,7 +165,9 @@ internal sealed class RealMerge : IDisposable
         GitHub.On("GET", RulesPath, Reply(200, "[]"));
         GitHub.On("GET", Compare(Base, tip), Reply(200, """{ "status": "ahead" }"""));
         GitHub.On("GET", Compare(head, tip), Reply(200, new JsonObject { ["status"] = Contains(tip, head) ? "ahead" : "diverged" }));
-        GitHub.On("GET", Compare(tip, head), Reply(200, new JsonObject { ["status"] = Contains(head, tip) ? "ahead" : "diverged" }));
+        // How a landing on master is written does not hang on this answer, so there it stays unanswered.
+        if (Into == Target)
+            GitHub.On("GET", Compare(tip, head), Reply(200, new JsonObject { ["status"] = Contains(head, tip) ? "ahead" : "diverged" }));
         GitHub.On("GET", Suites.Replace(Sha, head), Reply(200, SuitePage(Suite("GitHub Actions", "completed", "success"))));
         GitHub.On("GET", Runs.Replace(Sha, head), Reply(200, RunPage(MergeScenario.Run("build", "completed", "success"))));
         GitHub.On("GET", Statuses.Replace(Sha, head), Reply(200, """{ "state": "pending", "total_count": 0, "statuses": [] }"""));
