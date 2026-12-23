@@ -24,18 +24,12 @@ internal interface ICommitGraph
     /// <summary>git's automatic merge of the two commits, in that parent order.</summary>
     AutomaticMerge Merge(string first, string second);
 
-    /// <summary>
-    /// The merges on <paramref name="tip"/>'s first-parent line that brought in the commits <paramref name="head"/> builds on,
-    /// and the last merge of <paramref name="branch"/> there when the head holds it.
-    /// </summary>
-    IReadOnlyList<string> Landings(string tip, string branch, string head);
+    /// <summary>Every commit the tips reach, each before its parents.</summary>
+    IReadOnlyList<LoggedCommit> History(params string[] tips);
 
-    /// <summary>The commits, merges aside, that the merge brought into its first parent; newest first.</summary>
-    IReadOnlyList<LoggedCommit> Brought(string merge);
+    /// <summary>The files each commit the tips reach changed, merges aside, a rename as one deleted and one added.</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips);
 
-    /// <summary>The commits of <paramref name="tips"/>, merges aside, that descend from <paramref name="commit"/>; newest first.</summary>
-    IReadOnlyList<LoggedCommit> Since(string commit, params string[] tips);
-
-    /// <summary>Those of <paramref name="later"/> that change exactly what a clean <c>git revert</c> of <paramref name="commit"/> would.</summary>
-    IReadOnlyList<LoggedCommit> Undoing(string commit, IReadOnlyList<LoggedCommit> later);
+    /// <summary>The tree each of <paramref name="on"/> would have after a <c>git revert</c> of the commit, against its first parent; null where that conflicts.</summary>
+    IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on);
 }

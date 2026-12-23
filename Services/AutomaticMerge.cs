@@ -112,7 +112,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         // One path per line; quoted, a path holding a quote, a backslash or a newline survives intact.
         File.WriteAllText(Path.Combine(bare, "objects", "info", "alternates"), CQuoted(store) + "\n");
         isolated["GIT_DIR"] = bare;
-        return GitRunner.RunIsolated(bare, isolated, input, ["merge-tree", .. arguments]);
+        return GitRunner.RunIsolatedWithInput(bare, isolated, input, ["merge-tree", .. arguments]);
     }
 
     /// <summary>The variables the scratch git runs with, on top of an environment stripped of every <c>GIT_*</c>.</summary>

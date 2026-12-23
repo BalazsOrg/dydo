@@ -23,11 +23,10 @@ internal sealed class FakeCommits : ICommitGraph
 
     public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
 
-    public IReadOnlyList<string> Landings(string tip, string branch, string head) => [];
+    public IReadOnlyList<LoggedCommit> History(params string[] tips) =>
+        [.. tips.Append(MergeScenario.ReviewBase).Distinct().Select(sha => new LoggedCommit(sha, sha == MergeScenario.ReviewBase ? [] : [MergeScenario.ReviewBase], MergeScenario.Tree, "work"))];
 
-    public IReadOnlyList<LoggedCommit> Brought(string merge) => [];
+    public IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips) => new Dictionary<string, IReadOnlyList<FileChange>>();
 
-    public IReadOnlyList<LoggedCommit> Since(string commit, params string[] tips) => [];
-
-    public IReadOnlyList<LoggedCommit> Undoing(string commit, IReadOnlyList<LoggedCommit> later) => [];
+    public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on) => [.. on.Select(_ => (string?)null)];
 }

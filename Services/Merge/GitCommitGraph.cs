@@ -5,7 +5,7 @@ namespace DynaDocs.Services.Merge;
 /// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs are ignored, since GitHub merges the commits
 /// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
 /// </summary>
-internal sealed partial class GitCommitGraph(string root) : ICommitGraph
+internal sealed class GitCommitGraph(string root) : ICommitGraph
 {
     private static readonly Dictionary<string, string> NoReplacements = new() { ["GIT_NO_REPLACE_OBJECTS"] = "1" };
 
@@ -53,6 +53,40 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
             ? merge
             : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; nothing merged: {merge.Error}");
     }
+
+    public IReadOnlyList<LoggedCommit> History(params string[] tips) => Log("read the history of the merge", ["--topo-order", .. tips]);
+
+    // A commit's record starts with \x01 and its SHA; a status and a path follow for each file, every entry ended by NUL.
+    public IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips)
+    {
+        var changes = new Dictionary<string, IReadOnlyList<FileChange>>();
+        var files = new List<FileChange>();
+        using var entries = Ask("read what each commit changed", ["log", "-z", "--no-show-signature", "--no-merges", "--no-renames", "--name-status", "--format=%x01%H", .. tips])
+            .Split('\0').AsEnumerable().GetEnumerator();
+        while (entries.MoveNext())
+        {
+            var entry = entries.Current.Trim('\n');
+            if (entry.StartsWith('\x01'))
+                changes[entry[1..]] = files = [];
+            else if (entry.Length > 0 && entries.MoveNext())
+                files.Add(new FileChange(entry, entries.Current));
+        }
+        return changes;
+    }
+
+    public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on)
+    {
+        var (trees, error) = AutomaticMerge.Undone(root, commit.Sha, commit.Parents[0], on);
+        return error == null ? trees : throw MergeStop.ToolError($"git could not tell what undid {CommitSha.Short(commit.Sha)}; nothing merged: {error}");
+    }
+
+    // NUL ends a record, and a message cannot hold one.
+    private List<LoggedCommit> Log(string what, params string[] range) =>
+    [
+        .. Ask(what, ["log", "-z", "--no-show-signature", "--format=%H%n%P%n%T%n%B", .. range]).Replace("\r\n", "\n")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(record => record.Split('\n', 4))
+            .Select(record => new LoggedCommit(record[0], record[1].Split(' ', StringSplitOptions.RemoveEmptyEntries), record[2], record[3]))
+    ];
 
     private string Ask(string what, params string[] arguments)
     {

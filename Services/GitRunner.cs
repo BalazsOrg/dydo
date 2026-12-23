@@ -17,10 +17,10 @@ internal static class GitRunner
     /// <c>GIT_CONFIG_PARAMETERS</c>, repository paths, object directories) and <paramref name="environment"/> added.
     /// </summary>
     public static GitResult RunIsolated(string workingDirectory, IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
-        RunIsolated(workingDirectory, environment, "", arguments);
+        RunIsolatedWithInput(workingDirectory, environment, "", arguments);
 
-    /// <param name="input">What git reads from its standard input.</param>
-    public static GitResult RunIsolated(string workingDirectory, IReadOnlyDictionary<string, string> environment, string input, string[] arguments) =>
+    /// <summary><see cref="RunIsolated"/>, with <paramref name="input"/> on git's standard input.</summary>
+    public static GitResult RunIsolatedWithInput(string workingDirectory, IReadOnlyDictionary<string, string> environment, string input, string[] arguments) =>
         Finish(StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments), input);
 
     internal static ProcessStartInfo IsolatedStartInfo(string workingDirectory, IReadOnlyDictionary<string, string> environment,

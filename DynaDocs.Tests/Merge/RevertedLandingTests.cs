@@ -57,7 +57,7 @@ public sealed partial class RevertedLandingTests : IDisposable
         var real = _m.Merge();
 
         Assert.True((dry.Exit, real.Exit) == (1, 1), $"dry {dry}, real {real}");
-        Assert.StartsWith($"refused: {Target} reverted work of merge ", real.Stderr, StringComparison.Ordinal);
+        Assert.StartsWith($"refused: {Target} reverted commits this branch builds on, ", real.Stderr, StringComparison.Ordinal);
         Assert.Equal(dry.Stderr, real.Stderr);
         Assert.Equal(leftOut, NamedRegex().Matches(real.Stderr).Where(match => match.Groups[1].Value == "left out").Select(match => match.Groups[2].Value));
         Assert.Equal(reverts.Select(sha => sha[..12]), NamedRegex().Matches(real.Stderr).Where(match => match.Groups[1].Value == "reverted by").Select(match => match.Groups[2].Value.Split(' ')[0]));
@@ -74,24 +74,37 @@ public sealed partial class RevertedLandingTests : IDisposable
         Assert.True(exit == 0, stderr);
     }
 
-    /// <summary>Runs the refusal's own commands as printed; a conflict is resolved in <c>shared.txt</c> to the text.</summary>
+    /// <summary>
+    /// Runs every command the refusal prints, as printed, against an origin of its own that holds both branches; a merge
+    /// that conflicts is resolved in <c>shared.txt</c> to the text. The ticket is then what the last command pushed.
+    /// </summary>
     private void FollowTheSteps(string? resolution = null)
     {
         var refusal = _m.Merge(dryRun: true).Stderr;
-        var steps = StepsRegex().Match(refusal);
-        Assert.True(steps.Success, refusal);
-        _m.Run("switch", "-c", "again", steps.Groups["start"].Value);
-        _m.Run(["revert", "--no-edit", .. steps.Groups["reverts"].Value.Split(' ')]);
-        foreach (var other in new[] { "ticket", Target })
+        var steps = StepsRegex().Matches(refusal).Select(match => match.Groups[1].Value.Split(' ')).ToList();
+        Assert.True(steps.Count > 0, refusal);
+        var url = _m.Run("remote", "get-url", "origin");
+        var origin = Path.Combine(_m.Scenario.Root, ".git", "test-origin.git");
+        _m.Run("init", "--bare", "--quiet", origin);
+        _m.Run("remote", "set-url", "origin", origin);
+        _m.Run("push", "--quiet", "--force", "origin", $"ticket:refs/heads/{_m.HeadRef}", Target);
+        foreach (var step in steps)
         {
-            if (GitRunner.Run(_m.Scenario.Root, "merge", "--no-edit", other).Ok)
+            if (GitRunner.Run(_m.Scenario.Root, step) is not { Ok: false } stopped)
                 continue;
-            Assert.True(resolution != null, $"merging {other} conflicts: {_m.Run("status", "--short")}");
-            _m.Commit($"merge {other}", ("shared.txt", resolution));
+            Assert.True(step[0] == "merge" && resolution != null, $"git {string.Join(' ', step)}: {stopped.Text}{stopped.Error}\nof\n{refusal}");
+            _m.Commit("resolve", ("shared.txt", resolution!));
         }
-        _m.Run("switch", "ticket");
-        _m.Run("merge", "--ff-only", "again");
+        _m.Run("fetch", "--quiet", "origin");
+        _m.Run("branch", "-f", "ticket", $"origin/{_m.HeadRef}");
+        _m.Run("remote", "set-url", "origin", url);
         _m.Reviewed = null;
+    }
+
+    private void AssertLands(params string[] files)
+    {
+        AssertMerges();
+        Assert.Empty(files.Except(_m.Run("ls-tree", "--name-only", _m.AutomaticTree()).Split('\n')));
     }
 
     private string Lands(string path) => _m.Run("show", $"{_m.AutomaticTree()}:{path}");
@@ -226,10 +239,10 @@ public sealed partial class RevertedLandingTests : IDisposable
         Assert.Equal(((dropped ? Original : repaired).Trim(), "ticket", "repair", "later"), (Lands("shared.txt"), Lands("ticket.txt"), Lands("repair.txt"), Lands("later.txt")));
     }
 
-    // Two reverts, and the target changed the first one's line between them: undone from the newest, the older conflicts.
+    // Two reverts, and the target changed the first one's line between them: undone from the newest, the older would conflict.
     [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R22, DYD-3843 (a revert that conflicts from the newest is undone from its own commit, as the reference says)")]
-    public void ARevertThatConflictsFromTheNewest_IsUndoneFromItsOwnCommit()
+    [Trait("Job", "contract: 4.0.0 spec R22, DYD-3943 (each revert is undone on its own commit, so one round of the steps is enough)")]
+    public void ARevertThatWouldConflictFromTheNewest_IsUndoneInOneRound()
     {
         var first = Revert(_work);
         _m.CommitOn(Target, "rework", ("shared.txt", "one\nREWORKED\nthree\n"));
@@ -237,18 +250,190 @@ public sealed partial class RevertedLandingTests : IDisposable
         Repair();
         AssertAllLeftOut(second, first);
 
-        _m.Run("branch", "again", second);
-        _m.Run("branch", "older", first);
-        Revert(second, "again");
-        Assert.False(GitRunner.Run(_m.Scenario.Root, "revert", "--no-edit", first).Ok, "the older revert was meant to conflict");
-        _m.Run("revert", "--abort");
-        Revert(first, "older");
-        _m.ResolveInto("again", "older", Original);
-        _m.MergeInto("again", "ticket");
-        _m.Run("branch", "-f", "ticket", "again");
+        FollowTheSteps(Original);
+        AssertLands("ticket.txt", "repair.txt");
+        Assert.Equal(Original.Trim(), Lands("shared.txt"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22, DYD-3943 (two reverts that landed as parallel PRs are undone by one round of the steps)")]
+    public void RevertsThatLandedAsParallelPrs_AreUndoneInOneRound()
+    {
+        _m.Run("branch", "undo-line", Target);
+        _m.Run("branch", "undo-file", Target);
+        Revert(_work, "undo-line");
+        Revert(_m.Run("rev-parse", _work + "^"), "undo-file");
+        Land("undo-line", "undo-line");
+        Land("undo-file", "undo-file");
+        Repair();
+
+        Assert.Equal(1, _m.Merge().Exit);
+        FollowTheSteps();
+        AssertLands("ticket.txt", "repair.txt");
+        Assert.Equal(Original.Trim(), Lands("shared.txt"));
+    }
+
+    // The branch builds on two landings: its own twice, or those of the two tickets it is stacked on.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (every landing the branch builds on counts, not only the nearest); trap: DYD-3922 1")]
+    [InlineData("the first", null)]
+    [InlineData("both", null)]
+    [InlineData("the first", "tauntphoenix/dyd-1-part3")]
+    [InlineData("both", "tauntphoenix/dyd-1-part3")]
+    public void AnEarlierLandingReverted_IsRefusedUntilTheStepsRestoreIt(string reverted, string? stacked)
+    {
+        _m.CommitOn("ticket", "part two", ("part2.txt", "two\n"));
+        var second = Land("ticket", stacked == null ? _m.HeadRef : "tauntphoenix/dyd-1-part2");
+        string[] reverts = reverted == "both" ? [Revert(second), Revert(_landed)] : [Revert(_landed)];
+        Repair();
+        _m.HeadRef = stacked ?? _m.HeadRef;
+
+        string[] first = [$"{_work[..12]} ticket line", $"{_m.Run("rev-parse", _work + "^")[..12]} ticket file"];
+        AssertRefused(reverted == "both" ? [$"{_m.Run("rev-parse", second + "^2")[..12]} part two", .. first] : first, [.. reverts.Reverse()]);
+        FollowTheSteps();
+        AssertLands("ticket.txt", "part2.txt", "repair.txt");
+        Assert.Equal(Original.Trim(), Lands("shared.txt"));
+    }
+
+    // A ticket merged into an integration branch that landed; the revert takes out just that ticket's merge.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target); trap: DYD-3922 2, LC pull request 228")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARevertOfAMergeInsideALanding_IsRefusedUntilTheStepsRestoreIt(bool landedWithIt)
+    {
+        _m.Run("branch", "integration", _m.Base);
+        _m.Run("branch", "-f", "ticket", _m.Base);
+        var child = _m.CommitOn("ticket", "child work", ("child.txt", "child\n"));
+        _m.CommitOn("integration", "integration work", ("integration.txt", "integration\n"));
+        _m.Run("merge", "--no-ff", "-m", $"Merge pull request #5 from acme/{_m.HeadRef}", "ticket");
+        var merged = _m.Run("rev-parse", "HEAD");
+        if (landedWithIt)
+            Revert(merged, "integration");
+        Land("integration", "integration");
+        var revert = landedWithIt ? null : Revert(merged);
+        Repair();
+        if (revert == null)
+        {
+            AssertMerges();
+            return;
+        }
+
+        AssertRefused([$"{child[..12]} child work"], revert);
+        FollowTheSteps();
+        AssertLands("child.txt", "integration.txt", "repair.txt");
+    }
+
+    // The process run twice: the steps' restore lands beside the repair, and that second merge is reverted too.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a restore reverted with the merge that carried it restores nothing); trap: DYD-3922 3")]
+    [InlineData("the ticket went on")]
+    [InlineData("the ticket was reset to its first head")]
+    [InlineData("another ticket is stacked on its first head")]
+    public void ARestoreRevertedWithItsMerge_IsRefusedUntilTheStepsRestoreIt(string head)
+    {
+        Revert(_landed);
+        Repair();
+        FollowTheSteps();
+        AssertMerges();
+        var second = Revert(Land("ticket", _m.HeadRef));
+        if (head != "the ticket went on")
+            _m.Run("branch", "-f", "ticket", _work);
+        _m.CommitOn("ticket", "second repair", ("repair2.txt", "repair2\n"));
+        if (head.StartsWith("another", StringComparison.Ordinal))
+            _m.HeadRef = "tauntphoenix/dyd-2-stacked";
+
+        var refusal = _m.Merge();
+        Assert.True(refusal.Exit == 1 && refusal.Stderr.Contains($"reverted by: {second[..12]} ", StringComparison.Ordinal), refusal.ToString());
+        FollowTheSteps();
+        AssertLands("ticket.txt", "repair.txt", "repair2.txt");
+        Assert.Equal(Original.Trim(), Lands("shared.txt"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a revert made on a branch cut from the ticket and landed after it refuses); trap: DYD-3941 3")]
+    public void ARevertMadeOffTheLanding_IsRefused()
+    {
+        _m.Run("branch", "other", "ticket");
+        var revert = Revert(_work, "other");
+        Land("other", "other");
+        Repair();
+
+        AssertRefused([$"{_work[..12]} ticket line"], revert);
+        FollowTheSteps();
+        AssertMerges();
+        Assert.Equal(Original.Trim(), Lands("shared.txt"));
+    }
+
+    // The target's own restore conflicted and was finished by hand, so nothing shows it is whole: refused, with a way out.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22, DYD-3942 1 (a restore made by hand is not trusted, and the steps still land the work)")]
+    public void ARestoreTheTargetMadeByHand_IsRefusedUntilTheStepsRestoreIt()
+    {
+        var revert = Revert(_landed);
+        _m.CommitOn(Target, "rework", ("shared.txt", "one\nREWORKED\nthree\n"));
+        Assert.False(GitRunner.Run(_m.Scenario.Root, "revert", "--no-edit", revert).Ok, "the restore was meant to conflict");
+        _m.Commit($"restore\n\nThis reverts commit {revert}.", ("shared.txt", "one\nTICKET REWORKED\nthree\n"));
+        Repair();
+
+        AssertAllLeftOut(revert);
+        FollowTheSteps("one\nTICKET REWORKED\nthree\n");
+        AssertLands("ticket.txt", "repair.txt");
+    }
+
+    // The target reverted the PR that carried the revert. With other work in that PR, nothing shows this work came back whole.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a revert PR reverted as a whole no longer refuses; one that carried other work is refused, with a way out)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARevertTakenOutWithItsPr_RefusesOnlyWhenThePrCarriedMore(bool more)
+    {
+        _m.Run("branch", "undo", Target);
+        var revert = Revert(_landed, "undo");
+        if (more)
+            _m.CommitOn("undo", "and more", ("more.txt", "more\n"));
+        var undone = Land("undo", "undo");
+        Repair();
+        AssertAllLeftOut(revert);
+
+        Revert(undone);
+        if (more)
+        {
+            AssertAllLeftOut(revert);
+            FollowTheSteps();
+        }
+        AssertLands("ticket.txt", "repair.txt");
+    }
+
+    // Stacked part-way up a ticket that went on: what it never held is not its to restore.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a branch is refused only for reverted commits it holds); trap: DYD-3942 2")]
+    public void ARevertOfACommitTheBranchNeverHeld_DoesNotRefuse()
+    {
+        _m.Run("branch", "stacked", _work);
+        var later = _m.CommitOn("ticket", "later part", ("later.txt", "later\n"));
+        Land("ticket", _m.HeadRef);
+        Revert(later);
+        _m.Run("branch", "-f", "ticket", "stacked");
+        Repair();
+        _m.HeadRef = "tauntphoenix/dyd-2-stacked";
 
         AssertMerges();
-        Assert.Equal((Original.Trim(), "ticket", "repair"), (Lands("shared.txt"), Lands("ticket.txt"), Lands("repair.txt")));
+    }
+
+    // A branch name is whatever its author typed, and the refusal is run by agents.
+    [Fact]
+    [Trait("Job", "security: a branch name a shell would act on is not printed into a command")]
+    public void ABranchNameAShellWouldActOn_IsNotPrintedIntoACommand()
+    {
+        _m.HeadRef = "x;touch$IFS'pwned'";
+        Revert(_landed);
+        Repair();
+
+        var (exit, _, stderr) = _m.Merge();
+        Assert.Equal(1, exit);
+        Assert.DoesNotContain("pwned", stderr);
+        Assert.Contains("  git merge --no-edit origin/<ticket branch>", stderr);
     }
 
     // The restore is a commit of the ticket's own, so an earlier PASS does not carry it.
@@ -330,6 +515,62 @@ public sealed partial class RevertedLandingTests : IDisposable
         AssertMerges();
     }
 
+    // The target moved the landed file before the revert, whose own message names nothing: only what it changes shows it.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (an unnamed revert is seen through a rename on the target)")]
+    public void AnUnnamedRevertAfterARename_IsRefused()
+    {
+        _m.Run("switch", Target);
+        _m.Run("mv", "shared.txt", "moved.txt");
+        _m.Commit("tidy");
+        _m.CommitOn(Target, "unrelated", ("other.txt", "other\n"));
+        Revert(_landed);
+        Assert.Equal("one\ntwo\nthree", _m.Run("show", "HEAD:moved.txt"));
+        var revert = Amend("take the ticket out again");
+        Repair();
+
+        AssertAllLeftOut(revert);
+        FollowTheSteps();
+        AssertLands("ticket.txt", "repair.txt");
+        Assert.Equal(Original.Trim(), Lands("moved.txt"));
+    }
+
+    // The branch dropped its first commit itself, then the target reverted the landing: only the rest is missed.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (work the branch itself reverted is not missed, unless the branch took that back)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkTheBranchItselfReverted_IsNotMissed(bool takenBack)
+    {
+        var dropped = Revert(_work, "ticket");
+        if (takenBack)
+            Revert(dropped, "ticket");
+        var revert = Revert(_landed);
+        Repair();
+
+        if (takenBack)
+            AssertAllLeftOut(revert);
+        else
+            AssertRefused([$"{_m.Run("rev-parse", _work + "^")[..12]} ticket file"], revert);
+    }
+
+    // The rest of the landing changed nothing on the target, so undoing one commit looks like undoing all of it.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a revert that names one commit takes out no other, though the landing held nothing else to undo)")]
+    public void ARevertOfTheOnlyCommitThatCounted_LeavesTheOthers()
+    {
+        _m.CommitOn("ticket", "same as the target", ("later.txt", "later\n"));
+        var counted = _m.CommitOn("ticket", "new", ("new.txt", "new\n"));
+        _m.CommitOn(Target, "the target's own", ("later.txt", "later\n"));
+        Land("ticket", _m.HeadRef);
+        var revert = Revert(counted);
+        Repair();
+
+        AssertRefused([$"{counted[..12]} new"], revert);
+        FollowTheSteps();
+        AssertLands("ticket.txt", "later.txt", "new.txt", "repair.txt");
+    }
+
     // Built on commits the target took out: landing it alone would drop them unsaid too, so it either restores them or leaves them.
     [Fact]
     [Trait("Job", "contract: 4.0.0 spec R22 (work stacked on reverted commits is refused, and lands once rebased off them under another name); trap: DYD-3737 2")]
@@ -365,6 +606,6 @@ public sealed partial class RevertedLandingTests : IDisposable
     [GeneratedRegex("^(left out|reverted by): (.+?)\r?$", RegexOptions.Multiline)]
     private static partial Regex NamedRegex();
 
-    [GeneratedRegex("^to land it: git switch -c <new branch> (?<start>[0-9a-f]+); git revert (?<reverts>[0-9a-f ]+); git merge the ticket branch, then ", RegexOptions.Multiline)]
+    [GeneratedRegex("^  git (.+?)\r?$", RegexOptions.Multiline)]
     private static partial Regex StepsRegex();
 }

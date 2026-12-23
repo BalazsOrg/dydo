@@ -94,22 +94,32 @@ the base pin only adds a refusal. In order, it checks:
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
   A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
 - **Reverted work:** when the target reverted commits this branch builds on, git still counts them as
-  merged, and a clean merge would leave them out without a word. The command looks at the merges that
-  brought those commits in, and at the last merge of a branch of this name. It refuses when a later commit
-  on the target does exactly what `git revert` of such a merge would, or says `reverts commit <SHA>` of the
-  merge or of a commit it brought in. The refusal names the commits left out and the reverts. It ends once
-  the branch holds a commit that exactly undoes each revert; a message that claims so does not count.
-  A revert that `git revert` would not give and whose message names nothing goes unseen. This check needs git 2.40.
-  To land the work again, run what the refusal prints. It works whether or not the repair edits the reverted files:
-  1. `git switch -c <new branch> <revert>`, then `git revert <revert>`. From the revert's own commit
-     this never conflicts. With several reverts it starts at the newest; one that conflicts there is
-     reverted on a branch from its own commit, which you then merge in.
-  2. Merge the ticket branch with the repair, then the target, resolving any conflict.
-  3. Fast-forward the ticket branch to the result, push it, and get it a new Review. If its PR has merged
-     already, open a new one; GitHub never reopens a merged PR.
+  merged, and a clean merge would leave them out without a word. The command looks at every such commit:
+  the branch's own, whichever merge landed them, those of a branch it is stacked on, and those an earlier
+  merge of a branch of this name landed. It refuses when a commit on the target says `reverts commit <SHA>`
+  of such a commit or of a merge that carried it, or does exactly what `git revert` of the merge that
+  landed it would. The refusal names the commits left out and the reverts, and prints the commands below.
+  It ends once a commit exactly undoes each revert and no such commit is itself reverted, alone or with the
+  merge that carried it; a message that claims so does not count.
+  - **Not refused:** work the branch itself reverted, and work whose revert landed in the same merge, since
+    the target never held it.
+  - **Unseen:** a revert reworked by hand whose message names nothing; work that landed by fast-forward;
+    and work landed by a merge without the `Merge pull request #<n> from <owner>/<branch>` subject once
+    the branch is rebased onto the target.
+  - This check needs git 2.40.
 
-  To land later work without what was reverted, rebase only its own commits onto the target, on a branch
-  of another name.
+  To land the work again, run the commands the refusal prints. They work whether or not the repair edits
+  the reverted files:
+  1. For each revert, oldest first, `git switch -c restore-<revert> <start>` and
+     `git revert --no-edit <revert>`, then merge the restore before it. The start is the merge that
+     brought the revert in, or the revert itself, whichever undoes it without a conflict.
+  2. Merge `origin/<ticket branch>`, which holds the repair, then `origin/<target>`. Resolve and commit
+     any merge that conflicts.
+  3. Push the result to the ticket branch and get it a new Review. If its PR has merged already, open a
+     new one; GitHub never reopens a merged PR.
+
+  To land only later work, without what was reverted, rebase its commits onto the target, on a branch of
+  another name.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
   heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced,
   set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. An abbreviated
