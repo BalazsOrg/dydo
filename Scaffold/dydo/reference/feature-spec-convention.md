@@ -42,8 +42,8 @@ bounded outcomes and exact gates. Linear owns status, assignment, blockers and d
 
 ## Changes and evidence
 
-The Project's map holder—its coordinator with a captain on a Wayfinding ticket, which does the
-deciding (S15; DYD-1195 b46e8343)—maintains current intent in place. When it shifts, hold affected work until open ticket contracts are reconciled; existing user
+The Project's map holder, the captain on its governing Wayfinding ticket, maintains current intent
+in place. When it shifts, hold affected work until open ticket contracts are reconciled; existing user
 approval rules for scope, acceptance and architecture still apply. Linear
 keeps history; the body states today's intent.
 

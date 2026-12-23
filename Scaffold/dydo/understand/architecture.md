@@ -47,10 +47,10 @@ Input → Processing → Durable output
 
 ## Knowledge and Work Boundary
 
-- **Linear** owns Initiatives, Projects, tickets, optional Milestones and Cycles, plus live status,
+- **Linear** owns Initiatives, Projects, tickets, optional Milestones and Cycles, temporary
+  [feature specs](../reference/feature-spec-convention.md) and FutureFeatures, plus live status,
   priority, assignment, dependencies, updates, and review state.
-- **Git/dydo** owns architecture, Decisions, guides, audits, assimilation
-  evidence, changelog, and temporary [feature specs](../reference/feature-spec-convention.md). Linear owns FutureFeatures.
+- **Git/dydo** owns architecture, Decisions, guides, audits, assimilation evidence, and changelog.
 - Link between the two; do not mirror volatile Linear state into repository documents.
 
 ---
