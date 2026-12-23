@@ -67,7 +67,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a worktree whose submodules are clean and pushed is removed as usual")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
     public void ATreeWithACleanPushedSubmodule_IsRemoved()
     {
         var tree = _case.AddWorktree("feature");

@@ -77,7 +77,7 @@ internal sealed class SafeDeleteRepository
         if (!PathContainment.Same(actualCommon, Common) || !PathContainment.Same(actualTop, tree.Path))
             throw new InvalidDataException("Registered worktree administrative identity differs");
         var t3 = dependencies.T3.Refusal(tree.Path);
-        if (t3 != null) throw new InvalidDataException(t3);
+        if (t3 != null) throw new InvalidDataException(tree.LeftOver(t3));
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) throw new InvalidDataException("No supported busy-worktree probe on this platform");
         if (!dryRun)
         {
@@ -121,6 +121,11 @@ internal sealed class SafeDeleteRepository
             throw new InvalidDataException("Ambiguous local branch spelling; use the exact canonical ref name");
     }
 
+    /// <summary>The file or folder that says a merge, rebase, bisect or other Git command is under way, or null.</summary>
+    internal static string? InProgress(string gitDirectory) =>
+        new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_START", "rebase-merge", "rebase-apply", "sequencer", "index.lock", "HEAD.lock" }
+            .FirstOrDefault(name => File.Exists(Path.Combine(gitDirectory, name)) || System.IO.Directory.Exists(Path.Combine(gitDirectory, name)));
+
     internal static void SupportedState(string cwd)
     {
         if (SafeDeleteGit.Require(cwd, "rev-parse", "--is-shallow-repository") != "false") throw new InvalidDataException("Shallow history is unsupported");
@@ -134,9 +139,7 @@ internal sealed class SafeDeleteRepository
         if (SafeDeleteGit.Read(cwd, "config", "--get", "extensions.partialClone").Ok
             || SafeDeleteGit.Read(cwd, "config", "--get-regexp", "remote\\..*\\.promisor").Ok)
             throw new InvalidDataException("Partial clone/promisor object history is unsupported");
-        foreach (var name in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_START", "rebase-merge", "rebase-apply", "sequencer", "index.lock", "HEAD.lock" })
-            if (File.Exists(Path.Combine(gitDirectory, name)) || System.IO.Directory.Exists(Path.Combine(gitDirectory, name)))
-                throw new InvalidDataException($"In-progress Git operation is unsupported: {name}");
+        if (InProgress(gitDirectory) is { } operation) throw new InvalidDataException($"In-progress Git operation is unsupported: {operation}");
         foreach (var key in new[] { "core.sparseCheckout", "core.splitIndex" })
             if (SafeDeleteGit.Read(cwd, "config", "--bool", "--get", key).Text.Trim() == "true") throw new InvalidDataException($"Unsupported {key}; expand the index first");
         if (SafeDeleteGit.Require(cwd, "for-each-ref", "--format=%(refname)", "refs/replace").Length > 0)

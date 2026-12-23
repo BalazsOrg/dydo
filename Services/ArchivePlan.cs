@@ -25,26 +25,24 @@ internal sealed record ArchivePlan(
 
     public bool IsEmpty => Tracked.Count + Untracked.Count + Evidence.Count + Links.Count == 0;
 
-    /// <summary>Reads the plan from git; null with <paramref name="error"/> set when git cannot answer.</summary>
-    public static ArchivePlan? Collect(string worktree, IReadOnlyList<string> dydoRoots, out string? error)
+    /// <summary>Whether <paramref name="other"/> names exactly the same work.</summary>
+    public bool Matches(ArchivePlan other) => Tracked.SequenceEqual(other.Tracked) && Untracked.SequenceEqual(other.Untracked)
+        && Evidence.SequenceEqual(other.Evidence) && Links.SequenceEqual(other.Links);
+
+    /// <summary>Reads the plan from git, given the tracked paths a snapshot found; throws when git cannot answer.</summary>
+    public static ArchivePlan Collect(string worktree, IReadOnlyList<string> tracked, IReadOnlyList<string> dydoRoots)
     {
-        // git diff HEAD would rewrite the index even with optional locks off; status refreshes in memory only.
-        var tracked = GitRunner.Run(worktree, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no");
         var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
         var evidence = GitRunner.Run(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z",
             "--", .. dydoRoots.Select(AgentsFolder)]);
-        var failed = new[] { tracked, untracked, evidence }.FirstOrDefault(result => !result.Ok);
+        var failed = new[] { untracked, evidence }.FirstOrDefault(result => !result.Ok);
         if (failed != null)
-        {
-            error = $"git could not list its changes: {failed.Error}";
-            return null;
-        }
+            throw new InvalidDataException($"git could not list its changes: {failed.Error}");
 
-        error = null;
         var links = new List<ArchiveLink>();
         var kept = evidence.Entries.Where(path => !IsBuildOutput(path, dydoRoots)).ToArray();
         return new ArchivePlan(
-            [.. tracked.Entries.Select(entry => entry[3..])],
+            tracked,
             WithoutLinks(worktree, untracked.Entries, links),
             WithoutLinks(worktree, kept, links),
             links,

@@ -111,7 +111,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         ["XDG_CONFIG_HOME"] = scratch
     };
 
-    private static string CQuoted(string path) =>
+    internal static string CQuoted(string path) =>
         "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
 
     // A scratch directory left behind holds only objects already judged; it never changes the verdict.

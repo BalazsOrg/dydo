@@ -13,7 +13,14 @@ internal sealed class SafeDeleteStore(string root, TextWriter output)
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, ".lock");
         SafeDeletePaths.NoLinks(path);
-        return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException ex) when (File.Exists(path))
+        {
+            throw new IOException($"Another dydo archive run holds the archive, so this one changed nothing; run it again when that one is done ({ex.Message})", ex);
+        }
     }
 
     internal void Save(string entry, SafeDeleteManifest manifest)

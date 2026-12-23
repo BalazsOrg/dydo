@@ -4,7 +4,7 @@ using DynaDocs.Services;
 using static CleanCase;
 
 /// <summary>
-/// What <c>dydo clean</c> does with a removed worktree's local branch: deleted when origin's default
+/// What <c>dydo archive clean</c> does with a removed worktree's local branch: deleted when origin's default
 /// branch holds everything on it, kept with the reason otherwise (dydo-commands-worktrees.md, Branches).
 /// </summary>
 [Collection("Integration")]
@@ -21,7 +21,7 @@ public sealed class CleanBranchTests : IDisposable
     [InlineData("rebase merged", "")]
     [InlineData("squash merged past an undefined merge driver", "")]
     [InlineData("squash merged", "odd; pa:th with space")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, through git branch -d or the verified update-ref; trap: an object store path holding a separator broke the squash check")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, through git branch -d or the verified update-ref; trap: an object store path holding a separator broke the squash check")]
     public void ABranchOriginHolds_IsDeleted(string landing, string folder)
     {
         var reason = landing.StartsWith("merged", StringComparison.Ordinal) ? "merged into" : "no changes left to merge into";
@@ -67,7 +67,7 @@ public sealed class CleanBranchTests : IDisposable
 
     // git branch -d runs first; it takes the branch's config section with it, which update-ref does not.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, git branch -d runs first, so a deleted branch leaves no branch.<name> config behind")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, git branch -d runs first, so a deleted branch leaves no branch.<name> config behind")]
     public void ABranchDeletedByBranchD_TakesItsConfigWithIt()
     {
         var tree = _case.AddWorktree("feature");
@@ -90,7 +90,7 @@ public sealed class CleanBranchTests : IDisposable
     [InlineData("squash merged, then a commit", "not merged into origin/master")]
     [InlineData("squash merged, then reverted", "not merged into origin/master")]
     [InlineData("merged only into a stale origin/HEAD", "not merged into origin/main")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, otherwise the branch is kept and the line says why (not merged, no origin, fetch failed), judged against the default origin advertises now; trap: DYD-363 unpushed work, work after a squash and a reverted squash were deleted")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, otherwise the branch is kept and the line says why (not merged, no origin, fetch failed), judged against the default origin advertises now; trap: DYD-363 unpushed work, work after a squash and a reverted squash were deleted")]
     public void ABranchOriginLacks_IsKeptAtItsTip_WithTheReason(string state, string reason)
     {
         var tree = _case.AddWorktree("feature");
@@ -149,7 +149,7 @@ public sealed class CleanBranchTests : IDisposable
     [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted")]
     [InlineData("no origin/HEAD, origin/main and origin/master", "would be kept")]
     [InlineData("no origin/HEAD, origin/master only", "would be deleted")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, only when origin cannot answer do the local origin/HEAD, then origin/main or origin/master, stand in")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, only when origin cannot answer do the local origin/HEAD, then origin/main or origin/master, stand in")]
     public void WhenOriginCannotAnswer_TheLocalStandInsDecideInOrder(string refs, string verdict)
     {
         var tree = _case.AddWorktree("feature");

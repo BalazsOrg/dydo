@@ -1,0 +1,161 @@
+namespace DynaDocs.Services;
+
+/// <summary>
+/// A worktree's tracked work as git trees: <see cref="HeadTree"/>, the working version of every tracked
+/// file (<see cref="WorkingTree"/>) and the staged version (<see cref="StagedTree"/>). Two equal
+/// snapshots hold the same tracked work, and a patch is proved by applying it to HEAD and comparing trees.
+/// The index is a copy and every object written goes to a scratch store that borrows the real one, so a
+/// snapshot changes nothing in the repository. Files hidden by assume-unchanged or skip-worktree are read too.
+/// </summary>
+internal sealed class UncommittedSnapshot : IDisposable
+{
+    private readonly string _scratch = Path.Combine(Path.GetTempPath(), "dydo-snapshot-" + Guid.NewGuid().ToString("N"));
+    private readonly string _directory;
+    private int _indexes;
+
+    private UncommittedSnapshot(string directory) => _directory = directory;
+
+    public string HeadTree { get; private set; } = "";
+
+    public string WorkingTree { get; private set; } = "";
+
+    public string StagedTree { get; private set; } = "";
+
+    /// <summary>Every path whose working or staged version differs from HEAD, worktree-relative with forward slashes.</summary>
+    public IReadOnlyList<string> Tracked { get; private set; } = [];
+
+    /// <summary>Reads <paramref name="worktree"/>; throws <see cref="InvalidDataException"/> when git cannot say what it holds.</summary>
+    public static UncommittedSnapshot Take(string worktree, string head) => Open(worktree, head, snapshot =>
+    {
+        var index = SafeDeleteGit.Require(worktree, "rev-parse", "--path-format=absolute", "--git-path", "index");
+        snapshot.StagedTree = snapshot.Git(snapshot.CopyOf(index), "write-tree");
+        var working = snapshot.CopyOf(index);
+        snapshot.ShowHiddenFiles(working);
+        snapshot.Git(working, "-c", "core.safecrlf=false", "-c", "core.fsmonitor=false", "add", "-u");
+        snapshot.WorkingTree = snapshot.Git(working, "write-tree");
+        snapshot.Tracked = [.. snapshot.Changed(snapshot.WorkingTree).Union(snapshot.Changed(snapshot.StagedTree)).Order(StringComparer.Ordinal)];
+    });
+
+    /// <summary>The trees an archive entry's patches make of <paramref name="head"/>; a missing patch means HEAD's own tree.</summary>
+    public static UncommittedSnapshot Of(string directory, string head, string trackedPatch, string stagedPatch) => Open(directory, head, snapshot =>
+    {
+        snapshot.WorkingTree = snapshot.Applied(trackedPatch);
+        snapshot.StagedTree = snapshot.Applied(stagedPatch);
+    });
+
+    public bool SameTrees(UncommittedSnapshot other) =>
+        (HeadTree, WorkingTree, StagedTree) == (other.HeadTree, other.WorkingTree, other.StagedTree);
+
+    /// <summary>
+    /// HEAD to <paramref name="tree"/> as a patch <c>git apply</c> reads. Every option the user's diff
+    /// configuration could bend (textconv, external diff, prefixes, color, renames) is pinned.
+    /// </summary>
+    public byte[] Patch(string tree)
+    {
+        var patch = Run(null, "diff-tree", "-p", "--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textconv",
+            "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short", "--unified=3", HeadTree, tree);
+        return patch.Ok ? patch.Output : throw new InvalidDataException($"git could not write its changes as a patch: {patch.Error}");
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            LinkSafeDelete.DeleteTree(_scratch);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Only copies are in there; a scratch folder left behind loses nothing.
+        }
+    }
+
+    private static UncommittedSnapshot Open(string directory, string head, Action<UncommittedSnapshot> read)
+    {
+        var snapshot = new UncommittedSnapshot(directory);
+        try
+        {
+            var store = SafeDeleteGit.Require(directory, "rev-parse", "--path-format=absolute", "--git-path", "objects");
+            var info = Directory.CreateDirectory(Path.Combine(snapshot._scratch, "objects", "info"));
+            File.WriteAllText(Path.Combine(info.FullName, "alternates"), MergedBranchJudge.CQuoted(store) + "\n");
+            snapshot.HeadTree = SafeDeleteGit.Require(directory, "rev-parse", "--verify", "--end-of-options", head + "^{tree}");
+            read(snapshot);
+            return snapshot;
+        }
+        catch
+        {
+            snapshot.Dispose();
+            throw;
+        }
+    }
+
+    private string Applied(string patch)
+    {
+        if (!File.Exists(patch))
+            return HeadTree;
+        var index = NewIndex();
+        Git(index, "read-tree", HeadTree);
+        Git(index, ["apply", "--cached", .. ApplyOptions, "--", patch]);
+        return Git(index, "write-tree");
+    }
+
+    /// <summary>What keeps the user's <c>apply.*</c> settings from changing the bytes a patch restores.</summary>
+    public static readonly string[] ApplyOptions = ["--whitespace=nowarn", "--no-ignore-whitespace"];
+
+    private IEnumerable<string> Changed(string tree)
+    {
+        var changed = Run(null, "diff-tree", "-r", "--name-only", "--no-renames", "-z", HeadTree, tree);
+        return changed.Ok ? changed.Entries : throw new InvalidDataException($"git could not list its changes: {changed.Error}");
+    }
+
+    // A file marked assume-unchanged or skip-worktree hides its edits from git status and git add. A
+    // skip-worktree file that is absent stays marked: a sparse checkout never wrote it.
+    private void ShowHiddenFiles(string index)
+    {
+        var listed = Run(index, "ls-files", "-v", "-z");
+        if (!listed.Ok)
+            throw new InvalidDataException($"git could not list its files: {listed.Error}");
+        foreach (var entry in listed.Entries.Where(entry => char.IsAsciiLetterLower(entry[0]) || entry[0] == 'S'))
+        {
+            var path = entry[2..];
+            var skipped = char.ToUpperInvariant(entry[0]) == 'S';
+            var file = new FileInfo(Path.Combine(_directory, path));
+            if (skipped && !file.Exists && file.LinkTarget == null)
+                continue;
+            Git(index, "update-index", "--no-assume-unchanged", "--", path);
+            if (skipped)
+                Git(index, "update-index", "--no-skip-worktree", "--", path);
+        }
+    }
+
+    // The copy keeps the original's time: git trusts a file's cached state only when the index is newer than the file.
+    private string CopyOf(string index)
+    {
+        var copy = NewIndex();
+        if (File.Exists(index))
+        {
+            var written = File.GetLastWriteTimeUtc(index);
+            File.Copy(index, copy);
+            File.SetLastWriteTimeUtc(copy, written);
+        }
+
+        return copy;
+    }
+
+    private string NewIndex() => Path.Combine(_scratch, $"index-{_indexes++}");
+
+    private string Git(string? index, params string[] args)
+    {
+        var result = Run(index, args);
+        if (!result.Ok)
+            throw new InvalidDataException($"git {args.First(arg => !arg.StartsWith('-') && !arg.StartsWith("core.", StringComparison.Ordinal))} failed: {result.Error}");
+        return result.Text.Trim();
+    }
+
+    private GitResult Run(string? index, params string[] args)
+    {
+        var environment = new Dictionary<string, string> { ["GIT_OBJECT_DIRECTORY"] = Path.Combine(_scratch, "objects") };
+        if (index != null)
+            environment["GIT_INDEX_FILE"] = index;
+        return GitRunner.RunIsolated(_directory, environment, args);
+    }
+}

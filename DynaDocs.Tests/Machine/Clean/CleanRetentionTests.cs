@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using DynaDocs.Commands;
 using DynaDocs.Services;
 using Microsoft.Win32.SafeHandles;
 using static CleanCase;
@@ -18,14 +19,16 @@ public sealed class CleanRetentionTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
-    [InlineData(100, true)]
-    [InlineData(91, true)]
-    [InlineData(89, false)]
-    [InlineData(10, false)]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, every run prunes archive entries older than 90 days")]
-    public void ARun_PrunesEntriesOlderThanNinetyDays(int daysOld, bool pruned)
+    [InlineData(100, true, false)]
+    [InlineData(91, true, false)]
+    [InlineData(89, false, false)]
+    [InlineData(10, false, false)]
+    [InlineData(91, true, true)]
+    [InlineData(89, false, true)]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, every run prunes archive entries older than 90 days")]
+    public void ARun_PrunesEntriesOlderThanNinetyDays(int daysOld, bool pruned, bool former)
     {
-        var entry = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-daysOld), "entry", 10);
+        var entry = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-daysOld), "entry", 10, former);
 
         var (code, stdout, _) = _case.Clean("--all");
 
@@ -35,7 +38,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, then the oldest entries until the archive fits clean.archiveSizeCapMb from the nearest dydo.json")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, then the oldest entries until the archive fits clean.archiveSizeCapMb from the nearest dydo.json")]
     public void ARun_PrunesTheOldestEntriesPastTheSizeCap()
     {
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
@@ -54,7 +57,7 @@ public sealed class CleanRetentionTests : IDisposable
     [InlineData(1023, 0)]
     [InlineData(null, 1)]
     [InlineData(1025, 2)]
-    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo clean, prune oldest first until the archive fits clean.archiveSizeCapMb, default 1024 MB")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo archive clean, prune oldest first until the archive fits clean.archiveSizeCapMb, default 1024 MB")]
     public void TheDefaultArchiveCap_IsExactly1024MiB(int? capMb, int entriesKept)
     {
         if (capMb.HasValue)
@@ -81,7 +84,7 @@ public sealed class CleanRetentionTests : IDisposable
         nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, entries written by the same run are never pruned, even past the cap")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, entries written by the same run are never pruned, even past the cap")]
     public void TheEntryARunWrites_IsNeverPrunedByThatRun()
     {
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
@@ -99,19 +102,19 @@ public sealed class CleanRetentionTests : IDisposable
 
     [Theory]
     [InlineData("--dry-run")]
-    [InlineData("--archive")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, --dry-run and --archive prune nothing; --archive lists the entries")]
+    [InlineData("list")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, --dry-run and dydo archive list prune nothing; the list names the entries")]
     public void ADryRunOrAListing_PrunesNothing(string option)
     {
         var old = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-100), "old", 10);
         var recent = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "recent", 10);
         _case.AddWorktree("feature");
 
-        var (code, stdout, _) = option == "--archive" ? _case.Clean(option) : _case.Clean(option, "feature");
+        var (code, stdout, _) = option == "list" ? DydoCli.Run("archive", "list") : _case.Clean(option, "feature");
 
         Assert.Equal(0, code);
         Assert.Equal([old, recent], _case.ArchiveEntries());
-        if (option == "--archive")
+        if (option == "list")
             Assert.All(new[] { old, recent }, entry => Assert.Contains(Path.GetFileName(entry), stdout));
         else
             Assert.Contains($"would prune archive entry {Path.GetFileName(old)} ", stdout);
@@ -122,7 +125,7 @@ public sealed class CleanRetentionTests : IDisposable
     [InlineData("-1")]
     [InlineData("1.5")]
     [InlineData("\"1024\"")]
-    [Trait("Job", "contract: configuration.md clean, dydo clean refuses to run, exit 2, when clean.archiveSizeCapMb is not a positive whole number")]
+    [Trait("Job", "contract: configuration.md clean, dydo archive clean refuses to run, exit 2, when clean.archiveSizeCapMb is not a positive whole number")]
     public void ACapThatIsNotAPositiveWholeNumber_StopsTheRun(string cap)
     {
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), $$"""{ "clean": { "archiveSizeCapMb": {{cap}} } }""");
@@ -149,7 +152,7 @@ public sealed class CleanRetentionTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.StartsWith($"would archive and remove {tree} -> ", LineFor(stdout, tree));
-        Assert.StartsWith($"WARNING: {tree} holds uncommitted work; dydo clean would archive it", stderr);
+        Assert.StartsWith($"WARNING: {tree} holds uncommitted work; dydo archive clean would archive it", stderr);
         Assert.Contains("notes.txt", stderr);
         Assert.Equal("draft\n", File.ReadAllText(Path.Combine(tree, "notes.txt")));
         Assert.True(_case.HasBranch("feature"));
@@ -200,10 +203,8 @@ public sealed class CleanRetentionTests : IDisposable
             Directory.Move(from, to);
         }
 
-        var cleaner = new WorktreeCleaner(_case.Main, _case.T3Root,
-            path => path == stranded ? WorktreeProcessProbe.RenameProbe(path, MoveBackFails, TimeSpan.Zero) : null);
-
-        var (code, stdout, _) = ConsoleCapture.All(() => cleaner.Clean(["stranded", "other"], all: false, dryRun: false));
+        var (code, stdout, _) = CleanWithProbe(path => path == stranded ? WorktreeProcessProbe.RenameProbe(path, MoveBackFails, TimeSpan.Zero) : null,
+            "stranded", "other");
 
         Assert.Equal(2, code);
         var probe = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(stranded)!, "stranded.dydo-clean-probe-*"));
@@ -228,10 +229,7 @@ public sealed class CleanRetentionTests : IDisposable
             Directory.Move(from, to);
         }
 
-        var cleaner = new WorktreeCleaner(_case.Main, _case.T3Root,
-            path => WorktreeProcessProbe.RenameProbe(path, MoveBackFailsOnce, TimeSpan.Zero));
-
-        var (code, stdout, _) = ConsoleCapture.All(() => cleaner.Clean(["feature"], all: false, dryRun: false));
+        var (code, stdout, _) = CleanWithProbe(path => WorktreeProcessProbe.RenameProbe(path, MoveBackFailsOnce, TimeSpan.Zero), "feature");
 
         Assert.Equal(2, failures); // one failed move back, then the retry
         Assert.Equal(0, code);
@@ -239,4 +237,8 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.False(Directory.Exists(tree));
         Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(tree)!, "feature.dydo-clean-probe-*"));
     }
+
+    private (int Code, string Stdout, string Stderr) CleanWithProbe(Func<string, string?> probe, params string[] targets) =>
+        ConsoleCapture.All(() => CliParsing.Parse(
+            ArchiveCommand.Create(_case.Main, new SafeDeleteDependencies { FindUse = probe }, Console.Out), ["clean", .. targets]).Invoke());
 }

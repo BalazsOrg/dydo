@@ -4,78 +4,67 @@ using DynaDocs.Models;
 using DynaDocs.Utils;
 
 /// <summary>
-/// <c>dydo clean</c>: removes linked worktrees of the repository around <paramref name="currentDirectory"/>
-/// without losing work. Uncommitted work is archived first (<see cref="CleanArchive"/>), links inside a
+/// <c>dydo archive clean</c>: removes linked worktrees of the repository around <paramref name="currentDirectory"/>
+/// without losing work. Uncommitted work, and a detached HEAD no branch, tag or remote ref holds, is archived first
+/// (<see cref="UncommittedArchive"/>) and read again just before the removal; links inside a
 /// tree are unlinked before anything recursive runs (<see cref="LinkSafeDelete"/>), and a local branch
 /// is deleted only when <see cref="MergedBranchJudge"/> finds its tip merged into origin's default branch. The main
-/// checkout, the tree holding the current directory, locked trees, trees whose submodules hold work
-/// (<see cref="SubmoduleWork"/>), trees whose dydo.json cannot be parsed, trees in use and trees under T3's root are skipped with the reason.
+/// checkout, the tree holding the current directory, locked trees, trees in the middle of a Git operation, trees whose
+/// submodules hold work (<see cref="SubmoduleWork"/>), trees whose dydo.json cannot be parsed, trees in use and T3's
+/// trees are skipped with the reason.
 /// Prints one line per worktree, ending with what happened to its branch. A dry run changes nothing, so it runs no
 /// busy check (the Windows probe moves the folder) and says so.
 /// </summary>
-internal sealed class WorktreeCleaner(string currentDirectory, string t3WorktreeRoot, Func<string, string?>? findUse = null)
+internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDependencies dependencies, TextWriter output, TextWriter warnings)
 {
-    private readonly Func<string, string?> _findUse = findUse ?? WorktreeProcessProbe.FindUse;
-
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-    public static string DefaultT3WorktreeRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".t3", "worktrees");
-
     public int Clean(IReadOnlyList<string> targets, bool all, bool dryRun)
     {
         if (all == targets.Count > 0)
             return Error("name the worktree to clean, by path or branch, and run from outside it: "
-                + "dydo clean --dry-run <worktree>, then dydo clean <worktree>. A named worktree and --all do not combine.");
-        if (!TryOpen(out var repository, out var error) || !TryLoadCap(out var capBytes, out error))
-            return Error(error!);
+                + "dydo archive clean --dry-run <worktree>, then dydo archive clean <worktree>. A named worktree and --all do not combine.");
+        try
+        {
+            var repository = new SafeDeleteRepository(currentDirectory);
+            var archive = ArchiveCleanup.Open(repository, currentDirectory, dependencies);
+            var store = new SafeDeleteStore(repository.Root, output);
+            using var held = dryRun ? null : Hold(store);
+            return Clean(new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), dryRun, dependencies.Now().UtcDateTime),
+                targets, all);
+        }
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
+        {
+            return Error(ex.Message);
+        }
+    }
 
-        var run = new Run(repository!, new CleanArchive(repository!.CommonDirectory, capBytes),
-            new MergedBranchJudge(currentDirectory, dryRun), dryRun, DateTime.UtcNow);
+    private int Clean(Run run, IReadOnlyList<string> targets, bool all)
+    {
         var problem = false;
-        foreach (var (target, tree) in Select(repository!.Worktrees, targets, all))
+        foreach (var (target, tree) in Select(run.Repository.Trees, targets, all))
         {
             var outcome = tree == null
                 ? new Outcome($"skipped {target}: not a worktree of this repository", Removed: false, Failed: false)
                 : CleanOne(tree, run);
-            Console.WriteLine(outcome.Line);
+            output.WriteLine(outcome.Line);
             // A named worktree that was not removed is a refusal; --all skips are expected.
             problem |= outcome.Failed || (!all && !outcome.Removed);
         }
 
-        problem |= !Prune(run);
+        problem |= !ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.Written, run.DryRun, output);
         return problem ? ExitCodes.ToolError : ExitCodes.Success;
     }
 
-    public int ListArchive()
-    {
-        if (!TryOpen(out var repository, out var error))
-            return Error(error!);
-        try
-        {
-            new CleanArchive(repository!.CommonDirectory, 0).List(Console.Out);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return Error($"archive not listed: {ex.Message}");
-        }
-
-        return ExitCodes.Success;
-    }
-
-    private static bool Prune(Run run)
+    // Behind a link the archive is never used, so there is nothing to lock: a tree with work then fails
+    // on its own line, and a tree without any still goes.
+    private static FileStream? Hold(SafeDeleteStore store)
     {
         try
         {
-            foreach (var pruned in run.Archive.Prune(run.Now, run.Written, run.DryRun))
-                Console.WriteLine($"{(run.DryRun ? "would prune" : "pruned")} archive entry {pruned}");
-            return true;
+            return store.Lock();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (InvalidDataException)
         {
-            Console.WriteLine($"archive not pruned: {ex.Message}");
-            return false;
+            return null;
         }
     }
 
@@ -84,24 +73,24 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
         try
         {
             var skip = SkipReason(tree, run, out var evidenceRoots);
-            return skip == null ? Remove(tree, run, evidenceRoots) : new Outcome($"skipped {tree.Path}: {skip}{Kept(tree)}", Removed: false, Failed: false);
+            return skip == null ? Remove(tree, run, evidenceRoots)
+                : new Outcome($"skipped {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(skip)}{Kept(tree)}", Removed: false, Failed: false);
         }
         catch (ProbeStrandedException ex)
         {
             return Stranded(tree, ex);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
             return Failure(tree, ex.Message);
         }
     }
 
-    // The lock keeps git worktree prune, later in this run or after it, from dropping the tree's
-    // admin entry while its folder sits at the probe path.
+    // The lock keeps git worktree prune from dropping the tree's admin entry while its folder sits at the probe path.
     private Outcome Stranded(WorktreeEntry tree, ProbeStrandedException ex)
     {
         var locked = GitRunner.Run(currentDirectory, "worktree", "lock", "--reason",
-            $"dydo clean's busy check left it at {ex.Probe}", tree.Path).Ok;
+            $"dydo archive clean's busy check left it at {ex.Probe}", tree.Path).Ok;
         var moveBack = $"Move-Item -LiteralPath '{ex.Probe}' -Destination '{tree.Path}'";
         return Failure(tree, locked
             ? $"{ex.Message}; it is locked so git worktree prune keeps it. Move it back with {moveBack}, then git worktree unlock '{tree.Path}'"
@@ -112,35 +101,32 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
     private string? SkipReason(WorktreeEntry tree, Run run, out IReadOnlyList<string> evidenceRoots)
     {
         evidenceRoots = [];
-        var repository = run.Repository;
         if (tree.IsMain)
             return "the main checkout is never removed";
-        if (SamePath(tree.Path, repository.CurrentTop) || IsWithin(currentDirectory, tree.Path))
+        if (PathContainment.Within(currentDirectory, tree.Path))
             return "the current directory is inside it";
-        if (IsWithin(tree.Path, t3WorktreeRoot))
-            return $"T3 owns worktrees under {t3WorktreeRoot}; leave them to T3";
+        if (dependencies.T3.Refusal(tree.Path) is { } t3)
+            return t3;
         if (tree.Locked)
             return "it is locked";
         if (!Directory.Exists(tree.Path))
             return null;
+        if (SafeDeleteRepository.InProgress(SafeDeleteGit.Require(tree.Path, "rev-parse", "--absolute-git-dir")) is { } operation)
+            return $"a Git operation is under way there ({operation}); finish or abort it first";
         var roots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out var unknown);
         if (roots == null)
             return unknown;
         evidenceRoots = roots;
-        return SubmoduleWork.Find(tree.Path) ?? (run.DryRun ? null : _findUse(tree.Path));
+        return SubmoduleWork.Find(tree.Path) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
     }
 
     private Outcome Remove(WorktreeEntry tree, Run run, IReadOnlyList<string> evidenceRoots)
     {
         var verdict = tree.Branch == null ? (Delete: false, Reason: "detached HEAD") : run.Judge.Judge(tree.Head!);
-        string? error = null;
-        var plan = Directory.Exists(tree.Path)
-            ? ArchivePlan.Collect(tree.Path, evidenceRoots, out error)
-            : new ArchivePlan([], [], [], [], 0);
-        if (plan == null)
-            return Failure(tree, error!);
-        var entry = plan.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
-        Warn(tree, plan, entry, run.DryRun);
+        using var work = Work.Read(tree, evidenceRoots, currentDirectory);
+        var plan = work.Plan;
+        var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
+        Warn(tree, work, entry, run.DryRun);
 
         if (run.DryRun)
             return new Outcome(Describe(tree, entry, "would remove", "would archive and remove") + BuildOutputNote(plan)
@@ -151,9 +137,9 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
         {
             try
             {
-                run.Archive.Write(entry, plan, tree, run.Now);
+                run.Archive.Write(entry, plan, work.Snapshot!, tree, run.Now);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ArchiveFailure.Expected(ex))
             {
                 return Failure(tree, $"archiving its work failed, so nothing was removed: {ex.Message}");
             }
@@ -161,6 +147,11 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
             run.Written.Add(entry);
         }
 
+        dependencies.Checkpoint("before-clean-delete");
+        var archived = entry == null ? "" : $"; its work so far is archived in {entry}";
+        using (var now = Work.Read(tree, evidenceRoots, currentDirectory))
+            if (!now.Matches(work, entry))
+                return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
         if (!DeleteWorktree(tree.Path))
             return Failure(tree, "the folder could not be deleted" + (entry == null ? "" : $"; its work is archived in {entry}"));
         var deleted = verdict.Delete && DeleteMergedBranch(currentDirectory, tree.Branch!, tree.Head!);
@@ -174,14 +165,17 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
     // A tree that stays keeps its branch too.
     private static string Kept(WorktreeEntry tree) => BranchNote(tree, (false, "worktree not removed"), "kept");
 
+    // git worktree remove drops only this tree's registration, also once its folder is gone;
+    // git worktree prune would drop every tree whose folder is away, such as one on an unmounted drive.
     private bool DeleteWorktree(string path)
     {
         if (Directory.Exists(path))
             LinkSafeDelete.UnlinkAll(path);
         GitRunner.Run(currentDirectory, "worktree", "remove", "--force", path);
-        if (Directory.Exists(path))
-            LinkSafeDelete.DeleteTree(path);
-        GitRunner.Run(currentDirectory, "worktree", "prune");
+        if (!Directory.Exists(path))
+            return true;
+        LinkSafeDelete.DeleteTree(path);
+        GitRunner.Run(currentDirectory, "worktree", "remove", "--force", path);
         return !Directory.Exists(path);
     }
 
@@ -204,97 +198,89 @@ internal sealed class WorktreeCleaner(string currentDirectory, string t3Worktree
     private static string BranchNote(WorktreeEntry tree, (bool Delete, string Reason) verdict, string outcome) =>
         tree.Branch == null ? "; no branch (detached HEAD)" : $"; branch {tree.Branch} {outcome} ({verdict.Reason})";
 
-    private static void Warn(WorktreeEntry tree, ArchivePlan plan, string? entry, bool dryRun)
+    private void Warn(WorktreeEntry tree, Work work, string? entry, bool dryRun)
     {
         if (entry == null)
             return;
-        var error = Console.Error;
-        error.WriteLine($"WARNING: {tree.Path} holds uncommitted work; dydo clean {(dryRun ? "would archive" : "archives")} it before removing the worktree:");
+        var plan = work.Plan;
+        warnings.WriteLine($"WARNING: {tree.Path} holds uncommitted work; dydo archive clean {(dryRun ? "would archive" : "archives")} it before removing the worktree:");
+        if (work.HeadIsUnheld)
+            warnings.WriteLine($"  commits    {tree.Head} and its history, on no branch, tag or remote ref");
         foreach (var path in plan.Tracked)
-            error.WriteLine($"  tracked    {path}");
+            warnings.WriteLine($"  tracked    {path}");
         foreach (var path in plan.Untracked)
-            error.WriteLine($"  untracked  {path}");
+            warnings.WriteLine($"  untracked  {path}");
         foreach (var path in plan.Evidence)
-            error.WriteLine($"  evidence   {path}");
+            warnings.WriteLine($"  evidence   {path}");
         foreach (var link in plan.Links)
-            error.WriteLine($"  link       {link.Path} -> {link.Target} (recorded, not followed)");
+            warnings.WriteLine($"  link       {link.Path} -> {link.Target} (recorded, not followed)");
         if (plan.SkippedBuildOutput > 0)
-            error.WriteLine($"  {BuildOutputSkipped(plan)}");
-        error.WriteLine($"  Archive: {entry}");
+            warnings.WriteLine($"  {BuildOutputSkipped(plan)}");
+        warnings.WriteLine($"  Archive: {entry}");
+        warnings.WriteLine($"  Restore: dydo archive restore {Path.GetFileName(entry)}");
     }
 
     private IEnumerable<(string Target, WorktreeEntry? Tree)> Select(
         List<WorktreeEntry> worktrees, IReadOnlyList<string> targets, bool all)
     {
+        var trees = worktrees.Select(tree => tree with { Path = Path.GetFullPath(tree.Path) }).ToList();
         if (all)
-            return worktrees.Select(tree => (tree.Path, (WorktreeEntry?)tree));
-        return targets.Select(target => (target, (WorktreeEntry?)worktrees.FirstOrDefault(tree =>
-            SamePath(tree.Path, Path.GetFullPath(target, currentDirectory)) || tree.Branch == target)));
+            return trees.Select(tree => (tree.Path, (WorktreeEntry?)tree));
+        return targets.Select(target => (target, trees.FirstOrDefault(tree =>
+            PathContainment.Same(tree.Path, Path.GetFullPath(target, currentDirectory)) || tree.Branch == target)));
     }
 
-    private bool TryOpen(out Repository? repository, out string? error)
+    private int Error(string message)
     {
-        repository = null;
-        var list = GitRunner.Run(currentDirectory, "worktree", "list", "--porcelain");
-        var common = GitRunner.Run(currentDirectory, "rev-parse", "--path-format=absolute", "--git-common-dir");
-        if (!list.Ok || !common.Ok)
-        {
-            error = $"not inside a git repository ({(list.Ok ? common : list).Error})";
-            return false;
-        }
-
-        var top = GitRunner.Run(currentDirectory, "rev-parse", "--show-toplevel");
-        repository = new Repository(WorktreeEntry.Parse(list.Text), Path.GetFullPath(common.Text.Trim()),
-            top.Ok ? Path.GetFullPath(top.Text.Trim()) : null);
-        error = null;
-        return true;
-    }
-
-    private bool TryLoadCap(out long capBytes, out string? error)
-    {
-        capBytes = 0;
-        DydoConfig? config;
-        try
-        {
-            config = new ConfigService().LoadConfigStrict(currentDirectory);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            error = ex.Message;
-            return false;
-        }
-
-        var megabytes = config?.Clean?.ArchiveSizeCapMb ?? CleanConfig.DefaultArchiveSizeCapMb;
-        error = megabytes > 0 ? null : "dydo.json clean.archiveSizeCapMb must be a positive whole number of megabytes.";
-        capBytes = megabytes * 1024L * 1024L;
-        return error == null;
-    }
-
-    private static bool SamePath(string a, string? b) =>
-        b != null && string.Equals(Trim(a), Trim(b), PathComparison);
-
-    private static bool IsWithin(string path, string root)
-    {
-        var full = Trim(Path.GetFullPath(path));
-        var top = Trim(Path.GetFullPath(root));
-        return string.Equals(full, top, PathComparison)
-            || full.StartsWith(top + Path.DirectorySeparatorChar, PathComparison);
-    }
-
-    private static string Trim(string path) => path.TrimEnd('\\', '/');
-
-    private static int Error(string message)
-    {
-        Console.Error.WriteLine($"clean: {message}");
+        warnings.WriteLine($"archive clean: {message}");
         return ExitCodes.ToolError;
     }
 
     private sealed record Outcome(string Line, bool Removed, bool Failed);
 
-    private sealed record Repository(List<WorktreeEntry> Worktrees, string CommonDirectory, string? CurrentTop);
-
-    private sealed record Run(Repository Repository, CleanArchive Archive, MergedBranchJudge Judge, bool DryRun, DateTime Now)
+    private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, bool DryRun, DateTime Now)
     {
         public HashSet<string> Written { get; } = [];
+    }
+
+    /// <summary>What removing a tree would lose now. A tree whose folder is gone holds only its HEAD.</summary>
+    private sealed record Work(WorktreeEntry Tree, UncommittedSnapshot? Snapshot, ArchivePlan Plan, bool HeadIsUnheld) : IDisposable
+    {
+        public bool IsEmpty => Plan.IsEmpty && !HeadIsUnheld;
+
+        public static Work Read(WorktreeEntry tree, IReadOnlyList<string> evidenceRoots, string repository)
+        {
+            var folder = Directory.Exists(tree.Path);
+            if (folder && SafeDeleteGit.Require(tree.Path, "rev-parse", "--verify", "HEAD") != tree.Head)
+                throw new InvalidDataException("its HEAD moved while it was being read; run this again");
+            var unheld = tree.Branch == null && SafeDeleteGit.Require(repository, "for-each-ref", "--count=1", "--contains", tree.Head!,
+                "refs/heads", "refs/tags", "refs/remotes").Length == 0;
+            // A tree whose folder is gone has no working files: only its HEAD's own tree is left to name.
+            if (!folder)
+                return new Work(tree, unheld ? UncommittedSnapshot.Of(repository, tree.Head!, "", "") : null, new ArchivePlan([], [], [], [], 0), unheld);
+            var snapshot = UncommittedSnapshot.Take(tree.Path, tree.Head!);
+            try
+            {
+                return new Work(tree, snapshot, ArchivePlan.Collect(tree.Path, snapshot.Tracked, evidenceRoots), unheld);
+            }
+            catch
+            {
+                snapshot.Dispose();
+                throw;
+            }
+        }
+
+        // The copied files are compared with what the entry recorded, the tracked ones as trees.
+        public bool Matches(Work before, string? entry)
+        {
+            if (Snapshot == null || before.Snapshot == null)
+                return Snapshot == before.Snapshot && IsEmpty == before.IsEmpty;
+            if (!Snapshot.SameTrees(before.Snapshot) || !Plan.Matches(before.Plan) || HeadIsUnheld && before.IsEmpty)
+                return false;
+            return entry == null || UncommittedArchive.Read(entry).Files!.Where(file => file.Kind != "tracked")
+                .All(file => SafeDeletePaths.Hash(LinkSafeDelete.Extended(Path.Combine(Tree.Path, file.Path))) == file.Sha256);
+        }
+
+        public void Dispose() => Snapshot?.Dispose();
     }
 }
