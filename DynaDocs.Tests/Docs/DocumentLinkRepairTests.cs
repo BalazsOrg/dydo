@@ -1,6 +1,5 @@
-namespace DynaDocs.Tests.Integration;
+namespace DynaDocs.Tests.Docs;
 
-using DynaDocs.Tests.Docs;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;

@@ -1,4 +1,4 @@
-namespace DynaDocs.Tests.Integration;
+namespace DynaDocs.Tests.Docs;
 
 using Markdig;
 

@@ -1,8 +1,7 @@
-namespace DynaDocs.Tests.Integration;
+namespace DynaDocs.Tests.Docs;
 
 using System.Text;
 using System.Text.Json;
-using DynaDocs.Tests.Docs;
 using Markdig;
 using Xunit.Abstractions;
 

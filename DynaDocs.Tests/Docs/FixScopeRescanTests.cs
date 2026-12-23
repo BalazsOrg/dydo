@@ -1,6 +1,4 @@
-namespace DynaDocs.Tests.Integration;
-
-using DynaDocs.Tests.Docs;
+namespace DynaDocs.Tests.Docs;
 
 [Collection("Integration")]
 public sealed class FixScopeRescanTests
