@@ -24,8 +24,7 @@ export async function withScratch(work, parent = os.tmpdir()) {
   try {
     return await work(dir);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-    scratches.delete(dir);
+    discard(dir);
   }
 }
 

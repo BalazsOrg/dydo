@@ -20,6 +20,20 @@ function keys(file) {
   return result;
 }
 
+function loadedFiles(url, shares) {
+  const [, host, address] = url.match(/^file:\/\/([^/?#]*)([^?#]*)/) ?? [];
+  if (!address) return [];
+  const literal = address.replace(/%(?![0-9a-f]{2})|%(?=2f|5c)/gi, "%25");
+  return (shares ? ["", host] : [""]).flatMap(server => {
+    try {
+      const file = fileURLToPath("file://" + server + literal);
+      return fs.statSync(file).isFile() ? [file] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 class Outputs {
   constructor() {
     this.reserved = new Map();
@@ -111,16 +125,17 @@ class Outputs {
       const url = request.url();
       if (!url.startsWith("file:")) return;
       if (moment) moment.localAssets = true;
-      try {
-        this.loaded.add(fileURLToPath(url));
-      } catch {}
+      this.loaded.add(url);
     });
   }
 
   publish() {
     // Navigation discovers resources that are absent from the storyboard.
     // Reconcile those paths (including links) before replacing any outputs.
-    if (this.loaded.size) this.plan([...this.loaded], [...this.reserved.keys()]);
+    const targets = [...this.reserved.keys()];
+    const shares = targets.some(file => file.startsWith("\\\\"));
+    const loaded = [...this.loaded].flatMap(url => loadedFiles(url, shares));
+    if (loaded.length) this.plan(loaded, targets);
     const changes = [];
     try {
       for (const [file, temp] of this.staged) changes.push(this.replace(file, temp));
