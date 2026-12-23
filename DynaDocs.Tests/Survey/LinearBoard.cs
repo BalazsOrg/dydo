@@ -28,14 +28,32 @@ internal sealed class LinearBoard
 
     public LinearBoard Add(
         int number, string type = "unstarted", string? assignee = null, string labels = "Feature",
-        int priority = 0, string project = InMap, bool archived = false,
-        int? parent = null, string? title = null, int daysOld = 0)
+        int priority = 0, string project = InMap, bool archived = false)
     {
         // dydo reads labels(first: 10) and never pages them, so Linear never sends an eleventh (DR 063 §2).
         if (labels.Split(',').Length > 10)
             throw new ArgumentException("Linear sends at most the ten labels dydo asks for", nameof(labels));
-        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived, parent, title,
-            _today.AddDays(-daysOld).AddSeconds(number));
+        _issues[number] = new Item(number, type, assignee, labels, priority, project, archived);
+        return this;
+    }
+
+    /// <summary>A Review with this title, completed unless <paramref name="type"/> says otherwise.</summary>
+    public LinearBoard Review(int number, string title, string type = "completed")
+    {
+        Add(number, type, labels: "Review");
+        _issues[number] = _issues[number] with { Title = title };
+        return this;
+    }
+
+    public LinearBoard Under(int parent, int number)
+    {
+        _issues[number] = _issues[number] with { Parent = parent };
+        return this;
+    }
+
+    public LinearBoard Aged(int number, int days)
+    {
+        _issues[number] = _issues[number] with { DaysOld = days };
         return this;
     }
 
@@ -85,6 +103,8 @@ internal sealed class LinearBoard
         issue.Type is not ("completed" or "canceled" or "duplicate")
         || (issue.Type == "completed" && issue.Labels.Split(',').Contains("Review"));
 
+    private string Created(Item issue) => _today.AddDays(-issue.DaysOld).AddSeconds(issue.Number).ToString("O");
+
     private static IEnumerable<string> Of(List<(int Issue, string Json)> items, int issue) =>
         items.Where(item => item.Issue == issue).Select(item => item.Json);
 
@@ -92,7 +112,7 @@ internal sealed class LinearBoard
     {
         var comments = Of(_comments, issue.Number).ToList();
         return $$"""
-            ,"createdAt":"{{issue.Created:O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            ,"createdAt":"{{Created(issue)}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
             "comments":{{Connection(string.Join(",", comments.Take(10)), more: comments.Count > 10, cursor: "k10")}}
             """;
     }
@@ -108,9 +128,11 @@ internal sealed class LinearBoard
     private string Json(Item issue, bool board = false)
     {
         var json = Issue(
-            issue.Number, issue.Type, issue.Project, issue.Assignee, title: issue.Title, parent: Parent(issue, board),
+            issue.Number, issue.Type, issue.Project, issue.Assignee, parent: Parent(issue, board),
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
+        if (issue.Title is { } title)
+            json = json.Replace($"\"title\":\"Issue {issue.Number}\"", $"\"title\":\"{title}\"", StringComparison.Ordinal);
         return issue.Archived ? Archived(json) : json;
     }
 
@@ -123,6 +145,12 @@ internal sealed class LinearBoard
     }
 
     private sealed record Item(
-        int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived,
-        int? Parent, string? Title, DateTimeOffset Created);
+        int Number, string Type, string? Assignee, string Labels, int Priority, string Project, bool Archived)
+    {
+        public int? Parent { get; init; }
+
+        public string? Title { get; init; }
+
+        public int DaysOld { get; init; }
+    }
 }

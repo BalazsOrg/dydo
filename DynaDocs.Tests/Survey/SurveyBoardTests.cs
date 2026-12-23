@@ -44,8 +44,8 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: dydo 4.0.0 S22 (open tickets by group: a parent with its parts, a blocker with what it blocks, a ticket with its open Review)")]
     public void OpenTickets_AreGroupedByWhatTiesThem_OldestGroupFirst()
     {
-        _board.Add(1, "started").Add(2, parent: 1).Add(3, "backlog").Add(4).Blocks(1, 4)
-            .Add(5, "started", labels: "Review", title: "Review DYD-4").Related(5, 4)
+        _board.Add(1, "started").Add(2).Under(1, 2).Add(3, "backlog").Add(4).Blocks(1, 4)
+            .Review(5, "Review DYD-4", "started").Related(5, 4)
             .Add(6, "completed").Add(7, "canceled");
 
         var lines = Board();
@@ -60,11 +60,11 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: dydo 4.0.0 S13 S22 (a started ticket shows its state, labels, age, newest thread link and what runs on it; the assignee names no holder)")]
     public void AStartedTicket_ShowsItsHolder_AndWhatRunsOnIt()
     {
-        _board.Add(1, "started", "Ada", "Feature,AFK", daysOld: 3)
+        _board.Add(1, "started", "Ada", "Feature,AFK").Aged(1, 3)
             .Attach(1, "T3 · writer · model", "t3-thread://here/old", minute: 1).Attach(1, "PR", Pr, minute: 9)
             .Comment(1, "[T3 · writer · model](t3-thread://here/new)", minute: 2)
             .Comment(1, "Asked t3-thread://here/other about it", minute: 3)
-            .Add(2, "started", parent: 1).Add(3, parent: 1).Add(4, "started", labels: "Review", title: "Review DYD-1, round 2").Related(4, 1);
+            .Add(2, "started").Under(1, 2).Add(3).Under(1, 3).Review(4, "Review DYD-1, round 2", "started").Related(4, 1);
 
         Assert.Equal(
             "  DYD-1 Issue 1 | In Progress [Feature, AFK] | 3d | recorded holder: t3-thread://here/new | now: DYD-2 Issue 2 | now: DYD-4 Review DYD-1, round 2",
@@ -84,7 +84,7 @@ public sealed class SurveyBoardTests : IDisposable
     [InlineData(PassLine + "\n\n## FAIL — 1 blocker", "unknown DYD-2")]
     public void ACompletedReview_GivesTheVerdictItsCommentDeclares(string comment, string verdict)
     {
-        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1").Related(2, 1).Comment(2, comment);
+        _board.Add(1, "started").Review(2, "Review DYD-1").Related(2, 1).Comment(2, comment);
 
         Assert.Equal(verdict, Verdict());
     }
@@ -100,9 +100,10 @@ public sealed class SurveyBoardTests : IDisposable
     [InlineData("Read the code", 7, "1", null)]
     public void AVerdict_GoesToTheTicketItsReviewJudged(string title, int? parent, string related, string? verdict)
     {
-        _board.Add(1, "started").Add(3).Add(7, "started", labels: "Review", title: "Review the lane")
-            .Add(8, labels: "Bug,blocker", parent: 1)
-            .Add(2, "completed", labels: "Review", title: title, parent: parent).Comment(2, PassLine);
+        _board.Add(1, "started").Add(3).Review(7, "Review the lane", "started")
+            .Add(8, labels: "Bug,blocker").Under(1, 8).Review(2, title).Comment(2, PassLine);
+        if (parent is { } above)
+            _board.Under(above, 2);
         foreach (var far in related.Split(',', StringSplitOptions.RemoveEmptyEntries))
             _board.Related(2, int.Parse(far, System.Globalization.CultureInfo.InvariantCulture));
 
@@ -116,8 +117,8 @@ public sealed class SurveyBoardTests : IDisposable
     [InlineData("started", "", "PASS DYD-2")]
     public void TheNewestCompletedRound_GivesTheVerdict(string newer, string comment, string verdict)
     {
-        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1").Comment(2, PassLine, minute: 50)
-            .Add(3, newer, labels: "Review", title: "Review DYD-1, round 2").Comment(3, comment, minute: 5);
+        _board.Add(1, "started").Review(2, "Review DYD-1").Comment(2, PassLine, minute: 50)
+            .Review(3, "Review DYD-1, round 2", newer).Comment(3, comment, minute: 5);
 
         Assert.Equal(verdict, Verdict());
     }
@@ -126,7 +127,7 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "edge: a verdict or a click record past the ten comments the first read asks for")]
     public void CommentsPastTheFirstTen_AreRead()
     {
-        _board.Add(1, "started").Add(2, "completed", labels: "Review", title: "Review DYD-1");
+        _board.Add(1, "started").Review(2, "Review DYD-1");
         for (var n = 0; n < 10; n++)
             _board.Comment(2, $"Note {n}");
         _board.Comment(2, PassLine);
@@ -138,7 +139,7 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: dydo 4.0.0 S22 (open shoulds with their age, a Done parent's included, and open nits)")]
     public void OpenShouldsAndNits_AreListed()
     {
-        _board.Add(1, "completed").Add(2, labels: "Bug,should", parent: 1, daysOld: 9).Add(3, "backlog", labels: "nit")
+        _board.Add(1, "completed").Add(2, labels: "Bug,should").Under(1, 2).Aged(2, 9).Add(3, "backlog", labels: "nit")
             .Add(4, "completed", labels: "Bug,should");
 
         Assert.Equal(["should DYD-2 9d Issue 2", "nit DYD-3 Issue 3"], Under("Open shoulds and nits"));
@@ -148,7 +149,7 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: dydo 4.0.0 S22 H7 (what waits on the user: open HITL tickets, with a thread link or a visible lack of one)")]
     public void OpenHitlTickets_WaitOnTheUser()
     {
-        _board.Add(1, "started", labels: "Question,HITL", daysOld: 2).Attach(1, "T3 · envoy · model", "t3-thread://here/envoy")
+        _board.Add(1, "started", labels: "Question,HITL").Aged(1, 2).Attach(1, "T3 · envoy · model", "t3-thread://here/envoy")
             .Add(2, labels: "Grilling,HITL").Add(3, "completed", labels: "Question,HITL").Add(4, "started", labels: "Feature,AFK");
 
         Assert.Equal(
