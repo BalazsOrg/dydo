@@ -13,6 +13,10 @@ internal sealed class FakeCommits : ICommitGraph
     {
     }
 
+    public bool Contains(string tip, string commit) => tip == commit;
+
+    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string head, string tip) => [];
+
     public string? LandingOf(string tip, int pullRequest, string head) => MergeScenario.MergeSha;
 
     public string Message(string commit) => $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n";

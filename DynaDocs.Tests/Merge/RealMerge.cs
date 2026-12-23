@@ -49,6 +49,12 @@ internal sealed class RealMerge : IDisposable
     /// <summary>The commit the PR's PASS names; the PR's head unless a test says otherwise.</summary>
     public string? Reviewed { get; set; }
 
+    /// <summary>More verdict lines for the PR's review section, after the PASS.</summary>
+    public string? Verdicts { get; set; }
+
+    /// <summary>The PR's branch name on GitHub.</summary>
+    public string HeadRef { get; set; } = "tauntphoenix/dyd-1-frame";
+
     /// <summary>The tree GitHub reports for the landed merge; the one git gives unless a test says otherwise.</summary>
     public string? LandedTree { get; set; }
 
@@ -129,8 +135,10 @@ internal sealed class RealMerge : IDisposable
     /// <summary>Serves the open PR, reviewed and green, with the target at <paramref name="tip"/>.</summary>
     public void Serve(string tip, string head)
     {
-        var pull = Pull(Body(PassLine(Reviewed ?? head, reviewBase: Base)));
+        string[] verdicts = [PassLine(Reviewed ?? head, reviewBase: Base), .. Verdicts == null ? Array.Empty<string>() : [Verdicts]];
+        var pull = Pull(Body(verdicts));
         pull["head"]!["sha"] = head;
+        pull["head"]!["ref"] = HeadRef;
         Scenario.PullJson["body"] = pull["body"]!.DeepClone();
         var merged = pull.DeepClone();
         merged["state"] = "closed";

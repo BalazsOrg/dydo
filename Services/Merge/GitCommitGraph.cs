@@ -1,11 +1,13 @@
 namespace DynaDocs.Services.Merge;
 
+using System.Text.RegularExpressions;
+
 /// <summary>
 /// The commit graph as git reads it in the project's checkout. A missing commit is fetched by its SHA, which
 /// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs are ignored, since GitHub merges the commits
 /// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
 /// </summary>
-internal sealed class GitCommitGraph(string root) : ICommitGraph
+internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 {
     private static readonly Dictionary<string, string> NoReplacements = new() { ["GIT_NO_REPLACE_OBJECTS"] = "1" };
 
@@ -20,6 +22,19 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
         if (!fetch.Ok)
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
+
+    public bool Contains(string tip, string commit)
+    {
+        var answer = Git("merge-base", "--is-ancestor", commit, tip);
+        return answer.ExitCode is 0 or 1
+            ? answer.Ok
+            : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
+    }
+
+    public IReadOnlyList<(string Revert, string Reverted)> RevertsSince(string head, string tip) =>
+        [.. Lines(Ask($"list the reverts in {CommitSha.Short(tip)}", "rev-list", "--topo-order", "--grep=^This reverts commit ", tip, "^" + head))
+            .SelectMany(revert => RevertedRegex().Matches(Message(revert)).Select(match => (Revert: revert, Reverted: match.Groups["sha"].Value)))
+            .Where(entry => Git("cat-file", "-e", entry.Reverted + "^{commit}").Ok && Contains(tip, entry.Reverted))];
 
     public string? LandingOf(string tip, int pullRequest, string head)
     {
@@ -56,6 +71,9 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
         MergeStop.ToolError($"git could not {what}; nothing merged: {answer.Error}");
 
     private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, NoReplacements, arguments);
+
+    [GeneratedRegex(@"^This reverts commit (?<sha>[0-9a-f]{40})\b", RegexOptions.Multiline)]
+    private static partial Regex RevertedRegex();
 
     private static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }
