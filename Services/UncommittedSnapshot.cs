@@ -77,7 +77,7 @@ internal sealed class UncommittedSnapshot : IDisposable
     public static string BorrowObjects(string scratch, string store)
     {
         var info = Directory.CreateDirectory(Path.Combine(scratch, "objects", "info"));
-        File.WriteAllText(Path.Combine(info.FullName, "alternates"), MergedBranchJudge.CQuoted(store) + "\n");
+        File.WriteAllText(Path.Combine(info.FullName, "alternates"), AutomaticMerge.CQuoted(store) + "\n");
         return info.Parent!.FullName;
     }
 

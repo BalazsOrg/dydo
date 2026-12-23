@@ -14,7 +14,7 @@ independent review. The wipe is `29a6af33c`. The trap pass read the old files at
 
 Spec: `dydo/reference/dydo-commands-delivery.md` (`dydo merge`), DR 061, DR 058, DR 065,
 `dydo/guides/working-tree-standard.md` (Merging), and
-`dydo/reference/working-specs/dydo-3-6-0/safe-feature-merging.md`. Every case drives `dydo merge` as an
+`dydo/reference/working-specs/dydo-3-6-0/safe-feature-merging.md` at `51d4bdaa8`. Every case drives `dydo merge` as an
 officer meets it. `MergeCommandLineTests` parses the real command line. The rest call
 `PullRequestMerge.Run`, the command's action, with the values the parser passes, so a pause before a reread
 is recorded, not slept. The answer comes from the exit code, stdout, stderr and what was written to the fake

@@ -11,12 +11,19 @@ internal sealed partial class LinearReader
     private const string RelationFields = "id type relatedIssue { id }";
     private const string InverseRelationFields = "id type issue { id }";
 
+    // A relation's far end is only its id, or a page would hold 20 issues. The ids above an issue are five deep.
+    private const string LinkFields = $$"""
+        parent { parent { id parent { id parent { id parent { id } } } } }
+        relations(first: 25) { nodes { {{RelationFields}} } pageInfo { hasNextPage endCursor } }
+        inverseRelations(first: 25) { nodes { {{InverseRelationFields}} } pageInfo { hasNextPage endCursor } }
+        """;
+
     // Linear does the filtering, so a Project's old closed work costs nothing to read. The completed Reviews
     // stay in, because they hold the verdicts. The inner `and` is needed: Linear reads two fields side by side
     // in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
     //
     // A page stays under Linear's 10k points. On 2026-12-23 an issue cost about 30, plus 2.6 for each relation
-    // asked for; comments cost nothing. A relation's far end is only its id, or a page would hold 20 issues.
+    // asked for; comments cost nothing.
     private const string BoardIssuesQuery = $$"""
         query BoardIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
@@ -29,12 +36,11 @@ internal sealed partial class LinearReader
               pageInfo { hasNextPage endCursor }
               nodes {
                 ...IssueFields
-                createdAt updatedAt
-                parent { state { type } labels(first: 10) { nodes { name color } } parent { id parent { id parent { id parent { id } } } } }
+                {{LinkFields}}
+                updatedAt
+                parent { state { type } labels(first: 10) { nodes { name color } } }
                 attachments(first: 10) { nodes { {{AttachmentFields}} } pageInfo { hasNextPage endCursor } }
                 comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
-                relations(first: 25) { nodes { {{RelationFields}} } pageInfo { hasNextPage endCursor } }
-                inverseRelations(first: 25) { nodes { {{InverseRelationFields}} } pageInfo { hasNextPage endCursor } }
               }
             }
           }
@@ -63,10 +69,7 @@ internal sealed partial class LinearReader
         foreach (var node in nodes)
         {
             var id = Text(node, "id");
-            relations.AddRange(await CollectAsync(node, "relations", "IssueOutgoingPage", RelationFields,
-                item => new MapRelation(Text(item, "id"), Text(item, "type"), id, Text(item.GetProperty("relatedIssue"), "id")), ct));
-            relations.AddRange(await CollectAsync(node, "inverseRelations", "IssueIncomingPage", InverseRelationFields,
-                item => new MapRelation(Text(item, "id"), Text(item, "type"), Text(item.GetProperty("issue"), "id"), id), ct));
+            relations.AddRange(await RelationsAsync(node, ct));
             var attachments = await CollectAsync(node, "attachments", "IssueAttachmentsPage", AttachmentFields,
                 item => new Attachment(When(item, "createdAt"), Text(item, "title"), Text(item, "url")), ct);
             var comments = await CollectAsync(node, "comments", "IssueCommentsPage", CommentFields,
@@ -84,7 +87,7 @@ internal sealed partial class LinearReader
             new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
             issues,
             // Both ends of a relation inside the Project send it.
-            [.. relations.Where(relation => relation.Type is "blocks" or "related" && !archived.Contains(relation.From) && !archived.Contains(relation.To))
+            [.. relations.Where(relation => !archived.Contains(relation.From) && !archived.Contains(relation.To))
                 .DistinctBy(relation => relation.Id)],
             details, reviews);
     }
@@ -101,27 +104,21 @@ internal sealed partial class LinearReader
         var asked = relations.Where(relation => placedByLinks.Contains(relation.From)).Select(relation => relation.To)
             .Concat(relations.Where(relation => placedByLinks.Contains(relation.To)).Select(relation => relation.From))
             .Where(id => !known.Contains(id)).ToHashSet();
-        var reviews = new HashSet<string>();
-        if (asked.Count == 0)
-            return ([], reviews);
+        var linked = await IssuesByIdAsync("LinkedIssues", 100, asked, "id labels(first: 1, filter: { name: { eq: \"Review\" } }) { nodes { name } }", ct);
+        return (
+            [.. asked.Except(linked.Select(node => Text(node, "id")))],
+            [.. linked.Where(node => node.GetProperty("labels").GetProperty("nodes").GetArrayLength() > 0).Select(node => Text(node, "id"))]);
+    }
 
-        var archived = new HashSet<string>(asked);
-        var query = $$"""
-            query LinkedIssues($after: String) {
-              issues(first: 100, after: $after, filter: { id: { in: [{{string.Join(", ", asked.Select(id => $"\"{id}\""))}}] } }) {
-                nodes { id labels(first: 1, filter: { name: { eq: "Review" } }) { nodes { name } } }
-                pageInfo { hasNextPage endCursor }
-              }
-            }
-            """;
-        // Linear leaves archived issues out of the answer.
-        await PageAsync(query, [], data => data.GetProperty("issues"), node =>
-        {
-            archived.Remove(Text(node, "id"));
-            if (node.GetProperty("labels").GetProperty("nodes").GetArrayLength() > 0)
-                reviews.Add(Text(node, "id"));
-        }, ct);
-        return (archived, reviews);
+    // Every `blocks` and `related` relation of an issue; Linear's other types mean nothing to the map or the board.
+    private async Task<List<MapRelation>> RelationsAsync(JsonElement issue, CancellationToken ct)
+    {
+        var id = Text(issue, "id");
+        var outgoing = await CollectAsync(issue, "relations", "IssueOutgoingPage", RelationFields,
+            item => new MapRelation(Text(item, "id"), Text(item, "type"), id, Text(item.GetProperty("relatedIssue"), "id")), ct);
+        var incoming = await CollectAsync(issue, "inverseRelations", "IssueIncomingPage", InverseRelationFields,
+            item => new MapRelation(Text(item, "id"), Text(item, "type"), Text(item.GetProperty("issue"), "id"), id), ct);
+        return [.. outgoing.Concat(incoming).Where(relation => relation.Type is "blocks" or "related")];
     }
 
     private static IEnumerable<string> Ancestors(JsonElement issue)

@@ -1,0 +1,25 @@
+namespace DynaDocs.Tests.Merge;
+
+using DynaDocs.Services;
+using DynaDocs.Services.Merge;
+
+/// <summary>
+/// The commit graph of <see cref="MergeScenario"/>'s fake SHAs, where the head combines cleanly with the target
+/// and the PR carries no merge. Cases about the graph itself use real commits (<see cref="RealMerge"/>).
+/// </summary>
+internal sealed class FakeCommits : ICommitGraph
+{
+    public void Require(params string[] commits)
+    {
+    }
+
+    public bool Contains(string tip, string commit) => tip == commit;
+
+    public TargetCommit? EntryOf(string tip, string head) =>
+        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
+
+    public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
+        (MergeScenario.Tree, commit == MergeScenario.MergeSha ? [MergeScenario.Tip, MergeScenario.Sha] : [MergeScenario.Tip]);
+
+    public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
+}
