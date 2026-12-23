@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class TestLaunchErrorProcessTests(EndToEndFixture fixture)
 {
     [SkippableFact]
+    [Feature("dydo.test"), EndToEndTest, Trap("DYD-3254 dydo test reported ETXTBSY as a missing DYTEST installation")]
     [Trait("Job", "trap: DYD-3254 dydo test reported ETXTBSY as a missing DYTEST installation")]
     public async Task Test_DytestOpenForWriting_ReportsTextFileBusyWithoutInstallHint()
     {

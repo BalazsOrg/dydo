@@ -18,8 +18,9 @@ are owned so the pinned DYTEST `v0.2.0` can select them.
 - `DynaDocs.Tests/DytestTags/` holds the eight attribute declarations from
   `dytest template xunit-tags` (v0.2.0, Git blob `482c084a8b7b717a591e7aef993f3f846489d8aa`),
   split into one file each with their text unchanged. Both one-type-per-file rules stay enforced.
-- `TestPassThroughProcessTests`, the `dydo test` feature's tests, are owned by `dydo.test`. Owning
-  the rest of the suite is follow-up work. The Reqnroll scenarios belong to DYD-2386.
+- `TestPassThroughProcessTests` and `TestLaunchErrorProcessTests`, the `dydo test` feature's tests,
+  are owned by `dydo.test`. Owning the rest of the suite is follow-up work. The Reqnroll scenarios
+  belong to DYD-2386.
 - DYTEST evidence lives under the git-ignored `.dytest/`.
 
 ## Proof
@@ -46,7 +47,8 @@ means only the writer's command line or summary does. All evidence is kept on th
   changed and native coverage missing. The command `dydo test gate --base 794b50e81 --feature
   dydo.test` and exit 0 are reported. This shows only that the gate and C# producer path work. It
   is not a receipt for this branch or for any merge tree.
-- **The tag-file split** (`5c051b7a3` onward) has not been run through DYTEST. Running it is on
-  hold; the results above do not cover it.
+- **The tag-file split and later commits.** The results above do not cover them. The runs that do
+  are on [DYD-3495](https://linear.app/bodnar-balazs/issue/DYD-3495) and
+  [PR 501](https://github.com/BalazsOrg/dydo/pull/501), each with its exact commit and tree.
 
 The recipe is on the ticket, with a dated correction of these attributions.
