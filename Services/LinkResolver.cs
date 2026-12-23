@@ -27,12 +27,20 @@ public class LinkResolver : ILinkResolver
         if (link.Type == LinkType.External) return null;
         if (link.Target.Length == 0) return null;
 
-        var resolvedPath = PathUtils.ResolvePath(
-            Path.Combine(basePath, sourceDoc.RelativePath),
-            link.Target
-        );
-        var relative = Path.GetRelativePath(basePath, resolvedPath);
-        return PathUtils.DocumentPath(relative);
+        try
+        {
+            var resolvedPath = PathUtils.ResolvePath(
+                Path.Combine(basePath, sourceDoc.RelativePath),
+                link.Target
+            );
+            var relative = Path.GetRelativePath(basePath, resolvedPath);
+            return PathUtils.DocumentPath(relative);
+        }
+        // A target the path APIs reject as malformed (a NUL, or past Windows' length limit) points nowhere.
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     public string? FindFileByName(string fileName, List<DocFile> allDocs)
