@@ -120,8 +120,8 @@ management, including FutureFeatures.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved
-map per opened Project for comparison on revisit, and `dydo survey`, a plain-text digest of one
-Project's lanes that keeps nothing. Agents use
+map per opened Project for comparison on revisit, and `dydo survey`, a plain-text view of one
+Project's open work that keeps nothing. Agents use
 Linear's official MCP, UI, API, and integrations for live work.
 
 ## Installation

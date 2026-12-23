@@ -82,7 +82,7 @@ fake Linear, not a user setting.
 
 ### dydo survey
 
-Print a read-only digest or board for one Linear Project.
+Print what is free to pick up in one Linear Project, or a board of its open work.
 
 ```bash
 dydo survey 4e6aa9da-f325-4b53-a318-deba4b1b4d26                          # by Project UUID
@@ -105,11 +105,30 @@ work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
+A Project of 350 open tickets and 550 completed Reviews took 39 requests and 10 seconds on 2026-12-23. That is 5% of
+the points Linear allows a user in an hour, and every key of that user shares them.
+
+**Findings.** What asks for an officer's look comes first, or `none`. `liveness` and `old-should` are one
+line each: the count, the oldest five, and a mark on the row of every ticket they count.
+
+| Kind | Finding |
+|---|---|
+| `liveness` | A sub-ticket in progress and quiet for 2 hours, or a top-level ticket in progress and quiet for 2 hours with no open part. Its row says `quiet <time>`. |
+| `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in [dydo.json](./configuration.md#fields) changes the days. Its line in the list of shoulds says `parent Done`. |
+| `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
+| `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
+
+Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
+comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
+stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
+ticket. A should or a nit is no part, because it waits by design.
+
 **Groups.** A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews
 form one group, the oldest first. A row reads:
 
 ```text
-  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | now: <KEY> <title> | review: <verdict> <Review KEY>
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY>
 ```
 
 - `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
@@ -146,13 +165,7 @@ disagree, prints as `click unknown`.
 #### Digest
 
 `dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
-their `blocks` and `related` relations, each issue's priority, and the Project body.
-
-The ledger is the body section under the first `##` heading containing "ledger", in any case, up to
-the next `##` heading, read as markdown. Its rows are table rows, with or without edge pipes, and
-list items with their continuation lines and the prose under them, quotes included; a nested list
-item or table row is a row of its own, and code holds no rows, no identifiers and no headings. A row
-names every issue identifier in it, bare or inside a Linear link. Closed means a `completed`, `canceled` or
+their `blocks` and `related` relations, and each issue's priority. Closed means a `completed`, `canceled` or
 `duplicate` state; every other state, backlog and triage included, is open.
 
 The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
@@ -165,14 +178,10 @@ its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 
 | Kind | Finding |
 |---|---|
-| `no-ledger` | The body has no ledger section; its key is `-`. Every open issue is then `unlaned`. |
 | `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
 | `question-no-priority` | An open Project issue labelled `Question` with no priority. |
-| `stale-row` | A ledger row whose named issues in the read graph are all closed, unless it is a table row whose `State` cell, the column under a `State` header, is `done` (trimmed, any case, backticks allowed). A list item, or a row of a table with no `State` column, is always stale then. |
-| `started-unassigned` | A started Project issue with no assignee. |
 | `unblocked` | An open, unassigned issue in the Project or linked from it, with at least one `blocks` relation into it and every blocker closed. For a linked issue, only the blockers in the Project's graph are seen. |
 | `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
-| `unlaned` | An open Project issue that no ledger row names, nor its parent's. |
 
 A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or
 Linear Project URL, and an unknown Project, are usage errors with exit `2`; the message names what
@@ -195,8 +204,11 @@ dydo mode set overnight on     # set one flag
 
 The flags live in one file per user and machine, `dydo/mode.json` under the user's local application
 data (`%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux), so every project and agent on the machine
-reads the same values. One flag ships: `overnight`, `on` or `off`, default `off`. `set` refuses an
-unknown flag or value with exit `2` and changes nothing; on success it prints every flag as `show` does.
+reads the same values. One flag ships: `overnight`, `on` or `off`, default `off` while no store exists.
+When the store is there but corrupt or unreadable, `show` prints `overnight: unknown`, names the cause
+on stderr and exits `2`; the next `set` replaces it. `set` refuses an unknown flag or value with exit `2`
+and changes nothing, and a `set` that cannot write exits `2` and keeps the previous value. On success it
+prints every flag as `show` does.
 
 `dydo mode set` from an agent meets a built-in warn nudge that `dydo.json` cannot remove or weaken. The
 first try stops with the reminder: run this only if you are the chief of staff readying overnight

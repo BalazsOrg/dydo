@@ -19,4 +19,5 @@ using DynaDocs.Models;
 [JsonSerializable(typeof(TestingConfig))]
 [JsonSerializable(typeof(ArchiveConfig))]
 [JsonSerializable(typeof(TokenLimitConfig))]
+[JsonSerializable(typeof(SurveyConfig))]
 internal partial class DydoConfigJsonContext : JsonSerializerContext { }

@@ -171,22 +171,7 @@ public sealed class MergeLandingTests : IDisposable
     [InlineData("reread fails after not yet", "unverified", 1)]
     public void AfterALanding_TheReceiptSaysWhatGitHubShows(string rereads, string marked, int pauses)
     {
-        var open = Reply(200, _s.PullJson);
-        switch (rereads)
-        {
-            case "marked on the third reread":
-                _s.GitHub.On("GET", Pulls, open, open, open, Reply(200, MergedPull()));
-                break;
-            case "never marked":
-                _s.GitHub.On("GET", Pulls, open);
-                break;
-            case "reread fails":
-                _s.GitHub.On("GET", Pulls, open, Reply(0));
-                break;
-            case "reread fails after not yet":
-                _s.GitHub.On("GET", Pulls, open, open, Reply(502, """{ "message": "Bad Gateway" }"""));
-                break;
-        }
+        ArrangeRereads(_s, rereads);
 
         var (exit, stdout, stderr) = _s.Merge();
 
@@ -194,6 +179,27 @@ public sealed class MergeLandingTests : IDisposable
         Assert.Equal([Receipt + marked], Lines(stdout));
         AssertRereads(_s.Waits, pauses, marked);
         AssertLandedOnce();
+    }
+
+    /// <summary>What GitHub answers when the PR is read again after the merge, by the row's name for it.</summary>
+    internal static void ArrangeRereads(MergeScenario scenario, string rereads)
+    {
+        var open = Reply(200, scenario.PullJson);
+        switch (rereads)
+        {
+            case "marked on the third reread":
+                scenario.GitHub.On("GET", Pulls, open, open, open, Reply(200, MergedPull()));
+                break;
+            case "never marked":
+                scenario.GitHub.On("GET", Pulls, open);
+                break;
+            case "reread fails":
+                scenario.GitHub.On("GET", Pulls, open, Reply(0));
+                break;
+            case "reread fails after not yet":
+                scenario.GitHub.On("GET", Pulls, open, open, Reply(502, """{ "message": "Bad Gateway" }"""));
+                break;
+        }
     }
 
     /// <summary>

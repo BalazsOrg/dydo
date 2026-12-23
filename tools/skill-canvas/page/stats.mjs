@@ -1,5 +1,11 @@
 // The statistics panel: what the current library's reference graph says about it.
 
+import {analyze} from './graph.mjs';
+import {ui} from './layout.mjs';
+import {$, esc, shortSha} from './render.mjs';
+
+const fmt = x => Math.round(x).toLocaleString('en-US');
+
 function histSvg(bins, what){
   const W = 352, H = 104, pad = 18, top = 14, n = bins.length, gap = 2;
   const max = Math.max(1, ...bins.map(b => b.count)), bw = (W - gap * (n - 1)) / n;
@@ -76,6 +82,6 @@ function statsHtml(L){
   ].join('');
 }
 
-function renderStats(){
+export function renderStats(){
   if(ui.stats) $('#stats').innerHTML = statsHtml(cur);
 }
