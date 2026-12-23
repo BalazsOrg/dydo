@@ -210,25 +210,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("moved.txt"));
     }
 
-    // The branch dropped its first commit itself, then the target reverted the landing: only the rest is missed.
-    [Theory]
-    [Trait("Job", "contract: 4.0.0 spec R22 (work the branch itself reverted is not missed, unless the branch took that back)")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void WorkTheBranchItselfReverted_IsNotMissed(bool takenBack)
-    {
-        var dropped = Revert(_work, "ticket");
-        if (takenBack)
-            Revert(dropped, "ticket");
-        var revert = Revert(_landed);
-        Repair();
-
-        if (takenBack)
-            AssertAllLeftOut(revert);
-        else
-            AssertRefused([$"{_m.Run("rev-parse", _work + "^")[..12]} ticket file"], revert);
-    }
-
     // The rest of the landing changed nothing on the target, so undoing one commit looks like undoing all of it.
     [Fact]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert that names one commit takes out no other, though the landing held nothing else to undo)")]

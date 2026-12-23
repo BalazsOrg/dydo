@@ -50,15 +50,13 @@ a pending body until the reviewer's PASS line replaces the pending one.
 
 ### dydo merge
 
-Merge a reviewed PR into its `feature/*` branch with a merge commit. The command refuses a merge into
-`master`, `main` or the default branch, and no option overrides a refusal. By policy a two-way PR into
-master merges AFK by its officer and a one-way one only by the user's click
-([Working-Tree Standard](../guides/working-tree-standard.md#merging)); the command's AFK route into
-master is not built yet.
+Merge a reviewed PR into its `feature/*` branch with a merge commit. No option overrides a refusal. Into
+the default branch the command merges only a two-way PR that also meets the rules in
+[Merging into the Default Branch](./dydo-merge-into-master.md); a one-way one lands by the user's click.
 
 ```bash
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # every read and check; merges nothing
-dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's feature/* base at <tip>
+dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's base at <tip>
 ```
 
 `--match-head-commit` takes the full 40-character SHA of the PR head: the commit the reviewer passed, or
@@ -74,7 +72,7 @@ the base pin only adds a refusal. In order, it checks:
   `HOST/OWNER/REPO`; the checkout's git top level must be the `dydo.json` folder. git runs without
   inherited `GIT_*` variables, and gh runs as `gh api` with `--hostname` set to origin's host and
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
-- **A SHA already in the base first:** when its feature branch (as below) holds the SHA, for a closed PR and
+- **A SHA already in the base first:** when its base (as below) holds the SHA, for a closed PR and
   for one GitHub still shows as open, in a dry run too, the run prints `already integrated` and exits `0`
   only if the SHA came in through a merge this command made: the tip its `Target-Tip` trailer names and
   the SHA as its only parents, and git's automatic tree. A merge made with GitHub's button has no such
@@ -84,8 +82,8 @@ the base pin only adds a refusal. In order, it checks:
   what landed needs merge review. A PR GitHub says is merged also exits `2` when no read of the branch
   shows its SHA within about four seconds. Any other closed PR is refused.
 - **The PR:** not a draft, and from the same repository, not a fork.
-- **Base:** refused when it is GitHub's `default_branch`, read fresh on every run, or the local
-  `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
+- **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
+  `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
   segments, each starting with a letter or digit (`[A-Za-z0-9][A-Za-z0-9._-]*`), and pass
   `git check-ref-format --branch`. An unreadable default branch is refused.
 - **Head:** the PR head must equal the SHA.
@@ -101,8 +99,9 @@ the base pin only adds a refusal. In order, it checks:
   landed it would. The refusal names the commits left out and the reverts, and prints the commands below.
   It ends once a commit exactly undoes each revert and no such commit is itself reverted, alone or with the
   merge that carried it; a message that claims so does not count.
-  - **Not refused:** work the branch itself reverted, and work whose revert landed in the same merge, since
-    the target never held it.
+  - **Not refused:** work only the branch itself reverted, and work whose revert landed in the same merge,
+    since the target never held it. Work that the target reverted too is refused like any other; if the
+    branch had synced that revert, the commands bring back what it had dropped, so drop it again after them.
   - **Unseen:** a revert reworked by hand whose message names nothing; work that landed by fast-forward;
     and work landed by a merge without the `Merge pull request #<n> from <owner>/<branch>` subject once
     the branch is rebased onto the target.
@@ -115,7 +114,8 @@ the base pin only adds a refusal. In order, it checks:
      brought the revert in, or the revert itself, whichever undoes it without a conflict.
   2. Merge `origin/<ticket branch>`, which holds the repair, then `origin/<target>`. Resolve and commit
      any merge that conflicts.
-  3. Push the result to the ticket branch and get it a new Review. If its PR has merged already, open a
+  3. Push the result where the last command says, the ticket branch or, for a landing PR, a branch of its own,
+     and get it a new Review. If its PR has merged already, open a
      new one; GitHub never reopens a merged PR.
 
   To land only later work, without what was reverted, rebase its commits onto the target, on a branch of
@@ -126,7 +126,7 @@ the base pin only adds a refusal. In order, it checks:
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly the SHA. The
   rubric must be `code`, `docs` or `merge`, and a `FAIL` line for the same candidate refuses. When the
   PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
-  base check was skipped.
+  base check was skipped, and a merge into the default branch is refused.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
   PASS line for the commit must end with `; review <Review ticket>`: its key, its Linear link, or a
   Markdown link of either, and nothing else. The
@@ -158,7 +158,7 @@ the base pin only adds a refusal. In order, it checks:
   suite then refuses, whatever its run count. Unknown states always refuse.
   Suites and runs must finish with `success`,
   `neutral` or `skipped`; legacy statuses must be `success`. Every check the target's branch
-  protection or rulesets require must be present. A suite refusal names the app slug and status,
+  protection or rulesets require must be present, and one a ruleset ties to an app must be that app's run. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
 

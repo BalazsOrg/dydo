@@ -29,18 +29,19 @@ internal sealed partial class RevertedLanding
         _claims = [.. history.Commits.Where(commit => commit.Parents.Count == 1).SelectMany(Claims)];
     }
 
-    public static void Refuse(ICommitGraph commits, string target, string branch, string pin, string head)
+    /// <param name="shared">The branch gathers other PRs, so a restore reaches it by a PR and not by a push.</param>
+    public static void Refuse(ICommitGraph commits, string target, string branch, bool shared, string pin, string head)
     {
         commits.Require(pin, head);
         var history = new LandedHistory(commits.History(pin, head), pin, head, branch);
         var check = new RevertedLanding(commits, history, pin, head);
         var leftOut = history.Commits.Where(commit => history.Own.Contains(commit.Sha) && history.InTarget.Contains(commit.Sha))
             .Select(commit => (Commit: commit, Reverts: check.RevertsOnTheTarget(commit.Sha)))
-            .Where(entry => entry.Reverts.Count > 0 && !check.DroppedByTheBranch(entry.Commit.Sha)).ToList();
+            .Where(entry => entry.Reverts.Count > 0).ToList();
         if (leftOut.Count == 0)
             return;
         var standing = leftOut.SelectMany(entry => entry.Reverts).ToHashSet();
-        throw Refusal(target, branch, [.. leftOut.Select(entry => entry.Commit).Where(commit => commit.Parents.Count == 1)],
+        throw Refusal(target, branch, shared, [.. leftOut.Select(entry => entry.Commit).Where(commit => commit.Parents.Count == 1)],
             [.. history.Commits.Where(commit => standing.Contains(commit.Sha)).Select(commit => (commit, check.UndoneFrom(commit)))]);
     }
 
@@ -49,10 +50,6 @@ internal sealed partial class RevertedLanding
     private HashSet<string> RevertsOnTheTarget(string own) =>
         StandingOf(ClaimedAgainst(own).Concat(UndoingTheLandingOf(own))
             .Where(revert => _history.InTarget.Contains(revert) && !_history.Own.Contains(revert) && _history.LandingOf(revert) != _history.LandingOf(own)));
-
-    // Work the branch itself reverted, exactly and for as long as that revert is not reverted there too, is not missed.
-    private bool DroppedByTheBranch(string own) =>
-        _claims.Any(claim => claim.Out.Contains(own) && _history.Own.Contains(claim.Revert) && ExactlyUndoing(claim.Reverted).Contains(claim.Revert) && !DroppedByTheBranch(claim.Revert));
 
     private HashSet<string> StandingOf(IEnumerable<string> reverts) => [.. reverts.Distinct().SelectMany(Standing)];
 
@@ -114,7 +111,7 @@ internal sealed partial class RevertedLanding
         where reverted.Sha.StartsWith(match.Groups["sha"].Value, StringComparison.OrdinalIgnoreCase)
         select new Claim(commit.Sha, reverted.Sha, _history.TakenOutWith(reverted.Sha));
 
-    private static MergeStop Refusal(string target, string branch, List<LoggedCommit> leftOut, List<(LoggedCommit Commit, string From)> reverts)
+    private static MergeStop Refusal(string target, string branch, bool shared, List<LoggedCommit> leftOut, List<(LoggedCommit Commit, string From)> reverts)
     {
         // A branch name may hold characters a shell acts on; such a name is not printed into a command.
         var ticket = PlainNameRegex().IsMatch(branch) ? branch : "<ticket branch>";
@@ -128,8 +125,8 @@ internal sealed partial class RevertedLanding
             .. Enumerable.Reverse(reverts).SelectMany((revert, index) => Restore(revert.Commit, revert.From, index == 0 ? null : reverts[reverts.Count - index].Commit)),
             $"  git merge --no-edit origin/{ticket}",
             $"  git merge --no-edit origin/{target}",
-            $"  git push origin HEAD:refs/heads/{ticket}",
-            "then get the new head a new Review",
+            $"  git push origin HEAD:refs/heads/{(shared ? $"restore-{Short(reverts[0].Commit.Sha)}" : ticket)}",
+            shared ? $"then open a PR from it into {ticket}, land that, and get {ticket}'s new head a new Review" : "then get the new head a new Review",
             $"to land only the later commits: rebase them onto origin/{target}, on a branch of another name, and get that a new Review"
         ]);
     }

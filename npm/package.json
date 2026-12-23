@@ -10,13 +10,13 @@
     "dynadocs",
     "claude"
   ],
-  "homepage": "https://github.com/bodnarbalazs/dydo#readme",
+  "homepage": "https://github.com/BalazsOrg/dydo#readme",
   "bugs": {
-    "url": "https://github.com/bodnarbalazs/dydo/issues"
+    "url": "https://github.com/BalazsOrg/dydo/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bodnarbalazs/dydo.git"
+    "url": "git+https://github.com/BalazsOrg/dydo.git"
   },
   "license": "MIT",
   "author": "Balazs Bodnar",

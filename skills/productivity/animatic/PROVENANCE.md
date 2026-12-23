@@ -12,7 +12,8 @@ and `import-boundary.mjs`,
 model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
 ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
-speech requirements. `outputs.mjs` plans and publishes files. All eleven enter Node measurement.
+speech requirements. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
+All twelve enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
 Only `scripts/frames.mjs` still matches its
 upstream blob. The kit contains local edits.
@@ -23,8 +24,8 @@ with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 u
 the stitcher's file output. It tests conversion of recordings and fresh speech to
 48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
 Sheet HTML, speech sources, converted takes, stitch inputs and verification
-lists use private temporary directories. Commands check declared inputs and local files
-requested by the browser for output collisions. They stage deliverables
+lists use private temporary directories. Commands check declared inputs for output
+collisions and replace only files an earlier build of the storyboard made. They stage deliverables
 privately, keep each checked take as it is voiced, and save the speaking rate after
 publication. A build verifies the staged movie before
 publication and rolls back earlier replacements if publication fails. Screenshots use
