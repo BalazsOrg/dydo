@@ -2,7 +2,7 @@
 
 Pick each agent's model and its effort here.
 
-{roster_placeholder}
+The user has not written this roster yet. Until then, choose by the rules below.
 
 **Spend what expires first**
 
