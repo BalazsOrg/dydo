@@ -34,7 +34,7 @@ public static class HelpCommand
         Console.WriteLine();
         Console.WriteLine("Linear Commands:");
         Console.WriteLine("  map [--no-browser]     Serve a read-only map of a Linear Project on localhost");
-        Console.WriteLine("  survey <project>       Print a read-only digest of a Linear Project's lanes");
+        Console.WriteLine("  survey <project>       What is free to pick up in a Linear Project; 'survey board' for its open work");
         Console.WriteLine();
         Console.WriteLine("Workspace Commands:");
         Console.WriteLine("  guard                  Check if action is allowed (for hooks)");
@@ -47,7 +47,7 @@ public static class HelpCommand
         Console.WriteLine("  archive list          List every archive entry and recovery ref; --dry-run on deletion changes nothing");
         Console.WriteLine("  archive restore <id>  Restore locally; --branch/--path choose new names; --remote creates absent original ref");
         Console.WriteLine("  clean                  Former name of archive clean; still works");
-        Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body)");
+        Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body; --opening before review)");
         Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
         Console.WriteLine("                         Merge a reviewed PR into its feature/* branch (--dry-run checks only)");

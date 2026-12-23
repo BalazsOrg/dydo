@@ -40,12 +40,12 @@ Use this template for writing the PR body:
 
 ## Independent review
 
-PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
+Pending independent review.
 
 </details>
 ```
 
-Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --body <that file> --base origin/<the PR's target branch>` as its own command before opening or readying the PR, and fix what it reports. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
+Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --opening --body <that file> --base origin/<the PR's target branch>` as its own command before opening the PR, and fix what it reports. If the installed dydo has no `--opening`, stop and tell your officer. Once the PASS line is in the body, run it without `--opening` before readying the PR. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
 
 ## Sections
 
@@ -70,7 +70,7 @@ Link them on the line under the sentence.
 
 ### For agents
 
-The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds only the one PASS line in the template's form, written with the verdict and naming its Review ticket; the shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
+The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds one line. The writer leaves `Pending independent review.`; on PASS the reviewer replaces it with `PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>`. The shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
 
 #### Summary
 

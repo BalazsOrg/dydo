@@ -168,11 +168,12 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     // A hook moves the branch while clean fetches, after clean read the tip it judges.
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-363 a branch that moved after the verdict was deleted; the update-ref deletes only the verified tip")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ABranchThatMovesAfterItsVerdict_IsKeptAtItsNewTip()
     {
+        Skip.If(OperatingSystem.IsWindows(), "The hook that moves the branch is a Unix shell script.");
         var tree = _case.AddWorktree("feature");
         CommitFile(tree, "feature.txt", "done\n");
         Git(tree, "push", "-q", "origin", "feature:master");

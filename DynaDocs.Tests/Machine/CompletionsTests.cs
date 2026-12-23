@@ -46,7 +46,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     }
 
     // COMP_WORDS and COMP_CWORD as bash sets them when the tab key is pressed on the last word.
-    [Theory]
+    [SkippableTheory]
     [InlineData("check", "dydo", "che")]
     [InlineData("claude codex", "dydo", "init", "c")]
     [InlineData("all", "dydo", "init", "a")]
@@ -57,6 +57,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void BashScript_CompletesTheWordUnderTheCursor(string expected, params string[] words)
     {
+        Skip.If(OperatingSystem.IsWindows(), "The dydo stub on PATH is a Unix shell script.");
         Assert.Equal(expected.Split(' '), Complete(words));
     }
 

@@ -16,6 +16,7 @@ so uncommitted or unpushed work is not in it.
 dydo pr-ready                          # check the current directory's tree
 dydo pr-ready <path>                   # check another tree
 dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR body
+dydo pr-ready --opening --body <file>  # check a body whose review is still pending
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
@@ -31,6 +32,21 @@ the dash after `PASS` may be a hyphen, an en dash or an em dash.
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
 work tree is a problem too. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms ([dydo guard](./dydo-commands-core.md#dydo-guard)).
+
+`--opening` checks a PR to open before its review. It needs `--body <file>` and keeps every other
+check, but the body must still be waiting for its reviewer. Its one `## Independent review` section
+ends the body and holds only these lines, blank lines aside:
+
+```markdown
+Pending independent review.
+
+</details>
+```
+
+One `🤖 Generated with ...` line may follow. The check compares text and does not interpret Markdown:
+a second such heading counts even in a code block, and `rubric/type:` anywhere in the body is refused
+as a verdict. On success it prints one `ready to open:` line. Plain `--body` and `dydo merge` refuse
+a pending body until the reviewer's PASS line replaces the pending one.
 
 ### dydo merge
 

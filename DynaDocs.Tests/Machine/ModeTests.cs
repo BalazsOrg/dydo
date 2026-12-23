@@ -30,8 +30,8 @@ public sealed class ModeTests : IDisposable
         }
     }
 
-    // A machine has its local application data folder. Without it the store lands in the working
-    // directory (DYD-3360), which is why every case also works in a scratch project.
+    // Every case also works in a scratch project, where a store resolved against the working
+    // directory (DYD-3360) would land.
     public ModeTests() => _machine.Setup(() =>
     {
         Directory.CreateDirectory(StoreRoot);
@@ -67,6 +67,93 @@ public sealed class ModeTests : IDisposable
         Assert.Equal((0, $"overnight: {target}" + Environment.NewLine, ""), set);
         Assert.Equal(set, show);
         Assert.Contains($"\"{target}\"", File.ReadAllText(Store));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3360 on a machine with no local application data folder yet, set wrote dydo/mode.json into the working directory, where no other project reads it")]
+    public void Set_BeforeTheMachineHasItsDataFolder_StillReachesEveryProject()
+    {
+        if (!OperatingSystem.IsLinux())
+            return; // elsewhere the folder comes with the user account
+        Directory.Delete(Path.Combine(_machine.Home, ".local"), recursive: true);
+        var projectA = Environment.CurrentDirectory = _machine.Folder("project-a");
+
+        var set = Mode("set", "overnight", "on");
+        Environment.CurrentDirectory = _machine.Folder("project-b");
+        var show = Mode("show");
+
+        Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), set);
+        Assert.Equal(set, show);
+        Assert.True(File.Exists(Store), $"no store at {Store}");
+        Assert.Empty(Directory.GetFileSystemEntries(projectA));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{ \"overnight\": \"o")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"overnight\":\"maybe\"}")]
+    [InlineData("{\"overnight\":null}")]
+    [InlineData("{\"overnight\":\"off\",\"x\":\"\u00ff\"}")]
+    [InlineData("{\"\u00ffvernight\":\"on\",\"overnight\":\"off\"}")]
+    [Trait("Job", "trap: DYD-889 a corrupt store read back as a successful overnight: off; show says unknown and exits 2 without touching the store, and the next set repairs it")]
+    public void Show_OverACorruptStore_SaysUnknown_AndTheNextSetRepairsIt(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
+        // Latin-1 keeps each character one byte, so the last two rows are not valid UTF-8, though a valid
+        // overnight value survives in them (DYD-2723).
+        var bytes = System.Text.Encoding.Latin1.GetBytes(content);
+        File.WriteAllBytes(Store, bytes);
+
+        AssertUnknown(Mode("show"));
+        Assert.Equal(bytes, File.ReadAllBytes(Store));
+
+        Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), Mode("set", "overnight", "on"));
+        Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), Mode("show"));
+    }
+
+    [Theory]
+    [InlineData("utf-8", false)]
+    [InlineData("utf-8", true)]
+    [InlineData("utf-16", true)]
+    [Trait("Job", "trap: DYD-2723 twin, refusing damaged bytes must not refuse a store an editor saved with a byte order mark or as UTF-16, nor text that holds the replacement character itself")]
+    public void Show_OverAStoreAnEditorSaved_ReadsItsValue(string encoding, bool byteOrderMark)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
+        var saved = System.Text.Encoding.GetEncoding(encoding);
+        File.WriteAllBytes(Store, [.. byteOrderMark ? saved.GetPreamble() : [], .. saved.GetBytes("{\"overnight\":\"on\",\"note\":\"\ufffd\"}")]);
+
+        Assert.Equal((0, "overnight: on" + Environment.NewLine, ""), Mode("show"));
+    }
+
+    [SkippableTheory]
+    [InlineData("folder is a file")]
+    [InlineData("store is a folder")]
+    [InlineData("store links to a missing file")]
+    [InlineData("store may not be read")]
+    [Trait("Job", "trap: DYD-889 a store that is there but cannot be read showed a successful overnight: off; overnight-mode records it as unknown")]
+    public void Show_OverAStoreItCannotRead_SaysUnknown(string fixture)
+    {
+        var folder = Path.GetDirectoryName(Store)!;
+        if (fixture == "folder is a file")
+            File.WriteAllText(folder, "not a folder");
+        else
+            Directory.CreateDirectory(folder);
+        if (fixture == "store is a folder")
+            Directory.CreateDirectory(Store);
+        if (fixture == "store links to a missing file")
+            File.CreateSymbolicLink(Store, Path.Combine(folder, "elsewhere.json"));
+        if (fixture == "store may not be read")
+        {
+            Skip.If(OperatingSystem.IsWindows(), "Windows file permissions are not Unix modes");
+            Assert.Equal(0, Mode("set", "overnight", "on").Code);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(Store, UnixFileMode.None);
+            Skip.If(Record.Exception(() => File.ReadAllBytes(Store)) == null, "this user reads any file (root)");
+        }
+
+        AssertUnknown(Mode("show"));
     }
 
     [Theory]
@@ -176,6 +263,13 @@ public sealed class ModeTests : IDisposable
         Assert.Equal(before, afterGuard);
         Assert.Equal(0, set.Code);
         Assert.Equal($"overnight: {target}" + Environment.NewLine, Mode("show").Stdout);
+    }
+
+    private void AssertUnknown((int Code, string Stdout, string Stderr) shown)
+    {
+        Assert.Equal((2, "overnight: unknown" + Environment.NewLine), (shown.Code, shown.Stdout));
+        Assert.StartsWith($"Cannot read the mode store {Store}: ",
+            Assert.Single(shown.Stderr.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)));
     }
 
     private static async Task<(int Code, string Stdout)> Guard(string payload)

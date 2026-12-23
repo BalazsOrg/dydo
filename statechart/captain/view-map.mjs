@@ -78,8 +78,14 @@ export const standStill = "Ended";
 const has = (to, n, a) => to.event.some((e) => e.name === n) && to.event.every((e) => e.name !== n || e.by === a);
 const handsBack = (to) => has(to, "hand back", "captain");
 // The result of a ticket not on its own review and merge is in (register FR24).
-const resultIn = (s) =>
-  s.kind === "change" ? s.proved : s.kind === "verdict" ? ["pass", "fail"].includes(s.verdict) : s.kind === "answer" ? s.call === "settled" : s.written;
+const resultIn = (s) => {
+  if (s.kind === "change") return s.proved;
+  if (s.kind === "verdict") return ["pass", "fail"].includes(s.verdict);
+  if (s.kind === "answer") return s.call === "settled";
+  return s.written;
+};
+// A condition on nothing but the state the step reaches.
+const reaching = (holds) => (...step) => holds(step[1]);
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 // Nothing of the ticket changed in the step but where the captain is and the step's events.
 const untouched = (a, b) => Object.keys(a).every((k) => k === "state" || k === "event" || JSON.stringify(a[k]) === JSON.stringify(b[k]));
@@ -102,11 +108,11 @@ export const conditions = {
   },
   "Taken --> Leaf": {
     claim: "the captain sizes the ticket as fitting one agent",
-    holds: (a, b) => has(b, "fits one agent", "captain"),
+    holds: reaching((b) => has(b, "fits one agent", "captain")),
   },
   "Taken --> Cutting": {
     claim: "the captain sizes the ticket as needing more than one agent",
-    holds: (a, b) => has(b, "needs more than one agent", "captain"),
+    holds: reaching((b) => has(b, "needs more than one agent", "captain")),
   },
   "Leaf --> Cutting": {
     claim: "the captain finds the work too big before its result is in, and splits what is left",
@@ -141,11 +147,11 @@ export const conditions = {
   },
   "Cutting --> Waiting": {
     claim: "the parts are dispatched as sub-tickets, and the captain waits on them",
-    holds: (a, b) => b.part === "out" && has(b, "dispatch the parts", "captain"),
+    holds: reaching((b) => b.part === "out" && has(b, "dispatch the parts", "captain")),
   },
   "Cutting --> HandedBack": {
     claim: "the work cannot be cut inside this ticket, and the captain hands it back to its officer",
-    holds: (a, b) => has(b, "cannot be cut inside the ticket", "captain") && handsBack(b),
+    holds: reaching((b) => has(b, "cannot be cut inside the ticket", "captain") && handsBack(b)),
   },
   "Waiting --> Cutting": {
     claim: "a part is back, the captain has found its contract not met yet and its result is not in, and it cuts the next parts",
@@ -199,13 +205,12 @@ export const conditions = {
   "Fixing --> HandedBack": {
     claim:
       "a blocker Bug comes back undone, or the repair of the merge cannot be done inside this ticket, or the conflict's sub-ticket comes back unresolved, the head not proved, and the captain hands the ticket back",
-    holds: (a, b) =>
-      !a.proved && handsBack(b) &&
-      (a.blockers.length > 0
-        ? has(b, "a blocker Bug comes back undone", "bug")
-        : a.part === "out"
-          ? has(b, "the conflict sub-ticket comes back undone", "part")
-          : has(b, "the repair cannot be done inside the ticket", "captain")),
+    holds: (a, b) => {
+      if (a.proved || !handsBack(b)) return false;
+      if (a.blockers.length > 0) return has(b, "a blocker Bug comes back undone", "bug");
+      if (a.part === "out") return has(b, "the conflict sub-ticket comes back undone", "part");
+      return has(b, "the repair cannot be done inside the ticket", "captain");
+    },
   },
   "Merging --> Done": {
     claim: "the merge is in, its gates and CI are green on the merge SHA, and the captain closes the ticket",

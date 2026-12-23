@@ -15,11 +15,7 @@ public static class ModeCommand
     internal static Command Create(ModeState state)
     {
         var show = new Command("show", "List every mode flag with its value");
-        show.SetAction(_ =>
-        {
-            Print(state);
-            return ExitCodes.Success;
-        });
+        show.SetAction(_ => Print(state));
 
         var flagArgument = new Argument<string>("flag") { Description = "Mode flag (overnight)" };
         var valueArgument = new Argument<string>("value") { Description = "New value (overnight: on, off)" };
@@ -59,13 +55,24 @@ public static class ModeCommand
             return ExitCodes.ToolError;
         }
 
-        Print(state);
-        return ExitCodes.Success;
+        return Print(state);
     }
 
-    private static void Print(ModeState state)
+    // A store that cannot be read is never shown as a default: an officer would record it as the state.
+    private static int Print(ModeState state)
     {
-        foreach (var (flag, value) in state.Read())
-            Console.WriteLine($"{flag}: {value}");
+        try
+        {
+            foreach (var (flag, value) in state.Read())
+                Console.WriteLine($"{flag}: {value}");
+            return ExitCodes.Success;
+        }
+        catch (IOException ex)
+        {
+            foreach (var flag in ModeState.Flags.Keys)
+                Console.WriteLine($"{flag}: unknown");
+            Console.Error.WriteLine($"Cannot read the mode store {state.FilePath}: {ex.Message}");
+            return ExitCodes.ToolError;
+        }
     }
 }

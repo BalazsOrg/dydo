@@ -1,8 +1,6 @@
 // Reference-graph analysis: adjacency, back-edges, PageRank and the statistics panel's measures.
 // Nothing here touches the DOM.
 
-const LIBS = JSON.parse(document.getElementById('data').textContent);
-
 // PageRank over n nodes and [source, target] index pairs: damping d, and the rank of a node
 // without outgoing links (dangling mass) spread evenly over every node, so the ranks sum to 1.
 function pagerank(n, edges, d = 0.85){
@@ -24,9 +22,9 @@ function pagerank(n, edges, d = 0.85){
 
 const byOutDesc = byId => (a, b) => byId[b.t].out.length - byId[a.t].out.length;
 // Root context files first, then other entries, then by out-degree: the order the tree hangs from.
-const rootsFirst = (a, b) => ((b.kind === 'root') - (a.kind === 'root')) || (b.entry - a.entry) || (b.out.length - a.out.length);
+export const rootsFirst = (a, b) => ((b.kind === 'root') - (a.kind === 'root')) || (b.entry - a.entry) || (b.out.length - a.out.length);
 
-function prep(L){
+export function prep(L){
   const byId = {};
   L.nodes.forEach((n, i) => { byId[n.id] = n; n.ix = i; n.out = []; n.inc = []; });
   L.edges.forEach((e, i) => { e.i = i; byId[e.s].out.push(e); byId[e.t].inc.push(e); });
@@ -63,18 +61,22 @@ function markBackEdges(L){
 function cycles(L){
   const index = {}, low = {}, on = new Set(), st = [], comps = [];
   let next = 0;
+  const enter = n => { index[n.id] = low[n.id] = next++; st.push(n); on.add(n.id); return [n, 0]; };
+  // Follows the frame's next link; false when none is left.
+  const advance = (work, frame) => {
+    const n = frame[0];
+    if(frame[1] >= n.out.length) return false;
+    const t = L.byId[n.out[frame[1]++].t];
+    if(!(t.id in index)) work.push(enter(t));
+    else if(on.has(t.id)) low[n.id] = Math.min(low[n.id], index[t.id]);
+    return true;
+  };
   for(const root of L.nodes){
     if(root.id in index) continue;
-    const work = [[root, 0]];
+    const work = [enter(root)];
     while(work.length){
       const frame = work[work.length - 1], n = frame[0];
-      if(frame[1] === 0){ index[n.id] = low[n.id] = next++; st.push(n); on.add(n.id); }
-      if(frame[1] < n.out.length){
-        const t = L.byId[n.out[frame[1]++].t];
-        if(!(t.id in index)) work.push([t, 0]);
-        else if(on.has(t.id)) low[n.id] = Math.min(low[n.id], index[t.id]);
-        continue;
-      }
+      if(advance(work, frame)) continue;
       work.pop();
       if(work.length) { const p = work[work.length - 1][0]; low[p.id] = Math.min(low[p.id], low[n.id]); }
       if(low[n.id] !== index[n.id]) continue;
@@ -99,13 +101,17 @@ function depths(L, from){
 }
 
 const BIN_EDGES = [0, 1, 2, 3, 4, 5, 6, 8, 11, 16, 26, 51, 101];
+function binLabel(lo, hi){
+  if(hi === lo) return String(lo);
+  return hi === Infinity ? `${lo}+` : `${lo}–${hi}`;
+}
+
 function histogram(values){
   const max = Math.max(0, ...values);
   const bins = [];
   for(let i = 0; i < BIN_EDGES.length && BIN_EDGES[i] <= max; i++){
     const lo = BIN_EDGES[i], hi = i + 1 < BIN_EDGES.length ? BIN_EDGES[i + 1] - 1 : Infinity;
-    const label = hi === lo ? String(lo) : hi === Infinity ? `${lo}+` : `${lo}–${hi}`;
-    bins.push({label, count: values.filter(v => v >= lo && v <= hi).length});
+    bins.push({label: binLabel(lo, hi), count: values.filter(v => v >= lo && v <= hi).length});
   }
   return bins;
 }
@@ -118,7 +124,7 @@ function median(xs){
 const topBy = (xs, key, k) => [...xs].sort((a, b) => key(b) - key(a)).slice(0, k);
 const sum = (xs, key) => xs.reduce((a, x) => a + key(x), 0);
 
-function analyze(L){
+export function analyze(L){
   const N = L.nodes.length, E = L.edges.length, nodes = L.nodes;
   const ofKind = k => nodes.filter(n => n.kind === k);
   const entries = nodes.filter(n => n.entry);

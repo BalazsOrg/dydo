@@ -40,5 +40,5 @@ function main(args = process.argv.slice(2)) {
   return Number.isInteger(result.status) ? result.status : 130;
 }
 
-module.exports = { discover, maintainedTests };
+module.exports = { maintainedTests };
 if (require.main === module) process.exitCode = main();
