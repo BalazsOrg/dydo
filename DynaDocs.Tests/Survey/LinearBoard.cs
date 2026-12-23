@@ -199,12 +199,13 @@ internal sealed class LinearBoard
             """;
     }
 
-    private string Parent(Item issue, bool board)
+    // dydo asks for the five tickets above an issue, so Linear names no sixth.
+    private string Parent(Item issue, bool board, int depth = 5)
     {
-        if (issue.Parent is not { } parent)
+        if (issue.Parent is not { } parent || depth == 0)
             return "null";
         var above = _issues[parent];
-        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, board)}" : "";
+        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, board, depth - 1)}" : "";
         return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
     }
 
