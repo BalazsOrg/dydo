@@ -3,10 +3,11 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 /// <summary>
-/// What sits right beside <c>dydo merge</c>'s own route into the default branch
-/// (dydo/understand/guard-system-enforcement.md, Merge-route blocks; DR 061 decision 7). The guard cannot read a PR,
-/// so the command itself refuses a one-way one (DynaDocs.Tests/Merge/MasterRefusalTests.cs); here every other way to
-/// land the same commit is refused on every lane, top-level and as a sub-agent.
+/// The guard beside <c>dydo merge</c>'s route into the default branch (dydo/understand/guard-system-enforcement.md,
+/// Merge-route blocks; DR 061 decision 7): the allowed command in front of a raw merge or push does not carry it
+/// through. <see cref="GuardRoutesMergeTests"/> holds the raw routes on their own, and that <c>dydo merge</c> passes.
+/// The guard cannot read a PR, so <c>dydo merge</c> itself refuses a one-way one. Open by its own page: a push after a
+/// checkout on the same line (DYD-887) and a raw API write to a branch (DYD-4024).
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
@@ -14,26 +15,15 @@ public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
     private const string Sha = "0123456789abcdef0123456789abcdef01234567";
     private const string Ours = "dydo merge 5 --match-head-commit " + Sha + " --match-base-commit " + Sha;
 
-    public static TheoryData<string, string> Beside => Cross(ShellLanes,
-        // The same PR, by gh with the command's own flags or by the API with the same head.
-        $"gh pr merge 5 --merge --match-head-commit {Sha}",
-        $"gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=merge -f sha={Sha}",
-        $"gh api repos/o/r/merges -f base=master -f head={Sha}",
-        // The same commit, by a push, and after a merge made by hand.
-        $"git push origin {Sha}:refs/heads/master",
-        "git push origin DYD-1-x:main",
-        "git fetch origin main && git merge --no-ff origin/main && git push origin HEAD:main",
-        // The allowed command in front opens nothing for what follows it.
+    public static TheoryData<string, string> AfterDydoMerge => Cross(ShellLanes,
         $"{Ours} && gh pr merge 5 --merge",
         $"{Ours} || git push origin HEAD:master",
         $"{Ours} --dry-run; git push origin HEAD:main");
 
-    public static TheoryData<string, string> Allowed => Cross(ShellLanes, Ours, Ours + " --dry-run");
-
     [Theory]
-    [Trait("Job", "contract: DR 061 §7 (dydo merge's route into the default branch opens no other way there)")]
-    [MemberData(nameof(Beside))]
-    public async Task AnotherWayToLandTheSameCommit_IsRefused(string lane, string command)
+    [Trait("Job", "contract: DR 061 §7 (a raw merge or a push to the default branch is refused behind dydo merge on the same line too)")]
+    [MemberData(nameof(AfterDydoMerge))]
+    public async Task ARawRouteBehindDydoMerge_IsRefused(string lane, string command)
     {
         await PushedProject();
 
@@ -41,28 +31,17 @@ public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
             Assert.Contains("dydo merge", (await Shell(lane, command, agent)).AssertPreToolUseDenied());
     }
 
-    [Theory]
-    [Trait("Job", "contract: guard-system-enforcement.md (the guard passes dydo merge whatever the PR's base, on every lane)")]
-    [MemberData(nameof(Allowed))]
-    public async Task DydoMergeItself_Passes(string lane, string command)
-    {
-        await PushedProject();
-
-        foreach (var agent in new[] { null, SubAgent })
-            Assert.True((await Shell(lane, command, agent)).IsPreToolUseAllowed, $"{lane} {agent ?? "top-level"}: {command}");
-    }
-
-    // The refusal is where an agent learns what to do next.
+    // The refusal is where an agent learns what to do next: a PR that only lacks evidence is its officer's to finish.
     [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R26, R27 (the refusal says what dydo merge lands on the default branch and what waits for the user's click)")]
-    public async Task ARefusedMerge_SaysWhatDydoMergeLandsOnTheDefaultBranch()
+    [Trait("Job", "contract: DYD-1207 (the refusal names dydo merge's route into the default branch, what waits for the user's click there and what does not)")]
+    public async Task ARefusedMerge_NamesTheRouteIntoTheDefaultBranch()
     {
         await PushedProject();
 
         var reason = (await Shell("claude-bash", "gh pr merge 5")).AssertPreToolUseDenied();
 
-        Assert.Contains("Into the default branch it merges only a two-way PR with complete evidence", reason);
-        Assert.Contains("the PR waits for the user's click", reason);
+        Assert.Contains("Into the default branch it lands only a two-way PR. A one-way PR, or one it cannot judge, waits for", reason);
+        Assert.Contains("the user's click; any other refusal says what to fix before a rerun.", reason);
     }
 
     private async Task PushedProject()

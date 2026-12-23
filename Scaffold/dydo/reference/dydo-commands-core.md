@@ -266,7 +266,8 @@ changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repos
 `default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for a reviewed
 PR. Only that command may land one on the default branch, under
 [its own rules](./dydo-merge-into-master.md), and the guard leaves that judgement to it. These text checks
-stop accidents, not rogue agents. They do not read a raw API call that moves a branch or commits to it.
+stop accidents, not rogue agents. They read no other raw API call, so
+one that moves a branch or commits a file to it passes.
 
 ---
 
