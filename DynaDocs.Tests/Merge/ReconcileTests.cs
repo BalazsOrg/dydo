@@ -93,6 +93,19 @@ public sealed class ReconcileTests : IDisposable
         AssertLandedWrong(Rerun(closed), $"error: PR #7 merged into {Target} as {landed[..12]}, but its first parent is {moved[..12]}, not the pinned {_pin[..12]}; ");
     }
 
+    // A local refs/replace entry can show git another commit under the same name; GitHub never sees it.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R19 (the landed merge is read as it is, not through a local replace ref)")]
+    public void AReplaceRef_DoesNotHideABadLanding()
+    {
+        _m.Run("branch", "good", Target);
+        var good = _m.MergeInto("good", "ticket");
+        var landed = Land(hand: "one\ntwo\nslipped in\n");
+        _m.Run("replace", landed, good);
+
+        AssertLandedWrong(Rerun(closed: true), $"error: PR #7 merged into {Target} as {landed[..12]}, but its tree is ");
+    }
+
     // The merge itself moved the tip, so a captain who pins again before the rerun names the new one.
     [Theory]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a rerun is held to the pin the merge recorded, not to the tip it moved to)")]

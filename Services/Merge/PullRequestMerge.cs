@@ -11,8 +11,8 @@ using static GitHubJson;
 /// In order: the repository is origin's; a closed PR is reconciled first (its SHA already in a feature
 /// base, by a merge that keeps the pins, is success, so a rerun after a lost answer is safe); the base is a feature branch and not the
 /// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
-/// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS; the two combine into git's automatic
-/// merge, with no hand-shaped merge into the base among the PR's commits; its checks are green. The merge
+/// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS; the two combine cleanly, and git's
+/// automatic merge of them is the tree that lands; its checks are green. The merge
 /// names the validated base and the SHA, so a retarget or a push after the checks cannot change where or
 /// what lands. The pin only refuses: it never names the target, and it reaches a write only as the
 /// merge's first parent and as the value the ref must still hold for the move, equal to the tip just

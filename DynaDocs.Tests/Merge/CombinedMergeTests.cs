@@ -4,10 +4,9 @@ using DynaDocs.Tests.Integration;
 using static MergeScenario;
 
 /// <summary>
-/// What <c>dydo merge</c> asks git before it lands a PR, on real commits: the head combines cleanly with the
-/// pinned target (4.0.0 spec R23), and no merge into the target inside the PR was shaped by hand (R19, DR 065
-/// §11): its tree is the one <c>git merge-tree --write-tree</c> gives for its parents. A refusal writes
-/// nothing, in a dry run and a real one.
+/// What <c>dydo merge</c> asks git, on real commits: the head combines cleanly with the pinned target (4.0.0 spec
+/// R23), and what lands is the tree <c>git merge-tree --write-tree</c> gives for the two, never one shaped by hand
+/// (R19, DR 065 §11). A refusal writes nothing, in a dry run and a real one.
 /// </summary>
 [Collection("Integration")]
 public sealed class CombinedMergeTests : IDisposable
@@ -60,108 +59,40 @@ public sealed class CombinedMergeTests : IDisposable
         Assert.Contains("new Review", stderr);
     }
 
+    // PR #531 started its ticket branch at the feature tip and merged older ticket work into it; PR #529 started at another
+    // ticket's commit that had landed since. Both resolved by hand, on the ticket branch, under a PASS on the head.
     [Theory]
-    [Trait("Job", "contract: 4.0.0 spec R19 (a merge into the target whose tree is not git's automatic merge of its parents is refused, naming the fix)")]
-    [InlineData("on the tip")]
-    [InlineData("on an older target commit")]
-    [InlineData("under a later commit")]
-    public void AHandShapedMergeIntoTheTarget_IsRefused(string where)
+    [Trait("Job", "contract: 4.0.0 spec R19 (a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from); trap: PRs 529 and 531 refused")]
+    [InlineData("the target merged into the ticket")]
+    [InlineData("the ticket merged into a new branch from the target's tip")]
+    [InlineData("the ticket merged into a new branch from landed ticket work")]
+    public void AMergeResolvedByHandOnTheTicketBranch_Merges(string merge)
     {
-        _m.Diverge();
-        _m.Run("switch", "-c", "by-hand", Target);
-        var merge = _m.MergeInto("by-hand", "ticket", hand: "one\ntwo\nby hand\n");
-        _m.Run("branch", "-f", "ticket", merge);
-        if (where == "under a later commit")
-            _m.CommitOn("ticket", "later work", ("later.txt", "later\n"));
-        if (where == "on an older target commit")
-            _m.CommitOn(Target, "more target work", ("more.txt", "more\n"));
-
-        var stderr = AssertRefusedBothWays($"refused: {Short(merge)} is a hand-shaped merge into {Target}: ");
-
-        Assert.Contains("re-sync onto the ticket", stderr);
-        Assert.Contains("new Review", stderr);
-    }
-
-    // The rejected merge stays in the branch's history, so syncing on top of it can never clear the refusal.
-    [Theory]
-    [Trait("Job", "contract: 4.0.0 spec R19 (following the refusal's advice lands the PR); trap: DYD-3720 B2")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheAdviceForAHandShapedMerge_ClearsIt(bool withLaterWork)
-    {
-        _m.Diverge();
-        var ticket = _m.Head;
-        _m.Run("switch", "-c", "by-hand", Target);
-        _m.Run("branch", "-f", "ticket", _m.MergeInto("by-hand", "ticket", hand: "one\ntwo\nby hand\n"));
-        var later = withLaterWork ? _m.CommitOn("ticket", "later work", ("later.txt", "later\n")) : null;
-
-        var refused = _m.Merge(dryRun: true);
-        Assert.Equal(1, refused.Exit);
-        Assert.Contains($"start the ticket branch again at {Short(ticket)}, merge {Target} into it, resolve it there", refused.Stderr);
-        Assert.Contains("carry over any later work", refused.Stderr);
-
-        _m.Run("switch", "ticket");
-        _m.Run("reset", "--hard", ticket);
-        _m.MergeInto("ticket", Target, hand: "one\ntwo\nresolved\n");
-        if (later != null)
-            _m.Run("cherry-pick", later);
-
-        var (exit, _, stderr) = _m.Merge();
-        Assert.True(exit == 0, stderr);
-    }
-
-    [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R19 (a merge into the target of more than two parents has no automatic merge to compare with, and is refused)")]
-    public void AnOctopusMergeIntoTheTarget_IsRefused()
-    {
-        _m.Diverge();
-        _m.Run("switch", "-c", "other", _m.Base);
-        _m.Commit("other work", ("other.txt", "other\n"));
-        _m.Run("switch", "-c", "octopus", Target);
-        _m.Run("merge", "-m", "octopus", "ticket", "other");
-        var merge = _m.Run("rev-parse", "HEAD");
-        _m.Run("branch", "-f", "ticket", merge);
-
-        AssertRefusedBothWays($"refused: {Short(merge)} is a hand-shaped merge into {Target}: ");
-    }
-
-    [Theory]
-    [Trait("Job", "contract: 4.0.0 spec R19 (an automatic merge into the target, and a reviewed conflict resolution on the ticket branch, both merge)")]
-    [InlineData("automatic, into the target")]
-    [InlineData("resolved by hand, on the ticket branch")]
-    public void AMergeThatIsNotHandShapedIntoTheTarget_Merges(string merge)
-    {
-        _m.Diverge();
-        if (merge == "automatic, into the target")
+        _m.CommitOn(Target, "target edit", ("shared.txt", "one\nTARGET\nthree\n"));
+        _m.CommitOn("ticket", "ticket edit", ("shared.txt", "one\nTICKET\nthree\n"));
+        if (merge == "the target merged into the ticket")
         {
-            _m.Run("switch", "-c", "automatic", Target);
-            _m.Run("branch", "-f", "ticket", _m.MergeInto("automatic", "ticket"));
+            _m.ResolveInto("ticket", Target, "one\nBOTH\nthree\n");
         }
         else
         {
-            _m.MergeInto("ticket", Target, hand: "one\ntwo\nresolved\n");
+            var start = merge.EndsWith("landed ticket work", StringComparison.Ordinal) ? LandedTicketWork() : Target;
+            _m.Run("switch", "-c", "fresh", start);
+            _m.Run("branch", "-f", "ticket", _m.ResolveInto("fresh", "ticket", "one\nBOTH\nthree\n"));
+            _m.CommitOn("ticket", "later work", ("later.txt", "later\n"));
         }
 
         var (exit, _, stderr) = _m.Merge();
 
         Assert.True(exit == 0, stderr);
-        Assert.Contains(_m.GitHub.Writes, write => write.Path == "graphql");
     }
 
-    // A local refs/replace entry can show git another commit under the same name; GitHub never sees it.
-    [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R19 (the commits are read as they are, not through a local replace ref)")]
-    public void AReplaceRef_DoesNotHideAHandShapedMerge()
+    private string LandedTicketWork()
     {
-        _m.Diverge();
-        _m.Run("switch", "-c", "automatic", Target);
-        var automatic = _m.MergeInto("automatic", "ticket");
-        _m.Run("switch", "-c", "by-hand", Target);
-        var merge = _m.MergeInto("by-hand", "ticket", hand: "by hand\n");
-        _m.Run("branch", "-f", "ticket", merge);
-        _m.Run("replace", merge, automatic);
-
-        AssertRefusedBothWays($"refused: {Short(merge)} is a hand-shaped merge into {Target}: ");
+        _m.Run("switch", "-c", "landed", _m.Tip + "^");
+        var landed = _m.Commit("another ticket", ("shared.txt", "one\nTARGET\nthree\n"), ("landed.txt", "landed\n"));
+        _m.MergeInto(Target, "landed");
+        return landed;
     }
 
     [Theory]

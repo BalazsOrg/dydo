@@ -92,6 +92,15 @@ internal sealed class RealMerge : IDisposable
         return hand == null ? Commit($"merge {other} into {branch}") : Commit($"merge {other} into {branch}", ("shared.txt", hand));
     }
 
+    /// <summary>Merges <paramref name="other"/>, which conflicts in <c>shared.txt</c>, resolving it by hand to <paramref name="text"/>.</summary>
+    public string ResolveInto(string branch, string other, string text)
+    {
+        Run("switch", branch);
+        var merge = DynaDocs.Services.GitRunner.Run(Scenario.Root, "merge", "--no-ff", "--no-commit", other);
+        Assert.False(merge.Ok, "the merge was meant to conflict");
+        return Commit($"merge {other} into {branch}", ("shared.txt", text));
+    }
+
     /// <summary>The tree <c>git merge</c> itself gives for the two branches, in a detached checkout.</summary>
     public string AutomaticTree()
     {
