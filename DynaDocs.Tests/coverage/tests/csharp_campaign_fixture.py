@@ -16,11 +16,6 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 FAKE = Path(__file__).with_name('csharp_campaign_fake.py')
 POSIX_ONLY = unittest.skipIf(sys.platform == 'win32', 'the fake dotnet is a POSIX shell stub (DYD-3414)')
-COVERAGE_FILTER = 'FullyQualifiedName!~Fixture.ReleaseProof'
-PROOF_MAP = {'schema': 1, 'decision': 'fixture', 'trait': 'fixture', 'releaseFilter': 'FullyQualifiedName~Fixture',
-             'coverageFilter': COVERAGE_FILTER, 'assembly': 'fixture', 'laneCheck': 'Fixture.Lane.Check',
-             'proofs': [{'proof': 'Fixture.ReleaseProof.P', 'lane': 'Release', 'cases': 1,
-                         'assertions': ['a'], 'witness': 'Fixture.Witness.W'}]}
 PROJECT_FILES = ('DynaDocs.sln', 'DynaDocs.csproj', 'DynaDocs.Tests/DynaDocs.Tests.csproj',
                  'DynaDocs.Tests/coverage/metrics/GateMetrics.csproj')
 ALIASES = ('bin/Debug/net10.0/dydo.dll', 'DynaDocs.Tests/bin/Debug/net10.0/dydo.dll',
@@ -46,7 +41,6 @@ class Campaign:
         tools.mkdir(parents=True)
         for source in TOOLS.glob('*.py'):
             shutil.copy2(source, tools / source.name)
-        (tools / 'release-proofs.json').write_text(json.dumps(PROOF_MAP), encoding='utf-8')
         for project in PROJECT_FILES:
             (self.root / project).parent.mkdir(parents=True, exist_ok=True)
             (self.root / project).write_text('<Project />\n', encoding='utf-8')

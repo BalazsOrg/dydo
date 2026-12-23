@@ -12,7 +12,6 @@ from pathlib import Path
 from csharp_identity import (ASSEMBLY_PROJECTS, altcover_aliases, candidate_assemblies, identity_classes,
                              same_instrumented_map, source_facts, template_original_map)
 from python_suite import UNRECORDED_FAILURE, record_verdict
-from release_proof import coverage_filter
 
 
 GATE_METRICS_PREBUILT_ENV = "DYNADOCS_GATE_METRICS_PREBUILT_DLL"
@@ -54,8 +53,7 @@ def _identity_producer(root):
     return command, producer
 
 
-def _subject_commands(root, tests=None, results=None):
-    root = Path(root).resolve()
+def _subject_commands(tests=None, results=None):
     suite = ["dotnet", "test", "DynaDocs.sln", "-c", "Debug", "--no-build",
              "-p:RunAnalyzers=false", "-p:UseSharedCompilation=false"]
     if tests is not None:
@@ -64,13 +62,8 @@ def _subject_commands(root, tests=None, results=None):
         results = Path(results)
         return [[*suite, "--filter", tests, "--logger", f"trx;LogFileName={results.name}",
                  "--results-directory", str(results.parent), "--", "RunConfiguration.TreatNoTestsAsError=true"]]
-    # The full suite but the repeated numerical proofs, which the required Release lane runs and
-    # whose coverage witnesses run here (DYD-840, release-proofs.json).
-    excluded = coverage_filter(root / "DynaDocs.Tests/coverage/release-proofs.json")
-    return [
-        [*suite, "--filter", excluded, "--logger", "console;verbosity=normal",
-         "--", "RunConfiguration.TreatNoTestsAsError=true"],
-    ]
+    return [[*suite, "--logger", "console;verbosity=normal",
+             "--", "RunConfiguration.TreatNoTestsAsError=true"]]
 
 
 def run_subject(root, verdict, tests=None, results=None):
@@ -81,7 +74,7 @@ def run_subject(root, verdict, tests=None, results=None):
     environment[GATE_METRICS_PREBUILT_ENV] = str(
         root / "DynaDocs.Tests/coverage/metrics/bin/Debug/net10.0/GateMetrics.dll")
     status = 0
-    for command in _subject_commands(root, tests, results):
+    for command in _subject_commands(tests, results):
         result = subprocess.run(command, cwd=root, env=environment)
         if not status and result.returncode:
             status = result.returncode
