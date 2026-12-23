@@ -21,11 +21,13 @@ internal sealed partial class PullRequestMerge
         if ((_checkout.OriginHead ?? pull.Base) != pull.Base)
             throw MergeStop.Refused($"{pull.Base} is this repository's default branch, but the local origin/HEAD names {_checkout.OriginHead}; "
                 + "run git remote set-head origin --auto and rerun");
-        if (DoorLine.SaysOneWay(pull.Body))
-            throw MergeStop.Refused($"PR #{_number}'s body says one-way, so it lands on {pull.Base} by the user's click; a two-way PR's body says that nowhere");
-        if (!DoorLine.IsTwoWay(pull.Body))
+        if (DoorLine.OneWay(pull.Body) is { } oneWay)
+            throw MergeStop.Refused($"PR #{_number}'s body says one-way, so it lands on {pull.Base} by the user's click; a two-way PR's body says that nowhere: '{oneWay}'");
+        var again = DoorLine.Again(pull.Body);
+        if (again != null || !DoorLine.OpensTwoWay(pull.Body))
             throw MergeStop.Refused($"PR #{_number} does not clearly declare itself two-way, so it lands on {pull.Base} by the user's click; "
-                + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the word door in no later line");
+                + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the words door and two-way nowhere else"
+                + (again == null ? "" : $": '{again}'"));
     }
 
     private void CheckMasterRoute(PullRequest pull, JsonNode branch)
@@ -37,7 +39,7 @@ internal sealed partial class PullRequestMerge
                 + $"merge origin/{pull.Base} into the branch, wait for its CI and rerun - a clean sync keeps the PASS");
         var guarded = GuardPaths(pull.Base);
         var touched = _commits.ChangedPaths(_pin, _sha)
-            .Where(path => path.Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase) || guarded.Any(entry => Covers(entry, path))).ToList();
+            .Where(path => IsConfig(path) || guarded.Any(entry => Covers(entry, path))).ToList();
         if (touched.Count > 0)
             throw MergeStop.Refused($"PR #{_number} changes what guards {pull.Base} ({string.Join(", ", touched.Take(5))}"
                 + $"{(touched.Count > 5 ? $" and {touched.Count - 5} more" : "")}), so it is one-way and {Click}");
@@ -65,6 +67,9 @@ internal sealed partial class PullRequestMerge
             : listed;
     }
 
+    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config.
+    private static bool IsConfig(string path) => path[(path.LastIndexOf('/') + 1)..].Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase);
+
     // The entry itself, or anything below it. In a path from git a backslash is part of a name, and so is a line end.
     private static bool Covers(string entry, string path)
     {
@@ -74,10 +79,15 @@ internal sealed partial class PullRequestMerge
     }
 
     // What lands is the head against the target's tip; what was reviewed is the commit against the base its PASS names. The
-    // two show the same only while that base holds all the commit holds of the target.
+    // two show the same only while that base holds all the commit holds of the target. With two merge bases, a diff from the
+    // merge base shows what the commit did to one of them alone.
     private void CheckReviewSaw(string reviewedBase, string commit, string target)
     {
-        if (_commits.MergeBases(commit, _pin).FirstOrDefault(shared => !_commits.Contains(reviewedBase, shared)) is { } unseen)
+        var shared = _commits.MergeBases(commit, _pin);
+        if (shared.Count > 1)
+            throw MergeStop.Refused($"the PASS for {Short(commit)} is on a commit that shares more than one newest commit with {target} ({string.Join(" and ", shared.Select(Short))}), "
+                + $"so a diff can hide what its merges dropped; it needs a new Review of the head {Short(_sha)} against {Short(_pin)}");
+        if (shared.FirstOrDefault(one => !_commits.Contains(reviewedBase, one)) is { } unseen)
             throw MergeStop.Refused($"the PASS for {Short(commit)} reviewed against {Short(reviewedBase)}, but {Short(commit)} already holds {target} up to {Short(unseen)}, "
                 + $"so the review could not see what that merge changed; it needs a new Review against {Short(unseen)}");
     }

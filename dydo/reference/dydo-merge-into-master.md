@@ -21,10 +21,11 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
   `main`, and the local `origin/HEAD`, when set, names it too. Any other default branch is refused, and so
   is `master` or `main` where it is not the default.
 - **The door.** The body's first line is `**Door:** two-way`, alone or followed by a full stop and more
-  text. No later line holds the word door, and the body says one-way nowhere, not even to deny it: a later
-  correction must never go unread. Any other body is refused.
-- **What guards the branch.** The PR changes no path that `guardPaths` lists, and never `dydo.json`
-  itself, whatever the case. The list is read from `dydo.json` in the pinned commit of the default branch, so
+  text. The body has the words door and two-way nowhere else, and one-way nowhere, not even to deny it or
+  inside a link. Any other body is refused, and the refusal quotes the line. The command reads those words
+  only: a doubt put in other words is the reviewer's to catch.
+- **What guards the branch.** The PR changes no path that `guardPaths` lists, and never a `dydo.json` in any
+  folder, whatever the case, since dydo reads the nearest one. The list is read from `dydo.json` in the pinned commit of the default branch, so
   a PR cannot take itself off it. A moved file counts under both its names. Without a readable list, or with
   an entry that matches no file there, every PR is refused.
 - **The branch's rules.** The branch has no classic branch protection, and its rulesets ask for nothing but
@@ -37,7 +38,8 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
 - **The reviewed base.** Each PASS names the full SHA of the base it was reviewed against. The pinned tip
   contains that base, and the base contains everything of the default branch that the reviewed commit holds.
   So after merging the default branch into a PR, review it against the commit you merged: against an older
-  base, the diff cannot show what the merge dropped.
+  base, the diff cannot show what the merge dropped. A PASS on a commit that has two merge bases with the
+  default branch is refused too; sync, and get the head a Review against the pinned tip.
 
 Right before it writes, the command reads the PR again and refuses one that changed meanwhile. It then
 writes the two-parent commit and moves the branch from the pinned tip only, so a branch that moved is left

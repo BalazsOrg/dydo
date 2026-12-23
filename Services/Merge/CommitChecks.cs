@@ -84,8 +84,8 @@ internal static class CommitChecks
         return conclusion != null && GreenConclusions.Contains(conclusion) ? null : $"{name} {conclusion ?? "no conclusion"}";
     }
 
-    // Branch protection's contexts count only while it enforces them; rulesets list theirs per rule. A check that names an
-    // app is met by that app's run alone: anyone who can push can post a commit status of any name.
+    // Branch protection's contexts count only while it enforces them; rulesets list theirs per rule. A check that a
+    // ruleset ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
     private static IEnumerable<Check> Required(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         var protection = At(branch, "protection", "required_status_checks");

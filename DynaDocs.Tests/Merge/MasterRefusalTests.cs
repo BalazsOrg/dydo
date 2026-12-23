@@ -38,6 +38,7 @@ public sealed class MasterRefusalTests : MasterMerge
     [InlineData("**Door:** two-way\n\n**Door (revised):** one-way: it drops the users table\n\n")]
     [InlineData("**Door:** two-way\n\nCorrection: this PR is one-way; it rotates the signing key.\n\n")]
     [InlineData("**Door:** two-way\n\nThe migration makes this one\nway only.\n\n")]
+    [InlineData("**Door:** two-way\n\nThis is one -- way.\n\n")]
     public void ABodyThatSaysOneWay_IsRefused(string lead)
     {
         _m.Lead = lead;
@@ -61,12 +62,28 @@ public sealed class MasterRefusalTests : MasterMerge
     [InlineData("**Door:** two-way\n\n**Doors:** see below\n\n")]
     [InlineData("**Door:** two-way\n\n_Door_ - it drops the users table\n\n")]
     [InlineData("**Door:** two-way\n\n1. A new door: it drops the users table\n\n")]
+    [InlineData("**Door:** two-way\n\nCorrection: this PR is not two-way after all.\n\n")]
+    [InlineData("**Door:** two-way\n\nIt stopped being two\nway.\n\n")]
+    [InlineData("**Door:** two-way. No longer two-way: it drops the users table.\n\n")]
     public void ADoorThatIsMissingOrUnclear_IsRefused(string lead)
     {
         _m.Lead = lead;
 
         AssertRefused("refused: PR #7 does not clearly declare itself two-way, so it lands on master by the user's click; "
-            + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the word door in no later line");
+            + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the words door and two-way nowhere else");
+    }
+
+    // The word may sit where its author never looks, such as the title in a ticket's link.
+    [Theory]
+    [Trait("Job", "contract: dydo-merge-into-master (a refusal over the body quotes the line it is about); trap: DYD-4066 a word in a link's URL")]
+    [InlineData("Closes [DYD-12](https://linear.app/acme/issue/DYD-12/say-one-way-nowhere).", "refused: PR #7's body says one-way, ")]
+    [InlineData("Closes [DYD-13](https://linear.app/acme/issue/DYD-13/open-the-door).", "refused: PR #7 does not clearly declare itself two-way, ")]
+    [InlineData("It is two-way, like the last one.", "refused: PR #7 does not clearly declare itself two-way, ")]
+    public void ARefusalOverTheBody_QuotesTheLine(string line, string refusal)
+    {
+        _m.Lead = $"**Door:** two-way\n\nA frame.\n{line}\n\n";
+
+        Assert.EndsWith($": '{line}'", AssertRefused(refusal).TrimEnd());
     }
 
     #endregion
@@ -133,13 +150,15 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
-    [Trait("Job", "contract: 4.0.0 spec R27 (a listed path is guarded whatever a file under it is called or is); trap: DYD-4034 a newline or a backslash in the name, DYD-4040 another case of dydo.json")]
+    [Trait("Job", "contract: 4.0.0 spec R27 (a listed path is guarded whatever a file under it is called or is); trap: DYD-4034 a newline or a backslash in the name, DYD-4040 another case of dydo.json, DYD-4063 one in a folder, which dydo reads for that folder")]
     [InlineData(".github/workflows/x\ny.yml", "100644")]
     [InlineData("Guard/a\\b.cs", "100644")]
     [InlineData("Guard/a\nb.cs", "100644")]
     [InlineData(".github/actions/linked", "160000")]
     [InlineData(".GITHUB/workflows/ci.yml", "100644")]
     [InlineData("DYDO.JSON", "100644")]
+    [InlineData("docs/dydo.json", "100644")]
+    [InlineData("docs/deep/Dydo.Json", "100644")]
     public void AnOddlyNamedFileOnAListedPath_IsRefused(string path, string mode)
     {
         CommitNamed(path, mode);

@@ -63,19 +63,21 @@ public sealed class MasterRouteTests : MasterMerge
         AssertRefused(refusal);
     }
 
-    [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base says nothing of what it was judged against, so master refuses it)")]
-    public void APassWithoutABase_IsRefused()
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base in full says nothing sure of what it was judged against, so master refuses it)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APassWithoutAFullBase_IsRefused(bool shortened)
     {
         _m.Arrange = () =>
         {
             var pull = ServedPull();
-            pull["body"] = _m.Lead + Body(PassLine(_m.Head, reviewBase: null));
+            pull["body"] = _m.Lead + Body(PassLine(_m.Head, reviewBase: shortened ? _m.Tip[..12] : null));
             _m.Scenario.PullJson["body"] = pull["body"]!.DeepClone();
             _m.GitHub.On("GET", Pulls, Reply(200, pull));
         };
 
-        AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base");
+        AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base by its full SHA");
     }
 
     // The head's CI ran on the head's own tree. That is the tree master gets only while the head holds master's tip.
@@ -235,6 +237,30 @@ public sealed class MasterRouteTests : MasterMerge
         AssertRefused($"refused: the PASS for {_m.Head[..12]} reviewed against {old[..12]}, but {_m.Head[..12]} already holds master up to {_m.Tip[..12]}");
 
         _m.ReviewedAgainst = _m.Tip;
+        AssertLands();
+    }
+
+    // Of two merge bases git shows a reviewer one, and it may be the one that never held what the commit dropped.
+    [Fact]
+    [Trait("Job", "trap: DYD-4061 a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
+    public void APassOnACommitWithTwoMergeBases_IsRefusedUntilTheSyncedHeadIsReviewed()
+    {
+        _m.Run("branch", "side", Master);
+        _m.CommitOn("side", "side work", ("side.txt", "side\n"));
+        _m.CommitOn(Master, "one", ("one.txt", "one\n"));
+        _m.MergeInto("ticket", Master);
+        _m.Run("merge", "--no-ff", "--no-commit", "side");
+        _m.Run("rm", "-q", "-f", "one.txt");
+        _m.Run("commit", "-m", "merge side into ticket");
+        var passed = _m.Head;
+        _m.MergeInto(Master, "side");
+        _m.MergeInto("ticket", Master);
+        Assert.Equal(2, _m.Run("merge-base", "--all", passed, Master).Split('\n').Length);
+        (_m.Reviewed, _m.ReviewedAgainst) = (passed, _m.Tip);
+
+        AssertRefused($"refused: the PASS for {passed[..12]} is on a commit that shares more than one newest commit with master");
+
+        (_m.Reviewed, _m.ReviewedAgainst) = (null, null);
         AssertLands();
     }
 
