@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 using DynaDocs.Services.Merge;
 using static DynaDocs.Tests.Integration.PushedRepository;
@@ -13,7 +14,7 @@ using static MergeScenario;
 /// commit: the target, <c>feature/x</c> unless a test names another, and <c>ticket</c>, the PR's.
 /// <see cref="Merge"/> runs the command line for the two branches' tips.
 /// </summary>
-internal sealed class RealMerge : IDisposable
+internal sealed partial class RealMerge : IDisposable
 {
     private readonly string _originalDirectory = Environment.CurrentDirectory;
 
@@ -59,6 +60,9 @@ internal sealed class RealMerge : IDisposable
     /// <summary>The commit the PR's PASS names; the PR's head unless a test says otherwise.</summary>
     public string? Reviewed { get; set; }
 
+    /// <summary>The base the PASS names; unless a test says otherwise the one an honest reviewer compares with: into a default branch, what the reviewed commit holds of it.</summary>
+    public string? ReviewedAgainst { get; set; }
+
     /// <summary>The PR's branch name on GitHub.</summary>
     public string HeadRef { get; set; } = "tauntphoenix/dyd-1-frame";
 
@@ -85,7 +89,11 @@ internal sealed class RealMerge : IDisposable
     public string Commit(string message, params (string Path, string Text)[] files)
     {
         foreach (var (path, text) in files)
-            File.WriteAllText(Path.Combine(Scenario.Root, path), text);
+        {
+            var file = Path.Combine(Scenario.Root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+        }
         Run("add", "-A");
         Run("commit", "--allow-empty", "-m", message);
         return Run("rev-parse", "HEAD");
@@ -150,7 +158,8 @@ internal sealed class RealMerge : IDisposable
     /// <summary>Serves the open PR, reviewed and green, with the target at <paramref name="tip"/>.</summary>
     public void Serve(string tip, string head)
     {
-        string[] verdicts = [PassLine(Reviewed ?? head, reviewBase: Base), .. Verdicts == null ? Array.Empty<string>() : [Verdicts]];
+        var against = ReviewedAgainst ?? (Into == Target ? Base : Run("merge-base", Reviewed ?? head, tip));
+        string[] verdicts = [PassLine(Reviewed ?? head, reviewBase: against), .. Verdicts == null ? Array.Empty<string>() : [Verdicts]];
         var pull = Pull(Lead + Body(verdicts));
         pull["base"]!["ref"] = Into;
         pull["head"]!["sha"] = head;
@@ -163,7 +172,7 @@ internal sealed class RealMerge : IDisposable
         GitHub.On("GET", Pulls, [.. open, Reply(200, merged)]);
         GitHub.On("GET", BranchPath, Reply(200, BranchAt(tip)));
         GitHub.On("GET", RulesPath, Reply(200, "[]"));
-        GitHub.On("GET", Compare(Base, tip), Reply(200, """{ "status": "ahead" }"""));
+        GitHub.On("GET", Compare(against, tip), Reply(200, """{ "status": "ahead" }"""));
         GitHub.On("GET", Compare(head, tip), Reply(200, new JsonObject { ["status"] = Contains(tip, head) ? "ahead" : "diverged" }));
         // How a landing on master is written does not hang on this answer, so there it stays unanswered.
         if (Into == Target)
@@ -177,6 +186,33 @@ internal sealed class RealMerge : IDisposable
         GitHub.On("POST", $"{Repo}/git/commits", Reply(201, new JsonObject { ["sha"] = MergeSha }));
         GitHub.On("POST", "graphql", Reply(200, """{ "data": { "updateRefs": { "clientMutationId": null } } }"""));
     }
+
+    /// <summary>
+    /// Runs every git command a refusal prints, as printed, against an origin of its own that holds the ticket under its
+    /// name on GitHub and the target; a merge that conflicts is resolved in <c>shared.txt</c> to the text.
+    /// </summary>
+    public void RunPrintedSteps(string refusal, string? resolution = null)
+    {
+        var steps = StepsRegex().Matches(refusal).Select(match => match.Groups[1].Value.Split(' ')).ToList();
+        Assert.True(steps.Count > 0, refusal);
+        var url = Run("remote", "get-url", "origin");
+        var origin = Path.Combine(Scenario.Root, ".git", "test-origin.git");
+        Run("init", "--bare", "--quiet", origin);
+        Run("remote", "set-url", "origin", origin);
+        Run("push", "--quiet", "--force", "origin", $"ticket:refs/heads/{HeadRef}", Into);
+        foreach (var step in steps)
+        {
+            if (DynaDocs.Services.GitRunner.Run(Scenario.Root, step) is not { Ok: false } stopped)
+                continue;
+            Assert.True(step[0] == "merge" && resolution != null, $"git {string.Join(' ', step)}: {stopped.Text}{stopped.Error}\nof\n{refusal}");
+            Commit("resolve", ("shared.txt", resolution!));
+        }
+        Run("fetch", "--quiet", "origin");
+        Run("remote", "set-url", "origin", url);
+    }
+
+    [GeneratedRegex("^  git (.+?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex StepsRegex();
 
     private bool Contains(string commit, string ancestor) =>
         DynaDocs.Services.GitRunner.Run(Scenario.Root, "merge-base", "--is-ancestor", ancestor, commit).Ok;

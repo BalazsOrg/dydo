@@ -52,6 +52,12 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
         return Ask(what, "ls-tree", "--name-only", commit, "--", path).Length == 0 ? null : Ask(what, "cat-file", "blob", $"{commit}:{path}");
     }
 
+    public IReadOnlyList<string> Files(string commit) =>
+        Ask($"list the files of {CommitSha.Short(commit)}", "ls-tree", "-r", "-z", "--full-tree", "--name-only", commit).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    public IReadOnlyList<string> MergeBases(string first, string second) =>
+        Lines(Ask($"tell what {CommitSha.Short(first)} and {CommitSha.Short(second)} share", "merge-base", "--all", first, second));
+
     public IReadOnlyList<string> ChangedPaths(string from, string to) =>
         Ask($"tell what {CommitSha.Short(to)} changes", "diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", "--name-only", from, to)
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);

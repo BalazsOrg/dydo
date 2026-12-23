@@ -40,7 +40,7 @@ public sealed class MasterRouteTests : MasterMerge
         switch (missing)
         {
             case "no PASS":
-                _m.Reviewed = Stale;
+                _m.Reviewed = _m.Base;
                 break;
             case "a FAIL beside the PASS":
                 _m.Verdicts = $"FAIL - rubric/type: code; candidate {_m.Head}; base {_m.Base}";
@@ -63,19 +63,21 @@ public sealed class MasterRouteTests : MasterMerge
         AssertRefused(refusal);
     }
 
-    [Fact]
-    [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base says nothing of what it was judged against, so master refuses it)")]
-    public void APassWithoutABase_IsRefused()
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base in full says nothing sure of what it was judged against, so master refuses it)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APassWithoutAFullBase_IsRefused(bool shortened)
     {
         _m.Arrange = () =>
         {
             var pull = ServedPull();
-            pull["body"] = _m.Lead + Body(PassLine(_m.Head, reviewBase: null));
+            pull["body"] = _m.Lead + Body(PassLine(_m.Head, reviewBase: shortened ? _m.Tip[..12] : null));
             _m.Scenario.PullJson["body"] = pull["body"]!.DeepClone();
             _m.GitHub.On("GET", Pulls, Reply(200, pull));
         };
 
-        AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base");
+        AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base by its full SHA");
     }
 
     // The head's CI ran on the head's own tree. That is the tree master gets only while the head holds master's tip.
@@ -147,7 +149,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // A person's click, or a merge by hand, is not this command's landing.
     [Theory]
-    [Trait("Job", "contract: dydo-merge-into-master (a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge, a SHA already in the base first (a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2)")]
     [InlineData(true)]
     [InlineData(false)]
     public void ARerunAfterTheLanding_SaysWhoseMergeItWas(bool own)
@@ -180,7 +182,9 @@ public sealed class MasterRouteTests : MasterMerge
             _m.MergeInto("ticket", part);
         }
 
-        Assert.Contains("note: not checked: the user's acceptance of feature/x at its landing walkthrough, which comes before this merge", AssertLands());
+        const string walkthrough = "note: not checked: the user's acceptance of feature/x at its landing walkthrough, which comes before this merge";
+        Assert.Contains(walkthrough, Lines(_m.Merge(dryRun: true).Stdout));
+        Assert.Contains(walkthrough, AssertLands());
     }
 
     // The steps' usual last push would land the restore on the feature branch without a PR or a review.
@@ -200,5 +204,124 @@ public sealed class MasterRouteTests : MasterMerge
         Assert.Contains($"  git push origin HEAD:refs/heads/restore-{revert[..12]}\n", refusal);
         Assert.Contains("open a PR from it into feature/x", refusal);
         Assert.DoesNotContain("HEAD:refs/heads/feature/x", refusal);
+
+        _m.RunPrintedSteps(refusal);
+        Assert.Equal(_m.Head, _m.Run("rev-parse", "origin/feature/x"));
+        _m.MergeInto("ticket", $"origin/restore-{revert[..12]}");
+        AssertLands();
+        Assert.Equal(("ticket", "repair"), (_m.Run("show", "ticket:ticket.txt"), _m.Run("show", "ticket:repair.txt")));
+    }
+
+    // What lands is the head against master's tip; what was reviewed is the commit against the base its PASS names.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (the review saw all that lands); trap: DYD-4036 a sync that drops master's work, passed against an older base, took that work off master")]
+    [InlineData("-s ours")]
+    [InlineData("resolved by hand")]
+    public void ASyncThatDropsMastersWork_IsRefusedWithoutAReviewAgainstThatMaster(string sync)
+    {
+        var old = _m.Tip;
+        _m.CommitOn(Master, "another landing", ("other.txt", "other\n"));
+        _m.Run("switch", "ticket");
+        if (sync == "-s ours")
+        {
+            _m.Run("merge", "-s", "ours", "--no-edit", Master);
+        }
+        else
+        {
+            _m.Run("merge", "--no-ff", "--no-commit", Master);
+            _m.Run("rm", "-q", "-f", "other.txt");
+            _m.Run("commit", "-m", "merge master into ticket");
+        }
+        _m.ReviewedAgainst = old;
+
+        AssertRefused($"refused: the PASS for {_m.Head[..12]} reviewed against {old[..12]}, but {_m.Head[..12]} already holds master up to {_m.Tip[..12]}");
+
+        _m.ReviewedAgainst = _m.Tip;
+        AssertLands();
+    }
+
+    // Of two merge bases git shows a reviewer one, and it may be the one that never held what the commit dropped.
+    [Fact]
+    [Trait("Job", "trap: DYD-4061 a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
+    public void APassOnACommitWithTwoMergeBases_IsRefusedUntilTheSyncedHeadIsReviewed()
+    {
+        _m.Run("branch", "side", Master);
+        _m.CommitOn("side", "side work", ("side.txt", "side\n"));
+        _m.CommitOn(Master, "one", ("one.txt", "one\n"));
+        _m.MergeInto("ticket", Master);
+        _m.Run("merge", "--no-ff", "--no-commit", "side");
+        _m.Run("rm", "-q", "-f", "one.txt");
+        _m.Run("commit", "-m", "merge side into ticket");
+        var passed = _m.Head;
+        _m.MergeInto(Master, "side");
+        _m.MergeInto("ticket", Master);
+        Assert.Equal(2, _m.Run("merge-base", "--all", passed, Master).Split('\n').Length);
+        (_m.Reviewed, _m.ReviewedAgainst) = (passed, _m.Tip);
+
+        AssertRefused($"refused: the PASS for {passed[..12]} is on a commit that shares more than one newest commit with master");
+
+        (_m.Reviewed, _m.ReviewedAgainst) = (null, null);
+        AssertLands();
+    }
+
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R24 (a PASS from before a clean sync names the master it was judged against, and stands)")]
+    public void APassFromBeforeACleanSync_NamesTheOlderBaseAndLands()
+    {
+        (_m.Reviewed, _m.ReviewedAgainst) = (_m.Head, _m.Tip);
+        _m.CommitOn(Master, "another landing", ("other.txt", "other\n"));
+        _m.MergeInto("ticket", Master);
+
+        AssertLands();
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a required check that names an app is green only by that app's run); trap: DYD-4037 a commit status of the same name counted")]
+    [InlineData("a status", false)]
+    [InlineData("another app's run", false)]
+    [InlineData("the app's run", true)]
+    public void ARequiredCheckOfAnApp_IsMetByThatAppAlone(string answer, bool lands)
+    {
+        _m.Arrange = () =>
+        {
+            _m.GitHub.On("GET", _m.RulesPath, Reply(200, """
+                [{ "type": "required_status_checks", "parameters": { "required_status_checks": [{ "context": "gate", "integration_id": 15368 }] } }]
+                """));
+            var gate = Run("gate", "completed", "success");
+            gate["app"] = new JsonObject { ["id"] = answer == "the app's run" ? 15368 : 1 };
+            if (answer == "a status")
+                _m.GitHub.On("GET", Statuses.Replace(Sha, _m.Head), Reply(200, StatusPage(Status("gate", "success"))));
+            else
+                _m.GitHub.On("GET", Runs.Replace(Sha, _m.Head), Reply(200, RunPage(gate)));
+        };
+
+        if (lands)
+            AssertLands();
+        else
+            AssertRefused($"refused: checks on {_m.Head[..12]} are not green: gate from app 15368 missing");
+    }
+
+    // origin/HEAD is set in every ordinary clone.
+    [Fact]
+    [Trait("Job", "contract: dydo-merge-into-master (the route is open where the local origin/HEAD names the default branch)")]
+    public void AnOrdinaryClone_LandsOnMaster()
+    {
+        _m.Run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master");
+
+        AssertLands();
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (a closed PR that never landed is refused)")]
+    public void AClosedPrThatNeverLanded_IsRefused()
+    {
+        _m.Arrange = () =>
+        {
+            var closed = ServedPull();
+            closed["state"] = "closed";
+            _m.GitHub.On("GET", Pulls, Reply(200, closed));
+        };
+
+        AssertRefused("refused: PR #7 is closed");
     }
 }
