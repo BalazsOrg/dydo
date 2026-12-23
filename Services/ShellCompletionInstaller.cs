@@ -82,20 +82,20 @@ public static class ShellCompletionInstaller
         }
     }
 
-    // Written whole beside its place and moved there only while nothing is: no lock needed, and a failure leaves no
-    // empty profile, which for bash would hide ~/.profile.
+    // An exclusive create needs no lock and overwrites nothing that appears meanwhile. A write that fails takes the
+    // new file with it: an empty profile would, for bash, hide ~/.profile.
     private static void CreateWith(string profilePath, string block)
     {
         EnsureProfileDirectory(profilePath);
-        var temporary = $"{profilePath}.{Guid.NewGuid():N}.tmp";
+        using var profile = new FileStream(profilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0);
         try
         {
-            File.WriteAllText(temporary, block);
-            File.Move(temporary, profilePath);
+            profile.Write(Encoding.UTF8.GetBytes(block));
         }
-        finally
+        catch
         {
-            File.Delete(temporary);
+            File.Delete(profilePath);
+            throw;
         }
     }
 
