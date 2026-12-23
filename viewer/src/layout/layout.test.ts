@@ -61,7 +61,7 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above 
     // A-B-C-D is the longest chain. S blocks C beside it and twelve more block D, which must not pull D down among them.
     // The older star of H1 is bigger but only two long.
     const beside = ['S', ...Array.from({ length: 12 }, (_, index) => `T${String(index)}`)];
-    const star = Array.from({ length: 16 }, (_, index) => `H${String(index + 1)}`);
+    const star = Array.from({ length: 20 }, (_, index) => `H${String(index + 1)}`);
     const graph = makeGraph(
       [...above, ...beside.map((id) => opened(id, 5, parent)), ...['D', 'C', 'B', 'A'].map((id) => opened(id, 8, parent)), ...star.map((id) => opened(id, 2, parent))],
       [blocks('S', 'C'), ...beside.slice(1).map((id) => blocks(id, 'D')), blocks('A', 'B'), blocks('B', 'C'), blocks('C', 'D'), ...star.slice(1).map((id) => blocks('H1', id))],
