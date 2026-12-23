@@ -82,9 +82,12 @@ the PR grows, and the same candidate keeps failing.
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs, and it becomes a `Bug` under the ticket judged; a
 `should` becomes its own ticket the Project's landing waits on; a `nit` is one line on the record,
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
-and FAIL, and the relief valve for a looping blocker is the checkpoint: after a third FAIL the
-captain writes one line on the Review, one more round by default, or an escalation when the
-blocker calls for one.
+and FAIL.
+
+If round 3 ends in FAIL, the officer running the rounds writes one line on that round's Review
+ticket before round 4 can begin. By default, the officer orders one more round and writes
+`checkpoint: one more round, because …`. The officer escalates and writes `escalated: …` instead
+only when a blocker is fundamental, is a new requirement or requires the user's involvement.
 
 ## 7. Silent waiting, and its opposite
 
