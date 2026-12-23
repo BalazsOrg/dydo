@@ -1,6 +1,6 @@
 ---
 name: setup-animatic
-description: "Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Run once before the first animatic, or to change a tool."
+description: "Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Skip this skill when the configured tools are ready, even for the first animatic. Run it to choose or change tools."
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ This skill needs the `animatic` skill installed beside it. Below, `<animatic>` i
 Gather the facts yourself before asking anything; the decisions are the user's, the facts are yours.
 
 - `dydo/reference/animatic.md`: does a config already exist? Then this run changes it, and its current choices are the recommended answers. `dydo init` writes dydo's shipped default there, which counts as a config.
-- Node 18+ and `ffmpeg` on `PATH`.
+- Node 18+, `ffmpeg` and `ffprobe` on `PATH`.
 - The voices this machine has: the built-in engine (`say` on macOS, SAPI on Windows or from WSL via `powershell.exe`, `espeak-ng`), and any of `edge-tts`, `piper` or `kokoro` already installed.
 - Which TTS API keys are set, by name only: `test -n "$OPENAI_API_KEY"`, `test -n "$ELEVENLABS_API_KEY"`. Never print a key's value.
 - A stylesheet, brand colours or slide template in the repo, if the user mentioned one.
@@ -54,27 +54,27 @@ Done when every stage has an answer the user gave or accepted.
 
 ## 3. Test each choice
 
-A step that installs a tool (`setup`, a first `build`, an install line from VOICE.md or RENDERER.md) asks the user first: name what it installs and where, and run it once they agree. On Linux x64, Kokoro's install fails on a CUDA download that returns 404: run `setup` with `npm_config_onnxruntime_node_install_cuda=skip` in its environment.
+For each candidate, follow [animatic's local check and approval steps](../animatic/SKILL.md#1-read-the-toolchain) before testing. Run `node "<animatic>/scripts/animatic.mjs" check <flags>`. On `Ready`, skip setup and its question. For a missing component, get direct approval for the single step reported by `check`. Use its identifier in `setup --approved <step> <flags>`, then check again. An interrupted model repair has a separate local recovery step. Get fresh approval for any subsequent download. Choosing a tool gives no permission to install or download it.
 
 A choice is saved only once it works. Collect the flags as you go: the voice flag (`--engine` and `--voice`, or `--tts-command`) and the style flag (`--css`). In a scratch folder outside the repo:
 
 - **Voice**: voice one line, and give the user the file to play:
   ```
-  node <animatic>/scripts/animatic.mjs say "Here's the change, and why it matters." -o voice-test.wav <flags>
+  node "<animatic>/scripts/animatic.mjs" say "Here's the change, and why it matters." -o voice-test.wav <flags>
   ```
-  It prints the voice by name and its words per second. Then `node <animatic>/scripts/animatic.mjs setup <flags>` installs the dependencies and stores that rate for the plan gate. Kokoro speaks only once `setup` has installed it, so for Kokoro run `setup` first.
+  It prints the voice by name and its words per second.
 - **Renderer, style and stitcher together**: build a one-moment storyboard with every flag, and read the PNG:
   ```json
   [{ "say": "This is a test of the animatic toolchain.", "frame": { "type": "title", "kicker": "Setup", "headline": "Toolchain test" } }]
   ```
   ```
-  node <animatic>/scripts/animatic.mjs build storyboard.json --target 0 <flags>
+  node "<animatic>/scripts/animatic.mjs" build storyboard.json --target 0 <flags>
   ```
   For another renderer, render one frame with its recipe and build with it as an `"image"` entry instead.
 
 A failing test is shown to the user with its error. Fix it, or put the choice back to them; picking a fallback is their call.
 
-Done when `say` wrote a file in the chosen voice, `setup` printed `Ready`, and the test `build` ended with `no warnings` and a PNG in the chosen style.
+Done when `say` wrote a file in the chosen voice, `check` printed `Ready`, and the test `build` ended with `no warnings` and a PNG in the chosen style.
 
 ## 4. Write the config
 
