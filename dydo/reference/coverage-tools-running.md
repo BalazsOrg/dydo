@@ -208,6 +208,9 @@ tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/
 only the `dydo.test` feature's tests are owned. The rest of the suite still runs through
 `run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
 
+The gate checks every test file changed since the base, whatever feature you name. It refuses one
+whose tests lack a level or a job, and it refuses a ticket id in a tag's text.
+
 On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
 any DYTEST install or version change, run `dytest gate setup-producers`:
 
