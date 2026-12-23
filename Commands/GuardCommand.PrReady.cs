@@ -12,11 +12,11 @@ using DynaDocs.Utils;
 /// or HEAD differs from its upstream. That tree is the call's directory (the host's per-call cwd or
 /// workdir, else the session's, else the project root), or for a named branch (<c>--head</c>,
 /// <c>gh pr ready BRANCH</c>, a REST <c>head</c> field) every worktree with that branch checked out;
-/// one git lists but cannot open is refused. A clean worktree other than the call's own that is only
-/// behind its upstream holds no unpushed work, so it is noted and refuses nothing (DYD-2504). A refusal
-/// names every tree it checked. A call acting on another repository (host, owner and name) is refused, since its trees are not here, and a call
-/// wrapped in a shell or eval is refused unread. It stops an accident, not a deliberate bypass. A
-/// directory outside git is not this rule's business, wrapped or not.
+/// one git lists but cannot open is refused. A clean worktree other than the call's own whose one
+/// problem is being behind origin's branch of that name is noted and refuses nothing (DYD-2504). A refusal
+/// names every tree it checked. A call acting on another repository (host, owner and name) is refused,
+/// since its trees are not here, and a call wrapped in a shell or eval is refused unread. It stops an
+/// accident, not a deliberate bypass. A directory outside git is not this rule's business, wrapped or not.
 /// </summary>
 public static partial class GuardCommand
 {
@@ -85,23 +85,24 @@ public static partial class GuardCommand
         }
 
         var refused = lines.Count > 0;
-        // The call's own checkout, which its directory may be a folder of.
-        var own = GitRunner.Run(directory, "rev-parse", "--show-toplevel").Text.Trim();
+        // The call's directory may be a folder of its checkout, so the two are compared by git directory.
+        var own = GitDirectory(directory);
         foreach (var (tree, branch) in trees.DistinctBy(t => t.Path, TreePaths))
         {
             var isDirectory = TreePaths.Equals(tree, directory);
-            var problems = isDirectory ? directoryProblems : PrReadyCheck.TreeProblems(tree);
+            var problems = HolderProblems(tree, branch, isDirectory ? directoryProblems : null);
             if (problems == null)
             {
                 lines.Add($"  {tree} holds branch {branch} but is not an available work tree; run git worktree prune or check the branch out again, then retry");
                 refused = true;
                 continue;
             }
-            // Being behind is its one problem, so it is clean and holds no unpushed work.
-            if (problems.Count == 1 && !isDirectory && !TreePaths.Equals(tree, own) && PrReadyCheck.CommitsBehind(tree) is > 0 and var behind)
+            // A head naming an owner may be a fork's branch, which origin's says nothing about.
+            if (branch != null && GitDirectory(tree) != own && !calls.Any(c => c.BranchForm?.EndsWith($":{branch}", StringComparison.Ordinal) == true)
+                && PrReadyCheck.OnlyBehindOrigin(tree, branch, problems) is > 0 and var behind)
             {
-                notices.Add($"NOTICE: {tree} holds branch {branch}, clean and {behind} behind its upstream; the PR shows the pushed branch.");
-                lines.Add($"  Checked: {tree} (clean, only {behind} behind its upstream)");
+                notices.Add($"NOTICE: {tree} holds branch {branch}, clean and {behind} behind origin/{branch}, which the PR shows.");
+                lines.Add($"  Checked: {tree} (clean, only {behind} behind origin/{branch})");
                 continue;
             }
             refused |= problems.Count > 0;
@@ -113,6 +114,12 @@ public static partial class GuardCommand
         notices.ForEach(Console.Error.WriteLine);
         return [];
     }
+
+    // A tree's problems, already read or not, or null when git cannot open it on the branch it is listed for.
+    private static List<string>? HolderProblems(string tree, string? branch, List<string>? read) =>
+        branch != null && !PrReadyCheck.Holds(tree, branch) ? null : read ?? PrReadyCheck.TreeProblems(tree);
+
+    private static string GitDirectory(string directory) => GitRunner.Run(directory, "rev-parse", "--absolute-git-dir").Text.Trim();
 
     private static string CheckedLine(string tree, bool clean, bool projectRootFallback)
     {

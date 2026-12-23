@@ -102,6 +102,58 @@ public sealed class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         Assert.Contains($"Checked: {Wt}", result.Stderr);
     }
 
+    // Behind something, but not behind the branch the PR shows, so topic holds a commit the PR lacks.
+    [Theory]
+    [Trait("Job", "trap: DYD-3718 a holder behind an upstream other than origin's branch of the same name was let through with a commit the PR lacks")]
+    [InlineData("local-tip")]
+    [InlineData("origin/other")]
+    public async Task AnotherWorktreeBehindSomeOtherUpstream_IsRefused(string upstream)
+    {
+        await Checkouts();
+        CommitFile(Wt, "not-pushed.txt");
+        CommitFile(Wt, "next.txt");
+        Git(Wt, "branch", "local-tip");
+        Git(Wt, "push", "-q", "origin", "local-tip:other");
+        Git(Wt, "reset", "-q", "--hard", "HEAD~1");
+        Git(Wt, "branch", $"--set-upstream-to={upstream}");
+
+        var result = await Call("gh pr ready topic");
+
+        Assert.True(Decision(result) == "deny", $"{upstream}: expected a refusal\n{result.Stderr}");
+        Assert.Contains($"Checked: {Wt}", result.Stderr);
+    }
+
+    // The holder's origin/topic says nothing of what another owner's topic shows.
+    [Fact]
+    [Trait("Job", "contract: guard-system-enforcement.md a worktree only behind origin's branch is let through for that branch, not for another owner's branch of the same name")]
+    public async Task AnotherWorktreeBehind_StillRefusesAHeadNamingAnOwner()
+    {
+        await Checkouts();
+        FallBehind(Wt, "topic");
+
+        var result = await Call(Create.Replace("--head topic", "--head other:topic", StringComparison.Ordinal));
+
+        Assert.True(Decision(result) == "deny", result.Stderr);
+        Assert.Contains("0 ahead, 1 behind", result.Stderr);
+    }
+
+    // Without its .git file, git run in wt walks up and answers for the project around it.
+    [Theory]
+    [Trait("Job", "trap: DYD-3718 a listed worktree git cannot open, inside another checkout, was judged by that checkout's state")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABrokenWorktreeInsideACheckout_IsNotJudgedByThatCheckout(bool aroundIsBehind)
+    {
+        await Checkouts();
+        if (aroundIsBehind) FallBehind(TestDir, "feature");
+        File.Delete(Path.Combine(Wt, ".git"));
+
+        var result = await Call("gh pr ready topic");
+
+        Assert.True(Decision(result) == "deny", result.Stderr);
+        Assert.Contains($"{Wt} holds branch topic but is not an available work tree", result.Stderr);
+    }
+
     // The agent's own tree lacks commits the PR shows, so what it tested is not what it opens.
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md the call's own checkout is refused when it is behind, named by branch or not, from its root or a folder in it")]
