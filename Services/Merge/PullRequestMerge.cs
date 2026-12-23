@@ -9,7 +9,7 @@ using static GitHubJson;
 /// <summary>
 /// <c>dydo merge</c>: merge a reviewed PR into its <c>feature/*</c> base with a merge commit, or refuse.
 /// In order: the repository is origin's; a closed PR is reconciled first (its SHA already in a feature
-/// base is success, so a rerun after a lost answer is safe); the base is a feature branch and not the
+/// base, by a merge that keeps the pins, is success, so a rerun after a lost answer is safe); the base is a feature branch and not the
 /// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
 /// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS; the two combine into git's automatic
 /// merge, with no hand-shaped merge into the base among the PR's commits; its checks are green. The merge
@@ -38,36 +38,25 @@ internal sealed partial class PullRequestMerge
     private readonly string _repo;
     private readonly Action<TimeSpan> _wait;
 
-    private PullRequestMerge(MergeCheckout checkout, IGitHubApi github, ICommitGraph commits, int number, string sha, string pin, Action<TimeSpan> wait)
+    private PullRequestMerge(MergeCheckout checkout, MergeSources sources, int number, string sha, string pin)
     {
         _checkout = checkout;
-        _github = github;
-        _commits = commits;
+        _github = sources.GitHub(checkout.Origin.Host);
+        _commits = sources.Commits(checkout.Root);
+        _wait = sources.Wait;
         _number = number;
         _sha = sha;
         _pin = pin;
-        _wait = wait;
         _repo = checkout.Origin.ApiPath;
     }
 
-    /// <param name="pin">The target branch tip the caller pinned; a target at any other tip is refused.</param>
-    /// <param name="connect">Opens GitHub on origin's host; production passes <see cref="GhApi"/>.</param>
-    /// <param name="commits">Reads the commits of the checkout at a path; production asks git.</param>
-    /// <param name="wait">Sleeps between the report's rereads; tests pass a recorder, production sleeps.</param>
-    public static int Run(string currentDirectory, int number, string? sha, string? pin, bool dryRun, Func<string, IGitHubApi> connect,
-        Func<string, ICommitGraph>? commits = null, Action<TimeSpan>? wait = null)
+    public static int Run(string currentDirectory, MergeRequest request, MergeSources sources)
     {
         try
         {
-            sha = sha?.ToLowerInvariant();
-            pin = pin?.ToLowerInvariant();
-            if (sha == null || !FullShaRegex().IsMatch(sha))
-                throw MergeStop.Refused("--match-head-commit takes the full 40-character SHA the reviewer passed");
-            if (pin == null || !FullShaRegex().IsMatch(pin))
-                throw MergeStop.Refused("--match-base-commit takes the full 40-character SHA of the target branch tip you pinned");
-            var checkout = MergeCheckout.Locate(currentDirectory);
-            var graph = commits?.Invoke(checkout.Root) ?? new GitCommitGraph(checkout.Root);
-            return new PullRequestMerge(checkout, connect(checkout.Origin.Host), graph, number, sha, pin, wait ?? Thread.Sleep).Merge(dryRun);
+            var sha = Pin(request.Head, "--match-head-commit takes the full 40-character SHA the reviewer passed");
+            var pin = Pin(request.Target, "--match-base-commit takes the full 40-character SHA of the target branch tip you pinned");
+            return new PullRequestMerge(MergeCheckout.Locate(currentDirectory), sources, request.Number, sha, pin).Merge(request.DryRun);
         }
         catch (MergeStop stop)
         {
@@ -76,6 +65,9 @@ internal sealed partial class PullRequestMerge
             return stop.ExitCode;
         }
     }
+
+    private static string Pin(string? given, string takes) =>
+        given?.ToLowerInvariant() is { } pin && FullShaRegex().IsMatch(pin) ? pin : throw MergeStop.Refused(takes);
 
     private int Merge(bool dryRun)
     {
@@ -103,10 +95,7 @@ internal sealed partial class PullRequestMerge
         var message = CommitMessage(pull, pass);
         var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
-        {
-            Console.WriteLine(AlreadyIntegrated(pull));
-            return ExitCodes.Success;
-        }
+            return AlreadyIntegrated(pull, TipOf(ReadBranch(pull.Base) ?? throw Moved(pull.Base), pull.Base));
         CheckLanded(pull.Base, merge, tree);
         Report(pull, merge, defaultBranch);
         return ExitCodes.Success;
@@ -129,8 +118,7 @@ internal sealed partial class PullRequestMerge
         var tip = IsFeatureBase(pull.Base, ReadDefaultBranch()) ? Text(ReadBranch(pull.Base), "commit", "sha") : null;
         if (tip == null || !Contains(tip, _sha))
             throw MergeStop.Refused($"PR #{_number} is closed");
-        Console.WriteLine(AlreadyIntegrated(pull));
-        return ExitCodes.Success;
+        return AlreadyIntegrated(pull, tip);
     }
 
     private string ReadDefaultBranch()
@@ -258,9 +246,6 @@ internal sealed partial class PullRequestMerge
     private string CommitMessage(PullRequest pull, ReviewVerdict pass) =>
         $"Merge pull request #{_number} from {_checkout.Origin.Owner}/{pull.HeadRef}\n\n{pull.Title}\n\n"
         + $"Dydo-Merge: dydo {DydoVersion.Build}\nReviewed-Candidate: {_sha}\nTarget-Tip: {_pin}\nReview: {(pass.Line.Length > 200 ? pass.Line[..200] : pass.Line)}";
-
-    private string AlreadyIntegrated(PullRequest pull) =>
-        $"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}";
 
     private MergeStop Moved(string target) =>
         MergeStop.Refused($"{target} moved or no longer exists on {_checkout.Origin.FullName}; nothing merged - rerun");

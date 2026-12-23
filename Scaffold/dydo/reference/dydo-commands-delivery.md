@@ -60,7 +60,8 @@ the base pin only adds a refusal. In order, it checks:
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
 - **A closed PR first:** when its base is a feature branch (as below) that already holds the SHA, the
   run prints `already integrated` and exits `0`, so a rerun after a lost answer is safe; any other
-  closed PR is refused.
+  closed PR is refused. The merge that has the SHA as its other parent is checked again as when it
+  landed, against the pin its `Target-Tip` trailer records: a bad landing exits `2` on a rerun too.
 - **The PR:** not a draft, and from the same repository, not a fork.
 - **Base:** refused when it is GitHub's `default_branch`, read fresh on every run, or the local
   `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
@@ -70,7 +71,7 @@ the base pin only adds a refusal. In order, it checks:
 - **Target tip:** the base's tip, read from `GET repos/<owner>/<repo>/branches/<base>`, must equal
   the pin, dry run or real; otherwise
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
-  A closed PR's reconcile compares no pin, since the run's own merge moved the tip.
+  A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
   heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced
   or not, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. An abbreviated
@@ -84,8 +85,10 @@ the base pin only adds a refusal. In order, it checks:
   the repository's config or attributes, so no merge driver decides. A conflict is refused, naming the
   files. So is a hand-shaped merge into the target among the PR's commits: its first parent is a
   commit of the target, and its tree is not the automatic merge of its parents. Both refusals name the
-  fix: merge the target into the ticket branch, resolve it there, and get the resolution a new Review.
-  A conflict resolved that way, on the ticket branch, is accepted under a PASS on the head. No DYTEST
+  fix. For a conflict: merge the target into the ticket branch, resolve it there, and get the resolution
+  a new Review; the head's PASS then covers it. A hand-shaped merge stays in the branch's history, so
+  start the ticket branch again at the merge's other parent, merge the target into that, resolve it
+  there, carry over any later work, and get the result a new Review. No DYTEST
   receipt for the combined tree is asked for yet (DYD-3496).
 - **Checks:** every check suite, latest check run and legacy commit status on the SHA is read to
   the last page. The fixed in-code inert-app list, matched by GitHub App slug, contains only

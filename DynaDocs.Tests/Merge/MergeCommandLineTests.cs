@@ -28,7 +28,7 @@ public sealed class MergeCommandLineTests : IDisposable
     private (int Exit, string Stdout, string Stderr) Invoke(params string[] args)
     {
         Environment.CurrentDirectory = _s.Root;
-        return ConsoleCapture.All(() => MergeCommand.Create(_ => _s.GitHub, _ => _s.Commits).Parse(args).Invoke());
+        return ConsoleCapture.All(() => MergeCommand.Create(_s.Sources).Parse(args).Invoke());
     }
 
     private static string[] Pins(string? head, string? pin) =>

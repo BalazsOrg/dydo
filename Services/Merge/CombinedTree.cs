@@ -23,8 +23,8 @@ internal static class CombinedTree
             var (tree, parents) = commits.Read(merge);
             if (commits.Contains(pin, parents[0]) && !IsAutomatic(commits, tree, parents))
                 throw MergeStop.Refused($"{Short(merge)} is a hand-shaped merge into {target}: its tree is not git's automatic merge of its parents "
-                    + $"{string.Join(" and ", parents.Select(Short))}; re-sync onto the ticket: merge {target} into the ticket branch, "
-                    + "resolve it there, and get the resolution a new Review");
+                    + $"{string.Join(" and ", parents.Select(Short))}; re-sync onto the ticket: start the ticket branch again at {Short(parents[1])}, "
+                    + $"merge {target} into it, resolve it there, carry over any later work, and get the result a new Review");
         }
         return combined.Tree;
     }

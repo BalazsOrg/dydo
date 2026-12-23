@@ -82,6 +82,34 @@ public sealed class CombinedMergeTests : IDisposable
         Assert.Contains("new Review", stderr);
     }
 
+    // The rejected merge stays in the branch's history, so syncing on top of it can never clear the refusal.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R19 (following the refusal's advice lands the PR); trap: DYD-3720 B2")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheAdviceForAHandShapedMerge_ClearsIt(bool withLaterWork)
+    {
+        _m.Diverge();
+        var ticket = _m.Head;
+        _m.Run("switch", "-c", "by-hand", Target);
+        _m.Run("branch", "-f", "ticket", _m.MergeInto("by-hand", "ticket", hand: "one\ntwo\nby hand\n"));
+        var later = withLaterWork ? _m.CommitOn("ticket", "later work", ("later.txt", "later\n")) : null;
+
+        var refused = _m.Merge(dryRun: true);
+        Assert.Equal(1, refused.Exit);
+        Assert.Contains($"start the ticket branch again at {Short(ticket)}, merge {Target} into it, resolve it there", refused.Stderr);
+        Assert.Contains("carry over any later work", refused.Stderr);
+
+        _m.Run("switch", "ticket");
+        _m.Run("reset", "--hard", ticket);
+        _m.MergeInto("ticket", Target, hand: "one\ntwo\nresolved\n");
+        if (later != null)
+            _m.Run("cherry-pick", later);
+
+        var (exit, _, stderr) = _m.Merge();
+        Assert.True(exit == 0, stderr);
+    }
+
     [Fact]
     [Trait("Job", "contract: 4.0.0 spec R19 (a merge into the target of more than two parents has no automatic merge to compare with, and is refused)")]
     public void AnOctopusMergeIntoTheTarget_IsRefused()
