@@ -198,7 +198,8 @@ failed worktree always keeps its branch, and its line says so.
   `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; it also
   wants the branch merged into the current checkout's HEAD, so when it refuses,
   `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
-  still points at the tip found on origin: a branch that moved since is kept. Remote branches are never
+  still points at the tip found on origin: a branch that moved since is kept. As with `git branch -d`, commits that only the deleted
+  branch's own log named, such as one that was amended, go with it. Remote branches are never
   touched.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
   follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
