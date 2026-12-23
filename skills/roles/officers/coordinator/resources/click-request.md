@@ -17,13 +17,19 @@ holds, readiness and landing live. Check for an earlier ask even if its record i
 verify that your outstanding ask is cancelled, superseded or unsafe, promptly retire it through
 the authorised route and give the reason. This includes a changed head or target tip.
 
-**Then correct the record.** The newest line for a PR counts. If it is missing, wrong or in conflict,
-establish the facts live and add the line that is true now. Never repeat an ask to repair a record.
+**Then correct the record.** The newest line for a PR counts. Establish the facts live first.
+Never repeat an ask to repair a record.
+
+- **The line is missing, out of date or in conflict.** Add the line that is true now.
+- **A line names no PR, or several.** Edit that comment so its line names the one right PR.
+  Until then the board prints `click unknown`, whatever you add.
+- **A line names the wrong PR.** Add `Click withdrawn:` with the wrong PR's URL, then the true line for the right one.
 
 ## Record each step
 
 Add a top-level comment, never a reply, to the change's own ticket while it is open.
 Open it with the step's line. Name one PR on that line and no other. Put details below it.
+Leave out credentials, private links and recovery instructions.
 
 - **Ask.** Verify “Land and close” steps 1–4 in [A writer's handoff](writer-handoff.md),
   green PR CI and, for a one-way PR, the recovery plan. Ask once through the authorised route.
