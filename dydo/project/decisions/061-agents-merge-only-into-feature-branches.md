@@ -167,6 +167,14 @@ The writer makes the change mergeable and hands it back In Review. The writer's
 officer opens the Review beside the work ticket and, on a PASS, performs the
 merge where this record permits it. Merge is the officer's resource.
 
+On 14 December 2026 Balázs limited the officer to two-way PRs. On
+[who merges which PR](https://linear.app/bodnar-balazs/issue/DYD-1619#comment-eeb5a879-29df-43a8-b4dd-ac9c529d53bb)
+the words were "And of course one door prs require me." The
+[approval of the wording](https://linear.app/bodnar-balazs/issue/DYD-1619#comment-93b66df5-d69f-446f-8397-1f1515b723ae)
+was "Blessed". Only the user merges a one-way PR. The approved Merge resource applies this
+to `feature/*` branches too. The officer merges only an authorised two-way PR. After either
+merge the officer verifies the result and closes the change with its included parts.
+
 On [Merge as a ticket Type](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-03f160eb-f5f2-4f4d-942d-9c011c0219b2),
 Balázs said "Drop it then." The recorded decision retires the Merge Type and
 label. The "Merge Sub-ticket" in §6 is historical. A change can reach Done

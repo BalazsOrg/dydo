@@ -7,7 +7,7 @@ date: 2026-10-28
 
 # 059 - Inquisition Rebuilt: Area Map, Three Phases, Rounds Until Clean
 
-> The [proposed amendment of 2026-12-13](#amendment-2026-12-13---inquisition-scope-and-root-triage)
+> The [amendment of 2026-12-13](#amendment-2026-12-13---inquisition-scope-and-root-triage)
 > records Inquisition as a Review scope and assigns triage to the root Review captain.
 
 > **Amended 2026-11-18:** [the accepted staffing amendment below](#amendment-2026-11-18---inquisition-staffing) replaces doctrine 3's commission question and the same requirement in ruling 9 and Consequences.
@@ -224,6 +224,9 @@ The round keeps its single nit ticket.
 Doctrine 5 and ruling 9 on clean rounds stand. A should alone allows a PASS but leaves the
 round short of clean. The next round waits for the blocker and should fixes, then
 starts from zero with a fresh map. Landing requires a round with neither.
+[DR 058](./058-review-severities-blocker-should-nit.md#amendment-2026-12-13---review-rounds-and-findings)
+records the 22 December decision on which open shoulds hold the 4.0.0 landing. That decision
+does not mention clean rounds.
 
 ## Consequences
 

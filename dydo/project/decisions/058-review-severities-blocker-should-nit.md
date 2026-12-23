@@ -7,9 +7,10 @@ date: 2026-10-28
 
 # 058 - Review Severities: Blocker, Should, Nit
 
-> The [proposed amendment of 2026-12-13](#amendment-2026-12-13---review-rounds-and-findings)
+> The [amendment of 2026-12-13](#amendment-2026-12-13---review-rounds-and-findings)
 > records who gives the verdict and where findings go. It supersedes the Fix ticket and
-> Shoulds batch routes in the DR 070 note below.
+> Shoulds batch routes in the DR 070 note below. It also records the narrower rule of 2026-12-22
+> for which open shoulds hold the 4.0.0 landing.
 
 > **§1 amended by [070 - Statuses as Sub-tickets, Shoulds and the Map](./070-statuses-as-sub-tickets-shoulds-and-the-map.md)** for where a blocker and a should go, and who registers a should, only: a blocker becomes a Blocker ticket inside the round's Fix ticket, and `Implementing` is deleted (C1, C3); a should is its own ticket under the ticket where it was found, registered by the round's holder, collected later in a Shoulds batch (C9). The severities and the verdict rule stand. The rest remains in force.
 
@@ -116,8 +117,16 @@ he said "We should block a project from landing if it has shoulds. And I like th
 The root Review captain files a should as a Bug with Severity `should` under the ticket
 where it was found. It stays there even when its parent is `Done`. The decision calls
 for it to be discoverable as `pickable` on `dydo survey board`. This replaces moving it
-to a Shoulds batch. Any open should in the Project blocks landing, even after its
-parent closes.
+to a Shoulds batch. Under this ruling of 2 December, any open should in the Project
+blocks landing, even after its parent closes.
+
+**The 4.0.0 landing, decided on 22 December 2026.** For dydo 4.0.0 only, the
+[release cut](https://linear.app/bodnar-balazs/issue/DYD-1076#comment-a61b549f-00e9-4fe3-87fb-dea8feb8870b)
+narrows the ruling above. Balázs was asked whether to hold 4.0.0 only for fixes to broken
+behaviour, data loss or security holes, and move the rest to 4.0.1. The answer was
+"I can get behind this, I want to get 4.0.0 as soon as possible (while still not rushing it too much)".
+An open should holds that landing only if it fixes one of those three. Every other should
+moves to 4.0.1. The decision covers this landing and sets no rule for later ones.
 
 ## Consequences
 

@@ -9,7 +9,7 @@ participants: [balazs, Claude admiral]
 
 # 050 - Officers, Crew and Skills: Hats Retired
 
-> The [proposed amendment of 2026-12-13](#amendment-2026-12-13---ticket-holders-and-native-helpers)
+> The [amendment of 2026-12-13](#amendment-2026-12-13---ticket-holders-and-native-helpers)
 > explains why returning a result no longer distinguishes crew from captains.
 
 A **role** is a skill that carries an identity, and there are two kinds of role. **Officers** hold
