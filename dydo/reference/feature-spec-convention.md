@@ -15,7 +15,7 @@ is its `Spec: <Project>` Linear document, which the map holder writes and refine
 
 A spec is a Linear document on its Project, never a file in the repository. The Project's spec is
 its `Spec: <Project>` document; a big feature may have its own document on the same Project. Linear
-keeps each document's history. The singular `dydo/project/` holds durable decisions and evidence.
+keeps each document's history. `dydo/project/` holds durable decisions and evidence.
 
 Give each feature spec these headings:
 
