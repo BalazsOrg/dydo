@@ -38,8 +38,8 @@ harness improvement, read from the papercuts, and bro his corrective for agent-s
   holds a row on the map but no role.
 - **Envoys** are ticket captains on HITL Question, Grilling, Walkthrough, Wayfinding and Enablement
   tickets, each loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
-- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
-  Review, Findings or Research resource; a captain's level says how many layers of sub-captains may
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Change,
+  Verdict, Findings or Answer resource and the `implement`, `review` or `research` skill; a captain's level says how many layers of sub-captains may
   work below it.
 - **Native helpers** are native sub-agents a captain starts for lookups and side work: they hold no
   ticket, load no role, share the captain's checkout, and the captain commits their work.

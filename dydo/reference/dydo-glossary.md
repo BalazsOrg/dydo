@@ -212,7 +212,8 @@ walkthrough renamed or retired four roles (DYD-1082 1bc04dce changes 4, 5, 7, 9)
 coordinator; `code-writer` and `docs-writer` are one `implementer`; the inquisitor kind is gone, its
 phases now reviewer lenses; `what-would-balazs-do` retired into the ticket captain's council-chair
 resource. The crew kinds then retired too (DYD-1558): `implementer`, `reviewer`, `research` and
-`scout` became the ticket captain's Implement, Review, Findings and Research resources, every
+`scout` became the ticket captain's Change, Verdict, Findings and Answer resources with the
+`implement`, `review` and `research` skills (DYD-1619), every
 agent dispatched onto a ticket is its captain, and a lookup goes to a native helper. None of these
 words creates a file, command, lifecycle, or Linear type.
 
