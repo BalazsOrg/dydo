@@ -48,8 +48,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    `README.md`, or holds among its sources, paired with the project file where the README or the
    reference puts it, except every upstream skill's **test tree**: the files a tag up to new holds
    in a `test` or `tests` folder inside a `skills/<category>/<name>/` folder. dydo keeps and runs
-   those upstream; every other test file under `skills/` is the project's and stays. Leave out dydo's own
-   `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
+   those upstream; every other test file under `skills/` is the project's and stays. Leave out
+   dydo's own `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
    only through `init`'s sources.
 
    Each file's base is the upstream text it derives from: match each revision in
@@ -128,8 +128,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    - Project deleted a file upstream changed: ask the user.
    - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
      or deletes the file): follow the step instead of asking, and list it.
-   - Test tree files (step 4) the project tracks: `git rm` exactly those paths, edited or not, and
-     list them. In a skill that collides (step 4), wait for the user's decision.
+   - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
+     at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
+     holds the project's text: keep it, report it and ask the user, unless the last recorded update
+     says they kept it. Record their answer in step 9's report.
    - Remove directories the deletions leave empty.
    - A skill, or a doc under the docs root, that only the project has: leave it alone.
 
@@ -164,7 +166,7 @@ changes as outstanding. Limit "current" to files you proved current against that
      every project-only skill is linked in each of those folders;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
    - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
-     project's own or waits for the user's decision: the project tracks no upstream test tree;
+     project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
    - each protected file the user applied equals its merge result, line endings aside;
    - every Upgrade step step 5 kept is applied or listed for the user;
    - `dydo check` exits 0; warnings are fine;
