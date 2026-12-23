@@ -68,9 +68,9 @@ if float(factor) != 1:
     clock = types.SimpleNamespace(**vars(time))
     clock.monotonic = lambda: base + (time.monotonic() - base) * float(factor)
     code_check.time = code_check_rows.time = clock
-if entry != "code_check":
-    runpy.run_path(str(Path(folder) / (entry + ".py")), run_name="__main__")
-sys.exit(code_check.main())
+if entry == "code_check":
+    sys.exit(code_check.main())
+runpy.run_path(str(Path(folder) / (entry + ".py")), run_name="__main__")
 """
 
 # A second member of a stand-in's process group: it records its pid, then waits. On SIGINT it
