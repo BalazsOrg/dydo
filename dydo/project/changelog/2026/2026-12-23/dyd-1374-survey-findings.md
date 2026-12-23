@@ -29,4 +29,5 @@ The board asks Linear for a linked ticket's id instead of the whole ticket, so i
 - `Models/SurveyConfig.cs`, `Models/DydoConfig.cs` and `Serialization/DydoConfigJsonContext.cs`
 - `DynaDocs.Tests/Survey/` and `DynaDocs.Tests/Map/`
 - The command reference and its scaffold copy, `dydo/reference/configuration.md`, `dydo/understand/work-model.md`,
-  `dydo/understand/architecture.md`, `README.md`, `npm/README.md` and this entry
+  `dydo/understand/architecture.md`, `about-dynadocs.md` and its scaffold copy, `README.md`,
+  `npm/README.md` and this entry
