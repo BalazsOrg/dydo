@@ -93,7 +93,7 @@ class StaticVerdictTests(unittest.TestCase):
         self.root = Path(folder.name)
         self.git("init", "-q", "-b", "main")
         static = {"static": {"state": "configured"}}
-        self.write(f"{TOOLS}/gap_check.json", json.dumps({"stacks": [{"name": "node", "capabilities": static}]}))
+        self.write(f"{TOOLS}/code_check.json", json.dumps({"stacks": [{"name": "node", "capabilities": static}]}))
         self.write("old.js", "1")
         self.commit("one")
         self.git("tag", "v1.0.0")
@@ -153,7 +153,7 @@ class StaticVerdictTests(unittest.TestCase):
         """Job: contract: DR 068 G5, a CI job measures one stack and judges that stack's changed files, never an
         unmeasured stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
         static = {"static": {"state": "configured"}}
-        self.write(f"{TOOLS}/gap_check.json", json.dumps({"stacks": [
+        self.write(f"{TOOLS}/code_check.json", json.dumps({"stacks": [
             {"name": "node", "capabilities": static}, {"name": "python", "capabilities": static}]}))
         self.commit("three")
         self.judge([{"gate": "cognitive", "path": "new.js"}])

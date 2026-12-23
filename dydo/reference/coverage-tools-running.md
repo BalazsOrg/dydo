@@ -1,5 +1,5 @@
 ---
-explains: ["DynaDocs.Tests/coverage/gap_check.py", "DynaDocs.Tests/coverage/gap_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/CodeCheckCommand.cs", "dytest.profile.json"]
+explains: ["DynaDocs.Tests/coverage/code_check.py", "DynaDocs.Tests/coverage/code_check_*.py", "DynaDocs.Tests/coverage/code_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/CodeCheckCommand.cs", "dytest.profile.json"]
 area: reference
 type: reference
 ---
@@ -16,14 +16,14 @@ PowerShell's `& $py` below:
 
 ```powershell
 $py = ".static-gates/python/Scripts/python.exe"
-& $py DynaDocs.Tests/coverage/gap_check.py --help
-& $py DynaDocs.Tests/coverage/gap_check.py all
-& $py DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter FullyQualifiedName~ParserTests
-& $py DynaDocs.Tests/coverage/gap_check.py gate static
-& $py DynaDocs.Tests/coverage/gap_check.py report coverage --stack python,node
-& $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE --stack dotnet
-& $py DynaDocs.Tests/coverage/gap_check.py capabilities
-& $py DynaDocs.Tests/coverage/gap_check.py --force-run
+& $py DynaDocs.Tests/coverage/code_check.py --help
+& $py DynaDocs.Tests/coverage/code_check.py all
+& $py DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- --filter FullyQualifiedName~ParserTests
+& $py DynaDocs.Tests/coverage/code_check.py gate static
+& $py DynaDocs.Tests/coverage/code_check.py report coverage --stack python,node
+& $py DynaDocs.Tests/coverage/code_check.py gate mutation --since BASE --stack dotnet
+& $py DynaDocs.Tests/coverage/code_check.py capabilities
+& $py DynaDocs.Tests/coverage/code_check.py --force-run
 ```
 
 `all` runs test rows only. Each `gate` operation and `report coverage` runs exactly the named
@@ -61,7 +61,7 @@ Every operation that runs children (`all`, `test`, `gate`, `report` and `--force
 time, so that one cap covers every child. The cap is 8G; Linux also disables swap. `DYDO_MEMORY_MAX`, in
 systemd size syntax such as `256M`, `1.5G` or a byte count, may lower it. A higher or malformed
 value exits 2 before any child runs; a raised one says "a cap hit is a finding; raising the cap is
-not allowed". `run_tests.py` imports the same cap from `gap_check.py` and applies it when it runs
+not allowed". `run_tests.py` imports the same cap through `gap_check.py`, the runner's old name, and applies it when it runs
 directly; on Linux it inherits the facade's, and on Windows it creates its own nested job.
 
 On Linux the facade reads its cgroup v2 ancestry from `/proc/self/cgroup` and `/sys/fs/cgroup`:

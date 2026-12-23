@@ -19,7 +19,7 @@ import sys
 import time
 import unittest
 
-from facade_fixture import COVERAGE, FacadeRepository, git
+from facade_fixture import COVERAGE, RUNNER_FILES, FacadeRepository, git
 
 DOTNET = """import json, os, sys, time
 from pathlib import Path
@@ -64,7 +64,7 @@ class IsolatedRunnerTests(unittest.TestCase):
         self.fixture = FacadeRepository(self)
         self.repo, self.env = self.fixture.scratch / "project", self.fixture.environment
         (self.repo / "DynaDocs.Tests/coverage").mkdir(parents=True)
-        for name in ("run_tests.py", "gap_check.py"):
+        for name in ("run_tests.py", "gap_check.py", *RUNNER_FILES):
             shutil.copy2(COVERAGE / name, self.repo / "DynaDocs.Tests/coverage" / name)
         (self.repo / "skills/craft/alpha").mkdir(parents=True)
         (self.repo / "skills/craft/alpha/SKILL.md").write_text("alpha")
@@ -269,8 +269,8 @@ class DirectRunCapHitTests(unittest.TestCase):
     setUp, snapshots = IsolatedRunnerTests.setUp, IsolatedRunnerTests.snapshots
 
     BOOTSTRAP = ("import sys\nfrom pathlib import Path\nfolder, root, own = sys.argv[1:4]\ndel sys.argv[1:4]\n"
-                 "sys.path.insert(0, folder)\nimport gap_check\n"
-                 "gap_check.CGROUP_ROOT, gap_check.SELF_CGROUP = Path(root), Path(own)\n"
+                 "sys.path.insert(0, folder)\nimport code_check_memory\n"
+                 "code_check_memory.CGROUP_ROOT, code_check_memory.SELF_CGROUP = Path(root), Path(own)\n"
                  "import run_tests\nrun_tests.capped_main()\n")
 
     def test_an_oom_kill_during_a_direct_run_fails_it_with_the_finding(self):

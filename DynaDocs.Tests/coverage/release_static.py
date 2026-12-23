@@ -3,7 +3,7 @@
 Usage: python release_static.py --released TAG...
        python release_static.py --since REF [--stack NAME]
 
-`gap_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
+`code_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
 since REF or the last release fails this one. So does a type error in any file, one no file of this tree is named
 in, and a stack that was not measured at this commit. `--stack` judges the one stack a CI job measured. The last
 release is the newest of the published TAGs that this commit follows: a tag whose own release was refused is not
@@ -37,7 +37,7 @@ def listed(root, *args):
 
 
 def static_stacks(root):
-    manifest = json.loads((root / "DynaDocs.Tests/coverage/gap_check.json").read_text(encoding="utf-8"))
+    manifest = json.loads((root / "DynaDocs.Tests/coverage/code_check.json").read_text(encoding="utf-8"))
     return [stack["name"] for stack in manifest["stacks"] if stack["capabilities"]["static"]["state"] == "configured"]
 
 

@@ -266,7 +266,7 @@ jobs:
 
       # The .NET tests that gate are ci.yml's, required by the ci job above.
       - name: Run the Python, Node and viewer suites
-        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py all --stack python,node,viewer
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/code_check.py all --stack python,node,viewer
 
       # The selection statechart-platforms.json names, the tests that reach the statechart's
       # Windows-native code. Each selected name must run once and pass, unskipped.
@@ -283,7 +283,7 @@ jobs:
       - name: Measure the static rules over the whole tree
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/gap_check.py gate static
+        run: .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/code_check.py gate static
 
       - name: Gate the static findings in the files this release changes
         if: ${{ !cancelled() }}

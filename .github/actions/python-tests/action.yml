@@ -108,4 +108,4 @@ runs:
         DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
         DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
       shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
-      run: ${{ inputs.python }} DynaDocs.Tests/coverage/gap_check.py test --stack python
+      run: ${{ inputs.python }} DynaDocs.Tests/coverage/code_check.py test --stack python

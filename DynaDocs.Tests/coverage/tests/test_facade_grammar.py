@@ -175,7 +175,7 @@ class FacadeGrammarTests(unittest.TestCase):
                   ({"schema": 1, "artifactRoot": "results", "stacks": [self.two[0], self.two[0]]}, None)]
         for manifest, _ in broken:
             with self.subTest(manifest=str(manifest)[:60]):
-                path = self.facade.repo / "tools/gap_check.json"
+                path = self.facade.repo / "tools/code_check.json"
                 path.write_text(manifest if isinstance(manifest, str) else json.dumps(manifest), encoding="utf-8")
 
                 outcome = self.facade.run("all")
