@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
+import { loadGraph } from '../fixtures/loadGraph';
 import type { Graph } from '../src/api/types';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
@@ -29,7 +30,7 @@ export async function serveFixtures(page: Page): Promise<Served> {
   await page.route('**/api/graph?*', (route) => {
     const file = served.graphs[new URL(route.request().url()).searchParams.get('project') ?? ''];
     if (file === undefined) return notFound(route);
-    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, fixture<Graph>(file));
+    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, loadGraph(file));
   });
   return served;
 }

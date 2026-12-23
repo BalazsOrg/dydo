@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Graph } from '../src/api/types';
-import { DYDO_TEAM, everyPlate, fixture, issueId, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { DYDO_TEAM, everyPlate, issueId, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const scenario = fixture<Graph>('graph-scenario.json');
-const large = fixture<Graph>('graph-large.json');
+const scenario = loadGraph('graph-scenario.json');
+const large = loadGraph('graph-large.json');
 
 async function openScenario(page: Page) {
   const served = await serveFixtures(page);

@@ -7,8 +7,9 @@ using static DynaDocs.Tests.Map.LinearJson;
 /// <summary>
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers
 /// dydo's queries: each Project issue a node with its relations both ways, and issues outside the Project
-/// only as their far ends. Issue n is DYD-n, "Issue n", opened just after issue n-1 and changed just now.
-/// The board's read gets only what its filter asks for: open issues, completed Reviews and spec documents.
+/// only as their far ends or when asked for by id. Issue n is DYD-n, "Issue n", opened just after issue n-1
+/// and changed just now, which is also when a closed one was closed. The board's read gets only what its
+/// filter asks for: open issues, completed Reviews and spec documents; so does the map's.
 /// </summary>
 internal sealed class LinearBoard
 {
@@ -71,6 +72,13 @@ internal sealed class LinearBoard
         return this;
     }
 
+    /// <summary>It was closed this many hours ago.</summary>
+    public LinearBoard Closed(int number, int hours)
+    {
+        _issues[number] = _issues[number] with { ClosedHours = hours };
+        return this;
+    }
+
     public LinearBoard Blocks(int from, int to, string? id = null) => Relate("blocks", from, to, id);
 
     public LinearBoard Related(int from, int to) => Relate("related", from, to, null);
@@ -106,9 +114,13 @@ internal sealed class LinearBoard
         if (call.Operation == "LinkedIssues")
             return Linked(call.Query);
 
+        var window = LinearQueries.AsksForTheMapWindow(call);
+        if (call.Operation is "MapAncestors" or "MapLinkedIssues")
+            return LinkedPage([.. Named(call.Query).Where(issue => !window || OnMap(issue)).Select(issue => NodeOf(issue, true)[1..^1])]);
+
         var board = call.Operation == "BoardIssues";
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)))
-            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, board)).ToList();
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)) && (!window || OnMap(issue)))
+            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, call.Operation != "ProjectIssues")).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
@@ -116,9 +128,12 @@ internal sealed class LinearBoard
     }
 
     // Linear leaves archived issues out of a query that does not ask for them.
+    private IEnumerable<Item> Named(string query) =>
+        _issues.Values.Where(issue => !issue.Archived && query.Contains($"\"id-{issue.Number}\"", StringComparison.Ordinal));
+
     private string Linked(string query)
     {
-        var nodes = _issues.Values.Where(issue => !issue.Archived && query.Contains($"\"id-{issue.Number}\"", StringComparison.Ordinal))
+        var nodes = Named(query)
             .Select(issue => $$"""{"id":"id-{{issue.Number}}","labels":{{Labels([.. issue.Labels.Split(',').Where(label => label == "Review")])}}}""");
         return $$"""{"data":{"issues":{{Connection(string.Join(",", nodes))}} } }""";
     }
@@ -136,6 +151,9 @@ internal sealed class LinearBoard
         issue.Type is not ("completed" or "canceled" or "duplicate")
         || (issue.Type == "completed" && issue.Labels.Split(',').Contains("Review"));
 
+    private static bool OnMap(Item issue) =>
+        issue.Type is not ("completed" or "canceled" or "duplicate") || issue.ClosedHours <= 72;
+
     private string Created(Item issue) => _today.AddDays(-issue.DaysOld).AddSeconds(issue.Number).ToString("O");
 
     private static IEnumerable<string> Of(List<(int Issue, string Json)> items, int issue) =>
@@ -145,7 +163,7 @@ internal sealed class LinearBoard
     {
         var comments = Of(_comments, issue.Number).ToList();
         return $$"""
-            ,"createdAt":"{{Created(issue)}}","updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            ,"updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
             "comments":{{Connection(string.Join(",", comments.Take(CommentsRead)), more: comments.Count > CommentsRead, cursor: "k1")}}
             """;
     }
@@ -158,7 +176,7 @@ internal sealed class LinearBoard
             .Select(r => Incoming(r.Id, r.Type, FarEnd(r.From, board)))),
             more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
-    // The board asks for a linked ticket's id alone; the map and the digest read it whole.
+    // The board and the map ask for a linked ticket's id alone; the digest reads it whole.
     private string FarEnd(int number, bool board) => board ? $"\"id\":\"id-{number}\"" : Json(_issues[number], board);
 
     private string Json(Item issue, bool board)
@@ -167,9 +185,18 @@ internal sealed class LinearBoard
             issue.Number, issue.Type, issue.Project, issue.Assignee, parent: Parent(issue, board),
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
+        json = json.Replace(Times, TimesOf(issue), StringComparison.Ordinal);
         if (issue.Title is { } title)
             json = json.Replace($"\"title\":\"Issue {issue.Number}\"", $"\"title\":\"{title}\"", StringComparison.Ordinal);
         return issue.Archived ? Archived(json) : json;
+    }
+
+    private string TimesOf(Item issue)
+    {
+        var closed = $"\"{DateTimeOffset.UtcNow.AddHours(-issue.ClosedHours):O}\"";
+        return $$"""
+            "createdAt":"{{Created(issue)}}","completedAt":{{(issue.Type == "completed" ? closed : "null")}},"canceledAt":{{(issue.Type is "canceled" or "duplicate" ? closed : "null")}}
+            """;
     }
 
     private string Parent(Item issue, bool board)
@@ -191,5 +218,7 @@ internal sealed class LinearBoard
         public int DaysOld { get; init; }
 
         public int QuietMinutes { get; init; }
+
+        public int ClosedHours { get; init; }
     }
 }
