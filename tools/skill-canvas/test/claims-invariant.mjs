@@ -71,7 +71,8 @@ const boxBody = (d, f) => d.fn(f => {
     if(span < 4) small.push({x, y});
     else if(!hit.closest('.hd, pre.prose')) points.push({x, y});
   }
-  return points.length ? points[Math.floor(f * points.length)] : small.length ? {near: small[Math.floor(f * small.length)]} : null;
+  if(points.length) return points[Math.floor(f * points.length)];
+  return small.length ? {near: small[Math.floor(f * small.length)]} : null;
 }, f);
 
 // One run: a fresh page on the tab at the size, a box selected, then the shuffled actions.
