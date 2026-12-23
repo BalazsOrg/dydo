@@ -103,6 +103,9 @@ internal sealed class LinearBoard
         if (call.Operation == "IssueCommentsPage")
             return $$"""{"data":{"issue":{"comments":{{Connection(string.Join(",", Of(_comments, int.Parse(call.Var("id")![3..], System.Globalization.CultureInfo.InvariantCulture)).Skip(CommentsRead)))}} } } }""";
 
+        if (call.Operation == "LinkedIssues")
+            return Linked(call.Query);
+
         var board = call.Operation == "BoardIssues";
         var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)))
             .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, board)).ToList();
@@ -110,6 +113,14 @@ internal sealed class LinearBoard
         var more = (page + 1) * PageSize < nodes.Count;
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
         return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
+    }
+
+    // Linear leaves archived issues out of a query that does not ask for them.
+    private string Linked(string query)
+    {
+        var nodes = _issues.Values.Where(issue => !issue.Archived && query.Contains($"\"id-{issue.Number}\"", StringComparison.Ordinal))
+            .Select(issue => $$"""{"id":"id-{{issue.Number}}","labels":{{Labels([.. issue.Labels.Split(',').Where(label => label == "Review")])}}}""");
+        return $$"""{"data":{"issues":{{Connection(string.Join(",", nodes))}} } }""";
     }
 
     private string ProjectFields()
@@ -166,7 +177,7 @@ internal sealed class LinearBoard
         if (issue.Parent is not { } parent)
             return "null";
         var above = _issues[parent];
-        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))}" : "";
+        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, board)}" : "";
         return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
     }
 

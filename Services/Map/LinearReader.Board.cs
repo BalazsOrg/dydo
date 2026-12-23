@@ -30,7 +30,7 @@ internal sealed partial class LinearReader
               nodes {
                 ...IssueFields
                 createdAt updatedAt
-                parent { state { type } labels(first: 10) { nodes { name color } } }
+                parent { state { type } labels(first: 10) { nodes { name color } } parent { id parent { id parent { id parent { id } } } } }
                 attachments(first: 10) { nodes { {{AttachmentFields}} } pageInfo { hasNextPage endCursor } }
                 comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
                 relations(first: 25) { nodes { {{RelationFields}} } pageInfo { hasNextPage endCursor } }
@@ -72,17 +72,62 @@ internal sealed partial class LinearReader
             var comments = await CollectAsync(node, "comments", "IssueCommentsPage", CommentFields,
                 item => new Comment(When(item, "createdAt"), Text(item, "body"), Optional(item, "parent") is not null), ct);
             details[id] = new DetailsForIssue(When(node, "createdAt"), When(node, "updatedAt"), attachments, comments,
-                Optional(node, "parent") is { } parent ? new(Text(parent.GetProperty("state"), "type"), Labels(parent)) : null);
+                Optional(node, "parent") is { } parent ? new(Text(parent.GetProperty("state"), "type"), Labels(parent)) : null,
+                [.. Ancestors(node)]);
         }
 
         var specs = project.GetProperty("documents").GetProperty("nodes").EnumerateArray()
             .Select(document => new Document(Text(document, "title"), Text(document, "url"))).ToList();
+        List<MapIssue> issues = [.. nodes.Select(ToIssue)];
+        var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
         return new LinearBoardRead(
             new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
-            [.. nodes.Select(ToIssue)],
+            issues,
             // Both ends of a relation inside the Project send it.
-            [.. relations.Where(relation => relation.Type is "blocks" or "related").DistinctBy(relation => relation.Id)],
-            details);
+            [.. relations.Where(relation => relation.Type is "blocks" or "related" && !archived.Contains(relation.From) && !archived.Contains(relation.To))
+                .DistinctBy(relation => relation.Id)],
+            details, reviews);
+    }
+
+    // A Review without a parent may be placed by its links alone, so what stands at their other end matters: an
+    // archived ticket is no link, and another Review is not the work. The issues read say that for themselves; the
+    // few others are asked about by id, which cost 3 requests on 2026-12-23 where asking on every relation cost a hundred.
+    private async Task<(HashSet<string> Archived, HashSet<string> Reviews)> ReadLinkedAsync(
+        List<MapIssue> issues, List<MapRelation> relations, CancellationToken ct)
+    {
+        var known = issues.Select(issue => issue.Id).ToHashSet();
+        var placedByLinks = issues.Where(issue => issue.ParentId is null && issue.Labels.Exists(label => label.Name == "Review"))
+            .Select(issue => issue.Id).ToHashSet();
+        var asked = relations.Where(relation => placedByLinks.Contains(relation.From)).Select(relation => relation.To)
+            .Concat(relations.Where(relation => placedByLinks.Contains(relation.To)).Select(relation => relation.From))
+            .Where(id => !known.Contains(id)).ToHashSet();
+        var reviews = new HashSet<string>();
+        if (asked.Count == 0)
+            return ([], reviews);
+
+        var archived = new HashSet<string>(asked);
+        var query = $$"""
+            query LinkedIssues($after: String) {
+              issues(first: 100, after: $after, filter: { id: { in: [{{string.Join(", ", asked.Select(id => $"\"{id}\""))}}] } }) {
+                nodes { id labels(first: 1, filter: { name: { eq: "Review" } }) { nodes { name } } }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+            """;
+        // Linear leaves archived issues out of the answer.
+        await PageAsync(query, [], data => data.GetProperty("issues"), node =>
+        {
+            archived.Remove(Text(node, "id"));
+            if (node.GetProperty("labels").GetProperty("nodes").GetArrayLength() > 0)
+                reviews.Add(Text(node, "id"));
+        }, ct);
+        return (archived, reviews);
+    }
+
+    private static IEnumerable<string> Ancestors(JsonElement issue)
+    {
+        for (var parent = Optional(issue, "parent"); parent is { } above; parent = Optional(above, "parent"))
+            yield return Text(above, "id");
     }
 
     // The issue's own page of a connection, then the rest of it when it overflows.

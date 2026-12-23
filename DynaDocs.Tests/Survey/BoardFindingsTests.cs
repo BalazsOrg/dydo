@@ -95,20 +95,23 @@ public sealed class BoardFindingsTests : IDisposable
 
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S23 (one thread link on two open tickets where neither is part of the other)")]
-    [InlineData(null, "DYD-1, DYD-3")]
-    [InlineData(1, null)]
-    [InlineData(2, null)]
-    public void OneThread_HoldingTwoLanes_IsListed(int? above, string? listed)
+    [InlineData("started", null, "DYD-1, DYD-3")]
+    [InlineData("unstarted", null, "DYD-1, DYD-3")]
+    [InlineData("completed", null, null)]
+    [InlineData("started", 1, null)]
+    [InlineData("started", 2, null)]
+    [InlineData("started", 4, null)]
+    public void OneThread_RecordedOnTwoLanes_IsListed(string third, int? above, string? listed)
     {
-        // DYD-2 is part of DYD-1; DYD-3 stands alone, or is part of one of them.
-        _board.Add(1, "started").Add(2, "started").Under(1, 2).Add(3, "started");
+        // DYD-2 is part of DYD-1, and so is DYD-4, which is Done; DYD-3 stands alone, or is part of one of them.
+        _board.Add(1, "started").Add(2, "started").Under(1, 2).Add(4, "completed").Under(1, 4).Add(3, third);
         if (above is { } parent)
             _board.Under(parent, 3);
         foreach (var held in new[] { 1, 2, 3 })
             _board.Attach(held, "T3 · writer · model", Thread);
 
         Assert.Equal(
-            listed is null ? ["none"] : [$"shared-thread {Thread} is the recorded holder of {listed}, and none of them is part of another"],
+            listed is null ? ["none"] : [$"shared-thread {Thread} is recorded on {listed}, and none of them is part of another"],
             Findings());
     }
 

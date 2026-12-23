@@ -47,11 +47,15 @@ internal static class LinearQueries
                 { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
               ] }) { {{PageInfo}} nodes {
                 {{Issue}} createdAt updatedAt
-                parent { id identifier state { type } labels(first: 10) { nodes { name color } } }
+                parent { id identifier state { type } labels(first: 10) { nodes { name color } }
+                  parent { id parent { id parent { id parent { id } } } } }
                 attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
                 relations { {{PageInfo}} nodes { id type relatedIssue { id } } }
                 inverseRelations { {{PageInfo}} nodes { id type issue { id } } } } } }
             }
+            """,
+        ["LinkedIssues"] = $$"""
+            query LinkedIssues($after: String) { issues(after: $after) { nodes { id labels(filter: { name: { eq: "Review" } }) { nodes { name } } } {{PageInfo}} } }
             """,
         ["IssueCommentsPage"] = $$"""
             query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }

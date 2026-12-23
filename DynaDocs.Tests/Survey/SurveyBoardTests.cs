@@ -95,12 +95,15 @@ public sealed class SurveyBoardTests : IDisposable
     [InlineData("Review DYD-3 and DYD-1 at d9ce3933", null, "", "PASS DYD-2")]
     [InlineData("Review the fix at d9ce3933", 1, "3,8", "PASS DYD-2")]
     [InlineData("Review the fix at d9ce3933", null, "1", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", null, "1,5,6", "PASS DYD-2")]
+    [InlineData("Review the fix at d9ce3933", null, "1,10", "unknown (which round judged it is unclear)")]
     [InlineData("Review DYD-3", 1, "1", null)]
     [InlineData("Review the fix at d9ce3933", null, "1,3", "unknown (which round judged it is unclear)")]
     [InlineData("Read the code", 7, "1", null)]
     public void AVerdict_GoesToTheTicketItsReviewJudged(string title, int? parent, string related, string? verdict)
     {
         _board.Add(1, "started").Add(3).Review(7, "Review the lane", "started")
+            .Add(5, "completed", archived: true).Review(6, "Review the lane, called off", "canceled").Add(10, "completed")
             .Add(8, labels: "Bug,blocker").Under(1, 8).Review(2, title).Comment(2, PassLine);
         if (parent is { } above)
             _board.Under(above, 2);

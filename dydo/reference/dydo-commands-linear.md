@@ -105,17 +105,17 @@ work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
-A Project of 350 open tickets and 550 completed Reviews took 37 requests and 11 seconds on 2026-12-23. That is 5% of
+A Project of 350 open tickets and 550 completed Reviews took 39 requests and 10 seconds on 2026-12-23. That is 5% of
 the points Linear allows a user in an hour, and every key of that user shares them.
 
-**Findings.** What asks for an officer's look comes first, or `none`. A kind that names more than five
-tickets gives the count and the oldest five, and marks every one of them on its row below.
+**Findings.** What asks for an officer's look comes first, or `none`. `liveness` and `old-should` are one
+line each: the count, the oldest five, and a mark on the row of every ticket they count.
 
 | Kind | Finding |
 |---|---|
 | `liveness` | A sub-ticket in progress and quiet for 2 hours, or a top-level ticket in progress and quiet for 2 hours with no open part. Its row says `quiet <time>`. |
 | `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in [dydo.json](./configuration.md#fields) changes the days. Its line in the list of shoulds says `parent Done`. |
-| `shared-thread` | One thread link is the recorded holder of two or more tickets, and none of them is part of another. |
+| `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
 
 Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest

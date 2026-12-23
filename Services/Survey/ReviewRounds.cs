@@ -15,11 +15,11 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
 
     public static ReviewRounds Of(LinearBoardRead read)
     {
-        // A linked ticket outside the read counts as one the Review may have judged, which can only make a round unclear.
         var reviews = read.Issues.Where(IsReview).ToList();
+        var notWork = reviews.Select(review => review.Id).Concat(read.OtherReviews).ToHashSet();
         var links = read.Relations.Select(r => (Review: r.To, Work: r.From))
             .Concat(read.Relations.Where(r => r.Type == "related").Select(r => (Review: r.From, Work: r.To)))
-            .Where(pair => !reviews.Exists(review => review.Id == pair.Work)).Distinct()
+            .Where(pair => !notWork.Contains(pair.Work)).Distinct()
             .ToLookup(pair => pair.Review, pair => pair.Work);
 
         var rounds = new List<Round>();
