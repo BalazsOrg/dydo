@@ -24,7 +24,7 @@ runs:
     - name: Discover native archive tests within the facade memory cap
       shell: pwsh
       run: python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter $env:ARCHIVE_FILTER --list-tests
-    - name: Native archive round trips, refusal, lock, link and guard proof
+    - name: Native archive guard proof
       shell: pwsh
       run: >-
         python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --

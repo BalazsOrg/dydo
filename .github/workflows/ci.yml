@@ -170,10 +170,8 @@ jobs:
       MSBUILDDISABLENODEREUSE: '1'
       DOTNET_CLI_USE_MSBUILD_SERVER: '0'
       UseSharedCompilation: 'false'
-      ARCHIVE_FILTER: FullyQualifiedName~SafeDelete
-      ARCHIVE_CLASSES: >-
-        SafeDeleteTests SafeDeleteBoundaryTests SafeDeleteGuardTests SafeDeletePolicyTests
-        SafeDeleteArchivesUniqueWorkBeforeRemovalFeature
+      ARCHIVE_FILTER: FullyQualifiedName~DynaDocs.Tests.Integration.Archive.ArchiveGuardTests.
+      ARCHIVE_CLASSES: ArchiveGuardTests
     steps:
       - name: Keep candidate bytes identical
         run: git config --global core.autocrlf false

@@ -4,7 +4,7 @@ $ns.AddNamespace('t', 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010')
 $results = @($trx.SelectNodes('//t:Results/t:UnitTestResult', $ns))
 $counters = $trx.SelectSingleNode('//t:ResultSummary/t:Counters', $ns)
 if ($results.Count -eq 0 -or $null -eq $counters -or $counters.total -ne $counters.passed -or $counters.total -ne "$($results.Count)") {
-  throw 'SafeDelete native discovery/results must be nonzero and every test must pass'
+  throw 'Archive guard native discovery/results must be nonzero and every test must pass'
 }
 if (@($results | Where-Object outcome -ne 'Passed').Count -ne 0) { throw 'A native proof failed or skipped' }
 $definitions = @($trx.SelectNodes('//t:TestDefinitions/t:UnitTest/t:TestMethod', $ns))
