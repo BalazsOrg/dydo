@@ -1,6 +1,14 @@
 // Tabs, header buttons and the three panel toggles.
 
+import {prep} from './graph.mjs';
+import {layout, ui} from './layout.mjs';
+import {$, applyFocus, applyView, esc, fit, keepSelectionVisible, render, select, shortSha} from './render.mjs';
+import {renderStats} from './stats.mjs';
+import './interact.mjs';
+
+const LIBS = JSON.parse(document.getElementById('data').textContent);
 const states = {};
+let allExpanded = false;
 
 function showLib(key){
   if(cur) states[cur.key] = {view: {...view}, expanded: new Set(expanded), selected, allExpanded};
@@ -9,7 +17,7 @@ function showLib(key){
   expanded = st ? st.expanded : new Set(); selected = st ? st.selected : null; allExpanded = st ? st.allExpanded : false;
   $('#expandAll').textContent = allExpanded ? 'Collapse all' : 'Expand all';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.k === key));
-  try { history.replaceState(null, '', '#' + key); } catch(_) { /* file:// in some browsers */ }
+  try { history.replaceState(null, '', '#' + key); } catch { /* file:// in some browsers */ }
   // The legend's text first: its height is part of what the free canvas leaves.
   const ent = cur.nodes.filter(n => n.entry).map(n => n.title);
   let meta = `${esc(cur.repo)} @ ${esc(shortSha(cur.sha, 12))} · ${cur.nodes.length} files · ${cur.edges.length} arrows · ` +

@@ -22,42 +22,56 @@ const point = (d, selector, i = 0) => d.fn((s, i) => {
 
 const expandedNow = d => d.ev(`document.querySelector('#world .n.sel')?.classList.contains('ex')`);
 
+// Clicks a list's i-th link and returns what to call the file it selected; null, after noting why, when
+// it did not reach one collapsed. Past the last link there is nothing to note.
+async function reach(d, {list, selector, i}, bad){
+  const link = await point(d, selector, i);
+  if(link?.missing) return null;
+  if(!link){ bad.push(`${list} #${i + 1} is not seen on top`); return null; }
+  await d.click(link);
+  await settled(d);
+  const at = `${list} #${i + 1} ${link.id.split('/').slice(-2).join('/')}`, selected = await d.ev('selected');
+  if(selected !== link.id){ bad.push(`${at}: the link selected ${selected}`); return null; }
+  if(await expandedNow(d)){ bad.push(`${at}: reached already expanded`); return null; }
+  return at;
+}
+
+// One link's file reached, expanded from one control and collapsed from it again; false when a step
+// failed, so the link's next control is not tried.
+async function roundTrip(d, link, [how, part], tally){
+  const at = await reach(d, link, tally.bad);
+  if(!at) return false;
+  const fail = what => { tally.bad.push(`${at}: ${what}`); return false; };
+  const note = (when, xs) => xs.forEach(x => tally.bad.push(`${at}, ${when} by its ${how}: ${x}`));
+  const control = await point(d, `#world .n.sel .hd ${part}`);
+  if(!control || control.missing) return fail(`its ${how} is not seen on top`);
+  await d.click(control);
+  await settled(d);
+  if(!(await expandedNow(d))) return fail(`the ${how} did not expand it`);
+  tally.runs++;
+  note('expanded', [...await selectionClear(d), ...await proseClear(d)]);
+  if(link.shot && how === 'chevron') await link.shot();
+  // Collapsed again from the same control, so the next link reaches a collapsed box.
+  const back = await point(d, `#world .n.sel .hd ${part}`);
+  if(back && !back.missing) await d.click(back);
+  await settled(d);
+  note('collapsed', await selectionClear(d));
+  return !(await expandedNow(d)) || fail(`the ${how} did not collapse it`);
+}
+
 // Every list's links on one tab: what breaks the invariant or hides prose, and how many expansions ran.
 async function sequence({d, open, press}, key, shot){
   await open(key);
   await press('#tStats');
-  const bad = [], note = (at, xs) => xs.forEach(x => bad.push(`${at}: ${x}`));
-  let runs = 0;
+  const tally = {bad: [], runs: 0};
   for(const [list, selector] of Object.entries(LISTS)){
     for(let i = 0; ; i++){
-      for(const [how, part] of Object.entries(HOW)){
-        const link = await point(d, selector, i);
-        if(link?.missing) break;
-        if(!link){ bad.push(`${list} #${i + 1} is not seen on top`); break; }
-        await d.click(link);
-        await settled(d);
-        const at = `${list} #${i + 1} ${link.id.split('/').slice(-2).join('/')}`;
-        if(await d.ev('selected') !== link.id){ bad.push(`${at}: the link selected ${await d.ev('selected')}`); break; }
-        if(await expandedNow(d)){ bad.push(`${at}: reached already expanded`); break; }
-        const control = await point(d, `#world .n.sel .hd ${part}`);
-        if(!control || control.missing){ bad.push(`${at}: its ${how} is not seen on top`); break; }
-        await d.click(control);
-        await settled(d);
-        if(!(await expandedNow(d))){ bad.push(`${at}: the ${how} did not expand it`); break; }
-        runs++;
-        note(`${at}, expanded by its ${how}`, [...await selectionClear(d), ...await proseClear(d)]);
-        if(shot && !i && how === 'chevron' && list === 'Most referenced') await shot();
-        // Collapsed again from the same control, so the next link reaches a collapsed box.
-        const back = await point(d, `#world .n.sel .hd ${part}`);
-        if(back && !back.missing) await d.click(back);
-        await settled(d);
-        note(`${at}, collapsed by its ${how}`, await selectionClear(d));
-        if(await expandedNow(d)){ bad.push(`${at}: the ${how} did not collapse it`); break; }
-      }
+      const link = {list, selector, i, shot: !i && list === 'Most referenced' && shot};
+      for(const control of Object.entries(HOW)) if(!await roundTrip(d, link, control, tally)) break;
       if((await point(d, selector, i + 1))?.missing) break;
     }
   }
-  return {bad, runs};
+  return tally;
 }
 
 export async function expandClaims(ctx){

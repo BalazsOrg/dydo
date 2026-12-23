@@ -114,22 +114,7 @@ public sealed class MergeTwoParentTests : IDisposable
     public void AfterTheHandBuiltMerge_TheReceiptSaysWhatGitHubShows(string rereads, string marked, int pauses)
     {
         var target = _s.FastForwardEligible();
-        var open = Reply(200, _s.PullJson);
-        switch (rereads)
-        {
-            case "marked on the third reread":
-                _s.GitHub.On("GET", Pulls, open, open, open, Reply(200, MergedPull()));
-                break;
-            case "never marked":
-                _s.GitHub.On("GET", Pulls, open);
-                break;
-            case "reread fails":
-                _s.GitHub.On("GET", Pulls, open, Reply(0));
-                break;
-            case "reread fails after not yet":
-                _s.GitHub.On("GET", Pulls, open, open, Reply(502, """{ "message": "Bad Gateway" }"""));
-                break;
-        }
+        MergeLandingTests.ArrangeRereads(_s, rereads);
 
         var (exit, stdout, stderr) = _s.Merge();
 
