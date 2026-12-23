@@ -74,6 +74,8 @@ internal sealed class MergeScenario : IDisposable
         GitHub.On("GET", Rules, Reply(200, "[]"));
         GitHub.On("GET", Compare(ReviewBase, Tip), Reply(200, """{ "status": "ahead" }"""));
         GitHub.On("GET", Compare(Tip, Sha), Reply(200, """{ "status": "diverged" }"""));
+        foreach (var tip in new[] { Tip, Stale, Moved })
+            GitHub.On("GET", Compare(Sha, tip), Reply(200, """{ "status": "diverged" }"""));
         GitHub.On("GET", Suites, Reply(200, SuitePage(Suite("GitHub Actions", "completed", "success"))));
         GitHub.On("GET", Runs, Reply(200, RunPage(Run("build", "completed", "success"))));
         GitHub.On("GET", Statuses, Reply(200, """{ "state": "pending", "total_count": 0, "statuses": [] }"""));

@@ -14,7 +14,7 @@ internal sealed partial class PullRequestMerge
     /// <summary>The merge commit's SHA, or null when the SHA was already in the base (204).</summary>
     private string? PostMerge(string target, string message)
     {
-        PinnedBranch(target);
+        AtThePin(ReadBranch(target) ?? throw Moved(target), target);
         var reply = _github.Send("POST", $"{_repo}/merges",
             new JsonObject { ["base"] = target, ["head"] = _sha, ["commit_message"] = message });
         return reply.Status switch
@@ -33,25 +33,26 @@ internal sealed partial class PullRequestMerge
         HoldToPins(target, merge, (Text(commit, "tree", "sha") ?? "unnamed", [.. Items(commit, "parents").Select(parent => Text(parent, "sha") ?? "unnamed")]), (_pin, tree));
     }
 
-    // GitHub answered that the SHA is in the target already. Only a branch that holds it shows how it came in, and GitHub's
-    // reads can lag behind its answer, so the branch is read again after each pause; then the landing is unverified.
-    private int AlreadyIntegrated(PullRequest pull)
+    // GitHub says the PR is merged: it marks it so, or answers that the target holds the SHA. Only the branch shows what landed,
+    // and its reads can lag behind, so it is read again after each pause; then the landing is unverified.
+    private int Merged(PullRequest pull)
     {
         for (var attempt = 0; ; attempt++)
         {
-            var tip = TipOf(ReadBranch(pull.Base) ?? throw Moved(pull.Base), pull.Base);
-            if (Integrated(pull, tip))
+            var tip = ReadBranch(pull.Base) is { } branch ? TipOf(branch, pull.Base) : null;
+            if (tip != null && Integrated(pull, tip))
                 return ExitCodes.Success;
             if (attempt == RereadPauses.Length)
-                throw MergeStop.ToolError($"GitHub says PR #{_number} ({Short(_sha)}) is already in {pull.Base}, but {pull.Base} at {Short(tip)} "
-                    + "does not hold it; what landed is unverified - rerun, and do not count it as merged before that");
+                throw MergeStop.ToolError($"GitHub says PR #{_number} ({Short(_sha)}) is already merged into {pull.Base}, but {pull.Base} "
+                    + (tip == null ? "is gone" : $"at {Short(tip)} does not hold it")
+                    + "; what landed is unverified - rerun, and do not count it as landed before that");
             _wait(RereadPauses[attempt]);
         }
     }
 
-    // Whether the target at the tip holds the SHA, after checking the merge that landed this PR: a rerun after a lost answer
-    // must not turn a bad landing into success. The merge is known by the PR it names, not by the parents under check; its pin
-    // is the one its trailer records, since the caller may pin the tip it moved to, and a merge dydo did not write records none.
+    // Whether the target at the tip holds the SHA, after checking the commit that landed this PR: a rerun must not turn a bad
+    // landing into success, or into nothing merged. The commit is known by the PR it names, not by the parents under check; its
+    // pin is the one its trailer records, since the caller may pin the tip it moved to, and one dydo did not write records none.
     // A SHA with no landing of its own came in with another PR, whose own merge was checked.
     private bool Integrated(PullRequest pull, string tip)
     {

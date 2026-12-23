@@ -77,7 +77,11 @@ internal sealed partial class PullRequestMerge
 
         var defaultBranch = ReadDefaultBranch();
         CheckPull(pull, defaultBranch);
-        var branch = PinnedBranch(pull.Base);
+        // GitHub can show a landed PR as open for a while, so what the branch holds comes before the pin and every other check.
+        var branch = ReadBranch(pull.Base) ?? throw Moved(pull.Base);
+        if (Integrated(pull, TipOf(branch, pull.Base)))
+            return ExitCodes.Success;
+        AtThePin(branch, pull.Base);
         var pass = ReviewPass(pull, _pin);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
@@ -95,7 +99,7 @@ internal sealed partial class PullRequestMerge
         var message = CommitMessage(pull, pass);
         var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
-            return AlreadyIntegrated(pull);
+            return Merged(pull);
         CheckLanded(pull.Base, merge, tree);
         Report(pull, merge, defaultBranch);
         return ExitCodes.Success;
@@ -115,7 +119,10 @@ internal sealed partial class PullRequestMerge
 
     private int Reconcile(PullRequest pull)
     {
-        var tip = IsFeatureBase(pull.Base, ReadDefaultBranch()) ? Text(ReadBranch(pull.Base), "commit", "sha") : null;
+        var feature = IsFeatureBase(pull.Base, ReadDefaultBranch());
+        if (feature && pull.Merged)
+            return Merged(pull);
+        var tip = feature ? Text(ReadBranch(pull.Base), "commit", "sha") : null;
         return tip != null && Integrated(pull, tip) ? ExitCodes.Success : throw MergeStop.Refused($"PR #{_number} is closed");
     }
 
@@ -187,13 +194,11 @@ internal sealed partial class PullRequestMerge
     }
 
     // The tip comes from the branch ref: a PR's base.sha can be stale long after the branch advanced.
-    private JsonNode PinnedBranch(string name)
+    private void AtThePin(JsonNode branch, string name)
     {
-        var branch = ReadBranch(name) ?? throw Moved(name);
         var tip = TipOf(branch, name);
-        return tip == _pin
-            ? branch
-            : throw MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
+        if (tip != _pin)
+            throw MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
     }
 
     private static string TipOf(JsonNode branch, string name) =>
@@ -258,11 +263,11 @@ internal sealed partial class PullRequestMerge
     private static partial Regex FullShaRegex();
 
     private sealed record PullRequest(
-        bool Closed, bool Draft, string Title, string Body, string Base, string? BaseRepo,
+        bool Closed, bool Merged, bool Draft, string Title, string Body, string Base, string? BaseRepo,
         string HeadSha, string HeadRef, string? HeadRepo, string HeadLabel)
     {
         public static PullRequest From(JsonNode? pull) => new(
-            Text(pull, "state") == "closed", Flag(pull, "draft"), Text(pull, "title") ?? "", Text(pull, "body") ?? "",
+            Text(pull, "state") == "closed", Flag(pull, "merged"), Flag(pull, "draft"), Text(pull, "title") ?? "", Text(pull, "body") ?? "",
             Text(pull, "base", "ref") ?? "", Text(pull, "base", "repo", "full_name"),
             Text(pull, "head", "sha") ?? "", Text(pull, "head", "ref") ?? "", Text(pull, "head", "repo", "full_name"),
             Text(pull, "head", "label") ?? "a deleted fork");

@@ -10,8 +10,8 @@ internal interface ICommitGraph
     void Require(params string[] commits);
 
     /// <summary>
-    /// The merge on <paramref name="tip"/>'s first-parent line that landed the PR: the newest whose subject names it, as
-    /// GitHub and <c>dydo merge</c> write it, or else the one that has <paramref name="head"/> as another parent; null when neither is there.
+    /// The commit on <paramref name="tip"/>'s first-parent line that landed the PR: the newest whose subject names it, as GitHub and
+    /// <c>dydo merge</c> write it, whatever its parents are, or else the merge that has <paramref name="head"/> as another parent; null when neither is there.
     /// </summary>
     string? LandingOf(string tip, int pullRequest, string head);
 
