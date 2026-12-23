@@ -1,11 +1,15 @@
 namespace DynaDocs.Services;
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 public static class ShellCompletionInstaller
 {
     private const string Marker = "# dydo shell completions";
+    private const int LockExclusive = 2;
+    private const int LockNonBlocking = 4;
     private static readonly TimeSpan LockWait = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
@@ -82,31 +86,37 @@ public static class ShellCompletionInstaller
         }
     }
 
-    // An exclusive create needs no lock and overwrites nothing that appears meanwhile. A write that fails takes the
-    // new file with it: an empty profile would, for bash, hide ~/.profile.
+    // Written whole beside its place, then given its name only if nothing has it. A failure leaves neither an empty
+    // profile, which for bash would hide ~/.profile, nor a lost one that another program saved meanwhile. File.Move
+    // promises that on Windows; elsewhere it looks first and then renames, so the link does it.
     private static void CreateWith(string profilePath, string block)
     {
         EnsureProfileDirectory(profilePath);
-        using var profile = new FileStream(profilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0);
+        var temporary = $"{profilePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            profile.Write(Encoding.UTF8.GetBytes(block));
+            File.WriteAllText(temporary, block);
+            if (OperatingSystem.IsWindows())
+                File.Move(temporary, profilePath);
+            else
+                Require(Link(temporary, profilePath));
         }
-        catch
+        finally
         {
-            File.Delete(profilePath);
-            throw;
+            File.Delete(temporary);
         }
     }
 
     // The profile is its own lock, so every path that leads to it, links included, meets the same one.
-    // A named mutex would not do: in the native build it reaches no other process.
+    // A named mutex would not do: in the native build it reaches no other process. FileShare.None is the lock on
+    // Windows; elsewhere .NET goes on without one where a switch or the file system denies it, so this asks itself.
     private static FileStream OpenLocked(string profilePath)
     {
         var profile = new FileStream(profilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         try
         {
-            RequireLock(profilePath);
+            if (!OperatingSystem.IsWindows())
+                Require(Flock(profile.SafeFileHandle, LockExclusive | LockNonBlocking));
             return profile;
         }
         catch
@@ -116,22 +126,18 @@ public static class ShellCompletionInstaller
         }
     }
 
-    // Some file systems, and a .NET switch, let every open succeed. Only a second open refused because the file is in
-    // use shows that the first one holds; any other failure shows nothing, and the profile is left alone.
-    private static void RequireLock(string profilePath)
+    private static void Require(int result)
     {
-        try
-        {
-            using (new FileStream(profilePath, FileMode.Open, FileAccess.Read, FileShare.None))
-                throw new NotSupportedException($"File locks do not work on {profilePath}.");
-        }
-        catch (IOException error) when (InUse(error))
-        {
-        }
+        if (result != 0)
+            throw new IOException(Marshal.GetLastPInvokeErrorMessage());
     }
 
-    // EWOULDBLOCK on Linux and on macOS, ERROR_SHARING_VIOLATION on Windows.
-    private static bool InUse(IOException error) => error.HResult is 11 or 35 or unchecked((int)0x80070020);
+    [DllImport("libc", EntryPoint = "flock", SetLastError = true)]
+    private static extern int Flock(SafeFileHandle file, int operation);
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int Link(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string existing, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     private static Encoding EncodingOf(byte[] bytes)
     {
