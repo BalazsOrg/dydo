@@ -17,6 +17,8 @@ new name.
 the same arguments, output, exit code and cancellation. dydo's own error lines start with the name
 the caller typed, so a script that reads `gap-check:` still works.
 
+The guard lets sub-agents run `dydo code-check`, as it already lets them run `dydo gap-check`.
+
 ## Upgrade steps
 
 None for the command: `dydo gap-check` keeps working through 4.0.0. Changing scripts that call it to
@@ -26,6 +28,8 @@ None for the command: `dydo gap-check` keeps working through 4.0.0. Changing scr
 
 - `Commands/CodeCheckCommand.cs` (was `Commands/GapCheckCommand.cs`), `Program.cs`,
   `Commands/DydoRootCommand.cs`, `Commands/HelpCommand.cs` and `Services/CompletionProvider.cs`
+- `Commands/GuardCommand.WorkerLane.cs`, `dydo/understand/guard-system-hook.md` and
+  `DynaDocs.Tests/Integration/GuardRoutes/GuardRoutesWorkerLaneTests.cs`
 - `DynaDocs.Tests/EndToEnd/CodeCheckProcessTests.cs` (was `GapCheckProcessTests.cs`),
   `DynaDocs.Tests/Docs/IndexGraphHelpTests.cs` and `DynaDocs.Tests/Machine/CompletionsTests.cs`
 - `README.md`, `npm/README.md`, `dydo/reference/dydo-commands.md`,
