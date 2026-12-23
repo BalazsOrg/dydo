@@ -55,20 +55,14 @@ public static class GraphCommand
     {
         try
         {
-            var context = CreateGraph(root);
-            if (context == null)
+            var graph = CreateGraph(root, out var projectRoot);
+            if (graph == null)
                 return ExitCodes.ToolError;
 
-            var targetPath = ResolveTargetFile(file, context.Value.Docs);
+            var targetPath = ResolveTargetFile(file, projectRoot!, graph.Documents);
             if (targetPath == null)
             {
                 ConsoleOutput.WriteError($"File not found: {file}");
-                return ExitCodes.ToolError;
-            }
-
-            if (!context.Value.Graph.HasDoc(targetPath))
-            {
-                ConsoleOutput.WriteError($"File not in docs: {file}");
                 return ExitCodes.ToolError;
             }
 
@@ -76,19 +70,19 @@ public static class GraphCommand
 
             if (incoming)
             {
-                GraphDisplayHandler.ShowIncoming(context.Value.Graph, targetPath, file);
+                GraphDisplayHandler.ShowIncoming(graph, targetPath, file);
                 hasOutput = true;
             }
 
             if (degree > 0 && !incoming)
             {
-                GraphDisplayHandler.ShowDegree(context.Value.Graph, targetPath, file, degree);
+                GraphDisplayHandler.ShowDegree(graph, targetPath, file, degree);
                 hasOutput = true;
             }
 
             if (incoming && degree > 0)
             {
-                GraphDisplayHandler.ShowCombined(context.Value.Graph, targetPath, degree);
+                GraphDisplayHandler.ShowCombined(graph, targetPath, degree);
             }
 
             if (!hasOutput)
@@ -105,28 +99,32 @@ public static class GraphCommand
         }
     }
 
-    private static string? ResolveTargetFile(string file, List<Models.DocFile> docs)
+    private static string? ResolveTargetFile(string file, string root, DocumentLookup docs)
     {
-        var normalizedInput = PathUtils.NormalizeForKey(file);
+        var input = PathUtils.DocumentPath(file);
+        if (!input.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            input += ".md";
 
-        if (!normalizedInput.EndsWith(".md"))
-            normalizedInput += ".md";
+        var prefix = PathUtils.DocumentPath(Path.GetRelativePath(root, docs.BasePath)) + "/";
+        var projectPath = PathUtils.DocumentPath(Path.GetRelativePath(root, Path.GetFullPath(input, root)));
+        if (docs.HasDocsPrefix(root, projectPath, prefix))
+            return docs.Find(projectPath[prefix.Length..])?.RelativePath;
 
-        foreach (var doc in docs)
+        // Check the origin before each parent traversal can erase the docs prefix.
+        for (var up = input.IndexOf("/../", StringComparison.Ordinal); up >= 0;
+             up = input.IndexOf("/../", up + 3, StringComparison.Ordinal))
         {
-            var normalizedDoc = PathUtils.NormalizeForKey(doc.RelativePath);
-
-            if (normalizedDoc == normalizedInput)
-                return doc.RelativePath;
-
-            if (normalizedDoc.EndsWith(normalizedInput))
-                return doc.RelativePath;
-
-            if (Path.GetFileName(normalizedDoc) == Path.GetFileName(normalizedInput))
-                return doc.RelativePath;
+            if (up == 0) continue;
+            var before = Path.GetFullPath(input[..up], root);
+            var folder = PathUtils.DocumentPath(Path.GetRelativePath(root, before)) + "/";
+            if (docs.HasDocsPrefix(root, folder, prefix)) return null;
         }
 
-        return null;
+        var relative = PathUtils.DocumentPath(Path.GetRelativePath(docs.BasePath, Path.GetFullPath(input, docs.BasePath)));
+        var match = docs.Find(relative);
+        if (match != null || input.Contains('/')) return match?.RelativePath;
+
+        return docs.FindByName(input)?.RelativePath;
     }
 
     private static Command CreateStatsCommand()
@@ -157,11 +155,11 @@ public static class GraphCommand
     {
         try
         {
-            var context = CreateGraph(root);
-            if (context == null)
+            var graph = CreateGraph(root, out _);
+            if (graph == null)
                 return ExitCodes.ToolError;
 
-            GraphDisplayHandler.ShowStats(context.Value.Graph, top);
+            GraphDisplayHandler.ShowStats(graph, top);
 
             return ExitCodes.Success;
         }
@@ -172,9 +170,9 @@ public static class GraphCommand
         }
     }
 
-    private static (DocGraph Graph, List<Models.DocFile> Docs)? CreateGraph(string? root)
+    private static DocGraph? CreateGraph(string? root, out string? projectRoot)
     {
-        var projectRoot = PathUtils.ResolveCommandRoot(root);
+        projectRoot = PathUtils.ResolveCommandRoot(root);
         if (projectRoot == null)
             return null;
 
@@ -185,12 +183,10 @@ public static class GraphCommand
             return null;
         }
 
-        var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath)
-            .Where(d => !PathUtils.NormalizePath(d.RelativePath)
-                .StartsWith("agents/", StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        // The scanner already applies the project's agent workspace exclusion.
+        var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath);
         var graph = new DocGraph(new LinkResolver());
         graph.Build(docs, basePath);
-        return (graph, docs);
+        return graph;
     }
 }

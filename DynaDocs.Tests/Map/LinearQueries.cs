@@ -16,6 +16,8 @@ internal static class LinearQueries
 
     private const string PageInfo = "pageInfo { hasNextPage endCursor }";
 
+    private const string Comments = $"comments {{ nodes {{ createdAt body parent {{ id }} }} {PageInfo} }}";
+
     public static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>
     {
         ["Teams"] = $$"""
@@ -35,8 +37,28 @@ internal static class LinearQueries
                 inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
             }
             """,
-        ["ProjectContent"] = """
-            query ProjectContent($projectId: String!) { project(id: $projectId) { content } }
+        // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
+        ["BoardIssues"] = $$"""
+            query BoardIssues($projectId: String!, $after: String) {
+              project(id: $projectId) { name status { type }
+              documents(filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
+              issues(after: $after, filter: { or: [
+                { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
+                { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
+              ] }) { {{PageInfo}} nodes {
+                {{Issue}} createdAt updatedAt
+                parent { id identifier state { type } labels(first: 10) { nodes { name color } }
+                  parent { id parent { id parent { id parent { id } } } } }
+                attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
+                relations { {{PageInfo}} nodes { id type relatedIssue { id } } }
+                inverseRelations { {{PageInfo}} nodes { id type issue { id } } } } } }
+            }
+            """,
+        ["LinkedIssues"] = $$"""
+            query LinkedIssues($after: String) { issues(after: $after) { nodes { id labels(filter: { name: { eq: "Review" } }) { nodes { name } } } {{PageInfo}} } }
+            """,
+        ["IssueCommentsPage"] = $$"""
+            query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
             """,
         ["IssueRelationsPage"] = $$"""
             query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {

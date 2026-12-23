@@ -32,7 +32,9 @@ changes as outstanding. Limit "current" to files you proved current against that
 2. **New and CLI.**
    - New = the latest release tag: `gh release view -R bodnarbalazs/dydo --json tagName`. No
      signed-in `gh`: the newest `v*` tag by version in the clone's `git ls-remote --tags origin`,
-     skipping pre-releases (a `-` after the version) and peeled `^{}` refs.
+     skipping pre-releases (a `-` after the version) and peeled `^{}` refs. Read this skill at new:
+     when it differs from the text you follow, follow new's from step 1, plus any rule the
+     project added.
    - CLI = `dydo version`. Older than new: update it with the tool that installed it and tell the
      user: `npm install -g dydo` when `npm ls -g dydo` lists it, `dotnet tool update -g dydo` when
      `dotnet tool list -g` does. From here on `dydo` is the updated CLI.
@@ -89,7 +91,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    that path and how the update applied that choice.
    Include collisions still unresolved from earlier updates.
    Name the path and ask the user how to handle the two versions.
-   Leave the project file untouched until they decide.
+   Leave the project file untouched until they decide. A skill collides as a whole folder: hold back
+   upstream's other files for it too.
    In step 9, record each resolved path, how the user chose to handle the two versions there
    and the actual outcome (kept, merged or taken from upstream, for example).
    List unresolved paths as left to the user.
@@ -102,13 +105,20 @@ changes as outstanding. Limit "current" to files you proved current against that
    `## Upgrade steps` of its entry in the Releases list of `dydo/project/changelog/_changelog.md`
    at the new tag, else its Changed and Removed sections. A step about files applies to those
    whose base predates its release. Skip what this skill does: CLI install, merge, normalisations,
-   activation, adopt. Run each other step where its text puts it: acting on merge results, after
-   step 6; on `init` output or the new wiring, after step 7; else before step 6.
+   activation, adopt; and any step that fetches an older copy of this skill. Where the steps of two
+   releases disagree, the newer release wins. Run each other step where its text puts it: acting on
+   merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
 6. **Merge** file by file. For each step 4 collision, follow only the user's decision about
    the two versions at that path. Skip the path while they decide.
 
    Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
    and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
+
+   Give every file of the merge set its mode at new, which `git ls-tree -r <new>` shows. A copy made
+   with `git show <tag>:<path> > <path>` loses it, and earlier updates lost it that way, so a file
+   that differs from upstream only in mode has no project edit. Set `chmod +x` for `100755` and
+   `chmod -x` for `100644`. Where `git config core.fileMode` is `false`, as on Windows, set it in
+   the index: `git add --chmod=+x <path>`, or `--chmod=-x`.
 
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
@@ -165,6 +175,15 @@ changes as outstanding. Limit "current" to files you proved current against that
    - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists lies
      in a project-only skill: the project tracks no upstream test tree;
    - each protected file the user applied equals its merge result, line endings aside;
+   - every file of the merge set has new's mode, and each one without project edits new's blob too.
+     Stage the update, then compare `git ls-files -s -- <paths>` in the project with
+     `git ls-tree -r <new> -- <paths>` in the clone, each file paired as in step 4. Report every
+     mismatch with both sides, then repair it; a blob that differs only in line endings stays,
+     and so does a path left to the user;
+   - `dydo token-limit --base <the branch the update merges into>` exits 0. For an upstream file it
+     names, propose an entry in the project's token-limit ignore file: a `#` line with the reason,
+     vendored from dydo, then the exact path. Add it with the user's OK; keep the file whole. Any
+     other file it names is the user's to decide;
    - every Upgrade step step 5 kept is applied or listed for the user;
    - `dydo check` exits 0; warnings are fine;
    - every What to compare category is walked, each finding resolved or listed for the user;
@@ -175,7 +194,8 @@ changes as outstanding. Limit "current" to files you proved current against that
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
-   files left for them to decide; leftovers to delete; test trees removed; upgrade steps applied; project tweaks kept;
+   files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
+   token-limit entries added; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or

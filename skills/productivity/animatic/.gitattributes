@@ -1,3 +1,7 @@
 # The vendored scripts are excluded only while byte-identical to their upstream blobs, so require
 # LF on Windows too.
 * text eol=lf
+
+# Preserve the packaged media bytes, including the PNG signature's CRLF.
+probe/*.png binary
+probe/*.wav binary

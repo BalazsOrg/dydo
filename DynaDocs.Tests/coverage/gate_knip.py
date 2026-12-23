@@ -25,7 +25,8 @@ HOST_ENTRIES = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_disco
                 'statechart/captain/check-chart.mjs', 'statechart/captain/check-register.mjs',
                 'statechart/captain/mutants.mjs',
                 'tools/skill-canvas/page/main.mjs',  # joined into the page by skillcanvas/page.py
-                'tools/skill-canvas/test/browser-check.mjs'}  # run by tools/skill-canvas/check
+                'tools/skill-canvas/test/browser-check.mjs',  # run by tools/skill-canvas/check
+                'skills/productivity/animatic/scripts/animatic.mjs'}  # run by hand, as its SKILL.md says
 # The statechart launchers run statechart.ts, dydo runs native-entry.ts, statechart.ts and windows.ts
 # spawn worker.ts and windows-cleanup.ts by path, and the replay tests name test/java.ts as JAVA.
 STATECHART_ENTRIES = {'statechart.ts', 'native-entry.ts', 'worker.ts', 'windows-cleanup.ts', 'test/java.ts'}

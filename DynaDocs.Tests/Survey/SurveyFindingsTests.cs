@@ -7,7 +7,7 @@ using static DynaDocs.Tests.Map.LinearJson;
 /// The findings <c>dydo survey</c> prints for a Project, read through the command from a fake Linear:
 /// <c>unblocked</c>, <c>pickable</c>, <c>uncontracted</c> and <c>question-no-priority</c>, closed meaning
 /// a completed, canceled or duplicate state, sorted by kind and then key (dydo-commands-linear.md dydo
-/// survey; DR 063 §2 §4). DR 070 retires the ledger kinds and <c>started-unassigned</c>, so no case reads them.
+/// survey; DR 063 §2 §4 as DR 070 §15 leaves them). Each case reads every finding printed.
 /// </summary>
 public sealed class SurveyFindingsTests : IDisposable
 {
@@ -41,7 +41,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-1"], run.KeysOf("unblocked"));
-        Assert.StartsWith("unblocked DYD-1 Issue 1 — every blocker is closed", run.Kept.Single(l => l.StartsWith("unblocked", StringComparison.Ordinal)));
+        Assert.StartsWith("unblocked DYD-1 Issue 1 — every blocker is closed", run.Findings.Single(l => l.StartsWith("unblocked", StringComparison.Ordinal)));
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-9"], run.KeysOf("unblocked"));
-        Assert.StartsWith("unblocked DYD-9 Issue 9 — every blocker in the Project's graph is closed", run.Kept.Single());
+        Assert.StartsWith("unblocked DYD-9 Issue 9 — every blocker in the Project's graph is closed", run.Findings.Single());
     }
 
     [Theory]
@@ -114,7 +114,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-1", "DYD-5"], run.KeysOf("uncontracted"));
-        Assert.Contains("uncontracted DYD-1 Issue 1 — Backlog, unassigned, no open blocker", run.Kept);
+        Assert.Contains("uncontracted DYD-1 Issue 1 — Backlog, unassigned, no open blocker", run.Findings);
         Assert.Empty(run.KeysOf("pickable"));
     }
 
@@ -162,6 +162,37 @@ public sealed class SurveyFindingsTests : IDisposable
 
         Assert.Equal(offered ? ["DYD-1"] : [], run.KeysOf("pickable"));
         Assert.Equal(offered ? ["DYD-2"] : [], run.KeysOf("uncontracted"));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-2947 root Inquisitions must be commissioned even when all blockers close")]
+    public void RootInquisitions_AreNeverOffered_ButStillBecomeUnblocked()
+    {
+        const string round = "Review,Inquisition";
+        _board.Add(1, labels: round).Add(2, "backlog", labels: "Review,L2,L3,L4,L5,L6,L7,L8,L9,Inquisition")
+            .Add(3, labels: round).Add(4, "backlog", labels: "inquisition,review")
+            .Add(5, "completed").Blocks(5, 3).Blocks(5, 4)
+            .Add(6, labels: "Bug").Related(6, 1)
+            .Add(7, assignee: "Ada", labels: "Bug").Related(7, 1);
+
+        Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-2947 ordinary Reviews and sub-reviews inheriting Inquisition scope lose their offers")]
+    [InlineData("unstarted", "pickable")]
+    [InlineData("backlog", "uncontracted")]
+    public void OrdinaryReviewsAndSubReviews_KeepTheirOffers_EvenWhenTheParentRowIsMissing(string type, string offer)
+    {
+        const string round = "Review,Inquisition";
+        _board.Add(1, "started", "Ada", labels: round).Add(99, "started", labels: round, project: InOther)
+            .Add(2, type, labels: "Review,Ticket review")
+            .Add(3, type, labels: round).Under(1, 3)
+            .Add(4, type, labels: round).Under(99, 4)
+            .Add(5, type, labels: round + ",nit").Under(1, 5)
+            .Add(6, type, labels: round).Under(1, 6).Blocks(1, 6);
+
+        Assert.Equal([$"{offer} DYD-2", $"{offer} DYD-3", $"{offer} DYD-4"], Survey().Keys);
     }
 
     [Fact]

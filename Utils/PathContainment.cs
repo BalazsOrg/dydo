@@ -33,46 +33,61 @@ internal static class PathContainment
         return Same(path, root) || Path.GetFullPath(path).StartsWith(parent, Comparison);
     }
 
-    internal static bool ScopeSame(string a, string b)
-    {
-        var x = Segments(a);
-        var y = Segments(b);
-        return x.Count == y.Count && MatchingPrefix(x, y, (a, b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
-    }
+    internal static bool ScopeSame(string a, string b) => new ScopeSelection(b).MatchesFile(a);
 
-    internal static bool ScopeWithin(string path, string scope)
-    {
-        var x = Segments(path);
-        var y = Segments(scope);
-        return y.Count <= x.Count && MatchingPrefix(x, y, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant());
-    }
+    internal static bool ScopeWithin(string path, string scope) => new ScopeSelection(scope).Contains(path);
 
-    // Each of scope's segments matches path's: equal ignoring case, and not two names their
-    // shared parent lists side by side.
-    private static bool MatchingPrefix(List<string> path, List<string> scope, Func<string, string, bool> caseless)
+    internal sealed class ScopeSelection(string scope, Func<string, IEnumerable<string>> enumerate)
     {
-        var parent = "";
-        for (var i = 0; i < scope.Count; i++)
+        private readonly List<string> _scope = Segments(scope);
+        private Dictionary<string, HashSet<string>>? _listings;
+
+        internal ScopeSelection(string scope) : this(scope, Directory.EnumerateFileSystemEntries) { }
+
+        internal bool MatchesFile(string path)
         {
-            var (a, b) = (path[i], scope[i]);
-            if (a != b && (!caseless(a, b) || ListsBoth(parent, a, b)))
-                return false;
-            parent = i == 0 ? a : Path.Combine(parent, a);
+            var parts = Segments(path);
+            return parts.Count == _scope.Count &&
+                MatchingPrefix(parts, (a, b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
         }
-        return true;
-    }
 
-    private static bool ListsBoth(string directory, string a, string b)
-    {
-        if (directory.Length == 0) return false;
-        try
+        internal bool Contains(string path)
         {
-            var names = Directory.EnumerateFileSystemEntries(directory).Select(entry => Path.GetFileName(entry)).ToHashSet(StringComparer.Ordinal);
+            var parts = Segments(path);
+            return _scope.Count <= parts.Count &&
+                MatchingPrefix(parts, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant());
+        }
+
+        private bool MatchingPrefix(List<string> path, Func<string, string, bool> caseless)
+        {
+            var parent = "";
+            for (var i = 0; i < _scope.Count; i++)
+            {
+                var (a, b) = (path[i], _scope[i]);
+                if (a != b && (!caseless(a, b) || ListsBoth(parent, a, b)))
+                    return false;
+                parent = i == 0 ? a : Path.Combine(parent, a);
+            }
+            return true;
+        }
+
+        private bool ListsBoth(string directory, string a, string b)
+        {
+            if (directory.Length == 0) return false;
+            _listings ??= new(StringComparer.Ordinal);
+            if (!_listings.TryGetValue(directory, out var names))
+            {
+                try
+                {
+                    names = enumerate(directory).Select(entry => Path.GetFileName(entry)).ToHashSet(StringComparer.Ordinal);
+                    _listings.Add(directory, names);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return false;
+                }
+            }
             return names.Contains(a) && names.Contains(b);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
         }
     }
 
