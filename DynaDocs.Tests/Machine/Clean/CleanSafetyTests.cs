@@ -156,6 +156,7 @@ public sealed class CleanSafetyTests : IDisposable
     [Theory]
     [InlineData("damaged copy")]
     [InlineData("damaged patch")]
+    [InlineData("damaged after the proof")]
     [InlineData("full disk")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, nothing is removed before the copy on disk is proved; a failed write or a damaged copy leaves the worktree whole and no entry or ref behind")]
     public void ACopyThatIsNotProved_RemovesNothing_AndLeavesNoEntry(string failure)
@@ -165,12 +166,12 @@ public sealed class CleanSafetyTests : IDisposable
         Write(tree, "readme.md", "changed\n");
         var before = Work(tree);
 
-        var (code, stdout) = CleanAt("before-proof", tree, () =>
+        var (code, stdout) = CleanAt(failure == "damaged after the proof" ? "before-rehearsal" : "before-proof", tree, () =>
         {
             if (failure == "full disk")
                 throw new IOException("No space left on device");
             var staging = Assert.Single(Directory.GetDirectories(_case.ArchiveRoot, ".incomplete-*"));
-            var damaged = failure == "damaged copy" ? Path.Combine(staging, "untracked", "notes.txt") : Path.Combine(staging, "tracked.patch");
+            var damaged = Path.Combine(staging, failure switch { "damaged copy" => "untracked/notes.txt", "damaged patch" => "tracked.patch", _ => "working/readme.md" });
             File.WriteAllText(damaged, File.ReadAllText(damaged).Replace("changed", "chanced", StringComparison.Ordinal).Replace("draft", "drift", StringComparison.Ordinal));
         });
 
@@ -181,26 +182,28 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
     }
 
-    // A required filter that cannot write its files back, as with a locked git-crypt or a missing Git LFS.
+    // A required filter that cannot write files, as with a locked git-crypt or a missing Git LFS. An unchanged file is under it too.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean rebuilds the changed files the way restore does before it removes anything; a worktree that could not come back is kept, DYD-3807 blocker 4 and DYD-3882")]
-    public void AWorktreeThatCouldNotBeRebuilt_IsKept()
+    [Trait("Job", "trap: DYD-3882 the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
+    public void AFilterThatCannotRun_DoesNotKeepTheWorkBack()
     {
         var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitattributes", "*.md filter=locked\n");
+        Write(tree, "unchanged.md", "unchanged\n");
+        Commit(tree, "a filter");
         Git(_case.Main, "config", "filter.locked.clean", "cat");
         Git(_case.Main, "config", "filter.locked.smudge", "false");
         Git(_case.Main, "config", "filter.locked.required", "true");
-        Write(tree, ".gitattributes", "readme.md filter=locked\n");
-        Commit(tree, "a filter");
         Write(tree, "readme.md", "changed\n");
         var before = Work(tree);
 
         var (code, stdout, _) = _case.Clean("feature");
+        Assert.True(code == 0, stdout);
+        var (restored, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(Assert.Single(_case.ArchiveEntries())));
 
-        Assert.Equal(2, code);
-        Assert.Contains("nothing was removed", LineFor(stdout, tree));
+        Assert.True(restored == 0, output);
+        Assert.Contains("a Git filter could not run", output);
         Assert.Equal(before, Work(tree));
-        Assert.Empty(_case.ArchiveEntries());
     }
 
     // An exception the command does not catch ends the run where a kill would, with the archive's lock released by the system.

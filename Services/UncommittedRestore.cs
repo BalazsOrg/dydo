@@ -41,6 +41,8 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
         output.WriteLine($"Restored {Path.GetFileName(entry)} to {WorktreeEntry.OneLine(path)}, {(branch == null ? $"detached at {head}" : $"on branch {WorktreeEntry.OneLine(branch)}")}; archive retained");
         foreach (var missing in trees.NotHeld)
             output.WriteLine($"  NOT RESTORED {WorktreeEntry.OneLine(missing)}: the entry lists it as changed but holds no change for it");
+        if (rebuild.FilterFailure != null)
+            output.WriteLine($"  a Git filter could not run ({WorktreeEntry.OneLine(rebuild.FilterFailure)}): unchanged files under it are as the repository stores them; check them out again once it works");
         foreach (var (submodule, commit) in rebuild.MovedSubmodules)
             output.WriteLine($"  submodule {WorktreeEntry.OneLine(submodule)} stood at {commit}, which was not staged");
         foreach (var (commit, name) in commits)

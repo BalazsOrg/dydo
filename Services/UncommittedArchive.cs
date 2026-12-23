@@ -85,6 +85,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             checkpoint("before-proof");
             var written = Read(staging);
             Prove(staging, work.Directory, written).Dispose();
+            checkpoint("before-rehearsal");
             if (plan.Tracked.Count > 0)
                 UncommittedRebuild.Rehearse(staging, written, work.Directory, plan.Tracked);
             var kept = Keeper(tree.Head!, work.Commits);

@@ -89,7 +89,7 @@ T3 targets are recognized under default, configured and previous roots and the `
 path form. Unreadable T3 settings refuse worktree removal. Both `worktree` and `clean` leave a recognized
 target in place and name what is left over in one line: the path, the branch or detached HEAD, and the reason. T3 documents no
 supported way to release one chosen worktree while its thread and history stay.
-T3's later automatic worktree recreation does not restore archived work.
+A worktree T3 recreates later does not hold archived work.
 
 Restore is local by default and never overwrites a branch, path or conflicting recovery ref.
 The primary branch uses the original local tip (or remote-only tip); a worktree uses its saved HEAD
@@ -145,7 +145,7 @@ dydo archive clean --all                     # every linked worktree it may remo
 
 Run it from outside the worktrees, with `--dry-run` first. Naming none, or naming some with
 `--all`, is a usage error with exit `2`. `--all` also reaches other
-sessions' worktrees, so confirm no session is live before using it. Each worktree
+sessions' worktrees, so first confirm no session is live. Each worktree
 gets one line: removed, archived and removed (with the archive entry), skipped (with the reason) or
 failed (with the reason), followed by whether its local branch was deleted or kept; a skipped or
 failed worktree always keeps its branch, and its line says so.
@@ -171,7 +171,7 @@ failed worktree always keeps its branch, and its line says so.
   when they matter. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
   not archived and not named; under `<root>/agents/` the worktree's line counts it.
 - **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the entries this one will push
-  out over the size cap, the archive path and the restore command. There is no confirmation step.
+  out over the size cap, the archive path and the restore command.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
   `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
   `evidence/`, `ignored/` and `manifest.json`
@@ -236,7 +236,7 @@ An uncommitted-work entry comes back as a worktree at its HEAD with the working 
 and the links, its other commits under `refs/dydo-restored/<id>/`, on its own branch: recreated when it is gone, checked out as it is when it still points at that commit, and refused, asking for
 `--branch <new-name>`, when it has moved on or is checked out elsewhere. Such an entry holds no remote branch, so `--remote` refuses. If its commit is no longer in the
 repository, the restore refuses. A refusal names the entry's folder, where the files are. A submodule that stood at another commit than the staged one
-is named with that commit; restore does not check submodules out.
+is named with that commit; restore does not check submodules out. When a Git filter cannot run, the restore goes on and says so.
 
 ### dydo clean
 

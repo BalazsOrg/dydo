@@ -16,6 +16,9 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
     /// <summary>Submodules that stood at another commit than the staged one, with that commit. Their own remotes hold it.</summary>
     public IReadOnlyList<(string Path, string Commit)> MovedSubmodules { get; private set; } = [];
 
+    /// <summary>Why git could not check files out the usual way, or null; they are then written as the repository stores them.</summary>
+    public string? FilterFailure { get; private set; }
+
     /// <summary>Fills the empty worktree at the path, whose files start from <paramref name="start"/>, and checks it.</summary>
     public void Fill(string start)
     {
@@ -65,13 +68,28 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
     private void Tracked(string start)
     {
         _index = _working = Index(start, UncommittedArchive.TrackedPatch(entry), strip);
-        Git("checkout-index", "--all", "--quiet");
+        CheckOut();
         if (manifest.StagedTree != null)
             Staged(start);
         foreach (var file in manifest.Files!.Where(file => file is { Kind: "tracked", Sha256: not null }))
             Copy(file);
         // Its exit code only says that some file differs from the index, which is what is being rebuilt.
         Run("update-index", "-q", "--refresh");
+    }
+
+    // A required filter that cannot run, such as a locked git-crypt or a missing Git LFS, ends the whole checkout. It must
+    // not keep the entry's work back: the changed files have their own bytes, and the others are in the commit.
+    private void CheckOut()
+    {
+        var checkedOut = Run("checkout-index", "--all", "--quiet");
+        if (checkedOut.Ok)
+            return;
+        var filters = Run("config", "--name-only", "-z", "--get-regexp", @"^filter\..*\.(smudge|process|required)$");
+        if (filters.Entries.Length == 0)
+            throw new InvalidDataException($"git could not write the entry's files: {checkedOut.Error}");
+        var off = filters.Entries.Distinct().SelectMany(key => new[] { "-c", key + (key.EndsWith(".required", StringComparison.Ordinal) ? "=false" : "=") });
+        Git([.. off, "checkout-index", "--all", "--force", "--quiet"]);
+        FilterFailure = checkedOut.Error.Split('\n')[0];
     }
 
     // A former entry has no staged version, so its index stays at the working one: a file it added stays tracked.
@@ -170,6 +188,6 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
     {
         var result = Run(args);
         return result.Ok ? result.Text.Trim()
-            : throw new InvalidDataException($"git {args.First(arg => !arg.StartsWith('-'))} failed while rebuilding the entry: {result.Error}");
+            : throw new InvalidDataException($"git {args.First(arg => !arg.StartsWith('-') && !arg.StartsWith("filter.", StringComparison.Ordinal))} failed while rebuilding the entry: {result.Error}");
     }
 }
