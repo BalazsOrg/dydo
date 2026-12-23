@@ -36,7 +36,7 @@ internal sealed partial class RevertedLanding
         var check = new RevertedLanding(commits, history, pin, head);
         var leftOut = history.Commits.Where(commit => history.Own.Contains(commit.Sha) && history.InTarget.Contains(commit.Sha))
             .Select(commit => (Commit: commit, Reverts: check.RevertsOnTheTarget(commit.Sha)))
-            .Where(entry => entry.Reverts.Count > 0 && !check.DroppedByTheBranch(entry.Commit.Sha)).ToList();
+            .Where(entry => entry.Reverts.Count > 0).ToList();
         if (leftOut.Count == 0)
             return;
         var standing = leftOut.SelectMany(entry => entry.Reverts).ToHashSet();
@@ -49,10 +49,6 @@ internal sealed partial class RevertedLanding
     private HashSet<string> RevertsOnTheTarget(string own) =>
         StandingOf(ClaimedAgainst(own).Concat(UndoingTheLandingOf(own))
             .Where(revert => _history.InTarget.Contains(revert) && !_history.Own.Contains(revert) && _history.LandingOf(revert) != _history.LandingOf(own)));
-
-    // Work the branch itself reverted, exactly and for as long as that revert is not reverted there too, is not missed.
-    private bool DroppedByTheBranch(string own) =>
-        _claims.Any(claim => claim.Out.Contains(own) && _history.Own.Contains(claim.Revert) && ExactlyUndoing(claim.Reverted).Contains(claim.Revert) && !DroppedByTheBranch(claim.Revert));
 
     private HashSet<string> StandingOf(IEnumerable<string> reverts) => [.. reverts.Distinct().SelectMany(Standing)];
 
