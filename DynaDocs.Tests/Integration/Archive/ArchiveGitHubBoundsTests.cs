@@ -22,22 +22,12 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     public async Task LookupPastThirtySeconds_KeepsTheTarget()
     {
         PublishedTopic();
-        GitHub.Block("metadata", "first");
         var clock = Stopwatch.StartNew();
-        try
-        {
-            // A run with no bound would wait forever; after 90 s the held gh is ended and the row fails.
-            var run = Task.Run(() => AssertRefusedAsync("a lookup that never answers", "archive", "branch", "topic"));
-            var first = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(90)));
-            Assert.True(first == run, "the run was still waiting on gh after 90 s");
-            await run;
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(45), $"the refusal took {clock.Elapsed}");
-            Assert.NotNull(GitHub.Held("metadata", "first"));
-        }
-        finally
-        {
-            StopHeld();
-        }
+        await WithHeldAnswerAsync(
+            () => AssertRefusedAsync("a lookup that never answers", "archive", "branch", "topic"),
+            run => run.WaitAsync(TimeSpan.FromSeconds(35)));
+        Assert.NotNull(GitHub.Held("metadata", "first"));
+        Assert.InRange(clock.Elapsed, TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(35));
     }
 
     [Fact]
@@ -45,27 +35,12 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     public async Task LookupAnsweredInsideThirtySeconds_IsRead()
     {
         PublishedTopic();
-        GitHub.Block("metadata", "first");
-        var clock = Stopwatch.StartNew();
-        try
+        await WithHeldAnswerAsync(() => AssertEligibleAsync("an answer after 25 seconds"), async run =>
         {
-            // The lookup waits on gh synchronously, so the run gets its own thread while this one releases it.
-            var run = Task.Run(() => AssertEligibleAsync("an answer after 20 seconds"));
-            while (GitHub.Held("metadata", "first") == null && clock.Elapsed < TimeSpan.FromSeconds(20) && !run.IsCompleted)
-                await Task.Delay(50);
-            Assert.NotNull(GitHub.Held("metadata", "first"));
-            var rest = TimeSpan.FromSeconds(20) - clock.Elapsed;
-            if (rest > TimeSpan.Zero)
-                await Task.Delay(rest);
-            GitHub.Release("metadata", "first");
-
-            await run;
-            Assert.True(clock.Elapsed >= TimeSpan.FromSeconds(20), $"the answer came at {clock.Elapsed}");
-        }
-        finally
-        {
-            StopHeld();
-        }
+            await WaitUntilHeldAsync(run);
+            await Task.Delay(TimeSpan.FromSeconds(25));
+            Assert.False(run.IsCompleted, "the lookup ended before the held answer was released");
+        });
     }
 
     [Theory]
@@ -125,21 +100,33 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         GitHub.AnswerBytes(kind, at, Encoding.UTF8.GetBytes(text.ToString()));
     }
 
-    // A held call the run left behind is the case's own fake gh, waiting on its FIFO; end it.
-    private void StopHeld()
+    private async Task WaitUntilHeldAsync(Task run)
     {
-        if (GitHub.Held("metadata", "first") is not { } pid)
-            return;
-        try
+        var clock = Stopwatch.StartNew();
+        while (GitHub.Held("metadata", "first") == null && clock.Elapsed < TimeSpan.FromSeconds(20) && !run.IsCompleted)
+            await Task.Delay(50);
+        Assert.NotNull(GitHub.Held("metadata", "first"));
+    }
+
+    private async Task WithHeldAnswerAsync(Func<Task> lookup, Func<Task, Task> observe)
+    {
+        GitHub.Block("metadata", "first");
+        // QUIRK(Linux FIFO): keep the release queued even if the fake has yet to open its reader.
+        using var fifo = new FileStream(Path.Combine(Host.Scratch, "gh", "metadata-first.fifo"),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, bufferSize: 1);
+        var run = Task.Run(lookup);
+        await Task.WhenAll(ReleaseAfterObservationAsync(), run);
+
+        async Task ReleaseAfterObservationAsync()
         {
-            using var process = Process.GetProcessById(pid);
-            var command = File.ReadAllText($"/proc/{pid}/cmdline");
-            if (command.Contains(Host.Bin, StringComparison.Ordinal))
-                process.Kill();
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException)
-        {
-            // Already gone.
+            try
+            {
+                await observe(run);
+            }
+            finally
+            {
+                fifo.Write("go\n"u8);
+            }
         }
     }
 }
