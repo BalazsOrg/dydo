@@ -30,7 +30,7 @@ type: guide
 - A Linear unit goes out by `delegate_task`. A native sub-agent never gets one: it shares its holder's checkout, and the holder commits.
 - Each parallel lane, and each sub-ticket with children, works in its own worktree; serial work under one ticket reuses its ticket's.
 - Under T3, a native foreground sub-agent only when its dispatcher waits for it within its own turn, and no native background sub-agents; a dispatcher waiting on a native child, or a child awaiting a result it owns, stays in its turn until the result arrives.
-- A native child lives only inside its dispatcher's turn and cannot call `delegate_task`: on `parent_not_active`, a captain asks its officer, the chief of staff asks the user, and the coordinator dispatches for a captain the agent it could not.
+- A native child lives only inside its dispatcher's turn and cannot call `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher. Follow “One dispatcher” in `/wayfinder`. Only the owner dispatches, after checking current authority and existing active or completed work.
 - A brief that sends out Codex agents names a cap: start around 8, go toward 16 only while runs stay clean, and back off on `429 turn_rate_limit_exceeded`; a capacity 429 means retry after a few minutes, never a blocker.
 - Every agent dispatched onto a ticket is its captain; a native helper holds no ticket. A sub-captain takes its questions to its officer, never to the user.
 - A captain decides whether a unit under it gets children; above a top-level captain, a fresh Wayfinding captain decides and the coordinator only opens its ticket; no agent promotes itself, and a captain whose work needs more depth than its level hands it back with `needs level <m>`.
