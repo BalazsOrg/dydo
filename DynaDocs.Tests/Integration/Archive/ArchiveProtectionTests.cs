@@ -57,6 +57,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     [InlineData("worktree", "topic", "line\nbreak")]
     [InlineData("clean", "topic", "t3-1")]
     [InlineData("clean", null, "line\nbreak")]
+    [InlineData("clean", "bidi\u202exyz\u2028z", "t3-1")]
     public async Task ARefusedT3Worktree_IsNamedInOneLine(string subcommand, string? branch, string folder)
     {
         var tree = Path.Combine(Host.Scratch, ".t3", "worktrees", folder);
@@ -67,8 +68,11 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         var result = await DydoAsync("archive", subcommand, tree);
 
         result.AssertExitCode(2);
+        Assert.DoesNotContain(result.Stdout, character => character is '\u202e' or '\u2028');
+        branch = branch?.Replace("\u202e", "\\u202e", StringComparison.Ordinal).Replace("\u2028", "\\u2028", StringComparison.Ordinal);
         var line = Assert.Single(result.Stdout.Split('\n'), text => text.Contains(tree.Replace("\n", "\\u000a", StringComparison.Ordinal), StringComparison.Ordinal));
-        Assert.Contains(branch == null ? "detached HEAD" : $"branch {branch}", line);
+        Assert.Contains(branch == null ? "detached HEAD" : $"branch refs/heads/{branch}", line);
+        Assert.Contains("remote branch is left was not checked", line);
         Assert.Contains("T3's worktree folder", line);
         Assert.Equal(before, Targets());
         Assert.Empty(ArchiveIds());

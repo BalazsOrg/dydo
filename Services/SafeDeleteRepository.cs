@@ -33,6 +33,21 @@ internal sealed class SafeDeleteRepository
         return result;
     }
 
+    /// <summary>
+    /// The registered worktree at <paramref name="path"/>. One spelled differently counts only when the file system says
+    /// both names are one directory: on a case-sensitive volume <c>tree</c> and <c>Tree</c> are two, and the
+    /// refusal names both (DYD-1821).
+    /// </summary>
+    internal (WorktreeEntry? Tree, string? Refusal) TreeAt(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string Spelled(WorktreeEntry tree) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(tree.Path));
+        if (Trees.FirstOrDefault(tree => Spelled(tree) == full) is { } exact) return (exact, null);
+        if (Trees.FirstOrDefault(tree => string.Equals(Spelled(tree), full, StringComparison.OrdinalIgnoreCase)) is not { } near) return (null, null);
+        return PathContainment.OneDirectory(full, Spelled(near)) ? (near, null)
+            : (null, $"{full} is not a registered worktree; {Spelled(near)} is, and it is a different directory. Name it exactly");
+    }
+
     internal string? SelectRemote(string? branch, string? requested)
     {
         var remotes = SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries);

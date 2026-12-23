@@ -1,0 +1,135 @@
+namespace DynaDocs.Tests.Machine.Clean;
+
+using static CleanCase;
+
+/// <summary>
+/// What a worktree can contain beyond its own files: another repository or worktree, ignored folders, and commits only the
+/// worktree knows; and that the tree taken is the one named (dydo-commands-worktrees.md, dydo archive clean).
+/// </summary>
+[Collection("Integration")]
+public sealed class CleanContentsTests : IDisposable
+{
+    private readonly CleanCase _case = new();
+
+    public void Dispose() => _case.Dispose();
+
+    // Each would go with the folder, and no copy of it can be made here.
+    [Theory]
+    [InlineData("ignored repository", "keep/nested/")]
+    [InlineData("untracked repository", "mine/")]
+    [InlineData("registered worktree", "inner")]
+    [Trait("Job", "trap: DYD-3807 blockers 1 and 2, a repository in an ignored folder and a registered worktree inside the target were destroyed with their work; the target is kept and what it contains is named, in a dry run too")]
+    public void ATreeThatContainsAnotherRepositoryOrWorktree_IsKept(string kind, string named)
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "keep/\n");
+        Commit(tree, "ignore keep");
+        var inner = Path.Combine(tree, kind switch { "ignored repository" => "keep/nested", "untracked repository" => "mine", _ => "keep/inner" });
+        if (kind == "registered worktree")
+            Git(_case.Main, "worktree", "add", "-q", "--detach", inner);
+        else
+            Git(_case.Main, "clone", "-q", _case.Origin, inner);
+        Write(inner, "draft.txt", "only here\n");
+
+        foreach (var args in new[] { new[] { "--dry-run", "feature" }, ["feature"] })
+        {
+            var (code, stdout, _) = _case.Clean(args);
+
+            Assert.Equal(2, code);
+            Assert.StartsWith($"skipped {tree}: it contains another ", LineFor(stdout, tree));
+            Assert.Contains(named, LineFor(stdout, tree));
+        }
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(inner, "draft.txt")));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3807 blocker 1, ignored files went with no copy and no word; an ignored folder is named as not kept, in a dry run too, and build output is not")]
+    public void AnIgnoredFolder_IsNamedAsNotKept()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "keep/\nbin/\n");
+        Commit(tree, "ignore keep");
+        Write(tree, "keep/notes.md", "my notes\n");
+        Write(tree, "bin/out.dll", "regenerable\n");
+
+        var dry = _case.Clean("--dry-run", "feature");
+        var real = _case.Clean("feature");
+
+        Assert.Equal((0, 0), (dry.Code, real.Code));
+        Assert.All(new[] { dry.Stderr, real.Stderr }, warning =>
+        {
+            Assert.Contains("NOT KEPT   keep/", warning);
+            Assert.Contains($"dydo archive worktree {tree}", warning);
+            Assert.DoesNotContain("bin/", warning);
+        });
+        Assert.Empty(_case.ArchiveEntries());
+    }
+
+    // The abandoned pull request: its branch is gone on origin, and only the stale tracking ref still names the commit.
+    [Theory]
+    [InlineData("a stale remote-tracking ref")]
+    [InlineData("the worktree's own log")]
+    [InlineData("the worktree's private ref")]
+    [Trait("Job", "trap: DYD-3807 blocker 3 and DYD-3832, a commit held only by a stale remote-tracking ref, by the worktree's HEAD log or by refs/worktree went with the worktree; the entry keeps it and restore gives it a ref")]
+    public void ACommitOnlyTheWorktreeKnows_ComesBack(string holder)
+    {
+        var tree = Path.Combine(_case.Root, "loose");
+        Git(_case.Main, "worktree", "add", "-q", "--detach", tree);
+        CommitFile(tree, "only.txt", "only here\n");
+        var commit = Git(tree, "rev-parse", "HEAD").Text.Trim();
+        if (holder == "a stale remote-tracking ref")
+        {
+            Git(tree, "push", "-q", "origin", "HEAD:refs/heads/abandoned");
+            Git(_case.Main, "fetch", "-q", "origin");
+            Git(_case.Origin, "update-ref", "-d", "refs/heads/abandoned");
+            Assert.Contains("origin/abandoned", Git(_case.Main, "branch", "-r", "--contains", commit).Text);
+        }
+        else
+        {
+            if (holder == "the worktree's private ref")
+                Git(tree, "update-ref", "refs/worktree/mine", commit);
+            Git(tree, "checkout", "-q", "master^{commit}");
+            if (holder == "the worktree's private ref")
+                Git(tree, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "HEAD");
+        }
+
+        var (code, output, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, output);
+        Git(_case.Main, "fetch", "-q", "--prune", "origin");
+        Git(_case.Main, "reflog", "expire", "--expire=now", "--all");
+        Git(_case.Main, "gc", "-q", "--prune=now");
+        Restore(Assert.Single(_case.ArchiveEntries()));
+        Assert.Equal("only here", Git(_case.Main, "show", $"{commit}:only.txt").Text.Trim());
+        if (holder != "a stale remote-tracking ref")
+            Assert.Equal(commit, Git(_case.Main, "for-each-ref", "--format=%(objectname)", "refs/dydo-restored").Text.Trim());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1821 on a volume that tells letter case apart, a name that differs from the registered worktree's only in case is refused, naming both, and nothing is archived")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void ANameThatDiffersOnlyInCase_IsRefused_NamingBoth()
+    {
+        var tree = _case.AddWorktree("feature", Path.Combine(_case.Root, "Tree"));
+        var typed = Path.Combine(_case.Root, "tree");
+        foreach (var exists in new[] { false, true })
+        {
+            if (exists)
+                Directory.CreateDirectory(typed);
+            foreach (var subcommand in new[] { "clean", "worktree" })
+            {
+                var (code, output) = DydoCli.RunCombined("archive", subcommand, typed);
+
+                Assert.True(code == 2 && output.Contains(typed, StringComparison.Ordinal) && output.Contains(tree, StringComparison.Ordinal), output);
+            }
+        }
+        Assert.True(Directory.Exists(tree));
+        Assert.Empty(_case.ArchiveEntries());
+    }
+
+    private static void Restore(string entry)
+    {
+        var (code, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(entry));
+        Assert.True(code == 0, output);
+    }
+}

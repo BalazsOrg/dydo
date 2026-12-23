@@ -9,8 +9,8 @@ using DynaDocs.Serialization;
 /// <summary>
 /// The archive's subfolder for uncommitted work, <c>safe-delete-archive/.uncommitted/</c>, which
 /// <c>dydo archive clean</c> fills: one <c>&lt;UTC timestamp&gt;-&lt;branch&gt;</c> folder per worktree with
-/// <c>tracked.patch</c>, <c>staged.patch</c>, <c>untracked/</c>, <c>evidence/</c> and <c>manifest.json</c>. A ref
-/// <c>refs/dydo-archive/&lt;id&gt;</c> keeps the entry's HEAD from git's garbage collection.
+/// <c>tracked.patch</c>, <c>staged.patch</c>, <c>working/</c>, <c>untracked/</c>, <c>evidence/</c>, <c>ignored/</c> and
+/// <c>manifest.json</c>. A ref <c>refs/dydo-archive/&lt;id&gt;</c> keeps the entry's commits from git's garbage collection.
 /// The entries the former <c>dydo clean</c> left in <c>dydo/clean-archive/</c> are listed, restored and pruned
 /// where they are; nothing new is written there and nothing is moved.
 /// When a folder on the way is a link, the archive is not used at all, so retention never reaches outside the git directory.
@@ -21,8 +21,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     public const string FolderName = ".uncommitted";
 
-    /// <summary>The kind, and folder, of a tracked file's own bytes, kept when a Git filter changes them on the way in.</summary>
-    public const string Working = "working";
+    /// <summary>How long the size cap leaves an entry alone, so a copy outlives the day it was made.</summary>
+    public static readonly TimeSpan CapGrace = TimeSpan.FromHours(24);
 
     private const string StampFormat = "yyyyMMdd'T'HHmmss'Z'";
     private readonly string _root = Path.Combine(gitCommonDirectory, "dydo", "safe-delete-archive", FolderName);
@@ -46,12 +46,15 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     /// Copies the work beside its final place, proves the copy from the bytes on disk, and only then gives it
     /// the entry's name. A failed write leaves no entry and removes what it wrote.
     /// </summary>
-    public void Write(string entry, ArchivePlan plan, UncommittedSnapshot snapshot, WorktreeEntry tree, DateTime utcNow)
+    public void Write(string entry, WorktreeWork work, DateTime utcNow)
     {
+        var (tree, snapshot, plan) = (work.Tree, work.Snapshot!, work.Plan);
         ThrowIfLinked();
         var name = Path.GetFileName(entry);
+        // git rm --cached leaves a file that is both a tracked deletion and an untracked or ignored file: one copy is enough.
+        var elsewhere = plan.Untracked.Concat(plan.Evidence).Concat(plan.Ignored).ToHashSet(StringComparer.Ordinal);
         var staging = Path.Combine(_root, ".incomplete-" + name + "-" + Guid.NewGuid().ToString("N")[..8]);
-        var anchored = false;
+        string? anchor = null;
         try
         {
             Directory.CreateDirectory(staging);
@@ -69,25 +72,30 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 StagedTree = snapshot.StagedTree,
                 Files =
                 [
-                    .. plan.Tracked.Select(path => new UncommittedFile(path, "tracked", SizeOf(Path.Combine(tree.Path, path)))),
-                    .. Filtered(tree.Path, plan.Tracked).Select(path => Copy(tree.Path, path, Working, staging)),
+                    .. plan.Tracked.Select(path => !elsewhere.Contains(path) && HasOwnBytes(tree.Path, path) ? Copy(tree.Path, path, "tracked", staging) : new UncommittedFile(path, "tracked", 0)),
                     .. plan.Untracked.Select(path => Copy(tree.Path, path, "untracked", staging)),
                     .. plan.Evidence.Select(path => Copy(tree.Path, path, "evidence", staging)),
+                    .. plan.Ignored.Select(path => Copy(tree.Path, path, "ignored", staging)),
                 ],
+                Commits = [.. work.Commits],
                 Links = [.. plan.Links.Select(link => new UncommittedLink(link.Path, link.LinksTo, link.Target))],
             };
             SafeDeletePaths.Write(Path.Combine(staging, "manifest.json"),
                 JsonSerializer.SerializeToUtf8Bytes(manifest, SafeDeleteJsonContext.Default.UncommittedManifest));
             checkpoint("before-proof");
-            Prove(staging, tree.Path, Read(staging)).Dispose();
-            SafeDeleteGit.Require(gitCommonDirectory, "update-ref", Anchor(name), tree.Head!, new string('0', tree.Head!.Length));
-            anchored = true;
+            var written = Read(staging);
+            Prove(staging, tree.Path, written).Dispose();
+            if (plan.Tracked.Count > 0)
+                UncommittedRebuild.Rehearse(staging, written, tree.Path, plan.Tracked);
+            var kept = Keeper(tree.Head!, work.Commits);
+            SafeDeleteGit.Require(gitCommonDirectory, "update-ref", Anchor(name), kept, new string('0', kept.Length));
+            anchor = kept;
             Directory.Move(staging, entry);
         }
         catch
         {
-            if (anchored)
-                SafeDeleteGit.Read(gitCommonDirectory, "update-ref", "--no-deref", "-d", Anchor(name), tree.Head!);
+            if (anchor != null)
+                SafeDeleteGit.Read(gitCommonDirectory, "update-ref", "--no-deref", "-d", Anchor(name), anchor);
             Discard(staging);
             throw;
         }
@@ -112,16 +120,16 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     public static UncommittedSnapshot Prove(string entry, string directory, UncommittedManifest manifest)
     {
         SafeDeleteStore.CheckContainer(entry);
-        foreach (var file in manifest.Files!.Where(file => file.Kind != "tracked"))
+        foreach (var file in manifest.Files!.Where(file => file.Kind != "tracked" || file.Sha256 != null))
         {
-            var copy = new FileInfo(LinkSafeDelete.Extended(SafeDeletePaths.Child(Path.Combine(entry, file.Kind), file.Path)));
+            var copy = new FileInfo(CopyOf(entry, file));
             if (!copy.Exists || copy.Length != file.Bytes || file.Sha256 != null && SafeDeletePaths.Hash(copy.FullName) != file.Sha256)
                 throw new InvalidDataException($"Archived file is missing or damaged: {file.Kind}/{file.Path}");
         }
 
         if (manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
             throw new InvalidDataException("Archived patch is missing");
-        var trees = UncommittedSnapshot.Of(directory, manifest.Head!, TrackedPatch(entry), StagedPatch(entry));
+        var trees = UncommittedSnapshot.Of(directory, manifest.Head!, entry, manifest);
         if ((manifest.WorkingTree ?? trees.WorkingTree) == trees.WorkingTree && (manifest.StagedTree ?? trees.StagedTree) == trees.StagedTree)
             return trees;
         trees.Dispose();
@@ -133,45 +141,56 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         var manifest = JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(entry, "manifest.json")), SafeDeleteJsonContext.Default.UncommittedManifest);
         // Links came later than the first entries; every other field was always written.
         if (manifest is not { Worktree.Length: > 0, Head.Length: 40 or 64, Files: not null } || !manifest.Head.All(char.IsAsciiHexDigit)
-            || manifest.Files.Any(file => file is not { Path.Length: > 0, Kind: "tracked" or Working or "untracked" or "evidence" })
+            || manifest.Files.Any(file => file is not { Path.Length: > 0, Kind: "tracked" or "untracked" or "evidence" or "ignored" })
+            || manifest.Commits?.Any(commit => commit == null || commit.Length != manifest.Head.Length || !commit.All(char.IsAsciiHexDigit)) == true
             || manifest.Links?.Any(link => link is not { Path.Length: > 0, Target.Length: > 0 }) == true)
             throw new InvalidDataException("Invalid manifest.json");
         return manifest;
     }
+
+    /// <summary>Where the entry keeps a file's bytes: a tracked file's in <c>working/</c>, any other's in its kind's folder.</summary>
+    public static string CopyOf(string entry, UncommittedFile file) =>
+        LinkSafeDelete.Extended(SafeDeletePaths.Child(Path.Combine(entry, FolderOf(file.Kind)), file.Path));
+
+    private static string FolderOf(string kind) => kind == "tracked" ? "working" : kind;
 
     public static string TrackedPatch(string entry) => Path.Combine(entry, "tracked.patch");
 
     public static string StagedPatch(string entry) => Path.Combine(entry, "staged.patch");
 
     /// <summary>
-    /// Entries older than <see cref="Retention"/> go, then the oldest until both folders fit the cap.
-    /// <paramref name="keep"/> (this run's entries) is never pruned. Returns each pruned entry with why;
-    /// throws, pruning nothing, when the archive sits behind a link.
+    /// Removes what <see cref="Due"/> names and returns each entry with why; <paramref name="planned"/> is what a dry run
+    /// would have added. Throws, pruning nothing, when the archive sits behind a link.
     /// </summary>
-    public List<string> Prune(DateTime utcNow, IReadOnlySet<string> keep, bool dryRun)
+    public List<string> Prune(DateTime utcNow, IReadOnlySet<string> keep, bool dryRun, long planned = 0)
     {
         if (!dryRun)
             KeepFormerCommits();
-        var pruned = new List<string>();
-        var remaining = new List<(string Path, long Bytes)>();
-        foreach (var (path, stamp) in Entries())
-        {
-            if (!keep.Contains(path) && utcNow - stamp > Retention)
-                pruned.Add(Remove(path, "older than 90 days", dryRun));
-            else
-                remaining.Add((path, SizeOf(path)));
-        }
+        return [.. Due(utcNow, keep, planned).Select(entry => Remove(entry.Path, entry.Reason, dryRun))];
+    }
 
-        var total = remaining.Sum(entry => entry.Bytes);
-        foreach (var (path, bytes) in remaining.Where(entry => !keep.Contains(entry.Path)))
+    /// <summary>The entries the size cap would push out if <paramref name="added"/> bytes came in now, by name.</summary>
+    public IEnumerable<string> PushedOutBy(long added, DateTime utcNow, IReadOnlySet<string> keep) =>
+        Due(utcNow, keep, added).Where(entry => entry.ForSpace).Select(entry => Path.GetFileName(entry.Path));
+
+    // Entries past their retention go, then the oldest until both folders fit the cap. This run's entries and those
+    // younger than a day count towards the cap and stay.
+    private List<(string Path, string Reason, bool ForSpace)> Due(DateTime utcNow, IReadOnlySet<string> keep, long added)
+    {
+        var entries = Entries().ToList();
+        var due = entries.Where(entry => !keep.Contains(entry.Path) && utcNow - entry.Stamp > Retention)
+            .Select(entry => (entry.Path, "older than 90 days", false)).ToList();
+        var remaining = entries.Where(entry => due.All(gone => gone.Path != entry.Path)).Select(entry => (entry.Path, entry.Stamp, Bytes: SizeOf(entry.Path))).ToList();
+        var total = remaining.Sum(entry => entry.Bytes) + added;
+        foreach (var (path, _, bytes) in remaining.Where(entry => !keep.Contains(entry.Path) && utcNow - entry.Stamp > CapGrace))
         {
             if (total <= capBytes)
                 break;
-            pruned.Add(Remove(path, $"archive over its {capBytes / (1024 * 1024)} MB cap", dryRun));
+            due.Add((path, $"archive over its {capBytes / (1024 * 1024)} MB cap", true));
             total -= bytes;
         }
 
-        return pruned;
+        return due;
     }
 
     // The former dydo clean did not keep an entry's commit, so a garbage collection could take it before the entry expired.
@@ -185,8 +204,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
     }
 
-    /// <summary>Prints every entry, newest first, with what it holds and when it expires; false when there is none.</summary>
-    public bool List(TextWriter output)
+    /// <summary>Prints every entry, newest first, with what it holds and when it expires; returns how many there are and how many cannot be read.</summary>
+    public (int Entries, int Damaged) List(TextWriter output)
     {
         var entries = Entries().Reverse().ToList();
         foreach (var (path, stamp) in entries)
@@ -194,7 +213,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         var stopped = Directory.Exists(_root) ? Directory.GetDirectories(_root, ".incomplete-*") : [];
         foreach (var path in stopped)
             output.WriteLine($"{Path.GetFileName(path)}: copy of a run that was stopped before it removed anything; retained in {path}");
-        return entries.Count + stopped.Length > 0;
+        return (entries.Count + stopped.Length, entries.Count(entry => TryRead(entry.Path) == null));
     }
 
     // Every folder from the git directory down to an entry is real, so what is enumerated is inside it.
@@ -263,9 +282,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     {
         if (TryRead(entry) is not { } manifest)
             return "uncommitted work (no readable manifest.json)";
-        var files = manifest.Files!.Count(file => file.Kind != Working);
         var links = manifest.Links is { Count: > 0 } some ? $", {some.Count} link(s)" : "";
-        return $"uncommitted work of {manifest.Worktree}, {files} file(s){links} on {manifest.Branch ?? "a detached HEAD"} at {manifest.Head}";
+        return $"uncommitted work of {manifest.Worktree}, {manifest.Files!.Count} file(s){links} on {manifest.Branch ?? "a detached HEAD"} at {manifest.Head}";
     }
 
     private static UncommittedManifest? TryRead(string entry)
@@ -280,28 +298,37 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
     }
 
-    // A patch holds what a clean filter (LFS, a notebook stripper) makes of a file, so such a file is copied as it is too.
-    private static IEnumerable<string> Filtered(string worktree, IReadOnlyList<string> tracked)
+    // The patch holds what Git makes of a file (LFS, line endings, ident), so the file's own bytes are kept beside it.
+    private static bool HasOwnBytes(string worktree, string path) =>
+        new FileInfo(LinkSafeDelete.Extended(Path.Combine(worktree, path))) is { Exists: true, LinkTarget: null };
+
+    // One commit that has all of them as parents, so one ref keeps them; HEAD itself when there is no other.
+    private string Keeper(string head, IReadOnlyList<string> commits)
     {
-        foreach (var paths in tracked.Where(path => new FileInfo(Path.Combine(worktree, path)) is { Exists: true, LinkTarget: null }).Chunk(200))
+        var others = commits.Where(commit => commit != head).ToList();
+        if (others.Count == 0)
+            return head;
+        var identity = new Dictionary<string, string>
         {
-            var listed = GitRunner.RunIsolated(worktree, SafeDeleteGit.Environment, ["check-attr", "-z", "filter", "--", .. paths]);
-            if (!listed.Ok)
-                throw new InvalidDataException($"git could not read its attributes: {listed.Error}");
-            // Three fields per file: its path, the attribute's name and its value.
-            foreach (var field in listed.Entries.Chunk(3).Where(field => field[2] is not ("unspecified" or "unset")))
-                yield return field[0];
-        }
+            ["GIT_AUTHOR_NAME"] = "dydo", ["GIT_AUTHOR_EMAIL"] = "dydo@localhost", ["GIT_COMMITTER_NAME"] = "dydo", ["GIT_COMMITTER_EMAIL"] = "dydo@localhost",
+        };
+        var keeper = GitRunner.RunIsolated(gitCommonDirectory, identity,
+            ["commit-tree", head + "^{tree}", "-m", "Commits kept by dydo archive", "-p", head, .. others.SelectMany(commit => new[] { "-p", commit })]);
+        return keeper.Ok ? keeper.Text.Trim() : throw new InvalidDataException($"git could not keep its commits: {keeper.Error}");
     }
 
     private static UncommittedFile Copy(string worktree, string relativePath, string kind, string staging)
     {
         var source = LinkSafeDelete.Extended(Path.Combine(worktree, relativePath));
-        var destination = LinkSafeDelete.Extended(Path.Combine(staging, kind, relativePath));
+        var destination = LinkSafeDelete.Extended(Path.Combine(staging, FolderOf(kind), relativePath));
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         File.Copy(source, destination);
         return new UncommittedFile(relativePath, kind, new FileInfo(destination).Length, SafeDeletePaths.Hash(source));
     }
+
+    /// <summary>About how many bytes archiving <paramref name="plan"/> takes: its files, without the patches.</summary>
+    public static long SizeOf(string worktree, ArchivePlan plan) =>
+        new[] { plan.Tracked, plan.Untracked, plan.Evidence, plan.Ignored }.SelectMany(paths => paths).Sum(path => SizeOf(Path.Combine(worktree, path)));
 
     private static long SizeOf(string path)
     {

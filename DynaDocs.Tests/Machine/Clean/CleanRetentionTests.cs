@@ -100,6 +100,42 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.Equal(2 * 1024 * 1024, new FileInfo(Path.Combine(written, "untracked", "big.bin")).Length);
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-3831 the size cap deleted copies made seconds earlier; an entry younger than a day stays, and what a new entry will push out is named before it does")]
+    public void TheSizeCap_LeavesEntriesOfTheLastDay_AndNamesWhatANewEntryPushesOut()
+    {
+        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
+        var old = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "old", 10);
+        var fresh = _case.MakeArchiveEntry(DateTime.UtcNow.AddHours(-1), "fresh", 10);
+        var tree = _case.AddWorktree("feature");
+        WriteBytes(tree, "big.bin", new byte[2 * 1024 * 1024]);
+
+        var dry = _case.Clean("--dry-run", "feature");
+        var real = _case.Clean("feature");
+        var after = _case.Clean("--all");
+
+        Assert.Equal((0, 0, 0), (dry.Code, real.Code, after.Code));
+        Assert.All(new[] { dry.Stderr, real.Stderr }, warning => Assert.Contains($"PUSHES OUT {Path.GetFileName(old)} ", warning));
+        Assert.Contains($"would prune archive entry {Path.GetFileName(old)} ", dry.Stdout);
+        Assert.False(Directory.Exists(old));
+        Assert.True(Directory.Exists(fresh));
+        Assert.Equal(2, _case.ArchiveEntries().Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive list, an entry that cannot be read is named and the exit code is 2; DYD-3836")]
+    public void AnUnreadableEntry_IsListed_WithExitTwo(bool former)
+    {
+        var entry = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "broken", 10, former);
+
+        var (code, stdout, _) = DydoCli.Run("archive", "list");
+
+        Assert.Equal(2, code);
+        Assert.Contains(Path.GetFileName(entry), stdout);
+    }
+
     [Theory]
     [InlineData("--dry-run")]
     [InlineData("list")]
@@ -108,6 +144,8 @@ public sealed class CleanRetentionTests : IDisposable
     {
         var old = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-100), "old", 10);
         var recent = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "recent", 10);
+        foreach (var entry in new[] { old, recent })
+            Write(entry, "manifest.json", $$"""{ "worktree": "/gone", "head": "{{_case.Tip("HEAD")}}", "archivedUtc": "2026-12-01T10:00:00Z", "files": [] }""");
         _case.AddWorktree("feature");
 
         var (code, stdout, _) = option == "list" ? DydoCli.Run("archive", "list") : _case.Clean(option, "feature");

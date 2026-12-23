@@ -24,7 +24,11 @@ public sealed class CleanSafetyTests : IDisposable
     [InlineData("edit hidden by assume-unchanged")]
     [InlineData("edit under the user's textconv, prefix, color and whitespace settings")]
     [InlineData("edit a clean filter strips")]
-    [Trait("Job", "trap: DYD-1261 dydo clean removed each of these with exit 0 and no copy; now each comes back from dydo archive restore, after a garbage collection too")]
+    [InlineData("line endings and ident text Git converts")]
+    [InlineData("ignored file")]
+    [InlineData("intended to add")]
+    [InlineData("untracked with git rm --cached")]
+    [Trait("Job", "trap: DYD-1261 and its review DYD-3807, dydo clean removed each of these with exit 0 and no copy, or one that did not come back; now each comes back from dydo archive restore, after a garbage collection too")]
     public void WorkTheFormerCleanLost_ComesBack(string kind)
     {
         var tree = kind == "commit on a detached HEAD" ? Path.Combine(_case.Root, "loose") : _case.AddWorktree("feature");
@@ -47,6 +51,22 @@ public sealed class CleanSafetyTests : IDisposable
             case "edit hidden by skip-worktree" or "edit hidden by assume-unchanged":
                 Git(tree, "update-index", kind.EndsWith("skip-worktree", StringComparison.Ordinal) ? "--skip-worktree" : "--assume-unchanged", "readme.md");
                 Write(tree, "readme.md", "hidden\n");
+                break;
+            case "line endings and ident text Git converts":
+                Write(tree, ".gitattributes", "*.md text eol=crlf ident\n");
+                Write(tree, "readme.md", "lf only\n$Id: mine $\n");
+                break;
+            case "ignored file":
+                Write(tree, ".gitignore", ".env\n");
+                Commit(tree, "ignore .env");
+                Write(tree, ".env", "KEY=only-here\n");
+                break;
+            case "intended to add":
+                Write(tree, "new.txt", "never staged\n");
+                Git(tree, "add", "-N", "new.txt");
+                break;
+            case "untracked with git rm --cached":
+                Git(tree, "rm", "-q", "--cached", "readme.md");
                 break;
             case "edit a clean filter strips":
                 Git(_case.Main, "config", "filter.strip.clean", "sed s/secret/stripped/");

@@ -74,7 +74,7 @@ gives no project off-limits patterns.
 | `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo gap-check`. The executable is the first item; later empty arguments are preserved. |
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
 | `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
-| `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries; past it the oldest are pruned. Defaults to 1024. |
+| `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries; past it the oldest are pruned, never one younger than a day. Defaults to 1024. |
 | `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
 | `archive.reservePercent` | finite number, 0–100 | Minimum remaining percentage of the allocation volume; defaults to 10. The larger byte/percentage reserve wins. |
 

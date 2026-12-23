@@ -10,11 +10,6 @@ using static CleanCase;
 [Collection("Integration")]
 public sealed class FormerCleanTests : IDisposable
 {
-    // The bytes the last dydo clean wrote for this tree: git diff HEAD --binary, and a manifest without hashes.
-    private const string Patch = "diff --git a/readme.md b/readme.md\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1,2 @@\n hello\n+changed\n";
-
-    private const string Links = ", \"links\": [ { \"path\": \"link\", \"linksTo\": \"file\", \"target\": \"/nowhere\" } ]";
-
     private readonly CleanCase _case = new();
 
     public void Dispose() => _case.Dispose();
@@ -50,6 +45,61 @@ public sealed class FormerCleanTests : IDisposable
         Assert.Equal(before, Files(entry));
     }
 
+    // What dydo clean could archive but a plain git apply on HEAD does not bring back.
+    [Theory]
+    [InlineData("new file staged")]
+    [InlineData("new file intended to add")]
+    [InlineData("file moved with git mv")]
+    [InlineData("file untracked with git rm --cached")]
+    [InlineData("staged and put back, so the patch is empty")]
+    [InlineData("diff.noprefix, beside a file of the same name one folder up")]
+    [Trait("Job", "trap: DYD-3807 blocker 5 and DYD-3833, an entry of the former clean that added a tracked path or holds an empty patch was refused, and one written under diff.noprefix was refused or restored into another file; each comes back whole")]
+    public void AnEntryOfTheFormerClean_ComesBackWhateverItHeld(string work)
+    {
+        Write(_case.Main, "src/code.txt", "code\n");
+        Write(_case.Main, "code.txt", "code\n");
+        Commit(_case.Main, "sources");
+        var tree = Path.Combine(_case.Root, "back");
+        var before = "";
+        var entry = FormerEntry(tree, "feature", links: false, work: folder =>
+        {
+            switch (work)
+            {
+                case "new file staged":
+                    Write(folder, "added.txt", "new\n");
+                    Git(folder, "add", "added.txt");
+                    break;
+                case "new file intended to add":
+                    Write(folder, "added.txt", "new\n");
+                    Git(folder, "add", "-N", "added.txt");
+                    break;
+                case "file moved with git mv":
+                    Git(folder, "mv", "src/code.txt", "src/moved.txt");
+                    break;
+                case "file untracked with git rm --cached":
+                    Git(folder, "rm", "-q", "--cached", "src/code.txt");
+                    break;
+                case "staged and put back, so the patch is empty":
+                    Write(folder, "readme.md", "staged\n");
+                    Git(folder, "add", "readme.md");
+                    Write(folder, "readme.md", "hello\n");
+                    break;
+                default:
+                    Git(_case.Main, "config", "diff.noprefix", "true");
+                    Write(folder, "src/code.txt", "edited\n");
+                    break;
+            }
+            before = Files(folder);
+        });
+
+        var (code, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(entry));
+
+        Assert.True(code == 0, output);
+        File.Delete(Path.Combine(tree, "notes", "todo.txt"));
+        File.Delete(Path.Combine(tree, "dydo", "agents", "Ada", "state.md"));
+        Assert.Equal(before, Files(tree));
+    }
+
     [Theory]
     [InlineData("branch moved on")]
     [InlineData("branch checked out elsewhere")]
@@ -80,7 +130,7 @@ public sealed class FormerCleanTests : IDisposable
                 File.Delete(Path.Combine(entry, "untracked", "notes", "todo.txt"));
                 break;
             case "patch damaged":
-                File.WriteAllText(Path.Combine(entry, "tracked.patch"), Patch.Replace(" hello", " hallo", StringComparison.Ordinal));
+                File.WriteAllText(Path.Combine(entry, "tracked.patch"), File.ReadAllText(Path.Combine(entry, "tracked.patch")).Replace(" hello", " hallo", StringComparison.Ordinal));
                 break;
         }
         var before = (Git(_case.Main, "for-each-ref").Text, Git(_case.Main, "worktree", "list", "--porcelain").Text, Files(_case.Root));
@@ -91,6 +141,8 @@ public sealed class FormerCleanTests : IDisposable
             : DydoCli.RunCombined(["archive", "restore", Path.GetFileName(entry), .. option]);
 
         Assert.True(code == 2, output);
+        Assert.Contains(why == "--remote" ? "--remote" : entry, output);
+        Assert.DoesNotContain("deletion progress", output);
         Assert.Equal(before, (Git(_case.Main, "for-each-ref").Text, Git(_case.Main, "worktree", "list", "--porcelain").Text, Files(_case.Root)));
         Assert.Equal(why == "path taken", Directory.Exists(tree));
         if (why is "branch moved on" or "rebuild stopped")
@@ -183,25 +235,46 @@ public sealed class FormerCleanTests : IDisposable
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
     }
 
-    private string FormerEntry(string tree, string? branch, bool links, string? head = null)
+    /// <summary>A worktree the former <c>dydo clean</c> archived and removed, by the git commands and the manifest it used; returns the entry.</summary>
+    private string FormerEntry(string tree, string? branch, bool links, string? head = null, Action<string>? work = null)
     {
+        if (branch == null)
+            Git(_case.Main, "worktree", "add", "-q", "--detach", tree);
+        else
+            _case.AddWorktree(branch, tree);
+        work ??= folder => Write(folder, "readme.md", "hello\nchanged\n");
+        work(tree);
+        Write(tree, "notes/todo.txt", "draft\n");
+        Write(tree, "dydo/agents/Ada/state.md", "evidence\n");
         var entry = Path.Combine(_case.FormerRoot, DateTime.UtcNow.AddDays(-5).ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture) + "-" + (branch ?? "detached-abc1234"));
-        Write(entry, "tracked.patch", Patch);
-        Write(entry, "untracked/notes/todo.txt", "draft\n");
-        Write(entry, "evidence/dydo/agents/Ada/state.md", "evidence\n");
-        Write(entry, "manifest.json", $$"""
+        Directory.CreateDirectory(entry);
+        var tracked = Git(tree, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no").Entries.Select(line => line[3..]).ToList();
+        if (tracked.Count > 0)
+            File.WriteAllBytes(Path.Combine(entry, "tracked.patch"), Git(tree, "diff", "HEAD", "--binary").Output);
+        var files = tracked.Select(path => (Path: path, Kind: "tracked"))
+            .Concat(Git(tree, "ls-files", "--others", "--exclude-standard", "-z").Entries.Select(path => (Path: path, Kind: "untracked")))
+            .Append((Path: "dydo/agents/Ada/state.md", Kind: "evidence")).ToList();
+        foreach (var (path, kind) in files.Where(file => file.Kind != "tracked"))
+            WriteBytes(entry, $"{kind}/{path}", File.ReadAllBytes(Path.Combine(tree, path)));
+        var manifest = new System.Text.Json.Nodes.JsonObject
+        {
+            ["worktree"] = tree,
+            ["branch"] = branch,
+            ["head"] = head ?? Git(tree, "rev-parse", "HEAD").Text.Trim(),
+            ["archivedUtc"] = "2026-12-01T10:00:00.0000000Z",
+            ["files"] = new System.Text.Json.Nodes.JsonArray([.. files.Select(file => new System.Text.Json.Nodes.JsonObject
             {
-              "worktree": "{{tree}}",
-              "branch": {{System.Text.Json.JsonSerializer.Serialize(branch)}},
-              "head": "{{head ?? _case.Tip("HEAD")}}",
-              "archivedUtc": "2026-12-01T10:00:00.0000000Z",
-              "files": [
-                { "path": "readme.md", "kind": "tracked", "bytes": 14 },
-                { "path": "notes/todo.txt", "kind": "untracked", "bytes": 6 },
-                { "path": "dydo/agents/Ada/state.md", "kind": "evidence", "bytes": 9 }
-              ]{{(links ? Links : "")}}
-            }
-            """);
+                ["path"] = file.Path,
+                ["kind"] = file.Kind,
+                ["bytes"] = File.Exists(Path.Combine(tree, file.Path)) ? new FileInfo(Path.Combine(tree, file.Path)).Length : 0,
+            })]),
+        };
+        if (links)
+            manifest["links"] = System.Text.Json.Nodes.JsonNode.Parse("""[ { "path": "link", "linksTo": "file", "target": "/nowhere" } ]""");
+        Write(entry, "manifest.json", manifest.ToJsonString());
+        Git(_case.Main, "worktree", "remove", "--force", tree);
+        if (branch != null)
+            Git(_case.Main, "branch", "-q", "-D", branch);
         return entry;
     }
 
@@ -216,8 +289,8 @@ public sealed class FormerCleanTests : IDisposable
         return (code, stdout + stderr);
     }
 
-    // Everything outside git's own bookkeeping, the archive's folders included.
+    // Every file by its contents, outside git's own bookkeeping, the archive's folders included.
     private static string Files(string folder) => string.Join("\n", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Select(file => Path.GetRelativePath(folder, file)).Where(file => !file.Contains("/.git/", StringComparison.Ordinal) && !file.StartsWith("origin.git", StringComparison.Ordinal))
-        .Order(StringComparer.Ordinal).Select(file => $"{file} {new FileInfo(Path.Combine(folder, file)).Length}"));
+        .Order(StringComparer.Ordinal).Select(file => $"{file} {Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, file)))}"));
 }

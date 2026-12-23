@@ -62,6 +62,34 @@ internal static class PathContainment
         return true;
     }
 
+    /// <summary>
+    /// Whether two paths that differ only in letter case name one existing directory: where they differ, the
+    /// folder holding them finds <paramref name="given"/>'s spelling without listing it as an entry of its own.
+    /// </summary>
+    internal static bool OneDirectory(string given, string registered)
+    {
+        var x = Segments(given);
+        var y = Segments(registered);
+        if (x.Count != y.Count) return false;
+        var parent = x[0];
+        try
+        {
+            for (var i = 1; i < x.Count; i++)
+            {
+                var current = Path.Combine(parent, x[i]);
+                if (x[i] != y[i] && (!Directory.Exists(current)
+                        || Directory.EnumerateFileSystemEntries(parent).Any(entry => Path.GetFileName(entry) == x[i])))
+                    return false;
+                parent = current;
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static bool ListsBoth(string directory, string a, string b)
     {
         if (directory.Length == 0) return false;

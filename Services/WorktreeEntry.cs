@@ -9,7 +9,7 @@ internal sealed record WorktreeEntry(string Path, string? Head, string? Branch, 
 
     /// <summary>One line naming exactly what a refusal leaves in place: the path, the branch and why.</summary>
     public string LeftOver(string reason) =>
-        $"left over: worktree {OneLine(Path)}, {(Branch == null ? $"detached HEAD at {Head}" : $"branch {OneLine(Branch)}")}, "
+        $"left over: worktree {OneLine(Path)}, {(Branch == null ? $"detached HEAD at {Head}" : $"branch refs/heads/{OneLine(Branch)}")}, "
         + $"because {OneLine(reason)}; whether a remote branch is left was not checked";
 
     /// <summary><paramref name="text"/> with every character that could break or reorder the line written as its code.</summary>

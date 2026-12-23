@@ -31,7 +31,6 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             return;
         }
         using var held = store.Lock();
-        ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, new HashSet<string>(), false, output);
         var fetchedRef = "refs/dydo-fetch/" + manifest.Id;
         try
         {
@@ -51,6 +50,8 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             if (fetched != null && fetched == remoteOid) SafeDeleteGit.Read(directory, "update-ref", "--no-deref", "-d", fetchedRef, remoteOid!);
             else if (fetched != null) output.WriteLine($"Temporary fetch ref {fetchedRef} changed; retained for inspection");
         }
+        // Last, so a run that refuses has removed nothing from the archive.
+        ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, new HashSet<string>(), false, output);
     });
 
 
@@ -61,8 +62,8 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         if (kind == "worktree")
         {
             var path = Path.GetFullPath(target, directory);
-            tree = repository.Trees.SingleOrDefault(t => PathContainment.Same(t.Path, path))
-                ?? throw new InvalidDataException("Target is not a registered linked worktree");
+            (tree, var refusal) = repository.TreeAt(path);
+            if (tree == null) throw new InvalidDataException(refusal ?? "Target is not a registered linked worktree");
             branch = tree.Branch;
         }
         else { branch = target; SafeDeleteGit.BranchName(directory, branch); }
@@ -259,12 +260,12 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             output.WriteLine($"Differently named integration upstream {upstream.Text.Trim()} kept; only refs/heads/{branch} is targeted");
     }
 
-    private int Execute(Action action)
+    private int Execute(Action action, string advice = "archives retained; inspect reported deletion progress before retrying")
     {
         try { action(); return 0; }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
-            output.WriteLine($"archive: {ex.Message}; archives retained; inspect reported deletion progress before retrying");
+            output.WriteLine($"archive: {ex.Message}; {advice}");
             return 2;
         }
     }

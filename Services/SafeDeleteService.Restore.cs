@@ -10,18 +10,17 @@ internal sealed partial class SafeDeleteService
     {
         var repository = new SafeDeleteRepository(directory);
         SafeDeletePaths.NoLinks(repository.Root);
-        var damaged = 0;
-        var any = ArchiveCleanup.OpenToRead(repository).List(output);
+        var (any, damaged) = ArchiveCleanup.OpenToRead(repository).List(output);
         foreach (var entry in Directory.Exists(repository.Root) ? Directory.EnumerateDirectories(repository.Root) : [])
         {
             var id = Path.GetFileName(entry);
             if (id == UncommittedArchive.FolderName) continue;
-            any = true;
+            any++;
             if (!Describe(repository, id)) damaged++;
         }
-        output.WriteLine(any ? "Restore one with dydo archive restore <id>" : "No archives");
+        output.WriteLine(any > 0 ? "Restore one with dydo archive restore <id>" : "No archives");
         if (damaged > 0) throw new InvalidDataException($"{damaged} archive entr{(damaged == 1 ? "y" : "ies")} could not be read");
-    });
+    }, "nothing was changed");
 
     private bool Describe(SafeDeleteRepository repository, string id)
     {
@@ -52,11 +51,12 @@ internal sealed partial class SafeDeleteService
         if (uncommitted.Find(id) is { } work)
         {
             if (remote) throw new InvalidDataException("An uncommitted-work entry holds no remote branch; restore it without --remote");
-            new UncommittedRestore(repository, dependencies, output).Run(work, requestedBranch, requestedPath);
+            try { new UncommittedRestore(repository, dependencies, output).Run(work, requestedBranch, requestedPath); }
+            catch (Exception ex) when (ArchiveFailure.Expected(ex)) { throw new InvalidDataException($"{ex.Message}; its files are in {work}", ex); }
             return;
         }
         RestoreVerified(repository, store, id, requestedBranch, requestedPath, remote);
-    });
+    }, "the archive is unchanged");
 
     private void RestoreVerified(SafeDeleteRepository repository, SafeDeleteStore store, string id, string? requestedBranch, string? requestedPath, bool remote)
     {

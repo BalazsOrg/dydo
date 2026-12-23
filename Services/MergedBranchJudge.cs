@@ -17,6 +17,20 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? _target;
     private string? _unavailable;
     private bool _prepared;
+    private bool _fresh;
+
+    /// <summary>
+    /// Whether origin's remote-tracking refs say what origin holds: this run fetched and pruned them, or it is a dry run,
+    /// which goes by the last fetch. A stale one could be the only thing holding a commit, until the next prune.
+    /// </summary>
+    public bool OriginIsFresh
+    {
+        get
+        {
+            Prepare();
+            return _fresh;
+        }
+    }
 
     /// <summary>The verdict and its reason, such as <c>merged into origin/master</c>.</summary>
     public (bool Delete, string Reason) Judge(string tip)
@@ -150,6 +164,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             }
         }
 
+        _fresh = true;
         _target = DefaultBranch();
         if (_target == null)
             _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";

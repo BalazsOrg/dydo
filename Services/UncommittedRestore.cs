@@ -1,8 +1,5 @@
 namespace DynaDocs.Services;
 
-using DynaDocs.Models;
-using DynaDocs.Utils;
-
 /// <summary>
 /// <c>dydo archive restore</c> for an uncommitted-work entry, the former <c>dydo clean</c>'s entries included: a
 /// worktree at the entry's HEAD, on its branch when that is free, with the working files, the staged version, the
@@ -18,12 +15,15 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
         var manifest = UncommittedArchive.Read(entry);
         var head = manifest.Head!;
         if (!SafeDeleteGit.Read(_directory, "cat-file", "-e", head + "^{commit}").Ok)
-            throw new InvalidDataException($"Its commit {head} is no longer in this repository. Fetch a branch that holds it and restore again, or take the files from {entry}");
+            throw new InvalidDataException($"Its commit {head} is no longer in this repository. Fetch a branch that holds it and restore again");
         using var trees = UncommittedArchive.Prove(entry, _directory, manifest);
         var path = requestedPath == null ? manifest.Worktree! : Path.GetFullPath(requestedPath, _directory);
         SafeDeleteService.CheckRestorePath(repository, path);
         var branch = requestedBranch ?? manifest.Branch;
         var create = branch != null && MustCreate(branch, head, ownName: requestedBranch == null);
+        var commits = (manifest.Commits ?? []).Where(commit => commit != head)
+            .Select((commit, index) => (commit, $"refs/dydo-restored/{Path.GetFileName(entry)}/commit-{index:D4}"))
+            .Where(kept => SafeDeleteGit.Ref(_directory, kept.Item2) == null).ToList();
         dependencies.Checkpoint("before-restore");
         RestoreUndo.Guard(_directory, output, undo =>
         {
@@ -31,12 +31,16 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
                 undo.CreateRef("refs/heads/" + branch, head);
             undo.AddWorktree(path, branch ?? head);
             dependencies.Checkpoint("before-reconstruct");
-            Fill(entry, path, manifest);
+            new UncommittedRebuild(entry, manifest, trees.Strip, path, SafeDeleteGit.Environment).Fill(head);
             using var rebuilt = UncommittedSnapshot.Take(path, head);
             if (!rebuilt.SameTrees(trees))
                 throw new InvalidDataException("The rebuilt worktree differs from the entry");
+            foreach (var (commit, name) in commits)
+                undo.CreateRef(name, commit);
         });
         output.WriteLine($"Restored {Path.GetFileName(entry)} to {path}, {(branch == null ? $"detached at {head}" : $"on branch {branch}")}; archive retained");
+        foreach (var (commit, name) in commits)
+            output.WriteLine($"  {name} {commit}");
     }
 
     // The entry's own branch is often still there, kept because it was not merged. At the entry's HEAD
@@ -52,43 +56,5 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
         if (repository.Trees.Any(tree => tree.Branch == branch))
             throw new InvalidDataException($"Restore branch collision: {branch} is checked out elsewhere; name a new one with --branch <new-name>");
         return false;
-    }
-
-    private static void Fill(string entry, string path, UncommittedManifest manifest)
-    {
-        Index(path, UncommittedArchive.TrackedPatch(entry));
-        SafeDeleteGit.Require(path, "checkout-index", "--all", "--quiet");
-        Index(path, UncommittedArchive.StagedPatch(entry));
-        // Its exit code only says that some file differs from the index, which is what is being restored.
-        SafeDeleteGit.Read(path, "update-index", "-q", "--refresh");
-        foreach (var file in manifest.Files!.Where(file => file.Kind != "tracked"))
-        {
-            var source = LinkSafeDelete.Extended(SafeDeletePaths.Child(Path.Combine(entry, file.Kind), file.Path));
-            var target = Target(path, file.Path);
-            File.Copy(source, target, overwrite: file.Kind == UncommittedArchive.Working);
-            if (SafeDeletePaths.Hash(target) != SafeDeletePaths.Hash(source))
-                throw new InvalidDataException($"Restored file differs from the entry: {file.Path}");
-        }
-
-        foreach (var link in manifest.Links ?? [])
-            if (link.LinksTo == "directory")
-                Directory.CreateSymbolicLink(Target(path, link.Path), link.Target);
-            else
-                File.CreateSymbolicLink(Target(path, link.Path), link.Target);
-    }
-
-    private static void Index(string path, string patch)
-    {
-        SafeDeleteGit.Require(path, "read-tree", "HEAD");
-        if (File.Exists(patch))
-            SafeDeleteGit.Require(path, ["apply", "--cached", .. UncommittedSnapshot.ApplyOptions, "--", patch]);
-    }
-
-    private static string Target(string root, string relativePath)
-    {
-        var target = SafeDeletePaths.Child(root, relativePath);
-        SafeDeletePaths.NoLinks(Path.GetDirectoryName(target)!);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        return LinkSafeDelete.Extended(target);
     }
 }

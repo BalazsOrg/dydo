@@ -79,6 +79,36 @@ public sealed class CleanSubmoduleTests : IDisposable
         Assert.False(Directory.Exists(tree));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-3807 blocker 4, a worktree whose submodule stood at another commit than the index says was removed though no restore could rebuild it; it is kept, and staged it comes back")]
+    public void ASubmoduleMovedToAnotherCommit_IsRemovedOnlyWhenItCanComeBack(bool staged)
+    {
+        var tree = _case.AddWorktree("feature");
+        var submodule = _case.AddSubmodule(tree);
+        CommitFile(submodule, "second.txt", "second\n");
+        Git(submodule, "push", "-q", "origin", "HEAD:refs/heads/second");
+        Git(submodule, "fetch", "-q", "origin");
+        if (staged)
+            Git(tree, "add", "lib");
+        var moved = Git(submodule, "rev-parse", "HEAD").Text.Trim();
+
+        var (code, stdout, _) = _case.Clean("feature");
+
+        Assert.Equal(staged ? 0 : 2, code);
+        Assert.Equal(!staged, Directory.Exists(submodule));
+        if (!staged)
+        {
+            Assert.Contains("stage or commit it first", LineFor(stdout, tree));
+            Assert.Empty(_case.ArchiveEntries());
+            return;
+        }
+        var (restored, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(Assert.Single(_case.ArchiveEntries())));
+        Assert.True(restored == 0, output);
+        Assert.Contains(moved, Git(tree, "ls-files", "--stage", "lib").Text);
+    }
+
     // The stat cache is stale (a tracked file touched, content unchanged) in the tree and its
     // submodule, so a git call that refreshes the index would rewrite it.
     [Fact]
