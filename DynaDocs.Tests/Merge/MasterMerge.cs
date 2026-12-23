@@ -18,7 +18,8 @@ public abstract class MasterMerge : IDisposable
 
     protected MasterMerge()
     {
-        _m.CommitOn(Master, "master work", ("master.txt", "master\n"), ("dydo.json", """{ "guardPaths": [".github/", "Guard/*.cs"] }"""));
+        _m.CommitOn(Master, "master work", ("master.txt", "master\n"), (".github/workflows/ci.yml", "on: push\n"), ("Guard/Rules.cs", "one rule\nand its long enough text\n"),
+            ("dydo.json", """{ "guardPaths": [".github/", "Guard/*.cs"] }"""));
         _m.Run("switch", "ticket");
         _m.Run("merge", "--ff-only", Master);
         _m.CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
@@ -62,10 +63,26 @@ public abstract class MasterMerge : IDisposable
         return Lines(stdout);
     }
 
+    /// <summary>Puts this list, or this whole <c>dydo.json</c>, on master and syncs the ticket.</summary>
+    protected void ListOnMaster(string config)
+    {
+        _m.CommitOn(Master, "the list", ("dydo.json", config.StartsWith('[') ? $$"""{ "guardPaths": {{config}} }""" : config));
+        _m.MergeInto("ticket", Master);
+    }
+
+    /// <summary>Commits a file under any name git can hold, though the checkout's file system may not, on the ticket.</summary>
+    protected void CommitNamed(string path, string mode = "100644")
+    {
+        _m.Run("switch", "ticket");
+        var content = mode == "160000" ? _m.Base : _m.Run("hash-object", "-w", "master.txt");
+        _m.Run("-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", $"{mode},{content},{path}");
+        _m.Run("commit", "-m", "an odd name");
+    }
+
     /// <summary>GitHub's answer for the open PR, which a case may edit and serve again.</summary>
     private protected JsonObject ServedPull() => _m.GitHub.Send("GET", Pulls).Json!.AsObject();
 
-    private protected void ServeBranch(string field, JsonNode value)
+    private protected void ServeBranch(string field, JsonNode? value)
     {
         var branch = BranchAt(_m.Tip);
         branch["protection"]![field] = value;

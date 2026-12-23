@@ -24,6 +24,12 @@ internal interface ICommitGraph
     /// <summary>The text of the file at this path from the root in the commit; null when it holds no such file.</summary>
     string? File(string commit, string path);
 
+    /// <summary>Every path the commit holds a file, a link or a submodule at.</summary>
+    IReadOnlyList<string> Files(string commit);
+
+    /// <summary>The newest commits both hold: whatever else both hold is one of their ancestors.</summary>
+    IReadOnlyList<string> MergeBases(string first, string second);
+
     /// <summary>Every path whose file differs between the two commits, a renamed file under both its names.</summary>
     IReadOnlyList<string> ChangedPaths(string from, string to);
 

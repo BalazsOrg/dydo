@@ -1,7 +1,6 @@
 namespace DynaDocs.Services.Merge;
 
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using DynaDocs.Utils;
 using static CommitSha;
 
@@ -22,11 +21,11 @@ internal sealed partial class PullRequestMerge
         if ((_checkout.OriginHead ?? pull.Base) != pull.Base)
             throw MergeStop.Refused($"{pull.Base} is this repository's default branch, but the local origin/HEAD names {_checkout.OriginHead}; "
                 + "run git remote set-head origin --auto and rerun");
-        if (DoorLine.IsOneWay(pull.Body))
-            throw MergeStop.Refused($"PR #{_number} is declared one-way, so it lands on {pull.Base} by the user's click");
+        if (DoorLine.SaysOneWay(pull.Body))
+            throw MergeStop.Refused($"PR #{_number}'s body says one-way, so it lands on {pull.Base} by the user's click; a two-way PR's body says that nowhere");
         if (!DoorLine.IsTwoWay(pull.Body))
             throw MergeStop.Refused($"PR #{_number} does not clearly declare itself two-way, so it lands on {pull.Base} by the user's click; "
-                + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and holds no other door line");
+                + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the word door in no later line");
     }
 
     private void CheckMasterRoute(PullRequest pull, JsonNode branch)
@@ -38,7 +37,7 @@ internal sealed partial class PullRequestMerge
                 + $"merge origin/{pull.Base} into the branch, wait for its CI and rerun - a clean sync keeps the PASS");
         var guarded = GuardPaths(pull.Base);
         var touched = _commits.ChangedPaths(_pin, _sha)
-            .Where(path => path == ConfigFileLocator.FileName || guarded.Any(entry => Covers(entry, path))).ToList();
+            .Where(path => path.Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase) || guarded.Any(entry => Covers(entry, path))).ToList();
         if (touched.Count > 0)
             throw MergeStop.Refused($"PR #{_number} changes what guards {pull.Base} ({string.Join(", ", touched.Take(5))}"
                 + $"{(touched.Count > 5 ? $" and {touched.Count - 5} more" : "")}), so it is one-way and {Click}");
@@ -56,18 +55,32 @@ internal sealed partial class PullRequestMerge
         catch (InvalidDataException)
         {
         }
-        return listed != null && listed.All(entry => EntryRegex().IsMatch(entry ?? ""))
-            ? listed
-            : throw MergeStop.Refused($"{ConfigFileLocator.FileName} on {target} at {Short(_pin)} holds no readable guardPaths, the list of paths from the project root whose change is one-way; "
+        if (listed == null || listed.Contains(null!))
+            throw MergeStop.Refused($"{ConfigFileLocator.FileName} on {target} at {Short(_pin)} holds no readable guardPaths, the list of paths from the project root whose change is one-way; "
                 + $"the user decides it, and until {target} has one every PR into it {Click}");
+        var files = _commits.Files(_pin);
+        return listed.Find(entry => !files.Any(path => Covers(entry, path))) is { } idle
+            ? throw MergeStop.Refused($"guardPaths in {ConfigFileLocator.FileName} on {target} at {Short(_pin)} lists '{idle}', which matches no file there and so guards nothing; "
+                + $"the user corrects the list, and until then every PR into {target} {Click}")
+            : listed;
     }
 
-    // An entry that starts anywhere but at the project root would guard nothing and say nothing.
-    [GeneratedRegex(@"\A(?![!/\\\s]|\.\.?[/\\])(?:.*\S)\z")]
-    private static partial Regex EntryRegex();
+    // The entry itself, or anything below it. In a path from git a backslash is part of a name, and so is a line end.
+    private static bool Covers(string entry, string path)
+    {
+        var glob = PathUtils.NormalizePath(entry).TrimEnd('/');
+        var plain = path.Replace('\\', '_').Replace('\n', '_');
+        return GlobMatcher.IsMatch(plain, glob) || GlobMatcher.IsMatch(plain, glob + "/**");
+    }
 
-    private static bool Covers(string entry, string path) =>
-        GlobMatcher.IsMatch(path, entry) || GlobMatcher.IsMatch(path, PathUtils.NormalizePath(entry).TrimEnd('/') + "/**");
+    // What lands is the head against the target's tip; what was reviewed is the commit against the base its PASS names. The
+    // two show the same only while that base holds all the commit holds of the target.
+    private void CheckReviewSaw(string reviewedBase, string commit, string target)
+    {
+        if (_commits.MergeBases(commit, _pin).FirstOrDefault(shared => !_commits.Contains(reviewedBase, shared)) is { } unseen)
+            throw MergeStop.Refused($"the PASS for {Short(commit)} reviewed against {Short(reviewedBase)}, but {Short(commit)} already holds {target} up to {Short(unseen)}, "
+                + $"so the review could not see what that merge changed; it needs a new Review against {Short(unseen)}");
+    }
 
     private bool GathersPrs(PullRequest pull) => FeatureBranch.IsValid(pull.HeadRef, _checkout.Root);
 

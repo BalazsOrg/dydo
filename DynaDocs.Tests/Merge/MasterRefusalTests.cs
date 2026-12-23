@@ -29,34 +29,44 @@ public sealed class MasterRefusalTests : MasterMerge
     [Trait("Job", "contract: 4.0.0 spec R27 (a PR declared one-way waits for the user's click)")]
     [InlineData("**Door:** one-way: it migrates data; restore the backup\n\n")]
     [InlineData("**Door:** One-way by kind, because it changes the guard.\n\n")]
-    public void AOneWayPr_IsRefused(string lead)
+    [InlineData("**Door:** <two-way | one-way: what a revert cannot undo>\n\n")]
+    [InlineData("**Door:** two-way. The migration is one-way.\n\n")]
+    [InlineData("**Door:** two-way. Part of it is one_way: it rotates the signing key.\n\n")]
+    [InlineData("**Door:** two-way. Part of it is one\u200B-way: it rotates the signing key.\n\n")]
+    [InlineData("**Door:** two-way\n\n**Door:** one-way: it migrates data\n\n")]
+    [InlineData("**Door:** two-way\n\n- **Door**: one-way\n\n")]
+    [InlineData("**Door:** two-way\n\n**Door (revised):** one-way: it drops the users table\n\n")]
+    [InlineData("**Door:** two-way\n\nCorrection: this PR is one-way; it rotates the signing key.\n\n")]
+    [InlineData("**Door:** two-way\n\nThe migration makes this one\nway only.\n\n")]
+    public void ABodyThatSaysOneWay_IsRefused(string lead)
     {
         _m.Lead = lead;
 
-        AssertRefused("refused: PR #7 is declared one-way, so it lands on master by the user's click");
+        AssertRefused("refused: PR #7's body says one-way, so it lands on master by the user's click; a two-way PR's body says that nowhere");
     }
 
     [Theory]
     [Trait("Job", "contract: 4.0.0 spec R26 (a PR that declares no door, or an unclear one, waits for the user's click)")]
     [InlineData("")]
     [InlineData("**Door:**\n\n")]
-    [InlineData("**Door:** <two-way | one-way: what a revert cannot undo>\n\n")]
     [InlineData("**Door:** two-way?\n\n")]
     [InlineData("**Door:** two-way for the code, but it migrates data\n\n")]
-    [InlineData("**Door:** two-way. The migration is one-way.\n\n")]
     [InlineData("**Door:** not two-way\n\n")]
     [InlineData("Door: two-way\n\n")]
     [InlineData("This PR's door is two-way.\n\n")]
     [InlineData("Widgets get a frame.\n\n**Door:** two-way\n\n")]
     [InlineData("<!--\n**Door:** two-way\n-->\n\n")]
-    [InlineData("**Door:** two-way\n\n**Door:** one-way: it migrates data\n\n")]
-    [InlineData("**Door:** two-way\n\n- **Door**: one-way\n\n")]
+    [InlineData("**Door:** two-way\n\n**Door:** two-way\n\n")]
+    [InlineData("**Door:** two-way\n\n**Door update:** the migration cannot be reverted\n\n")]
+    [InlineData("**Door:** two-way\n\n**Doors:** see below\n\n")]
+    [InlineData("**Door:** two-way\n\n_Door_ - it drops the users table\n\n")]
+    [InlineData("**Door:** two-way\n\n1. A new door: it drops the users table\n\n")]
     public void ADoorThatIsMissingOrUnclear_IsRefused(string lead)
     {
         _m.Lead = lead;
 
         AssertRefused("refused: PR #7 does not clearly declare itself two-way, so it lands on master by the user's click; "
-            + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and holds no other door line");
+            + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the word door in no later line");
     }
 
     #endregion
@@ -67,10 +77,10 @@ public sealed class MasterRefusalTests : MasterMerge
     [Trait("Job", "contract: 4.0.0 spec R27 (a PR that changes what guards master is one-way whatever its door says)")]
     [InlineData(".github/workflows/ci.yml")]
     [InlineData("Guard/Rules.cs")]
+    [InlineData(".github/actions/new.yml")]
     [InlineData("dydo.json")]
     public void AChangeToWhatGuardsMaster_IsRefused(string path)
     {
-        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, Path.GetDirectoryName(path)!));
         _m.CommitOn("ticket", "guard work", (path, "{}\n"));
 
         AssertRefused($"refused: PR #7 changes what guards master ({path}), so it is one-way and lands by the user's click");
@@ -80,9 +90,6 @@ public sealed class MasterRefusalTests : MasterMerge
     [Trait("Job", "contract: 4.0.0 spec R27 (moving a guarded file away changes what guards master)")]
     public void AGuardedFileMovedAway_IsRefused()
     {
-        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, "Guard"));
-        _m.CommitOn(Master, "a rule", ("Guard/Rules.cs", "one rule\nand its long enough text\n"));
-        _m.MergeInto("ticket", Master);
         _m.Run("mv", "Guard/Rules.cs", "Rules.cs");
         _m.Commit("move the rule");
 
@@ -93,7 +100,6 @@ public sealed class MasterRefusalTests : MasterMerge
     [Trait("Job", "contract: 4.0.0 spec R27 (a file the list does not name keeps a two-way PR two-way)")]
     public void AFileBesideAGuardedOne_StillLands()
     {
-        Directory.CreateDirectory(Path.Combine(_m.Scenario.Root, "Guard", "docs"));
         _m.CommitOn("ticket", "docs", ("Guard/docs/Rules.cs", "text\n"), ("Guard/readme.md", "text\n"));
 
         AssertLands();
@@ -105,9 +111,6 @@ public sealed class MasterRefusalTests : MasterMerge
     [InlineData("""{ "guardPaths": null }""")]
     [InlineData("""{ "guardPaths": ".github/" }""")]
     [InlineData("""{ "guardPaths": [".github/", null] }""")]
-    [InlineData("""{ "guardPaths": [" "] }""")]
-    [InlineData("""{ "guardPaths": ["/.github/"] }""")]
-    [InlineData("""{ "guardPaths": ["./.github/"] }""")]
     [InlineData("not json")]
     [InlineData(null)]
     public void MasterWithoutAReadableList_IsRefused(string? config)
@@ -129,12 +132,90 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertRefused($"refused: dydo.json on master at {_m.Tip[..12]} holds no readable guardPaths");
     }
 
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27 (a listed path is guarded whatever a file under it is called or is); trap: DYD-4034 a newline or a backslash in the name, DYD-4040 another case of dydo.json")]
+    [InlineData(".github/workflows/x\ny.yml", "100644")]
+    [InlineData("Guard/a\\b.cs", "100644")]
+    [InlineData("Guard/a\nb.cs", "100644")]
+    [InlineData(".github/actions/linked", "160000")]
+    [InlineData(".GITHUB/workflows/ci.yml", "100644")]
+    [InlineData("DYDO.JSON", "100644")]
+    public void AnOddlyNamedFileOnAListedPath_IsRefused(string path, string mode)
+    {
+        CommitNamed(path, mode);
+
+        AssertRefused("refused: PR #7 changes what guards master (");
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4038 a listed folder that is itself a link was not covered")]
+    public void ALinkAtAListedFoldersOwnPath_IsGuarded()
+    {
+        _m.Run("switch", Master);
+        _m.Run("update-index", "--add", "--cacheinfo", $"160000,{_m.Base},vendor/guard");
+        _m.Run("commit", "-m", "a submodule");
+        _m.Run("reset", "-q", "--hard");
+        ListOnMaster("""["vendor/guard/"]""");
+        _m.Run("update-index", "--cacheinfo", $"160000,{_m.Tip},vendor/guard");
+        _m.Run("commit", "-m", "move the submodule");
+
+        AssertRefused("refused: PR #7 changes what guards master (vendor/guard)");
+    }
+
+    // The list fails shut: a slip in it would otherwise guard less than it says, and say nothing.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27, trap: DYD-4039 (an entry that matches no file on master shuts the route and is named)")]
+    [InlineData(" ")]
+    [InlineData("/")]
+    [InlineData("..")]
+    [InlineData("/.github/")]
+    [InlineData("./.github/")]
+    [InlineData("foo/../.github/")]
+    [InlineData(".github/./workflows/")]
+    [InlineData("{.github,Guard}/")]
+    [InlineData("[.]github/")]
+    [InlineData(".github/workflows/*.{yml,yaml}")]
+    [InlineData("!.github/")]
+    [InlineData(".githib/")]
+    public void AnEntryThatMatchesNothing_ShutsTheRoute(string entry)
+    {
+        ListOnMaster($"""["dydo.json", "{entry}"]""");
+
+        AssertRefused($"refused: guardPaths in dydo.json on master at {_m.Tip[..12]} lists '{entry}', which matches no file there");
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R27 (each way to write an entry guards the file it names)")]
+    [InlineData(".github")]
+    [InlineData(".github/")]
+    [InlineData(".github/**")]
+    [InlineData("**/workflows/")]
+    [InlineData(".github/workflows/ci.yml")]
+    [InlineData(".github/workflows/ci.yml/")]
+    [InlineData(".github/*/ci.*")]
+    public void EveryWayToWriteAnEntry_GuardsItsFile(string entry)
+    {
+        ListOnMaster($"""["{entry}"]""");
+        _m.CommitOn("ticket", "ci", (".github/workflows/ci.yml", "on: [push, pull_request]\n"));
+
+        AssertRefused("refused: PR #7 changes what guards master (.github/workflows/ci.yml)");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: configuration dydo.json (a byte-order mark is no part of the text)")]
+    public void AListBehindAByteOrderMark_IsRead()
+    {
+        ListOnMaster("\uFEFF{ \"guardPaths\": [\".github/\"] }");
+
+        AssertLands();
+    }
+
     [Fact]
     [Trait("Job", "contract: 4.0.0 spec R27 (an empty list is a decision: only dydo.json itself is guarded)")]
     public void AnEmptyList_GuardsOnlyDydoJson()
     {
-        _m.CommitOn(Master, "nothing guarded", ("dydo.json", """{ "guardPaths": [] }"""));
-        _m.MergeInto("ticket", Master);
+        ListOnMaster("[]");
+        _m.CommitOn("ticket", "ci", (".github/workflows/ci.yml", "on: [push, pull_request]\n"));
 
         AssertLands();
     }
@@ -144,10 +225,11 @@ public sealed class MasterRefusalTests : MasterMerge
     [Trait("Job", "contract: dydo-merge-into-master (a rule of master's the command does not check itself is refused, never bypassed)")]
     [InlineData("a ruleset asks for a pull request", "refused: master's rules ask for pull_request")]
     [InlineData("branch protection", "refused: master has branch protection")]
+    [InlineData("a reply that does not say", "refused: master has branch protection")]
     public void ARuleOfMastersItDoesNotCheck_IsRefused(string rule, string refusal)
     {
-        _m.Arrange = rule == "branch protection"
-            ? () => ServeBranch("enabled", JsonValue.Create(true))
+        _m.Arrange = rule != "a ruleset asks for a pull request"
+            ? () => ServeBranch("enabled", rule == "branch protection" ? JsonValue.Create(true) : null)
             : () => _m.GitHub.On("GET", _m.RulesPath, Reply(200, """[{ "type": "deletion" }, { "type": "pull_request" }]"""));
 
         AssertRefused(refusal);

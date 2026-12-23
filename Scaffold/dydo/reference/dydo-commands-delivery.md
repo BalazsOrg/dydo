@@ -114,7 +114,8 @@ the base pin only adds a refusal. In order, it checks:
      brought the revert in, or the revert itself, whichever undoes it without a conflict.
   2. Merge `origin/<ticket branch>`, which holds the repair, then `origin/<target>`. Resolve and commit
      any merge that conflicts.
-  3. Push the result to the ticket branch and get it a new Review. If its PR has merged already, open a
+  3. Push the result where the last command says, the ticket branch or, for a landing PR, a branch of its own,
+     and get it a new Review. If its PR has merged already, open a
      new one; GitHub never reopens a merged PR.
 
   To land only later work, without what was reverted, rebase its commits onto the target, on a branch of
@@ -125,7 +126,7 @@ the base pin only adds a refusal. In order, it checks:
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly the SHA. The
   rubric must be `code`, `docs` or `merge`, and a `FAIL` line for the same candidate refuses. When the
   PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
-  base check was skipped.
+  base check was skipped, and a merge into the default branch is refused.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
   PASS line for the commit must end with `; review <Review ticket>`: its key, its Linear link, or a
   Markdown link of either, and nothing else. The
@@ -157,7 +158,7 @@ the base pin only adds a refusal. In order, it checks:
   suite then refuses, whatever its run count. Unknown states always refuse.
   Suites and runs must finish with `success`,
   `neutral` or `skipped`; legacy statuses must be `success`. Every check the target's branch
-  protection or rulesets require must be present. A suite refusal names the app slug and status,
+  protection or rulesets require must be present, and one a ruleset ties to an app must be that app's run. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
 

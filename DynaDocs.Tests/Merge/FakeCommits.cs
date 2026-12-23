@@ -23,6 +23,10 @@ internal sealed class FakeCommits : ICommitGraph
 
     public string? File(string commit, string path) => null;
 
+    public IReadOnlyList<string> Files(string commit) => [];
+
+    public IReadOnlyList<string> MergeBases(string first, string second) => [];
+
     public IReadOnlyList<string> ChangedPaths(string from, string to) => [];
 
     public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
