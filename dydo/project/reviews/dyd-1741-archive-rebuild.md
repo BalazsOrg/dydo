@@ -23,6 +23,24 @@ rechecks and remote restore: [part 4b](./dyd-1741-archive-rebuild-part4b.md).
 The [repair record](./dyd-1741-archive-rebuild-fix1.md) covers the changes after both reviews,
 the parameter finding and the limits of the evidence. The counts below describe the original parts.
 
+### Original plant results at `d85c9a831`
+
+Count each Result cell once, including fixture plants. Fractions show failed tests over selected
+tests within a run. Later repairs and follow-up runs are separate.
+
+| Part | RED | GREEN | TIMEOUT | Rows |
+|---|---|---|---|---|
+| 1 | 49 | 1 | 0 | 50 |
+| 2 | 48 | 7 | 1 | 56 |
+| 3 | 20 | 5 | 0 | 25 |
+| [4a](./dyd-1741-archive-rebuild-part4a-plants.md) | 60 | 8 | 0 | 68 |
+| 4b | 32 | 4 | 0 | 36 |
+| Total | 209 | 25 | 1 | 235 |
+
+Part 1 has 17 command, 22 guard and 11 fixture results. Its
+[original summary](https://linear.app/bodnar-balazs/issue/DYD-3372#comment-ae5c21cd-8954-4781-af43-4a540a0854c3)
+reported 47 results and 46 RED, three fewer RED than the table.
+
 ## Wipe
 
 `62b43b9c2` deletes the eleven old files: the nine the ticket lists, the feature's step file, and
@@ -102,10 +120,24 @@ Expected values come from the spec: the option names, the exit-code table, "unkn
 "--remote", the entry path, and "dydo archive" as the guard's hint. The dry-run rows assert the
 output names the target and holds a number and "proof", from "archive/proof estimates".
 
-Traps: the old guard table (`SafeDeleteGuardTests`, the feature's last outline) is carried input for
-input, as contract rows that go red for the same bugs (plants G01–G09). The feature's "dry-run
-estimates" and "dry-run remote lower bound" policies are B15's rows. "init archive prefix rules" is
-the setup area's (B41). Every other old row is a later part's trap pass.
+At `107394cea`, `SafeDeleteGuardTests` and the last `safe-delete.feature` outline shared 18 command
+strings. The outline called `BashCommandAnalyzer` directly with the Unknown dialect. Part 1 tests
+the hook instead. At `d85c9a831`, `ArchiveGuardTests` keeps 14 strings, including the compound
+command. The other four changed as follows.
+
+- `git -C repo push origin --delete topic` is absent. Separate rows use `git -C repo branch -D topic`
+  and `git push origin --delete topic`.
+- `git branch -d merged-topic` becomes `git branch -d topic`.
+- `dydo archive worktree tree` becomes `dydo archive worktree ../tree`.
+- `dydo archive restore ID` becomes `dydo archive restore 20261217T000000Z-id`.
+
+The old hook test ran five envelopes both at top level and as a worker. Part 1 drops the Claude
+PowerShell worker, both Codex `pwsh -Command` lanes and the Codex argv worker. Codex used the
+`Bash` tool. Its `bash -lc` calls now use `exec`, its top-level argv uses `local_shell`, and
+`shell_command` adds a top-level string. Neither version sends compounds as direct argv.
+The new payloads omit `cwd` and worker `agent_type`. G01–G20 cover the rebuilt rows only.
+
+The feature's two dry-run policies map to B15. Later parts own the remaining trap passes.
 
 ## The isolated base
 
@@ -168,7 +200,7 @@ the test assembly loads, as DYD-1734's record explains.
 | Deleted rows at `107394cea` | Goes to |
 |---|---|
 | `Services/LinkSafeDeleteTests` (DYD-362: deleting a tree removes a link, never its target) | clean, DYD-3324: `LinkSafeDelete` serves `dydo clean` and the Docs fixtures, not `dydo archive` |
-| `SafeDeleteGuardTests.InitGeneratedCodexRules_AdmitAllArchiveForms` | setup, DYD-3323 (`InitHostTests` rows it) |
+| `SafeDeleteGuardTests.InitGeneratedCodexRules_AdmitAllArchiveForms` and the feature's "init archive prefix rules" | Setup (B41, DYD-3323). `InitHostTests` checks the archive prefix for both executables. It omits the literal command examples. |
 
 ## Windows CI (the last part's)
 
@@ -214,10 +246,12 @@ once, for the same task, and its effect was checked:
 
 | | Methods | Rows | Test duration |
 |---|---|---|---|
-| Old area at `107394cea` | 75 in 8 classes, plus 7 scenarios | about 328 (DYD-1520's count); not rerun | not measured |
+| Old area at `107394cea` | 75 in 8 classes, plus 7 scenarios | about 328 (earlier audit) | unmeasured at this base |
 | Part 1, `df68fea3c` | 16 in 3 classes | 332 (27 command-line, 276 guard, 29 fixture) | 12 s |
 
-Runner: `python3.14 DynaDocs.Tests/coverage/run_tests.py -- --filter
+The [earlier audit](https://linear.app/bodnar-balazs/issue/DYD-1520#comment-ec15f724-6516-495a-b34a-af7b689d1d1d)
+reports 43.4 s summed across 328 cases at `07642b1f`. That sum cannot establish a before-and-after
+change in runner duration. Part 1 used `python3.14 DynaDocs.Tests/coverage/run_tests.py -- --filter
 FullyQualifiedName~DynaDocs.Tests.Integration.Archive`, under `/var/tmp/dydo-gate-lock.sh` and
 `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0`, on this host.
 
