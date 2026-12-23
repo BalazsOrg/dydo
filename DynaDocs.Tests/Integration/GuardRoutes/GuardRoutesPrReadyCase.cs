@@ -110,12 +110,16 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         Git(directory, "commit", "-q", "-m", message);
     }
 
-    /// <summary>A second checkout of the origin's <c>feature</c>, tracking it, under the scratch folder.</summary>
-    public string Clone(string name)
+    /// <summary>
+    /// A second checkout of the origin's <c>feature</c>, tracking it, under the scratch folder. With
+    /// <paramref name="target"/> false it has no <c>origin/HEAD</c>, so no base resolves there.
+    /// </summary>
+    public string Clone(string name, bool target = true)
     {
         var clone = Path.Combine(Scratch, name);
         Git(Scratch, "clone", "-q", "-b", "feature", Origin, clone);
         Identity(clone);
+        if (target) Target(clone);
         return clone;
     }
 
@@ -169,6 +173,17 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         Commit(Tree, "seed");
         Git(Tree, "remote", "add", "origin", Origin);
         Git(Tree, "push", "-q", "-u", "origin", "feature");
+        Target(Tree);
+    }
+
+    /// <summary>
+    /// A local <c>origin/target</c> at HEAD, named by <c>origin/HEAD</c>: the merge target the token-limit
+    /// gate compares against when no <c>--base</c> is passed (DYD-342). Without it pr-ready is not ready.
+    /// </summary>
+    private void Target(string tree)
+    {
+        Git(tree, "update-ref", "refs/remotes/origin/target", "HEAD");
+        Git(tree, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/target");
     }
 
     private void Identity(string tree)

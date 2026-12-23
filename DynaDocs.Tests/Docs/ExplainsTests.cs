@@ -94,14 +94,17 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-delivery.md dydo pr-ready --base (a base that cannot be compared warns and does not block)")]
-    [InlineData("check")]
-    [InlineData("pr-ready")]
-    public void AMissingBase_WarnsWithoutBlocking(string command)
+    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-delivery.md dydo pr-ready --base (a base that cannot be compared warns of explains and does not block it; pr-ready's token-limit gate refuses it, DYD-342)")]
+    [InlineData("check", 0)]
+    [InlineData("pr-ready", 1)]
+    public void AMissingBase_WarnsWithoutBlocking(string command, int code)
     {
-        var (_, output) = _docs.Expect(0, command, "--base", "refs/heads/missing-explains-base");
+        const string missing = "refs/heads/missing-base";
+        var (_, output) = _docs.Expect(code, command, "--base", missing);
 
-        Assert.Contains("explains", output);
+        if (command == "pr-ready")
+            Assert.Contains($"not ready: token-limit gate base '{missing}' does not resolve to a commit", output);
+        Assert.Contains($"explains comparison unavailable against '{missing}'", output);
     }
 
     [Fact]
