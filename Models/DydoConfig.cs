@@ -31,6 +31,14 @@ public class DydoConfig
     [JsonPropertyName("nudges")]
     public List<NudgeConfig> Nudges { get; set; } = new();
 
+    /// <summary>
+    /// The paths that guard the default branch, as globs or folders: a PR that changes one is one-way (4.0.0 spec R27).
+    /// Null means nobody decided them yet, and then <c>dydo merge</c> merges nothing into that branch.
+    /// </summary>
+    [JsonPropertyName("guardPaths")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? GuardPaths { get; set; }
+
     [JsonPropertyName("testing")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TestingConfig? Testing { get; set; }

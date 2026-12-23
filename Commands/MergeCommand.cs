@@ -4,7 +4,7 @@ using System.CommandLine;
 using DynaDocs.Services.Merge;
 
 /// <summary>
-/// <c>dydo merge</c>: merge a reviewed PR into its <c>feature/*</c> base with a merge commit. The rules
+/// <c>dydo merge</c>: merge a reviewed PR into its base with a merge commit. The rules
 /// live in <see cref="PullRequestMerge"/>; the command only parses. There is no repository,
 /// base-selection or override option: the repository is origin's, the target is the PR's base, and
 /// every refusal holds; <c>--match-base-commit</c> only adds one.
@@ -29,7 +29,7 @@ public static class MergeCommand
         var dryRunOption = new Option<bool>("--dry-run") { Description = "Run every read and check; merge nothing" };
 
         var command = new Command("merge",
-            "Merge a reviewed PR into its feature/* branch with a merge commit; master, main and the default branch are refused");
+            "Merge a reviewed PR into its feature/* branch, or a two-way one into master or main as the default branch, with a merge commit");
         command.Arguments.Add(prArgument);
         command.Options.Add(headOption);
         command.Options.Add(baseOption);

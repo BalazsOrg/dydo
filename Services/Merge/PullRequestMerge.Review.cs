@@ -104,10 +104,15 @@ internal sealed partial class PullRequestMerge
 
     private void CheckReviewedBase(ReviewVerdict pass, string commit, string target)
     {
+        var master = !FeatureBranch.IsValid(target, _checkout.Root);
+        if (master && (pass.Base == null || !FullShaRegex().IsMatch(pass.Base)))
+            throw MergeStop.Refused($"the PASS for {Short(commit)} names no base by its full SHA, and a merge into {target} needs the one it was reviewed against");
         if (pass.Base == null)
             Console.WriteLine($"note: the PASS for {Short(commit)} names no base; the base check is skipped");
         else if (!Contains(_pin, pass.Base))
             throw MergeStop.Refused($"the PASS for {Short(commit)} reviewed against {Short(pass.Base)}, which {target} does not contain");
+        else if (master)
+            CheckReviewSaw(pass.Base, commit, target);
     }
 
     // A full SHA must be the commit; an abbreviated one counts only when GitHub resolves it to exactly the
