@@ -187,10 +187,10 @@ public sealed class SurveyFindingsTests : IDisposable
         const string round = "Review,Inquisition";
         _board.Add(1, "started", "Ada", labels: round)
             .Add(2, type, labels: "Review,Ticket review")
-            .Add(3, type, labels: round, parent: 1)
-            .Add(4, type, labels: round, parent: 99)
-            .Add(5, type, labels: round + ",nit", parent: 1)
-            .Add(6, type, labels: round, parent: 1).Blocks(1, 6);
+            .Add(3, type, labels: round).Under(1, 3)
+            .Add(4, type, labels: round).Under(99, 4)
+            .Add(5, type, labels: round + ",nit").Under(1, 5)
+            .Add(6, type, labels: round).Under(1, 6).Blocks(1, 6);
 
         Assert.Equal([$"{offer} DYD-2", $"{offer} DYD-3", $"{offer} DYD-4"], Survey().Keys);
     }
