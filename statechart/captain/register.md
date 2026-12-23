@@ -5,7 +5,7 @@ This register is the closed list of rules that order a captain's work. The capta
 - **Closed.** After its one completeness review, a reviewer judges the model against these rows, not against an open list. A rule found later is added here first, in its part's section with the next free ID. The row cites where the rule comes from, and the date it was found. Only then do the model and its properties cite it.
 - **Its one completeness review** was DYD-1504's review r1 (Codex `gpt-6.2-sol`). The rows it found missing are in, each marked "found at review r1". Rows found later say so the same way ("found at review r2").
 - **Every source line is here.** Each rule of the three sources is either a row that orders the work, or a line under "Not an order" with its reason. `check-register.mjs` fails when a spec rule ID or a source key of [the sources](register-sources.md) appears in no row.
-- **Precedence.** When sources conflict, his latest recorded words win, then the spec, then the decision records (C1, W11). The core page counts as his words (C0). "Conflicts settled" at the end lists each case.
+- **Precedence.** When sources conflict, his latest recorded words win, then the spec, then the decision records (C1, W11). "Conflicts settled" at the end lists each case.
 
 ## Marks and parts
 
@@ -61,7 +61,7 @@ Each source line below orders no step of a captain's run, or is carried by a par
 | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | Descriptive docs and the glossary: content. |
 | Y1, Y2, Y3, Y5, Y6, Y7, Y8 | DYTEST's repo, readiness and CI app. Y4 is in RM14 and Y9 in RM18. |
 | N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, N13, N14, N15 | The landing and the release: the landing's own machine, not a captain's run. |
-| C0, C1, W6, W11 | What the core page is, and its order of truth: how agents rank records, not a step. |
+| C1, W6, W11 | The order of truth, and his ruling that the page the key ideas came from was temporary: how agents rank records, not a step. |
 | C17, W12 | "Mechanical": a quality of the process as a whole. Its "who sees what" is `positions.md`'s, checked by reading. |
 | C18 | Each agent gets only the skills its position needs: `positions.md` says what, and it is checked by reading. Its dispatch step is SP3. |
 | C22, C23, W1, W2, W17 | What the twin is: the comprehensive model and the simple view, checked against each other by `check-chart.mjs`. They order the twin, not a captain; W1 also names process logic (RM5, RM10, RM13) and W2 approves the arrows (FR1-FR23). |
@@ -81,7 +81,7 @@ Each source line below orders no step of a captain's run, or is carried by a par
 
 ## Conflicts settled
 
-1. **A splitter's own small change.** R16 lets a captain that splits author a change too small to need its own review, and G11 records it as a leaf step with no Implement hop. His later words say a captain that splits only orchestrates: the core page (C5), and `AGENTS.md` as he accepted it (K34), with "or you just orchestrate and leave the writing to others completely" (DYD-1295 DECIDED). His later words win: SP1.
+1. **A splitter's own small change.** R16 lets a captain that splits author a change too small to need its own review, and G11 records it as a leaf step with no Implement hop. His later words say a captain that splits only orchestrates (C5): `AGENTS.md` as he accepted it (K34), with "or you just orchestrate and leave the writing to others completely" (DYD-1295 DECIDED). His later words win: SP1.
 2. **Revert of a one-way change.** R22 has a real red after a merge reverted at once. G12 limits revert to two-way changes, and R27 gives a one-way PR a recovery plan. Read together: a real red on a two-way merge is reverted (RM18), and one on a one-way merge follows its recovery plan, then a repair and a rule (RM27, with R30); RM19 holds the limit.
 3. **A Question's stages.** An agent ruled at DYD-1454 that the stages draw nothing, reading the simple chart as the whole process. His later words (W1) make the twin hold all the logic, and H16, H23 and L18 give the stages: IQ13 to IQ22 stand.
 4. **One more round, the checkpoint, the cheap mend.** An envoy read them out of the process (DYD-1440 `83827d42`, withdrawn the same day); W1 puts them back: RM5, RM10, RM11, RM13.

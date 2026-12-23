@@ -1,6 +1,6 @@
 # The captain statechart
 
-The statechart is the digital twin of the process the role skills describe. It is written by hand, every skill file is checked against it, and it shows who sees what (`dydo/core.md`, "The statechart"). This folder is that twin for one captain and its ticket. No build step writes anything here.
+The statechart is the digital twin of the process the role skills describe. It is written by hand, every skill file is checked against it, and it shows who sees what (register C22). This folder is that twin for one captain and its ticket. No build step writes anything here.
 
 The `ticket-captain` skill (`skills/roles/officers/ticket-captain/SKILL.md`) is written by hand too. Every line of it is checked against this folder (`chart.mmd`, `positions.md`) and the truth documents its writing brief names.
 
@@ -8,7 +8,7 @@ The twin has two levels, as Balazs set them at the DYD-1440 walkthrough: "One th
 
 - **The model**, `CaptainBase.tla` and `Captain.tla`, is the comprehensive level. A skill line is checked against it.
 - **The simple view**, `chart.mmd`, is the chart he approved for reading: 11 states and 23 arrows. Each model state is shown as one of its states, and each model step under one of its arrows or inside one of its states. Where a ruling he has recorded makes the words untrue, the agent changing the model changes those words and re-pins them (W45, "Change it"). A case whose chart change needs his approval, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is listed in `mismatches` in `view-map.mjs`, for him; none is listed now.
-- **The register**, `register.md`, is the closed list of rules the model is held to. Every rule of his recorded words, the spec and the core page is in it, as an action, a property, or not an order with its reason.
+- **The register**, `register.md`, is the closed list of rules the model is held to. Every rule of his recorded words and the spec is in it, as an action, a property, or not an order with its reason.
 
 ## Where it stands: the frame
 

@@ -6,34 +6,33 @@ The records [the register](register.md)'s rows cite, each under its key.
 
 **The spec.** `Spec: dydo 4.0.0` (Linear document `8bc07731-1edc-40f4-a1f1-41279e70db30`, updatedAt 2026-11-22T02:27:46.083Z). Its rules are cited by their own IDs: K1-K34, R1-R34, S1-S26, H1-H24, L1-L23, T1-T23, D1-D12, Y1-Y9, N1-N15. Sections 1 and 3 to 6 (goals, out of scope, acceptance checks, drift, open questions) hold no rules of their own.
 
-**The core page**, `dydo/core.md` as of `9c67651e`, cited by keyed quote, in page order:
+**The key ideas**, each with the record it rests on. `dydo/core.md`, a temporary page of the 4.0.0 rework, first gathered them, and it retired with the rework (W6). A rule below is in this register's words; only what stands in quotation marks is his. C0 was the page's line about itself, and went with it.
 
-| Key | Line |
-|---|---|
-| C0 | "Every line here comes from Balazs's recorded words. Every skill file is checked against this page, together with the statechart." "This page serves the dydo 4.0.0 Project (P-DYD-51) and retires when that Project lands" |
-| C1 | "The Axioms and Principles are always a good source. When records disagree, this order wins": his latest recorded words, then the spec, then the decision records |
-| C2 | "A stale record is a weed. When you find one that a later record contradicts, fix or retire it in the same piece of work." |
-| C3 | "A ticket is one thing, done exceptionally. Its holder owns its outcome, and it is done when its contract is met." |
-| C4 | "A ticket is the right size when one agent can hold it: about 100k tokens of context. Work that needs the same thing understood belongs to one agent." |
-| C5 | "Every agent dispatched onto a ticket is its captain. It either does the work itself, with native helpers, or splits the ticket and only orchestrates." |
-| C6 | "A captain that cannot see the route to the spec finds it one manageable part at a time. It does not cut the whole at once." |
-| C7 | "An agent decides what its ticket makes its job to decide: a reviewer its verdict, a Wayfinding captain the cut, a Question captain its answer." |
-| C8 | "Outside its job, a captain decides only obvious, reversible calls. Any other call becomes a Question ticket for a fresh agent." |
-| C9 | "The coordinator decides mechanically only: it sequences, restarts dead lanes, paces merges and opens the tickets the plan names. It makes no judgement calls." |
-| C10 | "An agent verifies its own work wherever it can: it runs it, drives it, shows the receipts. It never judges its own work: the verdict is another agent's." |
-| C11 | "Balazs decides: anything one-way (a merge that a revert cannot undo), release tags, the model roster, and every call that is his to make. An agent brings him a question with every option, each option's trade-off, and its recommendation." |
-| C12 | "A **blocker** is a problem so bad that it needs fixing now." |
-| C13 | "A **should** is a problem that needs a fix, but the fix can wait. It may be better fixed with other work, or a later refactor may solve it." |
-| C14 | "A **nit** is an observation that gets a ruling. It may need no fix at all." |
-| C15 | "A review's verdict is FAIL when it has at least one blocker." |
-| C16 | "A verdict is not reviewed again." |
-| C17 | "Mechanical: easy to follow, hard to get wrong, and when it does go wrong it heals itself or does little harm." |
-| C18 | "Each agent gets only the skills and context its position needs. The dispatching agent names those skills in the brief." |
-| C19 | "Review where it has high impact: early enough that wrong work is not built on, late enough that the system can be observed." |
-| C20 | "A problem outside your ticket goes to your officer. What matters is that it surfaces." |
-| C21 | "The work never stops for usage limits." |
-| C22 | "The statechart is the digital twin of the process the role skills describe. It is written by hand. Every skill file is checked against it, and it shows exactly who sees what" |
-| C23 | "The chart for a captain and its ticket is in `statechart/captain/`" |
+| Key | The rule | The record it rests on |
+|---|---|---|
+| C1 | The axioms and principles are always a good source. When records disagree, his latest recorded words win, then the spec, then the decision records | W11; his corrections on DYD-1436 ("are always a good source"); DR 051 decision 1: "the latest word wins" |
+| C2 | A stale record is a weed. One that a later record contradicts is fixed or retired in the same piece of work | W10: "Then the stale one should have been killed earlier. This is the idea of gardening and "pulling the weeds"." The timing is the page's reading of it; he called the page "mostly correct" (DYD-1440 `3daad293`) |
+| C3 | A ticket is one thing, done exceptionally. Its holder owns its outcome, and it is done when its contract is met | DYD-1295 `d0176ab1`: "You own it.", "Each agent does one thing, But it does it exceptionally."; `7b3d2e3e`: "It's done when it's contract is met. Period."; K34 |
+| C4 | A ticket is the right size when one agent can hold it: about 100k tokens of context. Work that needs the same thing understood belongs to one agent | DYD-1295 `df6a785e` ("100k-ish context window"), `3fb363e3`; K34, S2 |
+| C5 | Every agent dispatched onto a ticket is its captain. It either does the work itself, with native helpers, or splits the ticket and only orchestrates | DYD-1295 `32cc5599`: "Each dispatched agent (which is not a sub agent) basically becomes a captain."; `df6a785e`: "You either orchestrate a little (native ones) and write stuff yourself, or you just orchestrate and leave the writing to others completely."; K30, K34 |
+| C6 | A captain that cannot see the route to the spec finds it one manageable part at a time. It does not cut the whole at once | W28; H10 |
+| C7 | An agent decides what its ticket makes its job to decide: a reviewer its verdict, a Wayfinding captain the cut, a Question captain its answer | W3; his corrections on DYD-1436; K34, H4, H16 |
+| C8 | Outside its job, a captain decides only obvious, reversible calls. Any other call becomes a Question ticket for a fresh agent | DYD-1295 `519126ab`: "it rules only on easy calls. For more complex one it creates a sub captain to investigate and answer the thing."; K34, H16; who opens it: DYD-1554 `99e681f5`, `e5f7bd1d` |
+| C9 | The coordinator decides mechanically only: it sequences, restarts dead lanes, paces merges and opens the tickets the plan names. It makes no judgement calls | H5; W41 |
+| C10 | An agent verifies its own work wherever it can: it runs it, drives it, shows the receipts. It never judges its own work: the verdict is another agent's | His corrections on DYD-1436: "but they're expected to verify it if they can"; R5, R33, K29 |
+| C11 | Balazs decides anything one-way (a merge that a revert cannot undo), release tags, the model roster, and every call that is his to make. An agent brings him a question with every option, each option's trade-off, and its recommendation | R27, R28; R13, W29; W3; his words on DYD-1402: "you shown me a question I've never seen and only given me one recommended answer" |
+| C12 | A **blocker** is a problem so bad that it needs fixing now | W9 |
+| C13 | A **should** is a problem that needs a fix, but the fix can wait. It may be better fixed with other work, or a later refactor may solve it | W9 |
+| C14 | A **nit** is an observation that gets a ruling. It may need no fix at all | W9 |
+| C15 | A review's verdict is FAIL when it has at least one blocker | R11; DR 058 decision 2 |
+| C16 | A verdict is not reviewed again | W33; R34 |
+| C17 | Mechanical: easy to follow, hard to get wrong, and when it does go wrong it heals itself or does little harm | W12 |
+| C18 | Each agent gets only the skills and context its position needs. The dispatching agent names those skills in the brief | W12, W20 |
+| C19 | Review where it has high impact: early enough that wrong work is not built on, late enough that the system can be observed | R1 |
+| C20 | A problem outside your ticket goes to your officer. What matters is that it surfaces | R5 |
+| C21 | The work never stops for usage limits | H21 |
+| C22 | The statechart is the digital twin of the process the role skills describe. It is written by hand. Every skill file is checked against it, and it shows exactly who sees what | W1, W12, W17; his corrections on DYD-1436: "as a "digital twin" for the system outlined in the role skills"; DYD-1437 |
+| C23 | The chart for a captain and its ticket is in `statechart/captain/` | DYD-1439 |
 
 **His recorded words**, on DYD-1440 (2026-11-22), DYD-1372 (DECIDED, 2026-11-21), DYD-1633 (DECIDED, 2026-12-02), DYD-1621 (DECIDED, 2026-12-02) and DYD-1657 (2026-12-02), by comment and item:
 
