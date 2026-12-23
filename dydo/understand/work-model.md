@@ -75,7 +75,7 @@ word of the user or the chief of staff, or on its survey loop (DYD-1082 555a8300
 dydo has no Linear poller, webhook receiver, or Markdown mirror. Its one Linear client is read-only
 and serves two commands that use the user's `LINEAR_API_KEY`: `dydo map`, a view that keeps
 disposable saved maps ([DR 052](../project/decisions/052-dydo-map-read-only-linear-view.md)), and
-`dydo survey`, a lane digest that keeps nothing
+`dydo survey`, a digest and a board of open work that keep nothing
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Agents reach Linear through
 its official MCP, UI, API, and integrations.
 

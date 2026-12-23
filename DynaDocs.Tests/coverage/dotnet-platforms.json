@@ -2,7 +2,7 @@
   "schema": 1,
   "neutral": "linux",
   "windows_tests": {
-    "reason": "Windows measures only the members named below, and these are the tests that reach them. Linux runs the full suite over every other point, so a full Windows suite would measure nothing more. No test reaches the SafeDeleteWindowsMetadata members: Windows archive behaviour is not tested (Balázs, 16 Dec), so those Windows-only points stay in the Windows report, unreached.",
+    "reason": "Windows runs tests that reach the native members named below or exercise Windows-specific .NET behavior through shared dydo code. Windows measures only those native members. Linux runs the full suite over every other point, so a full Windows suite would measure nothing more. No test reaches the SafeDeleteWindowsMetadata members: Windows archive behaviour is not tested (Balázs, 16 Dec), so those Windows-only points stay in the Windows report, unreached.",
     "tests": [
       "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorExtractsPayloadAndNeverClaimsChartReadinessOrInstallsPrerequisites",
       "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorNamesMissingRuntimesWithoutProbingThem",

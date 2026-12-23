@@ -3,10 +3,19 @@
 // the biggest index that references it. Other arrows are overlays. A subtree owns a horizontal band
 // of its own, so boxes never overlap whatever their sizes.
 
-const CW = 250, CH = 118, EW = 460, EH = 420, GAPX = 150, GAPY = 14, WRAP = 18, FANGAP = 40;
+import {rootsFirst} from './graph.mjs';
+
+export const ui = {legend: true, stats: false, rank: false};
+export const GAPX = 150;
+const CW = 250, CH = 118, EW = 460, EH = 420, GAPY = 14, WRAP = 18, FANGAP = 40;
 const RANK_MIN = 0.7, RANK_MAX = 2.4;
 const ROOT_ORDER = ['AGENTS.md', 'CLAUDE.md'];
-const kindRank = n => n.kind === 'resource' ? 0 : n.title.startsWith('principle-') ? 1 : n.kind === 'skill' ? 2 : 3;
+
+function kindRank(n){
+  if(n.kind === 'resource') return 0;
+  if(n.title.startsWith('principle-')) return 1;
+  return n.kind === 'skill' ? 2 : 3;
+}
 
 // Box scale under PageRank sizing: the library's lowest rank maps to RANK_MIN and its highest to
 // RANK_MAX, on a log scale, so every rank gets its own size and none is clamped.
@@ -51,7 +60,7 @@ function columns(roots){
   return xs;
 }
 
-function layout(L){
+export function layout(L){
   const ranks = L.nodes.map(n => n.rank), lo = Math.min(...ranks), hi = Math.max(...ranks);
   L.nodes.forEach(n => { [n.w, n.h, n.s] = boxSize(n, lo, hi); });
   treeParents(L);

@@ -4,6 +4,9 @@
 // (a release the page never saw). Under the drag threshold the press is a click: a header toggles
 // its box, a box body selects it, and empty canvas clears the selection. Over it the press pans.
 
+import {layout} from './layout.mjs';
+import {applyView, fit, keepSelectionVisible, render, select, vp, world} from './render.mjs';
+
 const DRAG_THRESHOLD = 4;
 let gesture = null;
 
@@ -56,6 +59,14 @@ function click(target){
   if(box && target.closest('.hd')) toggleBox(box.dataset.id);
   else if(box) select(box.dataset.id);
   else if(target === vp || target === world || target.closest('svg')) select(null);
+}
+
+// Lays the library out again after a box changed size, keeping the toggled box where it was on screen.
+function relayout(anchorId){
+  const n = anchorId && cur.byId[anchorId], before = n && {x: n.x, y: n.y};
+  layout(cur); render();
+  if(n){ view.x += (before.x - n.x) * view.k; view.y += (before.y - n.y) * view.k; applyView(); }
+  keepSelectionVisible();
 }
 
 function toggleBox(id){

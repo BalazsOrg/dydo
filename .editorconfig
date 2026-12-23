@@ -7,8 +7,9 @@ dotnet_diagnostic.S3776.severity = error
 dotnet_diagnostic.S3358.severity = error
 # StyleCop Analyzers supplies exactly one rule, SA1402 (one top-level type per file; partial parts
 # and file-local types are allowed, and several parts of one type in one file are not enforced
-# either way). Mixing the plain and verbatim spellings of one name (`A` and `@A`) is unsupported:
-# SA1402 compares the identifier's spelling, so it rejects the mix. Every StyleCop category, SA0001
+# either way). Mixing the plain and verbatim spellings of one name (`A` and `@A`) is unsupported.
+# For non-file-local declarations, SA1402 compares identifier spellings and rejects the mix.
+# Every StyleCop category, SA0001
 # and SA0002 included, is off, and the explicit SA1402 line outranks its category's none. SA0001
 # reports on the compilation, not a line, so its category setting does not reach it and it is turned
 # off by id.

@@ -1,20 +1,22 @@
 // Drawing: boxes, arrows, the view transform, and the focus of a selected box.
 
-const $ = s => document.querySelector(s);
-const vp = $('#vp'), world = $('#world'), eg = $('#eg');
-const ui = {legend: true, stats: false, rank: false};
+import {GAPX} from './layout.mjs';
+
+export const $ = s => document.querySelector(s);
+export const vp = $('#vp'), world = $('#world');
+const eg = $('#eg');
 // The scale a file reached from a link is drawn at, at least; and the least scale its text is drawn
 // at, box sizing included, when the box is zoomed out to fit across the free canvas: a title at 5.2px,
 // prose at 4.4px. At LEGIBLE an expanded box is 184px wide, so it fits the 240px of canvas the panels
 // leave at 1024px.
 const READABLE = .6, LEGIBLE = .4;
-let cur = null, view = {x: 40, y: 40, k: READABLE},expanded = new Set(), allExpanded = false, selected = null, showAll = true;
+// The view's state, which the other scripts read and set in the page's one scope.
+let cur = null, view = {x: 40, y: 40, k: READABLE}, expanded = new Set(), selected = null, showAll = true;
 const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
 
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const fmt = x => Math.round(x).toLocaleString('en-US');
+export const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 // The commit cut to k hex digits, keeping a "+dirty" mark on the working tree's.
-const shortSha = (sha, k) => sha.replace(/^[0-9a-f]+/, h => h.slice(0, k));
+export const shortSha = (sha, k) => sha.replace(/^[0-9a-f]+/, h => h.slice(0, k));
 
 function edgePath(e){
   const s = cur.byId[e.s], t = cur.byId[e.t];
@@ -42,7 +44,7 @@ function boxHtml(n){
     (ex ? `<pre class="prose">${esc(n.text)}</pre>` : '');
 }
 
-function render(){
+export function render(){
   const L = cur;
   world.querySelectorAll('.n,.iso').forEach(x => x.remove());
   eg.innerHTML = '';
@@ -78,15 +80,7 @@ function render(){
   applyFocus();
 }
 
-// Lays the library out again after a box changed size, keeping the toggled box where it was on screen.
-function relayout(anchorId){
-  const n = anchorId && cur.byId[anchorId], before = n && {x: n.x, y: n.y};
-  layout(cur); render();
-  if(n){ view.x += (before.x - n.x) * view.k; view.y += (before.y - n.y) * view.k; applyView(); }
-  keepSelectionVisible();
-}
-
-function applyView(){ world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
+export function applyView(){ world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
 
 // What covers the canvas when open: the two panels, the toggles and the legend.
 const PANELS = ['#stats', '#side', '#toggles', '#legend'];
@@ -120,7 +114,7 @@ function freeArea(){
 // clear of the edge. Along a side where the box is still longer than the free canvas less its
 // margins, its top left corner shows, and with it the header and the start of the prose: down the
 // canvas for any box taller than it, and across only for one too wide even at LEGIBLE.
-function keepSelectionVisible(readable = false){
+export function keepSelectionVisible(readable = false){
   const n = selected && cur.byId[selected];
   if(!n) return;
   const A = freeArea();
@@ -147,7 +141,7 @@ function inSpan(p, size, lo, len, away){
 }
 
 // Shows the whole library in the middle of the free canvas, at 1.2 or as small as it takes.
-function fit(){
+export function fit(){
   const L = cur;
   if(!L.nodes.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -158,7 +152,7 @@ function fit(){
   keepSelectionVisible();
 }
 
-function applyFocus(){
+export function applyFocus(){
   const L = cur;
   document.body.classList.toggle('focus', !!selected);
   world.querySelectorAll('.n').forEach(d => d.classList.remove('sel', 'nb'));
@@ -194,4 +188,4 @@ function showSide(n){
 }
 
 // Selects a box, opening the file panel on it, or with null clears the selection and closes it.
-function select(id, readable = false){ selected = id; applyFocus(); keepSelectionVisible(readable); }
+export function select(id, readable = false){ selected = id; applyFocus(); keepSelectionVisible(readable); }

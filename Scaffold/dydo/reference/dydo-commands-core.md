@@ -171,6 +171,18 @@ dydo check --root <dir>          # check the project containing <dir>, not the c
 dydo check --root <dir> <path>   # <path>: absolute or cwd-relative (not root-relative), inside that docs tree
 ```
 
+For each decision record it checks, `check` looks up the slugs in `applies:` and on both sides of each
+`weighed:` entry. It leaves missing fields alone and accepts `new-ground` in `applies:`. The slugs of
+`<name>` are declared in three places, which count even when you check a single file:
+
+- the entries of `skills/engineering/<name>-principles/SKILL.md`
+- the second-level headings of the document titled `<name> Axioms`
+- the table in the document titled `<name> Retired Principles`
+
+An unknown slug is an error when all three are there and dydo can read every entry; otherwise it is a
+warning that names what is missing. A retired slug passes in `applies:` and warns in `weighed:`. The
+shipped `dydo Principles` reference confirms a `dydo-` slug but never rules one out.
+
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
