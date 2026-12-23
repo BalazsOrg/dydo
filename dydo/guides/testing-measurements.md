@@ -165,12 +165,14 @@ step decides its job ([Platform Measurement](../reference/coverage-tools-platfor
 
 ## .NET platform coverage
 
-.NET coverage applies the same ownership to the statechart's Windows-native code.
-`DynaDocs.Tests/coverage/dotnet-platforms.json` names Windows-owned members per source and pins
-each source. A point belongs to the member whose emitted body owns it, so a lambda or field
-initializer goes with its member. A branch belongs to its origin line. Linux runs the full suite
-and measures every other point, including the neutral remainder of mixed files. Windows runs only
-the selection's named tests, which reach the named members, and judges them by per-test results.
+Windows measures only the native statechart and safe-delete members named in
+`DynaDocs.Tests/coverage/dotnet-platforms.json`, which pins each source. A point belongs to the
+member whose emitted body owns it, so a lambda or field initializer goes with its member.
+A branch belongs to its origin line. Linux runs the full suite and measures every other point,
+including the neutral remainder of mixed files.
+
+Windows runs only the listed tests. Some reach those native members. Others exercise
+Windows-specific .NET behavior through shared dydo code. Windows checks each test's result.
 A declared test without an executed result, a result that is not Passed, or a result outside the
 selection fails the Windows run; theory rows count under their method. No threshold applies to
 either portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
@@ -184,8 +186,8 @@ of one clean commit. It rebuilds that commit's complete zero-hit Linux denominat
 report with its own platform's points and owners. It refuses only reports of different or dirty
 commits; failed tests and a missing, partial or mismatched report are notes.
 
-The Windows .NET legs run only the statechart's selected tests, so the guard's tests run on
-Windows in a separate job. The hosted `guard-windows` job builds the candidate commit on
+The guard's tests run on Windows in a separate job.
+The hosted `guard-windows` job builds the candidate commit on
 `windows-latest`, the merge ref on a pull request and the pushed commit on a push, and runs the
 classes in that job's `GUARD_CLASSES` in `.github/workflows/ci.yml`, the one list of selected
 classes, without instrumentation. It fails when `dotnet test` fails, when the selection yields no results, when a
