@@ -1,0 +1,177 @@
+"""The release's own gates: the pins check, the static verdict on the changed files, and the jobs that publish."""
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import release_pins
+import release_static
+from workflow_fixtures import ROOT
+from workflow_reading import jobs
+
+OWNER = "BalazsOrg/dydo"
+PAGE = "dydo/project/changelog/dydo-4-0-0-rework.md"
+OLD_PAGE = "dydo/project/changelog/dydo-3-6-0-merge.md"
+NOTES = "https://github.com/x/dydo/blob/v{}/" + PAGE
+TOOLS = "DynaDocs.Tests/coverage"
+
+
+def quiet(call):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        return call(), out.getvalue()
+
+
+class PinsTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        repository = {"url": f"git+https://github.com/{OWNER}.git"}
+        self.files = {
+            "DynaDocs.csproj": "<Version>4.0.0</Version><InformationalVersion>4.0.0</InformationalVersion>"
+                               f"<PackageReleaseNotes>{NOTES.format('4.0.0')}</PackageReleaseNotes>",
+            "lint/Dydo.Analyzers/Dydo.Analyzers.csproj": "<Version>4.0.0</Version>",
+            "npm/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
+            "lint/eslint-plugin-dydo/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
+            "Resources/Statechart/payload.json": json.dumps({"release": "4.0.0"}),
+            "dydo.json": json.dumps({"dydoVersion": "4.0.0"}),
+            PAGE: "# 4.0.0\n", OLD_PAGE: "# 3.6.0\n"}
+        for path, text in self.files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text, encoding="utf-8")
+
+    def check(self, tag="v4.0.0"):
+        return quiet(lambda: release_pins.main(["--repository", OWNER, *(["--tag", tag] if tag else [])], self.root))
+
+    def test_a_tag_every_pin_matches_passes(self):
+        """Job: contract: release.yml checklist step 1, a tag whose version every pin carries may publish."""
+        self.assertEqual(0, self.check()[0])
+        self.assertEqual(0, self.check(tag=None)[0])
+
+    def test_each_pin_that_differs_stops_the_release(self):
+        """Job: trap: DYD-3706, a pin left behind published a mixed release once any v* tag may publish."""
+        cases = [("DynaDocs.csproj", "<Version>4.0.0", "<Version>3.6.0"),
+                 ("DynaDocs.csproj", "<InformationalVersion>4.0.0", "<InformationalVersion>3.6.0"),
+                 ("DynaDocs.csproj", "blob/v4.0.0", "blob/v3.6.0"),
+                 ("DynaDocs.csproj", PAGE, "dydo/project/changelog/dydo-4-0-0-missing.md"),
+                 ("DynaDocs.csproj", PAGE, OLD_PAGE),
+                 ("DynaDocs.csproj", "<Version>4.0.0</Version>", ""),
+                 ("lint/Dydo.Analyzers/Dydo.Analyzers.csproj", "4.0.0", "3.6.0"),
+                 ("npm/package.json", '"4.0.0"', '"3.6.0"'),
+                 ("npm/package.json", OWNER, "bodnarbalazs/dydo"),
+                 ("lint/eslint-plugin-dydo/package.json", '"4.0.0"', '"3.6.0"'),
+                 ("Resources/Statechart/payload.json", "4.0.0", "3.6.0"),
+                 ("dydo.json", "4.0.0", "3.6.0"),
+                 ("dydo.json", "dydoVersion", "other")]
+        for path, old, new in cases:
+            with self.subTest(path=path, new=new):
+                self.assertIn(old, self.files[path])
+                (self.root / path).write_text(self.files[path].replace(old, new), encoding="utf-8")
+                for tag in ("v4.0.0", None):
+                    code, output = self.check(tag)
+                    self.assertEqual(1, code, output)
+                self.assertIn("release notes page" if old == PAGE else path, output)
+                (self.root / path).write_text(self.files[path], encoding="utf-8")
+
+    def test_a_tag_no_pin_carries_stops_the_release(self):
+        """Job: trap: DYD-3706, a stray v* tag."""
+        for tag in ("v3.6.0", "v4.0.1", "v4.0.0-rc.1", "4.0.0", "vendor"):
+            with self.subTest(tag=tag):
+                self.assertEqual(1, self.check(tag)[0])
+
+
+class StaticVerdictTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.git("init", "-q", "-b", "main")
+        static = {"static": {"state": "configured"}}
+        self.write(f"{TOOLS}/gap_check.json", json.dumps({"stacks": [{"name": "node", "capabilities": static}]}))
+        self.write("old.js", "1")
+        self.commit("one")
+        self.git("tag", "v1.0.0")
+        self.write("new.js", "1")
+        self.commit("two")
+
+    def git(self, *args):
+        config = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
+        return subprocess.run(["git", "-C", str(self.root), *config, *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def write(self, path, text):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def judge(self, findings, commit=None, gaps=()):
+        self.write(f"{release_static.RESULTS}/node-static.json", json.dumps({
+            "candidate": {"commit": commit or self.git("rev-parse", "HEAD")}, "findings": findings, "gaps": list(gaps),
+            "exitCode": 2 if gaps else int(bool(findings))}))
+        return self.verdict()
+
+    def verdict(self, *released):
+        return quiet(lambda: release_static.main(["--released", *(released or ("v1.0.0",))], self.root))
+
+    def test_only_a_finding_in_a_changed_file_fails(self):
+        """Job: contract: DR 068 G5, at a release the static gates judge the changed files and report the rest."""
+        old, new = {"gate": "cognitive", "path": "old.js"}, {"gate": "cognitive", "path": "new.js"}
+        self.assertEqual(0, self.judge([])[0])
+        code, output = self.judge([old])
+        self.assertEqual(0, code)
+        self.assertIn("Elsewhere, reported only: 1", output)
+        self.assertEqual(1, self.judge([old, new])[0])
+        self.assertEqual(1, self.judge([{"gate": "clone", "fragments": [{"path": "old.js"}, {"path": "new.js"}]}])[0])
+
+    def test_what_nothing_measured_or_attributed_never_passes(self):
+        """Job: trap: DYD-3706, the whole-tree run may fail, so its missing, stale or partial result must not pass."""
+        self.assertEqual(1, self.judge([{"gate": "namespace-cycle", "members": ["A", "B"]}])[0])
+        self.assertEqual(2, self.judge([], commit="0" * 40)[0])
+        self.assertEqual(2, self.judge([], gaps=[{"message": "a collector failed"}])[0])
+        (self.root / release_static.RESULTS / "node-static.json").unlink()
+        self.assertEqual(2, self.verdict()[0])
+
+    def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
+        """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
+        finding = {"gate": "cognitive", "path": "new.js"}
+        self.git("tag", "v1.1.0")
+        self.write("later.js", "1")
+        self.commit("three")
+        self.git("tag", "v1.1.1")
+        self.judge([finding])
+        self.assertEqual(1, self.verdict("v1.0.0")[0], "v1.1.0 was refused")
+        self.assertEqual(0, self.verdict("v1.1.0", "v1.0.0")[0], "v1.1.0 was published")
+        self.assertEqual(1, self.verdict("v1.1.1", "v1.0.0")[0], "a rerun after v1.1.1 itself was published")
+        self.assertEqual(2, self.verdict("v0.9.0")[0], "nothing published comes before")
+
+
+class ReleaseWorkflowTests(unittest.TestCase):
+    def test_nothing_publishes_before_every_gate_passed(self):
+        """Job: contract: release.yml, release, nuget and npm need the pins, CI, build, validation and package checks."""
+        workflow = jobs(ROOT / ".github/workflows/release.yml")
+        publishing = {name for name, job in workflow.items() if "write" in job["permissions"].values()}
+        self.assertEqual({"release", "nuget", "npm"}, publishing)
+        for name in publishing:
+            with self.subTest(job=name):
+                needs = {item.strip() for item in workflow[name]["needs"].strip("[]").split(",")}
+                self.assertLessEqual({"pins", "ci", "build", "validation", "lint-packages"}, needs)
+                # No status function: GitHub then skips the job unless everything it needs succeeded.
+                self.assertEqual("${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}",
+                                 workflow[name]["if"])
+        for name in ("pins", "ci", "validation"):
+            self.assertNotIn("continue-on-error", workflow[name])
+        reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
+        self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
+
+
+if __name__ == "__main__":
+    unittest.main()

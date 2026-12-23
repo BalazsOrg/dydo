@@ -31,7 +31,7 @@ Apply every due lens to the diff and what it affects. Verify each previous block
 1. Any blocker means FAIL. Otherwise PASS. Record the verdict, Scope, what you checked and every finding with its severity on the Review. Name each sub-review's model and provider beside its findings.
 2. Rule on every nit yourself and say why. Promote it to a should only if the fix costs next to nothing and needs no refactor or new code.
 3. Check the judged ticket and its ancestors for matching open Bugs. File each new blocker and should as a Bug under the judged ticket, labelled with its severity.
-4. On PASS, put this line on the Review. If a PR is open, put the same line under `## Independent review` in its body. Use full SHAs.
+4. On PASS, put this line on the Review. If a PR is open, put the same line under `## Independent review` in its body. Use full SHAs. For a PR into the default branch, the base is the newest commit of that branch the candidate holds.
 
    `PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>`
 

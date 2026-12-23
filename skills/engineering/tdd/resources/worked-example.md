@@ -4,7 +4,7 @@ This example runs in the dydo repository, on its own suite and runner. In anothe
 
 ## The test
 
-`DynaDocs.Tests/Rules/OffLimitsRuleTests.cs` guards `dydo check` on the off-limits file. Its rows drive the product boundary, the `dydo check` command, through `DydoCli`, and assert the exit code and the finding a user sees. Abridged:
+The example is a recording: the suite was rebuilt since, and this trap now lives in `DynaDocs.Tests/Docs/CheckCommandTests.cs`. `DynaDocs.Tests/Rules/OffLimitsRuleTests.cs` guarded `dydo check` on the off-limits file. Its rows drive the product boundary, the `dydo check` command, through `DydoCli`, and assert the exit code and the finding a user sees. Abridged:
 
 ```csharp
 [Collection("Integration")]

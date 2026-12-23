@@ -93,9 +93,8 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
    Use a `Leaf evidence check` for a small conflict resolution or a `Ticket review` to judge changes together.
 5. Pin the full reviewed head and checked target tip SHAs. After a revert use only the restoration route in step 1.
    On any target, only the user merges a one-way PR or one they've reserved. Ask by [His click](click-request.md) and resume at step 6 once it lands.
-   For an authorised two-way merge into `feature/*` use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
-   It cannot undo a revert and refuses master. AFK merge into master needs a two-way PR body declaration and an authorised route.
-   Stop if that route is unavailable.
+   For an authorised two-way merge use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
+   It cannot undo a revert. Into master it asks for more, as `dydo/reference/dydo-merge-into-master.md` says. Stop if it refuses.
 6. Verify the commit on the intended target against both pins and the checked tree. After a revert, even on restart,
    verify that commit restores the original change with the reviewed repair on the original target. Keep open on mismatch or doubt.
    Watch hosted CI on that SHA. Only you mark the change Done once all required checks there are green. On red follow “Red after landing”.

@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Commands;
 
-using DynaDocs.Tests.Docs;
 using DynaDocs.Utils;
 
 [Collection("Integration")]
@@ -10,27 +9,7 @@ public sealed class FixFullFoldScopeTests
     [Trait("Job", "trap: DYD-1821 single-file fix misses the selected guide when the volume accepts STRASSE for Straße")]
     public void Fix_ExplicitFile_FullFoldAliasConvertsWikilinksOnlyInTheSelectedGuide()
     {
-        var root = Directory.CreateTempSubdirectory("dydo-fix-full-fold-").FullName;
-        var docs = Path.Combine(root, "dydo");
-        var guides = Path.Combine(docs, "guides");
-        var stored = Path.Combine(guides, "Straße");
-        var alternate = Path.Combine(guides, "STRASSE");
-        Directory.CreateDirectory(stored);
-
-        try
-        {
-            Assert.Empty(Directory.GetFileSystemEntries(alternate));
-        }
-        catch (DirectoryNotFoundException)
-        {
-            Assert.Empty(Directory.GetFileSystemEntries(stored));
-            Skip.If(true, "This test volume did not resolve STRASSE to Straße. Full-fold proof is still missing.");
-        }
-
-        Assert.Equal("Straße", Path.GetFileName(Assert.Single(Directory.GetDirectories(guides))));
-        Directory.CreateDirectory(Path.Combine(docs, "_system"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
+        var (_, guides, stored, alternate) = FullFoldProject.CreateOrSkip();
 
         const string guide = "---\narea: guides\ntype: guide\n---\n\n";
         const string original = "See [[destination]].\n";
