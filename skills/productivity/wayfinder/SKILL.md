@@ -79,8 +79,8 @@ Use Linear's native dependencies. The **frontier** is open, unassigned work read
 Linear ticket and, for reviews, the ticket judged. Skip work under any applicable hold by “One dispatcher”.
 Check readiness by [Waiting work](resources/waiting-work.md), even for `pickable` tickets.
 Before pickup check for held returns and unfinished recovery, even in Todo. Leave both to the immediate officer by
-“One dispatcher” and “Recover a ticket” in `/coordinator`. If you cannot load that skill, read only that
-section of `skills/roles/officers/coordinator/SKILL.md` from the repository root.
+“One dispatcher” and “Recover a ticket” in
+`skills/roles/officers/coordinator/SKILL.md` from the repository root.
 
 Claim an eligible ticket by assignment before starting work.
 
@@ -283,7 +283,7 @@ Charting starts from a Linear Project and a loose destination.
    the anchor as unresolved. Atomic intent stays in its ticket.
    A spec you write or refine may get one scout pass, when its risk is worth it, and never a
    second (R4). A native helper runs it with the helper prompt under “Native helpers” in
-   `/research` (`skills/engineering/research/SKILL.md`), the whole of it, the spec as its source and
+   `/research`, the whole of it, the spec as its source and
    "which choices does this spec leave open to the agent who must build it?" as its question. One
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
