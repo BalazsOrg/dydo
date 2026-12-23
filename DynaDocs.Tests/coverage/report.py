@@ -10,8 +10,11 @@ DEFAULT = ROOT / "DynaDocs.Tests/coverage/results/adapters"
 
 
 def _coverage_lines(collectors):
+    # A summary without a report keeps its raw facts here, so not every value is a collector row.
     for collector in collectors.values():
-        for module in collector.get('facts', {}).get('modules', []):
+        if not isinstance(collector, dict) or not isinstance(collector.get('facts'), dict):
+            continue
+        for module in collector['facts'].get('modules', []):
             rates = []
             for kind in ('lines', 'branches'):
                 hits = module[kind]
@@ -31,6 +34,9 @@ def render(summary):
         lines.append(f"  {finding['gate']}: {finding.get('path', '<project>')}{member}")
     for gap in summary["gaps"]:
         lines.append(f"  gap: {gap.get('collector', '<collector>')}: {gap.get('message', gap.get('reason', 'missing evidence'))}")
+    for note in summary.get("notes", []):
+        where = note.get("path") or ", ".join(note.get("sources", [])) or "<collector>"
+        lines.append(f"  note: {note.get('collector', '<collector>')}: {where}: {note.get('message', 'not measured')}")
     return "\n".join(lines)
 
 

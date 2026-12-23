@@ -100,8 +100,10 @@ the team against it over the MCP and fix the differences. The MCP creates labels
 statuses and templates are the user's clicks, so list exactly what is missing, with the standard's
 names and order for statuses and names and colours for labels, and walk the user through it.
 
-1. **Ticket statuses.** The ten, in the standard's categories and order. Linear draws the order as
-   progress, so `Ready to Merge` is the last of the started ones.
+1. **Ticket statuses.** Use the standard's
+   [seven statuses](../reference/linear-workspace-standard.md#setting-up) in the order listed.
+   If the team still has any of the three statuses marked for removal, leave them in place until
+   the Enablement at ship. Keep Sub-issue auto-close off.
 2. **Project statuses.** `Backlog`, `Planning`, `Planned`, `In Progress`, `Completed`, `Canceled`.
 3. **Labels.** The `Type` group with its ten labels, the `Mode` group with `AFK` and `HITL`,
    and the `Severity` group with `blocker` `#E5484D`, `should` `#FFB224` and `nit` `#8B8D98`;
@@ -109,8 +111,13 @@ names and order for statuses and names and colours for labels, and walk the user
 4. **Ticket templates.** One per Type, its body from the standard.
 5. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
 
-Done when the MCP read-back of statuses, labels and templates matches the standard's tables, and
-the workspace's project settings list the six Project statuses, which no MCP tool reads.
+Done when the MCP read-back shows the standard's seven ticket statuses in order and matches the
+standard for labels and templates. The workspace's project settings must also list the six Project
+statuses, which no MCP tool reads.
+
+Until the Enablement at ship, an existing team can complete setup while keeping whichever of
+`Implementing`, `In Review` and `Ready to Merge` it already has. No other extra ticket statuses
+are allowed.
 
 ## 6. Fill in the project's context
 
@@ -150,11 +157,15 @@ touching a status, which only a captain sets.
 
 The operating model is in the [Work Model](../understand/work-model.md): an idea goes to a
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
-captains on its ready tickets (H4, H5), captains own tickets, a change is Done only when its
-officer has merged it on a PASS, and the user acts at the gates,
-clicking a one-way PR into main. The
-[Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them works
-in.
+captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
+
+The writer's officer merges a change into the feature branch on a PASS. The same officer merges
+a two-way PR into main AFK once its evidence is complete and the coordinator gives it a turn.
+A one-way PR into main waits for the user to click Merge. A change is Done only after it merges,
+with a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA.
+
+The [Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them
+works in.
 
 ## Related
 

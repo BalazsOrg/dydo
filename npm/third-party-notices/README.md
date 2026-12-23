@@ -8,6 +8,10 @@ Skills keep no credit lines of their own: an agent reads every line of a skill i
 for a borrowed passage goes in its upstream's file here; a repository test fails CI on any
 comment, credit or not, it finds in a skill file.
 
+The dydo repository keeps this folder twice: `third-party-notices/` for the NuGet package and
+`npm/third-party-notices/` for the npm package. Make every edit in both; a repository test fails CI
+when the two differ.
+
 | Notice | Covers |
 |---|---|
 | [Matt Pocock's Skills](mattpocock-skills.md) | skills adapted from mattpocock/skills |

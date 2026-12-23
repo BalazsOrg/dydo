@@ -43,7 +43,7 @@ for (const name of Object.values(parts)) if (!sections.has(name)) say("register.
 if (!sections.has("Not an order")) say("register.md has no section Not an order");
 
 const spec = { K: 34, R: 34, S: 26, H: 24, L: 23, T: 23, D: 12, Y: 9, N: 15 };
-const specIds = Object.entries(spec).flatMap(([letter, n]) => Array.from({ length: n }, (_, i) => letter + (i + 1)));
+const specIds = Object.entries(spec).flatMap(([letter, n]) => Array.from(Array(n).keys(), (i) => letter + (i + 1)));
 const sourceKeys = tableRows(sections.get("Sources")).map((line) => cells(line)[0]).filter((key) => /^[CWG]\d+$/.test(key));
 const known = new Set([...specIds, ...sourceKeys]);
 

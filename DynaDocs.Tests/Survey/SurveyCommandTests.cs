@@ -1,130 +1,260 @@
 namespace DynaDocs.Tests.Survey;
 
+using System.Globalization;
+using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Map;
-using DynaDocs.Utils;
 using static DynaDocs.Tests.Map.LinearJson;
 
-/// <summary>DR 063 §1, §2 and §5 at the command boundary: exit codes, the shared key help, and a read-only digest.</summary>
-[Trait("Job", "contract: DR 063 §1 §2 §5")]
-public sealed class SurveyCommandTests : IDisposable
+/// <summary>
+/// <c>dydo survey</c> as a caller runs it: which argument names a Project, the key check, the exit
+/// codes and messages, the digest's form, and that it only reads (dydo-commands-linear.md dydo survey,
+/// DR 063 §1 §2 §5). Every case runs against <see cref="FakeLinear"/>. Exit values are the spec's own:
+/// 0 for a successful read, 2 for a usage error, a missing key or a failure.
+/// </summary>
+public sealed partial class SurveyCommandTests : IDisposable
 {
-    private readonly FakeLinear _linear = new();
-    private readonly FakeLinearServer _server;
+    private readonly LinearCase _case = LinearCase.Start();
 
-    public SurveyCommandTests() => _server = new FakeLinearServer(_linear);
+    public SurveyCommandTests() => new LinearBoard().Add(1, "started", "Ada").ServeOn(Linear);
 
-    public void Dispose()
-    {
-        _server.Dispose();
-        _linear.Dispose();
-    }
+    private FakeLinear Linear => _case.Linear;
 
-    private Task<(int ExitCode, string Stdout, string Stderr)> Run(params string[] arguments) =>
-        ConsoleCapture.AllAsync(() => SurveyCommand.RunAsync(
-            arguments, FakeLinear.ApiKey, _server.Endpoint.ToString(), new FixedClock(), CancellationToken.None));
+    private LinearIsolation Env => _case.Env;
+
+    public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Project UUID, slugId or Linear Project URL names the Project)")]
+    [InlineData("4e6aa9da-f325-4b53-a318-deba4b1b4d26", "4e6aa9da-f325-4b53-a318-deba4b1b4d26")]
+    [InlineData("4E6AA9DA-F325-4B53-A318-DEBA4B1B4D26", "4E6AA9DA-F325-4B53-A318-DEBA4B1B4D26")]
+    [InlineData("25acbbb9a90b", "25acbbb9a90b")]
+    [InlineData("https://linear.app/x/project/map-25acbbb9a90b", "25acbbb9a90b")]
+    [InlineData("https://linear.app/x/project/map-25acbbb9a90b/overview", "25acbbb9a90b")]
+    [InlineData("https://linear.app/x/project/25acbbb9a90b/issues", "25acbbb9a90b")]
+    public void AProjectReference_IsReadAsThatProject(string argument, string asked)
+    {
+        var run = SurveyRun.Run(argument);
+
+        Assert.True(run.Code == 0, run.Stderr);
+        Assert.Equal(asked, Linear.Calls[0].Var("projectId"));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (anything but one Project UUID, slugId or URL is a usage error, exit 2)")]
     [InlineData]
     [InlineData("25acbbb9a90b", "25acbbb9a90c")]
-    [InlineData("map")]
-    public async Task NotExactlyOneProject_IsAUsageError_BeforeAnyRequest(params string[] arguments)
+    [InlineData("")]
+    [InlineData("P-DYD-46")]
+    [InlineData("dydo 3.6.0")]
+    [InlineData("25ACBBB9A90B")]
+    [InlineData("25acbbb9a90")]
+    [InlineData("25acbbb9a90bc")]
+    [InlineData("{4e6aa9da-f325-4b53-a318-deba4b1b4d26}")]
+    [InlineData("https://example.com/x/project/map-25acbbb9a90b")]
+    [InlineData("https://linear.app/x/issue/DYD-530/dydo-survey")]
+    [InlineData("https://linear.app/x/team/dyd-25acbbb9a90b")]
+    [InlineData("https://linear.app/x/project")]
+    [InlineData("https://linear.app/x/project/dydo-current-release")]
+    public void AnythingElse_IsAUsageError_BeforeAnyRequest(params string[] arguments)
     {
-        var (exitCode, stdout, stderr) = await Run(arguments);
+        var run = SurveyRun.Run(arguments);
 
-        Assert.Equal(ExitCodes.ToolError, exitCode);
-        Assert.NotEmpty(stderr);
-        Assert.Empty(stdout);
-        Assert.Empty(_linear.Calls);
+        Assert.Equal(2, run.Code);
+        Assert.Contains("Project", run.Stderr);
+        Assert.Empty(run.Stdout);
+        Assert.Empty(Linear.Calls);
     }
 
     [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 (no key: dydo map's key help, exit 2, before any request)")]
     [InlineData(null)]
-    [InlineData(" ")]
-    public async Task MissingKey_PrintsMapsKeyHelp_BeforeAnyRequest(string? key)
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task WithoutAKey_ItPrintsDydoMapsKeyHelp_BeforeAnyRequest(string? key)
     {
-        var (exitCode, stdout, stderr) = await ConsoleCapture.AllAsync(() => SurveyCommand.RunAsync(
-            ["25acbbb9a90b"], key, _server.Endpoint.ToString(), new FixedClock(), CancellationToken.None));
+        Env.Set("LINEAR_API_KEY", key);
 
-        Assert.Equal(ExitCodes.ToolError, exitCode);
-        Assert.Equal(MapCommand.MissingKeyHelp, stderr);
-        Assert.Empty(stdout);
-        Assert.Empty(_linear.Calls);
+        var run = SurveyRun.Run("25acbbb9a90b");
+        var (_, _, mapHelp) = await MapRun.Serve(_ => Task.CompletedTask, "--no-browser");
+
+        Assert.Equal(2, run.Code);
+        Assert.Contains("Personal API keys", run.Stderr);
+        Assert.Equal(mapHelp, run.Stderr);
+        Assert.Empty(run.Stdout);
+        Assert.Empty(Linear.Calls);
     }
 
-    [Fact]
-    public async Task ARead_ExitsZero_WithAUtcHeader_AndOneLinePerFinding()
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (an unknown Project is a usage error, exit 2, naming what Linear lacked)")]
+    [InlineData(NoProjectAnswer, "Linear has no project 25acbbb9a90b")]
+    [InlineData("""{"errors":[{"message":"Entity not found: Project","extensions":{"type":"invalid input"}}],"data":null}""", "Entity not found: Project")]
+    public void AnUnknownProject_IsAUsageError_NamingIt(string answer, string named)
     {
-        _linear.Serve(call => call.Operation == "ProjectIssues"
-            ? IssuesPage(Node(Issue("1", labels: Labels("Feature:#BB87FC"))))
-            : ProjectContent("\"\""));
+        Linear.Serve(_ => answer);
 
-        var (exitCode, stdout, stderr) = await Run("25acbbb9a90b");
+        var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.StartsWith("dydo survey Map 2026-11-04T21:40:05Z", stdout, StringComparison.Ordinal);
-        Assert.Equal(["pickable DYD-1"], KeptFindings.In(stdout));
-        Assert.Empty(stderr);
+        Assert.Equal(2, run.Code);
+        Assert.Contains(named, run.Stderr);
+        Assert.Empty(run.Stdout);
     }
 
-    [Fact]
-    public async Task AnArchivedBlocker_IsNoBlocker()
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (an API or network failure exits 2 with a message naming it)")]
+    [InlineData("HTTP 500", "HTTP 500")]
+    [InlineData("a rejected key", "LINEAR_API_KEY")]
+    [InlineData("a rate limit", "rate limit")]
+    [InlineData("a field missing from the answer", "unexpected response")]
+    [InlineData("a null where a value belongs", "unexpected response")]
+    [InlineData("no answer", "Could not reach Linear")]
+    public void ALinearFailure_Exits2_NamingIt(string failure, string named)
     {
-        _linear.Serve(call => call.Operation == "ProjectIssues"
-            ? IssuesPage(Node(Issue("1", labels: Labels("Feature:#BB87FC")), inverseRelations: Connection(
-                Incoming("r9", "blocks", Issue("9", state: Done, project: InOther, archivedAt: "\"2026-11-01T00:00:00.000Z\"")))))
-            : ProjectContent("\"\""));
-
-        var (_, stdout, _) = await Run("25acbbb9a90b");
-
-        Assert.Equal(["pickable DYD-1"], KeptFindings.In(stdout));
-    }
-
-    [Fact]
-    public async Task ATicketMissingMidRead_IsNamed_NotCalledAnUnknownProject()
-    {
-        _linear.Serve(call => call.Operation switch
+        switch (failure)
         {
-            "ProjectIssues" => IssuesPage(Node(Issue("1"), relations: Connection("", more: true, cursor: "c1"))),
+            case "HTTP 500": Linear.Fail(500, "{}"); break;
+            case "a rejected key": Linear.Fail(400, RejectedKey); break;
+            case "a rate limit": Linear.Fail(400, RateLimited); break;
+            case "a field missing from the answer": Linear.Serve(_ => """{"data":{"project":{"id":"p"}}}"""); break;
+            case "a null where a value belongs":
+                Linear.Serve(_ => IssuesPage(Node(Issue(1).Replace("\"title\":\"Issue 1\"", "\"title\":null", StringComparison.Ordinal))));
+                break;
+            default: Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql"); break;
+        }
+
+        var run = SurveyRun.Run("25acbbb9a90b");
+
+        Assert.Equal(2, run.Code);
+        Assert.Contains(named, run.Stderr);
+        Assert.DoesNotContain(FakeLinear.Key, run.Stderr);
+        Assert.Empty(run.Stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named)")]
+    public async Task ALinearThatNeverAnswers_Exits2_NamingIt()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Linear.Answer = async _ =>
+        {
+            await release.Task;
+            return (200, NoProjectAnswer);
+        };
+        var pending = Task.Run(() => SurveyRun.Run("25acbbb9a90b"));
+        try
+        {
+            var run = await pending.WaitAsync(TimeSpan.FromSeconds(140));
+
+            Assert.Equal(2, run.Code);
+            Assert.Contains("did not answer in time", run.Stderr);
+            Assert.Empty(run.Stdout);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 063 §5 (a ticket that vanishes mid-read is named as that ticket, not as an unknown Project)")]
+    public void ATicketGoneMidRead_IsNamed_NotCalledAnUnknownProject()
+    {
+        Linear.Serve(call => call.Operation switch
+        {
+            "ProjectIssues" => IssuesPage(Node(Issue(1), relations: Connection("", more: true, cursor: "c1"))),
             "IssueRelationsPage" => """{"data":{"issue":null}}""",
-            _ => ProjectContent("\"\""),
+            _ => throw new InvalidOperationException(call.Operation),
         });
 
-        var (exitCode, stdout, stderr) = await Run("25acbbb9a90b");
+        var run = SurveyRun.Run("25acbbb9a90b");
 
-        Assert.Equal(ExitCodes.ToolError, exitCode);
-        Assert.Contains("ticket 1", stderr);
-        Assert.DoesNotContain("no project", stderr);
-        Assert.Empty(stdout);
-    }
-
-    [Theory]
-    [InlineData("""{"data":{"project":{"id":"p-map"}}}""")]
-    [InlineData(null)]
-    public async Task AnUnexpectedAnswer_IsAToolError_WithNoDigest(string? answer)
-    {
-        answer ??= IssuesPage(Node(Issue("1").Replace("\"title\":\"Issue 1\"", "\"title\":null", StringComparison.Ordinal)));
-        _linear.Serve(_ => answer);
-
-        var (exitCode, stdout, stderr) = await Run("25acbbb9a90b");
-
-        Assert.Equal(ExitCodes.ToolError, exitCode);
-        Assert.NotEmpty(stderr);
-        Assert.Empty(stdout);
+        Assert.Equal(2, run.Code);
+        Assert.Contains("ticket id-1", run.Stderr);
+        Assert.DoesNotContain("no project", run.Stderr);
+        Assert.Empty(run.Stdout);
     }
 
     [Fact]
-    [Trait("Job", "edge: a canceled run must not print a digest as Linear's answer (DYD-530)")]
-    public async Task ACanceledRun_IsNotReportedAsLinearsAnswer()
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (exit 0; the first line names the Project, the UTC time and the count; one line per finding)")]
+    public void ARead_Exits0_WithAHeader_AndOneLinePerFinding()
     {
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SurveyCommand.RunAsync(
-            ["25acbbb9a90b"], FakeLinear.ApiKey, _server.Endpoint.ToString(), new FixedClock(), new CancellationToken(true)));
+        new LinearBoard().Add(1).Add(2, "backlog").Add(3, "started", "Ada").ServeOn(Linear);
+        var before = DateTime.UtcNow.AddSeconds(-1);
+
+        var run = SurveyRun.Run("25acbbb9a90b");
+
+        Assert.True(run.Code == 0, run.Stderr);
+        Assert.Empty(run.Stderr);
+        var header = Header().Match(run.Lines[0]);
+        Assert.True(header.Success, run.Lines[0]);
+        var time = DateTime.ParseExact(header.Groups[1].Value, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+        Assert.InRange(time, before, DateTime.UtcNow.AddSeconds(1));
+        Assert.Equal(run.Lines.Length - 1, int.Parse(header.Groups[2].Value, CultureInfo.InvariantCulture));
+        Assert.All(run.Lines.Skip(1), line => Assert.Matches(FindingLine(), line));
+        Assert.Equal(["pickable DYD-1", "uncontracted DYD-2"], run.Keys);
     }
 
-    private const string Done = """{"name":"Done","type":"completed","color":"#5e6ad2"}""";
-
-    private sealed class FixedClock : TimeProvider
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a successful read exits 0 with no findings too)")]
+    public void AQuietProject_Exits0_WithZeroFindings()
     {
-        public override DateTimeOffset GetUtcNow() => new(2026, 11, 4, 22, 40, 5, TimeSpan.FromHours(1));
+        new LinearBoard().Add(1, "started").Add(2, "completed").ServeOn(Linear);
+
+        var run = SurveyRun.Run("25acbbb9a90b");
+
+        Assert.True(run.Code == 0, run.Stderr);
+        Assert.Matches(@"^dydo survey Map \S+: 0 findings$", Assert.Single(run.Lines));
     }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key; writes nothing, keeps nothing)")]
+    public void ASurvey_OnlyReads_Once_AndWritesNothing()
+    {
+        var before = Env.Listing();
+
+        var run = SurveyRun.Run("25acbbb9a90b");
+
+        Assert.Equal(0, run.Code);
+        Assert.Equal("ProjectIssues", Assert.Single(Linear.Calls).Operation);
+        Assert.All(Linear.Calls, call =>
+        {
+            Assert.Equal(FakeLinear.Key, call.Authorization);
+            Assert.StartsWith("query ", call.Query.TrimStart(), StringComparison.Ordinal);
+            Assert.DoesNotContain("mutation", call.Query, StringComparison.Ordinal);
+        });
+        Assert.Equal(before, Env.Listing());
+        Assert.False(Directory.Exists(Env.Cache));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-530 a run cancelled by Ctrl+C printed a digest as though Linear had answered")]
+    public async Task ACancelledRun_PrintsNoDigest()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var (_, stdout, stderr) = await ConsoleCapture.AllAsync(async () =>
+        {
+            try
+            {
+                return await CliParsing.Parse(DydoRootCommand.Create(), ["survey", "25acbbb9a90b"])
+                    .InvokeAsync(cancellationToken: cancelled.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return -1;
+            }
+        });
+
+        Assert.DoesNotContain("findings", stdout);
+        Assert.DoesNotContain("Linear did not answer", stderr);
+    }
+
+    [GeneratedRegex(@"^dydo survey Map (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ): (\d+) findings$")]
+    private static partial Regex Header();
+
+    [GeneratedRegex(@"^[a-z-]+ (-|[A-Z][A-Z0-9]*-\d+) .+ — .+$")]
+    private static partial Regex FindingLine();
 }

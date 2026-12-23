@@ -9,6 +9,8 @@ participants: [balazs, Claude (Fable)]
 
 # 046 - Executable Specifications, the Specifier, and Commit-Addressed Hops
 
+> **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) removes "the coverage bar" from Context's examples of a gate: coverage is a metric. The rest remains in force.
+
 Makes the Issue contract runnable and the delivery chain traceable: acceptance criteria become Gherkin
 scenarios where they can, a **specifier** writes the just-in-time spec and route that the Issue Planner
 used to write half of, every worker hop ends on a commit the next hop and the reviewer read, and the
@@ -133,6 +135,20 @@ Amended by DYD-230 (2026-09-23; participants: balazs and the Claude admiral): Re
 required where a reproduction exists before the fix, which is every Bug; a Feature writes its tests
 with the code and proves after green that they fail without it. The separate specify commit and the
 posted Spec and Plan are retired.
+
+## Amendment 2026-12-09 - coverage is a metric
+
+Context's example of a gate, "the coverage bar", no longer names a gate. Balazs's ruling, relayed by
+the HRSI envoy on 2026-12-09 for [DYD-2355](https://linear.app/bodnar-balazs/issue/DYD-2355):
+
+> Coverage is a metric, not a gate. A gate decides pass or fail, and coverage no longer does that,
+> so calling it a "coverage gate" is now misleading. His words: "In 4.0.0 we won't have that."
+> Files a coverage tool can't measure (CSS, HTML, icons, JSON data) are not a problem either: being
+> invisible to the tool is fine, and they don't count as failures.
+
+The mutation run and the docs check remain Context's examples of gates. The coordinator's decisions on
+[DYD-2358](https://linear.app/bodnar-balazs/issue/DYD-2358), which Balazs may overrule, are recorded
+in [DR 048's 2026-12-09 amendment](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md#amendment-2026-12-09---coverage-is-a-metric).
 
 ---
 

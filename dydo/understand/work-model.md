@@ -5,7 +5,8 @@ type: concept
 
 # Work Model
 
-How work moves here: Linear owns the live work graph, Git and dydo own knowledge, feature specs and proof,
+Linear owns the live work graph, the Project spec and any separate feature specs.
+Git and dydo own durable knowledge and proof,
 and every session places itself on one flow map before it acts. The stages, the roles that hold them,
 and the reviews that prove them follow
 [Decision 047](../project/decisions/047-supersymmetry-hop-statuses-merge-issues-and-the-release-protocol.md),
@@ -38,8 +39,8 @@ harness improvement, read from the papercuts, and bro his corrective for agent-s
   holds a row on the map but no role.
 - **Envoys** are ticket captains on HITL Question, Grilling, Walkthrough, Wayfinding and Enablement
   tickets, each loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
-- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
-  Review, Findings or Research resource; a captain's level says how many layers of sub-captains may
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Change,
+  Verdict, Findings or Answer resource and the `implement`, `review` or `research` skill; a captain's level says how many layers of sub-captains may
   work below it.
 - **Native helpers** are native sub-agents a captain starts for lookups and side work: they hold no
   ticket, load no role, share the captain's checkout, and the captain commits their work.
@@ -65,7 +66,8 @@ word of the user or the chief of staff, or on its survey loop (DYD-1082 555a8300
 |---|---|
 | Initiatives, Projects, tickets, optional Milestones and Cycles | Linear |
 | Status, priority, assignee, dependencies, updates, review state | Linear |
-| Decisions, guides, temporary feature specs | dydo/Git |
+| Project spec and any separate feature specs | Linear |
+| Decisions and guides | dydo/Git |
 | Audit, inquisition, migration, and assimilation evidence | dydo/Git |
 | Release tags and changelog | Git |
 | FutureFeatures and their promotion state | Linear |
@@ -73,7 +75,7 @@ word of the user or the chief of staff, or on its survey loop (DYD-1082 555a8300
 dydo has no Linear poller, webhook receiver, or Markdown mirror. Its one Linear client is read-only
 and serves two commands that use the user's `LINEAR_API_KEY`: `dydo map`, a view that keeps
 disposable saved maps ([DR 052](../project/decisions/052-dydo-map-read-only-linear-view.md)), and
-`dydo survey`, a lane digest that keeps nothing
+`dydo survey`, a digest and a board of open work that keep nothing
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Agents reach Linear through
 its official MCP, UI, API, and integrations.
 
@@ -82,9 +84,10 @@ its official MCP, UI, API, and integrations.
 No implementation begins without a contract another agent can review independently.
 
 - One atomic ticket can be its own reviewed contract. Shared multi-ticket behavior may use a [feature spec](../reference/feature-spec-convention.md) ([DR 053](../project/decisions/053-temporary-feature-specs.md)); a Project's own spec is its `Spec: <Project>` Linear document, which the map holder writes and refines (S14).
-- An implementation ticket records governing Decisions and applicable feature-spec commit and
-  sections before execution; a review pins the ticket's
-  contract as its description as of a Linear `updatedAt`.
+- Before execution, the implementation ticket records the governing Decisions and its contract
+  links to every section it draws on in the Project spec or any feature spec and keeps a frozen
+  quote from each.
+  A review pins the ticket's contract as its description as of a Linear `updatedAt`.
 - The two planning resolutions, the fields a ticket must carry, and the Question Ticket that clears
   fog are in the [Linear Ticket Lifecycle](./task-lifecycle.md).
 

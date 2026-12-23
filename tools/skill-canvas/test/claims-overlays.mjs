@@ -5,7 +5,7 @@
 import {settled} from './invariant.mjs';
 
 // What sits over the canvas: the top bar, the toggles, the legend and the two panels.
-export const OVERLAYS = ['body > header', '#toggles', '#legend', '#stats', '#side'];
+const OVERLAYS = ['body > header', '#toggles', '#legend', '#stats', '#side'];
 const SIZES = [[1024, 768], [1200, 800], [1366, 768]];
 const STATES = ['legend', 'stats', 'side', 'rank'];
 const TOGGLE = {legend: '#tLegend', stats: '#tStats', rank: '#tRank'};

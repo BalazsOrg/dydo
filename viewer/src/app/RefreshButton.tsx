@@ -6,12 +6,6 @@ interface RefreshButtonProps {
   onRefresh: () => void;
 }
 
-/** Typing R into a field, or pressing it with a modifier such as the browser's Ctrl+R, is not a refresh. */
-function isShortcut(event: KeyboardEvent): boolean {
-  if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return false;
-  return !(event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
-}
-
 export function RefreshButton({ disabled, busy, onRefresh }: RefreshButtonProps) {
   const ready = !disabled && !busy;
 
@@ -35,4 +29,10 @@ export function RefreshButton({ disabled, busy, onRefresh }: RefreshButtonProps)
       Refresh
     </button>
   );
+}
+
+/** Typing R into a field, or pressing it with a modifier such as the browser's Ctrl+R, is not a refresh. */
+function isShortcut(event: KeyboardEvent): boolean {
+  if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return false;
+  return !(event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName));
 }

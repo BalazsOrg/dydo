@@ -7,10 +7,13 @@ description: Show me the product as it stands - what changed since the last walk
 
 Give the user the tour of the whole product as it stands, so it makes sense to him when not close in.
 
-A Project has one Walkthrough Ticket per Milestone, the landing's last. At a Milestone, walk the
-feature branch at the SHA its last merge left; at the landing, walk the feature branch with master
-merged in, the exact tree master will get, before it merges. The map
-holder runs the ticket with the user; he walks it, or skips it, and a skip is his verdict to go on.
+A Project has one Walkthrough ticket per Milestone, the landing's last. The coordinator
+queues each for a fresh envoy. For ordinary tours, prefer master when its tree matches
+the intended tree. Otherwise use the intended SHA, the last feature merge for a Milestone.
+Honour a requested feature pin even if master matches. An ordinary Milestone skip lets
+that Milestone proceed. Neither a Milestone nor a separate feature tour accepts a landing.
+At landing, walk the reviewed feature branch with master merged in before it merges.
+Verify the merge-review PASS covers that exact head SHA and the tree master would get.
 The argument names what to walk - a Milestone, a Project's landing, a feature branch, a ticket, a
 diff range. Ask which one when it is missing.
 
@@ -35,20 +38,37 @@ or a review left doubt.
 
 Bring him only rulings reviewers made and calls truly his: no agent's job, and left open by his
 recorded words, the project's truth documents, the statechart, where the project has one, the spec
-and the decision records. For a finding with no ruling, open a Review ticket that asks only for its
-ruling and dispatch a fresh agent onto it, briefed with `/ticket-captain`, and wait for the ruling
-before the tour; never bring it to him. State each item you put to him in plain words, what it
-does or what it changes; a DR's number, a rule ID, a state name, a finding number or a ticket key
+and the decision records. Return an unruled finding to its independent reviewer. If none owns it,
+the ticket's officer arranges a Review for a fresh independent reviewer to rule on that finding alone.
+
+Only the authorised dispatch owner sends a captain, including the reviewer. If that is not you,
+pass the need and the following instruction to the ticket's officer. For each dispatch, follow Brief
+(`skills/roles/officers/ticket-captain/resources/brief.md`) and copy the hold instructions from
+“One dispatcher” in `/wayfinder` into the brief.
+
+Wait for the ruling before the tour. Never put an unruled finding to the user.
+
+If a `should` is filed while you prepare the landing Walkthrough, send it to the coordinator.
+This includes a `nit` the reviewer says needs a fix. Wait for the coordinator to repeat
+the landing check and find every `should` closed before you offer the candidate.
+
+State each item you put to him in plain words, what it does or what it changes.
+A DR's number, a rule ID, a state name, a finding number or a ticket key
 may follow, never stand in its place. Restate a finding he rules on as what is wrong and what the
 fix would change, never only its number or a quote from the review record.
 
-The tour ends when the user has inspected the files and tried the behavior, or skipped it. Record
-his verdict on the Walkthrough Ticket in his own words, or the skip. Other tours route findings
-through ordinary tickets. A Milestone's or a landing's findings become tickets in the same Project as
-they arrive; at the landing, the map holder commissions a captain to re-cut its feature branch
-from main for the fixes, and another landing/walkthrough follows. An empty landing walkthrough lets the
-Project close; the map holder commissions spec retirement by
-`dydo/reference/feature-spec-convention.md`, read from the repository root.
+## Record the verdict
+
+After he inspects and tries the product, record his verdict in his words on the existing
+Walkthrough ticket. Record a skip as such. For landing, match his reply to the candidate
+shown, even after a delay or restart. Put his words, full head SHA, tree ID and link to
+that candidate's merge-review PASS together in one comment. Keep earlier verdicts with
+their own pins. Only explicit acceptance counts. Leave acceptance open on doubt, a skip
+or silence, even when there are no findings.
+
+File Milestone and landing findings in the same Project as they arrive. Report them
+to the coordinator for fixes and another landing review and Walkthrough where needed.
+Route other findings through ordinary tickets. Leave Project closure to the coordinator.
 
 Keep the brief in the terminal, or in a scratch file when the user wants it beside the diff. The
 durable record stays in the tickets, the review blocks and the DRs the tour points at.

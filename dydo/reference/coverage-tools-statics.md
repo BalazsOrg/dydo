@@ -87,7 +87,8 @@ not change ownership.
 Linux runs the full package suite. Windows runs the map's `windows_tests.tests` files filtered
 to its exact `names`; every named case must appear once and pass, with no skip. The selection
 includes native job and TLC tests plus injected handshake and early cleanup failures.
-Both legs use the unchanged DR 048 module and method thresholds.
+Neither leg applies a threshold: coverage is a metric, and the DR 048 method limits are
+`gate static`'s.
 
 Istanbul's pinned instrumenter derives the same statements, branches and function counters
 from source on both platforms, including zero-hit points in unloaded modules. Compilation
@@ -95,13 +96,15 @@ finishes before the suite starts; the loader only reads prepared code, so instru
 dependencies do not appear in the architecture tests' import traces. The existing
 TypeScript walker supplies callable identities and complexity. The report records source
 digests, the selection digest and every point's owner in `platform_selection`.
-`statechart_platform.py` rebuilds that denominator from a clean checkout, requires two passing
-reports for its commit, re-evaluates policy, and checks every module, point, callable, body and
-complexity fact. Matching receipts cannot hide a point removed from both reports.
+`statechart_platform.py` combines the two reports as every platform union does
+([Platform Measurement](./coverage-tools-platforms.md)): it refuses only reports of different or
+dirty commits and notes the rest. It rebuilds that denominator from the clean checkout and
+compares every module, point, callable, body and complexity fact with each report; a mismatch,
+including a point removed from both reports, is a note in `union.json`.
 
 The manual `Coverage` workflow's `statechart-coverage` matrix runs on `ubuntu-24.04` and
 `windows-latest`; its `statechart-coverage-union` job uses `coverage_artifacts.py` to select each
-leg's latest executing attempt before verifying the union. Push and pull-request CI runs the same
+leg's latest executing attempt before combining the reports. Push and pull-request CI runs the same
 suite and Windows selection uninstrumented in `statechart-tests`, beside the independent
 `statechart-windows`, `statechart-config-oracle` and `guard-windows` jobs.
 

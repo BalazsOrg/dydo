@@ -17,11 +17,56 @@ so uncommitted or unpushed work is not in it.
 dydo pr-ready                          # check the current directory's tree
 dydo pr-ready <path>                   # check another tree
 dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR body
+dydo pr-ready --opening --body <file>  # check a body whose review is still pending
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
-whose explanatory doc was not updated. It defaults to local `origin/HEAD`; nothing is
-fetched. Warnings name the doc and paths and do not affect readiness.
+whose explanatory doc was not updated, and for the token-limit gate. Pass the PR's target branch,
+such as `--base origin/feature/<project>`. It defaults to local `origin/HEAD`, the default branch;
+nothing is fetched. Explains warnings name the doc and paths and do not affect readiness.
+
+The token-limit gate ([DR 069](../project/decisions/069-file-token-limit.md)) checks every file the
+branch adds or changes against the merge base with that target, type changes included, committed,
+uncommitted or untracked, tests included. A file over the limit (5,000 tokens by default, counted as
+bytes ÷ 4) is a problem; an unchanged or deleted file is not checked. The ignore file
+(`token-limit.ignore` at the project root by default) skips a file nobody writes by hand. Each entry
+is an exact path from the project root, or a generated-directory glob ending in `/**`, under its own
+`#` reason line holding text; a blank line ends a reason. An entry without a reason, of another
+shape, or matching no file is a problem too. Both numbers are
+[configuration](./configuration.md#fields). A target that cannot be compared is a problem, never a
+pass: no `--base` and no `origin/HEAD`, a `--base` that does not resolve to a commit, or one that
+shares no history with HEAD. Each says what to pass instead.
+
+`--opening` checks a PR to open before its review. It needs `--body <file>` and keeps every other
+check, but the body must still be waiting for its reviewer. Its one `## Independent review` section
+ends the body and holds only these lines, blank lines aside:
+
+```markdown
+Pending independent review.
+
+</details>
+```
+
+One `🤖 Generated with ...` line may follow. The check compares text and does not interpret Markdown:
+a second such heading counts even in a code block, and `rubric/type:` anywhere in the body is refused
+as a verdict. On success it prints one `ready to open:` line. Plain `--body` and `dydo merge` refuse
+a pending body until the reviewer's PASS line replaces the pending one.
+
+### dydo token-limit
+
+Run the token-limit rule on its own, for CI and any stage without a PR.
+
+```bash
+dydo token-limit --base origin/feature/<project>   # gate the files changed against that target
+dydo token-limit                                   # report the whole tree, advisory
+dydo token-limit --base <ref> --json               # one JSON object instead of text
+```
+
+With `--base`, it applies the same changed-file gate as `dydo pr-ready`: each problem prints as one
+`token-limit:` line on stderr and the exit is `1`. Without it, it lists every file over the limit,
+and any ignore-file problem, as advisory, and exits `0`. A path outside a git work tree exits `2`.
+The `Token limit` workflow runs it on every pull request against the PR's target and on each push
+to `master` or a `feature/*` branch against what the push changed.
 
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
@@ -101,6 +146,9 @@ the base pin only adds a refusal. In order, it checks:
   protection or rulesets require must be present. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
+  No ignored suite is hidden: a merge or dry run prints one
+  `note: ignored inert app blacksmith-sh (queued, no runs)` line for each, and a checks refusal
+  appends `; ignored inert app <slug> (<status>, no runs)` for each.
 
 Then it merges: `POST repos/<owner>/<repo>/merges` names the validated base and the SHA, so a later
 retarget or push cannot change where or what lands. GitHub cannot make that call conditional on a

@@ -1,38 +1,65 @@
+'use strict';
 const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
-const { PassThrough } = require('node:stream');
-const childProcess = require('node:child_process');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
-const platform = require('../lib/platform');
-const paths = require('../lib/paths');
+const { packageFixture } = require('./launcher.test.cjs');
 
-test('only statechart gets a hidden native child and shim-owned EOF channel', (t) => {
-  const launches = [];
-  const argv = process.argv;
-  t.after(() => { process.argv = argv; });
-  t.mock.method(platform, 'getPlatformInfo', () => ({ supported: true }));
-  t.mock.method(paths, 'getBinaryPath', () => 'owned-native-fixture');
-  t.mock.method(paths, 'isBinaryInstalled', () => true);
-  t.mock.method(childProcess, 'spawn', (file, args, options) => {
-    const child = new EventEmitter();
-    child.stdin = new PassThrough();
-    launches.push({ file, args, options, child });
-    return child;
+// Job: contract: DR 062 §2 (request and exit 3) and DYD-415 (hidden console and private lifetime pipe).
+test('statechart returns the native first-use plan and request unchanged', t => {
+  const app = packageFixture(t);
+  fs.writeFileSync(path.join(app.root, 'desktop.cjs'), `
+    const cp = require('node:child_process');
+    const spawn = cp.spawn;
+    cp.spawn = (file, args, options) => {
+      if (!options.windowsHide) throw new Error('statechart would open a console');
+      const child = spawn(file, args, options);
+      process.nextTick(() => {
+        if (!child.stdin || child.stdin.writableEnded) throw new Error('missing private lifetime pipe');
+        child.stdin.emit('error', new Error('native already exited'));
+      });
+      return child;
+    };
+  `);
+  app.command('statechart', `
+    console.log(JSON.stringify({ inputs: process.argv.slice(2), request: process.env.REQUEST }));
+    console.error('approval required');
+    process.exitCode = 3;
+  `);
+  const args = ['check', 'two models/model.tla', '--config', 'a b.cfg'];
+  app.options.env.REQUEST = path.join(app.root, 'request.json');
+  const result = app.run(['--require', './desktop.cjs', app.launcher, 'statechart', ...args]);
+  assert.equal(result.status, 3, result.stderr);
+  assert.equal(result.stdout.trim(), JSON.stringify({ inputs: args, request: app.options.env.REQUEST }));
+  assert.equal(result.stderr.trim(), 'approval required');
+});
+
+// Job: contract: DR 062 §5–6 and DYD-415, losing the npm shim cancels the native owner through private stdin.
+test('statechart resume observes shim death even while caller stdin stays open', async t => {
+  const app = packageFixture(t);
+  app.command('statechart', `
+    const deadline = setTimeout(() => process.exit(9), 8000);
+    process.stdin.on('data', () => console.log('unexpected caller input'));
+    process.stdin.on('end', () => {
+      clearTimeout(deadline);
+      console.log('owner EOF');
+    });
+    console.log(JSON.stringify([process.env.DYDO_STATECHART_NPM_LIFETIME, ...process.argv.slice(2)]));
+  `);
+  const request = path.join(app.root, 'saved request.json');
+  const shim = spawn(process.execPath, [app.launcher, 'statechart', 'resume', '--request', request], app.options);
+  const closed = once(shim, 'close');
+  shim.stdin.write('x');
+  let output = '';
+  let errors = '';
+  shim.stderr.on('data', chunk => { errors += chunk; });
+  shim.stdout.on('data', chunk => {
+    output += chunk;
+    if (output.includes('\n') && !shim.killed) shim.kill('SIGKILL');
   });
-  for (const command of ['statechart', 'check']) {
-    process.argv = [argv[0], 'dydo.cjs', command, 'two words'];
-    const launcher = require.resolve('../bin/dydo.cjs');
-    delete require.cache[launcher];
-    require(launcher);
-  }
-  const [chart, ordinary] = launches;
-  assert.deepEqual(chart.args, ['statechart', 'two words']);
-  assert.deepEqual(chart.options.stdio, ['pipe', 'inherit', 'inherit']);
-  assert.equal(chart.options.windowsHide, true);
-  assert.equal(chart.options.env.DYDO_STATECHART_NPM_LIFETIME, '1');
-  assert.equal(chart.child.stdin.writableEnded, false);
-  chart.child.stdin.emit('error', new Error('native already exited'));
-  assert.equal(ordinary.options.stdio, 'inherit');
-  assert.equal(ordinary.options.windowsHide, false);
-  assert.equal(ordinary.options.env, undefined);
+  await closed;
+  const ready = JSON.stringify(['1', 'resume', '--request', request]);
+  assert.equal(output.trim(), ready + '\nowner EOF', `native output ${output}, stderr ${errors}`);
 });

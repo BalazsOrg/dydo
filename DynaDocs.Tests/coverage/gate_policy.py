@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-"""Validate coverage measurements and enforce the retained DR068 callable statics."""
+"""Validate coverage measurements and list what they leave without measured points.
+
+Coverage is a metric (DR 068 G1, DYD-2355): nothing here passes or fails a run. A malformed
+measurement raises, because it is no report at all; a module or callable the tool measured no
+point in, or left out of its output (a join's `unmeasured` reason), is a note. The cognitive and
+parameter limits are the static row's (gate_collect)."""
+
+class SelectedTestsFailed(ValueError):
+    """A selected test failed, was skipped or did not run: the suite's verdict, never a measurement
+    defect. All selected tests pass (DR 068, amendment 2026-11-18), so the coverage row exits 1."""
+
+    def __init__(self, message, tests=()):
+        super().__init__(message)
+        self.tests = list(tests)
+
 
 def _nonnegative_integer(value):
     if type(value) is not int or value < 0:
@@ -14,31 +28,22 @@ def _validate_hits(hits):
         _nonnegative_integer(hit)
 
 
-def _violation(module, gate, actual, threshold, member=None):
-    return {"path": module["path"], "gate": gate, "actual": float(actual),
-            "threshold": threshold, "member": member}
+def _note(module, message, member=None, kind="no-points"):
+    return {"kind": kind, "path": module["path"], "member": member, "message": message}
 
 
-def _method_violations(module, method):
+def _method_notes(module, method):
     try:
-        _nonnegative_integer(method["cc"])
-        cognitive, parameters, covered, total = (
-            _nonnegative_integer(method[key])
-            for key in ("cognitive", "parameters", "covered", "total"))
+        covered, total = (_nonnegative_integer(method[key]) for key in ("covered", "total"))
         identity = method["id"]
-        constructor = method["constructor"]
     except KeyError as error:
         raise ValueError(f"Missing method fact: {error}") from error
-    if not identity or type(constructor) is not bool or total == 0 or covered > total:
+    if not identity or covered > total:
         raise ValueError(f"Invalid executable method facts: {method!r}")
-    metrics = [("cognitive", cognitive, 20)]
-    if not constructor:
-        metrics.append(("parameters", parameters, 7))
-    return [_violation(module, gate, actual, limit, identity)
-            for gate, actual, limit in metrics if actual > limit]
+    return [] if total else [_note(module, "Callable has no measured points", identity)]
 
 
-def _module_violations(module):
+def _module_notes(module):
     try:
         _validate_hits(module["lines"])
         _validate_hits(module["branches"])
@@ -48,19 +53,21 @@ def _module_violations(module):
         raise ValueError(f"Missing module fact: {error}") from error
     if type(executable) is not bool or not isinstance(methods, list):
         raise ValueError("Invalid executable flag or method list")
+    if module.get("unmeasured"):
+        # A join marks a target the tool's own output left out; it carries no points to validate.
+        return [_note(module, module["unmeasured"], kind="absent-from-campaign")]
     if not executable:
-        if methods or module["lines"] or module["branches"]:
-            raise ValueError("Declarative module contains executable facts")
-        return []
+        if module["lines"] or module["branches"]:
+            raise ValueError("Declarative module contains executable points")
+        if not methods:
+            return []
+        # A module with callables but no measured point is executable and unmeasured, not declarative.
     if (not methods and not module.get('body_owners')) or not module["lines"]:
-        raise ValueError(f"Executable module has no methods/points: {module['path']}")
+        return [_note(module, "Executable module has no measured methods or points")]
     identities = [method.get("id") for method in methods]
     if len(set(identities)) != len(identities):
         raise ValueError("Duplicate method identity")
-    findings = []
-    for method in methods:
-        findings.extend(_method_violations(module, method))
-    return findings
+    return [note for method in methods for note in _method_notes(module, method)]
 
 
 def _body_owner_points(module, metrics, logical_points):
@@ -121,10 +128,10 @@ def _validate_body_owners(modules):
             raise ValueError('Logical method metric and emitted body coverage disagree')
 
 
-def evaluate_policy(modules):
-    """Evaluate complete per-stack facts; missing facts are measurement errors."""
+def coverage_notes(modules):
+    """Validate complete per-stack facts and return the notes they carry; malformed facts raise."""
     paths = [module.get("path") for module in modules]
     if not all(paths) or len(set(paths)) != len(paths):
         raise ValueError("Missing or duplicate module identity")
     _validate_body_owners(modules)
-    return [finding for module in modules for finding in _module_violations(module)]
+    return [note for module in modules for note in _module_notes(module)]

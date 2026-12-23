@@ -1,5 +1,26 @@
 ---
-explains: ["Commands/InitCommand*.cs", "Commands/AdoptCommand.cs", "Commands/Check*.cs", "Commands/FixCommand.cs", "Commands/IndexCommand.cs", "Commands/GraphCommand.cs", "Commands/GuardCommand*.cs"]
+explains:
+  - Commands/InitCommand*.cs
+  - Commands/AdoptCommand.cs
+  - Commands/Check*.cs
+  - Commands/FixCommand.cs
+  - Commands/IndexCommand.cs
+  - Commands/GraphCommand.cs
+  - Commands/GuardCommand*.cs
+  - Commands/StatechartCommand.cs
+  - Services/Statechart/StatechartSkill.cs
+  - Services/Statechart/StatechartRequest.cs
+  - Services/Statechart/StatechartAssets.cs
+  - Services/Statechart/StatechartInventory.cs
+  - Services/Statechart/StatechartLifetime.cs
+  - Services/Statechart/PosixStatechartLifetime.cs
+  - Services/Statechart/PosixStatechartFiles.cs
+  - Services/Statechart/StatechartFlow.cs
+  - Services/Statechart/StatechartDownloads.cs
+  - Resources/Statechart/dependency-lock.json
+  - npm/lib/platform.js
+  - DynaDocs.csproj
+  - setup-skills.mjs
 area: reference
 type: reference
 ---
@@ -28,10 +49,10 @@ The runtime modes add, per selected host:
 
 | Host | Files | What they carry |
 |---|---|---|
-| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment nudge, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
+| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment and token-limit nudges, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
 | `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
-| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment nudge |
+| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
 | `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
 | `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
@@ -61,23 +82,88 @@ Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
 
-dydo does not compile or install skills, and none ship with the package. A skill is one folder under
-`skills/<category>/<name>/`: copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the
-MIT notices of the adapted skills travel with them) from the dydo repository into the project root,
-leaving out each skill's test tree, any `test` or `tests` folder inside a skill folder, which dydo
-keeps and runs in its repository. With the repository cloned outside the project, run from the
-project root, `<tag>` being the release to install:
+A skill is a folder under `skills/<category>/<name>/`. There is no compile step.
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
+
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
+git clone https://github.com/bodnarbalazs/dydo "<clone>"
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+tar -xf "<clone>/dydo-skills.tar"
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run `node setup-skills.mjs`
-to create the host discovery links. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and init always gitignores both (the
-`.gitignore` rows above), in every mode including `none`.
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
+upstream skill. Keep the tests of any skill unique to your project.
+
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
+
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
+and the installed files.
+
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
+converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
+keep the whole path together as one argument to `--root`.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. Init adds both to
+`.gitignore` in every mode, including `none`.
 
 ### dydo adopt
 
@@ -184,8 +270,9 @@ In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty s
 action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
 carries the `BLOCKED:` text, which still goes to stderr too. See [Guard System](../understand/guard-system.md)
 for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. That
-call never blocks, and neither does a PostToolUse payload the guard can parse: it exits `0`, with at most one
-`additionalContext` object on stdout, the skill-comment nudge
+call never blocks, and neither does a PostToolUse payload the guard can parse. The hook exits `0`
+and writes at most one JSON object to stdout. Its `additionalContext` field can carry the
+skill-comment nudge, the token-limit nudge, or both
 ([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
 every operation, reads included. **Protected** paths are readable by any tool and writable by none,

@@ -1,10 +1,16 @@
 name: Coverage
 
-# Coverage is a report, never a gate (DR 068), and no process collects it by default. Dispatch this
+# Coverage is a metric (DR 068 G1, DYD-2355), and no process collects it by default. Dispatch this
 # workflow when a coverage report is wanted: it runs the instrumented stack suites on Linux and
-# Windows, verifies each stack's same-candidate platform union, and uploads every report. Push and
-# pull-request CI (ci.yml) runs the same suites uninstrumented. Locally, `gap_check.py gate coverage`
-# produces the same per-stack report.
+# Windows, combines each stack's same-candidate platform reports, and uploads every report. Each leg
+# first runs its stack's tests uninstrumented, as ci.yml does, and that step alone decides the job:
+# its `report coverage` step continues on error, so a report that failed, crashed or measured
+# nothing never turns a job red. That step has its own 50-minute limit, above the facade's coverage row
+# deadline (1830 s; 2730 s for Windows Python), so a hang ends only that step and the evidence still
+# uploads; each leg job's limit covers setup, the test row's 1830 s, that 50 minutes and the uploads.
+# A union job goes red only when the reports do not belong to one
+# clean commit; failed tests a report records, a missing report and unreached code are notes.
+# Locally, `gap_check.py report coverage` produces the same per-stack report.
 on:
   workflow_dispatch:
 
@@ -19,13 +25,11 @@ jobs:
           - os: ubuntu-24.04
             platform: linux
             python: .static-gates/python/bin/python
-            timeout: 45
           - os: windows-latest
             platform: windows
             python: .static-gates/python/Scripts/python.exe
-            timeout: 60
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.timeout }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -118,15 +122,26 @@ jobs:
           print(json.dumps(receipt))
           PY
 
-      - name: Full Python suite and platform coverage report
+      - name: Full Python suite
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
           DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
           DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack python
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack python
+
+      - name: Platform Python coverage report
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          DYDO_NATIVE_TEST_EVIDENCE: DynaDocs.Tests/coverage/results/native-jobs
+          DYDO_LIFETIME_EVIDENCE: DynaDocs.Tests/coverage/results/native-lifetime
+          DYDO_CANCELLATION_EVIDENCE: DynaDocs.Tests/coverage/results/windows-cancellation
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack python
 
       - name: Print platform Python coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/python-coverage.json
 
@@ -173,7 +188,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union notes the failed tests a report records and a leg
+      # that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -181,7 +198,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -207,7 +223,7 @@ jobs:
           --windows DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-windows
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
-      - name: Verify complete same-candidate platform union
+      - name: Combine the same-candidate platform reports
         run: >-
           python DynaDocs.Tests/coverage/python_platform.py
           --linux DynaDocs.Tests/coverage/results/coverage-platforms/python-coverage-linux/adapters/python-coverage.json
@@ -233,7 +249,7 @@ jobs:
             platform: windows
             python: .static-gates/python/Scripts/python.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -298,14 +314,36 @@ jobs:
         shell: pwsh
         run: ./.github/workflows/provision-statechart.ps1
 
-      - name: Statechart suite and platform coverage report
+      - name: Statechart suite
+        if: matrix.platform == 'linux'
         env:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack statechart
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack statechart
+
+      # Windows runs the selection statechart-platforms.json names, as ci.yml's statechart-tests job
+      # does: each selected name must run once and pass, unskipped, and nothing else may pass in its place.
+      - name: Selected Windows statechart tests, checked by name
+        if: matrix.platform == 'windows'
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
+          JAVA: ${{ steps.statechart.outputs.java }}
+          STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
+
+      - name: Platform statechart coverage report
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
+          JAVA: ${{ steps.statechart.outputs.java }}
+          STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack statechart
 
       - name: Print platform statechart coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/statechart-coverage.json
 
@@ -367,7 +405,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union notes the failed tests a report records and a leg
+      # that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -375,7 +415,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -401,7 +440,7 @@ jobs:
           --windows DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-windows
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
-      - name: Verify complete same-candidate platform union
+      - name: Combine the same-candidate platform reports
         run: >-
           python DynaDocs.Tests/coverage/statechart_platform.py
           --linux DynaDocs.Tests/coverage/results/coverage-platforms/statechart-coverage-linux/adapters/statechart-coverage.json
@@ -417,7 +456,7 @@ jobs:
 
   # Linux runs the full suite over every point outside dotnet-platforms.json; Windows runs only the
   # selected tests over the Windows-native members it names. Both measure the dispatched commit, and
-  # the union requires both reports. The guard's tests run on Windows in ci.yml's guard-windows,
+  # the union combines both reports, noting a missing one. The guard's tests run on Windows in ci.yml's guard-windows,
   # outside this measurement.
   dotnet-coverage:
     strategy:
@@ -431,7 +470,7 @@ jobs:
             platform: windows
             python: .static-gates/python/Scripts/python.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Keep candidate bytes identical on both platforms
         run: git config --global core.autocrlf false
@@ -484,6 +523,7 @@ jobs:
           dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
 
       - name: Preflight candidate, selection pins and nonzero test discovery
+        id: preflight
         shell: bash
         env:
           PYTHONDONTWRITEBYTECODE: '1'
@@ -497,7 +537,7 @@ jobs:
           from pathlib import Path
           tools = Path('DynaDocs.Tests/coverage')
           sys.path.insert(0, str(tools.resolve()))
-          from dotnet_platform import discover_windows_tests, load_selection, native_platform
+          from dotnet_platform import discover_windows_tests, load_selection, native_platform, windows_filter
           from gate_versions import python_versions
           candidate = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           assert not subprocess.check_output(['git', 'status', '--porcelain']), 'Dirty candidate'
@@ -510,6 +550,9 @@ jobs:
           selection = load_selection(Path('.'), native)
           tests = discover_windows_tests(Path('.'), selection) if native == 'windows' else 'full suite'
           assert tests, 'No Windows test selected'
+          if native == 'windows':
+              with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                  output.write(f'filter={windows_filter(selection)}\n')
           receipt = {'candidate': candidate, 'pr_head_sha': os.environ['PR_HEAD_SHA'],
                      'merge_ref_sha': os.environ['MERGE_REF_SHA'], 'python': versions, 'platform': native,
                      'native': sorted(selection['native']), 'tests': tests}
@@ -517,12 +560,54 @@ jobs:
           print(json.dumps(receipt, indent=2))
           PY
 
-      - name: Platform .NET coverage report
+      - name: Full .NET suite
+        if: matrix.platform == 'linux'
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py gate coverage --stack dotnet
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack dotnet
+
+      # The selected Windows tests, as ci.yml's dotnet-tests job runs them. Their results land in the
+      # ignored results directory, so the coverage report after them still measures a clean candidate.
+      - name: Selected Windows .NET tests
+        if: matrix.platform == 'windows'
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          WINDOWS_FILTER: ${{ steps.preflight.outputs.filter }}
+        run: >-
+          "${{ matrix.python }}" DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --
+          --filter "$WINDOWS_FILTER" --logger 'trx;LogFileName=dotnet-tests-windows.trx'
+          --results-directory '${{ github.workspace }}/DynaDocs.Tests/coverage/results/dotnet-tests-windows'
+
+      # A skip is missing proof: every selected test must run and pass, and nothing else may run.
+      - name: Require every selected Windows .NET test to pass
+        if: ${{ !cancelled() && matrix.platform == 'windows' }}
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          "${{ matrix.python }}" - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path('DynaDocs.Tests/coverage').resolve()))
+          from dotnet_platform import _ran, load_selection
+          declared = load_selection(Path('.'), 'windows')['windows_tests']['tests']
+          trx = Path('DynaDocs.Tests/coverage/results/dotnet-tests-windows/dotnet-tests-windows.trx')
+          ran = _ran(trx.read_bytes(), declared)
+          missing = sorted(set(declared) - set(ran))
+          assert not missing, f'Declared Windows tests did not run: {missing}'
+          print(f'{len(ran)} results, all passed, for the {len(declared)} selected Windows tests')
+          PY
+
+      - name: Platform .NET coverage report
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py report coverage --stack dotnet
 
       - name: Print platform .NET coverage report
+        continue-on-error: true
         if: always()
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/dotnet-coverage.json
 
@@ -586,7 +671,9 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-legs
           merge-multiple: false
 
-      - name: Require both native jobs to pass
+      # A failed leg is not a refusal: the union notes the failed tests a report records and a leg
+      # that left no report.
+      - name: Record the native jobs' result
         if: always()
         shell: bash
         env:
@@ -594,7 +681,6 @@ jobs:
         run: |
           mkdir -p DynaDocs.Tests/coverage/results/coverage-platforms
           echo "$PLATFORM_RESULT" > DynaDocs.Tests/coverage/results/coverage-platforms/native-job-result.txt
-          test "$PLATFORM_RESULT" = success
 
       # A rerun copies each leg it does not rerun into the new attempt, keeping the leg's original start time.
       - name: Record each leg's latest execution from the run's job record
@@ -621,7 +707,7 @@ jobs:
           --receipt DynaDocs.Tests/coverage/results/coverage-platforms/artifact-selection.json
 
       # Rebuilds this candidate's complete zero-hit denominator and checks each platform's portion against it.
-      - name: Verify the complete same-candidate platform partition
+      - name: Combine the same-candidate platform reports against the rebuilt partition
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: >-
@@ -637,13 +723,20 @@ jobs:
           path: DynaDocs.Tests/coverage/results/coverage-platforms
           if-no-files-found: error
 
+  # The viewer leg runs like every other leg: its test step decides the job, and a passing suite that
+  # wrote no coverage is a note, never a failed upload.
   viewer-coverage:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: DynaDocs.Tests/coverage/.python-version
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -655,18 +748,50 @@ jobs:
         with:
           node-version: '26.13.0'
           cache: pnpm
-          cache-dependency-path: viewer/pnpm-lock.yaml
+          cache-dependency-path: |
+            DynaDocs.Tests/coverage/pnpm-lock.yaml
+            viewer/pnpm-lock.yaml
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Prepare pinned Python assurance environment
+        run: python -m venv .static-gates/python
+
+      - name: Install locked Python dependencies
+        run: .static-gates/python/bin/python -m pip install -r DynaDocs.Tests/coverage/requirements.lock
+
+      - name: Install locked coverage dependencies
+        run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
 
       - name: Install viewer dependencies
         run: pnpm -C viewer install --frozen-lockfile
 
-      - name: Coverage report
-        run: pnpm -C viewer run coverage
+      - name: Viewer suite
+        run: .static-gates/python/bin/python DynaDocs.Tests/coverage/gap_check.py test --stack viewer
 
-      - name: Upload viewer coverage report
+      - name: Viewer coverage report
+        continue-on-error: true
+        timeout-minutes: 50
+        run: .static-gates/python/bin/python DynaDocs.Tests/coverage/gap_check.py report coverage --stack viewer
+
+      - name: Print viewer coverage report
+        continue-on-error: true
+        if: always()
+        run: .static-gates/python/bin/python DynaDocs.Tests/coverage/report.py DynaDocs.Tests/coverage/results/adapters/viewer-coverage.json
+
+      - name: Upload viewer coverage evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: viewer-coverage
-          path: viewer/coverage
-          if-no-files-found: error
+          path: DynaDocs.Tests/coverage/results
+          if-no-files-found: warn

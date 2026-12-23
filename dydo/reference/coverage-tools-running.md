@@ -1,5 +1,5 @@
 ---
-explains: ["DynaDocs.Tests/coverage/gap_check.py", "DynaDocs.Tests/coverage/gap_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/GapCheckCommand.cs"]
+explains: ["DynaDocs.Tests/coverage/gap_check.py", "DynaDocs.Tests/coverage/gap_check.json", "DynaDocs.Tests/coverage/gate_run.py", "DynaDocs.Tests/coverage/run_tests.py", "Commands/GapCheckCommand.cs", "dytest.profile.json"]
 area: reference
 type: reference
 ---
@@ -20,14 +20,18 @@ $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/gap_check.py all
 & $py DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter FullyQualifiedName~ParserTests
 & $py DynaDocs.Tests/coverage/gap_check.py gate static
-& $py DynaDocs.Tests/coverage/gap_check.py gate coverage --stack python,node
+& $py DynaDocs.Tests/coverage/gap_check.py report coverage --stack python,node
 & $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE --stack dotnet
 & $py DynaDocs.Tests/coverage/gap_check.py capabilities
 & $py DynaDocs.Tests/coverage/gap_check.py --force-run
 ```
 
-`all` runs test rows only. Each `gate` operation runs exactly the named capability, defaulting to
-every declared stack in manifest order. `--force-run` is the compatibility full-G operation: it
+`all` runs test rows only. Each `gate` operation and `report coverage` runs exactly the named
+capability, defaulting to every declared stack in manifest order. `gate coverage` is a deprecated
+alias of `report coverage` through 4.0.0; it prints `gate coverage is a deprecated alias of report
+coverage through 4.0.0; use report coverage` to stderr and records the operation as
+`report coverage`. Coverage is a metric: a coverage row exits 1 only when its own tests fail and 2
+only when it produces no report; everything it leaves unmeasured is a note. `--force-run` is the compatibility full-G operation: it
 selects test, static and coverage for every stack - fifteen rows here - and never selects mutation.
 Where a stack's coverage row declares `suiteVerdict`, `--force-run` derives that stack's test row
 from the coverage row's single instrumented run instead of launching the suite a second time.
@@ -41,7 +45,7 @@ and `PYTHON` (the caller's own interpreter) to the child. An interrupted row sto
 it.
 
 The facade runs argv arrays without a shell. It appends native arguments only after `test ... --`;
-a gate row forwards nothing, and the coverage gate rejects any narrowing of the suite. Executable
+a `gate` or `report` row forwards nothing, and `report coverage` rejects any narrowing of the suite. Executable
 paths in an argv row resolve from that stack's working directory without changing the recorded
 vector; bare executable names use the platform search rules.
 
@@ -52,7 +56,7 @@ ignores `results/`, so every artifact named on this page is local evidence, neve
 
 ### Memory cap
 
-Every operation that runs children (`all`, `test`, `gate` and `--force-run`, but not `--help` or
+Every operation that runs children (`all`, `test`, `gate`, `report` and `--force-run`, but not `--help` or
 `capabilities`) caps its own memory once, before it starts its first child. Rows run one at a
 time, so that one cap covers every child. The cap is 8G; Linux also disables swap. `DYDO_MEMORY_MAX`, in
 systemd size syntax such as `256M`, `1.5G` or a byte count, may lower it. A higher or malformed
@@ -139,7 +143,7 @@ caller's identity propagates into every adapter.
 |---|---|---|---|---|
 | `dotnet` | test | `<python> -u DynaDocs.Tests/coverage/run_tests.py --` | none | - |
 | `dotnet` | static | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack dotnet --gate static` | `results/adapters/dotnet-static.json` | - |
-| `dotnet` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack dotnet --gate coverage` | `results/adapters/dotnet-coverage.json` | `collectors.csharp-coverage.facts.child_exit`; `collectors.csharp-coverage.findings[gate=functional]` |
+| `dotnet` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack dotnet --gate coverage` | `results/adapters/dotnet-coverage.json` | `collectors.csharp-coverage.facts.suite_exit`; `collectors.csharp-coverage.findings[gate=functional]` |
 | `python` | test | `<python> -m unittest discover -s DynaDocs.Tests/coverage/tests -p test_*.py` | none | - |
 | `python` | static | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack python --gate static` | `results/adapters/python-static.json` | - |
 | `python` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack python --gate coverage` | `results/adapters/python-coverage.json` | `collectors.python-coverage.facts.child_exit`; `collectors.python-coverage.findings[gate=functional]` |
@@ -155,7 +159,8 @@ caller's identity propagates into every adapter.
 | `dotnet`, `python`, `node` | mutation | unavailable, reason `Pending DYD-103` | none | - |
 | `viewer`, `statechart` | mutation | unavailable: no TypeScript mutation mechanism is adopted | none | - |
 
-Artifact paths are shown relative to `DynaDocs.Tests/coverage/`; the manifest declares them
+The coverage rows' `--gate coverage` is `gate_adapter.py`'s own argument naming the row it collects;
+it makes nothing pass or fail on coverage. Artifact paths are shown relative to `DynaDocs.Tests/coverage/`; the manifest declares them
 repository-relative, and the artifact root is `DynaDocs.Tests/coverage/results`. The `dotnet` stack declares isolation
 `git-worktree-copy-working-changes`, verified by the adapter `DynaDocs.Tests/coverage/run_tests.py`;
 `python`, `node`, `viewer` and `statechart` declare verified `in-place` isolation. The `viewer`
@@ -191,6 +196,29 @@ and cannot pass, until that ticket lands a reviewed mechanism. The `viewer` and 
 mutation rows are `unavailable` for a different reason: no TypeScript mutation mechanism is
 adopted, and no ticket currently tracks that gap. Whether a given candidate passes is what its result artifact says; no
 document stands in for a run.
+
+## DYTEST profile
+
+`dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
+read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
+holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
+lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
+tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
+`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
+only the `dydo.test` feature's tests are owned. The rest of the suite still runs through
+`run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
+
+The gate checks every test file changed since the base, whatever feature you name. It refuses one
+whose tests lack a level or a job, and it refuses a ticket id in a tag's text.
+
+On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
+any DYTEST install or version change, run `dytest gate setup-producers`:
+
+```bash
+dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
+dydo test --feature dydo.test
+dydo test gate --base <base> --feature dydo.test
+```
 
 ---
 

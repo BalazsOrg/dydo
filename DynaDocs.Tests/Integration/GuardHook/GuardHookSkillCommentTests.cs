@@ -89,25 +89,37 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: DYD-1885/DYD-1909 no nudge on an ordinary write: a skill without a comment, a comment shown as a Markdown example, a credit outside skills/, a file over 8 MiB, a deleted file")]
+    [Trait("Job", "contract: DYD-1885/DYD-1909 no nudge on an ordinary write: a skill without a comment, a comment shown as a Markdown example, a credit outside skills/, a deleted file")]
     [InlineData("skills/grill/SKILL.md", "# Grill\n\nPlain prose.\n")]
     [InlineData("skills/grill/SKILL.md", "# Grill\n\n```html\n" + Credit + "\n```\n\nWrite `<!-- x -->` to hide a line.\n")]
     [InlineData("docs/notes.md", "# Notes\n\n" + Credit + "\n")]
     [InlineData("other/skills/grill/SKILL.md", "# Grill\n\n" + Credit + "\n")]
-    [InlineData("skills/grill/BIG.md", null)]
     [InlineData("skills/grill/GONE.md", "")]
-    public async Task AnOrdinaryWrite_GetsNoNudge(string relative, string? text)
+    public async Task AnOrdinaryWrite_GetsNoNudge(string relative, string text)
     {
         await InitProjectAsync("none");
         var path = Path.Combine(TestDir, relative);
-        if (text == null)
-            WriteFile(relative, Credit + "\n" + new string('x', (int)GuardCommand.SkillCommentMaxFileBytes));
-        else if (text.Length > 0)
+        if (text.Length > 0)
             WriteFile(relative, text);
 
         var result = await AfterWriteAsync(PostWrite("Write", path));
 
         Assert.Null(Context(result));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1882 a skill file over 8 MiB is not read for comments; DYD-342 its size alone gets the token nudge")]
+    public async Task ASkillFileOver8MiB_GetsNoCommentNotice_OnlyTheTokenNudge()
+    {
+        await InitProjectAsync("none");
+        WriteFile("skills/grill/BIG.md", Credit + "\n" + new string('x', (int)GuardCommand.SkillCommentMaxFileBytes));
+
+        var context = Context(await AfterWriteAsync(PostWrite("Write", Path.Combine(TestDir, "skills", "grill", "BIG.md"))));
+
+        Assert.NotNull(context);
+        Assert.DoesNotContain("skill file", context);
+        Assert.Contains("still one thing", context);
+        Assert.Contains("skills/grill/BIG.md:", context);
     }
 
     [Fact]

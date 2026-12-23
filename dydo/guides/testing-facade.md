@@ -1,6 +1,18 @@
 ---
 area: guides
 type: guide
+explains:
+  - DynaDocs.Tests/coverage/gap_check.py
+  - DynaDocs.Tests/coverage/gap_check.json
+  - DynaDocs.Tests/coverage/run_tests.py
+  - DynaDocs.Tests/coverage/gate_versions.py
+  - DynaDocs.Tests/coverage/requirements.lock
+  - DynaDocs.Tests/coverage/.python-version
+  - DynaDocs.Tests/coverage/sync_testing_example.py
+  - DynaDocs.Tests/coverage/gate_inventory.py
+  - DynaDocs.csproj
+  - dydo/reference/gap-check.example.py
+  - dydo/reference/gap-check.example.json
 ---
 
 # Testing Facade
@@ -34,7 +46,7 @@ instead of PowerShell's `& $py` below:
 $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/gap_check.py all
 & $py DynaDocs.Tests/coverage/gap_check.py gate static
-& $py DynaDocs.Tests/coverage/gap_check.py gate coverage
+& $py DynaDocs.Tests/coverage/gap_check.py report coverage
 & $py DynaDocs.Tests/coverage/gap_check.py --force-run
 & $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE
 ```
@@ -43,8 +55,10 @@ $py = ".static-gates/python/Scripts/python.exe"
 
 `test --stack NAME -- ARGS` runs only one selected test adapter and forwards the arguments
 after `--` as literal argv items. `all` runs every declared test adapter by default, or the
-selected stacks in manifest order. `gate static`, `gate coverage`, and `gate mutation --since
-BASE` run only that capability. `capabilities` checks the same stack, isolation, command and path
+selected stacks in manifest order. `gate static`, `report coverage`, and `gate mutation --since
+BASE` run only that capability. `gate coverage` is a deprecated alias of `report coverage` through
+4.0.0: it runs the same rows, writes the same result with operation `report coverage`, and prints a
+deprecation notice to stderr. `capabilities` checks the same stack, isolation, command and path
 contracts without running children or creating result artifacts. Valid configuration, including
 declared unavailable capabilities, returns 0; malformed entries are reported as invalid alongside
 valid peers and return 2. Mutation's argv structure is checked without requiring `--since` for inspection.
@@ -63,7 +77,9 @@ filesystem failures are reported as exit 2, while an already interrupted operati
 Exit 0 means every selected configured row passed. Exit 1 means a measurement failed. Exit 2 means
 invalid, missing, malformed, unsupported, or unavailable work. Exit 130 means an interrupted
 adapter completed cleanup. The aggregate preserves that priority: interruption, then unavailable or
-invalid work, then measured failure, then pass.
+invalid work, then measured failure, then pass. A coverage row is a metric: it exits 1 only when its
+own tests fail and 2 only when it produces no report. Unreached code, files the tool cannot measure,
+inventory gaps and modules without measured points are notes in its report and leave it at 0.
 
 ## Manifest and adaptation
 
@@ -78,7 +94,7 @@ An `argv` executable path is resolved from the stack's declared working director
 record stays unchanged. Bare executable names use the platform search rules.
 
 Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured non-test
-gate must declare required artifacts and create or observably refresh each one during its successful
+row must declare required artifacts and create or observably refresh each one during its successful
 child invocation. The facade compares file metadata and content, recursively for directory artifacts;
 an unchanged old report cannot pass. It never deletes or modifies old evidence to manufacture freshness.
 This comparison establishes an observable change inside the child-operation interval; the isolation
@@ -111,10 +127,10 @@ without a reviewed mechanism reports that gate as unavailable until adoption.
 `DynaDocs.Tests/coverage/gap_check.py` is the canonical runner and
 `dydo/reference/gap-check.example.py` is its derived copy, not a second maintained source:
 `DynaDocs.Tests/coverage/sync_testing_example.py` writes the example from the canonical bytes, and
-`sync_testing_example.py --check` exits 2 when the two differ. Divergence is a defect to re-sync,
-never a waiver, and the static gate refuses to exclude the derived copy from its source inventory
-unless the canonical runner, the producer and the producer's test are all present and the bytes
-match. Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
+`sync_testing_example.py --check` exits 2 when the two differ. Regenerate the example if they
+diverge. The static gate excludes the example only if the runner and the copy script both appear
+in the source inventory, both exist on disk and the example matches the runner byte for byte.
+Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
 `gap_check.py` and `gap_check.json` at the chosen project location. The runner discovers the
 enclosing Git root; paths in the manifest resolve from that root. Outside Git, they resolve from
 the runner's folder.

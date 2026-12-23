@@ -15,7 +15,9 @@ from pathlib import Path
 
 from gate_run import STATIC_GATE_INTERPRETER, checked_result, result
 from gate_discovery import ordinary_discovery as _ordinary_discovery
+from gate_policy import SelectedTestsFailed
 from gate_versions import importer_pins
+from python_suite import UNRECORDED_FAILURE
 
 
 CLEANUP_SECONDS = 30
@@ -279,6 +281,7 @@ def _campaign_diagnosis(raw):
         return {"identitiesPath": str(path), "diagnosisUnavailable": "identities.json does not record a campaign"}
     if _runner_cleanup_unconfirmed(campaign):
         return {"identitiesPath": str(path), "failureCategory": "runner_cleanup_unconfirmed",
+                "subjectStatus": campaign["subject_status"],
                 "errorMessage": (f"the campaign completed with subject status {campaign['subject_status']} "
                                  "and confirmed cleanup, but run_tests.py exited 2: its own descendant "
                                  "cleanup was unconfirmed, so it retained its test worktree (named on its stderr)")}
@@ -294,10 +297,42 @@ def _campaign_diagnosis(raw):
     return diagnosis
 
 
-def _coverage_report(name, facts, findings, errors, commands, artifacts):
-    """One coverage collector, published in the row shape the static gate already uses."""
-    row = {**result(facts, findings, errors), "artifacts": artifacts}
-    return result({"commands": commands, "collectors": {name: row}}, findings, errors)
+def _coverage_report(name, facts, findings, errors, commands, artifacts, notes=()):
+    """One coverage collector, published in the static row's shape. Coverage is a metric
+    (DR 068 G1, DYD-2355): its only finding is a failed suite, its only errors leave no report, and
+    whatever the measurement does not reach is a note that never changes the exit."""
+    notes = [{"collector": name, **note} for note in notes]
+    row = {**result(facts, findings, errors), "artifacts": artifacts, "notes": notes}
+    return {**result({"commands": commands, "collectors": {name: row}}, findings, errors),
+            "notes": notes}
+
+
+class SuiteVerdict:
+    """A failed suite, recorded by a coverage collector as soon as it is established. A step that raises
+    after it still publishes the failed tests, exit 1: a failed suite always wins (DR 068 G1, DYD-2355)."""
+
+    def __init__(self):
+        self.collector, self.facts, self.finding = None, None, None
+
+    def failed(self, collector, facts, finding):
+        self.collector, self.facts, self.finding = collector, dict(facts), finding
+
+    def report(self, error):
+        """The report of a step that raised: its error, beside any failed suite recorded before it."""
+        errors = [{"type": type(error).__name__, "message": str(error)}]
+        if self.collector is None:
+            return {"status": "error", "facts": {}, "findings": [], "errors": errors}
+        return _coverage_report(self.collector, self.facts, [self.finding], errors, [], [])
+
+
+def collected_coverage(root, output, stack, inventory):
+    """A stack's coverage report; a step that raises keeps any failed suite recorded before it, and
+    otherwise produces no report, exit 2. Any exception counts: none of them may hide failed tests."""
+    verdict = SuiteVerdict()
+    try:
+        return collect_coverage(root, output, stack, inventory, verdict)
+    except Exception as error:
+        return verdict.report(error)
 
 
 def _publication_payload(run, stack, gate, report, candidate, inventory):
@@ -306,15 +341,19 @@ def _publication_payload(run, stack, gate, report, candidate, inventory):
     inventory_relative = inventory.relative_to(run.parent.parent).as_posix()
     findings = report["findings"]
     gaps = report["errors"]
+    notes = {"notes": report.get("notes", [])} if gate == "coverage" else {}
+    exit_code = {"pass": 0, "fail": 1, "error": 2}[report["status"]]
+    if gate == "coverage" and any(finding.get("gate") == "functional" for finding in findings):
+        exit_code = 1  # Failed tests are the verdict, whatever the measurement after them did.
     return {"schema": 1, "candidate": candidate, "stack": stack, "gate": gate,
                "inventory": {"path": inventory_relative,
                               "sha256": hashlib.sha256(inventory.read_bytes()).hexdigest()},
                "tools": report["facts"].get("tools", {}),
                "commands": report["facts"].get("commands", []),
                "collectors": report["facts"].get("collectors", report["facts"]),
-               "findings": findings, "gaps": gaps,
-               "measurementComplete": not gaps,
-               "exitCode": {"pass": 0, "fail": 1, "error": 2}[report["status"]]}
+               "findings": findings, "gaps": gaps, **notes,
+               "measurementComplete": not gaps and not notes.get("notes"),
+               "exitCode": exit_code}
 
 
 def _write_run_report(run, payload):
@@ -474,34 +513,38 @@ def _python_artifacts(raw, run):
                            ("config.json", "coverage.json", "counters.json")], run)
 
 
-def collect_python_coverage(root, raw, inventory):
+def collect_python_coverage(root, raw, inventory, verdict=None):
     from python_coverage import collect as native_collect
     from python_join import collect as join
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     from python_platform import load_selection, scope
     run = _report_root(raw)
     sources = _target_paths(inventory, "python")
     native_platform = {"linux": "linux", "win32": "windows"}.get(sys.platform)
     selection = load_selection(root, sources, native_platform)
-    argv = [sys.executable, "-m", "unittest", "discover", "-s",
+    argv = [sys.executable, "-m", "python_suite", "{verdict}", "discover", "-s",
             "DynaDocs.Tests/coverage/tests", "-p", "test_*.py"]
     started = time.monotonic()
     child = native_collect(root, raw, sources, argv)
     commands = [_inherited_row("python-coverage", argv, root, child, started)]
     facts = {"child_exit": child, "raw": _report_location(raw, run)}
     if child != 0:
-        return _coverage_report("python-coverage", facts,
-                                [{"gate": "functional", "child_exit": child}], [],
-                                commands, _python_artifacts(raw, run))
-    modules, selection = scope(root, join(root, raw, sources), native_platform, selection)
+        finding = {"gate": "functional", "child_exit": child}
+        (verdict or SuiteVerdict()).failed("python-coverage", facts, finding)
+        return _coverage_report("python-coverage", facts, [finding], [], commands, _python_artifacts(raw, run))
+    joined = join(root, raw, sources)
+    modules, selection = scope(root, joined, native_platform, selection)
+    # The platform scope drops every module with no measured line, so those are noted before it:
+    # a module the tool left out, or one with callables and no point (DYD-2363).
+    pointless = [module for module in joined if not module["lines"]]
     return _coverage_report("python-coverage", {**facts, "modules": modules,
                                                "platform_selection": selection},
-                            evaluate_policy(modules), [], commands,
-                            _python_artifacts(raw, run))
+                            [], [], commands, _python_artifacts(raw, run),
+                            [*coverage_notes(pointless), *coverage_notes(modules)])
 
 
-def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):
-    from gate_policy import evaluate_policy
+def collect_node_coverage(root, raw, inventory, initial_fingerprint=None, verdict=None):
+    from gate_policy import coverage_notes
     from gate_collect import repository_inputs
     from inventory import build_file_rows, git_file_state, source_fingerprint
     run = _report_root(raw)
@@ -523,10 +566,13 @@ def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):
             json.dumps(request["command"])]
     started = time.monotonic()
     child = run_coverage_command(argv, root)
+    facts = {"child_exit": child, "raw": _report_location(raw, run)}
+    findings = [{"gate": "functional", "child_exit": child}] if child == 1 else []
+    if findings:
+        (verdict or SuiteVerdict()).failed("javascript-coverage", facts, findings[0])
     commands = [_inherited_row("javascript-coverage", argv, root, child, started)]
     integrity = repository_inputs(root, initial_fingerprint)
-    facts = {"child_exit": child, "raw": _report_location(raw, run),
-             "repositoryInputs": integrity["facts"]}
+    facts["repositoryInputs"] = integrity["facts"]
     if child not in (0, 1):
         return _coverage_report(
             "javascript-coverage", facts, [],
@@ -534,21 +580,18 @@ def collect_node_coverage(root, raw, inventory, initial_fingerprint=None):
              *integrity["errors"]],
             commands, _raw_artifacts([request_path, raw / "joined.json"], run))
     if integrity["errors"]:
-        findings = [{"gate": "functional", "child_exit": child}] if child else []
         return _coverage_report("javascript-coverage", facts, findings, integrity["errors"],
                                 commands, _raw_artifacts([request_path, raw / "joined.json"], run))
     joined = {"modules": []}
-    findings = []
+    notes = []
     if child == 0:
         joined = json.loads((raw / "joined.json").read_text(encoding="utf-8"))
-        findings.extend(evaluate_policy(joined["modules"]))
-    else:
-        findings.append({"gate": "functional", "child_exit": child})
-    errors = [{"gate": "extensionless-javascript", "path": path,
-               "message": "Native analyzer filename identity pending DYD-105"}
-              for path in extensionless]
-    return _coverage_report("javascript-coverage", {**facts, **joined}, findings, errors,
-                            commands, _raw_artifacts([request_path, raw / "joined.json"], run))
+        notes.extend(coverage_notes(joined["modules"]))
+    notes.extend({"kind": "unmeasurable", "path": path,
+                  "message": "Extensionless JavaScript: the native analyzer cannot identify it (DYD-105)"}
+                 for path in extensionless)
+    return _coverage_report("javascript-coverage", {**facts, **joined}, findings, [],
+                            commands, _raw_artifacts([request_path, raw / "joined.json"], run), notes)
 
 
 def _vitest_suite(report):
@@ -588,44 +631,72 @@ def _node_test_suite(report):
     return (1 if failed or not int(counts["tests"]) else 0), names, int(counts["skipped"])
 
 
-def _typescript_coverage(root, raw, inventory, campaign):
+def _selected_failure(failure, child_exit):
+    """A selected test that failed, was skipped or did not run: the suite's verdict, a functional finding."""
+    return {"gate": "functional", "child_exit": child_exit, "failingTests": failure.tests[:SUBJECT_NAME_CAP],
+            "failingTestsSummary": str(failure)}
+
+
+def _statechart_modules(root, raw, targets, walked, campaign, facts, tests):
+    """The platform's scoped modules, and the modules with no line, which the scope drops (DYD-2366)."""
+    from statechart_platform import measured_modules, scope
+    measured = measured_modules(root, targets, walked, raw)
+    modules, facts["platform_selection"] = scope(root, measured, campaign["platform"], campaign["selection"])
+    if tests is not None:
+        facts["platform_selection"]["tests"] = tests
+    return modules, [module for module in measured if not module["lines"]]
+
+
+def _typescript_suite(raw, campaign):
+    """The suite's functional finding and the selected Windows tests' receipt, either one None."""
+    suite = campaign["facts"]["suite_exit"]
+    if suite:
+        failing = campaign["failing"]
+        summary = f"{len(failing)} failing tests" if failing else "failed without a named test"
+        return {"gate": "functional", "child_exit": suite, "failingTests": failing[:SUBJECT_NAME_CAP],
+                "failingTestsSummary": summary}, None
+    if suite is None or campaign["stack"] != "statechart" or campaign["platform"] != "windows":
+        return None, None
+    from statechart_platform import selected_tests
+    try:
+        return None, selected_tests(raw / "suite.tap", campaign["selection"])
+    except SelectedTestsFailed as failure:
+        return _selected_failure(failure, suite), None
+
+
+def _typescript_coverage(root, raw, inventory, campaign, verdict=None):
     """One TypeScript stack's recorded suite verdict, then its targets' LCOV joined to the walker."""
-    from gate_policy import evaluate_policy
+    from gate_policy import coverage_notes
     from typescript_join import join
-    runner, facts = campaign["runner"], campaign["facts"]
-    commands, artifacts = campaign["commands"], campaign["artifacts"]
+    runner, facts, commands = campaign["runner"], campaign["facts"], campaign["commands"]
+    finding, tests = _typescript_suite(raw, campaign)
+    if finding is not None:
+        (verdict or SuiteVerdict()).failed("typescript-coverage", facts, finding)
+    artifacts = _raw_artifacts(campaign["artifacts"], _report_root(raw))
     if facts["suite_exit"] is None:
         return _coverage_report("typescript-coverage", facts, [], [
             {"gate": "typescript-coverage", "message": f"{runner} recorded no readable suite result"}],
             commands, artifacts)
-    if facts["suite_exit"]:
-        failing = campaign["failing"]
-        summary = f"{len(failing)} failing tests" if failing else "failed without a named test"
-        return _coverage_report("typescript-coverage", facts, [
-            {"gate": "functional", "child_exit": facts["suite_exit"], "failingTests": failing[:SUBJECT_NAME_CAP],
-             "failingTestsSummary": summary}], [], commands, artifacts)
+    if finding is not None:
+        return _coverage_report("typescript-coverage", facts, [finding], [], commands, artifacts)
     targets = _target_paths(inventory, "typescript", campaign["stack"])
     walked, errors, rows = _walked_targets(root, raw, inventory, set(targets))
     commands.extend(_logged_commands(rows, _report_root(raw)))
     if errors:
         return _coverage_report("typescript-coverage", facts, [], errors, commands, artifacts)
     if campaign["stack"] == "statechart":
-        from statechart_platform import measured_modules, scope, selected_tests
-        modules = measured_modules(root, targets, walked, raw)
-        modules, facts["platform_selection"] = scope(root, modules, campaign["platform"], campaign["selection"])
-        if campaign["platform"] == "windows":
-            facts["platform_selection"]["tests"] = selected_tests(raw / "suite.tap", campaign["selection"])
+        modules, pointless = _statechart_modules(root, raw, targets, walked, campaign, facts, tests)
     else:
-        modules = join(campaign["lcov"], root, campaign["base"], targets, walked)
-    findings = evaluate_policy(modules)
-    if facts["child_exit"] and not findings:
+        modules, pointless = join(campaign["lcov"], root, campaign["base"], targets, walked), []
+    notes = [*coverage_notes(pointless), *coverage_notes(modules)]
+    if facts["child_exit"]:
         errors.append({"gate": "typescript-coverage", "child_exit": facts["child_exit"],
-                       "message": f"{runner} failed for a reason the gate did not measure"})
-    return _coverage_report("typescript-coverage", {**facts, "modules": modules}, findings, errors,
-                            commands, artifacts)
+                       "message": f"{runner} failed although its recorded suite passed"})
+    return _coverage_report("typescript-coverage", {**facts, "modules": modules}, [], errors,
+                            commands, artifacts, notes)
 
 
-def collect_viewer_coverage(root, raw, inventory):
+def collect_viewer_coverage(root, raw, inventory, verdict=None):
     from gate_collect import viewer_script
     run = _report_root(raw)
     raw.mkdir(parents=True)
@@ -640,7 +711,7 @@ def collect_viewer_coverage(root, raw, inventory):
         "runner": "vitest", "stack": "viewer", "base": root / "viewer", "lcov": lcov, "failing": failing,
         "facts": {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)},
         "commands": [_inherited_row("typescript-coverage", argv, root, child, started)],
-        "artifacts": _raw_artifacts([report, lcov], run)})
+        "artifacts": [report, lcov]}, verdict)
 
 
 def _statechart_argv(root, raw, selection=None, platform=None):
@@ -660,7 +731,7 @@ def _statechart_argv(root, raw, selection=None, platform=None):
             "--test-reporter=lcov", f"--test-reporter-destination={raw / 'lcov.info'}", *arguments]
 
 
-def collect_statechart_coverage(root, raw, inventory):
+def collect_statechart_coverage(root, raw, inventory, verdict=None):
     from statechart_platform import load_selection, native_platform
     platform = native_platform()
     selection = load_selection(root, platform)
@@ -681,11 +752,11 @@ def collect_statechart_coverage(root, raw, inventory):
         "platform": platform, "selection": selection,
         "facts": {"child_exit": child, "suite_exit": suite, "skipped": skipped, "raw": _report_location(raw, run)},
         "commands": [_inherited_row("typescript-coverage", argv, package, child, started)],
-        "artifacts": _raw_artifacts([report, lcov], run)})
+        "artifacts": [report, lcov]}, verdict)
 
 
 def _dotnet_inventory_gaps(inventory, joined):
-    """Reconcile each evaluated Compile owner against the unpartitioned native join."""
+    """Reconcile each evaluated Compile owner against the unpartitioned native join; each gap is a note."""
     payload = json.loads(Path(inventory).read_text(encoding="utf-8"))
     targets = {row["path"] for row in payload["sources"]
                if row["language"] == "cs" and row["role"] == "target"}
@@ -702,29 +773,62 @@ def _dotnet_inventory_gaps(inventory, joined):
         if missing:
             message = ("Inventory target sources absent from native campaign" if identity in measured
                        else "Inventory target assembly absent from native campaign")
-            gaps.append({"gate": "csharp-coverage", "project": project["path"],
+            gaps.append({"kind": "absent-from-campaign", "project": project["path"],
                          "assembly": assembly, "sources": missing, "message": message})
     return gaps
 
 
-def _scoped_dotnet(root, evidence, platform, selection, inventory):
-    """The native join partitioned by the reviewed selection; the raw join keeps every point."""
-    from dotnet_platform import read_source_files, scope, selected_tests
-    from gate_policy import evaluate_policy
+def _scoped_dotnet(root, evidence, platform, selection, inventory, tests):
+    """The native join partitioned by the reviewed selection; the raw join keeps every point.
+    Sources the campaign did not measure leave the join unpartitioned, as notes."""
+    from dotnet_platform import read_source_files, scope
+    from gate_policy import coverage_notes
     joined = json.loads((evidence / "joined.json").read_text(encoding="utf-8"))
     gaps = _dotnet_inventory_gaps(inventory, joined)
     if gaps:
-        return joined, [], gaps
+        return joined, gaps
     modules, receipt = scope(root, joined["modules"], read_source_files(evidence), platform, selection)
-    if platform == "windows":
-        receipt["tests"] = selected_tests(evidence, selection)
+    if tests is not None:
+        receipt["tests"] = tests
     targets = [{key: value for key, value in target.items() if key != "modules"}
                for target in joined["targets"]]
     return {"schema": joined["schema"], "targets": targets, "modules": modules,
-            "platform_selection": receipt}, evaluate_policy(modules), gaps
+            "platform_selection": receipt}, coverage_notes(modules)
 
 
-def collect_dotnet_coverage(root, raw, inventory):
+def _failed_suite(evidence, status):
+    names, summary = _failing_subjects(evidence)
+    return {"gate": "functional", "child_exit": status, "failingTests": names, "failingTestsSummary": summary}
+
+
+def _dotnet_incomplete(raw, child, suite):
+    """The error of a campaign that left no report: no suite record, or a measurement that failed
+    after its record. A recorded failed suite keeps its verdict, whatever its cleanup did."""
+    if suite is not None and (child == 0 or (child in (1, UNRECORDED_FAILURE) and suite)):
+        return None
+    incomplete = {"gate": "csharp-coverage", "message": "native campaign incomplete"}
+    if suite is None:
+        incomplete["message"] = "native campaign incomplete: the suite recorded no verdict"
+    if child == 2:
+        incomplete.update(_campaign_diagnosis(raw))
+    return incomplete
+
+
+def _dotnet_verdict(evidence, platform, selection, suite):
+    """The selected Windows tests' receipt and the suite's functional finding, either one None."""
+    if suite:
+        return None, _failed_suite(evidence, suite)
+    if suite != 0 or platform != "windows":
+        return None, None
+    from dotnet_platform import selected_tests
+    try:
+        return selected_tests(evidence, selection), None
+    except SelectedTestsFailed as failure:
+        return None, _selected_failure(failure, suite)
+
+
+def collect_dotnet_coverage(root, raw, inventory, verdict=None):
+    from csharp_coverage import recorded_suite
     from dotnet_platform import WINDOWS_RESULTS, discover_windows_tests, load_selection, native_platform
     platform = native_platform()
     selection = load_selection(root, platform)
@@ -735,44 +839,42 @@ def collect_dotnet_coverage(root, raw, inventory):
     argv = [sys.executable, str(script), "--assurance-output", str(raw)]
     started = time.monotonic()
     child = run_coverage_command(argv, root)
+    # The suite's own record is the test verdict: AltCover's runner exit also covers its collection.
+    suite = recorded_suite(evidence)
+    if suite is None and child == UNRECORDED_FAILURE:
+        suite = 1  # the suite failed and could not record it; the campaign's exit carries it (DYD-2498)
+    incomplete = _dotnet_incomplete(raw, child, suite)
+    facts = {"child_exit": child, "suite_exit": suite, "raw": _report_location(raw, run)}
+    tests, finding = _dotnet_verdict(evidence, platform, selection, suite)
+    if finding is not None:
+        (verdict or SuiteVerdict()).failed("csharp-coverage", facts, finding)
     commands = [_inherited_row("csharp-campaign", argv, root, child, started),
                 *_campaign_commands(evidence, run)]
     artifacts = _raw_artifacts([evidence / "joined.json", evidence / "commands.json",
                                 evidence / "coverage.opencover.xml", evidence / WINDOWS_RESULTS,
                                 raw / "identities.json"], run)
-    facts = {"child_exit": child, "raw": _report_location(raw, run)}
-    if child not in (0, 1):
-        finding = {"gate": "csharp-coverage", "message": "native campaign incomplete"}
-        if child == 2:
-            finding.update(_campaign_diagnosis(raw))
-        return _coverage_report(
-            "csharp-coverage", facts, [], [finding],
-            commands, artifacts)
-    if child:
-        names, summary = _failing_subjects(evidence)
-        return _coverage_report("csharp-coverage", facts,
-                                [{"gate": "functional", "child_exit": child,
-                                  "failingTests": names, "failingTestsSummary": summary}], [],
-                                commands, artifacts)
-    joined, findings, gaps = _scoped_dotnet(root, evidence, platform, selection, inventory)
-    return _coverage_report("csharp-coverage", {**facts, **joined}, findings, gaps,
-                            commands, artifacts)
+    if finding is not None or incomplete is not None:
+        return _coverage_report("csharp-coverage", facts, [finding] if finding else [],
+                                [incomplete] if incomplete else [], commands, artifacts)
+    joined, notes = _scoped_dotnet(root, evidence, platform, selection, inventory, tests)
+    return _coverage_report("csharp-coverage", {**facts, **joined}, [], [],
+                            commands, artifacts, notes)
 
 
-def collect_coverage(root, output, stack, inventory):
+def collect_coverage(root, output, stack, inventory, verdict=None):
     raw = output / ("raw-" + uuid.uuid4().hex)
     if stack == "python":
-        return collect_python_coverage(root, raw, inventory)
+        return collect_python_coverage(root, raw, inventory, verdict)
     if stack == "node":
         payload = json.loads(Path(inventory).read_text(encoding="utf-8"))
         return collect_node_coverage(root, raw, inventory,
-                                     payload["candidate"]["sourceFingerprint"])
+                                     payload["candidate"]["sourceFingerprint"], verdict)
     if stack == "dotnet":
-        return collect_dotnet_coverage(root, raw, inventory)
+        return collect_dotnet_coverage(root, raw, inventory, verdict)
     if stack == "viewer":
-        return collect_viewer_coverage(root, raw, inventory)
+        return collect_viewer_coverage(root, raw, inventory, verdict)
     if stack == "statechart":
-        return collect_statechart_coverage(root, raw, inventory)
+        return collect_statechart_coverage(root, raw, inventory, verdict)
     raise ValueError(f"Unknown stack: {stack}")
 
 
@@ -806,11 +908,12 @@ def main():
         initial_fingerprint = inventory_candidate.get(
             "sourceFingerprint", candidate.get("sourceFingerprint"))
         report = collect_static(root, run / "raw", args.stack, initial_fingerprint) \
-            if args.gate == "static" else collect_coverage(root, run, args.stack, inventory)
+            if args.gate == "static" else collected_coverage(root, run, args.stack, inventory)
         if inventory_errors:
             report = {"status": "error", "facts": report.get("facts", {}),
                       "findings": report.get("findings", []),
-                      "errors": [*report.get("errors", []), *inventory_errors]}
+                      "errors": [*report.get("errors", []), *inventory_errors],
+                      "notes": report.get("notes", [])}
     except REPORT_DEFECTS as error:
         report = {"status": "error", "facts": {}, "findings": [],
                   "errors": [{"type": type(error).__name__, "message": str(error)}]}

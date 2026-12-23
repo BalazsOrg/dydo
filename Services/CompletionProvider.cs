@@ -7,8 +7,8 @@ public static class CompletionProvider
     private static readonly string[] TopLevelCommands =
     [
         "check", "fix", "index", "init", "adopt", "graph", "guard",
-        "completions", "complete", "validate", "gap-check", "map", "survey", "clean", "pr-ready", "merge",
-        "archive", "version", "help"
+        "completions", "validate", "gap-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
+        "archive", "mode", "statechart", "version", "help"
     ];
 
     private static readonly string[] GuardActions = ["edit", "write", "delete", "read"];
@@ -19,6 +19,7 @@ public static class CompletionProvider
         ["init"] = ["claude", "codex", "all", "none"],
         ["completions"] = ["bash", "zsh", "powershell"],
         ["graph"] = ["stats"],
+        ["test"] = ["gate", "dashboard"],
         ["archive"] = ["branch", "worktree", "list", "restore"],
     };
 

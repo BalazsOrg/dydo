@@ -13,6 +13,8 @@ weighed: ['dydo-efficiency over dydo-verify-own-work, because "one of the big mi
 
 > **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): G5's changed-files-only reasoning no longer covers adopting a lint rule or a hook; adopting one includes making the whole project pass it in the same change (075 decision 4). G5 still governs the other static gates, and the rest remains in force.
 
+> **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) completes G1: coverage is a metric, and a coverage run fails only on its own failed tests. It settles what Supersedes and amends left open about DR 048's amendments' measurement rules: they place a report, never a gate.
+
 Coverage stops being a gate and becomes a report. HCRAP is dropped. Mutation is the gate on test
 quality. Every static gate checks changed files only, at every stage, the landing included. The
 other statics stay as [DR 048](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md) set
@@ -135,6 +137,40 @@ His answer covering Q10, verbatim: "16. a. 9. a, 13. a. 10. a, 11. a".
 Q10 option (a) keeps **all selected tests pass** as a gate, under DR 048 §1's certainly-wrong bar.
 This settles [DYD-1174](https://linear.app/bodnar-balazs/issue/DYD-1174); dropping coverage gates
 does not drop the selected tests' pass requirement.
+
+## Amendment 2026-12-09 - coverage is a metric
+
+Balazs's ruling, relayed by the HRSI envoy on 2026-12-09 for
+[DYD-2355](https://linear.app/bodnar-balazs/issue/DYD-2355):
+
+> Coverage is a metric, not a gate. A gate decides pass or fail, and coverage no longer does that,
+> so calling it a "coverage gate" is now misleading. His words: "In 4.0.0 we won't have that."
+> Files a coverage tool can't measure (CSS, HTML, icons, JSON data) are not a problem either: being
+> invisible to the tool is fine, and they don't count as failures.
+
+G1 dropped the floors but left a coverage run able to fail on what it measured: the retained
+cognitive and parameter checks it repeated, unmeasurable files, inventory gaps, and platform
+unions that required two passing reports. After this amendment nothing about coverage passes or
+fails a run. The 2026-09-17, 2026-11-04 and 2026-11-05 amendments' measurement rules, which
+Supersedes and amends left undecided, place a report, never a gate
+([DR 048's 2026-12-09 amendment](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md#amendment-2026-12-09---coverage-is-a-metric)).
+G4's uncovered-mutant check still reads coverage measurement; that is the mutation gate's, not
+coverage's.
+
+The coordinator decided the following on
+[DYD-2358](https://linear.app/bodnar-balazs/issue/DYD-2358) on 2026-12-09. Balazs may overrule any
+of them:
+
+1. The facade verb is `report coverage`. `gate coverage` stays a deprecated alias through 4.0.0.
+   `gate static` and `gate mutation` are unchanged.
+2. A coverage run exits 1 only when its own tests fail and exits 2 only when no report is
+   produced. Unreached lines, unmeasurable files, inventory gaps and modules without points are
+   notes, exit 0. The cognitive and parameter checks it repeated are dropped from it; `gate static`
+   keeps them.
+3. The manual Coverage workflow's union jobs keep the same-commit check and combine both platforms.
+   A missing, partial or gapped report is a note. Only failed tests turn a job red.
+4. The adopter note goes in a ticket-level changelog entry, and the release captain carries it into
+   4.0.0's Upgrade steps.
 
 ## Related
 
