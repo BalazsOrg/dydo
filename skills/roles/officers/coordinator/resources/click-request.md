@@ -1,6 +1,7 @@
 # His click
 
-The writer's officer owns live verification and the authorised ask on the coordinator's turn.
+Use this for a one-way PR, or one the user has reserved, on any target.
+The writer's officer owns live verification and the authorised ask. For master, wait for the coordinator's turn.
 Positive board reporting of pending clicks remains on hold. Even a consistent chain under a shared
 account cannot prove who wrote or edited a comment or whether the candidate is still ready.
 The chief of staff uses the existing authorised destination only for requests the officer
@@ -36,8 +37,8 @@ Every event needs `event`, `assignment` and `evidence` (a nonempty array of safe
 Set `request` and `previous` to JSON null at creation. Later use the original request's comment ID
 and the immediately preceding valid event's comment ID respectively.
 
-- **Ask.** On your turn verify “Land and close” steps 1–4 in [A writer's handoff](writer-handoff.md),
-  the recovery plan and green PR CI. Ask once through the authorised route.
+- **Ask.** Verify “Land and close” steps 1–4 in [A writer's handoff](writer-handoff.md),
+  green PR CI and, for a one-way PR, the recovery plan. Ask once through the authorised route.
   Only after actually asking, record the outstanding request as `Click requested`
   with boolean `continuity` set to false, `repository`, `pr` (positive integer), `head` (reviewed SHA),
   `target` (branch), `base` (checked tip SHA) and `review` (Review reference).

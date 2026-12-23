@@ -141,7 +141,7 @@ Resources:
 
 ## 5. Pace merges and the landing
 
-1. You own feature branch approval. The writer's officer merges by [A writer's handoff](resources/writer-handoff.md).
+1. You approve two-way feature merges. The writer's officer merges by [A writer's handoff](resources/writer-handoff.md). Only the user merges one-way or reserved PRs.
 1. When he decides a guard-path addition or removal, open a ticket carrying his decision for a captain to edit `dydo.json`; its PR is one-way.
 1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer master when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
 1. Open a ticket for each mistake found after landing and put a captain on it.
@@ -159,7 +159,7 @@ Resources:
 1. If he does not accept the landing Walkthrough and has findings, commission the captain of the first finding's Bug to re-cut the feature branch from main before anyone starts those fixes. Once the fixes merge, repeat the landing merge review and Walkthrough.
 1. On restart and immediately before merging, re-read the existing Walkthrough ticket. Require one current comment binding his explicit acceptance in his words to the exact head SHA, tree ID and matching merge-review PASS link. Verify the PASS itself.
 1. Stop on missing, ambiguous or superseded evidence. A skip, silence or no findings cannot accept a landing. Never combine an earlier verdict with later pins.
-1. On its turn the writer's officer lands the accepted candidate AFK when two-way or on his click when one-way.
+1. On its turn the accepted candidate lands by “Land and close”.
 1. Only after verified acceptance, open a Wayfinding ticket to move lasting knowledge from the Project and linked feature specs, then retire those Linear documents and the plan.
 1. The release tag is his to push.
 

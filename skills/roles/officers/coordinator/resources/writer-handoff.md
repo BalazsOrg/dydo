@@ -40,12 +40,22 @@ Feature / Milestone and Inquisition still cover the whole head. Every verdict na
 
 ## Resolve the current Review
 
-Before acting on either verdict, trace the latest round ordered for this change, including extra rounds.
+Before acting on either verdict, trace the latest verdict round ordered for this change, including extra rounds.
+A Review opened only for rulings is no verdict round. Handle it by “Settle every finding”.
 Ignore superseded reports even on the same head. Follow a pending Review without dispatching again.
 Require that Review Done with the assigned independent root reviewer's verdict. Match the judged
 ticket, round, Scope, level, target, base and exact head to the assignment and candidate.
 Stop on missing or conflicting evidence. Only the current FAIL starts “After a FAIL”.
 Only the current PASS starts “Land and close”. Skip actions already taken.
+
+## Settle every finding
+
+Before landing, list every finding on this change, including those on the PR and any filed since the PASS.
+Open a rulings-only Review with a fresh independent reviewer for findings no reviewer has ruled on.
+Wait for every ruling.
+
+- **A blocker.** That Review ends as a FAIL. Follow “After a FAIL”.
+- **No blocker.** It closes Done without a verdict. The current PASS stands. Check it again by “Resolve the current Review”.
 
 ## After a FAIL
 
@@ -73,6 +83,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
    After a revert, stop and keep the change open unless an authorised route can undo the revert and
    restore the original change with the reviewed repair on the original target.
 2. Repeat “Resolve the current Review”. Require PASS on the exact PR head. Stop on a later pending round or FAIL.
+   Then follow “Settle every finding”. Stop while any ruling is missing.
    Match the sole `## Independent review` PASS and Review link to that verdict, including rubric, head and base.
 3. Read the target branch ref. Require its tip to contain the assigned base named in the verdict.
    Run all required gates on the exact combined tree for the reviewed head and that tip, including any restoration.
@@ -81,9 +92,10 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 4. On conflict or a failed gate, stop and return to the writer. Any repair or head change, even a should, needs proof and fresh review.
    Use a `Leaf evidence check` for a small conflict resolution or a `Ticket review` to judge changes together.
 5. Pin the full reviewed head and checked target tip SHAs. After a revert use only the restoration route in step 1.
-   For ordinary `feature/*` merges use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
+   On any target, only the user merges a one-way PR or one they've reserved. Ask by [His click](click-request.md) and resume at step 6 once it lands.
+   For an authorised two-way merge into `feature/*` use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
    It cannot undo a revert and refuses master. AFK merge into master needs a two-way PR body declaration and an authorised route.
-   Stop if that route is unavailable. A one-way PR into master needs [His click](click-request.md).
+   Stop if that route is unavailable.
 6. Verify the commit on the intended target against both pins and the checked tree. After a revert, even on restart,
    verify that commit restores the original change with the reviewed repair on the original target. Keep open on mismatch or doubt.
    Watch hosted CI on that SHA. Only you mark the change Done once all required checks there are green. On red follow “Red after landing”.
