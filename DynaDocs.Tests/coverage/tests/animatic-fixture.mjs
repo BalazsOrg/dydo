@@ -318,6 +318,7 @@ function fixture(t) {
   }
   return {
     run, put, file, repairUntilVerification, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
+    rates: () => fs.existsSync(file("rates")) ? Object.assign({}, ...fs.readdirSync(file("rates")).map(n => JSON.parse(fs.readFileSync(file("rates/" + n))))) : {},
     actions: () => fs.existsSync(file("actions")) ? fs.readFileSync(file("actions"), "utf8") : "",
   };
 }

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { flags, HOME, storyboardArg, ttsKey, verb } from "./toolchain.mjs";
 import { checkJobParent } from "./native-speech.mjs";
-import { speak, voiceFile } from "./speech.mjs";
+import { rateFile, speak, voiceFile } from "./speech.mjs";
 
 function effective(file) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
@@ -89,7 +89,7 @@ class Outputs {
     const temp = this.staged.get(file);
     const copy = temp + ".keep";
     try {
-      if (!this.unchanged(file)) return;
+      if (fs.lstatSync(file, { throwIfNoEntry: false })) return;
       fs.copyFileSync(temp, copy);
       fs.renameSync(copy, file);
       this.staged.delete(file);
@@ -159,7 +159,7 @@ class Outputs {
     for (const dir of this.directories.values()) {
       if (!this.retain.has(dir)) fs.rmSync(dir, { recursive: true, force: true });
     }
-    for (const dir of this.created) {
+    for (const dir of this.created.sort((a, b) => b.length - a.length)) {
       if (fs.existsSync(dir) && !fs.readdirSync(dir).length) fs.rmdirSync(dir);
     }
   }
@@ -201,9 +201,9 @@ function planOutputs(sb, house) {
     targets.push(sb.movie, path.join(build, "timeline.json"));
   }
   planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
-  const rates = path.join(HOME, "rates.json");
-  if (stitching) targets.push(rates);
-  else inputs.push(rates);
+  inputs.push(path.join(HOME, "rates.json"));
+  if (stitching) targets.push(rateFile(ttsKey()));
+  else inputs.push(rateFile(ttsKey()));
   outputs.plan(inputs, targets);
   fs.mkdirSync(path.join(build, "voice"), { recursive: true });
 }

@@ -133,14 +133,13 @@ test("conversion outcome rejects a damaged cached take and regenerates just that
   clean(f);
 });
 
-const rate = f => JSON.parse(f.read("rates.json"))["kokoro:af_heart"];
+const rate = f => f.rates()["kokoro:af_heart"];
 const timed = (seconds, frames) => ({ SYNTH_OK: "1", WPS: String(20 / seconds), EXPECT_FRAMES: String(frames) });
 
 // Job: trap: DYD-2618, five short phrases held for five seconds poisoned the next process's estimate.
 for (const verb of ["build", "stitch"]) {
   test("measured narration ignores holds before the next " + verb + " session", t => {
     const f = fixture(t);
-    const initial = f.read("rates.json");
     story(f, [0, 1, 2, 3, 4].map(i => ({ say: "Hello " + i, seconds: 5 })));
     const env = timed(1, 750);
     if (verb === "stitch") {
@@ -150,7 +149,7 @@ for (const verb of ["build", "stitch"]) {
     succeeds(f.run(verb, noTarget, env), /moments/);
     story(f, [{ say: "word ".repeat(50) }]);
     succeeds(f.run("build", ["--target", "30"], timed(15, 459)), /moments/);
-    assert.equal(f.read("rates.json"), initial);
+    assert.deepEqual(f.rates(), {});
     clean(f);
   });
 }
@@ -171,11 +170,10 @@ for (const [label, duration, hold, frames] of [
 // Job: contract: a caller recording is never a measurement of the configured voice.
 test("measured narration excludes recordings", t => {
   const f = fixture(t);
-  const before = f.read("rates.json");
   succeeds(f.run("say", [], timed(22, 0)), /sample.wav/);
   story(f, [{ say: "A recording", audio: "sample.wav", seconds: 24 }]);
   succeeds(f.run("build", noTarget, timed(22, 720)), /moments/);
-  assert.equal(f.read("rates.json"), before);
+  assert.deepEqual(f.rates(), {});
   clean(f);
 });
 

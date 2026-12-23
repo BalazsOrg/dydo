@@ -199,20 +199,19 @@ for (const failure of ["directory", "FAIL_PUBLISH", "FAIL_VERIFY"]) {
 // Job: trap: DYD-2539, the fallback rate rejected a fitting 100-word plan.
 for (const speed of [3.5, 2.5]) {
   test("uncalibrated speech respects the target at " + speed + " words per second", t => {
-    const { put, run, read, actions, file } = fixture(t);
+    const { put, run, read, rates, actions, file } = fixture(t);
     const flags = ["--engine", "espeak", "--voice", "en", "--target", "30"];
     put("story.json", JSON.stringify([1, 2, 3, 4, 5].map(i => ({
       say: "word ".repeat(19) + i, frame: { type: "title", headline: "Moment " + i },
     }))));
-    const rates = read("rates.json");
     succeeds(run("check", flags), /Ready/);
-    assert.equal(read("rates.json"), rates);
+    assert.deepEqual(rates(), {});
     const result = run("build", flags, { WPS: String(speed) });
     if (speed === 3.5) {
       succeeds(result, /no warnings/);
       assert.match(result.output, /voiced 5 lines/);
       assert.equal((result.output.match(/voiced /g) ?? []).length, 1);
-      assert.ok(JSON.parse(read("rates.json"))["espeak:en"] > 3);
+      assert.ok(rates()["espeak:en"] > 3);
       assert.equal(read("animatic.mp4"), "video");
     } else {
       assert.equal(result.status, 2, result.output);

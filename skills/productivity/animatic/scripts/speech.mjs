@@ -163,29 +163,32 @@ const voiceLabel = () => {
 
 // Speaking rate per voice, in words per second, so `estimate` predicts the
 // voice actually in use. stitch learns it from longer narrations.
-const RATES = path.join(HOME, "rates.json");
+const LEGACY_RATES = path.join(HOME, "rates.json");
 const DEFAULT_RATE = 2.3;
-const readRates = () => {
+const rateFile = key => path.join(HOME, "rates", sha(key) + ".json");
+const readRate = (file, key) => {
   try {
-    const entries = Object.entries(JSON.parse(fs.readFileSync(RATES, "utf8")));
-    return Object.fromEntries(entries.filter(([, rate]) => Number.isFinite(rate) && rate > 0));
-  } catch {
-    return {};
+    const rate = JSON.parse(fs.readFileSync(file, "utf8"))[key];
+    if (Number.isFinite(rate) && rate > 0) return rate;
+  } catch {}
+};
+const measuredRate = key => readRate(rateFile(key), key) ?? readRate(LEGACY_RATES, "pcm:" + key);
+const storeRate = (file, text) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const scratch = fs.mkdtempSync(path.join(path.dirname(file), ".saving-"));
+  try {
+    const temp = path.join(scratch, path.basename(file));
+    fs.writeFileSync(temp, text);
+    fs.renameSync(temp, file);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
   }
 };
-// Keep the numeric keys for older readers. Only measurements taken from
-// speech samples are reliable enough to reject a plan before synthesis.
-const measuredRate = key => readRates()["pcm:" + key];
 const saveRate = (key, rate) => {
-  const measured = Number(rate.toFixed(3));
-  const temp = `${RATES}.${process.pid}`;
   try {
-    fs.mkdirSync(HOME, { recursive: true });
-    fs.writeFileSync(temp, JSON.stringify({ ...readRates(), [key]: measured, ["pcm:" + key]: measured }, null, 2));
-    fs.renameSync(temp, RATES);
+    storeRate(rateFile(key), JSON.stringify({ [key]: Number(rate.toFixed(3)) }));
   } catch (error) {
-    fs.rmSync(temp, { force: true });
-    console.warn(`speaking rate not saved: ${error.message}`);
+    console.warn(`speaking rate not saved cleanly: ${error.message}`);
   }
 };
 const wordCount = (s) => (s ?? "").split(/\s+/).filter(Boolean).length;
@@ -211,6 +214,6 @@ const duration = (file) => {
 
 
 export {
-  voiceFile, pool, toWav, synthAll, voiceLabel, measuredRate, saveRate, DEFAULT_RATE,
+  voiceFile, pool, toWav, synthAll, voiceLabel, measuredRate, rateFile, saveRate, DEFAULT_RATE,
   wordCount, speak, duration,
 };

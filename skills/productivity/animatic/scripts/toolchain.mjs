@@ -92,28 +92,51 @@ function chromium() {
   return deps(local("playwright", packageHome("playwright"))).chromium;
 }
 
-function firstArgument(text) {
-  return text.trim().match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/)?.slice(1).find(Boolean);
+function substitute(text) {
+  return text.replace(/\\[$`"\\]|\$(?:\w+|\{\w+\})/g,
+    match => match.startsWith("\\") ? match.slice(1) : process.env[match.replace(/\W/g, "")] ?? "");
 }
 
-function expand(word) {
-  return word.replace(/^~(?=\/)/, () => os.homedir())
-    .replace(/\$(?:\w+|\{\w+\})/g, name => process.env[name.replace(/\W/g, "")] ?? "");
+function wordPart([part, , single, double, escaped], first) {
+  if (single !== undefined || escaped !== undefined) return single ?? escaped;
+  if (double !== undefined) return substitute(double);
+  return substitute(first ? part.replace(/^~(?=\/)/, () => os.homedir()) : part);
+}
+
+function shellWords(command) {
+  const text = process.platform === "win32" ? command.replaceAll("\\", "\\\\") : command;
+  const words = [];
+  let word;
+  for (const match of text.matchAll(/([\s|&;<>()]+)|'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)|[^\s|&;<>()'"\\]+|./gs)) {
+    if (match[1] !== undefined) {
+      word = undefined;
+      continue;
+    }
+    if (!word) words.push(word = { value: "", assignment: /^\w+=/.test(match[0]) });
+    word.value += wordPart(match, word.value === "");
+  }
+  return words;
+}
+
+function piperModel(words) {
+  const at = words.findIndex(({ value }) => /^(--model|-m)(=|$)/.test(value));
+  if (at < 0) return undefined;
+  const [, inline] = words[at].value.match(/^[^=]+=(.*)$/s) ?? [];
+  return inline ?? words[at + 1]?.value;
 }
 
 function checkCommand(command) {
-  const program = typeof command === "string" && firstArgument(command.trim().replace(/^(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+)+/, ""));
-  if (!program) die("missing --tts-command");
-  const bin = expand(program);
+  const words = typeof command === "string" ? shellWords(command) : [];
+  const bin = words.find(word => !word.assignment)?.value;
+  if (!bin) die("missing --tts-command");
   const name = path.basename(bin).toLowerCase().replace(/\.(exe|cmd)$/, "");
   if (["npx", "npm", "pnpm", "yarn", "bunx", "uvx", "pipx"].includes(name)) {
     die("use an installed voice executable instead of an on-demand installer");
   }
   if (!onPath(bin)) die(`voice command unavailable: ${bin}`);
   if (name === "piper") {
-    const model = firstArgument(command.split(/\s(?:--model|-m)(?:=|\s+)/)[1] ?? "");
-    const file = model && expand(model);
-    if (!file || !isFile(file)) die(`Piper requires a local --model file: ${model ?? "missing"}`);
+    const model = piperModel(words);
+    if (!model || !isFile(model)) die(`Piper requires a local --model file: ${model ?? "missing"}`);
   }
 }
 

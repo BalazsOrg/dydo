@@ -17,38 +17,58 @@ function scene(t, extra = "") {
 
 function clean(f) {
   const tree = fs.readdirSync(f.file("."), { recursive: true }).map(name => path.basename(name));
-  assert.deepEqual(tree.filter(name => name.startsWith(".animatic-") || name.startsWith("rates.json.")), []);
+  assert.deepEqual(tree.filter(name => name.startsWith(".animatic-") || name.startsWith(".saving-")), []);
   assert.equal(f.actions(), "");
 }
 
-// Job: trap: DYD-3714, a second build saved its rate first and the finished video was thrown away.
-test("a build delivers although another build saved its speaking rate meanwhile", t => {
-  const f = scene(t, `
-    const start = child.spawn;
-    child.spawn = (cmd, args, options) => {
-      if (args.includes("-nostats")) fs.writeFileSync("rates.json", '{"other":3.1}');
-      return start(cmd, args, options);
-    };`);
-  succeeds(f.run("build", ["--target", "0"], long), /verified: /);
-  assert.equal(f.read("animatic.mp4"), "video");
-  const rates = JSON.parse(f.read("rates.json"));
-  assert.equal(rates.other, 3.1);
-  assert.equal(rates[rateKey], 0.091);
-  clean(f);
-});
-
-// Job: trap: DYD-3714, an estimate that cannot be saved must not cost the video.
-test("a build delivers although its speaking rate cannot be saved", t => {
+// Job: trap: DYD-3714 and DYD-3724, builds that finished together lost a video or the other voice's rate.
+test("builds with different voices that save together keep both videos and both rates", t => {
   const f = scene(t, `
     const move = fs.renameSync;
     fs.renameSync = (src, dest) => {
-      if (path.basename(dest) === "rates.json") throw Error("read-only cache");
+      if (path.basename(path.dirname(dest)) === "rates" && !process.env.NESTED) {
+        const other = child.nested([process.argv[1], "build", "story.json", "--target", "0", "--engine", "kokoro", "--voice", "af_bella", "-o", "other.mp4", "--sheet", "other.png"]);
+        if (other.status !== 0) throw Error(other.stdout + other.stderr);
+      }
       move(src, dest);
     };`);
-  const before = f.read("rates.json");
-  succeeds(f.run("build", ["--target", "0"], long), /speaking rate not saved: read-only cache/);
+  f.put("tools.mjs", f.read("tools.mjs").replace("    child.spawnSync = (command", `    const real = child.spawnSync;
+    child.nested = args => real(process.execPath, ["--import", "./tools.mjs", ...args], { encoding: "utf8", env: { ...process.env, NESTED: "1" } });
+    child.spawnSync = (command`));
+  succeeds(f.run("build", ["--target", "0"], long), /verified: /);
   assert.equal(f.read("animatic.mp4"), "video");
-  assert.equal(f.read("rates.json"), before);
+  assert.equal(f.read("other.mp4"), "video");
+  assert.deepEqual(f.rates(), { [rateKey]: 0.091, "kokoro:af_bella": 0.091 });
+  clean(f);
+});
+
+// Job: trap: DYD-3714, an estimate that cannot be saved must not cost the video or the exit code.
+for (const step of ["mkdtempSync", "renameSync", "rmSync"]) {
+  test("a build delivers although saving its speaking rate fails at " + step, t => {
+    const f = scene(t, `
+      const call = fs.${step};
+      fs.${step} = (...args) => {
+        if (args.some(arg => typeof arg === "string" && arg.includes(path.sep + "rates" + path.sep))) throw Error("read-only cache");
+        return call(...args);
+      };`);
+    succeeds(f.run("build", ["--target", "0"], long), /speaking rate not saved cleanly: read-only cache/);
+    assert.equal(f.read("animatic.mp4"), "video");
+  });
+}
+
+// Job: trap: DYD-3728, a take voiced again replaced a file the page was using before the collision check.
+test("a new take never replaces a file a page uses", t => {
+  const f = scene(t);
+  succeeds(f.run("speak", [], long), /voiced 1 line/);
+  const take = "build/voice/" + fs.readdirSync(f.file("build/voice"))[0];
+  f.put(take, "original recording");
+  f.put("frame.html", "page");
+  f.put("story.json", JSON.stringify([{ html: "frame.html", say: "A line", seconds: 22 }]));
+  const pw = "node_modules/playwright/index.js";
+  f.put(pw, f.read(pw).replace("on() {}", "on(event, fn) { this[event] = fn; }").replace('fail("navigate");',
+    'this.request?.({ url: () => require("node:url").pathToFileURL(path.resolve(' + JSON.stringify(take) + ')).href });'));
+  stopped(f.run("build", ["--target", "0"], long), /collision/);
+  assert.equal(f.read(take), "original recording");
   clean(f);
 });
 
@@ -84,17 +104,23 @@ for (const [verb, args] of [["screenshot", ["http://localhost:3000/orders", "-o"
   test(verb + " creates its missing output folder only for a finished file", t => {
     const f = scene(t);
     const pw = "node_modules/playwright/index.js";
-    f.put(pw, f.read(pw).replace('fail("navigate");', 'if (process.env.NO_PAGE) throw Error("no page");'));
-    const failed = verb === "say" ? { LOSE_WEIGHTS: "1" } : { NO_PAGE: "1" };
-    const outcome = f.run(verb, args, { SYNTH_OK: "1", ...failed });
-    assert.notEqual(outcome.status, 0, outcome.output);
+    f.put(pw, f.read(pw).replace('fail("capture");', 'if (process.env.NO_CAPTURE) throw Error("no capture");'));
+    const outcome = f.run(verb, args, { NO_CAPTURE: "1" });
+    assert.equal(outcome.status, verb === "say" ? 88 : 1, outcome.output);
     assert.ok(!fs.existsSync(f.file("new")));
-    if (verb === "say") fs.renameSync(f.file("lost"), f.file("models/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model_quantized.onnx"));
     succeeds(f.run(verb, args, { SYNTH_OK: "1" }), /05\.png|line\.wav/);
     assert.ok(fs.existsSync(f.file(args.at(-1))));
     clean(f);
   });
 }
+
+// Job: trap: DYD-3726, an outer folder was checked before the one inside it was removed.
+test("a failed build removes every nested folder it created", t => {
+  const f = scene(t, 'child.execFileSync = () => { throw Error("verification failed"); };');
+  stopped(f.run("build", ["--target", "0", "--sheet", "new/sheet.png", "-o", "new/sub/movie.mp4"], long), /verification failed/);
+  assert.ok(!fs.existsSync(f.file("new")));
+  clean(f);
+});
 
 // Job: trap: DYD-3716, voice commands the shell runs were reported as unavailable.
 test("voice checks read a command's program as the shell does", t => {
@@ -110,11 +136,12 @@ test("voice checks read a command's program as the shell does", t => {
   const env = { HOME: f.file("."), USERPROFILE: f.file("."), VOICES: f.file("voices") };
   const check = command => f.run("check", ["--tts-command", command], env);
   for (const command of ["~/voices/speak.sh {out}", "$HOME/voices/speak.sh {out}", '"${VOICES}/speak.sh" {out}',
-    "LANG=C ~/voices/speak.sh {out}", "A='b c' B=\"d e\" $VOICES/speak.sh {out}", "piper --model $HOME/voices/line.onnx --output_file {out}.wav"]) {
+    "LANG=C ~/voices/speak.sh {out}", "A='b c' B=\"d e\" $VOICES/speak.sh {out}", "piper --model $HOME/voices/line.onnx --output_file {out}.wav",
+    'piper --model "$HOME"/voices/line.onnx --output_file {out}.wav', "\"$VOICES\"/'speak'.sh {out}", "piper --model=$HOME/voices/line.onnx|cat"]) {
     succeeds(check(command), /Ready/);
   }
-  for (const command of ["~/voices/absent.sh {out}", "LANG=C $HOME/absent.sh {out}"]) stopped(check(command), /voice command unavailable/);
-  for (const command of ["LANG=C npx some-voice {out}", "A='b c' uvx some-voice {out}"]) stopped(check(command), /installer/);
+  for (const command of ["~/voices/absent.sh {out}", "LANG=C $HOME/absent.sh {out}", "'$HOME'/voices/speak.sh {out}", '"\\$HOME"/voices/speak.sh {out}']) stopped(check(command), /voice command unavailable/);
+  for (const command of ["LANG=C npx some-voice {out}", "A='b c' uvx some-voice {out}", "'n'px some-voice {out}"]) stopped(check(command), /installer/);
   stopped(check("piper --model $HOME/absent.onnx --output_file {out}.wav"), /local --model file/);
   assert.equal(f.actions(), "");
 });
