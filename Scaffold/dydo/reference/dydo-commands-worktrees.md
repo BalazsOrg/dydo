@@ -88,7 +88,7 @@ requires the original platform's metadata support.
 T3 targets are recognized under default, configured and previous roots and the `/.t3/worktrees/`
 path form. Unreadable T3 settings refuse worktree removal. Both `worktree` and `clean` leave a recognized
 target in place and name what is left over in one line: the path, the branch or detached HEAD, and the reason. T3 documents no
-supported way to release one chosen worktree while its thread and history stay (checked 23 December 2026).
+supported way to release one chosen worktree while its thread and history stay.
 T3's later automatic worktree recreation does not restore archived work.
 
 Restore is local by default and never overwrites a branch, path or conflicting recovery ref.
@@ -134,18 +134,17 @@ directory; otherwise the run refuses and names both.
 
 ### dydo archive clean
 
-Remove linked worktrees and archive only the work git does not already hold. Use it for the routine case, such as
-the worktrees of merged work; use `dydo archive worktree` to keep every file and to delete the branch with it.
+Remove linked worktrees and archive only the work git does not already hold. To keep every file and delete the branch too,
+use `dydo archive worktree`.
 
 ```bash
-dydo archive clean --dry-run <worktree>...   # what would happen to the named worktrees; changes nothing
+dydo archive clean --dry-run <worktree>...   # what would happen; changes nothing
 dydo archive clean <worktree>...             # remove the named worktrees, by path or branch name
-dydo archive clean --all                     # remove every linked worktree it may remove
+dydo archive clean --all                     # every linked worktree it may remove
 ```
 
-Name the worktrees, by path or branch, and run from outside them; naming none, or naming some with
-`--all`, is a usage error with exit `2`. Run it with `--dry-run` first, look at what would
-be archived, and commit anything worth keeping. `--all` also reaches other
+Run it from outside the worktrees, with `--dry-run` first. Naming none, or naming some with
+`--all`, is a usage error with exit `2`. `--all` also reaches other
 sessions' worktrees, so confirm no session is live before using it. Each worktree
 gets one line: removed, archived and removed (with the archive entry), skipped (with the reason) or
 failed (with the reason), followed by whether its local branch was deleted or kept; a skipped or
@@ -191,15 +190,13 @@ failed worktree always keeps its branch, and its line says so.
   reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
   rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly
   `origin/<default>`'s tree, so the branch holds nothing origin lacks. That merge runs in a scratch bare
-  repository that borrows the real object store, in its object format (SHA-1 or SHA-256), and reads no repository, global or system config, no
-  inherited `GIT_*` variable and no attributes, so no merge driver, builtin or configured, can resolve a change away, and even a dry run adds nothing
+  repository that borrows the real object store and reads no config, no
+  inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
   to the repository. Otherwise the branch is kept and the line says why (not merged,
   no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
   so a stale local `origin/HEAD` never decides; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; it also
-  wants the branch merged into the current checkout's HEAD, so when it refuses,
-  `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
-  still points at the tip found on origin: a branch that moved since is kept. Remote branches are never
+  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
+  still points at the tip found on origin. Remote branches are never
   touched.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
   follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
