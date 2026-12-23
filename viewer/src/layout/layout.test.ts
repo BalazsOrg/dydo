@@ -103,6 +103,16 @@ const sideBySide = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), op
 // P blocks its own child A, while its child B blocks X outside.
 const own = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('X', 4)];
 
+// P holds A, B, C and D. A and B both block D, and A blocks C too; X and Y are outside P.
+const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
+const shared = [blocks('A', 'D'), blocks('B', 'D'), blocks('A', 'C')];
+
+/** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
+function meet(one: Point[], two: Point[]): boolean {
+  const turns = (points: Point[]) => points.slice(1, -1).map(({ x, y }) => `${String(Math.round(x))},${String(Math.round(y))}`);
+  return turns(one).some((turn) => turns(two).includes(turn));
+}
+
 /** Whether two routes run along one line for more than a rounded corner. */
 function shareAStretch(one: Point[], two: Point[]): boolean {
   const runs = (points: Point[]) => points.slice(1).map((to, index) => ({ from: points[index] ?? to, to }));
@@ -140,13 +150,16 @@ describe('layoutMap', () => {
     ['a card below a wide one in one column', makeGraph([...besideTheChain, ...wide], past)],
     ['two pairs across two cards', makeGraph(sideBySide, [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'E')])],
     ['a card that blocks its own child', makeGraph(own, [blocks('P', 'A'), blocks('B', 'X')])],
+    ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
+    ['two cards that block one, inside a card', makeGraph(trunk, shared)],
+    ['the same, with links that leave and enter', makeGraph(trunk, [...shared, blocks('A', 'Y'), blocks('X', 'D')])],
   ])('routes an edge at right angles from its blocker to what it blocks, clear of every other card and of links it has no ticket in common with: %s', async (_, graph) => {
     const { flow, at } = await drawn(graph);
     expect(flow.edges).toHaveLength(graph.relations.length);
     for (const edge of flow.edges) {
       const points = edge.data?.points ?? [];
       const strangers = flow.edges.filter((other) => ![other.source, other.target].some((id) => id === edge.source || id === edge.target));
-      expect(strangers.filter((other) => shareAStretch(points, other.data?.points ?? [])).map((other) => other.id)).toEqual([]);
+      expect(strangers.filter(({ data }) => shareAStretch(points, data?.points ?? []) || meet(points, data?.points ?? [])).map((other) => other.id)).toEqual([]);
       const [source, target] = [at(edge.source), at(edge.target)];
       expect(points[0]).toEqual({ x: source.right, y: expect.any(Number) as number });
       expect(points.at(-1)).toEqual({ x: target.x, y: expect.any(Number) as number });
@@ -155,7 +168,12 @@ describe('layoutMap', () => {
       points.slice(1).forEach((point, index) => {
         const from = points[index] ?? point;
         expect(point.x === from.x || point.y === from.y).toBe(true);
-        for (const card of flow.nodes.filter((node) => node.type !== 'plate').map((node) => at(node.id))) {
+        // An edge runs through the cards that hold its ends, and no other.
+        const holds = (id: string, end: string): boolean => {
+          const plate = flow.nodes.find((node) => node.id === end)?.parentId;
+          return plate !== undefined && (plate === id || holds(id, plate));
+        };
+        for (const card of flow.nodes.filter(({ id }) => !holds(id, edge.source) && !holds(id, edge.target)).map((node) => at(node.id))) {
           const through = Math.max(from.x, point.x) > card.x && Math.min(from.x, point.x) < card.right && Math.max(from.y, point.y) > card.y && Math.min(from.y, point.y) < card.bottom;
           expect(through).toBe(false);
         }
