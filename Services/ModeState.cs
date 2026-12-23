@@ -32,7 +32,10 @@ internal sealed class ModeState(string? root = null)
     {
         try
         {
-            var stored = JsonSerializer.Deserialize(File.ReadAllText(FilePath), DydoDefaultJsonContext.Default.DictionaryStringString) ?? [];
+            var text = File.ReadAllText(FilePath);
+            if (text.Contains('\uFFFD')) // what decoding puts in place of bytes that are not text
+                throw new InvalidDataException("It holds bytes that are not text.");
+            var stored = JsonSerializer.Deserialize(text, DydoDefaultJsonContext.Default.DictionaryStringString) ?? [];
             return Flags.Select(flag => stored.TryGetValue(flag.Key, out var value) && flag.Value.Contains(value)
                 ? KeyValuePair.Create(flag.Key, value)
                 : throw new InvalidDataException($"It holds no valid value for {flag.Key}.")).ToList();

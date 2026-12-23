@@ -95,12 +95,14 @@ public sealed class ModeTests : IDisposable
     [InlineData("{}")]
     [InlineData("{\"overnight\":\"maybe\"}")]
     [InlineData("{\"overnight\":null}")]
-    [InlineData("{\"\u00ffvernight\":\"on\"}")]
+    [InlineData("{\"overnight\":\"off\",\"x\":\"\u00ff\"}")]
+    [InlineData("{\"\u00ffvernight\":\"on\",\"overnight\":\"off\"}")]
     [Trait("Job", "trap: DYD-889 a corrupt store read back as a successful overnight: off; show says unknown and exits 2 without touching the store, and the next set repairs it")]
     public void Show_OverACorruptStore_SaysUnknown_AndTheNextSetRepairsIt(string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
-        // Latin-1 keeps each character one byte, so the last row's flag name is not valid UTF-8 (DYD-2723).
+        // Latin-1 keeps each character one byte, so the last two rows are not valid UTF-8, though a valid
+        // overnight value survives in them (DYD-2723).
         var bytes = System.Text.Encoding.Latin1.GetBytes(content);
         File.WriteAllBytes(Store, bytes);
 
