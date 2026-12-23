@@ -2,7 +2,6 @@ namespace DynaDocs.Commands;
 
 using System.CommandLine;
 using System.Text.Json;
-using System.Runtime.InteropServices;
 using DynaDocs.Services.Statechart;
 
 public static class StatechartCommand
@@ -37,10 +36,10 @@ public static class StatechartCommand
                 var parsed = install.Parse(arguments[1..]);
                 if (parsed.Errors.Count != 0) throw new IOException(string.Join(" ", parsed.Errors.Select(error => error.Message)));
                 await StatechartSkill.InstallAsync(parsed.GetValue(root)!, StatechartHome.Current(), new StatechartAssets(),
-                    RuntimeInformation.RuntimeIdentifier, Console.Out, token);
+                    StatechartRuntime.Identifier, Console.Out, token);
                 return 0;
             }
-            var flow = new StatechartFlow(StatechartHome.Current(), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+            var flow = new StatechartFlow(StatechartHome.Current(), new StatechartAssets(), StatechartRuntime.Identifier);
             if (arguments.Length > 0 && arguments[0] == "resume")
             {
                 var request = new Option<string>("--request") { Required = true };
