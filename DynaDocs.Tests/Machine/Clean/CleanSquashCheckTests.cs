@@ -124,7 +124,6 @@ public sealed class CleanSquashCheckTests : IDisposable
         Assert.True(_case.HasBranch("feature"));
     }
 
-    // The scratch repository lives in the temp folder; a temp folder that is a file makes it fail.
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, when the squash check fails the branch is kept and the line says the squash check failed, even for a branch that would otherwise go")]
     public void ASquashCheckThatFails_KeepsTheBranch_AndSaysSo()
@@ -134,12 +133,15 @@ public sealed class CleanSquashCheckTests : IDisposable
         _case.SquashIntoOriginMaster("feature");
         var notAFolder = Path.Combine(_case.Machine.Scratch, "temp-is-a-file");
         File.WriteAllText(notAFolder, "not a folder");
-        _case.Machine.Set("TMPDIR", notAFolder);
+        _case.Machine.Set(OperatingSystem.IsWindows() ? "TMP" : "TMPDIR", notAFolder);
+        Assert.Equal(notAFolder, Path.TrimEndingDirectorySeparator(Path.GetTempPath()));
 
         var (code, stdout, _) = _case.Clean("feature");
 
         Assert.Equal(0, code);
-        Assert.Contains("; branch feature kept (not merged into origin/master; the squash check failed: ", LineFor(stdout, tree));
+        var line = LineFor(stdout, tree);
+        Assert.Contains("; branch feature kept (not merged into origin/master; the squash check failed: ", line);
+        Assert.Contains(notAFolder + Path.DirectorySeparatorChar, line);
         Assert.True(_case.HasBranch("feature"));
     }
 }

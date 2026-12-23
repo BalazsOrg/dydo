@@ -1,7 +1,9 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using DynaDocs.Services;
+using Microsoft.Win32.SafeHandles;
 using static CleanCase;
 
 /// <summary>
@@ -48,25 +50,35 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.False(Directory.Exists(oldest));
     }
 
-    // Sparse files: the sizes count, the disk holds nothing. 30 MB and 1000 MB overrun 1024 MB by
-    // the older entry alone.
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo clean, without clean.archiveSizeCapMb the cap is 1024 MB")]
-    public void WithoutACap_TheArchiveIsHeldTo1024Megabytes()
+    [Theory]
+    [InlineData(1023, 0)]
+    [InlineData(null, 1)]
+    [InlineData(1025, 2)]
+    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo clean, prune oldest first until the archive fits clean.archiveSizeCapMb, default 1024 MB")]
+    public void TheDefaultArchiveCap_IsExactly1024MiB(int? capMb, int entriesKept)
     {
-        var older = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "older", 0);
+        if (capMb.HasValue)
+            File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), $$"""{ "clean": { "archiveSizeCapMb": {{capMb}} } }""");
+        var older = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "older", 1);
         var newer = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "newer", 0);
-        foreach (var (entry, megabytes) in new[] { (older, 30L), (newer, 1000L) })
+        using (var file = File.OpenWrite(Path.Combine(newer, "tracked.patch")))
         {
-            using var file = new FileStream(Path.Combine(entry, "tracked.patch"), FileMode.Open, FileAccess.Write);
-            file.SetLength(megabytes * 1024 * 1024);
+            const uint fsctlSetSparse = 0x900C4;
+            if (OperatingSystem.IsWindows() && !DeviceIoControl(file.SafeFileHandle, fsctlSetSparse, 0, 0, 0, 0, out _, 0))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
+            file.SetLength(1024L * 1024 * 1024);
         }
 
         var (code, _, _) = _case.Clean("--all");
 
         Assert.Equal(0, code);
-        Assert.Equal([newer], _case.ArchiveEntries());
+        Assert.Equal(new[] { older, newer }.TakeLast(entriesKept), _case.ArchiveEntries());
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(SafeFileHandle file, uint code, nint input, uint inputSize,
+        nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, entries written by the same run are never pruned, even past the cap")]
