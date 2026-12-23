@@ -1,5 +1,5 @@
 import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
-import type { MapLevel } from '../graph/mapModel';
+import type { LevelLink, MapLevel } from '../graph/mapModel';
 import type { MapGroup } from '../graph/mapOrder';
 import type { Box } from './arrange';
 import type { Crossings, Line } from './crossings';
@@ -48,11 +48,11 @@ export function elkLevel({ plate, links }: MapLevel, groups: MapGroup[], lines: 
     children: groups.map(({ ids, chain }, index): ElkNode => {
       const ownLinks = links.filter((link) => ids.includes(link.from));
       const ownLines = lines.filter((line) => ids.includes(line.child));
-      const inChain = (link: { from: string; to: string }) => chain.includes(link.from) && chain[chain.indexOf(link.from) + 1] === link.to;
+      const chainLinks = new Set(chain.slice(1).map((to, place) => linkBetween(ownLinks, chain[place], to)));
       const joints = [
         ...ownLinks.flatMap((link): Joint[] => [
-          { key: `source ${link.edge.id}`, card: link.from, side: 'source', chain: inChain(link), far: ids.indexOf(link.to) },
-          { key: `target ${link.edge.id}`, card: link.to, side: 'target', chain: inChain(link), far: ids.indexOf(link.from) },
+          { key: `source ${link.edge.id}`, card: link.from, side: 'source', chain: chainLinks.has(link), far: ids.indexOf(link.to) },
+          { key: `target ${link.edge.id}`, card: link.to, side: 'target', chain: chainLinks.has(link), far: ids.indexOf(link.from) },
         ]),
         ...ownLines.map((line): Joint => ({ key: line.key, card: line.child, side: line.side, chain: false, far: ids.length })),
       ];
@@ -67,7 +67,7 @@ export function elkLevel({ plate, links }: MapLevel, groups: MapGroup[], lines: 
           // A related link never turns a blocking one around.
           'elk.layered.priority.direction': link.blocks ? '10' : '0',
           // The chain stays one straight row, however many others pull at its cards.
-          'elk.layered.priority.straightness': inChain(link) ? '1000' : '0',
+          'elk.layered.priority.straightness': chainLinks.has(link) ? '1000' : '0',
         },
       }));
       const ways = ownLines.map((line): ElkExtendedEdge => {
@@ -98,6 +98,14 @@ export function elkLevel({ plate, links }: MapLevel, groups: MapGroup[], lines: 
   };
 }
 
+/** The link that holds two cards of the chain level: the one between the cards themselves, if there is one. */
+function linkBetween(links: LevelLink[], from: string | undefined, to: string): LevelLink | undefined {
+  const depth = (link: LevelLink) => link.source.path.length + link.target.path.length;
+  return links
+    .filter((link) => link.blocks && link.from === from && link.to === to)
+    .sort((a, b) => depth(a) - depth(b) || (a.edge.id < b.edge.id ? -1 : 1))[0];
+}
+
 /**
  * The ports of one card by the line that uses each; none where ELK may choose. An expanded plate needs them, as its
  * lines come out where they do. So does a card of the chain where lines run alone, to meet the chain at one height.
@@ -110,10 +118,11 @@ function portsOf(joints: Joint[], box: Box | undefined, crossings: Crossings, to
   for (const side of ['source', 'target'] as const) {
     const [x, elkSide] = side === 'source' ? [box.width, 'EAST'] : [0, 'WEST'];
     const add = (key: string, id: string, y: number) => ports.set(key, { id, x, y, width: 0, height: 0, layoutOptions: { 'elk.port.side': elkSide } });
-    // The chain meets the card at its middle; the cards beside the chain sit below it, and so do their lines.
+    // The chain meets the card at its middle. The other lines leave below it and arrive above it, so two cards of the
+    // chain, which face each other, never have a line out of one beside a line into the other.
     const own = joints.filter((joint) => joint.side === side && crossings.comesOut(joint.card, joint.key) === undefined).sort((a, b) => Number(b.chain) - Number(a.chain) || a.far - b.far);
     const step = Math.min(PORT_STEP, (middle - PORT_STEP) / Math.max(1, own.length - 1));
-    own.forEach(({ key }, place) => add(key, together ? `${card}:${side}` : `${card}:${key}`, together ? middle : middle + place * step));
+    own.forEach(({ key }, place) => add(key, together ? `${card}:${side}` : `${card}:${key}`, together ? middle : middle + (side === 'source' ? place : -place) * step));
     for (const { key } of joints.filter((joint) => joint.side === side)) {
       const y = crossings.comesOut(card, key);
       if (y !== undefined) add(key, `${card}:${key}`, y);
