@@ -68,6 +68,7 @@ internal sealed class MergeScenario : IDisposable
         }
 
         PullJson = Pull(Body(PassLine()));
+        Reviews = new FakeReviews(() => PullJson["body"]!.GetValue<string>());
         GitHub.On("GET", Pulls, Reply(200, PullJson), Reply(200, MergedPull()));
         GitHub.On("GET", Repo, Reply(200, $$"""{ "full_name": "acme/widgets", "default_branch": "master", "node_id": "{{RepositoryId}}" }"""));
         GitHub.On("GET", Branch, Reply(200, BranchJson));
@@ -90,12 +91,15 @@ internal sealed class MergeScenario : IDisposable
     /// <summary>The commits the fake SHAs name, which git does not have.</summary>
     public FakeCommits Commits { get; } = new();
 
+    /// <summary>Linear, holding the Review ticket the PR's PASS names.</summary>
+    public FakeReviews Reviews { get; }
+
     /// <summary>The open PR's first answer; a test edits it before <see cref="Merge"/>.</summary>
     public JsonObject PullJson { get; }
 
     public JsonObject BranchJson { get; } = BranchAt(Tip);
 
-    /// <summary>What <c>dydo merge</c> reads instead of GitHub and git.</summary>
+    /// <summary>What <c>dydo merge</c> reads instead of GitHub, git and Linear.</summary>
     public MergeSources Sources => new(host =>
     {
         Host = host;
@@ -103,6 +107,7 @@ internal sealed class MergeScenario : IDisposable
     })
     {
         Commits = _ => Commits,
+        Reviews = Reviews.Tickets,
         Wait = Waits.Add
     };
 
@@ -158,6 +163,7 @@ internal sealed class MergeScenario : IDisposable
     public static string PassLine(string candidate = Sha, string rubric = "code", string? reviewBase = ReviewBase) =>
         $"PASS - rubric/type: {rubric}; contract DYD-1 description as of 2026-10-29T10:00:00.000Z; candidate {candidate}; "
         + (reviewBase == null ? "" : $"base {reviewBase}; ")
+        + $"review {FakeReviews.Key}; "
         + "reviewer/model: claude-opus-5-5; applicable tests 12/12, gates 3/3. Checks: the whole diff holds. Evidence: link.";
 
     public static string Body(params string[] reviewLines) =>

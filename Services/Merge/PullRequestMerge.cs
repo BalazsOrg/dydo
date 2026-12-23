@@ -11,8 +11,9 @@ using static GitHubJson;
 /// In order: the repository is origin's; a SHA the feature base holds already is success only by the merge
 /// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch and not the
 /// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
-/// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS; the two combine cleanly, and git's
-/// automatic merge of them is the tree that lands; its checks are green. The merge
+/// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
+/// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
+/// git's automatic merge of them is the tree that lands; its checks are green. The merge
 /// names the validated base and the SHA, so a retarget or a push after the checks cannot change where or
 /// what lands. The pin only refuses: it never names the target, and it reaches a write only as the
 /// merge's first parent and as the value the ref must still hold for the move, equal to the tip just
@@ -20,8 +21,6 @@ using static GitHubJson;
 /// </summary>
 internal sealed partial class PullRequestMerge
 {
-    private static readonly HashSet<string> MergeRubrics = ["code", "docs", "merge"];
-
     private static readonly HashSet<string> DefaultBranchNames = new(["master", "main"], StringComparer.OrdinalIgnoreCase);
     private const string MainRoute = "dydo merge does not merge into it: a one-way change lands there by the user's click, "
         + "and a two-way change's AFK route is not built yet";
@@ -32,6 +31,7 @@ internal sealed partial class PullRequestMerge
     private readonly MergeCheckout _checkout;
     private readonly IGitHubApi _github;
     private readonly ICommitGraph _commits;
+    private readonly IReviewTickets _reviews;
     private readonly int _number;
     private readonly string _sha;
     private readonly string _pin;
@@ -43,6 +43,7 @@ internal sealed partial class PullRequestMerge
         _checkout = checkout;
         _github = sources.GitHub(checkout.Origin.Host);
         _commits = sources.Commits(checkout.Root);
+        _reviews = sources.Reviews();
         _wait = sources.Wait;
         _number = number;
         _sha = sha;
@@ -91,7 +92,7 @@ internal sealed partial class PullRequestMerge
                 + $"review {Short(pull.HeadSha)} or merge what was reviewed");
         if (tip != _pin)
             throw OffThePin(pull.Base, tip);
-        var pass = ReviewPass(pull, _pin);
+        var review = ApprovedReview(pull);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
         if (CommitChecks.Refusal(_github, _repo, _sha, pull.Base, branch, out var ignored) is { } checks)
@@ -105,7 +106,7 @@ internal sealed partial class PullRequestMerge
             return ExitCodes.Success;
         }
 
-        var message = CommitMessage(pull, pass);
+        var message = CommitMessage(pull, review);
         var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
             return VouchFor(pull);
@@ -158,38 +159,6 @@ internal sealed partial class PullRequestMerge
     private string? DefaultNamed(string name, string defaultBranch) =>
         new[] { defaultBranch, _checkout.OriginHead }.FirstOrDefault(named => string.Equals(named, name, StringComparison.OrdinalIgnoreCase));
 
-    private ReviewVerdict ReviewPass(PullRequest pull, string tip)
-    {
-        var verdicts = IndependentReview.Parse(pull.Body);
-        var passes = verdicts.Where(verdict => verdict.Pass && Names(verdict.Candidate)).ToList();
-        if (passes.Count == 0)
-            throw MergeStop.Refused($"PR #{_number}'s Independent review holds no PASS for candidate {Short(_sha)}",
-                verdicts.Where(verdict => verdict is { Pass: true, Candidate: not null })
-                    .Select(verdict => $"found PASS for {Short(verdict.Candidate!)}").Distinct());
-        if (verdicts.Any(verdict => !verdict.Pass && Names(verdict.Candidate)))
-            throw MergeStop.Refused($"the review section also holds a FAIL for {Short(_sha)}");
-
-        var pass = passes.FirstOrDefault(verdict => MergeRubrics.Contains(verdict.Rubric))
-            ?? throw MergeStop.Refused($"the PASS for {Short(_sha)} is a {passes[0].Rubric} review; a merge needs a code, docs or merge PASS");
-        if (pass.Base == null)
-            Console.WriteLine($"note: the PASS for {Short(_sha)} names no base; the base check is skipped");
-        else if (!Contains(tip, pass.Base))
-            throw MergeStop.Refused($"the PASS for {Short(_sha)} reviewed against {Short(pass.Base)}, which {pull.Base} does not contain");
-        return pass;
-    }
-
-    // A full SHA must be the SHA; an abbreviated one counts only when GitHub resolves it to exactly the
-    // SHA, and an ambiguous prefix (422) resolves to nothing.
-    private bool Names(string? candidate)
-    {
-        if (candidate == null || !_sha.StartsWith(candidate, StringComparison.Ordinal))
-            return false;
-        if (candidate.Length == _sha.Length)
-            return true;
-        var reply = _github.Send("GET", $"{_repo}/commits/{candidate}");
-        return reply.Status is not (404 or 422) && Text(Expect(reply, 200, $"could not resolve candidate {candidate}"), "sha") == _sha;
-    }
-
     // The tip comes from the branch ref: a PR's base.sha can be stale long after the branch advanced.
     private MergeStop Closed() => MergeStop.Refused($"PR #{_number} is closed");
 
@@ -241,9 +210,10 @@ internal sealed partial class PullRequestMerge
         }
     }
 
-    private string CommitMessage(PullRequest pull, ReviewVerdict pass) =>
+    private string CommitMessage(PullRequest pull, Approval review) =>
         $"Merge pull request #{_number} from {_checkout.Origin.Owner}/{pull.HeadRef}\n\n{pull.Title}\n\n"
-        + $"Dydo-Merge: dydo {DydoVersion.Build}\nReviewed-Candidate: {_sha}\nTarget-Tip: {_pin}\nReview: {(pass.Line.Length > 200 ? pass.Line[..200] : pass.Line)}";
+        + $"Dydo-Merge: dydo {DydoVersion.Build}\nReviewed-Candidate: {review.Commit}\nTarget-Tip: {_pin}\n"
+        + string.Join("\n", review.Verdicts.Select(verdict => $"Review: {verdict}"));
 
     private MergeStop Moved(string target) =>
         MergeStop.Refused($"{target} moved or no longer exists on {_checkout.Origin.FullName}; nothing merged - rerun");

@@ -21,6 +21,14 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
 
+    public bool Contains(string tip, string commit)
+    {
+        var answer = Git("merge-base", "--is-ancestor", commit, tip);
+        return answer.ExitCode is 0 or 1
+            ? answer.Ok
+            : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
+    }
+
     // The commits between the two that hold the head, met with the first-parent line. NUL ends a record and a message cannot hold one.
     public TargetCommit? EntryOf(string tip, string head)
     {

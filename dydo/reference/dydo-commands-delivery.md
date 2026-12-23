@@ -100,8 +100,8 @@ dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's feature/* base at <tip>
 ```
 
-`--match-head-commit` takes the full 40-character SHA the reviewer passed: the PR head must equal it,
-and it is what merges. `--match-base-commit` takes the full 40-character SHA of the target branch tip
+`--match-head-commit` takes the full 40-character SHA of the PR head: the commit the reviewer passed, or
+a later one that adds only clean syncs. The PR head must equal it, and it is what merges. `--match-base-commit` takes the full 40-character SHA of the target branch tip
 you pinned; read it from the branch ref (`git ls-remote origin refs/heads/<base>`), never from the
 PR's `baseRefOid` or `base.sha`, which can name a tip the branch has since left. Both are required
 and validated before any network call, the head pin first; a missing, short or non-hex value prints
@@ -133,13 +133,31 @@ the base pin only adds a refusal. In order, it checks:
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
   A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
-  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced
-  or not, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
+  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced,
+  set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
   and `base` field names accept an optional colon before the whitespace and SHA. An abbreviated
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly the SHA. The
   rubric must be `code`, `docs` or `merge`, and a `FAIL` line for the same candidate refuses. When the
   PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
   base check was skipped.
+- **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
+  PASS line for the commit must end with `; review <Review ticket>`: its key, its Linear link, or a
+  Markdown link of either, and nothing else. The
+  command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
+  label `Review` of the group `Type`, not be deleted, and hold in its comments a PASS line for the same
+  commit, rubric and base, naming no other Review, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a
+  ticket it does not know and an incomplete answer all refuse with the reason; none passes silently, and
+  `DYDO_LINEAR_ENDPOINT` has no effect here. Linear cannot show who reviewed, since agents share one
+  user, so an independent reviewer stays the officer's to arrange.
+- **A PASS on an ancestor:** without a PASS for the SHA itself, the command follows first parents back to
+  the commit a PASS names. Every commit on the way must be a clean sync: a merge of two parents whose
+  tree is git's automatic merge of them and whose second parent the target's tip contains. A
+  `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
+  anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
+  When the target reverted an earlier merge of this branch, git counts that work as merged and a clean
+  merge leaves it out. The command does not check for that yet. To land the work again, merge the target
+  into the ticket branch first, so that it holds the revert, then `git revert` that revert there, and get
+  the result a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
@@ -175,9 +193,10 @@ pin, refuses with nothing merged. A base still at the pin is a tool error with G
 is no squash or rebase. Either way it then reads the merge that landed and checks that its parents are
 the pin and the SHA, in that order, and its tree the combined tree. The commit message is `Merge pull request #<n> from <owner>/<head-ref>`, the
 PR title, and the trailers `Dydo-Merge: dydo <version>; build <id>; commit <sha>`, `Reviewed-Candidate: <sha>`,
-`Target-Tip: <pin>` and `Review: <the PASS line, first 200 characters>`. The first names the build that
-ran, since two builds can share a version: its id is the module version id the compiler derives from
-the assembly's content, and its commit the one it was built from. A conflict (`409`) is
+`Target-Tip: <pin>` and, for each PASS, `Review: <key> <URL of the verdict's comment>`.
+`Reviewed-Candidate` is the commit the PASS names. `Dydo-Merge` names the build that ran, since two
+builds can share a version: its id is the module version id the compiler derives from the assembly's
+content, and its commit the one it was built from. A conflict (`409`) is
 refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md#tickets)).
 
 Output on stdout, the captain's merge receipt:
