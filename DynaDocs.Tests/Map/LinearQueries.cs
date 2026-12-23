@@ -40,21 +40,21 @@ internal static class LinearQueries
         // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
         ["BoardIssues"] = $$"""
             query BoardIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { id name url issues(after: $after, filter: { or: [
+              project(id: $projectId) { name status { type }
+              documents(filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
+              issues(after: $after, filter: { or: [
                 { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
                 { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
               ] }) { {{PageInfo}} nodes {
-                {{Issue}} createdAt parent { id identifier labels(first: 10) { nodes { name color } } }
+                {{Issue}} createdAt updatedAt
+                parent { id identifier state { type } labels(first: 10) { nodes { name color } } }
                 attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
-                relations { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
-                inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
+                relations { {{PageInfo}} nodes { id type relatedIssue { id } } }
+                inverseRelations { {{PageInfo}} nodes { id type issue { id } } } } } }
             }
             """,
         ["IssueCommentsPage"] = $$"""
             query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
-            """,
-        ["ProjectContent"] = """
-            query ProjectContent($projectId: String!) { project(id: $projectId) { content } }
             """,
         ["IssueRelationsPage"] = $$"""
             query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {

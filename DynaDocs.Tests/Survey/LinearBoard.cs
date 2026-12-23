@@ -6,9 +6,9 @@ using static DynaDocs.Tests.Map.LinearJson;
 
 /// <summary>
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers
-/// dydo's queries: each Project issue a node with its relations both ways, issues outside the Project
-/// only as their far ends, and the Project body as <c>content</c>. Issue n is DYD-n, "Issue n", opened
-/// just after issue n-1. The board's read gets only what its filter asks for: open issues and completed Reviews.
+/// dydo's queries: each Project issue a node with its relations both ways, and issues outside the Project
+/// only as their far ends. Issue n is DYD-n, "Issue n", opened just after issue n-1 and changed just now.
+/// The board's read gets only what its filter asks for: open issues, completed Reviews and spec documents.
 /// </summary>
 internal sealed class LinearBoard
 {
@@ -18,7 +18,14 @@ internal sealed class LinearBoard
     private readonly List<(int Issue, string Json)> _comments = [];
     private readonly DateTimeOffset _today = DateTimeOffset.UtcNow.AddHours(-2);
 
-    public string Body { get; set; } = "";
+    /// <summary>What the first read of a ticket's comments holds; the rest is a page of its own.</summary>
+    public const int CommentsRead = 50;
+
+    /// <summary>The Project's documents, by title.</summary>
+    public List<string> Documents { get; } = [];
+
+    /// <summary>Linear's type for the Project's status.</summary>
+    public string Status { get; set; } = "started";
 
     /// <summary>Project issues per page; Linear's page holds 20.</summary>
     public int PageSize { get; set; } = 20;
@@ -57,6 +64,13 @@ internal sealed class LinearBoard
         return this;
     }
 
+    /// <summary>Its last change was this many minutes ago.</summary>
+    public LinearBoard Quiet(int number, int minutes)
+    {
+        _issues[number] = _issues[number] with { QuietMinutes = minutes };
+        return this;
+    }
+
     public LinearBoard Blocks(int from, int to, string? id = null) => Relate("blocks", from, to, id);
 
     public LinearBoard Related(int from, int to) => Relate("related", from, to, null);
@@ -86,17 +100,25 @@ internal sealed class LinearBoard
 
     public string Answer(LinearCall call)
     {
-        if (call.Operation == "ProjectContent")
-            return ProjectContent(Body);
         if (call.Operation == "IssueCommentsPage")
-            return $$"""{"data":{"issue":{"comments":{{Connection(string.Join(",", Of(_comments, int.Parse(call.Var("id")![3..], System.Globalization.CultureInfo.InvariantCulture)).Skip(10)))}} } } }""";
+            return $$"""{"data":{"issue":{"comments":{{Connection(string.Join(",", Of(_comments, int.Parse(call.Var("id")![3..], System.Globalization.CultureInfo.InvariantCulture)).Skip(CommentsRead)))}} } } }""";
 
         var board = call.Operation == "BoardIssues";
         var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)))
             .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, board)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
-        return IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
+        var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
+        return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
+    }
+
+    private string ProjectFields()
+    {
+        var specs = Documents.Where(title => title.StartsWith("Spec:", StringComparison.Ordinal))
+            .Select(title => $$"""{"title":"{{title}}","url":"https://linear.app/x/document/spec"}""");
+        return $$"""
+            "status":{"type":"{{Status}}"},"documents":{"nodes":[{{string.Join(",", specs)}}]},
+            """;
     }
 
     private static bool OnBoard(Item issue) =>
@@ -112,20 +134,23 @@ internal sealed class LinearBoard
     {
         var comments = Of(_comments, issue.Number).ToList();
         return $$"""
-            ,"createdAt":"{{Created(issue)}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
-            "comments":{{Connection(string.Join(",", comments.Take(10)), more: comments.Count > 10, cursor: "k10")}}
+            ,"createdAt":"{{Created(issue)}}","updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            "comments":{{Connection(string.Join(",", comments.Take(CommentsRead)), more: comments.Count > CommentsRead, cursor: "k1")}}
             """;
     }
 
     private string NodeOf(Item issue, bool board) => Node(
         Json(issue, board) + (board ? BoardFields(issue) : ""),
         relations: Connection(string.Join(",", _relations.Where(r => r.From == issue.Number)
-            .Select(r => Outgoing(r.Id, r.Type, Json(_issues[r.To]))))),
+            .Select(r => Outgoing(r.Id, r.Type, FarEnd(r.To, board))))),
         inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number)
-            .Select(r => Incoming(r.Id, r.Type, Json(_issues[r.From])))),
+            .Select(r => Incoming(r.Id, r.Type, FarEnd(r.From, board)))),
             more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
-    private string Json(Item issue, bool board = false)
+    // The board asks for a linked ticket's id alone; the map and the digest read it whole.
+    private string FarEnd(int number, bool board) => board ? $"\"id\":\"id-{number}\"" : Json(_issues[number], board);
+
+    private string Json(Item issue, bool board)
     {
         var json = Issue(
             issue.Number, issue.Type, issue.Project, issue.Assignee, parent: Parent(issue, board),
@@ -140,7 +165,8 @@ internal sealed class LinearBoard
     {
         if (issue.Parent is not { } parent)
             return "null";
-        var labels = board ? $",\"labels\":{Labels(_issues[parent].Labels.Split(','))}" : "";
+        var above = _issues[parent];
+        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))}" : "";
         return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
     }
 
@@ -152,5 +178,7 @@ internal sealed class LinearBoard
         public string? Title { get; init; }
 
         public int DaysOld { get; init; }
+
+        public int QuietMinutes { get; init; }
     }
 }

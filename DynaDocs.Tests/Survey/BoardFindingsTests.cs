@@ -1,0 +1,143 @@
+namespace DynaDocs.Tests.Survey;
+
+using DynaDocs.Tests.Map;
+
+/// <summary>
+/// The findings <c>dydo survey board</c> prints above the board, and the marks they leave on its rows: quiet work,
+/// shoulds left under a Done parent, one thread on two lanes, and a landed Project's spec (dydo 4.0.0 S23, S24;
+/// DR 070 §13 §14; dydo-commands-linear.md dydo survey).
+/// </summary>
+public sealed class BoardFindingsTests : IDisposable
+{
+    private const string Thread = "t3-thread://here/one";
+
+    private readonly LinearCase _case = LinearCase.Start();
+    private readonly LinearBoard _board = new();
+
+    public BoardFindingsTests() => _board.ServeOn(_case.Linear);
+
+    public void Dispose() => _case.Dispose();
+
+    private static string[] Board()
+    {
+        var run = SurveyRun.Run("board", "25acbbb9a90b");
+        Assert.True(run.Code == 0, $"exit {run.Code}, expected 0: {run.Stderr}");
+        return run.Lines;
+    }
+
+    private static string[] Findings() =>
+        [.. Board().SkipWhile(line => line != "Findings").Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from its last change or a later comment)")]
+    [InlineData("a ticket quiet 121 minutes", true)]
+    [InlineData("a ticket quiet 119 minutes", false)]
+    [InlineData("a quiet ticket not started", false)]
+    [InlineData("a quiet ticket with an open part", false)]
+    [InlineData("a quiet ticket with an open Review", false)]
+    [InlineData("a quiet ticket with only a should and a nit under it", true)]
+    [InlineData("a quiet sub-ticket", true)]
+    [InlineData("a quiet ticket with a liveness comment ten minutes ago", false)]
+    [InlineData("a quiet ticket whose last comment is older than its last change", true)]
+    public void QuietWork_RaisesLiveness_AfterTwoHours(string of, bool raised)
+    {
+        _board.Add(1, "started").Quiet(1, of.Contains("119", StringComparison.Ordinal) ? 119 : 121);
+        switch (of)
+        {
+            case "a quiet ticket not started": _board.Add(1).Quiet(1, 121); break;
+            case "a quiet ticket with an open part": _board.Add(2).Under(1, 2); break;
+            case "a quiet ticket with an open Review": _board.Review(2, "Review DYD-1", "started"); break;
+            case "a quiet ticket with only a should and a nit under it":
+                _board.Add(2, labels: "Bug,should").Under(1, 2).Add(3, labels: "nit").Under(1, 3);
+                break;
+            case "a quiet sub-ticket": _board.Add(2, "completed").Under(2, 1); break;
+            case "a quiet ticket with a liveness comment ten minutes ago":
+                _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: 110);
+                break;
+            case "a quiet ticket whose last comment is older than its last change": _board.Comment(1, "Started.", minute: -60); break;
+        }
+
+        Assert.Equal(raised ? ["liveness 1 in progress and quiet for 2 hours or more: DYD-1 2h. Each is marked \"quiet\" on its row."] : ["none"], Findings());
+        Assert.Equal(raised, Assert.Single(Board(), line => line.StartsWith("  DYD-1 ", StringComparison.Ordinal)).Contains(" | quiet 2h", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1374 coordinator ruling of 23 December (many quiet tickets are one line: a count, the oldest five, and a mark on every row)")]
+    public void ManyQuietTickets_AreOneLine_AndEachRowIsMarked()
+    {
+        for (var n = 1; n <= 7; n++)
+            _board.Add(n, "started").Quiet(n, n * 24 * 60);
+
+        Assert.Equal(
+            ["liveness 7 in progress and quiet for 2 hours or more: oldest DYD-7 7d, DYD-6 6d, DYD-5 5d, DYD-4 4d, DYD-3 3d. Each is marked \"quiet\" on its row."],
+            Findings());
+        Assert.Equal(7, Board().Count(line => line.Contains(" | quiet ", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S23 T14 (open shoulds under a Done parent past 7 days, or past survey.shouldDays in dydo.json)")]
+    [InlineData("completed", 8, null, true)]
+    [InlineData("completed", 6, null, false)]
+    [InlineData("started", 8, null, false)]
+    [InlineData("completed", 6, 5, true)]
+    [InlineData("completed", 8, 9, false)]
+    public void AnOldShould_UnderADoneParent_IsListed(string parent, int days, int? setting, bool listed)
+    {
+        if (setting is { } limit)
+            File.WriteAllText(Path.Combine(_case.Env.Project, "dydo.json"), $$"""{"survey":{"shouldDays":{{limit}} } }""");
+        _board.Add(1, parent).Add(2, labels: "Bug,should").Under(1, 2).Aged(2, days);
+
+        Assert.Equal(
+            listed ? [$"old-should 1 open past {setting ?? 7} days under a Done parent: DYD-2 {days}d. Each is marked \"parent Done\" below."] : ["none"],
+            Findings());
+        Assert.Contains($"  should DYD-2 {days}d Issue 2{(listed ? " | parent Done" : "")}", Board());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S23 (one thread link on two open tickets where neither is part of the other)")]
+    [InlineData(null, "DYD-1, DYD-3")]
+    [InlineData(1, null)]
+    [InlineData(2, null)]
+    public void OneThread_HoldingTwoLanes_IsListed(int? above, string? listed)
+    {
+        // DYD-2 is part of DYD-1; DYD-3 stands alone, or is part of one of them.
+        _board.Add(1, "started").Add(2, "started").Under(1, 2).Add(3, "started");
+        if (above is { } parent)
+            _board.Under(parent, 3);
+        foreach (var held in new[] { 1, 2, 3 })
+            _board.Attach(held, "T3 · writer · model", Thread);
+
+        Assert.Equal(
+            listed is null ? ["none"] : [$"shared-thread {Thread} is the recorded holder of {listed}, and none of them is part of another"],
+            Findings());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S23 S14 (a landed Project that still has its spec document)")]
+    [InlineData("completed", "Spec: Map", true)]
+    [InlineData("completed", "Grilling A", false)]
+    [InlineData("started", "Spec: Map", false)]
+    public void ALandedProject_WithASpec_IsListed(string status, string document, bool listed)
+    {
+        _board.Status = status;
+        _board.Documents.Add(document);
+
+        Assert.Equal(listed ? ["spec-left Spec: Map https://linear.app/x/document/spec: the Project is completed"] : ["none"], Findings());
+    }
+
+    [Theory]
+    [Trait("Job", "contract: configuration.md survey (a dydo.json that cannot be read, or a threshold that is not positive, stops the run, never a silent default)")]
+    [InlineData("{ not json")]
+    [InlineData("""{"survey":{"shouldDays":0}}""")]
+    public void AnUnusableConfig_Exits2_BeforeAnyRequest(string config)
+    {
+        File.WriteAllText(Path.Combine(_case.Env.Project, "dydo.json"), config);
+
+        var run = SurveyRun.Run("board", "25acbbb9a90b");
+
+        Assert.Equal(2, run.Code);
+        Assert.Contains("dydo.json", run.Stderr);
+        Assert.Empty(run.Stdout);
+        Assert.Empty(_case.Linear.Calls);
+    }
+}

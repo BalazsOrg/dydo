@@ -45,18 +45,14 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         }
         """;
 
-    private static readonly string ProjectIssuesQuery = IssuesQuery("ProjectIssues");
-
-    // Every read of a Project's issues is this one query, so the map, the digest and the board cannot disagree.
-    private static string IssuesQuery(string operation, string filter = "", string fields = "") => $$"""
-        query {{operation}}($projectId: String!, $after: String) {
+    private const string ProjectIssuesQuery = """
+        query ProjectIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
             id name url
-            issues(first: 20, after: $after{{filter}}) {
+            issues(first: 20, after: $after) {
               pageInfo { hasNextPage endCursor }
               nodes {
                 ...IssueFields
-                {{fields}}
                 relations(first: 10) {
                   pageInfo { hasNextPage endCursor }
                   nodes { id type relatedIssue { ...IssueFields } }
@@ -70,12 +66,6 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
           }
         }
         """ + IssueFields;
-
-    private const string ProjectContentQuery = """
-        query ProjectContent($projectId: String!) {
-          project(id: $projectId) { content }
-        }
-        """;
 
     private const string IssueRelationsPageQuery = """
         query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {
@@ -113,32 +103,20 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         (await ReadGraphAsync(projectId, ct)).Graph;
 
     /// <summary>
-    /// The graph plus what <c>dydo survey</c> reads beyond it: the Project body (<c>content</c>, the long
-    /// markdown, empty when unset), every graph issue's priority, Linear's 0 meaning none, and every
-    /// Project issue's parent identifier, whether the parent is in the graph or not.
+    /// The graph plus what <c>dydo survey</c> reads beyond it: every graph issue's priority, Linear's 0 meaning none.
     /// </summary>
     public async Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct)
     {
-        var (graph, priorities, parents) = await ReadGraphAsync(projectId, ct);
-        var project = Found(
-            await linear.QueryAsync(ProjectContentQuery, new() { ["projectId"] = graph.Project.Id }, ct),
-            "project", $"Linear has no project {projectId}.");
-        return new LinearProjectRead(graph, OptionalText(project, "content") ?? "", priorities, parents);
+        var (graph, priorities) = await ReadGraphAsync(projectId, ct);
+        return new LinearProjectRead(graph, priorities);
     }
 
-    private async Task<(MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents)> ReadGraphAsync(
+    private async Task<(MapGraph Graph, Dictionary<string, double> Priorities)> ReadGraphAsync(
         string projectId, CancellationToken ct)
-    {
-        var (project, nodes, sightings) = await ReadIssuesAsync(ProjectIssuesQuery, projectId, ct);
-        return Normalize(project, nodes, sightings);
-    }
-
-    private async Task<(JsonElement Project, List<JsonElement> Nodes, List<Sighting> Sightings)> ReadIssuesAsync(
-        string query, string projectId, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
-        await PageAsync(query, new() { ["projectId"] = projectId },
+        await PageAsync(ProjectIssuesQuery, new() { ["projectId"] = projectId },
             data =>
             {
                 project = Found(data, "project", $"Linear has no project {projectId}.");
@@ -151,21 +129,14 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         foreach (var node in kept)
             await CollectRelationsAsync(node, sightings, ct);
 
-        return (project, kept, sightings);
+        return Normalize(project, kept, sightings);
     }
 
-    private static (MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents) Normalize(
+    private static (MapGraph, Dictionary<string, double>) Normalize(
         JsonElement project, List<JsonElement> nodes, List<Sighting> sightings)
     {
         var issues = nodes.Select(ToIssue).ToList();
-        var priorities = new Dictionary<string, double>();
-        var parents = new Dictionary<string, string>();
-        foreach (var node in nodes)
-        {
-            priorities[Text(node, "id")] = Priority(node);
-            if (Optional(node, "parent") is { } parent)
-                parents[Text(node, "id")] = Text(parent, "identifier");
-        }
+        var priorities = nodes.ToDictionary(node => Text(node, "id"), Priority);
         var external = new List<MapIssue>();
         var relations = new List<MapRelation>();
         var seen = new HashSet<string>();
@@ -185,7 +156,7 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
 
         return (new MapGraph(
             new MapGraphProject(Text(project, "id"), Text(project, "name"), Text(project, "url")),
-            issues, external, relations), priorities, parents);
+            issues, external, relations), priorities);
     }
 
     private async Task CollectRelationsAsync(JsonElement node, List<Sighting> sightings, CancellationToken ct)

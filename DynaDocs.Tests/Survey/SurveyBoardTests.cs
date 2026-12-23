@@ -52,7 +52,7 @@ public sealed class SurveyBoardTests : IDisposable
 
         Assert.Matches(@"^dydo survey board Map \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ: 5 open$", lines[0]);
         Assert.Equal(["Group DYD-1", "DYD-1", "DYD-2", "DYD-4", "DYD-5", "Group DYD-3", "DYD-3"],
-            lines.Skip(1).TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal))
+            lines.SkipWhile(line => !line.StartsWith("Group", StringComparison.Ordinal)).TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal))
                 .Select(line => line.StartsWith("Group", StringComparison.Ordinal) ? line : line.Trim().Split(' ')[0]));
     }
 
@@ -124,11 +124,11 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "edge: a verdict or a click record past the ten comments the first read asks for")]
-    public void CommentsPastTheFirstTen_AreRead()
+    [Trait("Job", "edge: a verdict or a click record past the comments the first read asks for")]
+    public void CommentsPastTheFirstRead_AreRead()
     {
         _board.Add(1, "started").Review(2, "Review DYD-1");
-        for (var n = 0; n < 10; n++)
+        for (var n = 0; n < LinearBoard.CommentsRead; n++)
             _board.Comment(2, $"Note {n}");
         _board.Comment(2, PassLine);
 
@@ -139,10 +139,10 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: dydo 4.0.0 S22 (open shoulds with their age, a Done parent's included, and open nits)")]
     public void OpenShouldsAndNits_AreListed()
     {
-        _board.Add(1, "completed").Add(2, labels: "Bug,should").Under(1, 2).Aged(2, 9).Add(3, "backlog", labels: "nit")
+        _board.Add(1, "completed").Add(2, labels: "Bug,should").Under(1, 2).Aged(2, 3).Add(3, "backlog", labels: "nit")
             .Add(4, "completed", labels: "Bug,should");
 
-        Assert.Equal(["should DYD-2 9d Issue 2", "nit DYD-3 Issue 3"], Under("Open shoulds and nits"));
+        Assert.Equal(["should DYD-2 3d Issue 2", "nit DYD-3 Issue 3"], Under("Open shoulds and nits"));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class SurveyBoardTests : IDisposable
     public void AFailurePartWay_PrintsNoBoard()
     {
         _board.Add(1, "started");
-        for (var n = 0; n < 11; n++)
+        for (var n = 0; n <= LinearBoard.CommentsRead; n++)
             _board.Comment(1, $"Note {n}");
         Linear.Serve(call => call.Operation == "BoardIssues" ? _board.Answer(call) : """{"data":{"issue":null}}""");
 

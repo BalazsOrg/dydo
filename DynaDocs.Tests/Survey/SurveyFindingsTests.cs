@@ -7,7 +7,7 @@ using static DynaDocs.Tests.Map.LinearJson;
 /// The findings <c>dydo survey</c> prints for a Project, read through the command from a fake Linear:
 /// <c>unblocked</c>, <c>pickable</c>, <c>uncontracted</c> and <c>question-no-priority</c>, closed meaning
 /// a completed, canceled or duplicate state, sorted by kind and then key (dydo-commands-linear.md dydo
-/// survey; DR 063 §2 §4). DR 070 retires the ledger kinds and <c>started-unassigned</c>, so no case reads them.
+/// survey; DR 063 §2 §4 as DR 070 §15 leaves them). Each case reads every finding printed.
 /// </summary>
 public sealed class SurveyFindingsTests : IDisposable
 {
@@ -41,7 +41,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-1"], run.KeysOf("unblocked"));
-        Assert.StartsWith("unblocked DYD-1 Issue 1 — every blocker is closed", run.Kept.Single(l => l.StartsWith("unblocked", StringComparison.Ordinal)));
+        Assert.StartsWith("unblocked DYD-1 Issue 1 — every blocker is closed", run.Findings.Single(l => l.StartsWith("unblocked", StringComparison.Ordinal)));
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-9"], run.KeysOf("unblocked"));
-        Assert.StartsWith("unblocked DYD-9 Issue 9 — every blocker in the Project's graph is closed", run.Kept.Single());
+        Assert.StartsWith("unblocked DYD-9 Issue 9 — every blocker in the Project's graph is closed", run.Findings.Single());
     }
 
     [Theory]
@@ -114,7 +114,7 @@ public sealed class SurveyFindingsTests : IDisposable
         var run = Survey();
 
         Assert.Equal(["DYD-1", "DYD-5"], run.KeysOf("uncontracted"));
-        Assert.Contains("uncontracted DYD-1 Issue 1 — Backlog, unassigned, no open blocker", run.Kept);
+        Assert.Contains("uncontracted DYD-1 Issue 1 — Backlog, unassigned, no open blocker", run.Findings);
         Assert.Empty(run.KeysOf("pickable"));
     }
 

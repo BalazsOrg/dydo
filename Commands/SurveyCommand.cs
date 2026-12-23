@@ -2,12 +2,14 @@ namespace DynaDocs.Commands;
 
 using System.CommandLine;
 using System.Globalization;
+using System.Text.Json;
+using DynaDocs.Services;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Survey;
 using DynaDocs.Utils;
 
 /// <summary>
-/// <c>dydo survey [board] &lt;project&gt;</c>: print one Project's lane findings or open work.
+/// <c>dydo survey [board] &lt;project&gt;</c>: print one Project's open work, or what is free to pick up.
 /// It reads through <c>dydo map</c>'s <see cref="LinearReader"/> and writes nothing anywhere.
 /// </summary>
 public static class SurveyCommand
@@ -27,7 +29,7 @@ public static class SurveyCommand
         };
 
         var command = new Command("survey",
-            "Print one Linear Project's lane digest or use 'survey board <project>' for open work. Read-only. Needs LINEAR_API_KEY.");
+            "Print what is free to pick up in one Linear Project, or with 'survey board <project>' its open work and findings. Read-only. Needs LINEAR_API_KEY.");
         command.Arguments.Add(projectArgument);
         command.SetAction((parseResult, ct) => RunAsync(
             parseResult.GetValue(projectArgument) ?? [],
@@ -57,6 +59,10 @@ public static class SurveyCommand
             return ExitCodes.ToolError;
         }
 
+        var shouldDays = BoardFindings.DefaultShouldDays;
+        if (board && !TryReadShouldDays(ref shouldDays))
+            return ExitCodes.ToolError;
+
         using var http = new HttpClient();
         var reader = new LinearReader(new LinearGraphQL(
             http, new Uri(string.IsNullOrEmpty(endpoint) ? LinearEndpoint : endpoint), apiKey));
@@ -66,7 +72,7 @@ public static class SurveyCommand
             if (board)
             {
                 var snapshot = await reader.ReadBoardAsync(projectId, ct);
-                Console.WriteLine(SurveyBoard.Render(snapshot, clock.GetUtcNow()));
+                Console.WriteLine(SurveyBoard.Render(snapshot, shouldDays, clock.GetUtcNow()));
                 return ExitCodes.Success;
             }
 
@@ -92,5 +98,23 @@ public static class SurveyCommand
         foreach (var finding in findings)
             Console.WriteLine(finding);
         return ExitCodes.Success;
+    }
+
+    // The nearest dydo.json may set the threshold; a run outside any project takes the default.
+    private static bool TryReadShouldDays(ref int days)
+    {
+        try
+        {
+            days = new ConfigService().LoadConfig()?.Survey?.ShouldDays ?? days;
+            if (days > 0)
+                return true;
+            Console.Error.WriteLine($"dydo survey: survey.shouldDays in dydo.json is {days}; it must be a positive whole number.");
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"dydo survey: dydo.json cannot be read: {ex.Message}");
+            return false;
+        }
     }
 }

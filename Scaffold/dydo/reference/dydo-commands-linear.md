@@ -73,40 +73,104 @@ fake Linear, not a user setting.
 
 ### dydo survey
 
-Print a read-only digest of one Linear Project's lanes.
+Print what is free to pick up in one Linear Project, or a board of its open work.
 
 ```bash
 dydo survey 4e6aa9da-f325-4b53-a318-deba4b1b4d26                          # by Project UUID
 dydo survey 25acbbb9a90b                                                  # by slugId
 dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by Project URL
+dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
 `dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it. Without a key it prints
-the same key help as [dydo map](#dydo-map) and exits `2` before any request. It reads the Project's
-non-archived issues, the issues linked from them, their `blocks` and `related` relations, each
-issue's priority, and the Project body.
+the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 
-The ledger is the body section under the first `##` heading containing "ledger", in any case, up to
-the next `##` heading, read as markdown. Its rows are table rows, with or without edge pipes, and
-list items with their continuation lines and the prose under them, quotes included; a nested list
-item or table row is a row of its own, and code holds no rows, no identifiers and no headings. A row
-names every issue identifier in it, bare or inside a Linear link. Closed means a `completed`, `canceled` or
+#### Board
+
+`dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
+proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
+work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+A read that fails part way exits `2` and prints no board. Treat the output as private, because it
+can hold thread links.
+
+The read takes about 30 requests and 20 seconds for a Project of 350 open tickets and 550 completed Reviews.
+
+**Findings.** What asks for an officer's look comes first, or `none`. A kind that names more than five
+tickets gives the count and the oldest five, and marks every one of them on its row below.
+
+| Kind | Finding |
+|---|---|
+| `liveness` | A sub-ticket in progress and quiet for 2 hours, or a top-level ticket in progress and quiet for 2 hours with no open part. Its row says `quiet <time>`. |
+| `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in `dydo.json` changes the days. Its line in the list of shoulds says `parent Done`. |
+| `shared-thread` | One thread link is the recorded holder of two or more tickets, and none of them is part of another. |
+| `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
+
+Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
+comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
+stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
+ticket. A should or a nit is no part, because it waits by design.
+
+**Groups.** A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews
+form one group, the oldest first. A row reads:
+
+```text
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY>
+```
+
+- `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
+  `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means no link is recorded.
+- `now` names each started sub-ticket, and each started Review of the ticket.
+- `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
+  last verdict up.
+
+**Which ticket a Review judged.** The keys that open its title decide: `Review DYD-1 …`,
+`Review r2: DYD-1 …`, `Review DYD-1 and DYD-2 …`. Without one it is the Review's parent, or, with no
+parent, its only linked ticket. So a Review that sits beside its ticket names it in its title. A Review
+under another Review is a seat of it and gives no verdict.
+
+**What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
+such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It
+reads `unknown` when no line does, when lines disagree, or when the newest round fits several tickets.
+An older verdict never stands in for it.
+
+**Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
+
+**Waiting on the user, as recorded in Linear (not verified).** Each open `HITL` ticket with its state and
+recorded holder, then each click request an open ticket records for a one-way PR. The request and its end are
+top-level comments on the change's ticket that open with one of these lines:
+
+```text
+Click requested: <PR URL>
+Click withdrawn: <PR URL>
+Click landed: <PR URL>
+```
+
+The newest line for a PR counts. A record that names no single PR, or two newest records that
+disagree, prints as `click unknown`.
+
+#### Digest
+
+`dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
+their `blocks` and `related` relations, and each issue's priority. Closed means a `completed`, `canceled` or
 `duplicate` state; every other state, backlog and triage included, is open.
+
+The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
+it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
+`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches.
+Both checks ignore case. Neither finding authorizes dispatch.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 
 | Kind | Finding |
 |---|---|
-| `no-ledger` | The body has no ledger section; its key is `-`. Every open issue is then `unlaned`. |
-| `pickable` | An unstarted, unassigned Project issue with no open blocker, as the map draws it, and not already `unblocked`. |
+| `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
 | `question-no-priority` | An open Project issue labelled `Question` with no priority. |
-| `stale-row` | A ledger row whose named issues in the read graph are all closed, unless it is a table row whose `State` cell, the column under a `State` header, is `done` (trimmed, any case, backticks allowed). A list item, or a row of a table with no `State` column, is always stale then. |
-| `started-unassigned` | A started Project issue with no assignee. |
 | `unblocked` | An open, unassigned issue in the Project or linked from it, with at least one `blocks` relation into it and every blocker closed. For a linked issue, only the blockers in the Project's graph are seen. |
-| `uncontracted` | An unassigned Backlog Project issue with no open blocker, waiting to be contracted to `Todo`. |
-| `unlaned` | An open Project issue that no ledger row names, nor its parent's. |
+| `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
 
 A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or
 Linear Project URL, and an unknown Project, are usage errors with exit `2`; the message names what
