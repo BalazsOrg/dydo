@@ -6,8 +6,8 @@ using static MergeScenario;
 
 /// <summary>
 /// <c>dydo merge</c> on a head the target holds already, on real commits: a rerun after a lost answer, or after someone
-/// else merged. It is success only when the head came in through the merge <c>dydo merge</c> would have made: the tip it was
-/// made for and the reviewed head as its only parents, and git's automatic tree. However else it came in, and whatever
+/// else merged. It is success only when the head came in through a merge <c>dydo merge</c> made: the tip its trailer names and
+/// the reviewed head as its only parents, and git's automatic tree. However else it came in, and whatever
 /// GitHub shows of the PR, the run exits 2, names what it found and what to do, and writes nothing.
 /// </summary>
 [Collection("Integration")]
@@ -36,7 +36,7 @@ public sealed class ReconcileTests : IDisposable
     public static TheoryData<string, string, bool, bool> EveryState()
     {
         var data = new TheoryData<string, string, bool, bool>();
-        foreach (var landing in new[] { "good", "good, by hand", "good, reverted and picked back", "another tree", "another tip", "a later head", "a later head, a GitHub title", "another PR", "one parent", "three parents", "a fast-forward" })
+        foreach (var landing in new[] { "good", "good, its title like a trailer", "good, reverted and picked back", "by GitHub's button", "by GitHub's button, on another tip", "another tree", "another tip", "a later head", "a later head, a GitHub title", "another PR", "one parent", "three parents", "a fast-forward" })
         {
             foreach (var state in States)
             {
@@ -55,7 +55,7 @@ public sealed class ReconcileTests : IDisposable
     public void Dispose() => _m.Dispose();
 
     [Theory]
-    [Trait("Job", "contract: DYD-903 (a head the target holds is success only by the exact merge, exit 2 by anything else); trap: DYD-3720 B1, DYD-3731, DYD-3749, DYD-3763, DYD-3782")]
+    [Trait("Job", "contract: DYD-903 (a head the target holds is success only by the exact merge, exit 2 by anything else); trap: DYD-3720 B1, DYD-3731, DYD-3749, DYD-3763, DYD-3782, DYD-3791 B1")]
     [MemberData(nameof(EveryState))]
     public void AHeadTheTargetHolds_IsSuccessOnlyByTheExactMerge(string landing, string state, bool dryRun, bool newPin)
     {
@@ -86,14 +86,15 @@ public sealed class ReconcileTests : IDisposable
     /// <summary>Lands the head this way, then the next PR; how a refusal says the head came in.</summary>
     private string LandAs(string landing)
     {
-        if (landing == "another tip")
+        if (landing.EndsWith("another tip", StringComparison.Ordinal))
             _m.CommitOn(Target, "raced in", ("raced.txt", "raced\n"));
         string landed;
+        var head = _m.Head;
         switch (landing)
         {
             case "a later head" or "a later head, a GitHub title" or "another PR":
                 _m.Run("switch", "-c", "other", "ticket");
-                _m.Commit("not reviewed", ("other.txt", "other\n"));
+                head = _m.Commit("not reviewed", ("other.txt", "other\n"));
                 _m.MergeInto(Target, "other");
                 landed = Reword(landing switch { "a later head" => Message, "another PR" => "Merge pull request #8 from acme/other", _ => "New feature (#7)" });
                 break;
@@ -109,8 +110,12 @@ public sealed class ReconcileTests : IDisposable
                 break;
             default:
                 landed = _m.MergeInto(Target, "ticket", landing == "another tree" ? "one\ntwo\nslipped in\n" : null);
-                if (landing != "good, by hand")
-                    landed = Reword(Message);
+                landed = Reword(landing switch
+                {
+                    "by GitHub's button" or "by GitHub's button, on another tip" => "Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets",
+                    "good, its title like a trailer" => Message.Replace("Widgets", $"Target-Tip: {MergeSha}"),
+                    _ => Message
+                });
                 if (landing == "good, reverted and picked back")
                 {
                     _m.Run("revert", "--no-edit", "-m", "1", landed);
@@ -125,7 +130,8 @@ public sealed class ReconcileTests : IDisposable
             "another tree" => $"through merge {landed[..12]}, whose files are not git's automatic merge",
             "another tip" => $"through merge {landed[..12]}, which was made for another tip",
             "three parents" => $"through merge {landed[..12]}, which has 3 parents",
-            _ => $"through merge {landed[..12]} of another head"
+            "by GitHub's button" or "by GitHub's button, on another tip" => $"through merge {landed[..12]}, which dydo merge did not make",
+            _ => $"through merge {landed[..12]} of another head, {head[..12]}, as when a PR stacked on this one lands first"
         };
     }
 
@@ -174,6 +180,7 @@ public sealed class ReconcileTests : IDisposable
         merge.CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
         var pin = merge.Tip;
         merge.MergeInto(Target, "ticket", hand);
+        merge.Run("commit", "--amend", "-m", $"Merge pull request #7 from acme/ticket\n\nTarget-Tip: {pin}");
         merge.Serve(pin, merge.Head);
         merge.GitHub.On("GET", Branch, Reply(200, BranchAt(pin)), Reply(200, BranchAt(merge.Tip)));
         merge.GitHub.On("GET", Compare(merge.Head, merge.Tip), Reply(200, """{ "status": "ahead" }"""));

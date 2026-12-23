@@ -115,8 +115,9 @@ the base pin only adds a refusal. In order, it checks:
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
 - **A SHA already in the base first:** when its feature branch (as below) holds the SHA, for a closed PR and
   for one GitHub still shows as open, in a dry run too, the run prints `already integrated` and exits `0`
-  only if the SHA came in through the merge this command makes: the tip it was made for and the SHA as
-  its only parents, and git's automatic tree. So a rerun after a landing or a lost answer is safe. A SHA
+  only if the SHA came in through a merge this command made: the tip its `Target-Tip` trailer names and
+  the SHA as its only parents, and git's automatic tree. A merge made with GitHub's button has no such
+  trailer and does not count. So a rerun after a landing or a lost answer is safe. A SHA
   that came in any other way exits `2`: the `error:` line names the merge it came in through and how that
   differs. When another PR built on this one was meant to bring it in, close this PR by hand; otherwise
   what landed needs merge review. A PR GitHub says is merged also exits `2` when no read of the branch

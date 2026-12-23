@@ -50,8 +50,8 @@ internal sealed partial class PullRequestMerge
                 + "the merge landed and its actual tree needs merge review");
     }
 
-    // The target holds the SHA already, or GitHub says the PR is merged. This run did not land it, so it says success only for the
-    // merge it would have made, and otherwise names what the head came in through and leaves the judgement to a person.
+    // The target holds the SHA already, or GitHub says the PR is merged. This run did not land it, so it says success only for a
+    // merge this command made, and otherwise names what the head came in through and leaves the judgement to a person.
     // GitHub's reads can lag behind its answers, so the branch is read again after each pause.
     private int VouchFor(PullRequest pull)
     {
@@ -76,8 +76,9 @@ internal sealed partial class PullRequestMerge
         }
     }
 
-    // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The tip it
-    // was made for is the one its trailer records; a merge dydo did not write records none.
+    // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
+    // Target-Tip line is the one this command writes, below the PR's title, and names the tip it was approved on. Without one
+    // nobody approved the merge on its first parent, however good its files are.
     private string? Departure(TargetCommit? entry)
     {
         if (entry is not { Parents.Count: >= 2 })
@@ -86,9 +87,11 @@ internal sealed partial class PullRequestMerge
         if (entry.Parents.Count > 2)
             return $"{through}, which has {entry.Parents.Count} parents";
         if (entry.Parents[1] != _sha)
-            return $"{through} of another head";
+            return $"{through} of another head, {Short(entry.Parents[1])}, as when a PR stacked on this one lands first";
         var first = entry.Parents[0];
-        if (TargetTipRegex().Matches(entry.Message).Any(trailer => trailer.Groups["pin"].Value != first))
+        if (TargetTipRegex().Matches(entry.Message).LastOrDefault() is not { } trailer)
+            return $"{through}, which dydo merge did not make";
+        if (trailer.Groups["pin"].Value != first)
             return $"{through}, which was made for another tip";
         return _commits.Merge(first, _sha).Tree == _commits.Read(entry.Sha).Tree ? null : $"{through}, whose files are not git's automatic merge";
     }
