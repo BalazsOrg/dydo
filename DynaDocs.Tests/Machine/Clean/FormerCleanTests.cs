@@ -127,6 +127,7 @@ public sealed class FormerCleanTests : IDisposable
     [InlineData("commit gone")]
     [InlineData("file missing")]
     [InlineData("patch damaged")]
+    [InlineData("patch changes a file the entry does not list")]
     [InlineData("--remote")]
     [InlineData("rebuild stopped")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive restore, a refused restore of uncommitted work changes no branch, folder or registration and keeps the entry")]
@@ -153,6 +154,8 @@ public sealed class FormerCleanTests : IDisposable
                 File.WriteAllText(Path.Combine(entry, "tracked.patch"), File.ReadAllText(Path.Combine(entry, "tracked.patch")).Replace(" hello", " hallo", StringComparison.Ordinal));
                 break;
         }
+        if (why == "patch changes a file the entry does not list")
+            File.AppendAllText(Path.Combine(entry, "tracked.patch"), "diff --git a/extra.txt b/extra.txt\nnew file mode 100644\n--- /dev/null\n+++ b/extra.txt\n@@ -0,0 +1 @@\n+extra\n");
         var before = (Git(_case.Main, "for-each-ref").Text, Git(_case.Main, "worktree", "list", "--porcelain").Text, Files(_case.Root));
 
         string[] option = why == "--remote" ? ["--remote"] : [];

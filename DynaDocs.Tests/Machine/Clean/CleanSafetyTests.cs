@@ -181,6 +181,28 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
     }
 
+    // A required filter that cannot write its files back, as with a locked git-crypt or a missing Git LFS.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean rebuilds the changed files the way restore does before it removes anything; a worktree that could not come back is kept, DYD-3807 blocker 4 and DYD-3882")]
+    public void AWorktreeThatCouldNotBeRebuilt_IsKept()
+    {
+        var tree = _case.AddWorktree("feature");
+        Git(_case.Main, "config", "filter.locked.clean", "cat");
+        Git(_case.Main, "config", "filter.locked.smudge", "false");
+        Git(_case.Main, "config", "filter.locked.required", "true");
+        Write(tree, ".gitattributes", "readme.md filter=locked\n");
+        Commit(tree, "a filter");
+        Write(tree, "readme.md", "changed\n");
+        var before = Work(tree);
+
+        var (code, stdout, _) = _case.Clean("feature");
+
+        Assert.Equal(2, code);
+        Assert.Contains("nothing was removed", LineFor(stdout, tree));
+        Assert.Equal(before, Work(tree));
+        Assert.Empty(_case.ArchiveEntries());
+    }
+
     // An exception the command does not catch ends the run where a kill would, with the archive's lock released by the system.
     [Theory]
     [InlineData("before-proof", 0)]
