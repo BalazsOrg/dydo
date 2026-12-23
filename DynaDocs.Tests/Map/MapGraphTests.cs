@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
-using DynaDocs.Tests.Survey;
 using static LinearJson;
 
 /// <summary>

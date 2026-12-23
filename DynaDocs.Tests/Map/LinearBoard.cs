@@ -1,8 +1,7 @@
-namespace DynaDocs.Tests.Survey;
+namespace DynaDocs.Tests.Map;
 
 using System.Text.Json;
-using DynaDocs.Tests.Map;
-using static DynaDocs.Tests.Map.LinearJson;
+using static LinearJson;
 
 /// <summary>
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers

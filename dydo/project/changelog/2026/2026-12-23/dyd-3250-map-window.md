@@ -28,7 +28,7 @@ creates that folder, as `dydo mode` does.
 
 - `Services/Map/LinearReader.Map.cs` (new), `Services/Map/LinearReader.cs`, `Services/Map/LinearReader.Board.cs`,
   `Services/Map/MapSnapshotCache.cs`, `Services/Map/Contract/MapIssue.cs` and `Services/Map/Contract/MapGraph.cs`
-- `DynaDocs.Tests/Map/` and `DynaDocs.Tests/Survey/LinearBoard.cs`
+- `DynaDocs.Tests/Map/`, where `LinearBoard.cs` moved from `DynaDocs.Tests/Survey/`
 - `viewer/src/api/types.ts`, `viewer/src/graph/testIssues.ts`, `viewer/fixtures/loadGraph.ts` (new),
   `viewer/fixtures/fixtures.test.ts` and `viewer/e2e/`
 - `dydo/reference/dydo-commands-linear.md`, its scaffold copy and this entry

@@ -35,7 +35,7 @@ export async function serveFixtures(page: Page): Promise<Served> {
   return served;
 }
 
-export function fixture<T>(name: string): T {
+function fixture<T>(name: string): T {
   return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }
 

@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
-using DynaDocs.Tests.Survey;
 
 /// <summary>
 /// Which tickets <c>dydo map</c> shows: a Project's open ones, those closed in the last three days, and every closed
