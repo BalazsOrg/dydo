@@ -82,20 +82,147 @@ fake Linear, not a user setting.
 
 ### dydo survey
 
-Print a read-only digest of one Linear Project's lanes.
+Print a read-only digest or board for one Linear Project.
 
 ```bash
 dydo survey 4e6aa9da-f325-4b53-a318-deba4b1b4d26                          # by Project UUID
 dydo survey 25acbbb9a90b                                                  # by slugId
 dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by Project URL
+dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
 `dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
-the same key help as [dydo map](#dydo-map) and exits `2` before any request. It reads the Project's
-non-archived issues, the issues linked from them, their `blocks` and `related` relations, each
-issue's priority, and the Project body.
+the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+#### Board
+
+`dydo survey board <project>` groups open tickets by parent, blocking links and active Reviews.
+Groups appear oldest first. Each row gives the state, labels, age in whole days, recorded holder
+and any running parts or Reviews. On a started ticket, the board shows the latest recorded T3
+thread link from a `T3 · <role> · <model>` attachment or a one-line top-level comment.
+A dash means there is no unique link to show. The board cannot verify who still holds the ticket.
+Treat the output as private because it can contain those links. The board follows additional
+pages of labels, attachments and comments. The read fails before printing the board if labels
+or pagination metadata are incomplete or a continuation cursor is missing or repeated.
+
+The board considers work related to or blocking a Review, including closed tickets and
+links outside the Project. It reads parent labels even when the parent has closed and has no
+row. A Review under another Review contributes findings only. A running root Review appears
+under `now` while the last completed result remains visible.
+
+The newest completed round by creation time determines the verdict. The Review must be a
+linked sibling of the work. With no ticket key in the title, exactly one linked work ticket
+must qualify. With keys, the title must start with the subject key or with `Review` followed
+by the key. After `Review` the board accepts an optional round (`r6` or `round 6`) and an
+optional separator (`of`, `for`, a colon, a middle dot or a dash). Matching ignores case.
+Only one linked work key may appear in the title. For example, `Review r6: DYD-1` identifies
+DYD-1. A later phrase such as `following review for DYD-10` cannot select DYD-10.
+If the evidence disagrees, the board shows `unknown` for the linked work and any directly
+named subject. Missing links, placement under the wrong parent, ambiguous matches and ties
+between the newest rounds also give `unknown` in place of an older verdict.
+
+Only the root Review captain gives a [verdict](./linear-workspace-standard.md#communication-and-evidence).
+Exactly one top-level comment must declare a verdict. Replies do not count. A declaration
+starts with `PASS` or `FAIL`, optionally preceded by `Verdict:`, on a heading or ordinary line.
+The word must end the line or be followed by a dash, middle dot, colon, comma or period.
+Only headings and scope lines may precede the declaration. The Review's scope must appear
+once, as a field in the declaration (for example `## FAIL · Ticket review`) or on its own
+line, optionally prefixed with `Scope:`. A mention in discussion cannot establish scope.
+
+The board reads each Markdown heading as one unit. In a heading underlined with
+`---` or `===` (Setext), line breaks become spaces. A wrapped `Ticket review` can
+therefore name the scope. A heading that reads `Previous round Ticket review` cannot.
+Likewise, `Notes from earlier Blockers` ends the previous section without opening a
+`Blockers` section. Emphasis and link labels follow the same rule.
+
+The board matches the text Markdown displays. It decodes character references once,
+so `Block&#101;rs` reads as `Blockers` and `Block&#120;ers` reads as `Blockxers`.
+Heading markers, list markers and emphasis delimiters are part of Markdown structure.
+Visible punctuation stays in the text. For example, `**FAIL**` declares a verdict,
+while `\# FAIL` and `\*\*FAIL\*\*` do not.
+
+A PASS needs exactly one ordinary line outside headings and list items in this form,
+using `code`, `docs` or `merge` and two full 40-digit hexadecimal SHAs.
+
+```text
+PASS - rubric/type: code; candidate <head SHA>; base <base SHA>
+```
+
+This line can declare PASS itself. In that case it starts the verdict body. When it
+follows a PASS declaration, it supplies only the candidate and base. It leaves the
+current section open, so a list under `Blockers` still counts and entries under
+`Shoulds` or `Nits` remain outside the blocker findings.
+
+Any further declaration, repeated scope or extra standalone signature gives `unknown`,
+even if the verdicts agree. A second comment declaring a verdict also makes the result
+unknown, even when that record lacks evidence. The board reads ordinary prose
+and link labels. It ignores quotes, nested lists, code and images, including image descriptions.
+List markers alone supply no text. Inline code, images and inline HTML tags keep the
+surrounding fragments separate.
+
+A written blocker is required for FAIL and contradicts PASS. Either verdict becomes
+`unknown` when the evidence conflicts. The board recognizes two forms.
+
+- A line starting with `Blocker` or `blocker`, separated from the finding by whitespace,
+  a colon, a middle dot or a dash, counts in the verdict body or under
+  `Findings`, `Review findings`, `Round findings` or `Blockers`. This includes labelled
+  opening lines of top-level list items.
+- Only under `Blocker` or `Blockers` can an unlabelled finding count. The board checks
+  the opening line of each top-level Markdown list item. Another top-level heading ends
+  the section, even when empty or containing only code or an image. A heading inside a
+  quote or code block leaves the section open.
+
+Only CR, LF and CRLF start another Markdown source line. A form feed, next line
+(U+0085), line separator (U+2028) or paragraph separator (U+2029) stays within
+the line, as does a character reference for whitespace. In ordinary prose,
+`Blocker: Missing&#10;input.` supplies one finding, while
+`Notes&#10;Blocker: Missing input.` does not start a labelled finding.
+
+Section labels can stand alone with an optional trailing colon. Findings, Shoulds and Nits
+also accept the singular. Shoulds and Nits supply no blockers. A finding must include a
+visible letter. After removing the optional blocker label, the board skips the following
+forms only when they account for the whole finding.
+
+- A placeholder can be `NA`, `N/A`, `not applicable`, `TBD` or `TODO`.
+- An absence statement starts with `none`, `nothing`, or a count such as `no blocking issues`.
+  The count uses `no`, `zero` or `0`, optional `blocking`, then `blocker`, `finding` or `issue`
+  in the singular or plural.
+- An absence statement may add `found`, `identified` or `reported` (optionally preceded by
+  `was` or `were`), `to report`, `remain`, `remains` or `remaining`. With or without that
+  addition, it may end with `at`, `in` or `for`, then `this scope`, `this round` or `this review`.
+
+Matching ignores case. Whitespace and punctuation may surround the text or separate
+the optional additions. The board skips `No blockers found.` and `Nothing to report.`
+It counts `No issue key is printed for a completed review.` as a finding. These checks
+use fixed wording. Other ways of saying there are no blockers can count as findings.
+
+The final line must identify the holder thread recorded on that Review at verdict time.
+The signature occupies an ordinary line. A link in a heading (including one underlined
+with `---` or `===`), a list item or its indented continuation cannot sign the verdict.
+An unindented signature directly after a list is accepted even without a blank line.
+The same forms apply to a one-line holder comment. A thread URL may stand alone, bare or
+in angle brackets, with an optional `T3 · <description>` before it. A Markdown link must
+occupy the whole line, with a plain label starting with `T3 · ` and no title. The label
+can include character references such as `&middot;`. Formatting inside it disqualifies
+the signature. Holder links and signatures use the parsed Markdown destination.
+It must match the recorded thread and contain no whitespace. For example,
+`[T3 · reviewer · model](t3-thread://local/reviewer)`,
+`[T3 · reviewer · model](t3-thread&#58;//local/reviewer)` and
+`[T3 · reviewer · model](<t3-thread://local/reviewer>)` identify the same destination.
+Missing or conflicting evidence gives `unknown`. The board cannot authenticate the
+commenter or authorize a merge.
+
+The board also lists open tickets labelled `should` or `nit`, even under closed parents, and GitHub
+PRs attached to open work. The [workspace standard](./linear-workspace-standard.md#tickets)
+reserves a user's click for one-way changes into master. A PR link alone cannot establish
+whether that click is due. The board marks the list unverified and never contacts GitHub.
+
+#### Digest
+
+`dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
+their `blocks` and `related` relations, each issue's priority, and the Project body.
 
 The ledger is the body section under the first `##` heading containing "ledger", in any case, up to
 the next `##` heading, read as markdown. Its rows are table rows, with or without edge pipes, and

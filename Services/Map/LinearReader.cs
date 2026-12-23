@@ -11,7 +11,7 @@ using DynaDocs.Services.Map.Contract;
 /// `x-complexity` header put a 20-issue page at 5,102 points and a relations page at 1,221, with the
 /// survey's priority and parent identifier (4,640 and 1,111 without them).
 /// </summary>
-internal sealed class LinearReader(LinearGraphQL linear)
+internal sealed partial class LinearReader(LinearGraphQL linear)
 {
     private const string IssueFields = """
         fragment IssueFields on Issue {
@@ -45,14 +45,18 @@ internal sealed class LinearReader(LinearGraphQL linear)
         }
         """;
 
-    private const string ProjectIssuesQuery = """
-        query ProjectIssues($projectId: String!, $after: String) {
+    private static readonly string ProjectIssuesQuery = IssuesQuery("ProjectIssues");
+
+    // Every read of a Project's issues is this one query, so the map, the digest and the board cannot disagree.
+    private static string IssuesQuery(string operation, string filter = "", string fields = "") => $$"""
+        query {{operation}}($projectId: String!, $after: String) {
           project(id: $projectId) {
             id name url
-            issues(first: 20, after: $after) {
+            issues(first: 20, after: $after{{filter}}) {
               pageInfo { hasNextPage endCursor }
               nodes {
                 ...IssueFields
+                {{fields}}
                 relations(first: 10) {
                   pageInfo { hasNextPage endCursor }
                   nodes { id type relatedIssue { ...IssueFields } }
@@ -125,9 +129,16 @@ internal sealed class LinearReader(LinearGraphQL linear)
     private async Task<(MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents)> ReadGraphAsync(
         string projectId, CancellationToken ct)
     {
+        var (project, nodes, sightings) = await ReadIssuesAsync(ProjectIssuesQuery, projectId, ct);
+        return Normalize(project, nodes, sightings);
+    }
+
+    private async Task<(JsonElement Project, List<JsonElement> Nodes, List<Sighting> Sightings)> ReadIssuesAsync(
+        string query, string projectId, CancellationToken ct)
+    {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
-        await PageAsync(ProjectIssuesQuery, new() { ["projectId"] = projectId },
+        await PageAsync(query, new() { ["projectId"] = projectId },
             data =>
             {
                 project = Found(data, "project", $"Linear has no project {projectId}.");
@@ -140,10 +151,10 @@ internal sealed class LinearReader(LinearGraphQL linear)
         foreach (var node in kept)
             await CollectRelationsAsync(node, sightings, ct);
 
-        return Normalize(project, kept, sightings);
+        return (project, kept, sightings);
     }
 
-    private static (MapGraph, Dictionary<string, double>, Dictionary<string, string>) Normalize(
+    private static (MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents) Normalize(
         JsonElement project, List<JsonElement> nodes, List<Sighting> sightings)
     {
         var issues = nodes.Select(ToIssue).ToList();
