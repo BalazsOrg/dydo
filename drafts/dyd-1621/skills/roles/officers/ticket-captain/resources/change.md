@@ -4,31 +4,42 @@ Your ticket's result is a change. Build it by `/implement`.
 
 **Before your first edit**
 
-Check that you are in the worktree your brief names, that HEAD is on the branch it names, that its base is an ancestor of HEAD, and that the tree is clean. On a mismatch, change nothing: write it on your ticket and end with `handed back <KEY>: <the mismatch>`.
+Check that:
+
+- You are in the worktree assigned to you.
+- You are on the branch your brief names.
+- The base commit your brief names is an ancestor of HEAD.
+- The working tree is clean.
+
+On a mismatch, change nothing. Record it on your ticket and end with `handed back <KEY>: <the mismatch>`.
 
 **What you owe**
 
 - The change, on your ticket's branch, inside the paths it owns.
 - Each commit named `<KEY>: <what>`.
-- On the ticket: your last commit's SHA and your proof, what you ran and what it showed.
+- Every required check green. Never weaken or skip a check to make it pass.
+- On your ticket, the final commit's SHA and the proof that the change works. Record what you ran and what it showed. For platform-dependent behaviour, include proof from each supported platform.
 
 **A call while you build**
 
-- A check you believe is wrong, such as a mutant you claim is equivalent: write your claim and evidence on your ticket. A fresh reviewer rules on it, never you. A ruling you dispute goes to `/council` to judge.
-- Any other call, such as a conflict hunk neither side decided: go by [Ask](ask.md).
+- **You believe a check is wrong.** Record your claim and evidence on your ticket. A fresh reviewer rules on it. If you dispute the ruling, take it to `/council` by Judge.
+- **Any other call outside your authority.** Go by [Ask](ask.md).
 
 **Make it mergeable**
 
 1. Bring your branch up to date with the target your brief names, and resolve any conflict by `/implement`'s Conflict.
 2. Run the gates your brief names.
 3. Open the pull request, with your ticket's key in its title and its body by `/pr`.
-4. Set your ticket In Review, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and merges; the ticket is Done when the change is merged.
+4. Set your ticket In Review, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and merges.
 
-**It comes back**
+**When the change comes back**
 
-Your ticket goes back In Progress when the review fails or the merge no longer goes clean.
+Set your ticket In Progress again.
 
-- Blockers: each is a Bug under your ticket. Fix every Bug from that round, and nothing else; each fix commit carries its Bug's key. A severity you dispute is not fixed: write it on the Bug with your evidence, and your officer records the change and its reason.
-- A conflict: resolve it by `/implement`'s Conflict, and write each hunk's intent on your ticket.
+- **A failed review.** Fix every blocker from that round. Each fix commit carries its Bug's key.
+- **Shoulds.** Only blockers hold up the merge. You may fix a should now if it's quick, cheap and fits the change. Consider whether later work will resolve it or let you fix several related issues together.
+- **A disputed severity.** Check the finding against its source. If you disagree, leave it unfixed and write your evidence on the Bug. Your officer records any change of severity and its reason.
+- **A merge conflict.** Resolve it by `/implement`'s Conflict and record each hunk's intent on your ticket.
+- **A failed gate.** Diagnose and repair the failure the change caused.
 
-Then make it mergeable again.
+Then make the change mergeable again.

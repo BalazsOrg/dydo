@@ -4,27 +4,34 @@ Your ticket is a Question or a Research ticket, and its result is an answer: a f
 
 **Who decides**
 
-Take the first case that fits:
+Take the first case that fits.
 
-1. The truth settles it, in the order "While you work" in the `ticket-captain` skill gives: that is the answer, even when the call looks like the user's.
-2. It is another agent's job, such as a reviewer's ruling on a nit: ask the agent that holds it on its thread. When none does, open a sub-ticket for it, dispatch a fresh captain by [Brief](brief.md), and answer with its result.
-3. It cannot be undone, it is the user's by record, or the user needs to know about it, such as a new library: go by "A call for the user".
-4. It has one correct answer and no serious downside: decide it yourself, and give your reason. When you are not sure it is the one, `/council` decides it.
-5. It has several correct choices, each with its trade-offs: `/council` prepares it, then go by "A call for the user", with the council's work.
+1. **The records settle it.** Give that answer, even when the decision appears to belong to the user.
+2. **Another agent owns the decision.** Ask that agent. If nobody holds the job, have a fresh captain take it.
+3. **The decision is irreversible, reserved for the user, or requires their knowledge**, such as adopting a new library. Prepare it for the user.
+4. **One correct answer with no serious downside.** Decide it yourself and give your reason. If in doubt, use `/council` to decide.
+5. **Several good answers with trade-offs.** Use `/council` to prepare the decision for the user.
 
-A fact needs only the first case.
+A question of fact needs only the first case.
 
 **What goes on your ticket**
 
 1. The answer, first.
 2. Each claim it rests on, with its source and the exact passage.
-3. Where sources disagreed: what each says, and which one governs.
+3. Where sources disagreed, what each says and which one governs.
 4. What stayed unsettled.
-5. Where you looked, the sources that held nothing included.
-6. For a call you decided, your reason.
+5. Where an answer remains unsettled, record where you looked and what you ruled out.
+6. For a decision you made, your reason.
 
-Then set the ticket Done and end with `done <KEY>: <the answer in a few words>`. When what the contract needs stays unsettled, leave it open and end with `handed back <KEY>: <what stayed unsettled>`.
+When the answer meets the contract, set the ticket Done and end with `done <KEY>: <the answer in a few words>`. When what the contract needs stays unsettled, leave it open and end with `handed back <KEY>: <what stayed unsettled>`.
 
 **A call for the user**
 
-On your ticket: every option, each option's trade-off, and your recommendation, with the facts and their sources. Say each item in plain words, what it does or changes; a ticket key or a record's number may follow that, never replace it. Leave the ticket open, and end with `handed back <KEY>: a call for the user`.
+Prepare the decision on your ticket so the user can make it from one short read.
+
+- State the question in plain words.
+- Give every viable option, its trade-offs and your recommendation.
+- Include the facts and their sources. When a council prepared the decision, include its result.
+- Explain what each option changes. A ticket key or rule number may follow the explanation, never replace it.
+
+Leave the ticket open and end with `handed back <KEY>: a call for the user`.

@@ -5,33 +5,31 @@ description: Build a change and prove it works. Use for a feature, a bug fix, or
 
 # Implement
 
-You build a change and prove it works. How you build it is yours: what follows are tools, not a procedure.
+You choose how to build it.
 
-**Done when**
-
-It works the way it will be used, and you have proved it empirically: the command run, the app driven, the page opened. What you ran and what it showed is your proof.
+**Done when** you've proved empirically that it works the way it's used. Run the command, drive the app, open the page. Record what you did and what you saw.
 
 **Tests**
 
-- Prove behaviour where its user meets it: a command, a screen, an endpoint. One test there covers what a thousand unit tests would. A unit test is for an edge that boundary cannot reach cheaply.
-- Write tests as you build, or after, or not until the end. The order is yours.
-- Most tests you write while you build are scaffolding: they prove the change, then go. Keep only the ones `/tdd` says earn a place in the suite.
-- Run them with `dydo test`.
+- Test where the user meets the change. One test there can replace a thousand unit tests. Save unit tests for edges that boundary can't reach cheaply.
+- You choose when to write tests. A bug starts red.
+- Most tests you write while building are scaffolding. They prove the change, then go. Keep only those that earn a place in the suite under `/tdd`.
+- Record the red check for each suite test you add, move or rewrite.
+- Run tests with `dydo test`.
 
 **Code**
 
-- Open `/tech-principles`, apply the leaves that fit, and name each one that shaped a decision.
-- Name things the way the project's glossary does: read `dydo/glossary.md`, then only the area glossaries your change touches.
+- Read the applicable leaves of `/tech-principles` in full. Name each principle you used and the choice it changed.
+- Use the project's terms. Read `dydo/glossary.md`, then only the area glossaries you need.
 
 **Skills to reach for**
 
-- A module's interface, depth or seam is in question: `/codebase-design`.
-- Driving the app as proof: the project's verification skill, by `/maintain-verification-skill`.
-- A stateful design you cannot hold in your head: `/statechart`.
-- A bug that will not reproduce or explain itself: `/diagnosing-bugs`.
+- Use `/codebase-design` to choose a module's interface, depth or seam.
+- Drive the app with the project's verification skill.
+- Use `/statechart` for more states than you can hold in your head.
 
 **Your flavour**
 
-- New or changed behaviour: [Feature](resources/feature.md).
-- Something broken: [Bug](resources/bug.md).
-- Two branches that disagree: [Conflict](resources/conflict.md).
+- [Feature](resources/feature.md) for new or changed behaviour.
+- [Bug](resources/bug.md) for broken behaviour.
+- [Conflict](resources/conflict.md) when branches disagree.

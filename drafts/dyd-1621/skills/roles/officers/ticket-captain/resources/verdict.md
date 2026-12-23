@@ -1,11 +1,12 @@
 # Verdict
 
-Your ticket is a Review, and its result is the verdict: one candidate, the commit your brief names, at the Scope its label names. How you review is `/review`.
+You own the verdict. Use `/review` on the commit your brief names, at the Scope on your Review ticket.
 
 **Before you start**
 
-- You wrote or fixed any part of the candidate: change nothing, and end with `handed back <KEY>: I wrote part of the candidate`.
-- Find your Scope's row. Do every **due** cell, decide each **if** cell yourself, and skip each **–**.
+- If you wrote or fixed any part of the candidate, change nothing. End with `handed back <KEY>: I wrote part of the candidate`.
+- If asked only for rulings, go straight to “Rulings only”.
+- In your Scope's row, do every **due** cell, judge each **if** and skip each **–**.
 
 | Scope | For | Level | Read local | Read vs spec | Read whole | Run tests | Hypothesis | Drive | Formal |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -14,25 +15,28 @@ Your ticket is a Review, and its result is the verdict: one candidate, the commi
 | `Feature / Milestone` | a subsystem is done | 1 | if | due | due | due, feature + suite | due, at the seams | due, its journeys | if, it has a state machine |
 | `Inquisition` | before landing, area by area | 2, 3 when big | due | due | due | due, suite + heavy + mutation | due | due | due |
 
-A cell is due only as far as the project has what it names. Write a missing one on your verdict, never as a blocker.
+Note missing tools, test selections or skills in the verdict. Their absence alone is no blocker.
 
 **A round after a fix**
 
-Judge the fix's diff, and check that each blocker of the round before is closed. For each, look for the same problem everywhere else in the head. Accept the earlier rounds on the rest. At `Feature / Milestone` and `Inquisition`, judge the whole head again.
+Apply every due lens to the diff and what it affects. Verify each previous blocker is fixed. Look for the same defect elsewhere in the head. Accept earlier verdicts on the rest. At `Feature / Milestone` and `Inquisition`, judge the whole head again.
 
 **Alone, or split**
 
-- Alone: work each cell by `/review`. Native helpers may take a lens each, side by side.
-- Split, at level 1 or more, when the review is too wide or deep for one agent, or when you share the author's model family: cut sub-reviews by [Cut](cut.md), by slice, by lens, or both. Each sub-review's result is its findings. You then review nothing yourself: you gather the findings and give the verdict.
+- Working alone, you can give native helpers a lens each in parallel.
+- Split if the review is too big or you share the author's model family. At level 0, hand it back for level 1. Otherwise [cut sub-reviews](cut.md) by slice, lens or both. Include any previous blockers to recheck in each brief. Leave the reviewing to them. Pool all findings and give the verdict.
 
 **Give the verdict**
 
-1. FAIL when at least one finding is a blocker. Otherwise PASS.
-2. On your ticket: PASS or FAIL, the Scope, and every finding with its severity. Rule on each nit: it needs a fix or it does not, and why. The ruling is yours, never the user's. Beside each sub-review's findings, name its model.
-3. File each blocker and each should as a Bug under the ticket you judged, labelled with its severity. A nit you ruled needs a fix is a should. Check that ticket's open Bugs first for one that says the same.
-4. On a PASS, add `PASS - <code or docs>; candidate <full head SHA>; base <full base SHA>`. When the candidate has an open pull request, write the same line into its body under `## Independent review`.
+1. Any blocker means FAIL. Otherwise PASS. Record the verdict, Scope, what you checked and every finding with its severity on the Review. Name each sub-review's model and provider beside its findings.
+2. Rule on every nit yourself and say why. Promote it to a should only if the fix costs next to nothing and needs no refactor or new code.
+3. Check the judged ticket and its ancestors for matching open Bugs. File each new blocker and should as a Bug under the judged ticket, labelled with its severity.
+4. On PASS, put this line on the Review. If a PR is open, put the same line under `## Independent review` in its body. Use full SHAs.
+
+   `PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>`
+
 5. Set your ticket Done. End with `done <KEY>: PASS` or `done <KEY>: FAIL, <number> blockers`.
 
-**A ticket that asks only for rulings**
+**Rulings only**
 
-Rule on each finding as in step 2, beside the finding where it is recorded, and file as in step 3. Give no PASS or FAIL, unless you rule a blocker: then it is a FAIL. End with `done <KEY>: ruled <number> findings`.
+Record each ruling and reason beside its finding. For a PR-only finding, copy it to your Review. Apply steps 2 and 3. A blocker means FAIL as above. Otherwise give no verdict, set the Review Done and end with `done <KEY>: ruled <number> findings`.
