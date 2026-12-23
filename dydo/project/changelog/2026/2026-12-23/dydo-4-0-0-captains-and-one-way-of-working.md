@@ -46,7 +46,11 @@ asks before it changes anything you wrote.
   new order and what a card says.
 - **Merge.** `dydo merge` now needs `LINEAR_API_KEY`. It reads the Review ticket that the pull
   request's PASS line names, and merges only when that ticket is Done and holds the same PASS. It
-  also refuses a conflict before it writes anything. GAP(DYD-1207): merging into the default branch.
+  also refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
+  until that work is back on it. GAP(DYD-1207), pull request 558: merging into the default branch
+  and the `guardPaths` list in `dydo.json` that opens that route. For `feature/*` merges too, a
+  required check that a GitHub ruleset ties to an app counts only when that app ran it, so a project
+  that fills such a check another way gets its merges refused.
 - **Specs.** A feature's spec is now a Linear document on its Project, not a file in the repository.
   Step 8 covers specs you already have.
 - **Decision records.** `dydo check` looks up the principles a record cites in `applies:` and
@@ -153,8 +157,9 @@ asks before it changes anything you wrote.
     shell. If the user's profile holds more than one `# dydo shell completions` block, show them the
     count and ask before removing the extra ones.
 14. **Before the first `dydo merge`,** ask the user to set `LINEAR_API_KEY` where their agents run,
-    if they use `dydo merge`. Without it every merge is refused. Pull requests already open need a
-    PASS line that ends with `; review <Review ticket>`.
+    if they use `dydo merge`. Without it every merge is refused. Check too that `git --version` is
+    2.40 or later there. Pull requests already open need a PASS line that ends with
+    `; review <Review ticket>`.
 15. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
     `Implementing`, `In Review` and `Ready to Merge`, after moving any open ticket in them to
     `In Progress`. The updater keeps and reports statuses only the project has, so it leaves this to
