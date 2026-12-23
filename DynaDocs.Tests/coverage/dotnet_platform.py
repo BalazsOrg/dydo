@@ -154,20 +154,6 @@ def _ran(results, declared):
     return ran
 
 
-def declared_passed(results, declared):
-    """A whole-suite run: each declared method ran and every one of its results passed. The other
-    tests' outcomes are the run's own verdict."""
-    ran = []
-    for name, result in _results(results):
-        if name in declared:
-            _passed(result)
-            ran.append(name)
-    missing = [name for name in declared if name not in ran]
-    if missing:
-        raise SelectedTestsFailed('Declared Windows tests did not run: ' + ', '.join(missing), missing)
-    return ran
-
-
 def selected_tests(evidence, selection):
     """Every declared Windows test ran and passed, nothing else ran, and the summary counts the same cases."""
     counts = selected_test_counts(
