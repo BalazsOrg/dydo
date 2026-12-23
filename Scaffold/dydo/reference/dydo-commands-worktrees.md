@@ -77,8 +77,9 @@ platforms refuse worktree removal. A stranded Windows probe locks the registrati
 recovery path. Failed later steps keep the verified archive, report what remains and exit 2; they
 cannot promise rollback of an earlier remote deletion.
 
-Main/current/locked/missing/in-use worktrees, checked-out branches and authoritative defaults are
-protected. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
+Main/current/locked/missing/in-use worktrees, checked-out branches and the default branch are
+protected. The repository's own `init.defaultBranch` names the default, or else its remotes' HEADs; without either, the user's `init.defaultBranch`,
+`main` and `master` are all protected; when none exists, set the repository's own first. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
 ownership refuse. Unsupported Windows reparse points, alternate streams, hard links and filesystem

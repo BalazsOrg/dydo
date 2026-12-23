@@ -130,6 +130,13 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         return SubmoduleWork.Find(tree.Path) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
     }
 
+    private static (bool Delete, string Reason) Verdict(WorktreeEntry tree, Run run)
+    {
+        if (tree.Branch == null)
+            return (false, "detached HEAD");
+        return run.Repository.DefaultBranches().Contains(tree.Branch) ? (false, "it is or may be the default branch") : run.Judge.Judge(tree.Head!);
+    }
+
     // Another registered worktree, or the repository itself, that would be deleted with the folder.
     private static string? Inside(WorktreeEntry tree, SafeDeleteRepository repository)
     {
@@ -142,7 +149,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private Outcome Remove(WorktreeEntry tree, Run run, IReadOnlyList<string> evidenceRoots)
     {
-        var verdict = tree.Branch == null ? (Delete: false, Reason: "detached HEAD") : run.Judge.Judge(tree.Head!);
+        var verdict = Verdict(tree, run);
         var fresh = run.Judge.OriginIsFresh;
         using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete);
         var plan = work.Plan;

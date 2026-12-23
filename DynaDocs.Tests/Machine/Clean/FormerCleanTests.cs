@@ -53,12 +53,13 @@ public sealed class FormerCleanTests : IDisposable
     [InlineData("file untracked with git rm --cached")]
     [InlineData("staged and put back, so the patch is empty")]
     [InlineData("diff.noprefix, beside a listed file of the same name one folder up")]
-    [InlineData("diff.noprefix, a file moved with git mv")]
+    [InlineData("diff.noprefix, a file moved with git mv and edited")]
     [Trait("Job", "trap: DYD-3807 blocker 5 and DYD-3833, an entry of the former clean that added a tracked path or holds an empty patch was refused, and one written under diff.noprefix was refused or restored into another file; each comes back whole")]
     public void AnEntryOfTheFormerClean_ComesBackWhateverItHeld(string work)
     {
-        Write(_case.Main, "src/code.txt", "code\n");
-        Write(_case.Main, "code.txt", "code\n");
+        const string source = "one\ntwo\nthree\nfour\nfive\n";
+        Write(_case.Main, "src/code.txt", source);
+        Write(_case.Main, "code.txt", source);
         Commit(_case.Main, "sources");
         var tree = Path.Combine(_case.Root, "back");
         var before = "";
@@ -85,15 +86,16 @@ public sealed class FormerCleanTests : IDisposable
                     Git(folder, "add", "readme.md");
                     Write(folder, "readme.md", "hello\n");
                     break;
-                case "diff.noprefix, a file moved with git mv":
+                case "diff.noprefix, a file moved with git mv and edited":
                     Git(_case.Main, "config", "diff.noprefix", "true");
                     Git(folder, "mv", "src/code.txt", "src/moved.txt");
+                    Write(folder, "src/moved.txt", source + "six\n");
                     break;
                 default:
                     Git(_case.Main, "config", "diff.noprefix", "true");
                     Write(folder, "code.txt", "staged\n");
                     Git(folder, "add", "code.txt");
-                    Write(folder, "code.txt", "code\n");
+                    Write(folder, "code.txt", source);
                     Write(folder, "src/code.txt", "edited\n");
                     break;
             }

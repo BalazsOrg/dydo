@@ -196,6 +196,21 @@ public sealed class CleanBranchTests : IDisposable
 
     // One branch merges to origin's tree, the other to a new tree; origin also moved since the last fetch.
     [Fact]
+    [Trait("Job", "trap: DYD-1261 cleaning a worktree on master deleted the local default branch, which is merged into itself on origin")]
+    public void AWorktreeOnTheDefaultBranch_GoesAndKeepsItsBranch()
+    {
+        Git(_case.Main, "switch", "-q", "-c", "work");
+        var tree = Path.Combine(_case.Root, "on-master");
+        Git(_case.Main, "worktree", "add", "-q", tree, "master");
+
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout);
+        Assert.False(Directory.Exists(tree));
+        Assert.True(_case.HasBranch("master"));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-376 a dry run wrote objects; contract: dydo-commands-worktrees.md --dry-run fetches nothing and changes nothing")]
     public void ADryRun_WritesNoObject_MovesNoRef_AndFetchesNothing()
     {

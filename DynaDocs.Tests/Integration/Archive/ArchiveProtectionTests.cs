@@ -79,6 +79,66 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Equal("not committed\n", File.ReadAllText(Path.Combine(tree, "draft.txt")));
     }
 
+    // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
+    [Theory]
+    [Trait("Job", "trap: DYD-1261 archive branch and archive worktree deleted master in a repository with no remote whenever the main checkout stood on another branch")]
+    [InlineData("master", null, null, "protected")]
+    [InlineData("main", null, null, "protected")]
+    [InlineData("master", "main", null, "protected")]
+    [InlineData("trunk", null, null, "cannot be told")]
+    [InlineData("trunk", "main", null, "cannot be told")]
+    [InlineData("trunk", null, "trunk", "protected")]
+    [InlineData("master", null, "trunk", null)]
+    public async Task TheDefaultBranchOfALocalRepository_IsNotArchived(string named, string? usersDefault, string? ownDefault, string? refusal)
+    {
+        Git("branch", "-m", "main", named);
+        Git("switch", "-q", "-c", "work");
+        if (usersDefault != null)
+            File.AppendAllText(Path.Combine(Host.Variables["HOME"]!, ".gitconfig"), $"[init]\n\tdefaultBranch = {usersDefault}\n");
+        if (ownDefault != null)
+        {
+            if (ownDefault != named)
+                Git("branch", ownDefault);
+            Git("config", "--local", "init.defaultBranch", ownDefault);
+        }
+        var before = Targets();
+
+        var branch = await DydoAsync("archive", "branch", named);
+
+        if (refusal == null)
+        {
+            branch.AssertSuccess();
+            return;
+        }
+        branch.AssertExitCode(2);
+        Assert.Contains(refusal, branch.Stdout);
+        Assert.Equal(before, Targets());
+        var tree = Path.Combine(Host.Scratch, "trees", named);
+        Git("worktree", "add", "-q", tree, named);
+        (await DydoAsync("archive", "worktree", tree)).AssertExitCode(2);
+        Assert.True(Directory.Exists(tree));
+        Assert.Empty(ArchiveIds());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1261 a read-only folder, as Go's module cache makes, stopped archive worktree every time")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task AReadOnlyFolder_DoesNotStopTheRemoval_OrTheRestore()
+    {
+        var tree = Worktree("topic");
+        var folder = Directory.CreateDirectory(Path.Combine(tree, "module")).FullName;
+        File.WriteAllText(Path.Combine(folder, "f.go"), "only here\n");
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+
+        Assert.False(Directory.Exists(tree));
+        Assert.Empty(Directory.GetDirectories(ArchiveRoot, ".proof-*"));
+        (await DydoAsync("archive", "restore", Assert.Single(ArchiveIds()))).AssertSuccess();
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "module", "f.go")));
+        File.SetUnixFileMode(Path.Combine(tree, "module"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (T3 settings retain only their own roots; an ordinary worktree beside them is archived)")]
     public async Task T3SettingsNamingAnotherRoot_LeaveAnOrdinaryWorktreeArchivable()

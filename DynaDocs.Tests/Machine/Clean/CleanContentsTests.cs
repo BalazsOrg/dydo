@@ -124,6 +124,23 @@ public sealed class CleanContentsTests : IDisposable
             Assert.Equal(commit, Git(_case.Main, "for-each-ref", "--format=%(objectname)", "refs/dydo-restored").Text.Trim());
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-1261 a read-only folder, as Go's module cache makes, stopped the clean half-way through the removal, with files gone and the worktree unregistered")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AReadOnlyFolder_DoesNotStopTheRemoval()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, "module/f.go", "only here\n");
+        File.SetUnixFileMode(Path.Combine(tree, "module"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        var (code, stdout, stderr) = _case.Clean("feature");
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.False(Directory.Exists(tree));
+        Restore(Assert.Single(_case.ArchiveEntries()));
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "module", "f.go")));
+    }
+
     // Its folder is gone, but git's own record of the worktree still names the commit and holds the staged version.
     [Theory]
     [InlineData("folder missing")]

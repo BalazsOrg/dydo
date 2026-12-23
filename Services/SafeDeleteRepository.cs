@@ -78,9 +78,9 @@ internal sealed class SafeDeleteRepository
         return lines.FirstOrDefault(line => line.EndsWith("\trefs/heads/" + branch, StringComparison.Ordinal))?.Split('\t')[0];
     }
 
-    internal void Eligible(string? branch, WorktreeEntry? tree, SafeDeleteDependencies dependencies, bool dryRun)
+    internal void Eligible(string? branch, WorktreeEntry? tree, SafeDeleteDependencies dependencies, bool dryRun, bool remoteChecked)
     {
-        EligibleBranch(branch, tree);
+        EligibleBranch(branch, tree, remoteChecked);
         if (tree == null) return;
         if (tree.IsMain) throw new InvalidDataException("Main worktree is protected");
         if (PathContainment.Within(Directory, tree.Path)) throw new InvalidDataException("Current worktree is protected");
@@ -110,19 +110,39 @@ internal sealed class SafeDeleteRepository
         }
     }
 
-    private void EligibleBranch(string? branch, WorktreeEntry? tree)
+    /// <summary>
+    /// The branches that are, or may be, this repository's default. A repository that says so itself is taken at its word:
+    /// its own <c>init.defaultBranch</c>, then what its remotes' HEADs name. Otherwise the user's
+    /// <c>init.defaultBranch</c>, <c>main</c> and <c>master</c> all count, as far as they exist here. Empty when nothing tells.
+    /// </summary>
+    internal IReadOnlyList<string> DefaultBranches()
+    {
+        string? Named(params string[] scope) =>
+            SafeDeleteGit.Read(Directory, ["config", .. scope, "--get", "init.defaultBranch"]) is { Ok: true } value && value.Text.Trim().Length > 0 ? value.Text.Trim() : null;
+        bool Here(string? name) => name != null && SafeDeleteGit.Ref(Directory, "refs/heads/" + name) != null;
+        if (Named("--local") is { } own && Here(own)) return [own];
+        var remotes = SafeDeleteGit.Require(Directory, "for-each-ref", "--format=%(refname) %(symref)", "refs/remotes").Split('\n')
+            .Select(line => line.Split(' ')).Where(line => line.Length == 2 && line[0].EndsWith("/HEAD", StringComparison.Ordinal) && line[1].Length > line[0].Length - 4)
+            .Select(line => line[1][(line[0].Length - 4)..]).Distinct().ToList();
+        return remotes.Count > 0 ? remotes : [.. new[] { Named(), "main", "master" }.Where(Here).Select(name => name!).Distinct()];
+    }
+
+    private void EligibleBranch(string? branch, WorktreeEntry? tree, bool remoteChecked)
     {
         if (branch == null) return;
         var mainBranch = Trees.FirstOrDefault(t => t.IsMain)?.Branch;
-        var configured = SafeDeleteGit.Read(Directory, "config", "--get", "init.defaultBranch");
-        var configuredBranch = configured.Ok && !string.IsNullOrWhiteSpace(configured.Text) ? configured.Text.Trim() : null;
         SafeDeleteGit.BranchName(Directory, branch);
         CheckLocalBranchSpelling(branch);
         if (SafeDeleteGit.Read(Directory, "symbolic-ref", "-q", "refs/heads/" + branch).Ok)
             throw new InvalidDataException("Symbolic local branch refs are unsupported");
-        if (mainBranch == null && configuredBranch == null) throw new InvalidDataException("Authoritative local default is unavailable");
-        if (string.Equals(branch, mainBranch, PathContainment.Comparison) || string.Equals(branch, configuredBranch, PathContainment.Comparison))
-            throw new InvalidDataException("Local default branch is protected");
+        if (string.Equals(branch, mainBranch, PathContainment.Comparison)) throw new InvalidDataException("The main checkout's branch is protected");
+        const string tell = "say which one is the default with git config --local init.defaultBranch <name>";
+        var defaults = DefaultBranches();
+        if (defaults.Any(name => string.Equals(branch, name, PathContainment.Comparison)))
+            throw new InvalidDataException($"Local default branch is protected: {branch} is or may be the default; if another branch is, {tell}");
+        // The remote's own answer protects its default when this branch goes there too.
+        if (defaults.Count == 0 && !remoteChecked)
+            throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {tell}");
         if (Trees.Any(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))))
             throw new InvalidDataException("Branch is checked out elsewhere");
     }

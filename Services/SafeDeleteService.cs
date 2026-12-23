@@ -70,7 +70,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         var config = new ConfigService().LoadConfigStrict(directory)?.Archive ?? new ArchiveConfig();
         config.Validate();
         var remote = branch == null ? null : repository.SelectRemote(branch, requestedRemote);
-        repository.Eligible(branch, tree, dependencies, dryRun);
+        repository.Eligible(branch, tree, dependencies, dryRun, remote != null);
         var cwd = tree?.Path ?? directory;
         SafeDeleteRepository.SupportedState(cwd);
         var local = branch == null ? null : SafeDeleteGit.Ref(directory, "refs/heads/" + branch);
@@ -181,6 +181,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 Recheck(repository, manifest, tree, dependencies);
                 manifest.DeleteOutcome += "; worktree removal pending"; store.Save(entry, manifest);
                 // No fallback recursive deletion: Git must successfully unregister exactly this worktree.
+                LinkSafeDelete.OpenFolders(tree.Path);
                 SafeDeleteGit.Require(directory, "worktree", "remove", "--force", "--", tree.Path);
                 manifest.DeleteOutcome = "remote step complete; worktree removed; local branch retained"; store.Save(entry, manifest);
             }
@@ -188,7 +189,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             {
                 dependencies.Checkpoint("before-local-delete");
                 RecheckRemote(repository, manifest);
-                new SafeDeleteRepository(directory).Eligible(manifest.Branch, null, dependencies, false);
+                new SafeDeleteRepository(directory).Eligible(manifest.Branch, null, dependencies, false, manifest.Remote != null);
                 if (repository.ReadTrees().Any(t => t.Branch == manifest.Branch)) throw new InvalidDataException("Branch became checked out; retained");
                 if (tree == null) Recheck(repository, manifest, null, dependencies);
                 else CheckBranchReflog(repository.Directory, manifest);
@@ -225,7 +226,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         var currentRepository = new SafeDeleteRepository(repository.Directory);
         if (!PathContainment.Same(currentRepository.Common, repository.Common)) throw new InvalidDataException("Repository identity changed");
         var current = tree == null ? null : currentRepository.Trees.SingleOrDefault(t => PathContainment.Same(t.Path, tree.Path));
-        currentRepository.Eligible(manifest.Branch, current, dependencies, false);
+        currentRepository.Eligible(manifest.Branch, current, dependencies, false, manifest.Remote != null);
         if (manifest.Branch != null && SafeDeleteGit.Ref(repository.Directory, "refs/heads/" + manifest.Branch) != manifest.LocalOid)
             throw new InvalidDataException("Local ref changed; target retained");
         SafeDeleteRepository.SupportedState(tree?.Path ?? repository.Directory);
