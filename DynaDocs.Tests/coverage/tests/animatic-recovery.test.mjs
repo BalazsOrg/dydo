@@ -375,3 +375,17 @@ test("seekable probe cleans up partial and rejected media without touching other
   }
   assert.equal(actions(), "");
 });
+
+// Job: trap: DYD-3710, Playwright skips a marked revision, so an approved install restored nothing.
+test("approved setup restores a lost Chromium executable that Playwright still marks installed", t => {
+  const { run, put, file } = fixture(t);
+  const marker = "browsers/chromium-123/INSTALLATION_COMPLETE";
+  const shell = "browsers/chromium_headless_shell-123/INSTALLATION_COMPLETE";
+  put(marker, "");
+  put(shell, "");
+  const approved = approval(run, /stale installation marker/, browser);
+  assert.ok(fs.existsSync(file(marker)));
+  succeeds(run("setup", approved, browser), /check/);
+  succeeds(run("check", [], browser), /Ready/);
+  assert.ok(fs.existsSync(file(shell)));
+});

@@ -240,7 +240,8 @@ function fixture(t) {
       if (command === process.execPath && args.includes("chromium")) {
         fs.appendFileSync("actions", "browser ");
         fs.writeFileSync("browser-target", options.env.PLAYWRIGHT_BROWSERS_PATH || "default");
-        fs.writeFileSync("browser-installed", "yes");
+        const marker = path.join("browsers", process.env.TEST_BROWSER ?? "", "INSTALLATION_COMPLETE");
+        if (!fs.existsSync(marker)) fs.writeFileSync("browser-installed", "yes");
         return {status:0};
       }
       if (["sh", "where"].includes(command)) return {status:0};

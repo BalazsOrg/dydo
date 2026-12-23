@@ -170,11 +170,14 @@ for (const failure of ["directory", "FAIL_PUBLISH", "FAIL_VERIFY"]) {
     put(model + "/notes", "unrelated");
     for (const name of configs) put(name, "old " + name);
     put(weights, "corrupt");
-    if (failure === "directory") {
-      hide(weights);
-      fs.mkdirSync(file(weights));
-    }
+    if (failure === "directory") hide(weights);
     const approved = approval(run, /model/i);
+    if (failure === "directory") {
+      fs.mkdirSync(file(weights));
+      const blocked = run("check");
+      stopped(blocked, /expected a model file/);
+      assert.doesNotMatch(blocked.output, /--approved/);
+    }
     const result = run("setup", approved, { [failure]: "1" });
     stopped(result, /repair failed/);
     const reason = { directory: /expected a model file/, FAIL_PUBLISH: /publish blocked/, FAIL_VERIFY: /failed final verification/ };

@@ -133,7 +133,7 @@ async function replaceModel(options, approvedGeneration) {
 }
 
 export async function prepareModel(options) {
-  const { root, id, voice, load, checkVoice, approve } = options;
+  const { root, id, files, voice, load, checkVoice, approve } = options;
   const lock = path.join(root, ".kokoro-repair.lock");
   const destination = path.join(root, id);
   // A standalone voice failure must not prompt for a model download.
@@ -148,6 +148,7 @@ export async function prepareModel(options) {
   try {
     model = await load(root);
   } catch (error) {
+    checkDestination(destination, files);
     const version = generation(root);
     approve("model", `Kokoro model for ${voice} unavailable: ${error.message}`,
       `Download and replace the q8 weights, tokenizer and configuration in ${destination} (about 90 MB)`, [version]);

@@ -291,7 +291,8 @@ function browserDestination(executable) {
   const metadata = fs.readFileSync(path.join(path.dirname(core), "browsers.json"));
   const { browsers } = JSON.parse(metadata);
   if (!Array.isArray(browsers) || !browsers.some(b => b.name === "chromium")) throw Error("missing browser revisions");
-  return { root, expected, revision: sha(metadata) };
+  const marker = path.join(root, path.basename(bundle), "INSTALLATION_COMPLETE");
+  return { root, expected, marker, revision: sha(metadata) };
 }
 
 function installBrowser(executable) {
@@ -301,9 +302,11 @@ function installBrowser(executable) {
   } catch (error) {
     die(`Cannot establish the Chromium installation destination: ${error.message}`);
   }
-  const { root, expected, revision } = target;
+  const { root, expected, marker, revision } = target;
+  const stale = fs.existsSync(marker) ? `. Setup will first remove the stale installation marker at ${marker}` : "";
   requireApproval("browser", `Chromium unavailable at ${expected}`,
-    `Playwright will install Chromium and its supporting binaries (including FFmpeg and the headless shell) under ${root}`, [revision]);
+    `Playwright will install Chromium and its supporting binaries (including FFmpeg and the headless shell) under ${root}${stale}`, [revision]);
+  if (stale) fs.rmSync(marker);
   install(process.execPath, [path.join(modules("playwright"), "playwright", "cli.js"), "install", "chromium"], {
     ...process.env, PLAYWRIGHT_BROWSERS_PATH: root, PLAYWRIGHT_SKIP_BROWSER_GC: "1",
   });
