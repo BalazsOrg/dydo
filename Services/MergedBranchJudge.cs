@@ -4,7 +4,8 @@ namespace DynaDocs.Services;
 /// Decides whether a removed worktree's local branch may go: when its tip is reachable from
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
 /// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches with <c>--prune</c> once, before the first verdict, and
-/// keeps every branch when the fetch fails; a dry run fetches nothing and judges the last fetch. The
+/// keeps every branch when the fetch fails. That fetch writes and prunes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
+/// replace the user's branches, and others their tags or notes, with what origin has; a dry run fetches nothing and judges the last fetch. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
 /// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
 /// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
@@ -88,9 +89,19 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return;
         }
 
+        var copies = GitRunner.Run(repository, "config", "--get-all", "remote.origin.fetch").Text
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(setting => setting.StartsWith('^') || setting.Contains(":refs/remotes/origin/", StringComparison.Ordinal)).ToArray();
+        if (copies.All(setting => setting.StartsWith('^')))
+        {
+            _unavailable = "origin's fetch setting keeps no copy of its branches in refs/remotes/origin/";
+            return;
+        }
+
         if (!dryRun)
         {
-            var fetch = GitRunner.Run(repository, "fetch", "--prune", "origin");
+            var fetch = GitRunner.Run(repository, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--prune", "--no-prune-tags", "--no-tags",
+                "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules", "origin", .. copies]);
             if (!fetch.Ok)
             {
                 _unavailable = $"git fetch --prune origin failed: {fetch.ErrorLine}";

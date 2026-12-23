@@ -22,6 +22,8 @@ one cleanup. The job of `dydo clean` is now
   `dydo clean` deleted the local one with a worktree on it.
 - A worktree that contains another registered worktree, or a submodule or clone holding work its remotes lack or with a linked worktree of its own elsewhere, is refused; before, that went with it
   unless a submodule's own status or remote-tracking refs showed it. What a submodule ignores is named as `NOT KEPT`.
+- The fetch before the branches are judged writes only `refs/remotes/origin/`. Before, `dydo clean` followed the user's own fetch settings with `--prune`: in a mirror or
+  a bare clone that deleted every branch never pushed, and with `fetch.pruneTags` or a notes setting local tags or notes.
 - One run holds the archive at a time.
 - A refused restore leaves nothing behind (DYD-3407). Before, a restore refused for changed shared Git settings left its
   branch and worktree, so the retry collided.
