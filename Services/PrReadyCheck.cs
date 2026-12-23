@@ -67,11 +67,22 @@ internal static class PrReadyCheck
             return "HEAD has no upstream; push the branch with git push -u";
 
         var name = upstream.Text.Trim();
-        var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
+        var counts = UpstreamCounts(directory);
         return counts is ["0", "0", ..]
             ? null
             : $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); push or pull until they match";
     }
+
+    /// <summary>
+    /// How many commits HEAD lacks when it is strictly behind its upstream, so the upstream holds every
+    /// commit it has; 0 when it is level, ahead, diverged or without an upstream.
+    /// </summary>
+    public static int CommitsBehind(string directory) =>
+        UpstreamCounts(directory) is ["0", var behind, ..] && int.TryParse(behind, out var count) ? count : 0;
+
+    // Commits only HEAD has, then commits only its upstream has.
+    private static string[] UpstreamCounts(string directory) =>
+        GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
 
     private static readonly HashSet<string> OutputFolders = new(StringComparer.OrdinalIgnoreCase)
     {

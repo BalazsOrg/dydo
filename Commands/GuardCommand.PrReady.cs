@@ -12,8 +12,9 @@ using DynaDocs.Utils;
 /// or HEAD differs from its upstream. That tree is the call's directory (the host's per-call cwd or
 /// workdir, else the session's, else the project root), or for a named branch (<c>--head</c>,
 /// <c>gh pr ready BRANCH</c>, a REST <c>head</c> field) every worktree with that branch checked out;
-/// one git lists but cannot open is refused. A refusal names every tree it checked. A call acting on
-/// another repository (host, owner and name) is refused, since its trees are not here, and a call
+/// one git lists but cannot open is refused. A clean worktree other than the call's own that is only
+/// behind its upstream holds no unpushed work, so it is noted and refuses nothing (DYD-2504). A refusal
+/// names every tree it checked. A call acting on another repository (host, owner and name) is refused, since its trees are not here, and a call
 /// wrapped in a shell or eval is refused unread. It stops an accident, not a deliberate bypass. A
 /// directory outside git is not this rule's business, wrapped or not.
 /// </summary>
@@ -52,15 +53,20 @@ public static partial class GuardCommand
                 "  Its branch is not in these trees, so run it from that repo's checkout.");
 
         var lines = TreeLines(calls, directory, directoryProblems, cwd == null);
-        return lines.Count == 0
-            ? null
-            : RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
+        if (lines.Count == 0)
+            return null;
+
+        // A number or URL does not say which branch it is, and nothing here asks GitHub (DYD-2274).
+        if (calls.Any(c => c.Branch == null))
+            lines.Add("  If another worktree holds the PR's branch, name the branch to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH.");
+        return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.
     private static List<string> TreeLines(List<PrCall> calls, string directory, List<string> directoryProblems, bool hostSentNoCwd)
     {
         List<string> lines = [];
+        List<string> notices = [];
         List<(string Path, string? Branch)> trees = [];
         var worktrees = calls.Any(c => c.Branch != null)
             ? WorktreeEntry.Parse(GitRunner.Run(directory, "worktree", "list", "--porcelain").Text)
@@ -79,6 +85,8 @@ public static partial class GuardCommand
         }
 
         var refused = lines.Count > 0;
+        // The call's own checkout, which its directory may be a folder of.
+        var own = GitRunner.Run(directory, "rev-parse", "--show-toplevel").Text.Trim();
         foreach (var (tree, branch) in trees.DistinctBy(t => t.Path, TreePaths))
         {
             var isDirectory = TreePaths.Equals(tree, directory);
@@ -89,11 +97,21 @@ public static partial class GuardCommand
                 refused = true;
                 continue;
             }
+            // Being behind is its one problem, so it is clean and holds no unpushed work.
+            if (problems.Count == 1 && !isDirectory && !TreePaths.Equals(tree, own) && PrReadyCheck.CommitsBehind(tree) is > 0 and var behind)
+            {
+                notices.Add($"NOTICE: {tree} holds branch {branch}, clean and {behind} behind its upstream; the PR shows the pushed branch.");
+                lines.Add($"  Checked: {tree} (clean, only {behind} behind its upstream)");
+                continue;
+            }
             refused |= problems.Count > 0;
             lines.AddRange(problems.Select(p => $"  {p}"));
             lines.Add(CheckedLine(tree, problems.Count == 0, isDirectory && hostSentNoCwd));
         }
-        return refused ? lines : [];
+        if (refused)
+            return lines;
+        notices.ForEach(Console.Error.WriteLine);
+        return [];
     }
 
     private static string CheckedLine(string tree, bool clean, bool projectRootFallback)
