@@ -115,7 +115,9 @@ the base pin only adds a refusal. In order, it checks:
   `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
   When the target reverted an earlier merge of this branch, git counts that work as merged and a clean
-  merge leaves it out. The command does not check for that yet, so revert the revert on the branch first.
+  merge leaves it out. The command does not check for that yet. To land the work again, merge the target
+  into the ticket branch first, so that it holds the revert, then `git revert` that revert there, and get
+  the result a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
