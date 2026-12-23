@@ -30,6 +30,8 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     [InlineData("a file in its folder while it is not set up", "submodule lib is not set up, but its folder holds files")]
     [InlineData("a commit, and it is deinitialized", Stored)]
     [InlineData("a commit, and the worktree's folder is gone", Stored)]
+    [InlineData("a branch gone from the remote, and it is deinitialized", Stored)]
+    [InlineData("staged work in a linked worktree of its own elsewhere", "submodule lib has a linked worktree outside this one, ")]
     [InlineData("a clone in its build output with a commit never pushed", Clone + "has commits on no remote ref")]
     [InlineData("a clone in its build output with a file never committed", Clone + "has uncommitted or untracked changes")]
     [InlineData("a clone in its build output whose branch is gone from the remote", Clone + Lost)]
@@ -158,6 +160,17 @@ public sealed class CleanInnerRepositoryTests : IDisposable
             case "a commit, and it is deinitialized":
                 CommitFile(submodule, "lib.txt", "local only\n");
                 Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+                break;
+            case "a branch gone from the remote, and it is deinitialized":
+                PushTopic(submodule);
+                Git(Library, "update-ref", "-d", "refs/heads/topic");
+                Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+                break;
+            case "staged work in a linked worktree of its own elsewhere":
+                var linked = Path.Combine(_case.Root, "linked");
+                Git(submodule, "worktree", "add", "-q", "--detach", linked);
+                Write(linked, "staged.txt", "only here\n");
+                Git(linked, "add", "staged.txt");
                 break;
             case "a commit, and the worktree's folder is gone":
                 CommitFile(submodule, "lib.txt", "local only\n");

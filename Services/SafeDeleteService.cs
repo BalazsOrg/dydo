@@ -73,8 +73,8 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         config.Validate();
         var remote = branch == null ? null : repository.SelectRemote(branch, requestedRemote);
         repository.Eligible(branch, tree, dependencies, dryRun, remote != null);
-        if (branch != null && repository.DefaultElsewhere(branch, remote) is { } elsewhere)
-            throw new InvalidDataException($"Default branch is protected: {WorktreeEntry.OneLine(branch)} stays, because {elsewhere}");
+        if (branch != null && repository.DefaultElsewhere(branch, remote) is var (why, advice))
+            throw new InvalidDataException(WorktreeEntry.OneLine($"Default branch is protected: {branch} stays, because {why}; {advice}"));
         var cwd = tree?.Path ?? directory;
         SafeDeleteRepository.SupportedState(cwd);
         var local = branch == null ? null : SafeDeleteGit.Ref(directory, "refs/heads/" + branch);

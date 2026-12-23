@@ -16,6 +16,19 @@ internal static class SafeDeleteGit
         return result.Text.TrimEnd('\r', '\n');
     }
 
+    /// <summary>
+    /// The remotes that have an address. A setting such as <c>remote.upstream.prune</c> in the user's config makes git list a
+    /// remote in every repository, with no address or with its own name for one.
+    /// </summary>
+    internal static string[] Remotes(Func<string[], GitResult> git)
+    {
+        var listed = git(["remote"]);
+        if (!listed.Ok) throw new InvalidDataException("git remote failed");
+        return [.. listed.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(remote => git(["config", "--get-all", $"remote.{remote}.url"]).Ok
+                || git(["remote", "get-url", remote]) is { Ok: true } address && address.Text.Trim() != remote)];
+    }
+
     internal static string? Ref(string cwd, string name)
     {
         var result = Read(cwd, "show-ref", "--verify", "--hash", name);

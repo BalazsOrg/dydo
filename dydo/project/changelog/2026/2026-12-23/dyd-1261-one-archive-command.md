@@ -20,7 +20,7 @@ one cleanup. The job of `dydo clean` is now
   such as `.env`, and the exact bytes of files Git converts.
 - The default branch stays. Before, `dydo archive branch master` deleted it in a repository with no remote while the main checkout stood on another branch, and
   `dydo clean` deleted the local one with a worktree on it.
-- A worktree that contains another registered worktree, or a submodule or clone holding work its remotes lack, is refused; before, that went with it
+- A worktree that contains another registered worktree, or a submodule or clone holding work its remotes lack or with a linked worktree of its own elsewhere, is refused; before, that went with it
   unless a submodule's own status or remote-tracking refs showed it. What a submodule ignores is named as `NOT KEPT`.
 - One run holds the archive at a time.
 - A refused restore leaves nothing behind (DYD-3407). Before, a restore refused for changed shared Git settings left its

@@ -37,6 +37,7 @@ failed worktree always keeps its branch, and its line says so.
   begun in a tracked folder, and every one of these inside another. Work is a staged, unstaged, hidden or
   untracked change, or a commit that a HEAD or any ref names, except `refs/remotes/` and `refs/prefetch/`, which only copy what a remote held.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
+  So is a linked worktree that such a repository has outside this one, which would lose its repository.
   Files in the folder of a submodule that is not set up keep the worktree too; Git lists none of them.
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
@@ -67,7 +68,7 @@ failed worktree always keeps its branch, and its line says so.
   not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
   prints `archive not pruned` with the reason and exits `2`.
 - **The default branch stays:** the one origin names now, and every branch [dydo archive](./dydo-commands-worktrees.md#dydo-archive) protects as a possible
-  default, as they were known before this run's fetch. So does a branch another worktree has checked out.
+  default, as they were known before this run's fetch. When origin fails after the fetch, its default is unknown and any branch it has stays. So does a branch another worktree has checked out.
 - **Branches:** after `git fetch --prune origin`, the local branch is deleted when its tip is
   reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
   rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly

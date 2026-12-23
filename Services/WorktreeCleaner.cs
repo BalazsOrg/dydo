@@ -139,7 +139,9 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return (false, "it is or may be the default branch");
         if (run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)))
             return (false, "another worktree has it checked out");
-        return run.Repository.DefaultElsewhere(tree.Branch, "origin") is { } elsewhere ? (false, elsewhere) : verdict;
+        // Origin has answered for itself, unless it failed right after the fetch.
+        var asked = run.Judge.OriginAnswered ? "origin" : null;
+        return run.Repository.DefaultElsewhere(tree.Branch, asked) is var (why, _) ? (false, $"{why}; dydo archive branch takes it once that is settled") : verdict;
     }
 
     // Another registered worktree, or the repository itself, that would be deleted with the folder.
@@ -242,7 +244,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         $"{plan.SkippedBuildOutput} build-output file(s) under agents/ not archived (bin, obj, node_modules, .vs)";
 
     private static string BranchNote(WorktreeEntry tree, (bool Delete, string Reason) verdict, string outcome) =>
-        tree.Branch == null ? "; no branch (detached HEAD)" : $"; branch {WorktreeEntry.OneLine(tree.Branch)} {outcome} ({verdict.Reason})";
+        tree.Branch == null ? "; no branch (detached HEAD)" : $"; branch {WorktreeEntry.OneLine(tree.Branch)} {outcome} ({WorktreeEntry.OneLine(verdict.Reason)})";
 
     private void Warn(WorktreeWork work, string? entry, Run run)
     {

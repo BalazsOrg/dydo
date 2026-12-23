@@ -39,6 +39,9 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         }
     }
 
+    /// <summary>Whether origin itself said, in this run, which branch is its default, or that it has none.</summary>
+    public bool OriginAnswered { get; private set; }
+
     /// <summary>The verdict and its reason, such as <c>merged into origin/master</c>.</summary>
     public (bool Delete, string Reason) Judge(string tip)
     {
@@ -104,6 +107,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? DefaultBranch()
     {
         var advertised = GitRunner.Run(repository, "ls-remote", "--symref", "origin", "HEAD");
+        OriginAnswered = advertised.Ok;
         if (advertised.Ok)
             return AdvertisedHead(advertised.Text);
         var head = GitRunner.Run(repository, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");

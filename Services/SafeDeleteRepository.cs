@@ -73,7 +73,7 @@ internal sealed class SafeDeleteRepository
     {
         var listing = SafeDeleteGit.Require(Directory, "ls-remote", "--symref", "--", remote, "HEAD", $"refs/heads/{branch}");
         var named = NamedHead(listing) ?? throw new InvalidDataException("Remote default branch is unknown; target retained");
-        if (named == branch) throw new InvalidDataException("Remote default branch is protected");
+        if (named == branch) throw new InvalidDataException(WorktreeEntry.OneLine($"Remote default branch is protected: {branch} can go once {remote} names another"));
         return listing.Split('\n').FirstOrDefault(line => line.EndsWith("\trefs/heads/" + branch, StringComparison.Ordinal))?.Split('\t')[0];
     }
 
@@ -119,7 +119,7 @@ internal sealed class SafeDeleteRepository
         var told = new[]
         {
             (Branch: Configured("--local"), Said: "this repository's init.defaultBranch names it, and git config --local init.defaultBranch <name> changes that"),
-            (Branch: BareHead(), Said: "this bare repository's HEAD names it, and git symbolic-ref HEAD refs/heads/<name> changes that"),
+            (Branch: BareHead(), Said: $"this bare repository's HEAD names it, and git --git-dir='{WorktreeEntry.OneLine(Common)}' symbolic-ref HEAD refs/heads/<name> changes that"),
         }.Where(known => Here(known.Branch)).Select(known => (known.Branch!, known.Said)).Concat(RemoteHeads()).ToList();
         return told.Count > 0 ? told : [.. new[] { Configured(), "main", "master" }.Where(Here).Distinct().Select(name => (name!, $"if another branch is, {Tell}"))];
     }
@@ -129,7 +129,9 @@ internal sealed class SafeDeleteRepository
 
     private string? Copy(string remote, string branch) => SafeDeleteGit.Ref(Directory, $"refs/remotes/{remote}/{branch}");
 
-    private string[] Remotes() => SafeDeleteGit.Require(Directory, "remote").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    private string[]? _remotes;
+
+    private string[] Remotes() => _remotes ??= SafeDeleteGit.Remotes(args => SafeDeleteGit.Read(Directory, args));
 
     private string? Configured(params string[] scope) =>
         SafeDeleteGit.Read(Directory, ["config", .. scope, "--get", "init.defaultBranch"]) is { Ok: true } value && value.Text.Trim().Length > 0 ? value.Text.Trim() : null;
@@ -151,40 +153,41 @@ internal sealed class SafeDeleteRepository
                 && target.StartsWith(name[..^4], StringComparison.Ordinal) && SafeDeleteGit.Ref(Directory, target) != null)
             {
                 var remote = WorktreeEntry.OneLine(name[remotes.Length..^5]);
-                yield return (target[(name.Length - 4)..], $"{remote} named it when it was last asked, and git fetch {remote}, then git remote set-head {remote} --auto asks again");
+                yield return (target[(name.Length - 4)..], $"{remote} named it when it was last asked, and git fetch {remote}, then git remote set-head {remote} --auto asks again; git remote set-head {remote} --delete drops it when {remote} names none or is gone");
             }
     }
 
     /// <summary>
     /// Why <paramref name="branch"/> is, or may be, the default of a remote other than <paramref name="asked"/>, which answers for
-    /// itself, or null. Each is asked now: what it named before can be out of date. One that does not answer, or
-    /// names none, counts when it has the branch as far as is known here.
+    /// itself, and what to do about that, or null. Each is asked now: what it named before can be out of date. One that does
+    /// not answer, or names none, counts when it has the branch as far as is known here.
     /// </summary>
-    internal string? DefaultElsewhere(string branch, string? asked)
+    internal (string Why, string Advice)? DefaultElsewhere(string branch, string? asked)
     {
         foreach (var remote in Remotes().Where(remote => remote != asked))
         {
             if (!_heads.TryGetValue(remote, out var head))
                 _heads[remote] = head = SafeDeleteGit.Read(Directory, "ls-remote", "--symref", "--", remote, "HEAD");
-            var (named, of) = (NamedHead(head.Text), $"it may be the default branch of {WorktreeEntry.OneLine(remote)}, which");
+            var (named, of) = (NamedHead(head.Text), $"it may be the default branch of {remote}, which");
             if (string.Equals(named, branch, PathContainment.Comparison))
-                return $"it is the default branch of {WorktreeEntry.OneLine(remote)}";
-            var mayHave = Copy(remote, branch) != null || !head.Ok && !Fetched(remote);
+                return ($"it is the default branch of {remote}", $"it can go once {remote} names another");
+            var mayHave = Copy(remote, branch) != null || !head.Ok && !KnownInFull(remote);
             if (named != null || !mayHave)
                 continue;
             if (!head.Ok)
-                return $"{of} did not answer ({head.ErrorLine}); run this again when it does, or drop a remote that is gone with git remote remove";
+                return ($"{of} did not answer ({head.ErrorLine})", $"run this again when it does, or, if it is gone, git remote remove {remote}");
             // The repository's own word settles what the remote leaves open.
             if (!Here(Configured("--local")))
-                return $"{of} names none; {Tell}";
+                return ($"{of} names none", Tell);
         }
         return null;
     }
 
     private readonly Dictionary<string, GitResult> _heads = [];
 
-    // Without a copy of any of its branches, nothing here says which ones it has.
-    private bool Fetched(string remote) => SafeDeleteGit.Require(Directory, "for-each-ref", "--count=1", $"refs/remotes/{remote}/").Length > 0;
+    // Without a copy of any of its branches, or when a fetch takes only some, nothing here says which ones it has.
+    private bool KnownInFull(string remote) => SafeDeleteGit.Require(Directory, "for-each-ref", "--count=1", $"refs/remotes/{remote}/").Length > 0
+        && SafeDeleteGit.Read(Directory, "config", "--get-all", $"remote.{remote}.fetch").Text.Split('\n').Any(spec => spec.TrimStart('+').StartsWith("refs/heads/*:", StringComparison.Ordinal));
 
     // "ref: refs/heads/main<TAB>HEAD" names the default; a remote answering without it names none.
     private static string? NamedHead(string listing) =>

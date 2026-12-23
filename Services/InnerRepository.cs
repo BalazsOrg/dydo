@@ -8,7 +8,8 @@ using DynaDocs.Utils;
 /// remotes lack: a change that is not committed, or a commit named by a HEAD or any ref of its own other than the
 /// copies it keeps of its remotes' refs. A copy can outlive what it copies, so a real run asks the remotes, which hold
 /// what their branches and tags reach; a dry run goes by the copies. A remote inside one of the
-/// <paramref name="going"/> folders goes too, so it holds nothing.
+/// <paramref name="going"/> folders goes too, so it holds nothing. A linked worktree of its own outside them would lose
+/// its repository.
 /// </summary>
 internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<string> going)
 {
@@ -18,23 +19,26 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     // A stored one may name a checkout that is gone, which git would refuse to start from.
     private readonly string[] _at = stored ? ["--git-dir=.", "--work-tree=."] : [];
 
-    /// <summary>What it holds that would be lost, or null; and whether that is only because a remote did not answer.</summary>
-    public (string? Problem, bool Unanswered) Work(bool askRemotes)
+    /// <summary>What it holds that would be lost, or null; and what to do about it where that is not the usual.</summary>
+    public (string? Problem, string? Advice) Work(bool askRemotes)
     {
         if (Changes() is { } changes)
-            return (changes, false);
-        var remotes = Lines("remote");
+            return (changes, null);
+        var worktrees = Lines("worktree", "list", "--porcelain");
+        if (LinkedOutside(worktrees) is { } linked)
+            return ($"has a linked worktree outside this one, {linked}", "remove that one first, or, if its folder is gone, run git worktree prune in the repository");
+        var remotes = SafeDeleteGit.Remotes(Git);
         var outside = remotes.Where(remote => !GoesToo(remote)).ToArray();
         if (askRemotes)
             DropFetched();
-        var heads = Heads();
+        var heads = Heads(worktrees);
         var unpushed = Git(["rev-list", "-n", "1", .. heads, .. Copies.Select(space => $"--exclude={space}*"), "--all",
             "--not", .. remotes.Except(outside).Select(remote => $"--exclude={remote}/*"), "--remotes"]);
         if (!unpushed.Ok)
-            return ($"could not be checked ({unpushed.ErrorLine})", false);
+            return ($"could not be checked ({unpushed.ErrorLine})", null);
         if (unpushed.Text.Trim().Length > 0)
-            return ("has commits on no remote ref" + (outside.Length < remotes.Length ? ", not counting a remote inside this worktree" : ""), false);
-        return askRemotes ? NoLongerHeld(heads, outside) : (null, false);
+            return ("has commits on no remote ref" + (outside.Length < remotes.Length ? ", not counting a remote inside this worktree" : ""), null);
+        return askRemotes ? NoLongerHeld(heads, outside) : (null, null);
     }
 
     private string? Changes()
@@ -64,9 +68,19 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     }
 
     // Its own HEAD and those of worktrees it has; all zeros is a branch with no commit yet.
-    private string[] Heads() =>
-        [.. Lines("worktree", "list", "--porcelain").Where(line => line.StartsWith("HEAD ", StringComparison.Ordinal)).Select(line => line[5..])
+    private string[] Heads(string[] worktrees) =>
+        [.. worktrees.Where(line => line.StartsWith("HEAD ", StringComparison.Ordinal)).Select(line => line[5..])
             .Append(Git("rev-parse", "--verify", "--quiet", "HEAD").Text.Trim()).Where(head => head.Trim('0').Length > 0).Distinct()];
+
+    // The first listed is the repository's own checkout. A linked worktree of a repository that stays loses nothing.
+    private string? LinkedOutside(string[] worktrees)
+    {
+        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.Trim();
+        return !Goes(common) ? null : worktrees.Where(line => line.StartsWith("worktree ", StringComparison.Ordinal)).Skip(1)
+            .Select(line => line["worktree ".Length..]).FirstOrDefault(path => !Goes(path));
+    }
+
+    private bool Goes(string path) => going.Any(root => PathContainment.Within(path, root));
 
     private bool GoesToo(string remote)
     {
@@ -80,12 +94,11 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
             return false;
         var path = Path.GetFullPath(url, folder);
         var common = Directory.Exists(path) ? GitRunner.Run(path, "rev-parse", "--path-format=absolute", "--git-common-dir") : null;
-        var place = common is { Ok: true } ? common.Text.Trim() : path;
-        return going.Any(root => PathContainment.Within(place, root));
+        return Goes(common is { Ok: true } ? common.Text.Trim() : path);
     }
 
     // Nothing of the repository's own changes: fetching the ordinary way would drop or move the very refs in question.
-    private (string? Problem, bool Unanswered) NoLongerHeld(string[] heads, string[] remotes)
+    private (string? Problem, string? Advice) NoLongerHeld(string[] heads, string[] remotes)
     {
         var tips = Lines("for-each-ref", "--format=%(objectname) %(refname)").Select(line => line.Split(' ', 2))
             .Where(tip => !Copies.Any(space => tip[1].StartsWith(space, StringComparison.Ordinal))).Select(tip => tip[0]).Concat(heads).ToHashSet();
@@ -102,7 +115,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         }
 
         if (tips.Count == 0)
-            return (null, false);
+            return (null, null);
         // A remote may only have moved on from these commits, which takes its new history to tell.
         try
         {
@@ -110,7 +123,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
                 if (Git("-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--refmap=", "--no-tags", "--no-write-fetch-head",
                         "--no-recurse-submodules", "--", remotes[i], $"+refs/heads/*:{Fetched}{i}/heads/*", $"+refs/tags/*:{Fetched}{i}/tags/*") is { Ok: false } failed)
                     return Unanswered(remotes[i], failed);
-            return (Lines(["rev-list", "-n", "1", .. tips, "--not", $"--glob={Fetched}*"]).Length > 0 ? "has commits its remotes no longer hold" : null, false);
+            return (Lines(["rev-list", "-n", "1", .. tips, "--not", $"--glob={Fetched}*"]).Length > 0 ? "has commits its remotes no longer hold" : null, null);
         }
         finally
         {
@@ -118,8 +131,13 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         }
     }
 
-    private static (string? Problem, bool Unanswered) Unanswered(string remote, GitResult failed) =>
-        ($"could not be compared with its remote {remote} ({failed.ErrorLine})", true);
+    // Git keeps a submodule's commits apart from its folder, so removing only that would leave them to be asked about again.
+    private (string? Problem, string? Advice) Unanswered(string remote, GitResult failed)
+    {
+        var kept = Git("rev-parse", "--absolute-git-dir").Text.Trim();
+        var places = PathContainment.Within(kept, folder) ? folder : $"{folder} and {kept}";
+        return ($"could not be compared with its remote {remote} ({failed.ErrorLine})", $"run this again when it answers, or remove {places} yourself");
+    }
 
     // Also what a run killed while it asked has left.
     private void DropFetched()

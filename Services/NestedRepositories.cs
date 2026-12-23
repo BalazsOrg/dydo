@@ -37,12 +37,8 @@ internal static class NestedRepositories
             inner.Submodule ? "commit and push it, or clean it, first" : "commit and push that, or move it out, first");
     }
 
-    private static string? Told(string name, (string? Problem, bool Unanswered) work, string advice)
-    {
-        if (work.Unanswered)
-            advice = "run this again when it answers, or remove it yourself";
-        return work.Problem == null ? null : $"{name} {work.Problem}; {advice}";
-    }
+    private static string? Told(string name, (string? Problem, string? Advice) work, string usual) =>
+        work.Problem == null ? null : $"{name} {work.Problem}; {work.Advice ?? usual}";
 
     /// <summary>Whether a submodule or another repository is inside, which <c>dydo archive worktree</c> does not take.</summary>
     public static bool Any(string worktree) => In(worktree, "").Any();
