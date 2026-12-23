@@ -99,8 +99,11 @@ the base pin only adds a refusal. In order, it checks:
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
 - **A closed PR first:** when its base is a feature branch (as below) that already holds the SHA, the
   run prints `already integrated` and exits `0`, so a rerun after a lost answer is safe; any other
-  closed PR is refused. The merge that has the SHA as its other parent is checked again as when it
-  landed, against the pin its `Target-Tip` trailer records: a bad landing exits `2` on a rerun too.
+  closed PR is refused. The merge that landed this PR, known by its subject `Merge pull request #<n>
+  from`, is checked again as when it landed, against the pin its `Target-Tip` trailer records: a bad
+  landing exits `2` on a rerun too. The same check follows a merge GitHub answers with `204`, the SHA being
+  in the base already; when no read of the branch shows the SHA within about four seconds, what
+  landed is unverified and the run exits `2`.
 - **The PR:** not a draft, and from the same repository, not a fork.
 - **Base:** refused when it is GitHub's `default_branch`, read fresh on every run, or the local
   `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
