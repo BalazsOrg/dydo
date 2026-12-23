@@ -81,7 +81,8 @@ internal sealed partial class PullRequestMerge
         var branch = ReadBranch(pull.Base) ?? throw Moved(pull.Base);
         if (Integrated(pull, TipOf(branch, pull.Base)))
             return ExitCodes.Success;
-        AtThePin(branch, pull.Base);
+        if (TipOf(branch, pull.Base) is var tip && tip != _pin)
+            throw OffThePin(pull.Base, tip);
         var pass = ReviewPass(pull, _pin);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
@@ -97,7 +98,7 @@ internal sealed partial class PullRequestMerge
         }
 
         var message = CommitMessage(pull, pass);
-        var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
+        var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull, tree, message) : PostMerge(pull, message);
         if (merge == null)
             return Merged(pull);
         CheckLanded(pull.Base, merge, tree);
@@ -194,12 +195,8 @@ internal sealed partial class PullRequestMerge
     }
 
     // The tip comes from the branch ref: a PR's base.sha can be stale long after the branch advanced.
-    private void AtThePin(JsonNode branch, string name)
-    {
-        var tip = TipOf(branch, name);
-        if (tip != _pin)
-            throw MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
-    }
+    private MergeStop OffThePin(string name, string tip) =>
+        MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
 
     private static string TipOf(JsonNode branch, string name) =>
         Text(branch, "commit", "sha") ?? throw MergeStop.ToolError($"GitHub named no tip for {name}");

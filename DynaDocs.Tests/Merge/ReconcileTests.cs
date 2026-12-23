@@ -6,8 +6,8 @@ using static MergeScenario;
 
 /// <summary>
 /// <c>dydo merge</c> on a PR that has landed already, on real commits: a rerun after a lost answer, or after an answer that
-/// something landed wrong. The PR's own landing, known by its subject whatever its parents are, is held to the pins and
-/// the automatic tree again, so in every state GitHub can show it a bad landing exits 2 and a good one 0, dry
+/// something landed wrong. The PR's own landing, the merge of its head or else the commit dydo worded for it, is held to the
+/// pins and the automatic tree again, so in every state GitHub can show it a bad landing exits 2 and a good one 0, dry
 /// run or real. What no read can show is unverified, exit 2. Nothing is written but the merge GitHub answers 204.
 /// </summary>
 [Collection("Integration")]
@@ -102,7 +102,9 @@ public sealed class ReconcileTests : IDisposable
         }
     }
 
-    private string Message => $"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nTarget-Tip: {_pin}\nReview: DYD-9";
+    private string Message => Worded("acme/tauntphoenix/dyd-1-frame");
+
+    private string Worded(string from) => $"Merge pull request #7 from {from}\n\nWidgets\n\nDydo-Merge: dydo 4.0.0\nTarget-Tip: {_pin}\nReview: DYD-9";
 
     private string Land(string? hand = null, bool byDydo = true, string head = "ticket")
     {
@@ -112,6 +114,110 @@ public sealed class ReconcileTests : IDisposable
         var landed = _m.Tip;
         _m.Commit("the next landing", ("next.txt", "next\n"));
         return landed;
+    }
+
+    // GitHub merges whatever the PR's head is, and lets the one who merges write any title.
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (a merge of a head pushed after the review is reported, whatever title GitHub gave it); trap: DYD-3763 B1")]
+    [InlineData(Closed)]
+    [InlineData(ClosedLagging)]
+    public void AHeadPushedAfterTheReview_MergedOnGitHub_IsAnError(string state)
+    {
+        _m.Run("switch", "-c", "later", "ticket");
+        var pushed = _m.Commit("after the review", ("later.txt", "later\n"));
+        var landed = _m.MergeInto(Target, "later");
+        _m.Run("commit", "--amend", "-m", "New feature (#7)");
+        landed = _m.Tip;
+        Show(state);
+        var pull = _m.Scenario.PullJson.DeepClone();
+        pull["state"] = "closed";
+        pull["merged"] = true;
+        pull["head"]!["sha"] = pushed;
+        _m.GitHub.On("GET", Pulls, Reply(200, pull));
+
+        var (exit, stdout, stderr) = _m.Dydo(_pin, _m.Head);
+
+        Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
+        Assert.StartsWith($"error: PR #7 merged into {Target} as {landed[..12]}, but its second parent is {pushed}, not the reviewed head {_m.Head}; ", stderr, StringComparison.Ordinal);
+    }
+
+    // The first read still shows the pin; the next one, just before or just after the write, shows the landing.
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (a landing that shows only at the write is checked there, on both write paths, never nothing merged); trap: DYD-3763 B2")]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void ALandingThatShowsAtTheWrite_IsChecked(bool fastForward, bool good)
+    {
+        using var merge = new RealMerge();
+        if (!fastForward)
+            merge.CommitOn(Target, "target work", ("target.txt", "target\n"));
+        merge.CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
+        var pin = merge.Tip;
+        merge.MergeInto(Target, "ticket", good ? null : "one\ntwo\nslipped in\n");
+        merge.Run("commit", "--amend", "-m", $"Merge pull request #7 from acme/{merge.Scenario.PullJson["head"]!["ref"]}\n\nDydo-Merge: dydo 4.0.0\nTarget-Tip: {pin}");
+        merge.Serve(pin, merge.Head);
+        merge.GitHub.On("GET", Branch, Reply(200, BranchAt(pin)), Reply(200, BranchAt(merge.Tip)));
+        merge.GitHub.On("GET", Compare(merge.Head, merge.Tip), Reply(200, """{ "status": "ahead" }"""));
+        merge.GitHub.On("GET", Compare(MergeSha, merge.Tip), Reply(404, """{ "message": "Not Found" }"""));
+        merge.GitHub.On("POST", "graphql", Reply(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "A ref update was rejected" } ] }"""));
+
+        var (exit, stdout, stderr) = merge.Dydo(pin, merge.Head);
+
+        Assert.True(exit == (good ? 0 : 2), $"exit {exit}: {stdout}{stderr}");
+        Assert.StartsWith(good ? "already integrated" : $"error: PR #7 merged into {Target} as {merge.Tip[..12]}, but its tree is ", good ? stdout : stderr, StringComparison.Ordinal);
+    }
+
+    // PR numbers are a repository's own, and any text can be in a commit.
+    [Theory]
+    [Trait("Job", "contract: DYD-903 (no commit text on the target stops a PR that has not landed); trap: DYD-3763 B3 and B4")]
+    [InlineData("an upstream merge, picked")]
+    [InlineData("an upstream dydo merge, picked")]
+    [InlineData("a merge of another repository's PR 7")]
+    [InlineData("a Unicode line separator")]
+    [InlineData("a next-line character")]
+    [InlineData("tabs")]
+    public void AnUnlandedPr_IsNotStoppedByCommitText(string text)
+    {
+        if (text == "a merge of another repository's PR 7")
+        {
+            _m.Run("switch", "-c", "upstream", _m.Base);
+            _m.Commit("upstream work", ("upstream.txt", "upstream\n"));
+            _m.MergeInto(Target, "upstream");
+            _m.Run("commit", "--amend", "-m", "Merge pull request #7 from upstream/topic");
+        }
+        else
+        {
+            _m.CommitOn(Target, text switch
+            {
+                "an upstream merge, picked" => "Merge pull request #7 from upstream/topic",
+                "an upstream dydo merge, picked" => Worded("upstream/topic"),
+                "a Unicode line separator" => "fix\u2028Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\u2028Dydo-Merge: dydo 4.0.0",
+                "a next-line character" => "fix\u0085format",
+                _ => "fix\tthe\ttable"
+            });
+        }
+
+        var (exit, stdout, stderr) = _m.Merge(dryRun: true);
+
+        Assert.True(exit == 0, stderr);
+        Assert.StartsWith("would merge", stdout);
+    }
+
+    // The landing was reverted and picked back: the copy has dydo's words and one parent, and the merge itself was good.
+    [Fact]
+    [Trait("Job", "contract: DYD-903 (a copy of the landing's message is not the landing)")]
+    public void ACopyOfTheLanding_IsNotHeldForIt()
+    {
+        var landed = Land();
+        _m.Run("revert", "--no-edit", "-m", "1", landed);
+        _m.Run("cherry-pick", "-m", "1", landed);
+        Show(Closed);
+
+        var (exit, _, stderr) = _m.Dydo(_pin, _m.Head);
+
+        Assert.True(exit == 0, stderr);
     }
 
     /// <param name="lag">How many branch reads after the first still show the pin in a lagging state.</param>

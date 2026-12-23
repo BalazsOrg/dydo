@@ -21,17 +21,14 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
 
-    public string? LandingOf(string tip, int pullRequest, string head)
+    // NUL ends a record and a commit message cannot hold one; no other character does, whatever a message holds.
+    public IReadOnlyList<TargetCommit> LineSince(string tip, string head)
     {
-        var commits = Lines(Ask($"list the landings in {CommitSha.Short(tip)}", "log", "--first-parent", "--no-show-signature", "--format=%H%x09%P%x09%s", tip, "^" + head))
-            .Select(line => line.Split('\t', 3)).ToList();
-        var landing = commits.FirstOrDefault(commit => commit[2].StartsWith($"Merge pull request #{pullRequest} from ", StringComparison.Ordinal))
-            ?? commits.LastOrDefault(commit => commit[1].Split(' ').Skip(1).Contains(head));
-        return landing?[0];
+        var log = Git("log", "-z", "--first-parent", "--no-show-signature", "--format=%H%n%P%n%B", tip, "^" + head);
+        return log.Ok
+            ? [.. log.Entries.Select(entry => entry.Replace("\r\n", "\n").Split('\n', 3)).Select(commit => new TargetCommit(commit[0], commit[1].Split(' '), commit[2]))]
+            : throw Unanswered($"list the commits of {CommitSha.Short(tip)}", log);
     }
-
-    public string Message(string commit) =>
-        Ask($"read {CommitSha.Short(commit)}", "log", "-1", "--no-show-signature", "--format=%B", commit).ReplaceLineEndings("\n");
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         Lines(Ask($"read {CommitSha.Short(commit)}", "rev-parse", commit + "^{tree}", commit + "^@")) is [var tree, .. var parents]
@@ -57,5 +54,5 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
 
     private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, NoReplacements, arguments);
 
-    private static string[] Lines(string text) => text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    private static string[] Lines(string text) => text.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }

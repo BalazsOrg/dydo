@@ -76,9 +76,10 @@ the base pin only adds a refusal. In order, it checks:
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
 - **A landed PR first:** when its base is a feature branch (as below) that already holds the SHA, the
   run prints `already integrated` and exits `0`, so a rerun after a lost answer is safe. That holds for a
-  closed PR and for one GitHub still shows as open, in a dry run too. The commit that landed this PR, known by its
-  subject `Merge pull request #<n> from`, is checked again as when it landed, against the pin its
-  `Target-Tip` trailer records: a bad landing exits `2` on every rerun. When GitHub says the PR is merged but
+  closed PR and for one GitHub still shows as open, in a dry run too. The commit that landed this PR is checked again
+  as when it landed, against the pin its `Target-Tip` trailer records: a bad landing exits `2` on every
+  rerun. It is the merge that has the PR's head as another parent, whatever its title, or else the commit
+  `dydo merge` worded for this PR and branch. When GitHub says the PR is merged but
   no read of the branch shows it within about four seconds, what landed is unverified and the run
   exits `2`. Any other closed PR is refused.
 - **The PR:** not a draft, and from the same repository, not a fork.
