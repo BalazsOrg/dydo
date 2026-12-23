@@ -3,8 +3,9 @@ namespace DynaDocs.Services;
 using System.Text.RegularExpressions;
 using DynaDocs.Utils;
 
-internal sealed partial record DecisionCitation(int Line, string Field, string? Slug)
+internal sealed partial record DecisionCitation(int Line, string Field, string? Slug, bool TimedOut = false)
 {
+    private const int MatchTimeoutMs = 1000;
     private const int LinesBeforeFields = 2;
 
     public static IEnumerable<DecisionCitation> Read(string content)
@@ -15,10 +16,22 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
         {
             var name = field.Groups["name"].Value;
             var line = yaml.AsSpan(0, field.Index).Count('\n') + LinesBeforeFields;
-            var entries = seen.Add(name) ? Entries(field.Groups["value"].Value) : [(0, null)];
-            foreach (var (offset, text) in entries)
-                foreach (var (role, slug) in Slugs(name, text))
-                    yield return new(line + offset, role, slug);
+            foreach (var citation in seen.Add(name) ? ReadField(name, field.Groups["value"].Value, line) : [new(line, name, null)])
+                yield return citation;
+        }
+    }
+
+    private static List<DecisionCitation> ReadField(string name, string value, int line)
+    {
+        try
+        {
+            return [.. from entry in Entries(value)
+                       from found in Slugs(name, entry.Text)
+                       select new DecisionCitation(line + entry.Offset, found.Role, found.Slug)];
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return [new(line, name, null, TimedOut: true)];
         }
     }
 
@@ -78,21 +91,21 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
 
     private static string WithoutComment(string text) => Comment().Replace(text, "").Trim();
 
-    [GeneratedRegex(@"^(?<name>applies|weighed)[ \t]*:(?<value>.*(?:\n(?:[ \t\-#\]].*)?)*)", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^(?<name>applies|weighed)[ \t]*:(?<value>.*(?:\n(?:[ \t\-#\]].*)?)*)", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
     private static partial Regex Fields();
 
-    [GeneratedRegex("""\A\s*\[(?:\s*(?<entry>'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s,\[\]{}'"#][^,\[\]{}#]*)\s*(?:,|(?=\])))*\s*\]\s*(?:#.*\n\s*)*(?:#.*)?\z""")]
+    [GeneratedRegex("""\A\s*\[(?:\s*(?<entry>'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s,\[\]{}'"#](?>[^,\[\]{}#]*))\s*(?:,|(?=\])))*\s*\]\s*(?:#.*\n\s*)*(?:#.*)?\z""", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex FlowList();
 
-    [GeneratedRegex("""\A(?:'(?<text>(?:[^']|'')*)'|"(?<text>(?:[^"\\]|\\.)*)")\s*(?:#.*)?\z""")]
+    [GeneratedRegex("""\A(?:'(?<text>(?:[^']|'')*)'|"(?<text>(?:[^"\\]|\\.)*)")\s*(?:#.*)?\z""", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Quoted();
 
-    [GeneratedRegex(@"(?:\A|\s)#.*")]
+    [GeneratedRegex(@"(?:\A|\s)#.*", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Comment();
 
-    [GeneratedRegex(@"\A[\w-]{1,100}\z")]
+    [GeneratedRegex(@"\A[\w-]{1,100}\z", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Token();
 
-    [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})(?=[\s,]|\z)")]
+    [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})(?=[\s,]|\z)", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Weighed();
 }

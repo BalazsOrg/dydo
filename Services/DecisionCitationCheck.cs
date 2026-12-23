@@ -19,6 +19,8 @@ internal sealed class DecisionCitationCheck(string projectRoot, ILookup<string, 
     {
         Violation Found(ViolationSeverity severity, string problem) => new(file, "DecisionCitation", problem, severity, citation.Line);
 
+        if (citation.TimedOut)
+            return Found(ViolationSeverity.Warning, $"{citation.Field} takes too long to read; write it as a plain list");
         if (citation.Slug is not { } slug)
             return Found(ViolationSeverity.Warning, citation.Field == "applies"
                 ? "applies has an entry dydo cannot read; write each one as a slug"

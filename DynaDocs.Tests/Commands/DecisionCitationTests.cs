@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
 [Collection("Integration")]
-[Trait("Job", "contract: DR 066 §4 and DYD-2943, dydo check fails a decision record only for a slug its project certainly lacks")]
+[Trait("Job", "contract: DR 066 §4 and DYD-2943, dydo check reads each slug a decision record cites and fails only for one its project certainly lacks")]
 public sealed class DecisionCitationTests : IDisposable
 {
     private const string Reference = "---\narea: general\ntype: reference\n---\n\n";
@@ -35,6 +35,9 @@ public sealed class DecisionCitationTests : IDisposable
     [Theory]
     [InlineData("applies: acme-no", "Line 6: applies cites 'acme-no'")]
     [InlineData("applies: [acme-time, 'acme-no']", "Line 6: applies cites 'acme-no'")]
+    [InlineData("applies: acme-design", "Line 6: applies cites 'acme-design'")]
+    [InlineData("applies: acme-tim", "Line 6: applies cites 'acme-tim'")]
+    [InlineData("applies: acme-part", "Line 6: applies cites 'acme-part'")]
     [InlineData("applies: [acme-time,\n  acme-no]", "Line 7: applies cites 'acme-no'")]
     [InlineData("applies:\n  - acme-time\n  - acme-no", "Line 8: applies cites 'acme-no'")]
     [InlineData("weighed: acme-no over acme-time, because now", "Line 6: weighed winner cites 'acme-no'")]
@@ -67,6 +70,7 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("axioms.md", "\n### acme-more\n\nBelow another axiom.\n")]
     [InlineData("axioms.md", "\n### More\n\nNamed only by its title.\n")]
     [InlineData("axioms.md", "\n- **acme-more** as a list item\n")]
+    [InlineData("axioms.md", "\nAlso _acme-more_, in emphasis.\n")]
     [InlineData("retired.md", "\nacme-more | Text | retired | Gone |\n")]
     public void ASlugDeclaredInALayoutDydoDoesNotReadIsNeverAnError(string source, string addition)
     {
@@ -85,9 +89,32 @@ public sealed class DecisionCitationTests : IDisposable
             Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1));
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
+    public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()
+    {
+        foreach (var copy in Enumerable.Range(1, 5))
+            Write($"manual/law/acme/copy-{copy}.md", Reference + "# acme Axioms\n\n### acme-more\n");
+        var output = Check(Decide("applies: [acme-more, acme-time]"), errors: 0, warnings: 1);
+        Assert.Contains("cannot confirm: the document titled 'acme Axioms' exists 6 times\n", output.ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("acme-time , ", 40, "")]
+    [InlineData("acme-time , ", 40, "# why\n  acme-time]")]
+    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n]")]
+    [InlineData(" ", 100_000, "#")]
+    [Trait("Job", "trap: DYD-3852 a list dydo cannot read doubled the check's time with each entry")]
+    public void AListDydoCannotReadIsGivenUpAtOnce(string part, int count, string end)
+    {
+        var output = Check(Decide("applies: [acme-time" + string.Concat(Enumerable.Repeat(part, count)) + end), errors: 0, warnings: 1);
+        Assert.Contains("Line 6: applies has an entry dydo cannot read", output);
+    }
+
     [Theory]
     [InlineData("applies: [{0}]")]
     [InlineData("weighed: acme-time over {0}, because now")]
+    [Trait("Job", "trap: DYD-3851 a slug of 40,000 characters exhausted memory")]
     public void ASlugFarTooLongIsOneShortWarning(string fields)
     {
         var output = Check(Decide(string.Format(fields, "a" + string.Concat(Enumerable.Repeat("-a", 20_000)))), errors: 0, warnings: 1);
@@ -166,6 +193,7 @@ public sealed class DecisionCitationTests : IDisposable
         Check(Decide("weighed:\n  - 'unfinished\n  - acme-one over acme-two, because now"), errors: 2, warnings: 1);
 
     [Fact]
+    [Trait("Job", "contract: dydo check <path> reports only on the decision records it selects")]
     public void OnlySelectedDecisionRecordsAreReported()
     {
         var selected = Decide("applies: acme-selected");
@@ -192,7 +220,7 @@ public sealed class DecisionCitationTests : IDisposable
     private void Law(string name)
     {
         Write($"skills/engineering/{name}-principles/SKILL.md",
-            $"---\nname: {name}-principles\n---\n\n# Principles\n\nSee `{name}-prose`.\n\n```\n- [{name}-example](resources/{name}-example.md)\n```\n\n" +
+            $"---\nname: {name}-principles\n---\n\n# Principles\n\nSee `{name}-prose`, not `counter{name}-part`.\n\n```\n- [{name}-example](resources/{name}-example.md)\n```\n\n" +
             $"## Design\n\n- [{name}-design-simple](resources/{name}-design-simple.md) - When choosing. Prefer simplicity.\n");
         Write($"manual/law/{name}/axioms.md", Reference + $"# {name} Axioms\n\n## {name}-time\n\n- `{name}-listed`\n\n## Related\n");
         Write($"manual/law/{name}/retired.md", Reference + $"# {name} Retired Principles\n\n{Register}\n## Related\n");

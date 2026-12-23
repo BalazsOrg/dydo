@@ -14,7 +14,11 @@ when dydo reads every part of the index, the axioms and the retired list, and no
 slug. In every other case it is a warning that says what dydo could not read.
 
 A slug longer than 100 characters is an entry dydo cannot read. One of 40,000 characters used to
-exhaust memory (DYD-3851).
+exhaust memory (DYD-3851), and so did thousands of documents sharing one title (DYD-3905).
+
+A list dydo cannot read, such as one with a comment inside, no longer hangs the check when its commas
+have a space before them (DYD-3852). The patterns that read the entries now give up after a second, and
+the check then warns that the field takes too long to read.
 
 ## Files Changed
 

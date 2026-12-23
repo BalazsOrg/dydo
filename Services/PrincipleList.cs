@@ -42,7 +42,7 @@ internal sealed class PrincipleList
 
     public IEnumerable<string> Doubts(string slug)
     {
-        var mention = new Regex($@"(?<![\w-]){Regex.Escape(slug)}(?![\w-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var mention = new Regex($@"(?<![a-z0-9-]){Regex.Escape(slug)}(?![a-z0-9-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var leaf = $"{Skill}/resources/{slug}.md";
         return _gaps
             .Concat(_sources.Where(source => mention.IsMatch(source.Content)).Select(source => $"{source.Name} mentions it, but not as an entry"))
@@ -91,14 +91,16 @@ internal sealed class PrincipleList
     {
         var name = $"the document titled '{title}'";
         var documents = docs[TitleKey(title)].ToList();
-        if (documents.Count == 0) _gaps.Add($"{name} is missing");
-        if (documents.Count > 1) _gaps.Add($"{name} exists {documents.Count} times");
-        foreach (var document in documents)
+        var complete = true;
+        foreach (var document in documents) complete &= read(document.Content);
+        Exists |= documents.Count > 0;
+        if (documents.Count != 1)
         {
-            Exists = true;
-            _sources.Add((name, document.Content));
-            if (!read(document.Content)) _gaps.Add($"{name} has a part dydo does not read");
+            _gaps.Add(documents.Count == 0 ? $"{name} is missing" : $"{name} exists {documents.Count} times");
+            return;
         }
+        _sources.Add((name, documents[0].Content));
+        if (!complete) _gaps.Add($"{name} has a part dydo does not read");
     }
 
     private bool ReadAxioms(string content)
