@@ -31,7 +31,7 @@ public static class ShellCompletionInstaller
     /// <summary>
     /// Adds the completion block to a profile that lacks it. The marker check and the write share one
     /// exclusive handle on the profile, so installs running at once add one block between them. A
-    /// profile that stays locked throws, and is left untouched.
+    /// profile that stays locked, or that cannot be locked, throws and is left untouched.
     /// </summary>
     public static string? InstallToProfile(string shell, string profilePath)
     {
@@ -50,9 +50,9 @@ public static class ShellCompletionInstaller
         using var profile = OpenLocked(profilePath);
         var bytes = new byte[profile.Length];
         profile.ReadExactly(bytes);
-        var installed = shell == "powershell"
-            ? InstallPowerShellProfile(profile, bytes, block)
-            : AppendBlock(profile, bytes, block, Encoding.UTF8);
+        var encoding = EncodingOf(bytes);
+        var installed = shell == "powershell" && RepairLegacyLines(profile, bytes, encoding)
+            || AppendBlock(profile, bytes, block, encoding);
 
         return installed ? $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})" : null;
     }
@@ -67,13 +67,41 @@ public static class ShellCompletionInstaller
         {
             try
             {
-                return new FileStream(profilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                var created = !File.Exists(profilePath); // wrong only when another install got in between, which the next try sees
+                var profile = new FileStream(profilePath, created ? FileMode.CreateNew : FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                if (IsLocked(profilePath))
+                    return profile;
+                profile.Dispose();
+                if (created && new FileInfo(profilePath).Length == 0)
+                    File.Delete(profilePath);
+                throw new NotSupportedException($"File locks do not work on {profilePath}.");
             }
             catch (IOException) when (waited.Elapsed < LockWait)
             {
                 Thread.Sleep(10);
             }
         }
+    }
+
+    // Some file systems, and a .NET switch, let every open succeed. A second open shows whether the first one holds.
+    private static bool IsLocked(string profilePath)
+    {
+        try
+        {
+            using (new FileStream(profilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+    }
+
+    private static Encoding EncodingOf(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        reader.Peek();
+        return reader.CurrentEncoding;
     }
 
     private static bool AppendBlock(FileStream profile, byte[] bytes, string block, Encoding encoding)
@@ -86,30 +114,25 @@ public static class ShellCompletionInstaller
         return true;
     }
 
-    private static bool InstallPowerShellProfile(FileStream profile, byte[] bytes, string block)
+    private static bool RepairLegacyLines(FileStream profile, byte[] bytes, Encoding encoding)
     {
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        reader.Peek();
-        var encoding = reader.CurrentEncoding;
         var offsets = LegacyInsertionOffsets(bytes, encoding);
-        if (offsets.Count > 0)
-        {
-            // Splice bytes instead of rewriting text: unrelated profile bytes may not decode cleanly.
-            using var migrated = new MemoryStream();
-            var start = 0;
-            foreach (var offset in offsets.Order())
-            {
-                migrated.Write(bytes.AsSpan(start, offset - start));
-                migrated.Write(encoding.GetBytes(" | Out-String"));
-                start = offset;
-            }
-            migrated.Write(bytes.AsSpan(start));
-            profile.Position = 0;
-            profile.Write(migrated.ToArray());
-            return true;
-        }
+        if (offsets.Count == 0)
+            return false;
 
-        return AppendBlock(profile, bytes, block, encoding);
+        // Splice bytes instead of rewriting text: unrelated profile bytes may not decode cleanly.
+        using var migrated = new MemoryStream();
+        var start = 0;
+        foreach (var offset in offsets.Order())
+        {
+            migrated.Write(bytes.AsSpan(start, offset - start));
+            migrated.Write(encoding.GetBytes(" | Out-String"));
+            start = offset;
+        }
+        migrated.Write(bytes.AsSpan(start));
+        profile.Position = 0;
+        profile.Write(migrated.ToArray());
+        return true;
     }
 
     private static List<int> LegacyInsertionOffsets(byte[] bytes, Encoding encoding)

@@ -18,25 +18,34 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
 
     public void Dispose() => _host.Dispose();
 
-    [Fact]
-    [Trait("Job", "trap: DYD-1843 init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block")]
-    public async Task ManyInitsAtOnce_AddOneCompletionBlock()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [Trait("Job", "trap: DYD-1843 init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block; where file locks do nothing, as with .NET's switch that turns them off, init adds none")]
+    public async Task ManyInitsAtOnce_AddOneCompletionBlock_OrNoneWithoutFileLocks(bool locks, bool profileExists)
     {
         if (OperatingSystem.IsWindows())
             return; // there the profile is under the real UserProfile known folder, which no HOME moves
         var profile = Path.Combine(_host.Home, ".bashrc");
         var original = new string('#', 20_000_000) + "\n";
-        File.WriteAllText(profile, original);
+        if (profileExists)
+            File.WriteAllText(profile, original);
 
-        var results = await Task.WhenAll(Enumerable.Range(0, Processes).Select(InitAsync));
+        var results = await Task.WhenAll(Enumerable.Range(0, Processes).Select(index => InitAsync(index, locks)));
 
         Assert.All(results, result => Assert.True(result.ExitCode == 0, $"dydo init none exited {result.ExitCode}, expected 0\n{result.Output}"));
+        if (!profileExists)
+        {
+            Assert.Empty(Directory.GetFiles(_host.Home, ".bash*")); // an empty .bash_profile would hide ~/.profile
+            return;
+        }
         var after = File.ReadAllText(profile);
         Assert.True(after.StartsWith(original, StringComparison.Ordinal), "the profile's own text changed");
-        Assert.Equal(Block, after[original.Length..]);
+        Assert.Equal(locks ? Block : "", after[original.Length..]);
     }
 
-    private async Task<(int ExitCode, string Output)> InitAsync(int index)
+    private async Task<(int ExitCode, string Output)> InitAsync(int index, bool locks)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -50,6 +59,7 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
             if (value == null) start.Environment.Remove(name);
             else start.Environment[name] = value;
         start.Environment["SHELL"] = "/bin/bash";
+        start.Environment["DOTNET_SYSTEM_IO_DISABLEFILELOCKING"] = locks ? "0" : "1";
         foreach (var argument in new[] { fixture.DllPath, "init", "none" }) start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start)!;
