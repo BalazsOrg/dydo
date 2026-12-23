@@ -148,6 +148,8 @@ public sealed class CleanSafetyTests : IDisposable
 
         Assert.Equal(before, Work(tree));
         Assert.Equal(finished, _case.ArchiveEntries().Count(entry => !Path.GetFileName(entry).StartsWith('.')));
+        // A kill, unlike an exception, also leaves its unfinished copy.
+        Directory.CreateDirectory(Path.Combine(_case.ArchiveRoot, ".incomplete-20260101T000000Z-feature-0a1b2c3d"));
         var listed = DydoCli.Run("archive", "list").Stdout;
         Assert.All(_case.ArchiveEntries(), entry => Assert.Contains(Path.GetFileName(entry), listed));
         Assert.Equal(0, _case.Clean("feature").Code);
