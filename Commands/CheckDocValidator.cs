@@ -19,12 +19,14 @@ internal static class CheckDocValidator
         var allDocs = scanner.ScanDirectory(basePath);
         var allFolders = scanner.GetAllFolders(basePath);
 
-        var docsToValidate = reportScope == null
-            ? allDocs
-            : allDocs.Where(d => PathContainment.ScopeWithin(d.FilePath, reportScope)).ToList();
-        var foldersToValidate = reportScope == null
-            ? allFolders
-            : allFolders.Where(f => PathContainment.ScopeWithin(f, reportScope)).ToList();
+        var docsToValidate = allDocs;
+        var foldersToValidate = allFolders;
+        if (reportScope != null)
+        {
+            var selection = new PathContainment.ScopeSelection(reportScope);
+            docsToValidate = allDocs.Where(d => selection.Contains(d.FilePath)).ToList();
+            foldersToValidate = allFolders.Where(selection.Contains).ToList();
+        }
 
         var rules = CreateRules(linkResolver, typesService);
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };

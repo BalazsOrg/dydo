@@ -49,7 +49,7 @@ internal static class ExplainsCheck
         List<string> warnings = [];
         foreach (var (doc, declaration) in declarations)
         {
-            var docPath = PathUtils.NormalizePath(Path.GetRelativePath(root, doc.FilePath));
+            var docPath = PathUtils.DocumentPath(Path.GetRelativePath(root, doc.FilePath));
             if (changed.Contains(docPath)) continue;
             var touched = changed.Where(path => declaration.Patterns.Any(pattern => ExplainsDeclaration.Matches(path, pattern)))
                 .Order(StringComparer.Ordinal).ToList();
@@ -71,6 +71,6 @@ internal static class ExplainsCheck
         if (git.Ok) return git.Entries.Where(path => File.Exists(Path.Combine(root, path))).ToList();
         return Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true,
                 AttributesToSkip = FileAttributes.ReparsePoint })
-            .Select(path => PathUtils.NormalizePath(Path.GetRelativePath(root, path))).ToList();
+            .Select(path => PathUtils.DocumentPath(Path.GetRelativePath(root, path))).ToList();
     }
 }

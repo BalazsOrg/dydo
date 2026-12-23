@@ -13,9 +13,6 @@ internal static class FixFileHandler
 
         foreach (var doc in docs.ToList())
         {
-            if (IsExcludedPath(doc.RelativePath))
-                continue;
-
             if (PathUtils.IsKebabCase(doc.FileName))
                 continue;
 
@@ -54,7 +51,10 @@ internal static class FixFileHandler
             var wikilinks = doc.Links.Where(l => l.Type == LinkType.Wikilink).ToList();
             if (wikilinks.Count == 0) continue;
 
-            var content = doc.Content;
+            var rewritten = new System.Text.StringBuilder(doc.Content.Length);
+            var labels = new List<(int Start, int End, bool AfterUnresolved)>();
+            var unresolvedEnd = -1;
+            var unchangedStart = 0;
 
             foreach (var link in wikilinks)
             {
@@ -62,19 +62,31 @@ internal static class FixFileHandler
                 if (resolvedPath != null)
                 {
                     var relativePath = PathUtils.GetRelativePath(doc.RelativePath, resolvedPath);
-                    var newLink = $"[{link.DisplayText}]({relativePath})";
-                    content = content.Replace(link.RawText, newLink);
+                    var destination = string.Join('/', relativePath.Split('/').Select(Uri.EscapeDataString));
+                    if (link.Anchor != null)
+                        destination += "#" + Uri.EscapeDataString(link.Anchor);
+                    var label = string.Concat(link.DisplayText.Select(c =>
+                        @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
+                    rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
+                    LinkExtractor.EscapeImagePrefix(rewritten, doc.Content, link.WikilinkOffset);
+                    labels.Add((rewritten.Length, rewritten.Length + label.Length + 1,
+                        link.WikilinkOffset == unresolvedEnd));
+                    rewritten.Append($"[{label}]({destination})");
+                    unchangedStart = link.WikilinkOffset + link.RawText.Length;
                     linksConverted++;
                 }
                 else
                 {
+                    unresolvedEnd = link.WikilinkOffset + link.RawText.Length;
                     manualFixes.Add($"{doc.RelativePath} - Ambiguous wikilink: {link.RawText}");
                 }
             }
 
-            if (content != doc.Content)
+            if (unchangedStart > 0)
             {
-                File.WriteAllText(doc.FilePath, content);
+                rewritten.Append(doc.Content.AsSpan(unchangedStart));
+                LinkExtractor.EscapeReferenceCollisions(rewritten, labels);
+                File.WriteAllText(doc.FilePath, rewritten.ToString());
             }
         }
 
@@ -87,23 +99,10 @@ internal static class FixFileHandler
 
         foreach (var doc in docs)
         {
-            if (IsExcludedPath(doc.RelativePath))
-                continue;
-
             if (!doc.HasFrontmatter)
                 manualFixNeeded.Add($"{doc.RelativePath} - Add frontmatter");
         }
 
         return manualFixNeeded;
-    }
-
-    private static bool IsExcludedPath(string relativePath)
-    {
-        var normalized = PathUtils.NormalizePath(relativePath);
-
-        if (normalized.StartsWith("agents/", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return false;
     }
 }
