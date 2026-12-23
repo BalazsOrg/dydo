@@ -51,4 +51,6 @@ type: guide
 
 ## Cleanup
 
-- After a merge, its captain safe-deletes the branches and worktrees it made; the archive keeps them 30 days, then purges.
+- After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
+- Leave refused targets in place. Safe release of T3-managed worktrees remains unproven (`T3_RELEASE_UNPROVEN`), so keep those worktrees and their checked-out branches.
+- Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. Entries expire after 30 calendar days. Only a later validated `archive branch` or `archive worktree` run without `--dry-run` purges complete entries past expiry.

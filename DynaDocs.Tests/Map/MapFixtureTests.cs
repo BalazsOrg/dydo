@@ -19,15 +19,10 @@ public sealed class MapFixtureTests : IDisposable
     {
         Skip.If(OperatingSystem.IsWindows(), "':' is no filename character on Windows, and PATH there splits on ';'");
         var foreign = Directory.CreateDirectory(Path.Combine(_private, "foreign", "bin")).FullName;
-        var sentinel = Path.Combine(_private, "foreign-opener-ran");
+        var sentinel = Path.Combine(_private, "foreign opener's marker");
         foreach (var name in new[] { "xdg-open", "open" })
-        {
-            var opener = Path.Combine(foreign, name);
-            File.WriteAllText(opener, $"#!/bin/sh\ntouch '{sentinel}'\n");
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(opener, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+            LinearIsolation.WriteOpener(Path.Combine(foreign, name), sentinel);
 
-        // A real temp path whose folder is "<private>/foreign/bin:tmp": split on ':', it begins with the foreign bin.
         var colon = Directory.CreateDirectory(foreign + ":tmp").FullName;
         using var colonCase = LinearCase.Start(colon);
         string? opened = null;

@@ -9,7 +9,7 @@
 set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/gherkin-text-consumers.sh"
 root=$(mktemp -d)
-trap 'chmod -R u+rwx "$root"; rm -rf "$root"' EXIT
+trap 'rm -rf "$root"' EXIT
 failures=0
 work=''
 possible='  possible text read \(heuristic, not verified\): '
@@ -36,8 +36,10 @@ branch() { commit base; git -C "$work" switch -q -c change; }
 expect() { # expect <exit code> <case name> <absent pattern or ''> <present pattern>...
   local code=$1 name=$2 absent=$3 status=0 output ok=1 pattern
   shift 3
-  output=$(cd "$work" && bash tools/gherkin-text-consumers.sh base 2>&1) || status=$?
+  (cd "$work" && bash tools/gherkin-text-consumers.sh base) > "$root/report" 2> "$root/errors" || status=$?
+  output=$(cat "$root/report" "$root/errors")
   [ "$status" -eq "$code" ] || ok=''
+  if [ "$code" -eq 2 ] && [ -s "$root/report" ]; then ok=''; fi
   for pattern in "$@"; do printf '%s\n' "$output" | grep -qE -- "$pattern" || ok=''; done
   if [ -n "$absent" ] && printf '%s\n' "$output" | grep -qE -- "$absent"; then ok=''; fi
   # No line may claim a definite read or any execution verdict.
@@ -117,6 +119,15 @@ put Tests/PayTests.cs 'var spec = File.ReadAllText("Features/pay.feature");'
 expect 0 'a read that resolves to two features is only a mention' 'possible text read' \
   '^Tests/Features/pay\.feature: execution unknown$' "^${mention}Tests/PayTests\\.cs:1\$"
 
+fresh absolute
+branch
+put features/pay.feature "$feature"
+put test.js "readFileSync('/features/pay.feature', 'utf8');"
+put inside.js "readFileSync('$work/features/pay.feature', 'utf8');"
+put test/relative.js "readFileSync('../features/pay.feature', 'utf8');"
+expect 0 'trap DYD-3305: only relative paths can be joined to the consumer directory' "^${possible}test\\.js:1\$" \
+  "^${mention}test\\.js:1\$" "^${possible}inside\\.js:1\$" "^${possible}test/relative\\.js:1\$"
+
 fresh other-read
 branch
 put features/pay.feature "$feature"
@@ -132,16 +143,13 @@ expect 0 'an accented path survives discovery' '' \
   '^features/fizetés\.feature: execution unknown$' "^${possible}test/pay\\.test\\.js:1\$"
 
 fresh incomplete
+put "test/late"$'\n'"consumer.js" "readFileSync('features/refund.feature');"
 branch
 put features/pay.feature "$feature"
 put test/pay.test.js "$reader"
-chmod 000 "$work/test/pay.test.js"
-if [ -r "$work/test/pay.test.js" ]; then
-  echo "skip: an unreadable changed file (this runner can still read a mode-000 file)"
-else
-  expect 2 'an unreadable changed file reports the scan incomplete, not clean' 'execution unknown' '^scan incomplete'
-fi
-chmod 644 "$work/test/pay.test.js"
+put features/refund.feature "$feature"
+expect 2 'trap DYD-3300/3302: a late consumer scan failure withholds the entire report' \
+  'execution unknown|feature files in scope' '^scan incomplete: a consumer path holds a newline$'
 
 fresh newline
 branch
