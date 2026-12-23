@@ -91,7 +91,7 @@ export function readDot(text) {
   return { nodes, initial, steps, problems };
 }
 
-const unescape = (label) => label.replace(/\\(.)/g, (_, c) => (c === "n" ? "\n" : c));
+const unescape = (label) => label.replace(/\\(.)/g, (...match) => (match[1] === "n" ? "\n" : match[1]));
 
 // One state's label: "/\ name = value" for each variable, a value possibly over several lines.
 export function readState(text) {
