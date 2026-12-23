@@ -28,4 +28,12 @@ internal static class FrontmatterExtractor
 
     public static string RemoveFrontmatter(string content) =>
         FrontmatterParser.StripFrontmatter(content);
+
+    // Keep source line numbers and body indentation, without letting YAML start a Markdown block.
+    public static string MarkdownBody(string content)
+    {
+        if (FrontmatterParser.Bounds(content) is not { } bounds) return content;
+        var skippedLines = content.AsSpan(0, bounds.BodyStart).Count('\n');
+        return new string('\n', skippedLines) + content[bounds.BodyStart..];
+    }
 }

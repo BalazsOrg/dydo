@@ -64,8 +64,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Decision** - a choice recorded in a Decision Record because it is hard to reverse, surprising
   later, and the result of a real trade-off. Tickets carry questions, Decision Records carry
   decisions, and the two are linked rather than copied.
-- **Feature spec** - a temporary current anchor for shared multi-ticket behavior under
-  `dydo/reference/working-specs/<project-slug>/`; the [spec convention](./feature-spec-convention.md) owns its lifecycle.
+- **Feature spec** - a temporary current anchor for shared multi-ticket behavior, kept as a Linear
+  document on its Project; the [spec convention](./feature-spec-convention.md) owns its lifecycle.
 - **FutureFeature** - an unscheduled strategic possibility recorded as a Linear ticket, distinct from
   a generic idea or delivery contract. It stays in `FutureFeature` until the user promotes or cancels it.
 - **Assimilation brief** - the durable account of what changed, what was learned, and what remains.
@@ -165,6 +165,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
   sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
   slices of its own (N5).
+- **Wiring** - combining parts that have passed their own checks into one change.
+  Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
 - **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
   by `dydo merge` into a `feature/*` branch, or AFK into master for a two-way change. A merge holds
   when DYTEST has a green receipt on the merge tree and hosted CI is green on the merge SHA.
@@ -210,7 +212,8 @@ walkthrough renamed or retired four roles (DYD-1082 1bc04dce changes 4, 5, 7, 9)
 coordinator; `code-writer` and `docs-writer` are one `implementer`; the inquisitor kind is gone, its
 phases now reviewer lenses; `what-would-balazs-do` retired into the ticket captain's council-chair
 resource. The crew kinds then retired too (DYD-1558): `implementer`, `reviewer`, `research` and
-`scout` became the ticket captain's Implement, Review, Findings and Research resources, every
+`scout` became the ticket captain's Change, Verdict, Findings and Answer resources with the
+`implement`, `review` and `research` skills (DYD-1619), every
 agent dispatched onto a ticket is its captain, and a lookup goes to a native helper. None of these
 words creates a file, command, lifecycle, or Linear type.
 

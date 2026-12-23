@@ -47,8 +47,11 @@ internal static partial class GraphQLShape
         foreach (var child in wanted.Children)
         {
             var here = $"{path}/{child.Name}";
-            if (actual.Children.FirstOrDefault(c => c.Name == child.Name) is not { } match)
+            // GraphQL merges a field selected twice, as a fragment and its query may both do.
+            var same = actual.Children.Where(c => c.Name == child.Name).ToList();
+            if (same.Count == 0)
                 return $"selection {here}";
+            var match = new Node(child.Name, same[0].Args, [.. same.SelectMany(c => c.Children)]);
             foreach (var (arg, value) in child.Args)
             {
                 if (match.Args.GetValueOrDefault(arg) != value)
@@ -131,8 +134,9 @@ internal static partial class GraphQLShape
                 at++;
                 while (tokens[at] != ")")
                 {
-                    field.Args[tokens[at]] = tokens[at + 2];
-                    at += 3;
+                    var argument = tokens[at];
+                    at += 2; // name :
+                    field.Args[argument] = Value(tokens, ref at);
                     if (tokens[at] == ",")
                         at++;
                 }
@@ -147,6 +151,20 @@ internal static partial class GraphQLShape
 
         at++; // }
         return node;
+    }
+
+    // One token, or a whole { … } object as its tokens; a list's brackets are not tokens.
+    private static string Value(List<string> tokens, ref int at)
+    {
+        var start = at;
+        var depth = 0;
+        do
+        {
+            depth += tokens[at] switch { "{" => 1, "}" => -1, _ => 0 };
+            at++;
+        }
+        while (depth > 0);
+        return string.Join(' ', tokens[start..at]);
     }
 
     private static void Expand(Node node, Dictionary<string, Node> fragments)

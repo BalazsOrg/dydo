@@ -64,9 +64,9 @@ class VendoredUpstreamTests(Case):
         self.assertEqual([ANIMATIC + 'animatic.mjs'], list(excluded(judged)))
         self.assertEqual('pass', judged['source-inventory']['status'])
 
-    def test_the_committed_animatic_record_excludes_every_script_it_lists(self):
+    def test_the_committed_animatic_record_excludes_only_the_unmodified_frame_generator(self):
         """Job: trap: DR 048 vendored exclusion, a record whose lines name no checked-out script excludes
-        nothing and the vendored scripts silently become gated targets"""
+        nothing, and one re-pinned to dydo's own bytes hides the adapted CLI from every gate"""
         repository = self.repository()
         record = (REPOSITORY / ANIMATIC_RECORD).read_text(encoding='utf-8')
         repository.write(ANIMATIC_RECORD, record)
@@ -74,14 +74,14 @@ class VendoredUpstreamTests(Case):
         for path in scripts:
             (repository.root / path.relative_to(REPOSITORY)).parent.mkdir(parents=True, exist_ok=True)
             (repository.root / path.relative_to(REPOSITORY)).write_bytes(path.read_bytes())
-        listed = sorted(ANIMATIC + line.split('  scripts/', 1)[1] for line in record.splitlines()
-                        if '  scripts/' in line)
 
         judged = repository.collect('node', 'source-inventory')
 
-        self.assertTrue(listed)
-        self.assertEqual(listed, sorted(path for path, row in excluded(judged).items()
-                                        if row['reason'] == 'vendored-upstream'))
+        self.assertEqual({ANIMATIC + 'frames.mjs': 'vendored-upstream'},
+                         {path: row['reason'] for path, row in excluded(judged).items()})
+        adapted = {path.relative_to(REPOSITORY).as_posix() for path in scripts} - {ANIMATIC + 'frames.mjs'}
+        self.assertIn(ANIMATIC + 'animatic.mjs', adapted)
+        self.assertEqual(dict.fromkeys(adapted, 'javascript'), measured(judged))
 
 
 class TypeScriptScopeTests(Case):

@@ -75,6 +75,7 @@ gives no project off-limits patterns.
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
 | `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
 | `clean.archiveSizeCapMb` | positive integer | Size cap of `dydo clean`'s archive in megabytes; past it the oldest entries are pruned. Defaults to 1024. |
+| `survey.shouldDays` | positive integer | Days an open should may stand under a Done parent before `dydo survey board` lists it as `old-should`. Defaults to 7. |
 | `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
 | `archive.reservePercent` | finite number, 0–100 | Minimum remaining percentage of the allocation volume; defaults to 10. The larger byte/percentage reserve wins. |
 
@@ -97,6 +98,9 @@ is not promised before transfer. Space checks cannot reserve space against unrel
 `clean` is optional. `dydo clean` reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
 run, exit `2`, when it is not a positive whole number; without the field the cap is 1024 MB. Entries older
 than 90 days are pruned whatever the cap. See [CLI Commands](./dydo-commands-worktrees.md#dydo-clean).
+
+`survey` is optional. `dydo survey board` reads `survey.shouldDays` from the nearest `dydo.json` and refuses to
+run, exit `2`, when it is not a positive whole number. See [CLI Commands](./dydo-commands-linear.md#board).
 
 ## Work-management boundary
 

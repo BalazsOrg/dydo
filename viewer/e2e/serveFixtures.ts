@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
+import { loadGraph } from '../fixtures/loadGraph';
 import type { Graph } from '../src/api/types';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
@@ -29,13 +30,9 @@ export async function serveFixtures(page: Page): Promise<Served> {
   await page.route('**/api/graph?*', (route) => {
     const file = served.graphs[new URL(route.request().url()).searchParams.get('project') ?? ''];
     if (file === undefined) return notFound(route);
-    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, fixture<Graph>(file));
+    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, loadGraph(file));
   });
   return served;
-}
-
-export function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }
 
 /** A Project's map; it opens with only the `expanded` plates expanded. */
@@ -59,4 +56,8 @@ export function issueId(graph: Graph, identifier: string): string {
   const issue = [...graph.issues, ...graph.external].find((candidate) => candidate.identifier === identifier);
   if (issue === undefined) throw new Error(`no ${identifier} in the fixture`);
   return issue.id;
+}
+
+function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }

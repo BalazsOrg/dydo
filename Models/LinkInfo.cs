@@ -7,4 +7,7 @@ public record LinkInfo(
     string? Anchor,
     LinkType Type,
     int LineNumber
-);
+)
+{
+    internal int WikilinkOffset { get; init; }
+}

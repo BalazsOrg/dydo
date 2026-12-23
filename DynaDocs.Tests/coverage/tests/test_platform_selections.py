@@ -1,12 +1,13 @@
 """The Python and statechart platform selections: which platform owns each point, and which maps are refused
 (coverage-tools-platforms.md, testing-measurements.md, coverage-tools-statics.md).
 
-Each fixture project holds its own selection file; the live maps are never read. The unions that compare a
-platform's portion with a partition rebuilt from the candidate need coverage.py or the TypeScript walker,
-and belong to DYD-3389 and DYD-3390."""
+Each fixture project holds its own selection file; one row reads the repository's own Python map, to hold it to
+the sources it names. The unions that compare a platform's portion with a partition rebuilt from the candidate
+need coverage.py or the TypeScript walker, and belong to DYD-3389 and DYD-3390."""
+import json
 import unittest
 
-from platform_fixtures import Scratch, lf_sha256, write, write_json
+from platform_fixtures import REPOSITORY, Scratch, lf_sha256, write, write_json
 
 PYTHON_SELECTION = 'DynaDocs.Tests/coverage/python-platforms.json'
 MIXED = 'tools/mixed.py'
@@ -129,6 +130,15 @@ class PythonPartitionTests(unittest.TestCase):
             root = python_project(self, selection)
             with self.subTest(name), self.assertRaises(ValueError):
                 load_selection(root, inventory, platform)
+
+    def test_the_repositorys_own_selection_matches_the_sources_it_names(self):
+        """Job: trap: DYD-971, run_tests.py changed on 2026-12-12 without its pin, so every Python coverage report
+        was refused for source drift until 2026-12-23, and no check said so"""
+        from python_platform import load_selection
+        live = json.loads((REPOSITORY / PYTHON_SELECTION).read_text(encoding='utf-8'))
+        for path, rule in live['native'].items():
+            with self.subTest(path):
+                load_selection(REPOSITORY, [path], 'linux', {**live, 'native': {path: rule}})
 
     def test_a_missing_or_drifted_selection_stops_the_python_row_before_its_campaign_starts(self):
         """Job: contract: coverage-tools-platforms.md, a missing selection, source drift and callable drift fail

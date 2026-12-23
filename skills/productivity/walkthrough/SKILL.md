@@ -47,6 +47,11 @@ pass the need and the following instruction to the ticket's officer. For each di
 “One dispatcher” in `/wayfinder` into the brief.
 
 Wait for the ruling before the tour. Never put an unruled finding to the user.
+
+If a `should` is filed while you prepare the landing Walkthrough, send it to the coordinator.
+This includes a `nit` the reviewer says needs a fix. Wait for the coordinator to repeat
+the landing check and find every `should` closed before you offer the candidate.
+
 State each item you put to him in plain words, what it does or what it changes.
 A DR's number, a rule ID, a state name, a finding number or a ticket key
 may follow, never stand in its place. Restate a finding he rules on as what is wrong and what the

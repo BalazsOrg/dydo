@@ -25,10 +25,10 @@ what he alone has the authority to settle.
 ## Method
 
 1. **Do the homework first.** Read the code, the Decision Records, the plan and the glossaries that
-   already cover this ground; for anything outside the repository, research it by the ticket
-   captain's Research resource (`skills/roles/officers/ticket-captain/resources/research.md`), the
-   whole of it. Before a ticket exists, write what that resource owes in your reply to the user
-   instead of on a ticket, and skip its ending: take the answer, then go on to step 2.
+   already cover this ground; for anything outside the repository, research it by
+   `/research`. Before a ticket exists, write what “What goes on your ticket” in the ticket
+   captain's Answer resource (`skills/roles/officers/ticket-captain/resources/answer.md`) lists in
+   your reply to the user instead. Then go on to step 2.
    Once a ticket exists, only the authorised dispatch owner sends a fresh captain on a Research
    ticket. If that is not you, pass the need and the following instruction to the ticket's officer
    (at level 0, by Ask). For the dispatch, follow Brief

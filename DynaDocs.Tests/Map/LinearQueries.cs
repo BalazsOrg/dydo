@@ -9,12 +9,28 @@ namespace DynaDocs.Tests.Map;
 internal static class LinearQueries
 {
     private const string Issue = """
-        id identifier title url archivedAt priority
+        id identifier title url archivedAt priority createdAt completedAt canceledAt
         state { name type color } assignee { name } parent { id identifier }
         team { id key } project { id name } labels(first: 10) { nodes { name color } }
         """;
 
     private const string PageInfo = "pageInfo { hasNextPage endCursor }";
+
+    private const string Comments = $"comments {{ nodes {{ createdAt body parent {{ id }} }} {PageInfo} }}";
+
+    private const string Outgoing = $"nodes {{ id type relatedIssue {{ id }} }} {PageInfo}";
+
+    private const string Incoming = $"nodes {{ id type issue {{ id }} }} {PageInfo}";
+
+    // The ids of the five tickets above an issue, and its relations with each far end's id alone.
+    private const string Links = $$"""
+        parent { id parent { id parent { id parent { id parent { id } } } } }
+        relations { {{Outgoing}} } inverseRelations { {{Incoming}} }
+        """;
+
+    // Open tickets, and those closed in the last three days (dydo 4.0.0 S19).
+    private const string MapWindow =
+        """or: [{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }]""";
 
     public static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>
     {
@@ -35,8 +51,42 @@ internal static class LinearQueries
                 inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
             }
             """,
-        ["ProjectContent"] = """
-            query ProjectContent($projectId: String!) { project(id: $projectId) { content } }
+        ["MapIssues"] = $$"""
+            query MapIssues($projectId: String!, $after: String) {
+              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes { {{Issue}} {{Links}} } } }
+            }
+            """,
+        ["MapAncestors"] = $$"""
+            query MapAncestors($after: String) { issues(after: $after) { nodes { {{Issue}} {{Links}} } {{PageInfo}} } }
+            """,
+        ["MapLinkedIssues"] = $$"""
+            query MapLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
+            """,
+        ["IssueOutgoingPage"] = $$"""
+            query IssueOutgoingPage($id: String!, $after: String) { issue(id: $id) { relations(after: $after) { {{Outgoing}} } } }
+            """,
+        ["IssueIncomingPage"] = $$"""
+            query IssueIncomingPage($id: String!, $after: String) { issue(id: $id) { inverseRelations(after: $after) { {{Incoming}} } } }
+            """,
+        // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
+        ["BoardIssues"] = $$"""
+            query BoardIssues($projectId: String!, $after: String) {
+              project(id: $projectId) { name status { type }
+              documents(filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
+              issues(after: $after, filter: { or: [
+                { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
+                { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
+              ] }) { {{PageInfo}} nodes {
+                {{Issue}} {{Links}} updatedAt
+                parent { state { type } labels(first: 10) { nodes { name color } } }
+                attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}} } } }
+            }
+            """,
+        ["LinkedIssues"] = $$"""
+            query LinkedIssues($after: String) { issues(after: $after) { nodes { id labels(filter: { name: { eq: "Review" } }) { nodes { name } } } {{PageInfo}} } }
+            """,
+        ["IssueCommentsPage"] = $$"""
+            query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
             """,
         ["IssueRelationsPage"] = $$"""
             query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {
@@ -47,6 +97,10 @@ internal static class LinearQueries
             }
             """,
     };
+
+    /// <summary>Whether Linear would send <paramref name="call"/> only the tickets the map shows.</summary>
+    public static bool AsksForTheMapWindow(LinearCall call) =>
+        Flat(call.Query).Contains(Flat(MapWindow), StringComparison.Ordinal);
 
     /// <summary>Why Linear would not answer <paramref name="call"/> as the fake does, or null.</summary>
     public static string? Refusal(LinearCall call)
@@ -59,4 +113,7 @@ internal static class LinearQueries
             ? $"{call.Operation} sent no ${unbound}"
             : null;
     }
+
+    // GraphQL reads a comma as white space.
+    private static string Flat(string query) => string.Concat(query.Where(c => c != ',' && !char.IsWhiteSpace(c)));
 }

@@ -1,14 +1,13 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
-using DynaDocs.Utils;
 
 public class DocGraph : IDocGraph
 {
     private readonly ILinkResolver _linkResolver;
-    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new();
-    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new();
-    private readonly HashSet<string> _allDocs = [];
+    private readonly Dictionary<string, List<(string Target, int LineNumber)>> _outgoing = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(string Source, int LineNumber)>> _incoming = new(StringComparer.Ordinal);
+    internal DocumentLookup Documents { get; private set; } = new([], "");
 
     public DocGraph(ILinkResolver linkResolver)
     {
@@ -19,24 +18,18 @@ public class DocGraph : IDocGraph
     {
         _outgoing.Clear();
         _incoming.Clear();
-        _allDocs.Clear();
+        Documents = new DocumentLookup(docs, basePath);
 
         foreach (var doc in docs)
         {
-            var normalizedPath = PathUtils.NormalizeForKey(doc.RelativePath);
-            _allDocs.Add(normalizedPath);
-            _outgoing[normalizedPath] = [];
-        }
-
-        foreach (var doc in docs)
-        {
-            var sourcePath = PathUtils.NormalizeForKey(doc.RelativePath);
+            var sourcePath = doc.RelativePath;
+            _outgoing[sourcePath] = [];
 
             foreach (var link in doc.Links)
             {
-                var targetPath = _linkResolver.ResolveToRelativeKey(doc, link, basePath);
-                if (targetPath == null) continue;
-                if (!_allDocs.Contains(targetPath)) continue;
+                var target = _linkResolver.ResolveToRelativeKey(doc, link, basePath);
+                if (target == null || Documents.Find(target) is not { } targetDoc) continue;
+                var targetPath = targetDoc.RelativePath;
 
                 _outgoing[sourcePath].Add((targetPath, link.LineNumber));
 
@@ -48,21 +41,19 @@ public class DocGraph : IDocGraph
 
     public List<(string Doc, int LineNumber)> GetIncoming(string docPath)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        return _incoming.GetValueOrDefault(normalized, []);
+        return _incoming.GetValueOrDefault(docPath, []);
     }
 
     public List<(string Doc, int Degree)> GetWithinDegree(string docPath, int maxDegree)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        if (!_allDocs.Contains(normalized))
+        if (!HasDoc(docPath))
             return [];
 
         var result = new List<(string, int)>();
-        var visited = new HashSet<string> { normalized };
+        var visited = new HashSet<string>(StringComparer.Ordinal) { docPath };
         var queue = new Queue<(string Doc, int Degree)>();
 
-        queue.Enqueue((normalized, 0));
+        queue.Enqueue((docPath, 0));
 
         while (queue.Count > 0)
         {
@@ -87,13 +78,12 @@ public class DocGraph : IDocGraph
 
     public bool HasDoc(string docPath)
     {
-        var normalized = PathUtils.NormalizeForKey(docPath);
-        return _allDocs.Contains(normalized);
+        return _outgoing.ContainsKey(docPath);
     }
 
     public List<(string Doc, int IncomingCount)> GetStats()
     {
-        return _allDocs
+        return _outgoing.Keys
             .Select(doc => (doc, _incoming.GetValueOrDefault(doc, []).Count))
             .OrderByDescending(x => x.Item2)
             .ThenBy(x => x.Item1)

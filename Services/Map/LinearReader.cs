@@ -9,13 +9,14 @@ using DynaDocs.Services.Map.Contract;
 /// passes `first` so one page stays under Linear's 10k complexity cap, and a nested relation list
 /// that overflows its first page is followed with `IssueRelationsPage`. On 2026-11-05 Linear's
 /// `x-complexity` header put a 20-issue page at 5,102 points and a relations page at 1,221, with the
-/// survey's priority and parent identifier (4,640 and 1,111 without them).
+/// survey's priority and parent identifier (4,640 and 1,111 without them). The map and the board read less:
+/// Linear filters their issues, and a relation names its far end by id alone.
 /// </summary>
-internal sealed class LinearReader(LinearGraphQL linear)
+internal sealed partial class LinearReader(LinearGraphQL linear)
 {
     private const string IssueFields = """
         fragment IssueFields on Issue {
-          id identifier title url archivedAt priority
+          id identifier title url archivedAt priority createdAt completedAt canceledAt
           state { name type color }
           assignee { name }
           parent { id identifier }
@@ -67,12 +68,6 @@ internal sealed class LinearReader(LinearGraphQL linear)
         }
         """ + IssueFields;
 
-    private const string ProjectContentQuery = """
-        query ProjectContent($projectId: String!) {
-          project(id: $projectId) { content }
-        }
-        """;
-
     private const string IssueRelationsPageQuery = """
         query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {
           issue(id: $id) {
@@ -105,25 +100,11 @@ internal sealed class LinearReader(LinearGraphQL linear)
         return [.. projects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    public async Task<MapGraph> GetGraphAsync(string projectId, CancellationToken ct) =>
-        (await ReadGraphAsync(projectId, ct)).Graph;
-
     /// <summary>
-    /// The graph plus what <c>dydo survey</c> reads beyond it: the Project body (<c>content</c>, the long
-    /// markdown, empty when unset), every graph issue's priority, Linear's 0 meaning none, and every
-    /// Project issue's parent identifier, whether the parent is in the graph or not.
+    /// What <c>dydo survey</c> reads: every issue of a Project, closed ones included, with its relations, the issues
+    /// they reach, and each issue's priority, Linear's 0 meaning none.
     /// </summary>
     public async Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct)
-    {
-        var (graph, priorities, parents) = await ReadGraphAsync(projectId, ct);
-        var project = Found(
-            await linear.QueryAsync(ProjectContentQuery, new() { ["projectId"] = graph.Project.Id }, ct),
-            "project", $"Linear has no project {projectId}.");
-        return new LinearProjectRead(graph, OptionalText(project, "content") ?? "", priorities, parents);
-    }
-
-    private async Task<(MapGraph Graph, Dictionary<string, double> Priorities, Dictionary<string, string> Parents)> ReadGraphAsync(
-        string projectId, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
@@ -143,18 +124,11 @@ internal sealed class LinearReader(LinearGraphQL linear)
         return Normalize(project, kept, sightings);
     }
 
-    private static (MapGraph, Dictionary<string, double>, Dictionary<string, string>) Normalize(
+    private static LinearProjectRead Normalize(
         JsonElement project, List<JsonElement> nodes, List<Sighting> sightings)
     {
         var issues = nodes.Select(ToIssue).ToList();
-        var priorities = new Dictionary<string, double>();
-        var parents = new Dictionary<string, string>();
-        foreach (var node in nodes)
-        {
-            priorities[Text(node, "id")] = Priority(node);
-            if (Optional(node, "parent") is { } parent)
-                parents[Text(node, "id")] = Text(parent, "identifier");
-        }
+        var priorities = nodes.ToDictionary(node => Text(node, "id"), Priority);
         var external = new List<MapIssue>();
         var relations = new List<MapRelation>();
         var seen = new HashSet<string>();
@@ -172,9 +146,9 @@ internal sealed class LinearReader(LinearGraphQL linear)
             relations.Add(new MapRelation(id, type, from, to));
         }
 
-        return (new MapGraph(
+        return new LinearProjectRead(new MapGraph(
             new MapGraphProject(Text(project, "id"), Text(project, "name"), Text(project, "url")),
-            issues, external, relations), priorities, parents);
+            issues, external, relations), priorities);
     }
 
     private async Task CollectRelationsAsync(JsonElement node, List<Sighting> sightings, CancellationToken ct)
@@ -269,6 +243,12 @@ internal sealed class LinearReader(LinearGraphQL linear)
     {
         var state = node.GetProperty("state");
         var team = node.GetProperty("team");
+        var closed = Text(state, "type") switch
+        {
+            "completed" => "completedAt",
+            "canceled" or "duplicate" => "canceledAt",
+            _ => null,
+        };
         return new MapIssue(
             Text(node, "id"), Text(node, "identifier"), Text(node, "title"), Text(node, "url"),
             new MapIssueState(Text(state, "name"), Text(state, "type"), Text(state, "color")),
@@ -276,7 +256,9 @@ internal sealed class LinearReader(LinearGraphQL linear)
             Optional(node, "parent") is { } parent ? Text(parent, "id") : null,
             new MapIssueTeam(Text(team, "id"), Text(team, "key")),
             Optional(node, "project") is { } project ? new MapIssueProject(Text(project, "id"), Text(project, "name")) : null,
-            Labels(node));
+            Labels(node),
+            Text(node, "createdAt"),
+            closed is null ? null : OptionalText(node, closed));
     }
 
     private static List<MapLabel> Labels(JsonElement node) =>

@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Statechart;
 
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using DynaDocs.Services.Statechart;
 
 /// <summary>
@@ -289,7 +288,7 @@ public class StatechartPosixLifecycleTests
     private static (StatechartRequests Store, StatechartRequest Request, string Path) SavedRequest(string root)
     {
         var assets = new StatechartAssets();
-        var rid = RuntimeInformation.RuntimeIdentifier;
+        var rid = StatechartRuntime.Identifier;
         var caller = Directory.CreateDirectory(Path.Combine(root, "caller")).FullName;
         File.WriteAllText(Path.Combine(caller, "model.tla"), "---- MODULE model ----\n====\n");
         File.WriteAllText(Path.Combine(caller, "model.cfg"), "\n");

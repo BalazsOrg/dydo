@@ -162,11 +162,16 @@ public static class FixCommand
     private static List<DocFile>? SelectDocs(FixScope scope, List<DocFile> resolutionCorpus)
     {
         if (scope.FilePath == null)
-            return scope.DirectoryPath == null
-                ? resolutionCorpus
-                : resolutionCorpus.Where(doc => PathContainment.ScopeWithin(doc.FilePath, scope.DirectoryPath)).ToList();
+        {
+            if (scope.DirectoryPath == null)
+                return resolutionCorpus;
 
-        var selected = resolutionCorpus.Where(doc => PathContainment.ScopeSame(doc.FilePath, scope.FilePath)).ToList();
+            var directory = new PathContainment.ScopeSelection(scope.DirectoryPath);
+            return resolutionCorpus.Where(doc => directory.Contains(doc.FilePath)).ToList();
+        }
+
+        var file = new PathContainment.ScopeSelection(scope.FilePath);
+        var selected = resolutionCorpus.Where(doc => file.MatchesFile(doc.FilePath)).ToList();
 
         if (selected.Count == 1)
             return selected;

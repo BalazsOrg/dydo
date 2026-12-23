@@ -28,8 +28,12 @@ Every Type a captain holds also carries one Mode: `AFK`, the captain reaches rev
 
 ## Must-Reads
 
-When drafting Exact gates, read Feature proof and gate placement and Evidence and inherited failures
-in `dydo/guides/testing-strategy.md` from the repository root.
+For Exact gates, start with `dydo/guides/testing-strategy.md` at the repository root.
+Look for “Feature proof and gate placement” and “Evidence and inherited failures”.
+Whatever the heading, cite the authoritative local source and passage establishing each applicable requirement.
+Record and return each missing fact or conflict to the responsible captain.
+Keep dependent proof outstanding.
+Continue independent work under all gates and safety rules.
 
 ## Process
 
@@ -88,7 +92,11 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise (an unconfirmed Review at Inquisition scope starts in `Backlog`), unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+
+The coordinator opens the root Review at Inquisition scope.
+For the first round only, that Review starts in `Backlog` if unconfirmed.
+The user confirms it by moving it to `Todo`.
 
 Set priority, per the standard's Priority section in `dydo/reference/linear-workspace-standard.md`, on each HITL ticket it creates; leave every AFK ticket, an AFK `Question` included, without one.
 
@@ -123,9 +131,10 @@ The paths this ticket may change, once settled.
 
 ## Exact gates
 
-Project-owned commands, reached features and levels, prerequisites, and evidence reuse under the
-testing strategy. Separate each commit's own proof from final Heavy and required integration/release
-gates; name missing support and any active gates needing explicit reconciliation.
+List supported project commands, selection of own and reached features, test levels and prerequisites.
+Separate each commit's own proof from final Heavy and required integration and release gates.
+State when evidence reuse is allowed and how to handle failures, including inherited failures.
+Name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch
 
