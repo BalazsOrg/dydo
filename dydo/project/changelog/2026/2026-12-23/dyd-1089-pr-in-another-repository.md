@@ -20,12 +20,12 @@ form meets the review-block warning once and passes on the retry, unless the pro
 `block`.
 
 The `guard-windows` CI job now also runs the two test classes for PRs whose branch sits in another checkout or
-another repository.
+another repository, and may take 90 minutes instead of 60: recent runs took up to 46.
 
 ## Files Changed
 
 - `Commands/GuardCommand.PrReady.cs`, `Services/PrCall.cs` and `Services/PrCallScanner.cs`
 - `Services/PrCallScanner.BodyFile.cs`, moved unchanged out of `Services/PrCallScanner.cs`
 - `DynaDocs.Tests/Integration/GuardRoutes/GuardRoutesPrOtherRepositoryTests.cs`
-- `.github/workflows/ci.yml`: two classes added to `GUARD_CLASSES`
+- `.github/workflows/ci.yml`: two classes added to `GUARD_CLASSES`, and `guard-windows`' time limit
 - `dydo/understand/guard-system-enforcement.md` and this entry
