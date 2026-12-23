@@ -15,11 +15,18 @@ internal sealed class FakeCommits : ICommitGraph
 
     public bool Contains(string tip, string commit) => tip == commit;
 
-    public TargetCommit? EntryOf(string tip, string head) =>
-        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
+    public LoggedCommit? EntryOf(string tip, string head) =>
+        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], MergeScenario.Tree, $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         (MergeScenario.Tree, commit == MergeScenario.MergeSha ? [MergeScenario.Tip, MergeScenario.Sha] : [MergeScenario.Tip]);
 
     public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
+
+    public IReadOnlyList<LoggedCommit> History(params string[] tips) =>
+        [.. tips.Append(MergeScenario.ReviewBase).Distinct().Select(sha => new LoggedCommit(sha, sha == MergeScenario.ReviewBase ? [] : [MergeScenario.ReviewBase], MergeScenario.Tree, "work"))];
+
+    public IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips) => new Dictionary<string, IReadOnlyList<FileChange>>();
+
+    public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on) => [.. on.Select(_ => (string?)null)];
 }

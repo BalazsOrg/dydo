@@ -16,11 +16,20 @@ internal interface ICommitGraph
     /// The commit through which <paramref name="head"/> came into <paramref name="tip"/>: the oldest on the first-parent line that holds it.
     /// Null when the head is on that line itself, so nothing brought it in.
     /// </summary>
-    TargetCommit? EntryOf(string tip, string head);
+    LoggedCommit? EntryOf(string tip, string head);
 
     /// <summary>The commit's tree and its parents, in order.</summary>
     (string Tree, IReadOnlyList<string> Parents) Read(string commit);
 
     /// <summary>git's automatic merge of the two commits, in that parent order.</summary>
     AutomaticMerge Merge(string first, string second);
+
+    /// <summary>Every commit the tips reach, each before its parents.</summary>
+    IReadOnlyList<LoggedCommit> History(params string[] tips);
+
+    /// <summary>The files each commit the tips reach changed, merges aside, a rename as one deleted and one added.</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips);
+
+    /// <summary>The tree each of <paramref name="on"/> would have after a <c>git revert</c> of the commit, against its first parent; null where that conflicts.</summary>
+    IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on);
 }

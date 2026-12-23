@@ -79,7 +79,7 @@ internal sealed partial class PullRequestMerge
     // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
     // Target-Tip line is the one this command writes, below the PR's title, and names the tip it was approved on. Without one
     // nobody approved the merge on its first parent, however good its files are.
-    private string? Departure(TargetCommit? entry)
+    private string? Departure(LoggedCommit? entry)
     {
         if (entry is not { Parents.Count: >= 2 })
             return "without a merge";

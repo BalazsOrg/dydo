@@ -11,7 +11,7 @@ using static GitHubJson;
 /// In order: the repository is origin's; a SHA the feature base holds already is success only by the merge
 /// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch and not the
 /// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
-/// PR's <c>base.sha</c>, is the pin; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
+/// PR's <c>base.sha</c>, is the pin; no work the target reverted is left out unsaid; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
 /// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
 /// git's automatic merge of them is the tree that lands; its checks are green. The merge
 /// names the validated base and the SHA, so a retarget or a push after the checks cannot change where or
@@ -92,6 +92,7 @@ internal sealed partial class PullRequestMerge
                 + $"review {Short(pull.HeadSha)} or merge what was reviewed");
         if (tip != _pin)
             throw OffThePin(pull.Base, tip);
+        RevertedLanding.Refuse(_commits, pull.Base, pull.HeadRef, _pin, _sha);
         var review = ApprovedReview(pull);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
