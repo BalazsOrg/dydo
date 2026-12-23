@@ -28,10 +28,17 @@ internal static class UsageReader
         UsageProxyClient proxy, string provider, int number, JsonElement entry, DateTimeOffset now, CancellationToken ct)
     {
         List<UsageWindow> windows = [];
+        var limitReached = false;
         string? problem = null;
         try
         {
-            windows = await ReadWindowsAsync(proxy, provider, entry, now, ct);
+            using var usage = await ReadUsageAsync(proxy, provider, entry, ct);
+            windows = UsageWindow.Read(provider, usage.RootElement, now);
+            limitReached = UsageWindow.LimitReached(usage.RootElement);
+            if (limitReached && !windows.Any(window => window.LeftPercent <= 0))
+                problem = "the provider says its limit is reached";
+            else if (windows.Count == 0)
+                problem = "the usage answer holds no quota window";
         }
         catch (UsageUnavailableException ex)
         {
@@ -40,25 +47,21 @@ internal static class UsageReader
 
         var cooling = entry.Field("unavailable") is { ValueKind: JsonValueKind.True };
         var until = entry.Field("next_retry_after").AsTime();
-        return new AccountUsage(provider, number, windows, problem, cooling, until > now ? until : null);
+        return new AccountUsage(provider, number, windows, problem, limitReached, cooling, until > now ? until : null);
     }
 
-    private static async Task<List<UsageWindow>> ReadWindowsAsync(
-        UsageProxyClient proxy, string provider, JsonElement entry, DateTimeOffset now, CancellationToken ct)
+    private static async Task<JsonDocument> ReadUsageAsync(
+        UsageProxyClient proxy, string provider, JsonElement entry, CancellationToken ct)
     {
         if (!UsageProxyClient.Reads(provider))
             throw new UsageUnavailableException("dydo reads no usage for this provider");
         if (entry.Field("auth_index").AsText() is not { Length: > 0 } authIndex)
             throw new UsageUnavailableException("the proxy lists it without an auth_index");
 
-        using var usage = await proxy.ReadUsageAsync(provider, authIndex, ct);
-        var windows = UsageWindow.Read(provider, usage.RootElement, now);
-        return windows.Count > 0 ? windows : throw new UsageUnavailableException("the usage answer holds no quota window");
+        return await proxy.ReadUsageAsync(provider, authIndex, ct);
     }
 
-    // A provider is a plain word; anything else could be a name someone gave an account, so it is not printed.
+    // The proxy lets a user name a provider, so only the names dydo itself knows are printed.
     private static string ProviderOf(JsonElement entry) =>
-        entry.Field("provider").AsText() is { Length: > 0 } provider && provider.All(character => char.IsAsciiLetterOrDigit(character) || character == '-')
-            ? provider.ToLowerInvariant()
-            : "other";
+        entry.Field("provider").AsText()?.ToLowerInvariant() is { } provider && UsageProxyClient.Reads(provider) ? provider : "other";
 }

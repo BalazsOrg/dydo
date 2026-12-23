@@ -27,8 +27,9 @@ internal static class UsageJson
     }
 
     /// <summary>
-    /// A time sent as Unix seconds or as ISO text with an offset. -1, 0 and any other time that is not
-    /// after 1970 means "no time" (LC-1421), as does one with no offset or beyond year 9999.
+    /// A time sent as Unix seconds or as a full ISO date and time with an offset. -1, 0 and any other
+    /// time that is not after 1970 means "no time" (LC-1421), as does one beyond year 9999 or one that
+    /// lacks its date, its time or its offset.
     /// </summary>
     public static DateTimeOffset? AsTime(this JsonElement? element)
     {
@@ -39,7 +40,7 @@ internal static class UsageJson
                 : null;
         }
 
-        return DateTime.TryParse(element.AsText(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time)
+        return element is { ValueKind: JsonValueKind.String } text && text.TryGetDateTime(out var time)
             && time.Kind != DateTimeKind.Unspecified && time.ToUniversalTime() > DateTime.UnixEpoch
                 ? new DateTimeOffset(time.ToUniversalTime())
                 : null;

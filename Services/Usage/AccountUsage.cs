@@ -2,11 +2,11 @@ namespace DynaDocs.Services.Usage;
 
 /// <summary>
 /// One enabled account's usage. The account is known only as its provider and a number, never by the
-/// name or e-mail address the proxy lists. <see cref="CoolingUntil"/> is null when the proxy gives no
-/// time for the cooldown.
+/// name or e-mail address the proxy lists. <see cref="LimitReached"/> is the provider's own word, and
+/// <see cref="CoolingUntil"/> is null when the proxy gives no time for the cooldown.
 /// </summary>
 internal sealed record AccountUsage(
-    string Provider, int Number, IReadOnlyList<UsageWindow> Windows, string? Problem, bool Cooling, DateTimeOffset? CoolingUntil)
+    string Provider, int Number, IReadOnlyList<UsageWindow> Windows, string? Problem, bool LimitReached, bool Cooling, DateTimeOffset? CoolingUntil)
 {
     private const double LowPercent = 20;
     private static readonly TimeSpan Soon = TimeSpan.FromHours(24);
@@ -17,7 +17,7 @@ internal sealed record AccountUsage(
     {
         get
         {
-            if (Cooling || Spent.Any())
+            if (LimitReached || Cooling || Spent.Any())
                 return UsageState.Out;
             if (Longest?.LeftPercent == null)
                 return UsageState.Unknown;
@@ -25,7 +25,7 @@ internal sealed record AccountUsage(
         }
     }
 
-    /// <summary>When an account that is out has room again: once its last block ends, or null when one has no reported end.</summary>
+    /// <summary>When an account that is out has room again: once its last block ends, or null when no end, or not every end, is reported.</summary>
     public DateTimeOffset? BackAt
     {
         get

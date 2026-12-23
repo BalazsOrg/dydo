@@ -155,7 +155,7 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `room now` | `room` | Every reported window has at least 20% left |
 | `low` | `low` | A window has less than 20% left |
 | `unknown` | `unknown` | The quota could not be read; the line says why |
-| `no room, back <time>` | `out` | A window is spent, or the proxy is cooling the account down; `backAt` is when the last of those ends |
+| `no room, back <time>` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down; `backAt` is when the last of those ends, where that is reported |
 
 - A provider's state is its best account's. Within a state, the soonest reset comes first, then the
   most quota left.
@@ -165,7 +165,8 @@ is named by its provider and a number, never by its name or e-mail address, and 
 - A provider can rate-limit the usage request itself (HTTP 429). That account is then `unknown`,
   which does not mean its quota is spent.
 - It does not show when a subscription ends, nor limits that apply to one model only.
-- Usage is read for Claude and Codex accounts. Disabled accounts are left out.
+- Usage is read for Claude and Codex accounts. Any other provider is listed as `other`, because its
+  name may be private. Disabled accounts are left out.
 
 `--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt` and
 `accounts`; an account has `account`, `state`, `backAt`, `expiringSoon`, `problem` and `windows`, each

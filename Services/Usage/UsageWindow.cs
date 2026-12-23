@@ -25,6 +25,16 @@ internal sealed record UsageWindow(string Name, double? LeftPercent, DateTimeOff
             .OrderByDescending(entry => entry.Seconds)
             .Select(entry => Create(NameOf(entry.Seconds), entry.Window, "used_percent", "reset_at", now))];
 
+    /// <summary>
+    /// Whether the provider itself says the account is at a limit. Codex says so for any window, one it
+    /// leaves out of the answer included; Claude's answer has no such field.
+    /// </summary>
+    public static bool LimitReached(JsonElement usage)
+    {
+        var limit = usage.Field("rate_limit");
+        return limit.Field("allowed") is { ValueKind: JsonValueKind.False } || limit.Field("limit_reached") is { ValueKind: JsonValueKind.True };
+    }
+
     private static UsageWindow Create(string name, JsonElement? window, string used, string reset, DateTimeOffset now)
     {
         var usedPercent = window.Field(used).AsNumber();

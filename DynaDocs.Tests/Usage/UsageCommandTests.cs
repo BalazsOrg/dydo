@@ -77,6 +77,9 @@ public sealed class UsageCommandTests : IDisposable
     [InlineData("0")]
     [InlineData("null")]
     [InlineData("1e300")]
+    [InlineData("\"15:00:00Z\"")]
+    [InlineData("\"2026-12-26\"")]
+    [InlineData("\"2026-12-26T12:00:00\"")]
     public void AResetThatIsNoTime_IsNeverShownAsADate(string reset)
     {
         Proxy.Account("x1", "codex", UsageCase.Codex(40, reset));
@@ -128,12 +131,38 @@ public sealed class UsageCommandTests : IDisposable
     [Theory]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account the proxy is cooling down has no room until the time the proxy gives, or with no time given")]
     [InlineData("2026-12-23T14:30:00Z", "claude 1: no room, back 2026-12-23 14:30 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, back 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
     [InlineData("", "claude 1: no room, no return time reported; the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("15:00:00Z", "claude 1: no room, no return time reported; the usage request answered HTTP 429 (rate limited)")]
     public void ACoolingAccount_HasNoRoomUntilTheProxysTime(string until, string expected)
     {
         Proxy.Account("c1", "claude", "{}", status: 429, coolingUntil: until);
 
         Assert.Equal(expected, _case.Line("claude 1:"));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3766 Codex said its limit was reached while the window that caused it was not reported, and the account read as having room")]
+    [InlineData(""" "allowed":false,"limit_reached":true """, "no room, no return time reported", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":true,"limit_reached":true """, "no room, no return time reported", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":false """, "no room, no return time reported", "; the provider says its limit is reached")]
+    [InlineData(""" "allowed":true,"limit_reached":false """, "room now", "")]
+    public void ALimitTheProviderReports_LeavesNoRoom_WithNoGuessedReturn(string flags, string state, string reason)
+    {
+        const string window = """{"used_percent":40,"limit_window_seconds":604800,"reset_at":1798286400}""";
+        Proxy.Account("x1", "codex", $$$"""{"rate_limit":{{{{flags}}},"primary_window":{{{window}}}}}""");
+
+        Assert.Equal($"codex 1: {state}; weekly 60% left, resets 2026-12-26 12:00 UTC (in 3d){reason}", _case.Line("codex 1:"));
+        Assert.Equal(JsonValueKind.Null, FirstAccount().GetProperty("backAt").ValueKind);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1146 a limit the provider reports counts even when it reports no window")]
+    public void AReportedLimitWithNoWindow_LeavesNoRoom()
+    {
+        Proxy.Account("x1", "codex", """{"rate_limit":{"allowed":false,"primary_window":null}}""");
+
+        Assert.Equal("codex 1: no room, no return time reported; the provider says its limit is reached", _case.Line("codex 1:"));
     }
 
     [Fact]
@@ -195,7 +224,7 @@ public sealed class UsageCommandTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.DoesNotContain("claude", stdout, StringComparison.Ordinal);
-        Assert.Contains("gemini 1: unknown; dydo reads no usage for this provider", stdout, StringComparison.Ordinal);
+        Assert.Contains("other 1: unknown; dydo reads no usage for this provider", stdout, StringComparison.Ordinal);
         Assert.Contains("codex 1: unknown; the proxy lists it without an auth_index", stdout, StringComparison.Ordinal);
         Assert.Single(Proxy.Calls);
     }

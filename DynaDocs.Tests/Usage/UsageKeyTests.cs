@@ -109,7 +109,9 @@ public sealed class UsageKeyTests : IDisposable
     public void NothingPrivate_IsPrinted(int status)
     {
         Proxy.Account("c1", "claude", $$"""{"error":"{{UsageCase.Key}} c1@private.example"}""", status, coolingUntil: "2026-12-23T14:30:00Z")
-            .Account("o1", "o1@private.example", "{}");
+            .Account("o1", "o1@private.example", "{}")
+            .Account("o2", "private-alias", "{}")
+            .Account("o3", UsageCase.Key, "{}");
 
         foreach (var arguments in new[] { Array.Empty<string>(), ["--json"] })
         {
