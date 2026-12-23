@@ -2,20 +2,17 @@
 
 ## Sub-features
 
-P-DYD-46's statechart and safe feature-branch merge journeys depend on DYD-415 and DYD-417.
-Their exact merged candidates are not present in the commissioned base. DYD-406's guard work
-also needs integrated proof. These are explicit missing prerequisites, not passing coverage.
+For the delivered `dydo statechart` command (DYD-415), see the [pending statechart journey](statechart.md).
+Safe feature-branch merges (DYD-417) and guard work (DYD-406) each need integrated proof.
 
 ## How to get to it (user POV)
 
-Use the delivered statechart and safe-merge workflows once their actual merged implementations
-and acceptance scenarios are available. The current driver exposes no substitute route.
+Check the safe feature-branch merge workflow against the integrated candidate's acceptance scenarios.
 
 ## Driving it with control-dydo
 
-No supported journey yet. Return `blocked: merged DYD-415/DYD-417 prerequisite absent` for a
-request to drive these areas. Extend the finite map and driver on the integrated candidate,
-with new owned fixtures and observed effects. Never perform a real master merge or publish.
+Report safe-merge verification as blocked until the map and driver support a journey
+that observes the effects in an owned fixture. Never perform a real master merge or publish.
 
 ## Gotchas
 

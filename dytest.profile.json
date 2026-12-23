@@ -1,0 +1,38 @@
+{
+  "schema": "dytest.profile/v1",
+  "project": {"id": "dydo", "repository": "BalazsOrg/dydo", "root": "."},
+  "registry": [
+    {"id": "dydo", "parent": null, "symbol": "Dydo"},
+    {"id": "dydo.test", "parent": "dydo", "symbol": "DydoTest"}
+  ],
+  "routes": [{
+    "id": "dotnet", "adapter": "dotnet-xunit", "stack_group": "dotnet",
+    "command": {"argv": ["dotnet", "test", "DynaDocs.Tests/DynaDocs.Tests.csproj", "--no-build"], "cwd": ".", "timeout_s": 1800},
+    "test_roots": ["DynaDocs.Tests"], "config_path": "DynaDocs.Tests/DynaDocs.Tests.csproj", "prerequisites": ["dotnet"], "tier": "light"
+  }],
+  "prerequisites": [{
+    "tool": "dotnet", "version_constraint": "10.0.x",
+    "check": {"argv": ["dotnet", "--list-sdks"], "cwd": ".", "timeout_s": 30},
+    "install_instruction": "Install the .NET 10 SDK, then build DynaDocs.Tests/DynaDocs.Tests.csproj before each run."
+  }],
+  "evidence": {
+    "results_dir": ".dytest/results", "history_dir": ".dytest/history",
+    "cache_dir": ".dytest/cache", "scratch_dir": ".dytest/scratch",
+    "namespace": "project/host", "scratch_ownership": "run-attempt-marker"
+  },
+  "ripple": {
+    "enabled": false, "list_path": null, "fallback": "disabled", "max_cache_age_s": null,
+    "policy": {"status": "unselected", "admission_window": null, "silence_window": null,
+      "runtime_budget_s": null, "admission_batch_limit": null}
+  },
+  "gate": {
+    "enabled": true,
+    "sources": [
+      {"pattern": "Commands/TestCommand.cs", "owners": ["dydo.test"]}
+    ],
+    "producers": {
+      "csharp": {"argv": ["dotnet", "{producers}/csharp/out/Dytest.GateProducer.dll", "{request}", "{response}"],
+                 "cwd": ".", "timeout_s": 120}
+    }
+  }
+}

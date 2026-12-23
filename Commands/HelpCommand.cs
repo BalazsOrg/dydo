@@ -47,12 +47,16 @@ public static class HelpCommand
         Console.WriteLine("  archive list          List 30-day archives and recovery refs; --dry-run on deletion changes nothing");
         Console.WriteLine("  archive restore <id>  Restore locally; --branch/--path choose new names; --remote creates absent original ref");
         Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body)");
+        Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
         Console.WriteLine("                         Merge a reviewed PR into its feature/* branch (--dry-run checks only)");
         Console.WriteLine();
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");
         Console.WriteLine("  gap-check [args]       Run the configured coverage gap check");
+        Console.WriteLine("  test [args]            Run dytest run [args]; needs DYTEST on PATH");
+        Console.WriteLine("  test gate [args]       Run dytest gate [args]");
+        Console.WriteLine("  test dashboard [args]  Run dytest dashboard [args]");
         Console.WriteLine("  statechart             Check a TLA+ model or save its prerequisite installation plan");
         Console.WriteLine("  statechart resume      Install locked prerequisites and continue a saved request");
         Console.WriteLine("  statechart doctor      Inspect installed statechart assets and local prerequisites offline");

@@ -29,6 +29,10 @@ type: hub
 
 [Declared rows](./coverage-tools-running.md#declared-rows)
 
+## DYTEST profile
+
+[DYTEST profile](./coverage-tools-running.md#dytest-profile)
+
 ## Row states, exits and evidence
 
 [Row states, exits and evidence](./coverage-tools-results.md#row-states-exits-and-evidence)

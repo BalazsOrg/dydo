@@ -82,9 +82,12 @@ the PR grows, and the same candidate keeps failing.
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)). Only a `blocker` FAILs, and it becomes a `Bug` under the ticket judged; a
 `should` becomes its own ticket the Project's landing waits on; a `nit` is one line on the record,
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
-and FAIL, and the relief valve for a looping blocker is the checkpoint: after a third FAIL the
-captain writes one line on the Review, one more round by default, or an escalation when the
-blocker calls for one.
+and FAIL.
+
+If round 3 ends in FAIL, the officer running the rounds writes one line on that round's Review
+ticket before round 4 can begin. By default, the officer orders one more round and writes
+`checkpoint: one more round, because …`. The officer escalates and writes `escalated: …` instead
+only when a blocker is fundamental, is a new requirement or requires the user's involvement.
 
 ## 7. Silent waiting, and its opposite
 
@@ -94,13 +97,20 @@ answers arrives at the user.
 **Mechanism:** an agent that meets fog can neither wait for an answer nor invent one. Both failures come
 from skipping the middle: discovery first, then a question that is on the record.
 
-**Rule:** run bounded discovery - the Decision Records, the feature specs, the ticket's links, the glossaries
+**Rule:** run bounded discovery - the Decision Records, the Project spec, any applicable feature spec,
+the ticket's links, the glossaries
 (the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
 blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its sub-captains
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo clean --dry-run <worktree>`, then
 `dydo clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
 captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence: the user's live instruction, then the Decision Record, the pinned feature spec, the ticket contract, the principles skills, existing code. The ladder is sub-captain → its officer → commissioning officers → user, and the user is
+precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
+the Project spec and any applicable feature spec together. Then come the ticket contract, the
+principles skills and existing code, in that order. The contract keeps a frozen quote from each
+applicable spec section and links to that section. If the specs disagree or the contract conflicts
+with a governing spec, hold the affected work and return the conflict to the captain or map holder
+for [reconciliation](./troubleshooting.md#reviewed-intent-failures).
+The ladder is sub-captain → its officer → commissioning officers → user, and the user is
 reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
 the contract cannot supply.
 

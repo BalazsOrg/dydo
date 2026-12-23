@@ -45,23 +45,23 @@ edit `skills/<category>/<name>/` once.
 
 ## The context a role carries
 
-**`## Must-Reads`** - project documents named under that heading. Write each target as a
-repository-root literal path in a code span, read from the repository root - "From the repository
-root, read `dydo/understand/architecture.md`" - the way every shipped role names its own (see
-`skills/productivity/co-thinker/SKILL.md`); `DynaDocs.Tests/Steps/CanonicalSkillSteps.cs`
-(`EveryLinkResolves`, its `AssertInside` call) enforces that no Must-Read is written as a markdown link. A `../` climb does not work here because the identical file
-is read at two different depths: canonically at `skills/<category>/<name>/`, and through the host projection at
-`.claude/skills/<name>/` or `.agents/skills/<name>/`. The two resolvers disagree - lexical `..`
-normalization against the projected path versus POSIX `..` applied to the physical parent once the
-symlink is followed - so no single relative climb is correct from every install location. A project
-adds its own context by editing the skill body directly.
+**`## Must-Reads`** lists project documents. Check each entry by hand. Write the literal path
+from the repository root in a code span. Never use a Markdown link. For example,
+`skills/productivity/co-thinker/SKILL.md` says "From the repository root, read
+`dydo/understand/architecture.md`."
+
+`setup-skills.test.cjs` checks that both hosts' discovery links point to the fixture's skill folders.
+It does not check Must-Reads. A `../` path can resolve differently from the canonical folder
+at `skills/<category>/<name>/` and the host link at `.claude/skills/<name>/` or
+`.agents/skills/<name>/`, depending on whether the resolver follows the link first.
+Add project context by editing the skill body directly.
 
 **Resources** - a role's own reference behind a file boundary, read only by the branches that need
 it. Link it as `resources/<name>.md`, relative to the skill folder. Reference several skills share
 lives instead in a model-invoked method skill or in a `dydo/` document listed under Must-Reads.
 
 **Includes** - retired with the compiler ([Decision 049](../project/decisions/049-skills-are-the-source-retire-the-compiler.md)).
-Project-specific guidance lives in the skill body, or in a project document linked under Must-Reads.
+Project-specific guidance lives in the skill body, or in a project document listed under Must-Reads.
 
 ## Choosing a model for a task
 

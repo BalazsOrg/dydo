@@ -22,10 +22,6 @@ export function RoutedEdge(props: EdgeProps<MapFlowEdge>) {
   );
 }
 
-function edgeColor(muted: boolean): string {
-  return muted ? EDGE_COLORS.muted : EDGE_COLORS.blocks;
-}
-
 const RADIUS = 8;
 
 export function roundedPath(points: XYPosition[]): string {
@@ -49,6 +45,10 @@ export function roundedPath(points: XYPosition[]): string {
     path += ` L ${before.x} ${before.y} Q ${point.x} ${point.y} ${after.x} ${after.y}`;
   });
   return path;
+}
+
+function edgeColor(muted: boolean): string {
+  return muted ? EDGE_COLORS.muted : EDGE_COLORS.blocks;
 }
 
 export const edgeTypes = { routed: RoutedEdge };

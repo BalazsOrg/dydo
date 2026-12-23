@@ -8,9 +8,10 @@ its executable acceptance scenarios own expected values; this map owns the drivi
 - [Archive before deletion and restore](archive.md)
 - [Sub-agent dydo commands](worker-lane.md)
 - [Activate and end overnight mode](machine-mode.md)
+- [Check a statechart (pending driver support)](statechart.md)
 - [Pending release prerequisites](release-prerequisites.md)
 
-Baseline: launch a fresh candidate with `verify-dydo`, save RUN, and doctor it before driving.
+For supported journeys, launch a fresh candidate with `verify-dydo`, save RUN, and doctor it before driving.
 All material commands use the shared FIFO. All fixtures are owned disposable repositories,
 never host-bound agent checkouts. RUN/evidence survives cleanup. Use
 `maintain-verification-skill`'s Proof: exact candidate, action, observable effects, raw exits and

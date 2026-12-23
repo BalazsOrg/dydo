@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import type { Graph } from '../src/api/types';
+import { everyPlate, fixture, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
 interface Box {
   left: number;
@@ -18,7 +19,7 @@ interface TopRow {
 
 async function openScenario(page: Page) {
   await serveFixtures(page);
-  await page.goto(mapUrl(SCENARIO_PROJECT));
+  await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(fixture<Graph>('graph-scenario.json'))));
   await expect(node(page, 'DYD-268')).toBeVisible();
 }
 

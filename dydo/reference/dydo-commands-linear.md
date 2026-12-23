@@ -60,6 +60,14 @@ then fresh changes use the normal Refresh animation. Its timestamp identifies sa
 fetch retains that map and timestamp, warns, and permits Refresh to retry. An unchanged graph settles
 quietly; reduced motion keeps the viewing window without motion.
 
+A Project opens on its top-level tickets: every card with children starts collapsed, on every
+visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
+and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or
+collapsing a card, or pressing Expand all or Collapse all, rewrites the URL in place, so a reload
+or a shared link opens the same cards expanded. An id in the URL that is not a card with children
+on the map is ignored. When the `focus` of a visit, such as an external blocker's jump, sits inside
+collapsed cards, its map opens those cards once, adds them to the URL and centres the focused card.
+
 The server stores only the latest successful map for each opened Project under the OS user's local
 application data `dydo/map` directory, outside repositories. Opaque endpoint/key partitions isolate
 credentials and key rotation; corrupt or inaccessible files are treated as misses. No Linear writes,
@@ -96,18 +104,23 @@ item or table row is a row of its own, and code holds no rows, no identifiers an
 names every issue identifier in it, bare or inside a Linear link. Closed means a `completed`, `canceled` or
 `duplicate` state; every other state, backlog and triage included, is open.
 
+The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
+it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
+`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches.
+Both checks ignore case. Neither finding authorizes dispatch.
+
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 
 | Kind | Finding |
 |---|---|
 | `no-ledger` | The body has no ledger section; its key is `-`. Every open issue is then `unlaned`. |
-| `pickable` | An unstarted, unassigned Project issue with no open blocker, as the map draws it, and not already `unblocked`. |
+| `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
 | `question-no-priority` | An open Project issue labelled `Question` with no priority. |
 | `stale-row` | A ledger row whose named issues in the read graph are all closed, unless it is a table row whose `State` cell, the column under a `State` header, is `done` (trimmed, any case, backticks allowed). A list item, or a row of a table with no `State` column, is always stale then. |
 | `started-unassigned` | A started Project issue with no assignee. |
 | `unblocked` | An open, unassigned issue in the Project or linked from it, with at least one `blocks` relation into it and every blocker closed. For a linked issue, only the blockers in the Project's graph are seen. |
-| `uncontracted` | An unassigned Backlog Project issue with no open blocker, waiting to be contracted to `Todo`. |
+| `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
 | `unlaned` | An open Project issue that no ledger row names, nor its parent's. |
 
 A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or

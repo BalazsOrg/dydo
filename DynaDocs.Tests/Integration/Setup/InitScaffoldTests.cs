@@ -1,0 +1,223 @@
+namespace DynaDocs.Tests.Integration.Setup;
+
+using System.Text.RegularExpressions;
+
+/// <summary>
+/// What every <c>dydo init</c> mode writes: the tree, the framework documents, the entry point and
+/// the <c>.gitignore</c> rows (dydo-commands-core.md "dydo init"; scaffold-and-customization.md).
+/// Expected files come from the repository's <c>Scaffold/</c> folder and the spec, not from init.
+/// </summary>
+[Collection("Integration")]
+public sealed class InitScaffoldTests : SetupCaseBase
+{
+    private static readonly string[] GitignoreRows = ["dydo/agents/", "dydo/_system/.local/", "/.claude/skills/", "/.agents/skills/"];
+
+    /// <summary>Every file under the repository's Scaffold/dydo, relative to it, with forward slashes.</summary>
+    public static TheoryData<string> ScaffoldFiles()
+    {
+        var root = Path.Combine(RepositoryRoot(), "Scaffold", "dydo");
+        var data = new TheoryData<string>();
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            data.Add(Path.GetRelativePath(root, file).Replace('\\', '/'));
+        return data;
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    [InlineData("all")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: every mode writes dydo.json, the tree, AGENTS.md (never CLAUDE.md) and the four .gitignore rows")]
+    public async Task EveryMode_WritesTheTreeTheEntryPointAndTheGitignoreRows(string integration)
+    {
+        await InitAsync(integration);
+
+        foreach (var file in new[] { "dydo.json", "AGENTS.md", "dydo/files-off-limits.md", "dydo/_system/types.json", "dydo/index.md" })
+            AssertFileExists(file);
+        AssertFileNotExists("CLAUDE.md");
+        var gitignore = ReadFile(".gitignore").ReplaceLineEndings("\n").Split('\n');
+        foreach (var row in GitignoreRows)
+            Assert.Contains(row, gitignore);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: none stops at the tree, with no runtime integration")]
+    public async Task None_WiresNoRuntime()
+    {
+        await InitAsync("none");
+
+        Assert.False(Exists(".claude"), ".claude/ was written by init none");
+        Assert.False(Exists(".codex"), ".codex/ was written by init none");
+        var integrations = Json("dydo.json")["integrations"];
+        foreach (var host in new[] { "claude", "codex" })
+            Assert.True((bool?)integrations?[host] != true, $"init none recorded integrations.{host}: {integrations?.ToJsonString()}");
+    }
+
+    [Theory]
+    [MemberData(nameof(ScaffoldFiles))]
+    [Trait("Job", "contract: scaffold-and-customization.md Framework documents: Scaffold/dydo/** is copied verbatim under its final name")]
+    public async Task EachFrameworkDocument_IsTheScaffoldFileVerbatim(string file)
+    {
+        await InitAsync("none");
+
+        var expected = File.ReadAllText(Path.Combine(RepositoryRoot(), "Scaffold", "dydo", file)).ReplaceLineEndings("\n");
+        AssertFileExists($"dydo/{file}");
+        Assert.Equal(expected, ReadFile($"dydo/{file}").ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: scaffold-and-customization.md: Scaffold/entry-point.md becomes AGENTS.md with {{PROJECT_NAME}} substituted, and no placeholder is left anywhere")]
+    public async Task EntryPoint_IsTheTemplateWithTheProjectName()
+    {
+        await InitAsync("none");
+
+        var template = File.ReadAllText(Path.Combine(RepositoryRoot(), "Scaffold", "entry-point.md")).ReplaceLineEndings("\n");
+        // The written entry point drops the template's final newline: a nit, recorded in dyd-1741-setup-rebuild.md.
+        Assert.Equal(template.Replace("{{PROJECT_NAME}}", ProjectName).TrimEnd('\n'), ReadFile("AGENTS.md").ReplaceLineEndings("\n").TrimEnd('\n'));
+        var placeholders = Snapshot().Where(f => Regex.IsMatch(System.Text.Encoding.UTF8.GetString(f.Value), @"\{\{[A-Z_]+\}\}")).Select(f => f.Key).ToList();
+        Assert.True(placeholders.Count == 0, $"Placeholders left in: {string.Join(", ", placeholders)}");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: configuration.md dydoVersion: a fresh init records the running release; dydo.json carries structure.root and no retired field")]
+    public async Task FreshInit_RecordsTheRunningRelease_AndNoRetiredField()
+    {
+        var version = await RunningVersionAsync();
+
+        await InitAsync("none");
+
+        var config = Json("dydo.json");
+        Assert.Equal(version, (string?)config["dydoVersion"]);
+        Assert.Equal("dydo", (string?)config["structure"]?["root"]);
+        foreach (var retired in new[] { "skills", "frameworkHashes" })
+            Assert.Null(config[retired]);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-core.md dydo init: an existing documentation or entry-point file is left as it is")]
+    public async Task ExistingDocumentsAndEntryPoint_AreLeftAsTheyAre()
+    {
+        WriteText("AGENTS.md", "# Our own entry point\n");
+        WriteText("dydo/index.md", "# Our own index\n");
+        WriteText("dydo/guides/testing-strategy.md", "# Our own strategy\n");
+
+        await InitAsync("none");
+
+        Assert.Equal("# Our own entry point\n", ReadFile("AGENTS.md"));
+        Assert.Equal("# Our own index\n", ReadFile("dydo/index.md"));
+        Assert.Equal("# Our own strategy\n", ReadFile("dydo/guides/testing-strategy.md"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: scaffold-and-customization.md: init never compares _system/types.json with its own; the project's types stay")]
+    public async Task TypesFile_KeepsTheProjectsOwnTypes()
+    {
+        WriteText("dydo/_system/types.json", "[\n  \"hub\",\n  \"our-own-type\"\n]\n");
+
+        await InitAsync("none");
+
+        Assert.Contains("\"our-own-type\"", ReadFile("dydo/_system/types.json"));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: getting-started.md step 2: an existing tree, with dydo.json at its root, is not re-initialized")]
+    public async Task ExistingProject_IsNotReinitialized()
+    {
+        await InitAsync("none");
+        WriteText("dydo/index.md", "# Edited in place\n");
+        File.Delete(PathOf("dydo/welcome.md"));
+        var before = Snapshot();
+
+        var result = await DydoAsync("init", "claude");
+
+        Assert.NotEqual(0, result.ExitCode);
+        AssertUnchanged(before, result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("dydo/agents/sample/bad-doc.md")]
+    [Trait("Job", "trap: the scanExclude invariant: a fresh init passes dydo check, and agent scratch under dydo/agents/ stays out of it")]
+    public async Task FreshInit_PassesCheck_WithAgentScratchExcluded(string? scratch)
+    {
+        await InitAsync("none");
+        if (scratch != null) WriteText(scratch, "no frontmatter at all, [broken](./nowhere.md)");
+
+        var check = await DydoAsync("check");
+
+        Assert.True(check.ExitCode == 0, $"exit {check.ExitCode}, expected 0\n{check.Stdout}{check.Stderr}");
+        Assert.DoesNotContain("bad-doc.md", check.Stdout + check.Stderr);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: getting-started.md step 6 and DYD-99: dydo check warns about the uncustomized foundation documents until the project fills them in")]
+    public async Task CustomizingTheFoundationDocuments_ClearsTheirWarnings()
+    {
+        await InitAsync("none");
+        var fresh = await DydoAsync("check");
+        Assert.Contains("about.md", fresh.Stdout + fresh.Stderr);
+
+        WriteText("dydo/understand/about.md", """
+            ---
+            area: understand
+            type: context
+            ---
+
+            # About This Project
+
+            Pocket Tasks is a small command-line task list for one person's daily work.
+            It adds a task, lists open tasks and marks a task complete in a local JSON file.
+
+            ---
+
+            *See [architecture.md](./architecture.md) for technical structure.*
+            """);
+        WriteText("dydo/understand/architecture.md", """
+            ---
+            area: understand
+            type: concept
+            ---
+
+            # Architecture Overview
+
+            Pocket Tasks is a Python command-line application with a task service and a local JSON store.
+
+            ## Key Components
+
+            - Commands turn add, list and complete requests into task-service calls.
+            - The JSON store loads and saves task records at the path the command layer gives it.
+
+            ## Related
+
+            - [About](./about.md) - What the project is for
+            """);
+
+        var customized = await DydoAsync("check");
+
+        Assert.True(customized.ExitCode == 0, $"exit {customized.ExitCode}\n{customized.Stdout}{customized.Stderr}");
+        Assert.DoesNotContain("about.md", customized.Stdout + customized.Stderr);
+        Assert.DoesNotContain("architecture.md", customized.Stdout + customized.Stderr);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 073 §4: dydo's product law reaches a project as a reference doc, written from the dydo-principles skill, that nothing points at")]
+    public async Task PrinciplesReference_CarriesTheSkillsLaw_AndNothingPointsAtIt()
+    {
+        await InitAsync("none");
+
+        var reference = ReadFile("dydo/reference/dydo-principles.md");
+        var skill = Path.Combine(RepositoryRoot(), "skills", "engineering", "dydo-principles");
+        var principles = Directory.EnumerateFiles(Path.Combine(skill, "resources"), "*.md").Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.NotEmpty(principles);
+        var missing = principles.Where(slug => !reference.Contains(slug!)).ToList();
+        Assert.True(missing.Count == 0, $"Principles of the skill missing from the reference copy: {string.Join(", ", missing)}");
+        var axioms = Regex.Matches(File.ReadAllText(Path.Combine(RepositoryRoot(), "dydo", "law", "dydo", "axioms.md")), @"^#{2,3} (dydo-[a-z-]+)", RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(axioms);
+        Assert.All(axioms, axiom => Assert.Contains(axiom, reference));
+
+        var pointers = Snapshot().Where(f => f.Key != "dydo/reference/dydo-principles.md"
+            && System.Text.Encoding.UTF8.GetString(f.Value).Contains("dydo-principles.md")).Select(f => f.Key).ToList();
+        Assert.True(pointers.Count == 0, $"Scaffolded files pointing at the principles reference: {string.Join(", ", pointers)}");
+    }
+}

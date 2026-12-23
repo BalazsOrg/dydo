@@ -29,15 +29,6 @@ beforeEach(() => {
 
 let store: ReturnType<typeof useStoreApi> | null = null;
 
-/** Shares the canvas's provider, so the test can read the settings React Flow was given. */
-function StoreProbe() {
-  const api = useStoreApi();
-  useEffect(() => {
-    store = api;
-  }, [api]);
-  return null;
-}
-
 function canvas(focus: string | null, fitKey: number, shown: MapFlow = flow, cascade: Cascade | null = null, centreKey = 0) {
   return (
     <ReactFlowProvider>
@@ -45,6 +36,15 @@ function canvas(focus: string | null, fitKey: number, shown: MapFlow = flow, cas
       <StoreProbe />
     </ReactFlowProvider>
   );
+}
+
+/** Shares the canvas's provider, so the test can read the settings React Flow was given. */
+function StoreProbe() {
+  const api = useStoreApi();
+  useEffect(() => {
+    store = api;
+  }, [api]);
+  return null;
 }
 
 /** The same map laid out again, as a Show related toggle or a plate toggle produces. */

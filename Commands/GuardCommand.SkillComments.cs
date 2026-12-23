@@ -77,9 +77,15 @@ public static partial class GuardCommand
         // its marker, and this thread only prints what it was handed, so a check abandoned at the
         // deadline still shows every comment whose marker it spent.
         var shown = new ConcurrentQueue<SkillComment>();
+        var overLimit = new ConcurrentQueue<string>();
         try
         {
-            var check = Task.Run(() => ShowSkillComments(parse(), shown));
+            var check = Task.Run(() =>
+            {
+                var ctx = parse();
+                ShowSkillComments(ctx, shown);
+                ShowTokenNudges(ctx, overLimit);
+            });
             if (!check.Wait(PostWriteDeadline))
                 Console.Error.WriteLine("WARNING: dydo guard abandoned the skill-comment check: it ran past its deadline.");
         }
@@ -89,7 +95,12 @@ public static partial class GuardCommand
         }
 
         var comments = shown.ToArray();
-        var notices = new[] { Notice(CreditNotice, comments.Where(c => c.IsCredit)), Notice(CommentNotice, comments.Where(c => !c.IsCredit)) }
+        var tokenLines = overLimit.ToArray();
+        var notices = new[]
+            {
+                Notice(CreditNotice, comments.Where(c => c.IsCredit)), Notice(CommentNotice, comments.Where(c => !c.IsCredit)),
+                tokenLines.Length == 0 ? null : TokenNotice + "\n" + string.Join("\n", tokenLines),
+            }
             .OfType<string>()
             .ToList();
         if (notices.Count > 0)

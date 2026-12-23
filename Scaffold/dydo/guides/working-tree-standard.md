@@ -30,13 +30,16 @@ type: guide
 - A Linear unit goes out by `delegate_task`. A native sub-agent never gets one: it shares its holder's checkout, and the holder commits.
 - Each parallel lane, and each sub-ticket with children, works in its own worktree; serial work under one ticket reuses its ticket's.
 - Under T3, a native foreground sub-agent only when its dispatcher waits for it within its own turn, and no native background sub-agents; a dispatcher waiting on a native child, or a child awaiting a result it owns, stays in its turn until the result arrives.
-- A native child lives only inside its dispatcher's turn and cannot call `delegate_task`: on `parent_not_active`, a captain asks its officer, the chief of staff asks the user, and the coordinator dispatches for a captain the agent it could not.
+- A native child lives only inside its dispatcher's turn and cannot call `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher. Follow “One dispatcher” in `/wayfinder`. Only the owner dispatches, after checking current authority and existing active or completed work.
 - A brief that sends out Codex agents names a cap: start around 8, go toward 16 only while runs stay clean, and back off on `429 turn_rate_limit_exceeded`; a capacity 429 means retry after a few minutes, never a blocker.
 - Every agent dispatched onto a ticket is its captain; a native helper holds no ticket. A sub-captain takes its questions to its officer, never to the user.
-- A captain decides whether a unit under it gets children; above a top-level captain, a fresh Wayfinding captain decides and the coordinator only opens its ticket; no agent promotes itself, and a captain whose work needs more depth than its level hands it back with `needs level <m>`.
+- Within its contract and assigned level, a captain decides whether to divide its own work. Split work too big for one agent into parts that each fit one agent. Keep work that needs the same understanding together. Work that fits one agent stays whole unless other work waits on it and the parts share little enough to run in parallel.
+- If a coherent split requires changing the ticket's contract or moving work between siblings, the captain hands it back. The officer above decides changes to the cut it handed out. Above a top-level captain, a fresh Wayfinding captain decides the cut. The coordinator opens the Wayfinding ticket and sequences the work.
+- More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.
+- A parent at level n can assign or raise a child's level up to n−1. If the child needs more, the parent asks its own officer for more depth. Repeat up the chain as needed.
 - A sub-captain works inside its ticket's contract, owned paths and gates, and commits its own work.
 - A sub-captain opens no PR and merges nothing unless its brief says it merges.
-- Sub-captains are allowed with no hard cap, cut only for coherent units too big for one agent or able to run in parallel; the practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers, and bad nesting, or a deeper sub-captain that fails, is dealt with as a finding.
+- There is no global cap on depth. The practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers. Treat harmful nesting or a deeper sub-captain's failure as a finding.
 
 ## Merging
 
@@ -44,11 +47,13 @@ type: guide
 - `dydo merge` merges only when the Review is Done with a PASS on the head, or on an ancestor whose later commits are all clean syncs with their second parent already in the target, the merge with the tip is clean, and DYTEST holds a green receipt keyed by the combined tree; it refuses a hand-shaped merge, and there is no `--verify`.
 - A conflict is resolved only on the ticket branch, under a fresh review of its hunks.
 - A merged change is Done when DYTEST holds a green receipt on the merge tree and hosted CI is green on the merge SHA; no ticket stands for the merge.
-- A gate red after a merge reruns once; green is a flake and the change is Done; red again is real: the officer reverts at once and files a CI-findings ticket, the change goes back to its writer on the ticket branch, its fix gets a scoped round, then a re-land where `dydo merge` reverts the revert.
+- A gate red after a merge reruns once; green is a flake and the change is Done; red again is real. For a two-way change, the officer who merged it reverts the merge at once and files a CI-findings ticket. The writer repairs the change on the ticket branch. After a review scoped to the repair, the officer re-lands the change on the same target. Policy requires the re-land to revert the revert so the original change and its repair land together. Today `dydo merge` performs an ordinary merge without reverting the revert, so the repair can land alone.
 - A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard).
 - A two-way PR into master merges AFK, by its officer, once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
 - Main-bound merges land one at a time, paced by the coordinator; each re-checks against current master just before landing, and a PR forced to re-sync a third time is held while the coordinator sequences the colliding work.
 
 ## Cleanup
 
-- After a merge, its captain safe-deletes the branches and worktrees it made; the archive keeps them 30 days, then purges.
+- After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
+- Leave refused targets in place. Safe release of T3-managed worktrees remains unproven (`T3_RELEASE_UNPROVEN`), so keep those worktrees and their checked-out branches.
+- Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. Entries expire after 30 calendar days. Only a later validated `archive branch` or `archive worktree` run without `--dry-run` purges complete entries past expiry.

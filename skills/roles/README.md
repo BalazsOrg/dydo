@@ -9,8 +9,8 @@ holds a ticket (a sub-captain is a ticket-captain one level down), and the chief
 short list across Projects and the overnight watch.
 
 Every agent dispatched onto a ticket is its ticket-captain, whatever the ticket: a change, a review,
-a fix or a question. Its resources carry the work the retired crew skills (implementer, reviewer,
-research, scout) did. A native helper a captain starts holds no ticket and loads no role.
+a fix or a question. Its resources carry the process, and the `implement`, `review` and
+`research` skills the craft, that the retired crew skills (implementer, reviewer, research, scout) held. A native helper a captain starts holds no ticket and loads no role.
 
 - **coordinator** (user-invoked): Hold one open Project to its landing, through its spec, map, captains, envoys and merges.
 - **chief-of-staff** (user-invoked): Your short list across Projects, and the overnight watch.

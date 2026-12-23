@@ -1,6 +1,27 @@
 ---
 area: reference
 type: hub
+explains:
+  - Program.cs
+  - Commands/DydoRootCommand.cs
+  - Commands/CliParsing.cs
+  - Commands/HelpCommand*.cs
+  - Commands/CheckCommand*.cs
+  - Commands/GraphCommand*.cs
+  - Commands/ValidateCommand*.cs
+  - Utils/PathUtils*.cs
+  - Utils/ConfigFileLocator.cs
+  - Utils/ExitCodes.cs
+  - Models/StructureConfig.cs
+  - Services/ConfigService*.cs
+  - Services/DocsFolder*.cs
+  - Services/ValidationService*.cs
+  - Commands/MapCommand*.cs
+  - Commands/SurveyCommand*.cs
+  - Services/Map/**/Linear*.cs
+  - Services/Map/**/Map*.cs
+  - Services/Map/Contract/**
+  - Services/Survey/**
 ---
 
 # CLI Commands Reference
@@ -121,6 +142,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready)
 
+### dydo token-limit
+
+[dydo token-limit](./dydo-commands-delivery.md#dydo-token-limit)
+
 ### dydo merge
 
 [dydo merge](./dydo-commands-delivery.md#dydo-merge)
@@ -140,6 +165,10 @@ project. `dydo help` prints the one-screen summary;
 ### dydo gap-check
 
 [dydo gap-check](./dydo-commands-utilities.md#dydo-gap-check)
+
+### dydo test
+
+[dydo test](./dydo-commands-utilities.md#dydo-test)
 
 ## Utility Commands
 

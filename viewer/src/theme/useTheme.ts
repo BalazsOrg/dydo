@@ -8,23 +8,6 @@ export function useTheme(): Theme {
   return useContext(ThemeContext);
 }
 
-function subscribeToOs(onChange: () => void): () => void {
-  const query = window.matchMedia(DARK_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
-const osIsDark = () => window.matchMedia(DARK_QUERY).matches;
-
-/** Blocked storage throws on any access; it reads as System. */
-function storedPreference(): ThemePreference {
-  try {
-    return readPreference(localStorage.getItem(THEME_KEY));
-  } catch {
-    return 'system';
-  }
-}
-
 /** The saved preference and the theme it resolves to, kept on the page and following the OS live on System. */
 export function useThemePreference(): { preference: ThemePreference; theme: Theme; choose: (next: ThemePreference) => void } {
   const [preference, setPreference] = useState(storedPreference);
@@ -43,3 +26,20 @@ export function useThemePreference(): { preference: ThemePreference; theme: Them
   }, []);
   return { preference, theme, choose };
 }
+
+/** Blocked storage throws on any access; it reads as System. */
+function storedPreference(): ThemePreference {
+  try {
+    return readPreference(localStorage.getItem(THEME_KEY));
+  } catch {
+    return 'system';
+  }
+}
+
+function subscribeToOs(onChange: () => void): () => void {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+const osIsDark = () => window.matchMedia(DARK_QUERY).matches;

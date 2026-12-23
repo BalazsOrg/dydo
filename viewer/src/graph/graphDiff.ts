@@ -41,6 +41,23 @@ export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   };
 }
 
+/** The toolbar notice after a refresh, e.g. `3 changed · 1 new · 1 removed`. */
+export function describeDiff(diff: GraphDiff): string {
+  const counts: [number, string, string][] = [
+    [diff.changed.size, 'changed', 'changed'],
+    [diff.added.size, 'new', 'new'],
+    [diff.removed.size, 'removed', 'removed'],
+    [diff.addedBlocks.length, 'link added', 'links added'],
+    [diff.removedBlocks.length, 'link removed', 'links removed'],
+  ];
+  const parts = counts.filter(([count]) => count > 0).map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+  return parts.length === 0 ? 'No changes' : parts.join(' · ');
+}
+
+function issuesById(graph: Graph): Map<string, Issue> {
+  return new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
+}
+
 function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[] {
   const differs: [ChangedField, boolean][] = [
     ['state', was.state.name !== now.state.name || was.state.type !== now.state.type || was.state.color !== now.state.color],
@@ -58,25 +75,8 @@ function labelSet(issue: Issue): string {
   return JSON.stringify(issue.labels.map(({ name, color }) => `${color} ${name}`).sort((a, b) => a.localeCompare(b)));
 }
 
-function issuesById(graph: Graph): Map<string, Issue> {
-  return new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
-}
-
 function blocksOf(relations: Relation[]): Map<string, Block> {
   return new Map(
     relations.filter((relation) => relation.type === 'blocks').map(({ from, to }) => [`${from}->${to}`, { from, to }]),
   );
-}
-
-/** The toolbar notice after a refresh, e.g. `3 changed · 1 new · 1 removed`. */
-export function describeDiff(diff: GraphDiff): string {
-  const counts: [number, string, string][] = [
-    [diff.changed.size, 'changed', 'changed'],
-    [diff.added.size, 'new', 'new'],
-    [diff.removed.size, 'removed', 'removed'],
-    [diff.addedBlocks.length, 'link added', 'links added'],
-    [diff.removedBlocks.length, 'link removed', 'links removed'],
-  ];
-  const parts = counts.filter(([count]) => count > 0).map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
-  return parts.length === 0 ? 'No changes' : parts.join(' · ');
 }

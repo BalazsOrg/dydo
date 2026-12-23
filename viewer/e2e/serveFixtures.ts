@@ -4,10 +4,6 @@ import type { Graph } from '../src/api/types';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 
-export function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
-}
-
 export const DYDO_TEAM = 'caa6ccbf-4f9b-477e-826c-a51ed43b0687';
 export const LARGE_PROJECT = '2ecbc168-2a42-482d-9b1b-a29537985ca5';
 export const SCENARIO_PROJECT = '19bea6b6-c574-4b40-896e-bdb94d5cea9c';
@@ -38,8 +34,20 @@ export async function serveFixtures(page: Page): Promise<Served> {
   return served;
 }
 
-export function mapUrl(project: string, focus?: string): string {
-  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}`;
+export function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
+}
+
+/** A Project's map; it opens with only the `expanded` plates expanded. */
+export function mapUrl(project: string, focus?: string, expanded: Iterable<string> = []): string {
+  const plates = [...expanded].map((id) => `&expanded=${id}`).join('');
+  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}${plates}`;
+}
+
+/** Every issue of a graph that has a child in it, so a map opened with all of them expanded draws every issue. */
+export function everyPlate(graph: Graph): string[] {
+  const ids = new Set(graph.issues.map((issue) => issue.id));
+  return [...new Set(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [issue.parentId] : [])))];
 }
 
 /** The node drawn for an issue: a card, a plate header or an external card. */

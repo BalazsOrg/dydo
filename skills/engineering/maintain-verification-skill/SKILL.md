@@ -12,7 +12,16 @@ A feature map rots the moment the app changes. This skill is the upkeep loop for
 The bar for every proof an agent claims, an upkeep run's or any other.
 
 - **Proof** is evidence you observed yourself in this session: command output, a reproduction, a screenshot. Green mocked tests do not prove that the user experience works.
-- **The ladder.** Use the most direct proof the change allows: reproduce the failure, fix it, then watch the same reproduction pass; run the project-declared checks for this stage (read Feature proof and gate placement in `dydo/guides/testing-strategy.md` from the repository root); add one focused test that fails without the fix when the behaviour has none; for UI or runtime behaviour, drive the app and look.
+- **The ladder.** Use the most direct proof the change allows.
+  - Reproduce the failure, fix it, then watch the same reproduction pass.
+  - Start with “Feature proof and gate placement” in `dydo/guides/testing-strategy.md` at the repository root.
+    Whatever the heading, cite the authoritative local source and passage requiring each check at this stage.
+    Record and return each missing fact or conflict to the responsible captain.
+    Keep dependent proof outstanding.
+    Run every confirmed check once prerequisites and safety rules are met.
+    Continue independent work without waiving gates.
+  - If no focused test fails for this defect without the fix, add one that does.
+  - For UI or runtime behaviour, drive the app and look.
 - **Proof recipe.** The captain who did the work hands it up in its return's `proof:`: the exact commands or steps it ran and the evidence each showed, exact enough to rerun unchanged.
 - **Cannot prove it** means not confident: say so on the record instead of claiming proof.
 

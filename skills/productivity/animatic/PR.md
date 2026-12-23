@@ -1,8 +1,8 @@
 # An animatic for a pull request
 
-Whether a PR gets an animatic at all is the PR author's call, made in the `pr` skill; this file starts once it does.
+For a PR body, follow `/pr`. Make an animatic only when the user will merge the PR and the explanation helps them decide.
 
-The viewer is the PR's intended merger, who will read the diff after watching: often a coordinator or a council of reviewers, not the user. The animatic is their way in: why the change exists, the shape of it, where to start reading, and what proves it works. It is a map of the diff, so leave the line-by-line to the diff itself.
+Show the user why the change exists, how it fits together, where to start reading the diff and what proves it works. Leave line-by-line detail to the diff.
 
 ## Gather
 

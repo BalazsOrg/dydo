@@ -23,7 +23,13 @@
   "exports": {
     ".": "./index.mjs"
   },
+  "bin": {
+    "dydo-check-structure": "bin/dydo-check-structure.mjs",
+    "dydo-check-test-placement": "bin/dydo-check-test-placement.mjs"
+  },
   "files": [
+    "bin/dydo-check-structure.mjs",
+    "bin/dydo-check-test-placement.mjs",
     "index.mjs",
     "index.d.mts",
     "plugin.mjs",

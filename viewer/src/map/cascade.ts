@@ -77,6 +77,17 @@ interface Place {
   height: number;
 }
 
+/** Top row first, each row left to right: how a reader scans the map. */
+export function readingOrder(places: { id: string; x: number; y: number }[]): string[] {
+  const rows: { top: number; items: { id: string; x: number }[] }[] = [];
+  for (const place of [...places].sort((a, b) => a.y - b.y)) {
+    const row = rows.at(-1);
+    if (row !== undefined && place.y - row.top <= ROW_BAND) row.items.push(place);
+    else rows.push({ top: place.y, items: [place] });
+  }
+  return rows.flatMap((row) => row.items.sort((a, b) => a.x - b.x).map((item) => item.id));
+}
+
 /** Each node's box on the canvas; a sub-issue's position is relative to its plate. */
 function placesOf(flow: MapFlow): Map<string, Place> {
   const places = new Map<string, Place>();
@@ -96,14 +107,3 @@ function placesOf(flow: MapFlow): Map<string, Place> {
 
 /** Nodes whose tops lie within this of a row's first node read as that row: half a card. */
 const ROW_BAND = 48;
-
-/** Top row first, each row left to right: how a reader scans the map. */
-export function readingOrder(places: { id: string; x: number; y: number }[]): string[] {
-  const rows: { top: number; items: { id: string; x: number }[] }[] = [];
-  for (const place of [...places].sort((a, b) => a.y - b.y)) {
-    const row = rows.at(-1);
-    if (row !== undefined && place.y - row.top <= ROW_BAND) row.items.push(place);
-    else rows.push({ top: place.y, items: [place] });
-  }
-  return rows.flatMap((row) => row.items.sort((a, b) => a.x - b.x).map((item) => item.id));
-}
