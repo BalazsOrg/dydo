@@ -11,8 +11,9 @@ a ticket carries, how it is planned, claimed, reviewed and merged, and the user'
 ## Two kinds of ticket
 
 An **implementation ticket** carries five required fields - outcome, owned paths, blockers, exact
-gates, base branch - plus the relevant context, and it links the governing Decisions and
-applicable feature-spec commit and sections. Use a
+gates, base branch - plus the relevant context. It links to the governing Decisions. Its contract
+links to every section it draws on in the Project spec or any feature spec and keeps
+a frozen quote from each. Use a
 Sub-ticket only when the child needs its own status, owner,
 dependency, or review evidence; a checklist is enough for mechanical steps that cannot progress
 independently.
@@ -20,8 +21,8 @@ independently.
 A **Question Ticket** (Linear Type `Question`, body under `## Question`) is an open question that
 blocks planning or implementation and is too big or too uncertain to settle inline. The rule is *fog →
 discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Decision index, the
-feature specs, the ticket's own links, the glossaries (the root, then the area glossaries the work
-touches), the code - and only when that comes up empty does
+Project spec, any applicable feature spec, the ticket's own links, the glossaries (the root, then
+the area glossaries the work touches), the code - and only when that comes up empty does
 the question become a ticket that records what was searched and blocks every named plan or
 implementation ticket awaiting its answer. A sub-captain raises a hand to its officer. Whoever
 receives a passed-up need opens a Question for it and waits on it: a Question Sub-ticket under a
@@ -90,9 +91,13 @@ In short:
 
 The ladder runs sub-captain → its officer → commissioning officers → user. A sub-captain
 raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
-settle operational conflicts themselves by precedence, highest first: the user's live instruction, a
-Decision Record, the feature spec (pinned), the ticket contract,
-the principles skills, existing code. The user
+settle operational conflicts themselves by precedence. The user's live instruction comes first,
+followed by the Decision Record. Next, consult the Project spec and any applicable feature spec
+together. Then come the ticket contract, the principles skills and existing code, in that order.
+The contract keeps a frozen quote from each applicable spec section and links to that section.
+If the specs disagree or the contract conflicts with a governing spec, hold the affected work and
+return the conflict to the captain or map holder for
+[reconciliation](../guides/troubleshooting.md#reviewed-intent-failures). The user
 is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
 external state agents cannot coordinate, or for authority the contract cannot supply.
 
@@ -111,9 +116,12 @@ Project route approval; Questions and HITL work; an escalation that survived the
 Milestone's Walkthrough, where only the walking skeleton's verdict holds back the work built on it;
 and the landing's Walkthrough, which he accepts before the landing merges (N6).
 A Milestone's findings become tickets in the Project as they arrive; a landing he does not accept
-turns its findings into tickets in the same Project, and another landing follows (N6). A two-way PR
-into main, an atomic ticket's or the landing's, merges AFK by its captain once its evidence is
-complete; a one-way one waits for his click (R26, R27).
+turns its findings into tickets in the same Project, and another landing follows (N6).
+
+For both atomic tickets and the landing, the writer's officer merges a two-way PR into main
+AFK once its evidence is complete and the coordinator gives it a turn (R26, R29).
+A one-way PR into main waits for the user to click Merge (R27).
+
 The [workspace standard](../reference/linear-workspace-standard.md) owns the Type/Mode and priority rules.
 
 Linear status is the only delivery status. dydo does not copy it into frontmatter, infer it from Git,
