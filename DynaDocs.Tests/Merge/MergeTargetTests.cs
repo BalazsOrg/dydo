@@ -62,22 +62,20 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge (any other closed PR is refused)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (any other closed PR, one GitHub does not say merged into its feature base, is refused)")]
     [InlineData("not integrated")]
     [InlineData("base deleted")]
-    [InlineData("base is master")]
     [InlineData("base is the default branch")]
     [InlineData("base outside feature/*")]
     public void AnyOtherClosedPr_IsRefused(string why)
     {
         Closed(why == "not integrated" ? "diverged" : "ahead");
+        if (why is "not integrated" or "base deleted")
+            _s.PullJson["merged"] = false;
         switch (why)
         {
             case "base deleted":
                 _s.GitHub.On("GET", Branch, Reply(404, """{ "message": "Branch not found" }"""));
-                break;
-            case "base is master":
-                Retarget("master");
                 break;
             case "base is the default branch":
                 DefaultBranchIs(Target);
@@ -163,8 +161,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (master, main and the default branch read fresh are refused, whatever the case)")]
-    [InlineData("master", "master", "refused: master is this repository's default branch (master)")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (any default branch but the one route's, and master or main where it is not the default, are refused, whatever the case)")]
     [InlineData("feature/x", "feature/x", "refused: feature/x is this repository's default branch (feature/x)")]
     [InlineData("feature/x", "Feature/X", "refused: feature/x is this repository's default branch (Feature/X)")]
     [InlineData("master", "trunk", "refused: master is a default branch name (this repository's default is trunk)")]

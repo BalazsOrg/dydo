@@ -9,6 +9,8 @@ using Markdig.Syntax;
 
 public sealed class FutureFeatureRule : RuleBase
 {
+    private readonly DocumentSpelling _spelling = new();
+
     private static readonly HashSet<string> DeliveryFields = new(
         ["assigned", "assignee", "priority", "blocked-by", "blocks", "dependency", "dependencies",
          "project", "initiative", "cycle", "milestone", "sprint", "campaign", "slice", "task", "issue", "ticket",
@@ -24,7 +26,7 @@ public sealed class FutureFeatureRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
-        if (!IsFutureFeature(doc))
+        if (!IsFutureFeature(doc, basePath))
             yield break;
 
         var fields = FrontmatterParser.ParseFields(doc.Content) ?? [];
@@ -68,14 +70,10 @@ public sealed class FutureFeatureRule : RuleBase
             yield return CreateError(doc, "FutureFeatures require a ## Related section with a resolving repository link");
     }
 
-    private static bool IsFutureFeature(DocFile doc)
+    private bool IsFutureFeature(DocFile doc, string basePath)
     {
-        const string folder = "project/future-features/";
-        var path = PathUtils.NormalizeForKey(PathUtils.CollapseRelativeSegments(doc.RelativePath));
-        if (!path.StartsWith(folder, StringComparison.Ordinal) || doc.FileName.StartsWith("_", StringComparison.Ordinal))
-            return false;
-
-        return !path[folder.Length..].Contains('/');
+        return !doc.FileName.StartsWith("_", StringComparison.Ordinal)
+            && _spelling.MatchesFile(basePath, "project/future-features/" + doc.FileName, doc.RelativePath);
     }
 
     private static string? Value(Dictionary<string, string> fields, string key)
@@ -111,7 +109,7 @@ public sealed class FutureFeatureRule : RuleBase
     private static (int StartLine, int EndLine)? GetSection(string content, string title)
     {
         var lines = content.Split('\n');
-        var headings = GetHeadings(Markdown.Parse(content))
+        var headings = GetHeadings(Markdown.Parse(FrontmatterExtractor.MarkdownBody(content)))
             .Where(heading => heading.Level <= 2)
             .OrderBy(heading => heading.Line)
             .ToList();

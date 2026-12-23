@@ -1,6 +1,36 @@
 ---
 area: guides
 type: guide
+explains:
+- DynaDocs.sln
+- "**/*.csproj"
+- Directory.Build.props
+- DynaDocs.Tests/coverage/gap_check.*
+- DynaDocs.Tests/coverage/run_tests.py
+- DynaDocs.Tests/coverage/gate_*.py
+- DynaDocs.Tests/coverage/inventory.py
+- DynaDocs.Tests/coverage/*_metrics.*
+- DynaDocs.Tests/coverage/metrics/*.cs
+- DynaDocs.Tests/coverage/*_coverage.*
+- DynaDocs.Tests/coverage/*_join.py
+- DynaDocs.Tests/coverage/*platform*.*
+- DynaDocs.Tests/coverage/coverage_union.py
+- DynaDocs.Tests/coverage/windows_job.py
+- viewer/*.json
+- viewer/*.config.ts
+- viewer/pnpm-lock.yaml
+- viewer/src/testSetup.ts
+- viewer/src/api/types.ts
+- viewer/fixtures/fixtures.test.ts
+- viewer/e2e/**/*.ts
+- .gitignore
+- skills/engineering/statechart/PROVENANCE.md
+- skills/engineering/statechart/scripts/*.json
+- skills/engineering/statechart/scripts/test/tlc.ts
+- skills/engineering/statechart/scripts/test/java.ts
+- skills/productivity/animatic/PROVENANCE.md
+- .github/workflows/ci.yml
+- .github/workflows/coverage.yml
 ---
 
 # Testing Measurements
@@ -105,8 +135,9 @@ under the strict typecheck, but its own unused bindings are listed rather than j
 lacks is the walker, the clone and cycle gates, the unused-binding gate, and coverage measurement.
 The moment its bytes change, it leaves this gap and becomes a measured target.
 
-The `animatic` skill's JavaScript under `skills/productivity/animatic/scripts/` is vendored upstream
-code, which DR 048 excludes; it is not a gap. The same rule decides it: the skill's `PROVENANCE.md`
+The Node stack measures the adapted `animatic.mjs` CLI and its local modules under
+`skills/productivity/animatic/scripts/`. Only `frames.mjs` still matches upstream.
+DR 048 excludes that file from measurement. The skill's `PROVENANCE.md`
 pins the upstream commit and lists each script's Git blob hash, and the inventory lists a script
 still byte-identical to its line in `excluded` with the reason `vendored-upstream`, its `origin`
 carrying the record, commit, upstream path and blob. No node static or coverage row reads it, knip's
@@ -133,12 +164,14 @@ step decides its job ([Platform Measurement](../reference/coverage-tools-platfor
 
 ## .NET platform coverage
 
-.NET coverage applies the same ownership to the statechart's Windows-native code.
-`DynaDocs.Tests/coverage/dotnet-platforms.json` names Windows-owned members per source and pins
-each source. A point belongs to the member whose emitted body owns it, so a lambda or field
-initializer goes with its member. A branch belongs to its origin line. Linux runs the full suite
-and measures every other point, including the neutral remainder of mixed files. Windows runs only
-the selection's named tests, which reach the named members, and judges them by per-test results.
+Windows measures only the native statechart and safe-delete members named in
+`DynaDocs.Tests/coverage/dotnet-platforms.json`, which pins each source. A point belongs to the
+member whose emitted body owns it, so a lambda or field initializer goes with its member.
+A branch belongs to its origin line. Linux runs the full suite and measures every other point,
+including the neutral remainder of mixed files.
+
+Windows runs only the listed tests. Some reach those native members. Others exercise
+Windows-specific .NET behavior through shared dydo code. Windows checks each test's result.
 A declared test without an executed result, a result that is not Passed, or a result outside the
 selection fails the Windows run; theory rows count under their method. No threshold applies to
 either portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
@@ -152,8 +185,8 @@ of one clean commit. It rebuilds that commit's complete zero-hit Linux denominat
 report with its own platform's points and owners. It refuses only reports of different or dirty
 commits; failed tests and a missing, partial or mismatched report are notes.
 
-The Windows .NET legs run only the statechart's selected tests, so the guard's tests run on
-Windows in a separate job. The hosted `guard-windows` job builds the candidate commit on
+The guard's tests run on Windows in a separate job.
+The hosted `guard-windows` job builds the candidate commit on
 `windows-latest`, the merge ref on a pull request and the pushed commit on a push, and runs the
 classes in that job's `GUARD_CLASSES` in `.github/workflows/ci.yml`, the one list of selected
 classes, without instrumentation. It fails when `dotnet test` fails, when the selection yields no results, when a
@@ -165,35 +198,6 @@ Native error codes are read in the native call's own statement, as in
 and each visit flushes its trace through a P/Invoke that replaces the thread's last error. Visits
 fall at statement and branch boundaries, so a read in a later statement sees the visit's error,
 not the native call's.
-
-## Dormant guard performance proofs
-
-The guard's repeated numerical performance proofs, the `PerformanceProof=Release` tests in
-`BashCommandAnalyzerTests`, are a dormant suite (DYD-859). They show that reading a command stays
-linear and within its time and memory budget on inputs up to 100,000 characters. Repeating that
-measurement on every run costs far more than it tells, so no ordinary run includes them:
-
-- `DynaDocs.Tests/DynaDocs.Tests.runsettings` filters them out of every `dotnet test` of the test
-  project, and VSTest joins that filter to any `--filter`, so a filtered run leaves them out too.
-  The `guard-windows` filter also names the exclusion.
-- No `ci.yml` job, required check or `dydo merge` expectation runs or needs them.
-- Instrumented coverage runs each one's cheap coverage witness, as `release-proofs.json` maps it,
-  and the `Shared` proofs, which measure once and are their own witnesses. The coverage selection
-  and denominator are unchanged.
-
-Run the suite when a fundamental change to how the guard reads commands, a suspected performance
-regression or a new reader architecture calls for it. Run it under the full-gate lock and 8G cap:
-`.static-gates/python/bin/python DynaDocs.Tests/coverage/release_proof.py run`. It opts in with
-`-p:PerformanceProofs=true`, builds Release in the isolated worktree, runs
-`PerformanceProof=Release|PerformanceProof=Shared` uninstrumented, and judges the TRX against the
-map: all 120 mapped results present once and passed, from the Release build, the lane check
-included. Its receipt is `DynaDocs.Tests/coverage/results/release-proof/receipt.json`. On hosted
-Linux, dispatch `.github/workflows/guard-performance-proofs.yml`; `workflow_dispatch` is its only
-trigger, and GitHub offers it once the file is on the default branch.
-
-A failure there is a real regression signal: diagnose it. Don't rerun it until it passes, and
-don't relax a bound. DYD-723's passing runs on `3b08adaf` and on feature push `30c2884c` remain the suite's
-recorded evidence.
 
 ## Recorded gate correction: three dynamic Vulture uses
 

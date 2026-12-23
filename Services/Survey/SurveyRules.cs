@@ -56,9 +56,14 @@ internal static class SurveyRules
 
     private static bool IsClosed(MapIssue issue) => !issue.IsOpen();
 
-    private static bool CanOffer(MapIssue issue) =>
-        issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name))
-        && !issue.Labels.Any(label => label.Name.Equals("nit", StringComparison.OrdinalIgnoreCase));
+    private static bool CanOffer(MapIssue issue)
+    {
+        bool HasLabel(string name) =>
+            issue.Labels.Any(label => label.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+        var rootInquisition = issue.ParentId is null && HasLabel("Review") && HasLabel("Inquisition");
+        return !rootInquisition && !HasLabel("nit") && issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name));
+    }
 
     private static string KeyPrefix(string key) => key[..(key.LastIndexOf('-') + 1)];
 

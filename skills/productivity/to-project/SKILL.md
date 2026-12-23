@@ -22,9 +22,9 @@ ticket tree without a Project, he invokes `to-spec` instead.
 3. Create the Project in `Backlog`, with no tickets. The Project's own spec is its `Spec: <Project>` Linear document, which the map holder writes and refines (S14); the rest of this step covers feature specs. When shared behavior or decisions need one
    current anchor, read `dydo/reference/feature-spec-convention.md` from the repository root. Link the
    governing spec or one of its linked feature specs; if neither supplies the anchor, prepare a
-   feature spec from settled intent for the map holder's custody. The map holder commits a new spec
-   at its convention path and makes that commit reachable to recipients before relying on its Project
-   link; otherwise record the anchor as unresolved. An atomic outcome stays in its eventual ticket.
+   feature spec from settled intent for the map holder's custody. The map holder creates a new
+   spec as a Linear document on the Project and links it from the main spec. Until recipients can
+   reach it, record the anchor as unresolved. An atomic outcome stays in its eventual ticket.
    Done when any shared anchor is reachable and linked, with unresolved intent explicit.
 4. Return the Project link and the next step: the user breaks it into tickets with `to-ticket`, or
    starts its coordinator, himself or through the chief of staff. Done when the recorded Project can be read without this conversation.

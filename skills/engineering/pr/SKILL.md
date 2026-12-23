@@ -3,7 +3,9 @@ name: pr
 description: "Use when writing a PR body."
 ---
 
-Write the body for the PR's **merger**: whoever is meant to merge it, often not the user but a coordinator, a captain or a council. The top is theirs: what they must see to merge or refuse, and nothing else. Everything an agent checks goes below, collapsed, so a human merger never filters through it.
+Write for whoever will merge the PR. Only the user can merge a one-way PR. Officers may merge only two-way PRs.
+
+Put what the merger needs to decide at the top. Collapse the agent checks below.
 
 Use this template for writing the PR body:
 
@@ -38,12 +40,12 @@ Use this template for writing the PR body:
 
 ## Independent review
 
-PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>
+Pending independent review.
 
 </details>
 ```
 
-Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --body <that file> --base origin/<the PR's target branch>` as its own command before opening or readying the PR, and fix what it reports. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
+Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --opening --body <that file> --base origin/<the PR's target branch>` as its own command before opening the PR, and fix what it reports. If the installed dydo has no `--opening`, stop and tell your officer. Once the PASS line is in the body, run it without `--opening` before readying the PR. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
 
 ## Sections
 
@@ -59,17 +61,16 @@ The door line comes first, then the sentence; nothing precedes them. A human mer
 
 ### Videos
 
-Videos are optional help for the merger. Attach both, one or neither, by what this merger will inspect; that holds for a big PR too, and most PRs need none.
+Videos are optional. Include only what helps the merger decide.
 
 - **App recording**: someone or something driving the app through the change, showing how the feature actually behaves. Consider one when seeing the feature driven helps this merger decide, typically for a bigger user-visible change. Evidence names it too.
-- **Explainer**: a narrated walk through the problem and how it was solved, made with the `animatic` skill. Consider one when hearing the reasoning helps this merger more than reading it. It goes alongside the Summary, not in place of it.
-- **Both** when each adds something the other does not; **neither** when the body already gives the merger enough.
+- **Explainer.** Skip `/animatic` when an officer merges. When the user merges, use `/animatic` only if a narrated walkthrough adds to the written Summary. Keep the Summary.
 
 Link them on the line under the sentence.
 
 ### For agents
 
-The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds only the one PASS line in the template's form, written with the verdict and naming its Review ticket; the shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
+The `<details>` block holds the proof and review notes. Keep `## Independent review` a level-two heading and the last section in the block: `dydo pr-ready` and `dydo merge` read it up to the next level-one or level-two heading. It holds one line. The writer leaves `Pending independent review.`; on PASS the reviewer replaces it with `PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>`. The shoulds and nits stay on that Review ticket. Keep a blank line after `<summary>` and before `</details>` so the markdown inside renders.
 
 #### Summary
 

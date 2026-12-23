@@ -228,8 +228,11 @@ dydo mode set overnight on     # set one flag
 
 The flags live in one file per user and machine, `dydo/mode.json` under the user's local application
 data (`%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux), so every project and agent on the machine
-reads the same values. One flag ships: `overnight`, `on` or `off`, default `off`. `set` refuses an
-unknown flag or value with exit `2` and changes nothing; on success it prints every flag as `show` does.
+reads the same values. One flag ships: `overnight`, `on` or `off`, default `off` while no store exists.
+When the store is there but corrupt or unreadable, `show` prints `overnight: unknown`, names the cause
+on stderr and exits `2`; the next `set` replaces it. `set` refuses an unknown flag or value with exit `2`
+and changes nothing, and a `set` that cannot write exits `2` and keeps the previous value. On success it
+prints every flag as `show` does.
 
 `dydo mode set` from an agent meets a built-in warn nudge that `dydo.json` cannot remove or weaken. The
 first try stops with the reminder: run this only if you are the chief of staff readying overnight

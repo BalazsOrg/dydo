@@ -59,23 +59,88 @@ Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
 
-dydo does not compile or install skills, and none ship with the package. A skill is one folder under
-`skills/<category>/<name>/`: copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the
-MIT notices of the adapted skills travel with them) from the dydo repository into the project root,
-leaving out each skill's test tree, any `test` or `tests` folder inside a skill folder, which dydo
-keeps and runs in its repository. With the repository cloned outside the project, run from the
-project root, `<tag>` being the release to install:
+A skill is a folder under `skills/<category>/<name>/`. There is no compile step.
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
+
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
+git clone https://github.com/bodnarbalazs/dydo "<clone>"
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+tar -xf "<clone>/dydo-skills.tar"
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run `node setup-skills.mjs`
-to create the host discovery links. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and init always gitignores both (the
-`.gitignore` rows above), in every mode including `none`.
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
+upstream skill. Keep the tests of any skill unique to your project.
+
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
+
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
+and the installed files.
+
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
+converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
+keep the whole path together as one argument to `--root`.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. Init adds both to
+`.gitignore` in every mode, including `none`.
 
 ### dydo adopt
 
@@ -105,6 +170,20 @@ dydo check <path>
 dydo check --root <dir>          # check the project containing <dir>, not the current one
 dydo check --root <dir> <path>   # <path>: absolute or cwd-relative (not root-relative), inside that docs tree
 ```
+
+For each decision record it checks, `check` looks up the slugs in `applies:` and on both sides of each
+`weighed:` entry. It leaves missing fields alone and accepts `new-ground` in `applies:`. The slugs of
+`<name>` are declared in three places, which count even when you check a single file:
+
+- the entries of `skills/engineering/<name>-principles/SKILL.md`
+- the second-level headings of the document titled `<name> Axioms`
+- the table in the document titled `<name> Retired Principles`
+
+An unknown slug is an error only when all three are there, dydo reads every part of them and none
+mentions the slug. Otherwise it is a warning that says what dydo could not read. In the index, dydo
+reads `## ` groups that hold nothing but `- [<slug>](resources/<slug>.md)` entries. A retired slug
+passes in `applies:` and warns in `weighed:`. The shipped `dydo Principles` reference confirms a
+`dydo-` slug but never rules one out.
 
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc

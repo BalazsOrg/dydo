@@ -28,6 +28,9 @@ dydo/_system/.local/
 # Worktree-local venv holding the pinned DYTEST (dydo-commands-utilities.md, dydo test)
 /.venv-dytest/
 
+# DYTEST evidence: results, history, cache and scratch named by dytest.profile.json
+/.dytest/
+
 /DynaDocs.Tests/coverage/report
 /DynaDocs.Tests/coverage/results
 /DynaDocs.Tests/coverage/__pycache__/

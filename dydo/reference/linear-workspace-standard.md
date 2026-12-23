@@ -26,7 +26,7 @@ type: reference
 - `Merge` and `Inquisition` are no longer Types, and go on no new ticket.
 - Every Review carries exactly one Scope label, set by whoever opens it: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition. An inquisition is a Review at Inquisition scope, and its sub-tickets are Reviews. A lens is what a scope switches on, and gets no label.
 - The Mode label, AFK or HITL, says who the work waits on.
-- Severity is `blocker`, `should` or `nit`: blocker, the intended case is wrong; should, a real bug callers will hit inside the intent; nit, everything else. A case no real user would hit, and that would do little harm if one did, is a nit; a hostile user is a real user. FAIL means at least one blocker.
+- Severity is `blocker`, `should` or `nit`. A blocker is a problem so bad that it needs fixing now. A should is a problem that needs a fix, but the fix can wait. A nit is an observation the reviewer rules on. It may need no fix at all. For example, the reviewer may rule that a case needs no fix if no real user would hit it and it would do little harm even if one did. A hostile user is a real user. FAIL means at least one blocker.
 - A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: it is fixed as the code evolves, or batched with other shoulds where a refactor naturally picks them up, never jumped on at once.
 
 ## Tickets
@@ -37,7 +37,7 @@ type: reference
 - A change's review is a Review ticket beside it, never under it, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
 - At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and each blocker Bug closes Done when fixed. The next round is a new Review, opened only once every blocker Bug of the round is Done and proof ran on the fixed head.
-- A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: into a `feature/*` branch by `dydo merge`, the one entry point there, or into master for a two-way change; a one-way change into master lands only by his click.
+- A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: by `dydo merge`, the one entry point, into a `feature/*` branch, or into master for a two-way change; a one-way change into master lands only by his click.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 
@@ -49,7 +49,7 @@ type: reference
 
 ## Shoulds
 
-- A should is registered as a child of the ticket where it was found, the ticket a Review judged and never the Review, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate.
+- A should is registered as a child of the ticket where it was found, the ticket a Review judged and never the Review, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate. The should carries Type `Bug` and Severity `should`.
 - A should's parent may close Done while the should stays open.
 - Shoulds are collected into a `Shoulds batch N` root ticket the coordinator cuts for one captain (Type `Feature` by default); there is no standing collection ticket.
 - The batch captain re-parents the shoulds into it and keeps a `related: found in <KEY> rN` link on each.

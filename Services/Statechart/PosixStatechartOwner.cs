@@ -1,6 +1,5 @@
 namespace DynaDocs.Services.Statechart;
 
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 internal sealed class PosixStatechartOwner
@@ -80,7 +79,7 @@ internal sealed class PosixStatechartOwner
         if (path != "-")
         {
             _requestPath = StatechartCleanup.Decode(path);
-            _requests = new StatechartRequests(StatechartHome.Current(), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+            _requests = new StatechartRequests(StatechartHome.Current(), new StatechartAssets(), StatechartRuntime.Identifier);
             // Capture input/output validation before publication makes the destination nonempty.
             _request = _requests.Load(_requestPath);
             _requestDigest = RequestDigest(_requestPath);

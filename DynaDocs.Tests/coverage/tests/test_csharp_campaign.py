@@ -3,16 +3,14 @@
 test_csharp_campaign_identity.py.
 
 Spec: dydo/reference/coverage-tools-measurement.md, "The C# campaign"; the `dotnet` row of
-dydo/reference/coverage-tools-coverage.md. Two points come from the code and their tickets, not the
-spec, which DYD-3404 corrects: the subject's suite filters out the Release proofs (DYD-840,
-release-proofs.json `coverageFilter`), and the runner passes the subject its `--verdict` (DYD-2495)."""
+dydo/reference/coverage-tools-coverage.md."""
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from csharp_campaign_fixture import ALIASES, COVERAGE_FILTER, POSIX_ONLY, Campaign
+from csharp_campaign_fixture import ALIASES, POSIX_ONLY, Campaign
 
 
 @POSIX_ONLY
@@ -20,7 +18,7 @@ class CampaignCommandTests(unittest.TestCase):
 
     def test_the_campaign_builds_instruments_and_runs_exactly_the_specified_commands(self):
         """Job: contract: coverage-tools-measurement "The C# campaign", the three builds, the exact
-        prepare and runner commands and the subject's suite (DYD-840 filter, DYD-2495 verdict)"""
+        prepare and runner commands and the subject's unfiltered suite (DYD-2495 verdict)"""
         campaign = Campaign(self)
         self.assertEqual(0, campaign.run(), campaign.result.stderr)
         root, results = campaign.root, campaign.results
@@ -43,8 +41,7 @@ class CampaignCommandTests(unittest.TestCase):
                            '--verdict', f'{results}/subject.json']], campaign.calls('runner'))
         [suite] = campaign.calls('test')
         self.assertEqual(['test', 'DynaDocs.sln', '-c', 'Debug', '--no-build'], suite[:5])
-        self.assertIn('--filter', suite)
-        self.assertEqual(COVERAGE_FILTER, suite[suite.index('--filter') + 1])
+        self.assertNotIn('--filter', suite)
         self.assertEqual(['--', 'RunConfiguration.TreatNoTestsAsError=true'], suite[-2:])
 
     def test_a_maintained_method_is_measured_under_its_original_owner(self):
