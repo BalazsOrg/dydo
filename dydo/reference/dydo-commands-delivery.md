@@ -140,8 +140,9 @@ the base pin only adds a refusal. In order, it checks:
   landed it would. The refusal names the commits left out and the reverts, and prints the commands below.
   It ends once a commit exactly undoes each revert and no such commit is itself reverted, alone or with the
   merge that carried it; a message that claims so does not count.
-  - **Not refused:** work the branch itself reverted, and work whose revert landed in the same merge, since
-    the target never held it.
+  - **Not refused:** work only the branch itself reverted, and work whose revert landed in the same merge,
+    since the target never held it. Work that the target reverted too is refused like any other; if the
+    branch had synced that revert, the commands bring back what it had dropped, so drop it again after them.
   - **Unseen:** a revert reworked by hand whose message names nothing; work that landed by fast-forward;
     and work landed by a merge without the `Merge pull request #<n> from <owner>/<branch>` subject once
     the branch is rebased onto the target.

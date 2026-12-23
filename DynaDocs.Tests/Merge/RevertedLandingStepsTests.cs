@@ -149,6 +149,32 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         AssertLands("child.txt", "integration.txt", "repair.txt");
     }
 
+    // The branch reverted its landed commits itself. git leaves them out whether or not it then brought them back, so it is
+    // refused either way, and the steps land what the branch holds: the work again, or without what it dropped.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R22 (a branch that reverted its own landed work is refused, and the steps land what it holds); trap: DYD-3988")]
+    [InlineData("committed again with a fix")]
+    [InlineData("picked back before the target's revert")]
+    [InlineData("one of them dropped for good")]
+    public void WorkTheBranchItselfReverted_IsRefusedUntilTheStepsLandWhatItHolds(string since)
+    {
+        var file = _m.Run("rev-parse", _work + "^");
+        Revert(_work, "ticket");
+        if (since != "one of them dropped for good")
+            Revert(file, "ticket");
+        if (since == "picked back before the target's revert")
+            _m.Run("cherry-pick", file, _work);
+        var revert = Revert(_landed);
+        if (since == "committed again with a fix")
+            _m.CommitOn("ticket", "the ticket again", ("shared.txt", Original), ("ticket.txt", "ticket\n"));
+        Repair();
+
+        AssertAllLeftOut(revert);
+        FollowTheSteps();
+        AssertLands("ticket.txt", "repair.txt");
+        Assert.Equal(since == "one of them dropped for good" ? "one\ntwo\nthree" : Original.Trim(), Lands("shared.txt"));
+    }
+
     // The process run twice: the steps' restore lands beside the repair, and that second merge is reverted too.
     [Theory]
     [Trait("Job", "contract: 4.0.0 spec R22 (a restore reverted with the merge that carried it restores nothing); trap: DYD-3922 3")]
