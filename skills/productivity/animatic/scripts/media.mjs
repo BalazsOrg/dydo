@@ -9,7 +9,11 @@ export const SR = 48000;
 
 const scratches = new Set();
 process.once("exit", () => {
-  for (const dir of scratches) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of scratches) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
 });
 
 // Keep intermediate files private even when the caller chooses an output

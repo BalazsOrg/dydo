@@ -259,18 +259,23 @@ test("voice checks read a command's program as the shell does", t => {
 });
 
 // Job: trap: DYD-3862, Kokoro's phonemizer rethrows every uncaught error, which printed its code and skipped the cleanup.
-test("a failed Kokoro build prints its cause and leaves nothing behind", t => {
-  const f = scene(t, 'child.execFileSync = () => { throw Error("ffprobe refused the video"); };');
-  const kokoro = "node_modules/kokoro-js/dist/kokoro.cjs";
-  f.put(kokoro, f.read(kokoro) + `
-    process.on("uncaughtException", error => { throw error; });
-    process.on("unhandledRejection", error => { throw error; });`);
-  const result = f.run("build", ["--target", "0", "-o", "new/movie.mp4"], long);
-  stopped(result, /^animatic: ffprobe refused the video$/m);
-  assert.ok(result.output.length < 1000, result.output);
-  assert.ok(!fs.existsSync(f.file("new")));
-  clean(f);
-});
+for (const [origin, cause] of [["command", "ffprobe refused the video"], ["page event", "File URL"], ["string", "plain words"]]) {
+  test("a Kokoro build that fails in a " + origin + " prints its cause and leaves nothing behind", t => {
+    const f = scene(t, `
+      if (process.env.ORIGIN === "command") child.execFileSync = () => { throw Error("ffprobe refused the video"); };
+      if (process.env.ORIGIN === "string") child.execFileSync = () => { throw "plain words"; };`);
+    const kokoro = "node_modules/kokoro-js/dist/kokoro.cjs";
+    f.put(kokoro, f.read(kokoro) + `
+      process.on("uncaughtException", error => { throw error; }); process.on("unhandledRejection", error => { throw error; }); /* ${"library ".repeat(1000)} */`);
+    const pw = "node_modules/playwright/index.js";
+    f.put(pw, f.read(pw).replace("on() {}", 'on(event, fn) { if (event === "request" && process.env.ORIGIN === "page event") setImmediate(() => fn({ url: () => "file:///a%2Fb.png" })); }'));
+    const result = f.run("build", ["--target", "0", "-o", "new/movie.mp4"], { ...long, ORIGIN: origin });
+    stopped(result, new RegExp("^animatic: " + cause, "m"));
+    assert.doesNotMatch(result.output, /library library/);
+    assert.ok(!fs.existsSync(f.file("new")));
+    clean(f);
+  });
+}
 
 // Job: trap: DYD-3862, a rollback that fails names the folder to inspect and every cause.
 test("a failed rollback prints its causes", t => {
@@ -289,21 +294,30 @@ test("a failed rollback prints its causes", t => {
   assert.match(result.output, /folder locked/);
 });
 
-// Job: trap: DYD-3862, a voice that failed while the sheet was drawn left its folder in the temporary directory.
-test("a failed voice leaves no temporary folder of another stage", t => {
-  const f = scene(t, `
-    globalThis.setTimeout = cb => setImmediate(cb);
-    const start = child.spawn;
-    child.spawn = (cmd, args, options) => {
-      if (cmd.startsWith("synthesize ") && !fs.existsSync("drawing")) throw Error("the sheet is not open yet");
-      return start(cmd.startsWith("synthesize ") ? "unavailable voice" : cmd, args, options);
-    };`);
-  const pw = "node_modules/playwright/index.js";
-  f.put(pw, f.read(pw).replace('fail("navigate");', 'if (sheet) { fs.writeFileSync("drawing", ""); await new Promise(() => setInterval(() => {}, 1000)); }'));
-  fs.mkdirSync(f.file("scratch"));
-  const scratch = f.file("scratch");
-  stopped(f.run("build", ["--target", "0", "--tts-command", "synthesize {out}"], { TMPDIR: scratch, TMP: scratch, TEMP: scratch }), /the voice failed 4 times/);
-  assert.ok(fs.existsSync(f.file("drawing")));
-  assert.deepEqual(fs.readdirSync(scratch), []);
-  clean(f);
-});
+// Job: trap: DYD-3862 and DYD-3897, a voice that failed while the sheet was drawn left the sheet's folder in the
+// temporary directory, and a folder that could not be removed kept every other one from being removed.
+for (const locked of [false, true]) {
+  test("a failed voice leaves no " + (locked ? "other folder when one is locked" : "temporary folder of another stage"), t => {
+    const f = scene(t, `
+      globalThis.setTimeout = cb => setImmediate(cb);
+      const start = child.spawn;
+      child.spawn = (cmd, args, options) => {
+        if (cmd.startsWith("synthesize ") && !fs.existsSync("drawing")) throw Error("the sheet is not open yet");
+        return start(cmd.startsWith("synthesize ") ? "unavailable voice" : cmd, args, options);
+      };
+      const remove = fs.rmSync;
+      fs.rmSync = (dir, options) => {
+        if (process.env.LOCKED && fs.existsSync("drawing") && path.dirname(dir) === process.env.TMPDIR) throw Object.assign(Error("busy"), { code: "EBUSY" });
+        remove(dir, options);
+      };`);
+    const pw = "node_modules/playwright/index.js";
+    f.put(pw, f.read(pw).replace('fail("navigate");', 'if (sheet) { fs.writeFileSync("drawing", ""); await new Promise(() => setInterval(() => {}, 1000)); }'));
+    const scratch = f.file("scratch");
+    fs.mkdirSync(scratch);
+    const env = { TMPDIR: scratch, TMP: scratch, TEMP: scratch, LOCKED: locked ? "1" : "" };
+    stopped(f.run("build", ["--target", "0", "--tts-command", "synthesize {out}"], env), /the voice failed 4 times/);
+    assert.ok(fs.existsSync(f.file("drawing")));
+    assert.equal(fs.readdirSync(scratch).length, locked ? 1 : 0);
+    clean(f);
+  });
+}
