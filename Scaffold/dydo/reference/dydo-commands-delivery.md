@@ -93,6 +93,23 @@ the base pin only adds a refusal. In order, it checks:
   the pin, dry run or real; otherwise
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
   A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
+- **Reverted work:** when the target reverted commits this branch builds on, git still counts them as
+  merged, and a clean merge would leave them out without a word. The command looks at the merges that
+  brought those commits in, and at the last merge of a branch of this name. It refuses when a later commit
+  on the target does exactly what `git revert` of such a merge would, or says `reverts commit <SHA>` of the
+  merge or of a commit it brought in. The refusal names the commits left out and the reverts. It ends once
+  the branch holds a commit that exactly undoes each revert; a message that claims so does not count.
+  A revert that `git revert` would not give and whose message names nothing goes unseen. This check needs git 2.40.
+  To land the work again, run what the refusal prints. It works whether or not the repair edits the reverted files:
+  1. `git switch -c <new branch> <revert>`, then `git revert <revert>`. From the revert's own commit
+     this never conflicts. With several reverts it starts at the newest; one that conflicts there is
+     reverted on a branch from its own commit, which you then merge in.
+  2. Merge the ticket branch with the repair, then the target, resolving any conflict.
+  3. Fast-forward the ticket branch to the result, push it, and get it a new Review. If its PR has merged
+     already, open a new one; GitHub never reopens a merged PR.
+
+  To land later work without what was reverted, rebase only its own commits onto the target, on a branch
+  of another name.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
   heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced,
   set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. An abbreviated
@@ -114,10 +131,6 @@ the base pin only adds a refusal. In order, it checks:
   tree is git's automatic merge of them and whose second parent the target's tip contains. A
   `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
-  When the target reverted an earlier merge of this branch, git counts that work as merged and a clean
-  merge leaves it out. The command does not check for that yet. To land the work again, merge the target
-  into the ticket branch first, so that it holds the revert, then `git revert` that revert there, and get
-  the result a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without

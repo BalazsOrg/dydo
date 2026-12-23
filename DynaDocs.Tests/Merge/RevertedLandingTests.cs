@@ -226,6 +226,31 @@ public sealed partial class RevertedLandingTests : IDisposable
         Assert.Equal(((dropped ? Original : repaired).Trim(), "ticket", "repair", "later"), (Lands("shared.txt"), Lands("ticket.txt"), Lands("repair.txt"), Lands("later.txt")));
     }
 
+    // Two reverts, and the target changed the first one's line between them: undone from the newest, the older conflicts.
+    [Fact]
+    [Trait("Job", "contract: 4.0.0 spec R22, DYD-3843 (a revert that conflicts from the newest is undone from its own commit, as the reference says)")]
+    public void ARevertThatConflictsFromTheNewest_IsUndoneFromItsOwnCommit()
+    {
+        var first = Revert(_work);
+        _m.CommitOn(Target, "rework", ("shared.txt", "one\nREWORKED\nthree\n"));
+        var second = Revert(_m.Run("rev-parse", _work + "^"));
+        Repair();
+        AssertAllLeftOut(second, first);
+
+        _m.Run("branch", "again", second);
+        _m.Run("branch", "older", first);
+        Revert(second, "again");
+        Assert.False(GitRunner.Run(_m.Scenario.Root, "revert", "--no-edit", first).Ok, "the older revert was meant to conflict");
+        _m.Run("revert", "--abort");
+        Revert(first, "older");
+        _m.ResolveInto("again", "older", Original);
+        _m.MergeInto("again", "ticket");
+        _m.Run("branch", "-f", "ticket", "again");
+
+        AssertMerges();
+        Assert.Equal((Original.Trim(), "ticket", "repair"), (Lands("shared.txt"), Lands("ticket.txt"), Lands("repair.txt")));
+    }
+
     // The restore is a commit of the ticket's own, so an earlier PASS does not carry it.
     [Fact]
     [Trait("Job", "contract: 4.0.0 spec R22 and R24 (the restored change needs a new PASS)")]
