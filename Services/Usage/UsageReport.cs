@@ -6,7 +6,8 @@ using System.Text.Json;
 
 /// <summary>
 /// What <c>dydo usage</c> prints: one line per provider, led by the one with room, and its accounts
-/// under it. A provider's state is its best account's. Times are UTC.
+/// under it. A provider's state is its best account's, and its return the earliest one they prove.
+/// Times are UTC.
 /// </summary>
 internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTimeOffset now)
 {
@@ -20,7 +21,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
             text.Append("the proxy lists no enabled account\n");
         foreach (var provider in _providers)
         {
-            text.Append(provider.Key).Append(": ").Append(State(provider.First())).Append('\n');
+            text.Append(provider.Key).Append(": ").Append(State(provider.First().State, ReturnOf(provider))).Append('\n');
             foreach (var account in provider)
                 text.Append("  ").Append(Line(account)).Append('\n');
         }
@@ -40,7 +41,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
             {
                 json.WriteStartObject();
                 json.WriteString("provider", provider.Key);
-                WriteState(json, provider.First());
+                WriteState(json, provider.First().State, ReturnOf(provider));
                 json.WriteStartArray("accounts");
                 foreach (var account in provider)
                     WriteAccount(json, account);
@@ -57,7 +58,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
     {
         json.WriteStartObject();
         json.WriteString("account", account.Name);
-        WriteState(json, account);
+        WriteState(json, account.State, account.Return);
         json.WriteBoolean("expiringSoon", account.ExpiringSoon(now));
         WriteTime(json, "coolingUntil", account.CoolingUntil);
         json.WriteString("problem", account.Problem);
@@ -77,16 +78,20 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         json.WriteEndObject();
     }
 
-    private static void WriteState(Utf8JsonWriter json, AccountUsage account)
+    private static ReturnTime? ReturnOf(IGrouping<string, AccountUsage> provider) =>
+        provider.First().State == UsageState.Out ? ReturnTime.Earliest([.. provider.Select(account => account.Return)]) : null;
+
+    private static void WriteState(Utf8JsonWriter json, UsageState state, ReturnTime? returns)
     {
-        json.WriteString("state", account.State switch
+        json.WriteString("state", state switch
         {
             UsageState.Room => "room",
             UsageState.Low => "low",
             UsageState.Out => "out",
             _ => "unknown",
         });
-        WriteTime(json, "backAt", account.BackAt);
+        WriteTime(json, "backAt", returns is { Proven: true } ? returns.At : null);
+        WriteTime(json, "notBefore", returns is { Proven: false } ? returns.At : null);
     }
 
     private static void WriteTime(Utf8JsonWriter json, string name, DateTimeOffset? time) =>
@@ -94,7 +99,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
 
     private string Line(AccountUsage account)
     {
-        List<string> parts = [State(account), .. account.Windows.Select(Window)];
+        List<string> parts = [State(account.State, account.Return), .. account.Windows.Select(Window)];
         if (account.ExpiringSoon(now))
             parts[1] += ", expiring soon";
         if (account.Cooling)
@@ -104,11 +109,12 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         return $"{account.Name}: {string.Join("; ", parts)}";
     }
 
-    private string State(AccountUsage account) => account.State switch
+    private string State(UsageState state, ReturnTime? returns) => state switch
     {
         UsageState.Room => "room now",
         UsageState.Low => "low",
-        UsageState.Out => account.BackAt is { } back ? $"no room, back {When(back)}" : "no room, return time not known",
+        UsageState.Out when returns != null => $"no room, {(returns.Proven ? "back" : "not before")} {When(returns.At)}",
+        UsageState.Out => "no room, return time not known",
         _ => "unknown",
     };
 

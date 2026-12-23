@@ -12,7 +12,7 @@ Balazs asked on 2026-12-22 for a command that reports the usage left at each pro
 ([DYD-1146](https://linear.app/bodnar-balazs/issue/DYD-1146), spec R14,
 [DR 065](../../../decisions/065-review-placement-and-the-merge-review-cut.md) section 8):
 
-- `dydo usage` lists each provider with whether it has room now, or when it is back, and each
+- `dydo usage` lists each provider with whether it has room now, or what is known of when it is back, and each
   account's quota windows and resets under it. `--json` prints the same as one object.
 - It reads through the local CLIProxyAPI, with the reading logic of LC's `prioritise.py` (LC-1421's
   `-1` sentinel included). What is not reported is said to be, never filled in.

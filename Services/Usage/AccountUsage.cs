@@ -26,21 +26,26 @@ internal sealed record AccountUsage(
     }
 
     /// <summary>
-    /// When an account that is out has room again: once its last block ends. It is null unless the
-    /// answer proves it, so when any window is unknown, a spent window or the cooldown has no reported
-    /// end, or the provider reports a limit that no spent window explains.
+    /// When an account that is out has room again: back once its last block ends, if every window and
+    /// every end is reported. Otherwise it is sure not to be back before the latest reset among its
+    /// spent windows, and null, so not known, when none of them reports one.
     /// </summary>
-    public DateTimeOffset? BackAt
+    public ReturnTime? Return
     {
         get
         {
-            var unproven = Windows.Count == 0 || Windows.Any(window => window.LeftPercent == null) || (LimitReached && !Spent.Any());
-            List<DateTimeOffset?> ends = [.. Spent.Select(window => window.ResetsAt)];
-            if (Cooling)
-                ends.Add(CoolingUntil);
-            return unproven || ends.Contains(null) ? null : ends.Max();
+            var latestReset = Spent.Max(window => window.ResetsAt); // Passes over a reset that is not reported.
+            if (!EveryEndIsReported)
+                return latestReset is { } reset ? new ReturnTime(reset, Proven: false) : null;
+            var lastEnd = Cooling && !(latestReset > CoolingUntil) ? CoolingUntil : latestReset;
+            return lastEnd is { } end ? new ReturnTime(end, Proven: true) : null;
         }
     }
+
+    // A limit the provider reports has no known end unless a spent window explains it.
+    private bool EveryEndIsReported =>
+        Windows.Count > 0 && Windows.All(window => window.LeftPercent != null) && Spent.All(window => window.ResetsAt != null)
+        && !(Cooling && CoolingUntil == null) && (!LimitReached || Spent.Any());
 
     // UsageWindow.Read lists the week first, reported or not; there is no window at all when the usage could not be read.
     private UsageWindow? Week => Windows.Count > 0 ? Windows[0] : null;
@@ -56,7 +61,7 @@ internal sealed record AccountUsage(
     /// </summary>
     public static IEnumerable<AccountUsage> InOrder(IEnumerable<AccountUsage> accounts) => accounts
         .OrderBy(account => account.State)
-        .ThenBy(account => account.BackAt ?? account.Week?.ResetsAt ?? DateTimeOffset.MaxValue)
+        .ThenBy(account => (account.State == UsageState.Out ? account.Return?.At : account.Week?.ResetsAt) ?? DateTimeOffset.MaxValue)
         .ThenByDescending(account => account.Week?.LeftPercent ?? 0)
         .ThenBy(account => account.Provider, StringComparer.Ordinal)
         .ThenBy(account => account.Number);

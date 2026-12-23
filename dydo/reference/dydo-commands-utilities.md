@@ -155,13 +155,18 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `room now` | `room` | Every reported window has at least 20% left |
 | `low` | `low` | A window has less than 20% left |
 | `unknown` | `unknown` | The quota could not be read; the line says why |
-| `no room, back <time>` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down; `backAt` is when the last of those ends |
+| `no room, …` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down |
 
 - A provider's state is its best account's. Within a state, the soonest reset comes first, then the
   most quota left.
-- The time an account is back is given only when every spent window reports its reset, a cooldown its
-  end, and no window is unknown. Otherwise the line says `return time not known`, and each window's
-  reset and the cooldown's end still show as themselves.
+- `no room` is followed by what is known of the return:
+  - `back <time>`: every window is reported, and so is the end of each block. The account is back when
+    the last one ends.
+  - `not before <time>`: something is not reported. This is the latest reset among the spent windows;
+    the account cannot be back earlier, and may be back later.
+  - `return time not known`: no spent window reports a reset.
+- A provider's line gives the earliest of its accounts' times, in that account's words. When the
+  return of one of them is not known, only a `back` counts, because that account may be back first.
 - `expiring soon` marks weekly quota that is left and resets within 24 hours: use it or lose it.
 - A field that is missing, or holds a sentinel such as `-1`, is said to be not reported. Once a
   window's reset has passed, its old percentage is dropped.
@@ -171,13 +176,13 @@ is named by its provider and a number, never by its name or e-mail address, and 
 - Usage is read for Claude and Codex accounts. Any other provider is listed as `other`, because its
   name may be private. Disabled accounts are left out.
 
-`--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt` and
-`accounts`; an account has `account`, `state`, `backAt`, `expiringSoon`,
+`--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt`,
+`notBefore` and `accounts`; an account has `account`, `state`, `backAt`, `notBefore`, `expiringSoon`,
 `coolingUntil`, `problem` and `windows`, each
 with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`.
 
-It exits `0` once the accounts are listed, even when some are `unknown`, and `2` when the proxy is
-not running, refuses the key or lists no readable accounts, or when the key file cannot be used.
+It exits `0` once the accounts are listed, even when all are `unknown`, and `2` when the proxy is
+not running, refuses the key or sends an unreadable account list, or when the key file cannot be used.
 
 The proxy answers only to its management key, which dydo reads from
 `~/.local/share/cliproxyapi/management.key`. That key can also change the proxy's settings and
