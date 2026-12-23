@@ -1,0 +1,7 @@
+ffconcat version 1.0
+file frame.png
+option framerate 30
+duration 0.100000
+file frame.png
+option framerate 30
+duration 0.033333

@@ -6,11 +6,51 @@ commit `71009050da79506823464512ee76d71bbc014ce1`, the head of the open pull req
 nor the pin the other adapted skills record. MIT, Copyright (c) 2026 Matt Pocock; the license
 text is in the repository's `third-party-notices/mattpocock-skills.md`.
 
-`scripts/` and `kit/` are byte-identical to upstream. The Markdown files outside `kit/` carry
-light dydo tailoring: the config path `dydo/reference/animatic.md`,
-reading and posting a PR on GitHub and a ticket in Linear, the PR's merger as its viewer, a
-`setup` run with the user's consent before the first `say` or `build` (with Kokoro's CUDA
-download skipped on Linux x64), and `<repo>` in the config's flags for the repository root. The
+dydo maintains the adapted CLI in `scripts/animatic.mjs`, its local readiness and installation
+logic in `toolchain.mjs`, package checks in `packages.mjs`, `dependency-scope.mjs`
+and `import-boundary.mjs`,
+model replacement and recovery in `model-repair.mjs`, the
+extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
+ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
+speech requirements. `outputs.mjs` plans and publishes files. All eleven enter Node measurement.
+The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
+Only `scripts/frames.mjs` still matches its
+upstream blob. The kit contains local edits.
+
+The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
+use, and reserve acquisition for one approved step at a time. The check starts Chromium
+with a temporary profile. It checks H.264 and AAC in a temporary faststart MP4 using
+the stitcher's file output. It tests conversion of recordings and fresh speech to
+48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
+Sheet HTML, speech sources, converted takes, stitch inputs and verification
+lists use private temporary directories. Commands check declared inputs and local files
+requested by the browser for output collisions. They stage deliverables and speech
+calibration privately. A build verifies the staged movie before
+publication and rolls back earlier replacements if publication fails. Screenshots use
+the same Playwright discovery as rendering.
+Speech and rendering support separate checks. Each npm step installs its missing
+packages and dependencies in a fresh project under the resolved home. It verifies
+their required dependencies before enabling the project and again during use.
+The CLI checks selected exports and actual imports against the installation directory.
+It exercises Shiki’s theme, language loading and tokenization before use. Node
+versions without synchronous module hooks use the asynchronous ESM loader and
+a CommonJS resolution check. Before Node 18.19, the CLI starts Node with the loader
+before dispatching the command. Existing installs remain available
+for other stages. Setup binds each acquisition
+to its resolved directory, disables npm lifecycle scripts and ONNX Runtime CUDA downloads,
+keeps npm downloads and logs under the local home and serializes model replacement
+through verification and rollback.
+Interrupted repairs have a separate local recovery step. Standalone rendering keeps the upstream plain-code fallback.
+The CLI validates the selected Kokoro voice table locally and checks Shiki's
+resolved entry before import. Speech failures and decoding errors discard
+the failed attempt. Repeated lines share one take. Older takes and rates
+remain on disk, and the CLI reuses only takes and measurements from the
+checked speech pipeline.
+The speech sample reports its rate. Builds time narration when the rate is unknown
+and builds with over 20 seconds of generated speech refine estimates from the full
+PCM samples before playback trimming, gaps and holds.
+The instructions also cover GitHub PRs, Linear tickets,
+the PR's intended merger and the `<repo>` path placeholder. The
 upstream `skills/in-progress/setup-animatic/` is adopted beside it, at the same commit, as
 `skills/productivity/setup-animatic/`; its own `PROVENANCE.md` records its tailoring.
 

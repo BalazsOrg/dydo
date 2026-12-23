@@ -105,8 +105,9 @@ under the strict typecheck, but its own unused bindings are listed rather than j
 lacks is the walker, the clone and cycle gates, the unused-binding gate, and coverage measurement.
 The moment its bytes change, it leaves this gap and becomes a measured target.
 
-The `animatic` skill's JavaScript under `skills/productivity/animatic/scripts/` is vendored upstream
-code, which DR 048 excludes; it is not a gap. The same rule decides it: the skill's `PROVENANCE.md`
+The Node stack measures the adapted `animatic.mjs` CLI and its local modules under
+`skills/productivity/animatic/scripts/`. Only `frames.mjs` still matches upstream.
+DR 048 excludes that file from measurement. The skill's `PROVENANCE.md`
 pins the upstream commit and lists each script's Git blob hash, and the inventory lists a script
 still byte-identical to its line in `excluded` with the reason `vendored-upstream`, its `origin`
 carrying the record, commit, upstream path and blob. No node static or coverage row reads it, knip's

@@ -8,9 +8,11 @@ The default renders each storyboard `"frame"` on the kit with Playwright. Anothe
 # mermaid-cli, for a diagram (npm i -g @mermaid-js/mermaid-cli)
 mmdc -i flow.mmd -o frames/04.png -w 1920 -H 1080 -t dark -b '#101011'
 
-# a page of the user's running app, with the Playwright that setup installs
-npx --prefix ~/.cache/animatic playwright screenshot --viewport-size=1920,1080 http://localhost:3000/orders frames/05.png
+# A page of the user's running app, using the same installed Playwright as render
+node "<animatic>/scripts/animatic.mjs" screenshot http://localhost:3000/orders -o frames/05.png <flags>
 ```
+
+For a missing screenshot dependency, follow [the render-stage check and approval steps](../animatic/SKILL.md#1-read-the-toolchain).
 
 ## A style of their own
 
