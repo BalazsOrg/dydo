@@ -46,16 +46,13 @@ Two choices, trading the two loads:
 
 ## Where reference lives
 
-- **`## Must-Reads`** - project documents named under that heading. Author each target as a
-  repository-root literal path in a code span, read from the repository root - "From the repository
-  root, read `dydo/understand/architecture.md`" (see `skills/productivity/co-thinker/SKILL.md`);
-  `DynaDocs.Tests/Steps/CanonicalSkillSteps.cs` (`EveryLinkResolves`, its `AssertInside` call)
-  enforces that no Must-Read is written as a markdown link. A `../` climb does not work here because the identical file is read at two
-  different depths: canonically at `skills/<category>/<name>/`, and through the host projection at
-  `.claude/skills/<name>/` or `.agents/skills/<name>/`. The two resolvers disagree - lexical `..`
-  normalization against the projected path versus POSIX `..` applied to the physical parent once the
-  symlink is followed - so no single relative climb is correct from every install location. Project
-  additions are edits to the skill body itself; include tags are retired.
+- **`## Must-Reads`** lists project documents. Check each entry by hand. Write the literal path
+  from the repository root in a code span. Never use a Markdown link. For example,
+  `skills/productivity/co-thinker/SKILL.md` says "From the repository root, read
+  `dydo/understand/architecture.md`."
+  A `../` path can resolve differently from `skills/<category>/<name>/` and the host link at
+  `.claude/skills/<name>/` or `.agents/skills/<name>/`, depending on whether the resolver follows
+  the link first. Add project context directly to the skill body. Include tags are retired.
 - **Resources** - `resources/<name>.md` beside the skill, reached by that same folder-relative path.
   This is disclosure with a file boundary: one skill's own reference, reached only by the branches
   that need it. Reference several skills share lives instead in a model-invoked method skill, or in
