@@ -1,12 +1,13 @@
-"""Judge the whole-tree static run by the files a release changes (DR 068 G5).
+"""Judge a whole-tree static run by the files a change or a release touches (DR 068 G5).
 
 Usage: python release_static.py --released TAG...
-       python release_static.py --since REF
+       python release_static.py --since REF [--stack NAME]
 
 `gap_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
-since the last release fails this one. So does one no file of this tree is named in, and a stack that was not
-measured at this commit. The last release is the newest of the published TAGs that this commit follows: a tag
-whose own release was refused is not one, so what it was refused for stays in the comparison.
+since REF or the last release fails this one. So does one no file of this tree is named in, and a stack that was
+not measured at this commit. `--stack` judges the one stack a CI job measured. The last release is the newest of
+the published TAGs that this commit follows: a tag whose own release was refused is not one, so what it was
+refused for stays in the comparison.
 """
 import argparse
 import json
@@ -61,13 +62,13 @@ def unmeasured(summary, commit):
     return None
 
 
-def judge(root, since):
-    """The findings that fail the release, those only reported, and the stacks nothing measured."""
+def judge(root, since, stacks):
+    """The findings that fail, those only reported, and the stacks nothing measured."""
     changed = listed(root, "diff", "--name-only", f"{since}...HEAD")
     tracked = listed(root, "ls-files")
     commit = git(root, "rev-parse", "HEAD").strip()
     failing, reported, missing = [], [], []
-    for stack in static_stacks(root):
+    for stack in stacks:
         summary = root / RESULTS / f"{stack}-static.json"
         reason = unmeasured(summary, commit)
         if reason:
@@ -84,14 +85,19 @@ def main(argv=None, root=ROOT):
     baseline = parser.add_mutually_exclusive_group(required=True)
     baseline.add_argument("--since", metavar="REF")
     baseline.add_argument("--released", nargs="*", metavar="TAG")
+    parser.add_argument("--stack", metavar="NAME")
     args = parser.parse_args(argv)
+    stacks = [name for name in static_stacks(root) if args.stack in (None, name)]
+    if not stacks:
+        print(f"No configured static stack is named {args.stack}.")
+        return 2
     since = args.since or last_release(root, args.released)
     if since is None:
         print("No published release comes before this commit, so nothing says which files it changes.")
         return 2
-    failing, reported, missing = judge(root, since)
+    failing, reported, missing = judge(root, since, stacks)
     print(f"Static findings, by the files changed since {since}")
-    for title, rows in (("Not measured", missing), ("In files this release changes", failing),
+    for title, rows in (("Not measured", missing), ("In changed files", failing),
                         ("Elsewhere, reported only", reported)):
         print(f"\n{title}: {len(rows)}", *rows, sep="\n  ")
     return 2 if missing else int(bool(failing))

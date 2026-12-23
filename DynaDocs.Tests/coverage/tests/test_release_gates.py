@@ -140,6 +140,22 @@ class StaticVerdictTests(unittest.TestCase):
         (self.root / release_static.RESULTS / "node-static.json").unlink()
         self.assertEqual(2, self.verdict()[0])
 
+    def test_a_ci_job_judges_only_the_stack_it_measured(self):
+        """Job: contract: DR 068 G5, a CI job measures one stack and judges that stack's changed files, never an
+        unmeasured stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
+        static = {"static": {"state": "configured"}}
+        self.write(f"{TOOLS}/gap_check.json", json.dumps({"stacks": [
+            {"name": "node", "capabilities": static}, {"name": "python", "capabilities": static}]}))
+        self.commit("three")
+        self.judge([{"gate": "cognitive", "path": "new.js"}])
+
+        def ci(since, stack):
+            return quiet(lambda: release_static.main(["--since", since, "--stack", stack], self.root))[0]
+        self.assertEqual(1, ci("v1.0.0", "node"))
+        self.assertEqual(0, ci("HEAD^", "node"), "new.js did not change since")
+        self.assertEqual(2, ci("v1.0.0", "python"), "python was not measured")
+        self.assertEqual(2, ci("v1.0.0", "pyton"))
+
     def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
         """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
         finding = {"gate": "cognitive", "path": "new.js"}

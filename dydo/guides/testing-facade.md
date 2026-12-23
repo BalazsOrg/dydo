@@ -62,6 +62,9 @@ deprecation notice to stderr. `capabilities` checks the same stack, isolation, c
 contracts without running children or creating result artifacts. Valid configuration, including
 declared unavailable capabilities, returns 0; malformed entries are reported as invalid alongside
 valid peers and return 2. Mutation's argv structure is checked without requiring `--since` for inspection.
+`gate static` measures the whole tree, so its findings are a report. The gate is
+`release_static.py --since BASE`, which reads that run and fails only on findings in files changed since
+`BASE`; CI runs it for Python, statechart and .NET, and the release for every stack.
 `--force-run` selects every test, static, and coverage row; it never runs mutation. When a stack's
 coverage row declares its suite verdict, that row's single instrumented run is the stack's one test
 execution and the test row is derived from it instead of launching the suite a second time.
