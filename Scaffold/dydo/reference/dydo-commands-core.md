@@ -179,9 +179,11 @@ For each decision record it checks, `check` looks up the slugs in `applies:` and
 - the second-level headings of the document titled `<name> Axioms`
 - the table in the document titled `<name> Retired Principles`
 
-An unknown slug is an error when all three are there and dydo can read every entry; otherwise it is a
-warning that names what is missing. A retired slug passes in `applies:` and warns in `weighed:`. The
-shipped `dydo Principles` reference confirms a `dydo-` slug but never rules one out.
+An unknown slug is an error only when all three are there, dydo reads every part of them and none
+mentions the slug. Otherwise it is a warning that says what dydo could not read. In the index, dydo
+reads `## ` groups that hold nothing but `- [<slug>](resources/<slug>.md)` entries. A retired slug
+passes in `applies:` and warns in `weighed:`. The shipped `dydo Principles` reference confirms a
+`dydo-` slug but never rules one out.
 
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
