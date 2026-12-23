@@ -90,12 +90,13 @@ public static partial class GuardCommand
             return (null, null);
         if (!Path.IsPathFullyQualified(directory))
             return (null, "is not a full path, such as /home/me/repo or C:/repo");
-        if (!Directory.Exists(directory) || PrReadyCheck.TreeProblems(directory) is not { } problems)
-            return (null, "is not a git work tree");
+        if (!Directory.Exists(directory))
+            return (null, "does not exist");
+        // The origin comes first: a fault while reading a tree lets the call pass, so no other repository's tree is read (DYD-4096).
         var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
-        return ForeignRepository(call, originUrl) == null
-            ? (problems, null)
-            : (null, $"is a checkout of {RepositoryId(originUrl) ?? "no origin"}");
+        if (ForeignRepository(call, originUrl) != null)
+            return (null, RepositoryId(originUrl) is { } other ? $"is a checkout of {other}" : "has no git origin that names a repository");
+        return PrReadyCheck.TreeProblems(directory) is { } problems ? (problems, null) : (null, "is not a git work tree");
     }
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.

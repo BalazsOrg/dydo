@@ -60,7 +60,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     [InlineData("gh pr ready 12 --repo other/x", null)]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/y", "is a checkout of github.com/other/x.")]
     [InlineData("env -C other gh pr ready 12 --repo other/x", "is not a full path")]
-    [InlineData("env -C '{other}/missing' gh pr ready 12 --repo other/x", "is not a git work tree.")]
+    [InlineData("env -C '{other}/missing' gh pr ready 12 --repo other/x", "does not exist.")]
     [InlineData("env -C '{other}/.git' gh pr ready 12 --repo other/x", "is not a git work tree.")]
     [InlineData("env -C '{other}' env -C '{project}' gh pr ready 12 --repo other/x", null)]
     [InlineData("env -C '{other}' GIT_DIR='{project}/.git' gh pr ready 12 --repo other/x", null)]
@@ -75,6 +75,20 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         Assert.True(Decision(refused) == "deny", $"{call}\n{refused.Stderr}");
         Assert.Contains(Foreign, refused.Stderr);
         Assert.Contains(why ?? Advice, refused.Stderr);
+    }
+
+    // The folder's branch has an upstream but no commit, which the tree check cannot compare.
+    [Fact]
+    [Trait("Job", "trap: DYD-4096 the named folder's tree was read before its origin, so a folder of another repository whose tree made that check fault was allowed")]
+    public async Task AFolderOfAnotherRepository_IsRefused_WhateverStateItsTreeIsIn()
+    {
+        await Repositories();
+        Git(Other, "update-ref", "-d", "refs/heads/feature");
+
+        var refused = await Call($"env -C '{Other}' gh pr ready 12 --repo other/y");
+
+        Assert.True(Decision(refused) == "deny", $"{Other} is a checkout of other/x, but the call on other/y was allowed\n{refused.Stderr}");
+        Assert.Contains("is a checkout of github.com/other/x.", refused.Stderr);
     }
 
     // The bash line is read both ways for its $env:, and only bash drops the folder's backslash.
