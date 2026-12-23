@@ -63,7 +63,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     // The documented top-level commands, less the two DYD-1227 records completion lacks (mode,
     // statechart); an offered word that is no command (DYD-1523's complete) is that ticket's row.
     private const string TopLevel =
-        "init adopt check fix index graph guard map survey archive clean pr-ready merge validate gap-check test completions version help";
+        "init adopt check fix index graph guard map survey archive clean pr-ready token-limit merge validate gap-check test completions version help";
 
     [Theory]
     [InlineData(TopLevel, false, "1", "dydo", "")]
@@ -72,7 +72,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     [InlineData("branch worktree list restore", true, "2", "dydo", "archive", "")]
     [InlineData("stats", true, "2", "dydo", "graph", "")]
     [InlineData("gate dashboard", true, "2", "dydo", "test", "")]
-    [Trait("Job", "contract: DR 015 and dydo-commands.md completion offers every documented top-level command, and exactly the documented values after init, completions, archive, graph and test")]
+    [Trait("Job", "contract: DR 015 and dydo-commands.md completion offers the subset of documented commands listed in TopLevel, and exactly the documented values after init, completions, archive, graph and test")]
     public void CompletionCommand_OffersTheDocumentedCommandsAndValues(string expected, bool exact, params string[] call)
     {
         var (code, stdout, _) = DydoCli.Run(["_complete", .. call]);

@@ -97,7 +97,7 @@ public sealed class SetupProcessTests : IDisposable
     [InlineData("fix", "--help")]
     [InlineData("index", "--help")]
     [InlineData("graph", "--help")]
-    [Trait("Job", "edge: the built CLI starts and builds every command's options, which only a real process start reaches: help exits 0 (from CliEndToEndTests, cut to setup by the docs rebuild)")]
+    [Trait("Job", "edge: the built CLI starts, prints dydo and exits 0 for root and subcommand --help")]
     public void Help_StartsAndExitsZero(params string[] arguments)
     {
         var result = Run(arguments);

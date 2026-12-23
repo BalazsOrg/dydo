@@ -6,17 +6,98 @@ using DynaDocs.Tests.Integration.GuardHook;
 
 public sealed class RepositoryGateTests : IDisposable
 {
-    private readonly string _gitHome = FixtureRoot.CreateFolder("dydo-gate-git-");
+    private readonly string _gitHome;
     private readonly Dictionary<string, string> _git;
 
     public RepositoryGateTests()
+        : this(FixtureRoot.Path, "gitconfig")
     {
-        var config = Path.Combine(_gitHome, "gitconfig");
-        File.WriteAllText(config, "");
-        _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
+    }
+
+    private RepositoryGateTests(string parent, string configName, Action? cleanup = null)
+    {
+        _gitHome = FixtureRoot.CreateFolder(parent, "dydo-gate-git-");
+        try
+        {
+            var config = Path.Combine(_gitHome, configName);
+            File.WriteAllText(config, "");
+            _git = new() { ["GIT_CONFIG_GLOBAL"] = config, ["GIT_CONFIG_NOSYSTEM"] = "1" };
+        }
+        catch (Exception setup)
+        {
+            CleanupAfterFailedSetup(setup, cleanup ?? Dispose);
+            throw;
+        }
+    }
+
+    private static void CleanupAfterFailedSetup(Exception setup, Action cleanup)
+    {
+        try
+        {
+            cleanup();
+        }
+        catch (Exception failure)
+        {
+            throw new AggregateException(setup, failure);
+        }
     }
 
     public void Dispose() => LinkSafeDelete.DeleteTree(_gitHome);
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3351 a failed config write leaked the new Git home before the caller could dispose it")]
+    public void FailedConfigWrite_RemovesOnlyTheNewHome()
+    {
+        Assert.Throws<DirectoryNotFoundException>(() => new RepositoryGateTests(_gitHome, Path.Combine("missing", "gitconfig")));
+
+        Assert.Empty(Directory.GetDirectories(_gitHome));
+        Assert.Equal("", File.ReadAllText(_git["GIT_CONFIG_GLOBAL"]));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3351 a failed git init leaked the new repository before the caller could dispose it")]
+    public void FailedGitInit_RemovesOnlyTheNewRepository()
+    {
+        File.WriteAllText(_git["GIT_CONFIG_GLOBAL"], "[broken");
+
+        var error = Assert.Throws<Xunit.Sdk.TrueException>(() => new ScratchRepository(_git, _gitHome));
+
+        Assert.Contains("git init", error.Message);
+        Assert.Empty(Directory.GetDirectories(_gitHome));
+        Assert.Equal("[broken", File.ReadAllText(_git["GIT_CONFIG_GLOBAL"]));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-3619 a cleanup failure hid the original repository fixture setup error")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FailedCleanup_PreservesBothErrorsAndTheirStacks(bool configWrite)
+    {
+        var cleanup = new IOException("Could not delete the fixture");
+        void FailCleanup() => throw cleanup;
+
+        AggregateException error;
+        if (configWrite)
+        {
+            error = Assert.Throws<AggregateException>(() =>
+                new RepositoryGateTests(_gitHome, Path.Combine("missing", "gitconfig"), FailCleanup));
+            var setup = Assert.IsType<DirectoryNotFoundException>(error.InnerException);
+            Assert.Contains("missing", setup.Message);
+            Assert.Contains(nameof(RepositoryGateTests) + "..ctor", setup.StackTrace);
+        }
+        else
+        {
+            File.WriteAllText(_git["GIT_CONFIG_GLOBAL"], "[broken");
+            error = Assert.Throws<AggregateException>(() => new ScratchRepository(_git, _gitHome, FailCleanup));
+            var setup = Assert.IsType<Xunit.Sdk.TrueException>(error.InnerException);
+            Assert.Contains("git init", setup.Message);
+            Assert.Contains(nameof(ScratchRepository) + "..ctor", setup.StackTrace);
+        }
+
+        Assert.Equal(2, error.InnerExceptions.Count);
+        Assert.Same(cleanup, error.InnerExceptions[1]);
+        Assert.Contains(nameof(FailCleanup), cleanup.StackTrace);
+    }
 
     [Fact]
     [Trait("Job", "contract: DR 074 and DYD-1909 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
@@ -181,11 +262,19 @@ public sealed class RepositoryGateTests : IDisposable
     {
         private readonly IReadOnlyDictionary<string, string> _git;
 
-        public ScratchRepository(IReadOnlyDictionary<string, string> git)
+        public ScratchRepository(IReadOnlyDictionary<string, string> git, string? parent = null, Action? cleanup = null)
         {
             _git = git;
-            Root = FixtureRoot.CreateFolder("dydo-skill-tree-");
-            Git("init", "-q");
+            Root = FixtureRoot.CreateFolder(parent ?? FixtureRoot.Path, "dydo-skill-tree-");
+            try
+            {
+                Git("init", "-q");
+            }
+            catch (Exception setup)
+            {
+                CleanupAfterFailedSetup(setup, cleanup ?? Dispose);
+                throw;
+            }
         }
 
         public string Root { get; }

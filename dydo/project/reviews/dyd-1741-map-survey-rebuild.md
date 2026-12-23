@@ -23,7 +23,8 @@ failed it with nine blockers; [Round 1's fixes](#round-1s-fixes) says what chang
    `SeparateProcessesSavingAtOnce_LeaveOneCompleteMap`, starts three `dydo map` processes from the
    active build (`MapProcess`). A survey case runs `dydo survey <argument>` (`SurveyRun`). Linear is
    `FakeLinear`, an HTTP server on `127.0.0.1` that dydo reaches through `DYDO_LINEAR_ENDPOINT`. The
-   fake parses every query, comments ignored. It refuses one that does not select what its answer
+   fake ignores comments and rejects aliases and directives because it cannot model their response
+   keys or conditional fields. It refuses a query that does not select what its answer
    holds, bind its cursors and ids, or read labels ten at a time (`LinearQueries`, `GraphQLShape`), as
    Linear would leave the field out. Expected values come from
    the spec text, exit values included: 0 and 2 are literals, not dydo's own constants. Messages the
@@ -40,6 +41,19 @@ failed or independent writes, unchecked query selections, the key unchecked on s
 taken from production, two dropped error paths, circular expectations and incomplete list reads.
 [Round 1's fixes](./dyd-1741-map-survey-rebuild-round-1.md) gives each fix, its plants, and the
 hosted static-gate failure's cause: `LinearJson.Issue` took eight parameters, past the gate's seven.
+
+### Fixture corrections after review
+
+[DYD-3597](https://linear.app/bodnar-balazs/issue/DYD-3597) corrects two claims in the round 1 record.
+For F01, the missing stub output caught the split `PATH`, but the foreign opener depended on
+`touch`, absent from that path. Both openers now use the same shell redirection and quote the
+record path. In the split-path control the foreign marker recorded the localhost URL even with
+an apostrophe in its name.
+
+For T01, the old 140-second check ran only after the command returned. The test now waits up to
+140 seconds for the command, then releases the fake in `finally` and allows 10 seconds for the
+command to finish cleanup. It requires exit 2, the timeout message and empty stdout, with no
+minimum duration.
 
 ## Spec sources and the rulings that bound them
 
@@ -164,7 +178,7 @@ Same runner, `run_tests.py -- --filter <area>`, this host, 2026-12-17.
 | New area after round 2 | 62 | 137 passed | 1 m 42 s | 120 s |
 
 About 100 s of round 1's time is one row, `ALinearThatNeverAnswers_Exits2_NamingIt`, which waits out
-dydo's own 100-second client timeout; no input reaches that branch sooner. The full suite on
+the client's then-default 100-second timeout. The full suite on
 `419bdb38e`: 4774 passed, 39 skipped, 0 failed, 4 m 52 s, exit 0. On `ab4947ccb`, after merging
 `107394ce`, whose setup rebuild changed the suite: 4747 passed, 39 skipped, 0 failed, 6 m 18 s, exit 0.
 On `94cd7384a`, after round 2's fixes: 4748 passed, 39 skipped, 0 failed, 6 m 19 s, exit 0. The writer

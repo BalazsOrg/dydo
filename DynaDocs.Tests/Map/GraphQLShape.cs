@@ -15,8 +15,20 @@ internal static partial class GraphQLShape
     /// <summary>What <paramref name="query"/> lacks of <paramref name="required"/>, or null when it covers it.</summary>
     public static string? Missing(string query, string required)
     {
-        var (actualVars, actual) = Parse(query);
-        var (requiredVars, wanted) = Parse(required);
+        var tokens = Tokens(query);
+        var inArguments = false;
+        foreach (var token in tokens)
+        {
+            if (token == "@")
+                return "an unconditional selection (directives are unsupported)";
+            if (token == ":" && !inArguments)
+                return "an unaliased selection (aliases are unsupported)";
+            if (token is "(" or ")")
+                inArguments = token == "(";
+        }
+
+        var (actualVars, actual) = Parse(tokens);
+        var (requiredVars, wanted) = Parse(Tokens(required));
         foreach (var (name, type) in requiredVars)
         {
             if (actualVars.GetValueOrDefault(name) != type)
@@ -28,7 +40,7 @@ internal static partial class GraphQLShape
 
     /// <summary>The variables <paramref name="query"/> declares non-null.</summary>
     public static IEnumerable<string> RequiredVariables(string query) =>
-        Parse(query).Vars.Where(pair => pair.Value.EndsWith('!')).Select(pair => pair.Key[1..]);
+        Parse(Tokens(query)).Vars.Where(pair => pair.Value.EndsWith('!')).Select(pair => pair.Key[1..]);
 
     private static string? Missing(Node actual, Node wanted, string path)
     {
@@ -50,10 +62,11 @@ internal static partial class GraphQLShape
         return null;
     }
 
-    private static (Dictionary<string, string> Vars, Node Root) Parse(string text)
+    private static List<string> Tokens(string text) =>
+        Token().Matches(text).Select(m => m.Value).Where(token => !token.StartsWith('#')).ToList();
+
+    private static (Dictionary<string, string> Vars, Node Root) Parse(List<string> tokens)
     {
-        // A comment runs from '#' to the end of its line and selects nothing.
-        var tokens = Token().Matches(text).Select(m => m.Value).Where(token => !token.StartsWith('#')).ToList();
         var at = 0;
         var vars = new Dictionary<string, string>();
         var fragments = new Dictionary<string, Node>();
@@ -149,7 +162,7 @@ internal static partial class GraphQLShape
             Expand(child, fragments);
     }
 
-    [GeneratedRegex(@"#[^\r\n]*|\.\.\.|[{}():,!]|\$?[A-Za-z_][A-Za-z0-9_]*|""[^""]*""|-?[0-9]+")]
+    [GeneratedRegex(@"#[^\r\n]*|\.\.\.|[{}():,!@]|\$?[A-Za-z_][A-Za-z0-9_]*|""[^""]*""|-?[0-9]+")]
     private static partial Regex Token();
 
     private sealed record Node(string Name, Dictionary<string, string> Args, List<Node> Children);
