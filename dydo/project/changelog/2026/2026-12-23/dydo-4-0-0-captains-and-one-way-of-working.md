@@ -56,8 +56,13 @@ asks before it changes anything you wrote.
 - **Decision records.** `dydo check` looks up the principles a record cites in `applies:` and
   `weighed:`. A name it can't find is an error only when it could read your whole list of
   principles. Otherwise it is a warning.
-- **Animatics.** GAP(DYD-3862): rebuilding an animatic made before 4.0.0. dydo 3.6.0 and older had
-  no animatic skill, so this is only for a project that used its own copy or a preview of 4.0.0.
+- **Animatics, only if your project made some with a 4.0.0 preview or its own copy of the skill.**
+  The first rebuild of each one stops and lists the files in the way, because nothing recorded who
+  made them. Nothing is replaced. Run `build` again with `--to <a new folder>`, one folder per
+  storyboard and without `-o` or `--sheet`. The movie, `sheet.png` and `build/` go there. Keep
+  `--to` on later commands for that storyboard. The `/animatic` skill does this by itself, without
+  asking, and tells you where the new video is. Older voice lines may be voiced again, which costs
+  money if your voice is a paid one.
 - **Usage.** GAP(DYD-1146): `dydo usage`, which shows how much quota each provider has left.
 
 ## What happens by itself
