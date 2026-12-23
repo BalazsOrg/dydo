@@ -21,11 +21,13 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
     }
 
-    public string? LandingOf(string tip, string commit)
+    public string? LandingOf(string tip, int pullRequest, string head)
     {
-        var what = $"tell how {CommitSha.Short(commit)} came into {CommitSha.Short(tip)}";
-        var holding = Lines(Ask(what, "rev-list", "--ancestry-path", tip, "^" + commit)).ToHashSet();
-        return Lines(Ask(what, "rev-list", "--first-parent", tip, "^" + commit)).LastOrDefault(holding.Contains);
+        var merges = Lines(Ask($"list the merges in {CommitSha.Short(tip)}", "log", "--first-parent", "--merges", "--no-show-signature", "--format=%H%x09%P%x09%s", tip, "^" + head))
+            .Select(line => line.Split('\t', 3)).ToList();
+        var landing = merges.FirstOrDefault(merge => merge[2].StartsWith($"Merge pull request #{pullRequest} from ", StringComparison.Ordinal))
+            ?? merges.LastOrDefault(merge => merge[1].Split(' ').Skip(1).Contains(head));
+        return landing?[0];
     }
 
     public string Message(string commit) =>

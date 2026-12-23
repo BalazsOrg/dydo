@@ -121,6 +121,7 @@ public sealed class MergeLandingTests : IDisposable
     public void AShaAlreadyInTheBase_IsAlreadyIntegrated()
     {
         _s.GitHub.On("POST", Merges, Reply(204));
+        _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "ahead" }"""));
 
         var (exit, stdout, stderr) = _s.Merge();
 
@@ -134,10 +135,10 @@ public sealed class MergeLandingTests : IDisposable
     [InlineData("still shows open, GitHub answers 204")]
     public void ARerunAfterALostMergeAnswer_IsAlreadyIntegrated(string rerun)
     {
+        _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "ahead" }"""));
         if (rerun == "closed and integrated")
         {
             _s.GitHub.On("POST", Merges, Reply(0));
-            _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "ahead" }"""));
         }
         else
         {

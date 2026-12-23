@@ -26,7 +26,7 @@ internal sealed partial class PullRequestMerge
     private const string MainRoute = "dydo merge does not merge into it: a one-way change lands there by the user's click, "
         + "and a two-way change's AFK route is not built yet";
 
-    // The pauses before each reread of a PR not yet marked merged: three rereads after the first, four seconds in all.
+    // The pauses before each reread when GitHub's reads lag behind a merge: three rereads after the first, four seconds in all.
     private static readonly TimeSpan[] RereadPauses = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
 
     private readonly MergeCheckout _checkout;
@@ -95,7 +95,7 @@ internal sealed partial class PullRequestMerge
         var message = CommitMessage(pull, pass);
         var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
-            return AlreadyIntegrated(pull, TipOf(ReadBranch(pull.Base) ?? throw Moved(pull.Base), pull.Base));
+            return AlreadyIntegrated(pull);
         CheckLanded(pull.Base, merge, tree);
         Report(pull, merge, defaultBranch);
         return ExitCodes.Success;
@@ -116,9 +116,7 @@ internal sealed partial class PullRequestMerge
     private int Reconcile(PullRequest pull)
     {
         var tip = IsFeatureBase(pull.Base, ReadDefaultBranch()) ? Text(ReadBranch(pull.Base), "commit", "sha") : null;
-        if (tip == null || !Contains(tip, _sha))
-            throw MergeStop.Refused($"PR #{_number} is closed");
-        return AlreadyIntegrated(pull, tip);
+        return tip != null && Integrated(pull, tip) ? ExitCodes.Success : throw MergeStop.Refused($"PR #{_number} is closed");
     }
 
     private string ReadDefaultBranch()

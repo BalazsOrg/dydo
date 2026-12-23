@@ -141,6 +141,22 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal([Receipt], Lines(stdout));
     }
 
+    // Another merge landed on top before the re-read: the ref holds the merge commit without being at it.
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged)")]
+    public void AMoveWhoseAnswerWasLost_UnderALaterMerge_IsMerged()
+    {
+        _s.FastForwardEligible();
+        _s.GitHub.On("POST", "graphql", Reply(0));
+        _s.GitHub.On("GET", Branch, Reply(200, _s.BranchJson), Reply(200, BranchAt(Moved)));
+        _s.GitHub.On("GET", Compare(MergeSha, Moved), Reply(200, """{ "status": "ahead" }"""));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
+        Assert.Equal([Receipt], Lines(stdout));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the pin only refuses: every write targets the PR's base on the pin, and a pin off the tip writes nothing); trap: DYD-523")]
     [InlineData(false, Tip, 0)]

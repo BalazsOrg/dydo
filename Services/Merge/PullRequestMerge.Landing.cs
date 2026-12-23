@@ -33,19 +33,39 @@ internal sealed partial class PullRequestMerge
         HoldToPins(target, merge, (Text(commit, "tree", "sha") ?? "unnamed", [.. Items(commit, "parents").Select(parent => Text(parent, "sha") ?? "unnamed")]), (_pin, tree));
     }
 
-    // The SHA is in the target already: a rerun after a lost answer, or work another PR brought in. The first answer may
-    // have been that a bad merge landed, so the merge that has the SHA as its other parent is checked again. Its pin is the
-    // one its own trailer records, since the caller may pin the tip it moved to; a merge dydo did not write records none.
-    private int AlreadyIntegrated(PullRequest pull, string tip)
+    // GitHub answered that the SHA is in the target already. Only a branch that holds it shows how it came in, and GitHub's
+    // reads can lag behind its answer, so the branch is read again after each pause; then the landing is unverified.
+    private int AlreadyIntegrated(PullRequest pull)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var tip = TipOf(ReadBranch(pull.Base) ?? throw Moved(pull.Base), pull.Base);
+            if (Integrated(pull, tip))
+                return ExitCodes.Success;
+            if (attempt == RereadPauses.Length)
+                throw MergeStop.ToolError($"GitHub says PR #{_number} ({Short(_sha)}) is already in {pull.Base}, but {pull.Base} at {Short(tip)} "
+                    + "does not hold it; what landed is unverified - rerun, and do not count it as merged before that");
+            _wait(RereadPauses[attempt]);
+        }
+    }
+
+    // Whether the target at the tip holds the SHA, after checking the merge that landed this PR: a rerun after a lost answer
+    // must not turn a bad landing into success. The merge is known by the PR it names, not by the parents under check; its pin
+    // is the one its trailer records, since the caller may pin the tip it moved to, and a merge dydo did not write records none.
+    // A SHA with no landing of its own came in with another PR, whose own merge was checked.
+    private bool Integrated(PullRequest pull, string tip)
     {
         _commits.Require(tip, _sha);
-        if (_commits.LandingOf(tip, _sha) is { } merge && _commits.Read(merge) is var landed && landed.Parents.Skip(1).Contains(_sha))
+        if (_commits.LandingOf(tip, _number, _sha) is { } merge)
         {
+            var landed = _commits.Read(merge);
             var pin = TargetTipRegex().Matches(_commits.Message(merge)).LastOrDefault()?.Groups["pin"].Value ?? landed.Parents[0];
             HoldToPins(pull.Base, merge, landed, (pin, _commits.Merge(landed.Parents[0], _sha).Tree));
         }
+        if (!Contains(tip, _sha))
+            return false;
         Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
-        return ExitCodes.Success;
+        return true;
     }
 
     [GeneratedRegex(@"^Target-Tip: (?<pin>[0-9a-f]{40})$", RegexOptions.Multiline)]
@@ -117,7 +137,8 @@ internal sealed partial class PullRequestMerge
             return merge;
 
         var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
-        if (tip == merge)
+        // A later merge may have landed on top of this one before the read.
+        if (tip == merge || tip != _pin && Contains(tip, merge))
             return merge;
         if (tip != _pin)
             throw Moved(target);

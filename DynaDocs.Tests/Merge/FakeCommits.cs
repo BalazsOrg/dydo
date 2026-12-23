@@ -13,7 +13,7 @@ internal sealed class FakeCommits : ICommitGraph
     {
     }
 
-    public string? LandingOf(string tip, string commit) => MergeScenario.MergeSha;
+    public string? LandingOf(string tip, int pullRequest, string head) => MergeScenario.MergeSha;
 
     public string Message(string commit) => $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n";
 

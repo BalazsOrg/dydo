@@ -9,8 +9,11 @@ internal interface ICommitGraph
     /// <summary>Makes the commits and their history readable, fetching from origin those the checkout lacks.</summary>
     void Require(params string[] commits);
 
-    /// <summary>The commit on <paramref name="tip"/>'s first-parent line that brought <paramref name="commit"/> in; null when none did.</summary>
-    string? LandingOf(string tip, string commit);
+    /// <summary>
+    /// The merge on <paramref name="tip"/>'s first-parent line that landed the PR: the newest whose subject names it, as
+    /// GitHub and <c>dydo merge</c> write it, or else the one that has <paramref name="head"/> as another parent; null when neither is there.
+    /// </summary>
+    string? LandingOf(string tip, int pullRequest, string head);
 
     /// <summary>The commit's whole message, with <c>\n</c> line ends.</summary>
     string Message(string commit);
