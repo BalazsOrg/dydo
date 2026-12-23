@@ -4,11 +4,10 @@
 
 `Commands/GuardCommand.WorkerLane.cs` classifies every dydo command: worker-allowed, or on the
 top-level-only list. A hook call carrying `agent_id` is a sub-agent's, and `Commands/GuardCommand.cs`
-refuses it any dydo word off the first list and prints both lists. The skills hand sub-agents these
-commands: a surveyor runs `dydo survey`, a native helper runs `dydo statechart` (with its
-`install-skill` and `resume` verbs, which the guard reads as the same first word), the gates, and the
-merging captain's `dydo merge <pr> --match-head-commit <sha> --match-base-commit <sha>`. The journey does not claim every shell dialect or nudge; `GuardRoutesWorkerLaneTests` covers
-the guard's parsing in every shell lane.
+refuses any dydo command word outside the allowed subcommands and options. A refusal prints both
+lists. `GuardRoutesWorkerLaneTests` checks that every registered command is on exactly one list. It
+checks allow and deny decisions across six shell lanes and includes Bash and PowerShell parsing
+cases. No case sends Codex's `unified_exec`.
 
 ## Which callers this is
 
@@ -29,38 +28,46 @@ installed marker and sends synthetic hook events to the real guard.
 ## Driving it with control-dydo
 
 `drive --run RUN --journey worker-lane` sends, as a sub-agent, `dydo init claude` and reads the
-refusal's two lists. Then each command a skill names (`SKILL_COMMANDS` in the driver: check, fix, mode,
-pr-ready, merge with its two `--match-*` pins, survey, statechart and its `install-skill` and `resume`
-verbs, `--help`) must be allowed, and each top-level-only word on the printed list must be refused by
-name. The same `dydo init claude` without `agent_id` is allowed: the refusal is the worker lane's.
-Capture `worker-lane-verdicts.json` and the `guard-*.json` receipts. No requested command is launched:
-the merge line is a string the guard reads, never a merge.
+refusal's two lists. The driver expects the guard to allow every entry in the hand-written
+`SKILL_COMMANDS` tuple in `scripts/control_dydo.py` and refuse each printed top-level-only word
+by name. It repeats `dydo init claude` without `agent_id` and expects it to pass. The guard reads
+the commands as text. Even `dydo merge` with both `--match-head-commit` and
+`--match-base-commit` never runs.
 
-## Gotchas
+## Manual checks
 
-An exit of 0 alone does not mean allow: PreToolUse decisions are in JSON. The driver's command list
-mirrors the skills by hand, and two tests of `WorkerLaneSkillLintTests` keep it honest from the same
-reading of the sub-agent prose: one fails when prose names a command the worker lane refuses, the other
-(`JourneyCommands_RunEveryWorkerAllowedCommandSubAgentProseNames`) fails when prose names a
-worker-allowed command word that no `SKILL_COMMANDS` entry runs. A skill that adds a command therefore
-fails there until you add its invocation here, as the prose writes it. The reading joins the continued
-lines of a fenced block by the guard's own rule (`GuardCommand.JoinLineContinuations`), so a command
-split across lines is read whole. The test reads the tuple as
-Python does: a commented-out entry is not run and does not count, and a tuple written in any syntax
-beyond plain quoted strings separated by commas (an f-string, a `+`, two literals with no comma) fails
-the test rather than being guessed at. The driver must bind `SKILL_COMMANDS` exactly once, as that
-column-0 tuple: a second binding (a reassignment, a rebinding inside a function, a `for` target, an
-import, an assignment-shaped line in a docstring) fails the test, because Python would run a different
-tuple than the one credited. Reads of the name (a default argument included) and comment lines are not
-bindings. The journey must also consume the tuple, but the lint only checks a loop header: the body of
-`def worker_lane(` has to hold `for <name> in SKILL_COMMANDS:` over `SKILL_COMMANDS` itself, so a second
-tuple, a slice or a call fails the test. It cannot see what the loop sends: a wrong argument to `guard`
-inside it stays green. `test_control_dydo.py` proves that; it decodes each `guard-*.json` receipt (the
-`stdin` event and the `stdout` decision) and compares them with the expected invocations: `dydo init claude`,
-every `SKILL_COMMANDS` entry and every refused top-level-only word as a sub-agent call (each with
-`agent_id` and `agent_type`), allowed or denied as expected, and one top-level `dydo init claude`.
-A swapped, truncated or non-sub-agent call fails it. The prose is the
-engineering skills and the sub-agent parts of the officer files (a file whose intro says "assume no
-officer role" counts whole, otherwise the section that says it), not these feature maps. This
-protocol drive does not prove a real host sends `agent_id` for every sub-agent, and it runs only where
-the driver's Windows containment runs.
+1. Compare the commands in engineering skills and officer instructions for sub-agents with the
+   guard's allowed words. Skip these feature maps. Where "assume no officer role" appears in an
+   officer file's intro, read the whole file. Where it appears in a section, read that section.
+   Read continued shell lines as one command. Flag any instruction to run a refused command.
+2. Check that `SKILL_COMMANDS` covers every allowed command word those instructions use. Add
+   missing invocations as written in the skills. The journey does not read skill prose.
+3. Check that the driver defines `SKILL_COMMANDS` once as a tuple of plain strings and that
+   `worker_lane` loops over it directly, passing each entry to `guard`.
+4. Use a fresh `RUN` for exactly one drive, `worker-lane`. Require a successful drive and use
+   only its `RUN/evidence`. Other journeys share the `guard-*.json` prefix. A repeat drive can
+   overwrite `worker-lane-verdicts.json` while keeping old receipts. The summary has no session ID.
+5. Parse each `guard-<uuid>.json` receipt, then decode its `stdin` string as JSON. Require one
+   shared `session_id`. Find exactly one receipt per call below by `tool_input.command` and
+   caller. Each sub-agent event has a nonempty `agent_id` and sets `agent_type` to `code-writer`.
+   The top-level event carries neither field.
+   In every decoded event, including the opening denial and the top-level comparison, require
+   `tool_name` to equal `Bash` and `hook_event_name` to equal `PreToolUse`. Report the drive
+   as unverified if either value is missing or wrong.
+   - Expect a denial naming `dydo init` for the sub-agent's `dydo init claude`. Compare the
+     refusal's subcommand lists with `allowed` and `top_level_only` in the summary. This
+     opening call has no `verdicts` entry.
+   - Expect an allow for each sub-agent call in `SKILL_COMMANDS`.
+   - For each top-level-only word, expect a sub-agent call to `dydo <word>` and a denial
+     naming that command.
+   - Expect an allow for top-level `dydo init claude`, recorded in `verdicts` as
+     `dydo init claude (top-level session)`.
+6. Require `exit` 0 on every guard receipt. For an allow, `stdout` must be blank. For a denial,
+   decode `stdout` as JSON and check `hookSpecificOutput` for `permissionDecision` set to
+   `deny` and the refusal text in `permissionDecisionReason`.
+   Match all decisions after the opening refusal to the summary's `verdicts`. Report the drive
+   as unverified if the summary or guard receipts are missing, incomplete or inconsistent,
+   or if any guard receipt or verdict is unexpected.
+
+Follow the skill's Windows launch instructions. Synthetic events cannot prove that a live host
+sends `agent_id` for every sub-agent.

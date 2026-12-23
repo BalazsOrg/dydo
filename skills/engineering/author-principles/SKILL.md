@@ -109,7 +109,7 @@ Test the drafted text, every line it adds or changes in a leaf or the index, not
 
 A Retire with no child leaves only needs its reason.
 
-**Done when** every leaf in the diff passes F11 line by line, has the value it can lose to, and has a chain ending at an axiom, and no Add duplicates the index.
+**Done when** every line added or changed in a leaf or the index passes F11, every leaf in the diff names the value it can lose to and has a chain ending at a principle in an axiom's list, and no Add duplicates the index.
 
 ## 4. Get the owner's yes
 
