@@ -35,10 +35,6 @@ export async function serveFixtures(page: Page): Promise<Served> {
   return served;
 }
 
-function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
-}
-
 /** A Project's map; it opens with only the `expanded` plates expanded. */
 export function mapUrl(project: string, focus?: string, expanded: Iterable<string> = []): string {
   const plates = [...expanded].map((id) => `&expanded=${id}`).join('');
@@ -60,4 +56,8 @@ export function issueId(graph: Graph, identifier: string): string {
   const issue = [...graph.issues, ...graph.external].find((candidate) => candidate.identifier === identifier);
   if (issue === undefined) throw new Error(`no ${identifier} in the fixture`);
   return issue.id;
+}
+
+function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }
