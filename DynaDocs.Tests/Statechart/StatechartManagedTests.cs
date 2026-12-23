@@ -3,7 +3,6 @@ namespace DynaDocs.Tests.Statechart;
 using DynaDocs.Services.Statechart;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 /// <summary>
@@ -29,7 +28,7 @@ public class StatechartManagedTests
         {
             var assets = StatechartStandIns.Assets(StatechartStandIns.Lock(root, served, StatechartStandIns.Sha256(served["/tlc/tla2tools.jar"])));
             var home = Home(scope.Path);
-            var managed = new StatechartManaged(home, assets, RuntimeInformation.RuntimeIdentifier);
+            var managed = new StatechartManaged(home, assets, StatechartRuntime.Identifier);
             var payload = await assets.ExtractAsync(home.Assets, CancellationToken.None);
             var installed = await managed.InstallAsync(new(null, null, null, null), payload, CancellationToken.None);
             Assert.Empty(StatechartManaged.Missing(installed));
@@ -42,7 +41,7 @@ public class StatechartManagedTests
                 identity["release"] = "0.0.1";
                 File.WriteAllText(receipt, identity.ToJsonString());
             }
-            var later = new StatechartManaged(home, assets, RuntimeInformation.RuntimeIdentifier);
+            var later = new StatechartManaged(home, assets, StatechartRuntime.Identifier);
             await later.RestampAsync(later.Read(), payload, CancellationToken.None);
             Assert.Equal(installed, later.Read());
         });
@@ -57,7 +56,7 @@ public class StatechartManagedTests
         {
             var assets = StatechartStandIns.Assets(StatechartStandIns.Lock(root, served, StatechartStandIns.Sha256(served["/tlc/tla2tools.jar"])));
             served["/node/node.tar.gz"] = StatechartStandIns.TarGz(("node-v26.13.0-linux/bin/node", "#!/bin/sh\necho substituted\n"));
-            var managed = new StatechartManaged(Home(scope.Path), assets, RuntimeInformation.RuntimeIdentifier);
+            var managed = new StatechartManaged(Home(scope.Path), assets, StatechartRuntime.Identifier);
             await Assert.ThrowsAsync<IOException>(() =>
                 managed.InstallAsync(new(null, null, null, null), Path.Combine(scope.Path, "unused-payload"), CancellationToken.None));
             Assert.Equal(All, StatechartManaged.Missing(managed.Read()));
