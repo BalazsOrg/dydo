@@ -197,17 +197,15 @@ jobs:
 
   guard-windows:
     runs-on: windows-latest
-    # The guard-routes classes (DYD-3320) spawn git and dydo per row, about 11x slower here than on Linux.
+    # The guard-routes (DYD-3320) and guard-shell (DYD-3319) classes start git and dydo per row,
+    # about 11x slower here than on Linux.
     timeout-minutes: 60
     env:
       # The one list of selected classes: the test step filters on it and the check step requires each.
       GUARD_CLASSES: >-
-        DynaDocs.Tests.Services.DangerousPatternCultureTests
-        DynaDocs.Tests.Integration.GuardShellCorpusTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
-        DynaDocs.Tests.Integration.GuardSecurityTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrTreeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyTreeTests
@@ -217,6 +215,28 @@ jobs:
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorkerLaneTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesModeSetTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorktreeRemovalTests
+        DynaDocs.Tests.Integration.GuardShell.DangerousFamilyTests
+        DynaDocs.Tests.Integration.GuardShell.DenylistBudgetTests
+        DynaDocs.Tests.Integration.GuardShell.DenylistProcessTests
+        DynaDocs.Tests.Integration.GuardShell.DenylistReadingTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellInlineCodeTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellPythonStdinTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellBodyBoundaryTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellBypassTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellDataBodyTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellLineReliefTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellLineReliefCommandTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellLineReliefSearchTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellPwshReadingTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellDialectTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellBoundsTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellExtractionTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellHostMemoryTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellOffLimitsTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellProtectedTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellNudgeBodyTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellNudgeOrderTests
+        DynaDocs.Tests.Integration.GuardShell.GuardShellNudgeReadingTests
     steps:
       - name: Keep candidate bytes identical on both platforms
         run: git config --global core.autocrlf false
