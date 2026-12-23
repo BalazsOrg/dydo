@@ -49,26 +49,8 @@ public partial class DotnetMemberOrderFixTests
         }
     }
 
-    private const string Original = """
-        namespace Probe;
-
-        using System;
-
-        public class Safe
-        {
-            public void Run() { }
-
-            private int count = 1;
-
-            private void Helper() { }
-
-            public static void Make() { }
-
-            private const int Limit = 2;
-
-            public int Count => count;
-        }
-
+    // The two classes no safe move touches: the same before and after the fix.
+    private const string Unmoved = """
         public class StaticSequence
         {
             private static readonly int First = Log("first");
@@ -91,6 +73,31 @@ public partial class DotnetMemberOrderFixTests
             private static EventHandler? Handler(string name) => null;
         }
 
+
+        """;
+
+    private const string Original = """
+        namespace Probe;
+
+        using System;
+
+        public class Safe
+        {
+            public void Run() { }
+
+            private int count = 1;
+
+            private void Helper() { }
+
+            public static void Make() { }
+
+            private const int Limit = 2;
+
+            public int Count => count;
+        }
+
+
+        """ + Unmoved + """
         public class AcrossSequences
         {
             private int instance = Log("instance");
@@ -124,28 +131,8 @@ public partial class DotnetMemberOrderFixTests
             private void Helper() { }
         }
 
-        public class StaticSequence
-        {
-            private static readonly int First = Log("first");
 
-            public static readonly int Second = Log("second");
-
-            private static int Log(string name) => name.Length;
-        }
-
-        public class InstanceSequence
-        {
-            private readonly int first = Log("first");
-
-            public int Second { get; } = Log("second");
-
-            public event EventHandler? Third = Handler("third");
-
-            private static int Log(string name) => name.Length;
-
-            private static EventHandler? Handler(string name) => null;
-        }
-
+        """ + Unmoved + """
         public class AcrossSequences
         {
             private static int shared = Log("static");
