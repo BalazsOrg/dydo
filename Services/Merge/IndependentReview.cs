@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 /// <summary>
 /// The reviewer verdicts in a PR body's <c>## Independent review</c> section, where doctrine puts them
 /// verbatim: every line starting <c>PASS</c> or <c>FAIL</c>, a hyphen, en dash or em dash, then
-/// <c>rubric/type:</c>, fenced or not. Of the fields after the rubric only <c>candidate</c>,
+/// <c>rubric/type:</c>, fenced, set as code or neither. Of the fields after the rubric only <c>candidate</c>,
 /// <c>base</c> and <c>review</c> are read, with an optional colon; any may be missing. The SHAs may be
 /// backticked. Every field counts, so a line can contradict itself. A review field is a ticket key or a link to the ticket.
 /// A Review ticket's comments hold the same lines, without a section.
@@ -85,7 +85,8 @@ internal static partial class IndependentReview
         RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SectionRegex();
 
-    [GeneratedRegex(@"^[ \t]*(?<verdict>PASS|FAIL)[ \t]*[-–—][ \t]*rubric/type:(?<rubric>[^;\r\n]*)(?<fields>;[^\r\n]*)",
+    // The whole line may be set as code.
+    [GeneratedRegex(@"^[ \t]*`?(?<verdict>PASS|FAIL)[ \t]*[-–—][ \t]*rubric/type:(?<rubric>[^;\r\n]*)(?<fields>;[^\r\n]*?)`?[ \t]*\r?$",
         RegexOptions.Multiline)]
     private static partial Regex VerdictRegex();
 

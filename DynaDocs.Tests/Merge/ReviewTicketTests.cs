@@ -140,6 +140,34 @@ public sealed class ReviewTicketTests : IDisposable
         Assert.Equal(what == "another commit", stderr.Contains("found PASS for 777777777777"));
     }
 
+    // The single-family reviews of 23 December (DYD-3797, DYD-3806) set the whole line as code.
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R17 (a verdict line set as code counts as the line it is); trap: PRs 541 and 542 refused")]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AVerdictSetAsCode_Counts(bool onTheTicket, bool inThePr)
+    {
+        var line = $"PASS - rubric/type: code; candidate {Sha}; base {ReviewBase}; review https://linear.app/acme/issue/DYD-9";
+        _s.PullJson["body"] = Body(inThePr ? $"`{line}`" : line);
+        _s.Reviews.Pages = [["## Verdict: PASS\n\n" + (onTheTicket ? $"`{line}`" : line) + "\n\nNo blockers."]];
+
+        var (exit, _, stderr) = _s.Merge();
+
+        Assert.True(exit == 0, stderr);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: 4.0.0 spec R17 (a FAIL set as code refuses like any other)")]
+    [InlineData("`{0}`")]
+    [InlineData("`{0}")]
+    public void AFailSetAsCode_Refuses(string form)
+    {
+        _s.Reviews.Pages = [[PassLine(), string.Format(form, $"FAIL - rubric/type: code; candidate {Sha}; base {ReviewBase}")]];
+
+        AssertRefused($"Review DYD-9 also holds a FAIL for {Commit}");
+    }
+
     [Theory]
     [Trait("Job", "contract: 4.0.0 spec R17 (a line that names two commits or two bases passes neither, and fails each)")]
     [InlineData("PASS", "candidate " + Sha + "; candidate " + Moved + "; base " + ReviewBase, "holds no PASS for")]

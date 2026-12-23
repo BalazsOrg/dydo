@@ -133,8 +133,8 @@ the base pin only adds a refusal. In order, it checks:
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
   A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
-  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced
-  or not, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
+  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced,
+  set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
   and `base` field names accept an optional colon before the whitespace and SHA. An abbreviated
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly the SHA. The
   rubric must be `code`, `docs` or `merge`, and a `FAIL` line for the same candidate refuses. When the
