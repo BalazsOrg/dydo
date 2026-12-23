@@ -10,36 +10,52 @@ using System.Diagnostics;
 internal static class GitRunner
 {
     public static GitResult Run(string workingDirectory, params string[] arguments) =>
-        Start(workingDirectory, new Dictionary<string, string>(), inheritGitVariables: true, arguments);
+        Finish(StartInfo(workingDirectory, new Dictionary<string, string>(), inheritGitVariables: true, arguments), "");
 
     /// <summary>
     /// Runs git with every inherited <c>GIT_*</c> variable removed (config such as <c>GIT_CONFIG_COUNT</c> or
     /// <c>GIT_CONFIG_PARAMETERS</c>, repository paths, object directories) and <paramref name="environment"/> added.
     /// </summary>
     public static GitResult RunIsolated(string workingDirectory, IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
-        Start(workingDirectory, environment, inheritGitVariables: false, arguments);
+        RunIsolated(workingDirectory, environment, "", arguments);
+
+    /// <param name="input">What git reads from its standard input.</param>
+    public static GitResult RunIsolated(string workingDirectory, IReadOnlyDictionary<string, string> environment, string input, string[] arguments) =>
+        Finish(StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments), input);
 
     internal static ProcessStartInfo IsolatedStartInfo(string workingDirectory, IReadOnlyDictionary<string, string> environment,
         params string[] arguments) =>
         StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments);
 
-    private static GitResult Start(string workingDirectory, IReadOnlyDictionary<string, string> environment,
-        bool inheritGitVariables, string[] arguments)
+    private static GitResult Finish(ProcessStartInfo start, string input)
     {
-        var start = StartInfo(workingDirectory, environment, inheritGitVariables, arguments);
         try
         {
             using var process = Process.Start(start)!;
-            process.StandardInput.Close();
             var error = process.StandardError.ReadToEndAsync();
+            var fed = Feed(process.StandardInput, input);
             using var output = new MemoryStream();
             process.StandardOutput.BaseStream.CopyTo(output);
             process.WaitForExit();
+            fed.Wait();
             return new GitResult(process.ExitCode, output.ToArray(), error.Result.Trim());
         }
         catch (Win32Exception ex)
         {
             return new GitResult(-1, [], $"git could not start: {ex.Message}");
+        }
+    }
+
+    // git may answer while it still reads, so neither side waits for the other; one that ended early says why itself.
+    private static async Task Feed(StreamWriter input, string text)
+    {
+        try
+        {
+            await using (input)
+                await input.WriteAsync(text).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
         }
     }
 

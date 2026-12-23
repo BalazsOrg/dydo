@@ -15,11 +15,19 @@ internal sealed class FakeCommits : ICommitGraph
 
     public bool Contains(string tip, string commit) => tip == commit;
 
-    public TargetCommit? EntryOf(string tip, string head) =>
-        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
+    public LoggedCommit? EntryOf(string tip, string head) =>
+        new(MergeScenario.MergeSha, [MergeScenario.Tip, MergeScenario.Sha], MergeScenario.Tree, $"Merge pull request #7\n\nTarget-Tip: {MergeScenario.Tip}\n");
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         (MergeScenario.Tree, commit == MergeScenario.MergeSha ? [MergeScenario.Tip, MergeScenario.Sha] : [MergeScenario.Tip]);
 
     public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
+
+    public IReadOnlyList<string> Landings(string tip, string branch, string head) => [];
+
+    public IReadOnlyList<LoggedCommit> Brought(string merge) => [];
+
+    public IReadOnlyList<LoggedCommit> Since(string commit, params string[] tips) => [];
+
+    public IReadOnlyList<LoggedCommit> Undoing(string commit, IReadOnlyList<LoggedCommit> later) => [];
 }

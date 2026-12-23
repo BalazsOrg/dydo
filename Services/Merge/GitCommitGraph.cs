@@ -5,7 +5,7 @@ namespace DynaDocs.Services.Merge;
 /// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs are ignored, since GitHub merges the commits
 /// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
 /// </summary>
-internal sealed class GitCommitGraph(string root) : ICommitGraph
+internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 {
     private static readonly Dictionary<string, string> NoReplacements = new() { ["GIT_NO_REPLACE_OBJECTS"] = "1" };
 
@@ -29,17 +29,16 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
     }
 
-    // The commits between the two that hold the head, met with the first-parent line. NUL ends a record and a message cannot hold one.
-    public TargetCommit? EntryOf(string tip, string head)
+    // The commits between the two that hold the head, met with the first-parent line.
+    public LoggedCommit? EntryOf(string tip, string head)
     {
         var what = $"tell how {CommitSha.Short(head)} came into {CommitSha.Short(tip)}";
         var holding = Lines(Ask(what, "rev-list", "--ancestry-path", tip, "^" + head)).ToHashSet();
         var line = Lines(Ask(what, "rev-list", "--first-parent", tip, "^" + head));
         if (line.LastOrDefault(holding.Contains) is not { } entry)
             return null;
-        var record = Ask(what, "log", "-1", "--no-show-signature", "--format=%P%n%B", entry).Replace("\r\n", "\n").Split('\n', 2);
-        var parents = record[0].Split(' ');
-        return parents[0] == head ? null : new TargetCommit(entry, parents, record[1]);
+        var commit = Log(what, "-1", entry)[0];
+        return commit.Parents[0] == head ? null : commit;
     }
 
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>

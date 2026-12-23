@@ -15,30 +15,60 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
 
     /// <param name="first">The first parent, a full commit hash.</param>
     /// <param name="second">The second parent, a full commit hash.</param>
-    public static AutomaticMerge Of(string repository, string first, string second)
+    public static AutomaticMerge Of(string repository, string first, string second) =>
+        Read(InScratch(repository, "", "--write-tree", "--no-messages", "--name-only", first, second));
+
+    /// <summary>
+    /// The tree each of <paramref name="on"/> would have after a <c>git revert</c> of <paramref name="commit"/>, whose
+    /// first parent is <paramref name="before"/>; null where that conflicts. Needs git 2.40.
+    /// </summary>
+    public static (IReadOnlyList<string?> Trees, string? Error) Undone(string repository, string commit, string before, IReadOnlyList<string> on)
+    {
+        var merges = InScratch(repository, string.Concat(on.Select(one => $"{commit} -- {one} {before}\n")), "--stdin", "--no-messages", "--name-only");
+        var trees = merges.Ok ? TreesOf(merges.Text) : [];
+        return trees.Count == on.Count ? (trees, null) : ([], Why(merges));
+    }
+
+    // Each merge gives 1 and its tree when clean, or 0, a tree and the conflicting paths; an empty entry ends it.
+    private static List<string?> TreesOf(string output)
+    {
+        var trees = new List<string?>();
+        var entries = output.Split('\0');
+        for (var i = 0; i + 1 < entries.Length; i++)
+        {
+            trees.Add(entries[i] == "1" ? entries[i + 1] : null);
+            i = Array.IndexOf(entries, "", i);
+            if (i < 0)
+                break;
+        }
+        return trees;
+    }
+
+    private static string Why(GitResult merge) => string.IsNullOrEmpty(merge.Error) ? $"git exited {merge.ExitCode}" : merge.Error;
+
+    // Runs git merge-tree with these arguments; a failure around it reads as git's own.
+    private static GitResult InScratch(string repository, string input, params string[] arguments)
     {
         var store = GitRunner.RunIsolated(repository, NoEnvironment, "rev-parse", "--path-format=absolute", "--git-path", "objects");
         // The scratch repository can read the borrowed objects only in their own format, SHA-1 or SHA-256.
         var format = GitRunner.RunIsolated(repository, NoEnvironment, "rev-parse", "--show-object-format");
         if (new[] { store, format }.FirstOrDefault(result => !result.Ok) is { } failed)
-            return Failed(failed.Error);
+            return failed;
 
         var scratch = Path.Combine(Path.GetTempPath(), "dydo-merge-tree-" + Guid.NewGuid().ToString("N"));
         try
         {
-            return Read(Isolated(scratch, store.Text.Trim(), format.Text.Trim(), first, second));
+            return Isolated(scratch, store.Text.Trim(), format.Text.Trim(), input, arguments);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Failed($"its scratch repository {scratch} failed: {ex.Message}");
+            return new GitResult(-1, [], $"its scratch repository {scratch} failed: {ex.Message}");
         }
         finally
         {
             DeleteScratch(scratch);
         }
     }
-
-    private static AutomaticMerge Failed(string error) => new(null, [], error);
 
     // The tree comes first; a conflicted merge, exit 1, names each conflicting path after it.
     private static AutomaticMerge Read(GitResult merge)
@@ -48,7 +78,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         {
             0 when lines is [var tree] => new AutomaticMerge(tree, [], null),
             1 when lines.Length > 0 => new AutomaticMerge(null, lines[1..], null),
-            _ => Failed(string.IsNullOrEmpty(merge.Error) ? $"git exited {merge.ExitCode}" : merge.Error)
+            _ => new AutomaticMerge(null, [], Why(merge))
         };
     }
 
@@ -69,7 +99,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
     // - templates: --template= copies none, so no hooks, info/exclude or info/attributes land in $GIT_DIR/info.
     // - in-tree .gitattributes: the repository is bare with an unborn HEAD and no index, and attr.tree is unset,
     //   so no tree, index or worktree supplies attributes.
-    private static GitResult Isolated(string scratch, string store, string objectFormat, string first, string second)
+    private static GitResult Isolated(string scratch, string store, string objectFormat, string input, string[] arguments)
     {
         var bare = Path.Combine(scratch, "repo.git");
         Directory.CreateDirectory(scratch);
@@ -82,7 +112,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         // One path per line; quoted, a path holding a quote, a backslash or a newline survives intact.
         File.WriteAllText(Path.Combine(bare, "objects", "info", "alternates"), CQuoted(store) + "\n");
         isolated["GIT_DIR"] = bare;
-        return GitRunner.RunIsolated(bare, isolated, "merge-tree", "--write-tree", "--no-messages", "--name-only", first, second);
+        return GitRunner.RunIsolated(bare, isolated, input, ["merge-tree", .. arguments]);
     }
 
     /// <summary>The variables the scratch git runs with, on top of an environment stripped of every <c>GIT_*</c>.</summary>
