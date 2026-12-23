@@ -52,15 +52,19 @@ public static partial class GuardCommand
         foreach (var call in calls)
         {
             if (ForeignRepository(call, originUrl) is not { } foreign)
-                own.Add(call);
-            else if (NamedCheckout(call) is { } checkout)
-                elsewhere.AddRange(TreeLines([call], checkout.Directory, checkout.Problems, hostSentNoCwd: false));
-            else
-                return RefusePr($"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
-                    "  Its branch is not in these trees, so run it in that repo's checkout, named by its full path: env -C /full/path/to/checkout gh ...");
+            {
+                own.Add(call with { Directory = null });
+                continue;
+            }
+            var (problems, mismatch) = NamedCheckout(call);
+            if (problems == null)
+                return RefusePr([$"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
+                    .. mismatch == null ? (string[])[] : [$"  {call.Directory} {mismatch}."],
+                    $"  Run it in that repo's checkout: start the command with env -C and the full path of a checkout whose origin is {foreign}, as in env -C /full/path/to/checkout gh ..."]);
+            elsewhere.AddRange(TreeLines([call], call.Directory!, problems, hostSentNoCwd: false));
         }
 
-        List<string> lines = [.. TreeLines(own, directory, directoryProblems, cwd == null), .. elsewhere.Distinct()];
+        List<string> lines = [.. TreeLines([.. own.Distinct()], directory, directoryProblems, cwd == null), .. elsewhere.Distinct()];
         if (lines.Count == 0)
             return null;
 
@@ -77,14 +81,22 @@ public static partial class GuardCommand
             ? named
             : null;
 
-    // The checkout a call runs in by its own env -C, and that tree's problems, when it is certainly one of
-    // the repository the call names: a full path, a work tree, and that repository as its origin (DYD-1089).
-    private static (string Directory, List<string> Problems)? NamedCheckout(PrCall call) =>
-        call.Directory is { } directory && Path.IsPathFullyQualified(directory) && Directory.Exists(directory)
-            && ForeignRepository(call, GitRunner.Run(directory, "remote", "get-url", "origin").Text) == null
-            && PrReadyCheck.TreeProblems(directory) is { } problems
-            ? (directory, problems)
-            : null;
+    // The problems of the tree a call's own env -C runs it in, when that is certainly a checkout of the
+    // repository the call names: a full path, a work tree, and that repository as its origin (DYD-1089).
+    // Otherwise no problems, and what the folder is instead when the call names one.
+    private static (List<string>? Problems, string? Mismatch) NamedCheckout(PrCall call)
+    {
+        if (call.Directory is not { } directory)
+            return (null, null);
+        if (!Path.IsPathFullyQualified(directory))
+            return (null, "is not a full path, such as /home/me/repo or C:/repo");
+        if (!Directory.Exists(directory) || PrReadyCheck.TreeProblems(directory) is not { } problems)
+            return (null, "is not a git work tree");
+        var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
+        return ForeignRepository(call, originUrl) == null
+            ? (problems, null)
+            : (null, $"is a checkout of {RepositoryId(originUrl) ?? "no origin"}");
+    }
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.
     private static List<string> TreeLines(List<PrCall> calls, string directory, List<string> directoryProblems, bool hostSentNoCwd)
@@ -103,7 +115,7 @@ public static partial class GuardCommand
             }
             var holders = worktrees.Where(w => w.Branch == call.Branch).Select(w => (w.Path, (string?)call.Branch)).ToList();
             if (holders.Count == 0)
-                lines.Add($"  {call.BranchForm} names branch {call.Branch}, which no worktree of this repository has checked out; check it out in a worktree and push it, then retry");
+                lines.Add($"  {call.BranchForm} names branch {call.Branch}, which no worktree of the repository in {directory} has checked out; check it out in a worktree and push it, then retry");
             trees.AddRange(holders);
         }
 

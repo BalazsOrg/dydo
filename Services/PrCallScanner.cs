@@ -79,11 +79,14 @@ internal static partial class PrCallScanner
             .ToList();
 
         // A reading missing a head another reading names lost that call's target, so its headless calls are not added.
-        var named = readings.SelectMany(calls => calls).Where(call => call.Branch != null).ToList();
+        // The readings may spell a call's env -C folder apart, which loses no head (DYD-4073).
+        var named = readings.SelectMany(calls => calls).Where(call => call.Branch != null).Select(InNoFolder).ToList();
         return [.. readings
-            .SelectMany(calls => named.All(calls.Contains) ? calls : calls.Where(call => call.Branch != null || call.Wrapper != null))
+            .SelectMany(calls => named.All(calls.Select(InNoFolder).Contains) ? calls : calls.Where(call => call.Branch != null || call.Wrapper != null))
             .Distinct()];
     }
+
+    private static PrCall InNoFolder(PrCall call) => call with { Directory = null };
 
     private static List<PrCall> Calls(ShellReader.Reading reading, string? inheritedRepo, int depth)
     {

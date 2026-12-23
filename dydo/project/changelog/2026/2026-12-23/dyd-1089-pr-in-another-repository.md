@@ -14,7 +14,9 @@ another repository and told the agent to run it from that repository's checkout,
 this one cannot do. The agent can now name that checkout by its full path,
 `env -C /full/path/to/checkout gh pr create --repo OWNER/REPO ...`. The guard then checks that checkout by
 the rules it applies to its own, and the refusal gives this form. When the guard can't tell for certain
-that the folder is a checkout of the named repository, it refuses as before.
+that the folder is a checkout of the named repository, it refuses as before and says what the folder is
+instead. The guard does not read the body file of a call behind `env`, so this form meets the review-block
+warning once and passes on the retry.
 
 ## Files Changed
 

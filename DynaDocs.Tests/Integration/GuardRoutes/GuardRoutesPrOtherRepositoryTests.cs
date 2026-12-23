@@ -7,19 +7,21 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// A PR in another repository, opened from this project's session (dydo/understand/guard-system-enforcement.md,
 /// Also Enforced, the PR-ready check): the project's origin is <c>acme/lc</c>, and <c>other</c> is a separate
 /// clone of <c>other/x</c> on its pushed branch <c>feature</c>. Each remote's fetch URL names GitHub and
-/// nothing is fetched, so no row reaches the network.
+/// nothing is fetched, so no row reaches the network. Folders stand in single quotes, since bash drops the
+/// backslashes of a bare Windows path.
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
 {
     private const string Foreign = "BLOCKED: This PR names another repository";
+    private const string Advice = "a checkout whose origin is other/x, as in env -C /full/path/to/checkout gh ";
 
     private string Other => Path.Combine(TestDir, "other");
 
     private async Task Repositories()
     {
         await InitProjectAsync("none");
-        File.AppendAllText(Path.Combine(TestDir, ".gitignore"), "\n/origin.git/\n/other/\n/other-origin.git/\n");
+        File.AppendAllText(Path.Combine(TestDir, ".gitignore"), "\n/origin.git/\n/wt/\n/other/\n/other-origin.git/\n");
         Create(TestDir, Path.Combine(TestDir, "origin.git"));
         Git(TestDir, "remote", "set-url", "origin", "https://github.com/acme/lc.git");
         Create(Other, Path.Combine(TestDir, "other-origin.git"));
@@ -32,9 +34,9 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     // The session's own tree is dirty in every row: only the named checkout may decide.
     [Theory]
     [Trait("Job", "trap: DYD-1089 a PR in another repository was refused whatever checkout the call ran in, so an agent that had prepared its branch could not open it")]
-    [InlineData("env -C {other} gh pr ready 12 --repo other/x", false)]
-    [InlineData("env -C {other} gh pr ready 12 --repo other/x", true)]
-    [InlineData("env --chdir={other} gh pr ready feature -R other/x", false)]
+    [InlineData("env -C '{other}' gh pr ready 12 --repo other/x", false)]
+    [InlineData("env -C '{other}' gh pr ready 12 --repo other/x", true)]
+    [InlineData("env --chdir='{other}' gh pr ready feature -R other/x", false)]
     [InlineData("env --chdir '{other}' gh pr new --repo other/x --head feature --fill", false)]
     public async Task AReadyCheckoutOfTheNamedRepository_IsJudgedInsteadOfTheSessions(string command, bool codex)
     {
@@ -50,20 +52,20 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         Assert.True(Decision(dirty) == "deny", $"{call}\n{dirty.Stderr}");
         Assert.Contains("untracked files: wip.txt", dirty.Stderr);
         Assert.Contains($"Checked: {Other}", dirty.Stderr);
-        Assert.DoesNotContain($"Checked: {TestDir}\n", dirty.Stderr);
+        Assert.DoesNotContain($"  Checked: {TestDir}", dirty.Stderr.Split('\r', '\n'));
     }
 
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md only env -C with a full path right before gh, to a checkout whose origin is the named repository, stands in for the session's; any other call on another repository is refused")]
-    [InlineData("gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other} gh pr ready 12 --repo other/y")]
-    [InlineData("env -C other gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other}/missing gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other}/.git gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other} env -C {project} gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other} GIT_DIR={project}/.git gh pr ready 12 --repo other/x")]
-    [InlineData("env -C {other} gh pr ready 12 --repo other/x; gh pr ready 12 --repo other/x")]
-    public async Task ACallWhoseCheckoutIsNotCertain_IsRefused(string command)
+    [InlineData("gh pr ready 12 --repo other/x", null)]
+    [InlineData("env -C '{other}' gh pr ready 12 --repo other/y", "is a checkout of github.com/other/x.")]
+    [InlineData("env -C other gh pr ready 12 --repo other/x", "is not a full path")]
+    [InlineData("env -C '{other}/missing' gh pr ready 12 --repo other/x", "is not a git work tree.")]
+    [InlineData("env -C '{other}/.git' gh pr ready 12 --repo other/x", "is not a git work tree.")]
+    [InlineData("env -C '{other}' env -C '{project}' gh pr ready 12 --repo other/x", null)]
+    [InlineData("env -C '{other}' GIT_DIR='{project}/.git' gh pr ready 12 --repo other/x", null)]
+    [InlineData("env -C '{other}' gh pr ready 12 --repo other/x; gh pr ready 12 --repo other/x", null)]
+    public async Task ACallWhoseCheckoutIsNotCertain_IsRefused(string command, string? why)
     {
         await Repositories();
         var call = command.Replace("{other}", Other, StringComparison.Ordinal).Replace("{project}", TestDir, StringComparison.Ordinal);
@@ -72,6 +74,27 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
 
         Assert.True(Decision(refused) == "deny", $"{call}\n{refused.Stderr}");
         Assert.Contains(Foreign, refused.Stderr);
+        Assert.Contains(why ?? Advice, refused.Stderr);
+    }
+
+    // The bash line is read both ways for its $env:, and only bash drops the folder's backslash.
+    [Fact]
+    [Trait("Job", "trap: DYD-4073 when the two readings of a line spelt an env -C folder apart, a call naming no branch was dropped, so a line the guard refused passed")]
+    public async Task ACallNamingNoBranch_IsStillJudged_WhenTheReadingsSpellAFolderApart()
+    {
+        await Repositories();
+        var wt = Path.Combine(TestDir, "wt");
+        Git(TestDir, "worktree", "add", "-q", "-b", "topic", wt);
+        Git(wt, "push", "-q", "-u", Path.Combine(TestDir, "origin.git"), "topic");
+        Git(wt, "update-ref", "refs/remotes/origin/topic", "HEAD");
+        Git(wt, "branch", "-q", "--set-upstream-to", "origin/topic");
+        File.WriteAllText(Path.Combine(TestDir, "wip.txt"), "w\n");
+
+        var refused = await Call("env -C /tmp/x\\y gh pr ready topic; gh pr ready 12; echo $env:X");
+
+        Assert.True(Decision(refused) == "deny", $"gh pr ready 12 should be refused for the session's untracked file, but the line was allowed\n{refused.Stderr}");
+        Assert.Contains("untracked files: wip.txt", refused.Stderr);
+        Assert.Contains($"  Checked: {wt} (clean, HEAD matches its upstream)", refused.Stderr);
     }
 
     [Fact]
@@ -83,9 +106,9 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
 
         var refused = await Call(call);
         Assert.True(Decision(refused) == "deny", refused.Stderr);
-        Assert.Contains("env -C /full/path/to/checkout gh ", refused.Stderr);
+        Assert.Contains(Advice, refused.Stderr);
 
-        var followed = await Call($"env -C {Other} {call}");
+        var followed = await Call($"env -C '{Other}' {call}");
         Assert.True(followed.IsPreToolUseAllowed, followed.Stderr);
     }
 }
