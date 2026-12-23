@@ -17,6 +17,7 @@ so uncommitted or unpushed work is not in it.
 dydo pr-ready                          # check the current directory's tree
 dydo pr-ready <path>                   # check another tree
 dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR body
+dydo pr-ready --opening --body <file>  # check a body whose review is still pending
 ```
 
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
@@ -35,6 +36,21 @@ shape, or matching no file is a problem too. Both numbers are
 [configuration](./configuration.md#fields). A target that cannot be compared is a problem, never a
 pass: no `--base` and no `origin/HEAD`, a `--base` that does not resolve to a commit, or one that
 shares no history with HEAD. Each says what to pass instead.
+
+`--opening` checks a PR to open before its review. It needs `--body <file>` and keeps every other
+check, but the body must still be waiting for its reviewer. Its one `## Independent review` section
+ends the body and holds only these lines, blank lines aside:
+
+```markdown
+Pending independent review.
+
+</details>
+```
+
+One `🤖 Generated with ...` line may follow. The check compares text and does not interpret Markdown:
+a second such heading counts even in a code block, and `rubric/type:` anywhere in the body is refused
+as a verdict. On success it prints one `ready to open:` line. Plain `--body` and `dydo merge` refuse
+a pending body until the reviewer's PASS line replaces the pending one.
 
 ### dydo token-limit
 

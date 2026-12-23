@@ -12,7 +12,7 @@ Python platform measurement is configured in `DynaDocs.Tests/coverage/python-pla
 Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its three mixed-source
 entries name Windows-native callables and pin the normalized source bytes; every unnamed point
 in those modules stays Linux-owned. Review those entries whenever their source changes. Coverage
-is a metric, never a gate (DR 068 and its 2026-12-09 amendment): platform ownership places each
+is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) and its 2026-12-09 amendment): platform ownership places each
 point in one platform's report, and no policy is applied to either portion. The cognitive and
 parameter limits belong to `gate static`. See
 [DR 048's platform measurement amendment](../project/decisions/048-one-level-static-gates-certainly-wrong-no-escape-hatch.md)
@@ -52,9 +52,15 @@ in place; release and publishing workflows are independent.
 
 .NET platform measurement is configured in `DynaDocs.Tests/coverage/dotnet-platforms.json`. Its
 `native` entries name Windows-native members by their Roslyn member name (`.ctor`, `get_Stage`,
-`RunWindowsAsync`) and pin each source's SHA-256 with line endings normalized to LF. Its
-`windows_tests` entry lists the fully qualified tests that reach those members and records why
-Windows runs only them. `dotnet_platform.py` partitions the native join by emitted-body owner and
+`RunWindowsAsync`) and pin each source's SHA-256 with line endings normalized to LF. Windows
+measures only those statechart and safe-delete members. Linux measures every other point.
+
+`windows_tests` lists the fully qualified names of the selected Windows tests and records why
+they run. Some tests reach the named native members. Others exercise Windows-specific .NET
+behavior through shared dydo code. These include the tests for paths that differ only in case
+and for overlong link targets.
+
+`dotnet_platform.py` partitions the native join by emitted-body owner and
 writes `platform_selection` beside the measured modules in `adapters/dotnet-coverage.json`. That
 receipt holds the source and selection hashes, the owner of every line, branch and callable, and
 on Windows the selected suite's pass count. A missing or drifted selection or an unsupported

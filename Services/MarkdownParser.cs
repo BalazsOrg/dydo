@@ -24,8 +24,8 @@ public partial class MarkdownParser : IMarkdownParser
         {
             // Only Windows uses '\' as a separator; elsewhere it is a name character, and this
             // path is the one fix writes through.
-            FilePath = OperatingSystem.IsWindows() ? Utils.PathUtils.NormalizePath(filePath) : filePath,
-            RelativePath = Utils.PathUtils.NormalizePath(relativePath),
+            FilePath = Utils.PathUtils.DocumentPath(filePath),
+            RelativePath = Utils.PathUtils.DocumentPath(relativePath),
             FileName = Path.GetFileName(filePath),
             Content = content
         };
@@ -81,7 +81,8 @@ public partial class MarkdownParser : IMarkdownParser
         return summaryLines.Count > 0 ? string.Join(" ", summaryLines) : null;
     }
 
-    public List<string> ExtractAnchors(string content) => AnchorExtractor.Extract(content, _pipeline);
+    public List<string> ExtractAnchors(string content) =>
+        AnchorExtractor.Extract(FrontmatterExtractor.MarkdownBody(content), _pipeline);
 
     [GeneratedRegex(@"^#\s+(.+)$", RegexOptions.Multiline)]
     private static partial Regex TitleRegex();

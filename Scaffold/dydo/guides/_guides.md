@@ -13,6 +13,7 @@ This folder answers "How do I DO this?" - step-by-step instructions for common t
 
 ## Contents
 
+- [Axioms, principles and decisions](./axioms-principles-and-decisions.md) - how to weigh competing values and record why one won
 - [Testing Strategy](./testing-strategy.md) - where each kind of proof runs, and the gates it owes
 - [Working-Tree Standard](./working-tree-standard.md) - how a Project's work moves through branches, worktrees, commits and merges
 

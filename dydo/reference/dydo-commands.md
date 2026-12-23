@@ -1,6 +1,27 @@
 ---
 area: reference
 type: hub
+explains:
+  - Program.cs
+  - Commands/DydoRootCommand.cs
+  - Commands/CliParsing.cs
+  - Commands/HelpCommand*.cs
+  - Commands/CheckCommand*.cs
+  - Commands/GraphCommand*.cs
+  - Commands/ValidateCommand*.cs
+  - Utils/PathUtils*.cs
+  - Utils/ConfigFileLocator.cs
+  - Utils/ExitCodes.cs
+  - Models/StructureConfig.cs
+  - Services/ConfigService*.cs
+  - Services/DocsFolder*.cs
+  - Services/ValidationService*.cs
+  - Commands/MapCommand*.cs
+  - Commands/SurveyCommand*.cs
+  - Services/Map/**/Linear*.cs
+  - Services/Map/**/Map*.cs
+  - Services/Map/Contract/**
+  - Services/Survey/**
 ---
 
 # CLI Commands Reference
