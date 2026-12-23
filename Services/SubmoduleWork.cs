@@ -25,12 +25,14 @@ internal static class SubmoduleWork
         return null;
     }
 
-    private static string? Problem(string submodule)
+    /// <summary>What a repository inside the worktree holds that its own remotes lack, or null.</summary>
+    public static string? Problem(string submodule)
     {
-        var changes = GitRunner.Run(submodule, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
-        if (!changes.Ok)
+        var bare = GitRunner.Run(submodule, "rev-parse", "--is-bare-repository").Text.Trim() == "true";
+        var changes = bare ? null : GitRunner.Run(submodule, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
+        if (changes is { Ok: false })
             return $"could not be checked ({changes.Error})";
-        if (changes.Text.Length > 0)
+        if (changes?.Text.Length > 0)
             return "has uncommitted or untracked changes";
         var unpushed = GitRunner.Run(submodule, "rev-list", "-n", "1", "HEAD", "--all", "--not", "--remotes");
         if (!unpushed.Ok)

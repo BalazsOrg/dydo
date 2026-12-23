@@ -16,15 +16,16 @@ public sealed class CleanContentsTests : IDisposable
     // Each would go with the folder, and no copy of it can be made here.
     [Theory]
     [InlineData("ignored repository", "keep/nested/")]
+    [InlineData("repository in build output", "bin/tool/")]
     [InlineData("untracked repository", "mine/")]
     [InlineData("registered worktree", "inner")]
-    [Trait("Job", "trap: DYD-3807 blockers 1 and 2, a repository in an ignored folder and a registered worktree inside the target were destroyed with their work; the target is kept and what it contains is named, in a dry run too")]
+    [Trait("Job", "trap: DYD-3807 blockers 1 and 2 and DYD-3912, a repository with work of its own in an ignored folder or in build output and a registered worktree inside the target were destroyed with their work; the target is kept and what it contains is named, in a dry run too")]
     public void ATreeThatContainsAnotherRepositoryOrWorktree_IsKept(string kind, string named)
     {
         var tree = _case.AddWorktree("feature");
-        Write(tree, ".gitignore", "keep/\n");
+        Write(tree, ".gitignore", "keep/\nbin/\n");
         Commit(tree, "ignore keep");
-        var inner = Path.Combine(tree, kind switch { "ignored repository" => "keep/nested", "untracked repository" => "mine", _ => "keep/inner" });
+        var inner = Path.Combine(tree, kind switch { "ignored repository" => "keep/nested", "repository in build output" => "bin/tool", "untracked repository" => "mine", _ => "keep/inner" });
         if (kind == "registered worktree")
             Git(_case.Main, "worktree", "add", "-q", "--detach", inner);
         else
@@ -40,6 +41,24 @@ public sealed class CleanContentsTests : IDisposable
             Assert.Contains(named, LineFor(stdout, tree));
         }
         Assert.Equal("only here\n", File.ReadAllText(Path.Combine(inner, "draft.txt")));
+    }
+
+    [Theory]
+    [InlineData("keep/modules/vpc", true)]
+    [InlineData("bin/fetched", false)]
+    [Trait("Job", "trap: DYD-3912 a pushed, unchanged clone in an ignored folder, as Terraform, SwiftPM or pip make, refused the whole worktree; it can be fetched again, so it goes, named unless it is build output")]
+    public void APushedCloneInAnIgnoredFolder_DoesNotStopTheClean(string folder, bool named)
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "keep/\nbin/\n");
+        Commit(tree, "ignore keep");
+        Git(_case.Main, "clone", "-q", _case.Origin, Path.Combine(tree, folder));
+
+        var (code, stdout, stderr) = _case.Clean("feature");
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.False(Directory.Exists(tree));
+        Assert.Equal(named, stderr.Contains("NOT KEPT   keep/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -103,6 +122,37 @@ public sealed class CleanContentsTests : IDisposable
         Assert.Equal("only here", Git(_case.Main, "show", $"{commit}:only.txt").Text.Trim());
         if (holder != "a stale remote-tracking ref")
             Assert.Equal(commit, Git(_case.Main, "for-each-ref", "--format=%(objectname)", "refs/dydo-restored").Text.Trim());
+    }
+
+    // Its folder is gone, but git's own record of the worktree still names the commit and holds the staged version.
+    [Theory]
+    [InlineData("folder missing")]
+    [InlineData("reset away on a branch that is merged and goes")]
+    [Trait("Job", "trap: DYD-3832 a commit only the log of a missing worktree, or of a branch the run deletes, names went without a word, and staged work with the missing worktree; both come back")]
+    public void WorkOnlyGitsRecordsName_ComesBack(string state)
+    {
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "only.txt", "only here\n");
+        var commit = Git(tree, "rev-parse", "HEAD").Text.Trim();
+        Git(tree, "reset", "-q", "--hard", "HEAD~1");
+        if (state == "folder missing")
+        {
+            Git(_case.Main, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "refs/heads/feature");
+            Write(tree, "staged.txt", "staged only\n");
+            Git(tree, "add", "staged.txt");
+            Directory.Delete(tree, recursive: true);
+        }
+
+        var (code, stdout, stderr) = _case.Clean("feature");
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Contains($"commit     {commit}", stderr);
+        Git(_case.Main, "reflog", "expire", "--expire=now", "--all");
+        Git(_case.Main, "gc", "-q", "--prune=now");
+        Restore(Assert.Single(_case.ArchiveEntries()));
+        Assert.Equal(commit, Git(_case.Main, "for-each-ref", "--format=%(objectname)", "refs/dydo-restored").Text.Trim());
+        if (state == "folder missing")
+            Assert.Equal("staged only\n", Git(tree, "show", ":staged.txt").Text);
     }
 
     [Fact]

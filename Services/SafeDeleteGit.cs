@@ -12,7 +12,7 @@ internal static class SafeDeleteGit
     internal static string Require(string cwd, params string[] args)
     {
         var result = Read(cwd, args);
-        if (!result.Ok) throw new InvalidDataException($"git {args[0]} failed; target retained where not already reported deleted");
+        if (!result.Ok) throw new InvalidDataException($"git {args[0]} failed");
         return result.Text.TrimEnd('\r', '\n');
     }
 

@@ -95,7 +95,7 @@ public sealed class CleanArchiveTests : IDisposable
     [InlineData("dydo", null, null)]
     [InlineData("docs", """{"structure":{"root":"docs"}}""", null)]
     [InlineData("notes", null, """{"structure":{"root":"./notes"}}""")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; build output there (bin, obj, node_modules, .vs, any case) and elsewhere is not, and the line counts the skipped build output")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; DYD-3807 blocker 1, build output (bin, obj, node_modules, .vs, any case) need not be, and the line counts the skipped build output")]
     public void EvidenceUnderEveryDydoRoot_IsArchived_ButNotBuildOutput(string root, string? atHead, string? inTree)
     {
         var tree = _case.AddWorktree("feature");

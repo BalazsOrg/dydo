@@ -44,8 +44,9 @@ internal sealed class SafeDeleteRepository
         string Spelled(WorktreeEntry tree) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(tree.Path));
         if (Trees.FirstOrDefault(tree => Spelled(tree) == full) is { } exact) return (exact, null);
         if (Trees.FirstOrDefault(tree => string.Equals(Spelled(tree), full, StringComparison.OrdinalIgnoreCase)) is not { } near) return (null, null);
-        return PathContainment.OneDirectory(full, Spelled(near)) ? (near, null)
-            : (null, $"{full} is not a registered worktree; {Spelled(near)} is, and it is a different directory. Name it exactly");
+        if (PathContainment.OneDirectory(full, Spelled(near))) return (near, null);
+        var there = System.IO.Directory.Exists(full) ? "it is a different directory" : "nothing is at the path you gave";
+        return (null, $"{full} is not a registered worktree; {Spelled(near)} is, and {there}. Name it exactly");
     }
 
     internal string? SelectRemote(string? branch, string? requested)

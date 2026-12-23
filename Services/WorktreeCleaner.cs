@@ -109,20 +109,24 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return tree.LeftOver(t3);
         if (tree.Locked)
             return "it is locked";
-        if (!Directory.Exists(tree.Path))
-            return run.All ? "its folder is missing, perhaps on a drive that is not mounted; name it to drop its registration" : null;
-        if (Inside(tree, run.Repository) is { } inside)
+        var folder = Directory.Exists(tree.Path);
+        if (!folder && run.All)
+            return "its folder is missing, perhaps on a drive that is not mounted; name it to drop its registration";
+        if (folder && Inside(tree, run.Repository) is { } inside)
             return $"it contains {inside}; remove or move that first";
-        if (SafeDeleteRepository.InProgress(SafeDeleteGit.Require(tree.Path, "rev-parse", "--absolute-git-dir")) is { } operation)
+        var record = folder ? SafeDeleteGit.Require(tree.Path, "rev-parse", "--absolute-git-dir") : WorktreeWork.Record(tree, run.Repository.Common);
+        if (SafeDeleteRepository.InProgress(record) is { } operation)
             return $"a Git operation is under way there ({operation}); finish or abort it first";
-        if (SafeDeleteGit.Require(tree.Path, "ls-files", "--unmerged").Length > 0)
+        if (SafeDeleteGit.Require(folder ? tree.Path : record, "ls-files", "--unmerged").Length > 0)
             return "it has unresolved conflicts; resolve or discard them first";
+        if (!folder)
+            return null;
         var roots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out var unknown);
         if (roots == null)
             return unknown;
         evidenceRoots = roots;
-        if (ArchivePlan.NestedRepository(tree.Path) is { } nested)
-            return $"it contains another Git repository, {nested}, whose commits would go with it; move that out first";
+        if (NestedRepositories.Holding(tree.Path) is { } nested)
+            return $"it contains {nested}; commit and push that, or move it out, first";
         return SubmoduleWork.Find(tree.Path) ?? (run.DryRun ? null : dependencies.FindUse(tree.Path));
     }
 
@@ -140,7 +144,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     {
         var verdict = tree.Branch == null ? (Delete: false, Reason: "detached HEAD") : run.Judge.Judge(tree.Head!);
         var fresh = run.Judge.OriginIsFresh;
-        using var work = WorktreeWork.Read(tree, evidenceRoots, currentDirectory, fresh);
+        using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete);
         var plan = work.Plan;
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
         Warn(work, entry, run);
@@ -166,7 +170,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
         dependencies.Checkpoint("before-clean-delete");
         var archived = entry == null ? "" : $"; its work so far is archived in {entry}";
-        using (var now = WorktreeWork.Read(tree, evidenceRoots, currentDirectory, fresh))
+        using (var now = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete))
             if (!now.Matches(work, entry))
                 return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
         if (!DeleteWorktree(tree.Path))
@@ -204,7 +208,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         || GitRunner.Run(repository, "update-ref", "-d", $"refs/heads/{branch}", verifiedTip).Ok;
 
     private static string Describe(WorktreeEntry tree, string? entry, string plain, string archived) =>
-        entry == null ? $"{plain} {tree.Path}" : $"{archived} {tree.Path} -> {entry}";
+        entry == null ? $"{plain} {WorktreeEntry.OneLine(tree.Path)}" : $"{archived} {WorktreeEntry.OneLine(tree.Path)} -> {entry}";
 
     private static string BuildOutputNote(ArchivePlan plan) =>
         plan.SkippedBuildOutput == 0 ? "" : $"; {BuildOutputSkipped(plan)}";

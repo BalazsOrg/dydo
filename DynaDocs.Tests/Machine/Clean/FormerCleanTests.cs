@@ -52,7 +52,8 @@ public sealed class FormerCleanTests : IDisposable
     [InlineData("file moved with git mv")]
     [InlineData("file untracked with git rm --cached")]
     [InlineData("staged and put back, so the patch is empty")]
-    [InlineData("diff.noprefix, beside a file of the same name one folder up")]
+    [InlineData("diff.noprefix, beside a listed file of the same name one folder up")]
+    [InlineData("diff.noprefix, a file moved with git mv")]
     [Trait("Job", "trap: DYD-3807 blocker 5 and DYD-3833, an entry of the former clean that added a tracked path or holds an empty patch was refused, and one written under diff.noprefix was refused or restored into another file; each comes back whole")]
     public void AnEntryOfTheFormerClean_ComesBackWhateverItHeld(string work)
     {
@@ -84,8 +85,15 @@ public sealed class FormerCleanTests : IDisposable
                     Git(folder, "add", "readme.md");
                     Write(folder, "readme.md", "hello\n");
                     break;
+                case "diff.noprefix, a file moved with git mv":
+                    Git(_case.Main, "config", "diff.noprefix", "true");
+                    Git(folder, "mv", "src/code.txt", "src/moved.txt");
+                    break;
                 default:
                     Git(_case.Main, "config", "diff.noprefix", "true");
+                    Write(folder, "code.txt", "staged\n");
+                    Git(folder, "add", "code.txt");
+                    Write(folder, "code.txt", "code\n");
                     Write(folder, "src/code.txt", "edited\n");
                     break;
             }
@@ -98,6 +106,18 @@ public sealed class FormerCleanTests : IDisposable
         File.Delete(Path.Combine(tree, "notes", "todo.txt"));
         File.Delete(Path.Combine(tree, "dydo", "agents", "Ada", "state.md"));
         Assert.Equal(before, Files(tree));
+        // The entry does not say what was staged, so what it holds comes back staged.
+        Assert.Equal("", Git(tree, "diff", "--name-only").Text);
+        // Put back in the tree after staging, so the old patch never had it: the restore says so.
+        var lost = work switch
+        {
+            "staged and put back, so the patch is empty" => "readme.md",
+            "diff.noprefix, beside a listed file of the same name one folder up" => "code.txt",
+            _ => null,
+        };
+        Assert.Equal(lost != null, output.Contains("NOT RESTORED", StringComparison.Ordinal));
+        if (lost != null)
+            Assert.Contains($"NOT RESTORED {lost}:", output);
     }
 
     [Theory]
@@ -141,7 +161,7 @@ public sealed class FormerCleanTests : IDisposable
             : DydoCli.RunCombined(["archive", "restore", Path.GetFileName(entry), .. option]);
 
         Assert.True(code == 2, output);
-        Assert.Contains(why == "--remote" ? "--remote" : entry, output);
+        Assert.Contains(entry, output);
         Assert.DoesNotContain("deletion progress", output);
         Assert.Equal(before, (Git(_case.Main, "for-each-ref").Text, Git(_case.Main, "worktree", "list", "--porcelain").Text, Files(_case.Root)));
         Assert.Equal(why == "path taken", Directory.Exists(tree));

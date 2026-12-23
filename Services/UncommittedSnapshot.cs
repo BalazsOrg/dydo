@@ -16,12 +16,10 @@ internal sealed class UncommittedSnapshot : IDisposable
     private readonly string _directory;
     private int _indexes;
 
-    private readonly IReadOnlyDictionary<string, string> _location;
 
-    private UncommittedSnapshot(string directory, IReadOnlyDictionary<string, string> location)
+    private UncommittedSnapshot(string directory)
     {
         _directory = directory;
-        _location = location;
         _scratch = Path.Combine(Where("--absolute-git-dir"), "dydo-snapshot-" + Guid.NewGuid().ToString("N"));
     }
 
@@ -37,11 +35,11 @@ internal sealed class UncommittedSnapshot : IDisposable
     /// <summary>How many leading folders <c>git apply</c> drops from the paths of the entry's <c>tracked.patch</c>.</summary>
     public int Strip { get; private set; } = 1;
 
-    /// <summary>
-    /// Reads <paramref name="worktree"/>; throws <see cref="InvalidDataException"/> when git cannot say what it holds.
-    /// <paramref name="location"/> is what tells git where the worktree's parts are, when it is not an ordinary one.
-    /// </summary>
-    public static UncommittedSnapshot Take(string worktree, string head, IReadOnlyDictionary<string, string>? location = null) => Open(worktree, head, location, snapshot =>
+    /// <summary>Paths a former entry lists as changed though its patch holds no change for them.</summary>
+    public IReadOnlyList<string> NotHeld { get; private set; } = [];
+
+    /// <summary>Reads <paramref name="worktree"/>; throws <see cref="InvalidDataException"/> when git cannot say what it holds.</summary>
+    public static UncommittedSnapshot Take(string worktree, string head) => Open(worktree, head, snapshot =>
     {
         var index = snapshot.Where("--path-format=absolute", "--git-path", "index");
         snapshot.StagedTree = snapshot.Git(snapshot.CopyOf(index), "write-tree");
@@ -52,13 +50,18 @@ internal sealed class UncommittedSnapshot : IDisposable
         snapshot.Tracked = [.. snapshot.Changed(snapshot.WorkingTree).Union(snapshot.Changed(snapshot.StagedTree)).Order(StringComparer.Ordinal)];
     });
 
-    /// <summary>A snapshot of <paramref name="head"/> itself, with no work on top.</summary>
-    public static UncommittedSnapshot Same(string directory, string head) => Open(directory, head, null, snapshot =>
-        snapshot.WorkingTree = snapshot.StagedTree = snapshot.HeadTree);
+    /// <summary>What is staged in a worktree whose folder is gone, read from <paramref name="record"/>, git's own folder for it.</summary>
+    public static UncommittedSnapshot Staged(string record, string head) => Open(record, head, snapshot =>
+    {
+        var index = Path.Combine(record, "index");
+        snapshot.WorkingTree = snapshot.HeadTree;
+        // No index at all is a worktree that never checked anything out.
+        snapshot.StagedTree = File.Exists(index) ? snapshot.Git(snapshot.CopyOf(index), "write-tree") : snapshot.HeadTree;
+        snapshot.Tracked = [.. snapshot.Changed(snapshot.StagedTree).Order(StringComparer.Ordinal)];
+    });
 
     /// <summary>The trees an archive entry's patches make of <paramref name="head"/>.</summary>
-    public static UncommittedSnapshot Of(string directory, string head, string entry, UncommittedManifest manifest,
-        IReadOnlyDictionary<string, string>? location = null) => Open(directory, head, location, snapshot =>
+    public static UncommittedSnapshot Of(string directory, string head, string entry, UncommittedManifest manifest) => Open(directory, head, snapshot =>
     {
         if (manifest.StagedTree == null)
         {
@@ -107,9 +110,9 @@ internal sealed class UncommittedSnapshot : IDisposable
         }
     }
 
-    private static UncommittedSnapshot Open(string directory, string head, IReadOnlyDictionary<string, string>? location, Action<UncommittedSnapshot> read)
+    private static UncommittedSnapshot Open(string directory, string head, Action<UncommittedSnapshot> read)
     {
-        var snapshot = new UncommittedSnapshot(directory, location ?? SafeDeleteGit.Environment);
+        var snapshot = new UncommittedSnapshot(directory);
         try
         {
             BorrowObjects(snapshot._scratch, snapshot.Where("--path-format=absolute", "--git-path", "objects"));
@@ -124,27 +127,38 @@ internal sealed class UncommittedSnapshot : IDisposable
         }
     }
 
-    // The former dydo clean wrote its patch under the user's diff settings. With diff.noprefix its paths have no a/ and
-    // b/ to drop, and dropping a folder instead could change another file, so the paths must be the ones it listed.
+    // The former dydo clean wrote its patch under the user's diff settings, so its paths may have no a/ and b/ to drop.
+    // The paths it changes must still be ones the entry lists.
     private string AppliedAsWritten(string patch, UncommittedManifest manifest)
     {
         var listed = manifest.Files!.Where(file => file.Kind == "tracked").Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
-        foreach (var strip in new[] { 1, 0 })
+        Strip = HoldsChanges(patch) ? PrefixDepth(patch) : 1;
+        var tree = Applied(patch, Strip);
+        var changed = Changed(tree).ToHashSet(StringComparer.Ordinal);
+        NotHeld = [.. listed.Except(changed).Order(StringComparer.Ordinal)];
+        return changed.IsSubsetOf(listed) ? tree : throw new InvalidDataException("tracked.patch does not apply to the files its entry lists");
+    }
+
+    // "diff --git" names a file twice. With prefixes the two never read the same; without them they do, except in a
+    // rename, which names the old path again on a line of its own.
+    private static int PrefixDepth(string patch)
+    {
+        const string header = "diff --git ";
+        string? names = null;
+        foreach (var line in File.ReadLines(patch, System.Text.Encoding.Latin1))
         {
-            try
+            if (line.StartsWith(header, StringComparison.Ordinal))
             {
-                var tree = Applied(patch, strip);
-                Strip = strip;
-                if (Changed(tree).All(listed.Contains))
-                    return tree;
+                names = line[header.Length..];
+                var middle = names.Length / 2;
+                if (names[middle] == ' ' && names[..middle] == names[(middle + 1)..])
+                    return 0;
             }
-            catch (InvalidDataException)
-            {
-                // Not written that way.
-            }
+            else if (names != null && (line.StartsWith("rename from ", StringComparison.Ordinal) || line.StartsWith("copy from ", StringComparison.Ordinal)))
+                return names.StartsWith(line[(line.IndexOf(" from ", StringComparison.Ordinal) + 6)..] + " ", StringComparison.Ordinal) ? 0 : 1;
         }
 
-        throw new InvalidDataException("tracked.patch does not apply to the files its entry lists");
+        return 1;
     }
 
     private string Applied(string patch, int strip)
@@ -202,7 +216,7 @@ internal sealed class UncommittedSnapshot : IDisposable
 
     private string Where(params string[] args)
     {
-        var result = GitRunner.RunIsolated(_directory, _location, ["rev-parse", .. args]);
+        var result = SafeDeleteGit.Read(_directory, ["rev-parse", .. args]);
         return result.Ok ? result.Text.TrimEnd('\r', '\n') : throw new InvalidDataException($"git rev-parse failed: {result.Error}");
     }
 
@@ -218,7 +232,7 @@ internal sealed class UncommittedSnapshot : IDisposable
 
     private GitResult Run(string? index, params string[] args)
     {
-        var environment = new Dictionary<string, string>(_location) { ["GIT_OBJECT_DIRECTORY"] = Path.Combine(_scratch, "objects") };
+        var environment = new Dictionary<string, string> { ["GIT_OBJECT_DIRECTORY"] = Path.Combine(_scratch, "objects") };
         if (index != null)
             environment["GIT_INDEX_FILE"] = index;
         return GitRunner.RunIsolated(_directory, environment, args);

@@ -48,7 +48,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     /// </summary>
     public void Write(string entry, WorktreeWork work, DateTime utcNow)
     {
-        var (tree, snapshot, plan) = (work.Tree, work.Snapshot!, work.Plan);
+        var (tree, snapshot, plan) = (work.Tree, work.Snapshot, work.Plan);
         ThrowIfLinked();
         var name = Path.GetFileName(entry);
         // git rm --cached leaves a file that is both a tracked deletion and an untracked or ignored file: one copy is enough.
@@ -84,9 +84,9 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 JsonSerializer.SerializeToUtf8Bytes(manifest, SafeDeleteJsonContext.Default.UncommittedManifest));
             checkpoint("before-proof");
             var written = Read(staging);
-            Prove(staging, tree.Path, written).Dispose();
+            Prove(staging, work.Directory, written).Dispose();
             if (plan.Tracked.Count > 0)
-                UncommittedRebuild.Rehearse(staging, written, tree.Path, plan.Tracked);
+                UncommittedRebuild.Rehearse(staging, written, work.Directory, plan.Tracked);
             var kept = Keeper(tree.Head!, work.Commits);
             SafeDeleteGit.Require(gitCommonDirectory, "update-ref", Anchor(name), kept, new string('0', kept.Length));
             anchor = kept;
@@ -209,7 +209,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     {
         var entries = Entries().Reverse().ToList();
         foreach (var (path, stamp) in entries)
-            output.WriteLine($"{Path.GetFileName(path)}: {Describe(path)}; expires {stamp + Retention:O}, or sooner past clean.archiveSizeCapMb; {Megabytes(SizeOf(path))} in {path}");
+            output.WriteLine($"{Path.GetFileName(path)}: {WorktreeEntry.OneLine(Describe(path))}; expires {stamp + Retention:O}, or sooner past clean.archiveSizeCapMb; {Megabytes(SizeOf(path))} in {path}");
         var stopped = Directory.Exists(_root) ? Directory.GetDirectories(_root, ".incomplete-*") : [];
         foreach (var path in stopped)
             output.WriteLine($"{Path.GetFileName(path)}: copy of a run that was stopped before it removed anything; retained in {path}");
@@ -299,8 +299,9 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     }
 
     // The patch holds what Git makes of a file (LFS, line endings, ident), so the file's own bytes are kept beside it.
+    // A path behind a link has none: a folder replaced by a link leads out of the worktree.
     private static bool HasOwnBytes(string worktree, string path) =>
-        new FileInfo(LinkSafeDelete.Extended(Path.Combine(worktree, path))) is { Exists: true, LinkTarget: null };
+        File.Exists(LinkSafeDelete.Extended(Path.Combine(worktree, path))) && ArchivePlan.LinkOnPath(worktree, path) == null;
 
     // One commit that has all of them as parents, so one ref keeps them; HEAD itself when there is no other.
     private string Keeper(string head, IReadOnlyList<string> commits)

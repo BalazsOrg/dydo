@@ -50,8 +50,7 @@ internal sealed partial class SafeDeleteService
         using var held = store.Lock();
         if (uncommitted.Find(id) is { } work)
         {
-            if (remote) throw new InvalidDataException("An uncommitted-work entry holds no remote branch; restore it without --remote");
-            try { new UncommittedRestore(repository, dependencies, output).Run(work, requestedBranch, requestedPath); }
+            try { new UncommittedRestore(repository, dependencies, output).Run(work, requestedBranch, requestedPath, remote); }
             catch (Exception ex) when (ArchiveFailure.Expected(ex)) { throw new InvalidDataException($"{ex.Message}; its files are in {work}", ex); }
             return;
         }

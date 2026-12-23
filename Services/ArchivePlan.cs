@@ -13,7 +13,8 @@ using DynaDocs.Serialization;
 /// is never read through: it goes to <see cref="Links"/> once, with its target, so the archive records it
 /// without copying anything out of the tree.
 /// Of the other files git ignores, one ignored by itself, such as <c>.env</c>, is in <see cref="Ignored"/> and kept.
-/// A folder ignored as a whole, or an ignored link, is only named in <see cref="LeftOut"/>, unless it is build output.
+/// A folder ignored as a whole, an ignored link and an untracked repository are only named in <see cref="LeftOut"/>,
+/// unless they are build output.
 /// </summary>
 internal sealed record ArchivePlan(
     IReadOnlyList<string> Tracked,
@@ -49,39 +50,17 @@ internal sealed record ArchivePlan(
             && !dydoRoots.Any(root => path.StartsWith(AgentsFolder(root), StringComparison.Ordinal))).ToLookup(path => !path.EndsWith('/') && LinkOnPath(worktree, path) == null);
         return new ArchivePlan(
             tracked,
-            WithoutLinks(worktree, untracked.Entries, links),
+            WithoutLinks(worktree, untracked.Entries.Where(path => !path.EndsWith('/')).ToArray(), links),
             WithoutLinks(worktree, kept, links),
             [.. others[true]],
             links,
-            [.. others[false]],
+            // Git lists an untracked repository as one folder; one that gets here can be cloned again.
+            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false]],
             evidence.Entries.Length - kept.Length);
     }
 
-    /// <summary>A Git repository of its own inside the worktree, untracked or ignored, whose commits no archive here would hold; or null.</summary>
-    public static string? NestedRepository(string worktree)
-    {
-        var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
-        var ignored = IgnoredTops(worktree);
-        if (new[] { untracked, ignored }.FirstOrDefault(result => !result.Ok) is { } failed)
-            throw new InvalidDataException($"git could not list its files: {failed.Error}");
-        // Git lists an untracked repository as one folder, and an ignored folder without looking inside.
-        return untracked.Entries.FirstOrDefault(path => path.EndsWith('/'))
-            ?? ignored.Entries.Where(path => path.EndsWith('/') && !InBuildFolder(path))
-                .Select(path => RepositoryIn(new DirectoryInfo(Path.Combine(worktree, path)), path)).FirstOrDefault(path => path != null);
-    }
-
-    private static string? RepositoryIn(DirectoryInfo folder, string path)
-    {
-        if (!folder.Exists || LinkSafeDelete.IsLink(folder))
-            return null;
-        var entries = folder.GetFileSystemInfos();
-        if (entries.Any(entry => entry.Name == ".git"))
-            return path;
-        return entries.OfType<DirectoryInfo>().Where(child => !BuildFolders.Contains(child.Name, StringComparer.OrdinalIgnoreCase))
-            .Select(child => RepositoryIn(child, $"{path}{child.Name}/")).FirstOrDefault(found => found != null);
-    }
-
-    private static GitResult IgnoredTops(string worktree) =>
+    /// <summary>What git ignores, a folder ignored as a whole as one path with a trailing slash.</summary>
+    internal static GitResult IgnoredTops(string worktree) =>
         GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
 
     // A trailing slash marks a folder, whose own name counts too.
@@ -213,7 +192,7 @@ internal sealed record ArchivePlan(
     }
 
     // The first link along relativePath, read without following it.
-    private static ArchiveLink? LinkOnPath(string worktree, string relativePath)
+    internal static ArchiveLink? LinkOnPath(string worktree, string relativePath)
     {
         var current = worktree;
         var walked = new List<string>();

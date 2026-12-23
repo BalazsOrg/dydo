@@ -10,8 +10,10 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
 {
     private readonly string _directory = repository.Directory;
 
-    public void Run(string entry, string? requestedBranch, string? requestedPath)
+    public void Run(string entry, string? requestedBranch, string? requestedPath, bool remote)
     {
+        if (remote)
+            throw new InvalidDataException("An uncommitted-work entry holds no remote branch; restore it without --remote");
         var manifest = UncommittedArchive.Read(entry);
         var head = manifest.Head!;
         if (!SafeDeleteGit.Read(_directory, "cat-file", "-e", head + "^{commit}").Ok)
@@ -25,20 +27,22 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
             .Select((commit, index) => (commit, $"refs/dydo-restored/{Path.GetFileName(entry)}/commit-{index:D4}"))
             .Where(kept => SafeDeleteGit.Ref(_directory, kept.Item2) == null).ToList();
         dependencies.Checkpoint("before-restore");
+        var rebuild = new UncommittedRebuild(entry, manifest, trees.Strip, path, SafeDeleteGit.Environment);
         RestoreUndo.Guard(_directory, output, undo =>
         {
             if (create)
                 undo.CreateRef("refs/heads/" + branch, head);
             undo.AddWorktree(path, branch ?? head);
             dependencies.Checkpoint("before-reconstruct");
-            new UncommittedRebuild(entry, manifest, trees.Strip, path, SafeDeleteGit.Environment).Fill(head);
-            using var rebuilt = UncommittedSnapshot.Take(path, head);
-            if (!rebuilt.SameTrees(trees))
-                throw new InvalidDataException("The rebuilt worktree differs from the entry");
+            rebuild.Fill(head);
             foreach (var (commit, name) in commits)
                 undo.CreateRef(name, commit);
         });
-        output.WriteLine($"Restored {Path.GetFileName(entry)} to {path}, {(branch == null ? $"detached at {head}" : $"on branch {branch}")}; archive retained");
+        output.WriteLine($"Restored {Path.GetFileName(entry)} to {WorktreeEntry.OneLine(path)}, {(branch == null ? $"detached at {head}" : $"on branch {WorktreeEntry.OneLine(branch)}")}; archive retained");
+        foreach (var missing in trees.NotHeld)
+            output.WriteLine($"  NOT RESTORED {WorktreeEntry.OneLine(missing)}: the entry lists it as changed but holds no change for it");
+        foreach (var (submodule, commit) in rebuild.MovedSubmodules)
+            output.WriteLine($"  submodule {WorktreeEntry.OneLine(submodule)} stood at {commit}, which was not staged");
         foreach (var (commit, name) in commits)
             output.WriteLine($"  {name} {commit}");
     }

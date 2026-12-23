@@ -28,7 +28,12 @@ public sealed class CleanSafetyTests : IDisposable
     [InlineData("ignored file")]
     [InlineData("intended to add")]
     [InlineData("untracked with git rm --cached")]
-    [Trait("Job", "trap: DYD-1261 and its review DYD-3807, dydo clean removed each of these with exit 0 and no copy, or one that did not come back; now each comes back from dydo archive restore, after a garbage collection too")]
+    [InlineData("attributes that change how an unchanged file reads")]
+    [InlineData("line endings set only in the worktree's own config")]
+    [InlineData("folder replaced by a link")]
+    [InlineData("folder replaced by a link, staged")]
+    [InlineData("file name git could read as a pattern")]
+    [Trait("Job", "trap: DYD-1261 and its reviews DYD-3807 and DYD-3882, dydo clean removed each of these with exit 0 and no copy, or one that did not come back; now each comes back from dydo archive restore, after a garbage collection too")]
     public void WorkTheFormerCleanLost_ComesBack(string kind)
     {
         var tree = kind == "commit on a detached HEAD" ? Path.Combine(_case.Root, "loose") : _case.AddWorktree("feature");
@@ -67,6 +72,29 @@ public sealed class CleanSafetyTests : IDisposable
                 break;
             case "untracked with git rm --cached":
                 Git(tree, "rm", "-q", "--cached", "readme.md");
+                break;
+            case "attributes that change how an unchanged file reads":
+                Write(tree, "crlf.txt", "a\r\nb\r\n");
+                Commit(tree, "a file with CRLF in the repository");
+                Write(tree, ".gitattributes", "*.txt text\n");
+                break;
+            case "line endings set only in the worktree's own config":
+                Git(tree, "config", "extensions.worktreeConfig", "true");
+                Git(tree, "config", "--worktree", "core.autocrlf", "true");
+                Write(tree, "readme.md", "crlf\r\n");
+                break;
+            case "folder replaced by a link" or "folder replaced by a link, staged":
+                Write(tree, "src/code.txt", "code\n");
+                Commit(tree, "a folder");
+                Directory.Delete(Path.Combine(tree, "src"), recursive: true);
+                Write(_case.Machine.Folder("outside"), "code.txt", "outside the tree\n");
+                Directory.CreateSymbolicLink(Path.Combine(tree, "src"), _case.Machine.Folder("outside"));
+                if (kind.EndsWith("staged", StringComparison.Ordinal))
+                    Git(tree, "add", "-A");
+                break;
+            case "file name git could read as a pattern":
+                Write(tree, ":(glob)x", "odd\n");
+                Git(tree, "--literal-pathspecs", "add", ":(glob)x");
                 break;
             case "edit a clean filter strips":
                 Git(_case.Main, "config", "filter.strip.clean", "sed s/secret/stripped/");
