@@ -23,10 +23,10 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
 
     public string? LandingOf(string tip, int pullRequest, string head)
     {
-        var merges = Lines(Ask($"list the merges in {CommitSha.Short(tip)}", "log", "--first-parent", "--merges", "--no-show-signature", "--format=%H%x09%P%x09%s", tip, "^" + head))
+        var commits = Lines(Ask($"list the landings in {CommitSha.Short(tip)}", "log", "--first-parent", "--no-show-signature", "--format=%H%x09%P%x09%s", tip, "^" + head))
             .Select(line => line.Split('\t', 3)).ToList();
-        var landing = merges.FirstOrDefault(merge => merge[2].StartsWith($"Merge pull request #{pullRequest} from ", StringComparison.Ordinal))
-            ?? merges.LastOrDefault(merge => merge[1].Split(' ').Skip(1).Contains(head));
+        var landing = commits.FirstOrDefault(commit => commit[2].StartsWith($"Merge pull request #{pullRequest} from ", StringComparison.Ordinal))
+            ?? commits.LastOrDefault(commit => commit[1].Split(' ').Skip(1).Contains(head));
         return landing?[0];
     }
 
