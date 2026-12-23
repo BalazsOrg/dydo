@@ -1,5 +1,4 @@
 import type { XYPosition } from '@xyflow/react';
-import type { ElkPort } from 'elkjs/lib/elk-api';
 import type { EdgeEnd, MapModel } from '../graph/mapModel';
 import type { Box, PlateLine } from './arrange';
 
@@ -21,8 +20,7 @@ interface Leg {
  */
 export class Crossings {
   private readonly boxes: ReadonlyMap<string, Box>;
-  /** The middle of each card, or of an expanded plate's header, clear of the edges to its children. */
-  private readonly middleOf: ReadonlyMap<string, number>;
+  private readonly middleHeights: ReadonlyMap<string, number>;
   private readonly expanded: ReadonlySet<string | null>;
   /** The plate each node is in, and the one whose level each edge is routed on. */
   private readonly plateOf = new Map<string, string | null>();
@@ -36,7 +34,7 @@ export class Crossings {
   /** @param boxes Each node's box as it stands; at this point, every plate's is its header. */
   constructor({ nodes, levels, inside }: MapModel, boxes: ReadonlyMap<string, Box>) {
     this.boxes = boxes;
-    this.middleOf = new Map([...boxes].map(([id, { height }]) => [id, height / 2]));
+    this.middleHeights = new Map([...boxes].map(([id, { height }]) => [id, height / 2]));
     this.expanded = new Set(levels.map(({ plate }) => plate));
     this.inside = new Set(inside);
     nodes.forEach((node) => this.plateOf.set(node.id, node.parentId));
@@ -59,22 +57,21 @@ export class Crossings {
 
   /** How far down its card a line meets it: where it comes out of an expanded plate, beside that plate's header, or at a card's middle. */
   heightAt({ child, key }: Pick<Line, 'child' | 'key'>): number {
-    return this.legs.get(`${child} ${key}`)?.points.at(-1)?.y ?? this.middleOf.get(child) ?? 0;
+    return this.comesOut(child, key) ?? this.middleOf(child);
   }
 
-  /** What ELK joins an end of an edge or a line to: the card, or a port of an expanded plate, one for each line out of it. */
-  port(end: EdgeEnd | Line, ports: Map<string, ElkPort[]>): string {
-    const { child, key, side } = 'path' in end ? { child: end.path[0] ?? '', key: keyOf(end), side: end.side } : end;
-    const own = ports.get(child);
-    const box = this.boxes.get(child);
-    if (own === undefined || box === undefined || !this.expanded.has(child)) return child;
-    const y = this.heightAt({ child, key });
-    const port = `${child}:${side}:${String(y)}`;
-    if (!own.some((known) => known.id === port)) {
-      const [x, elkSide] = side === 'source' ? [box.width, 'EAST'] : [0, 'WEST'];
-      own.push({ id: port, x, y, width: 0, height: 0, layoutOptions: { 'elk.port.side': elkSide } });
-    }
-    return port;
+  /** How far down an expanded plate the line comes out of it, or undefined where it ends at the card itself. */
+  comesOut(card: string, key: string): number | undefined {
+    return this.legs.get(`${card} ${key}`)?.points.at(-1)?.y;
+  }
+
+  /** The middle of a card, or of an expanded plate's header, clear of the edges to its children. */
+  middleOf(card: string): number {
+    return this.middleHeights.get(card) ?? 0;
+  }
+
+  isExpanded(card: string): boolean {
+    return this.expanded.has(card);
   }
 
   addMiddle(edge: string, points: XYPosition[]): void {

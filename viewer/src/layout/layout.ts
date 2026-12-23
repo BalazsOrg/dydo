@@ -1,12 +1,12 @@
 import ELK from 'elkjs/lib/elk-api';
 import elkWorkerUrl from 'elkjs/lib/elk-worker.min.js?url';
-import type { ELK as Elk, ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
+import type { ELK as Elk, ElkExtendedEdge } from 'elkjs/lib/elk-api';
 import type { XYPosition } from '@xyflow/react';
-import type { LevelLink, MapLevel, MapModel } from '../graph/mapModel';
-import type { MapGroup } from '../graph/mapOrder';
+import type { MapLevel, MapModel } from '../graph/mapModel';
 import { arrange, type Box, type Size } from './arrange';
 import { cardSize } from './cardSize';
-import { Crossings, type Line } from './crossings';
+import { Crossings } from './crossings';
+import { elkLevel } from './elkLevel';
 import { toFlow, type MapFlow } from './toFlow';
 
 /** Above the sub-issues of a plate, below its header, is room for the collapse pill. */
@@ -28,29 +28,12 @@ export async function layoutMap(elk: Elk, model: MapModel): Promise<MapFlow> {
   return toFlow(model, boxes, crossings.routes());
 }
 
-const LAYERED: Record<string, string> = {
-  'elk.algorithm': 'layered',
-  'elk.direction': 'RIGHT',
-  'elk.padding': '[top=0,left=0,bottom=0,right=0]',
-  'elk.edgeRouting': 'ORTHOGONAL',
-  'elk.layered.mergeEdges': 'true',
-  // Cards of one column keep the order of `elk.position`, so the group's longest chain, listed first, is its top row.
-  'elk.layered.crossingMinimization.semiInteractive': 'true',
-  'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-  'elk.layered.spacing.edgeNodeBetweenLayers': '14',
-  'elk.layered.spacing.edgeEdgeBetweenLayers': '6',
-  'elk.spacing.nodeNode': '18',
-  'elk.spacing.edgeNode': '16',
-  'elk.spacing.edgeEdge': '8',
-};
-
 async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, crossings: Crossings): Promise<void> {
   const { plate, order } = level;
   const groups = [...(order.mainline === null ? [] : [order.mainline]), ...order.rest];
   const linked = groups.filter((group) => group.ids.length > 1);
   const lines = plate === null ? [] : crossings.linesIn(plate);
-  const laidOut = linked.length === 0 ? [] : ((await elk.layout(elkLevel(linked, level.links, lines, boxes, crossings))).children ?? []);
+  const laidOut = linked.length === 0 ? [] : ((await elk.layout(elkLevel(level, linked, lines, boxes, crossings))).children ?? []);
   const shapes = new Map(linked.map((group, index) => [group, laidOut[index]]));
 
   const blocks = groups.map((group) => ({
@@ -88,61 +71,6 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
     }
   });
   if (plate !== null) boxes.set(plate, { x: 0, y: 0, width, height: size.height + top + PLATE_PADDING.side });
-}
-
-/**
- * The linked groups of one level, each laid out for itself; `arrange` places them, so where ELK puts them is ignored.
- * A line to the plate's side ends at a point beside its group, so ELK routes it clear of the cards and the other lines.
- */
-function elkLevel(groups: MapGroup[], links: LevelLink[], lines: Line[], boxes: Map<string, Box>, crossings: Crossings): ElkNode {
-  return {
-    id: 'level',
-    layoutOptions: { 'elk.algorithm': 'box' },
-    children: groups.map(({ ids, chain }, index): ElkNode => {
-      const ports = new Map<string, ElkPort[]>(ids.map((id) => [id, []]));
-      const edges = links
-        .filter((link) => ids.includes(link.from))
-        .map((link) => ({
-          id: link.edge.id,
-          sources: [crossings.port(link.source, ports)],
-          targets: [crossings.port(link.target, ports)],
-          layoutOptions: {
-            // A related link never turns a blocking one around.
-            'elk.layered.priority.direction': link.blocks ? '10' : '0',
-            // The chain stays one straight row, however many others pull at its cards.
-            'elk.layered.priority.straightness': chain[chain.indexOf(link.from) + 1] === link.to ? '1000' : '0',
-          },
-        }));
-      const own = lines.filter((line) => ids.includes(line.child));
-      const besides = own.map((line, place): ElkNode => ({
-        id: `beside:${line.key}`,
-        width: 0,
-        height: 0,
-        layoutOptions: {
-          'elk.position': `(0,${String(ids.length + place)})`,
-          'elk.layered.layering.layerConstraint': line.side === 'source' ? 'LAST_SEPARATE' : 'FIRST_SEPARATE',
-        },
-      }));
-      const ways = own.map((line) => {
-        const [card, beside] = [crossings.port(line, ports), `beside:${line.key}`];
-        return { id: line.key, sources: [line.side === 'source' ? card : beside], targets: [line.side === 'source' ? beside : card] };
-      });
-      return {
-        id: `group:${String(index)}`,
-        layoutOptions: LAYERED,
-        children: [...ids.map((id, place): ElkNode => {
-          const cardPorts = ports.get(id) ?? [];
-          return {
-            id,
-            ...sizeOf(boxes.get(id)),
-            ports: cardPorts,
-            layoutOptions: { 'elk.position': `(0,${String(place)})`, ...(cardPorts.length > 0 ? { 'elk.portConstraints': 'FIXED_POS' } : {}) },
-          };
-        }), ...besides],
-        edges: [...edges, ...ways],
-      };
-    }),
-  };
 }
 
 function sizeOf(box: Partial<Size> | undefined): Size {
