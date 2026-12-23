@@ -1,0 +1,44 @@
+"""What knip cannot see: the files other programs load by path, and the exports they read from them."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import gate_knip
+from workflow_fixtures import ROOT
+
+VIEW = 'claims/statechart/dispatch/view.mjs'
+
+
+class LoadedByPathTests(unittest.TestCase):
+    def test_a_view_is_an_entry_and_a_file_beside_it_is_not(self):
+        """Job: contract: coverage-tools-statics.md, a file another program loads by path is an entry of the graph."""
+        beside = 'claims/statechart/dispatch/helper.mjs'
+        model = gate_knip.workspace_model(ROOT, [VIEW, beside, 'statechart/captain/view.mjs'])
+        root = model['config']['workspaces'][gate_knip.PACKAGE_ROOTS['.']]
+        self.assertEqual(sorted([VIEW, 'statechart/captain/view.mjs']), sorted(root['entry']))
+        self.assertIn(beside, root['project'])
+
+    def test_every_listed_entry_exists(self):
+        """Job: trap: DYD-3706, a listed file that moved leaves its successor reported and the list stale."""
+        packages = [ROOT / folder for folder in gate_knip.PACKAGE_ROOTS]
+        repository = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_discovery.cjs', 'install.js',
+                      'bin/dydo', 'bin/dydo.cjs', 'knip_reporter.mjs', 'setup-skills.mjs'}
+        for entry in gate_knip.HOST_ENTRIES - repository:
+            with self.subTest(entry=entry):
+                self.assertTrue(any((folder / entry).is_file() for folder in packages))
+
+    def test_only_the_names_a_loader_reads_are_held(self):
+        """Job: trap: DYD-3706, holding every export of a loaded file would hide a dead one."""
+        def finding(path, name, gate='knip-exports'):
+            return {'gate': gate, 'path': path, 'diagnostic': {'name': name}}
+        coverage = 'DynaDocs.Tests/coverage/javascript_coverage.cjs'
+        for held in (finding(VIEW, 'step'), finding(coverage, 'join')):
+            self.assertTrue(gate_knip.read_by_name(held), held)
+        for judged in (finding(VIEW, 'helper'), finding(VIEW, 'step', 'knip-files'), finding(coverage, 'step'),
+                       finding('npm/lib/download.js', 'state'), finding('claims/statechart/view.mjs', 'state')):
+            self.assertFalse(gate_knip.read_by_name(judged), judged)
+
+
+if __name__ == '__main__':
+    unittest.main()

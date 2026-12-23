@@ -16,6 +16,8 @@ ISSUES = ('files', 'exports', 'nsExports', 'duplicates', 'unresolved')
 VIEW = re.compile(r'(claims/statechart/[^/]+|statechart/captain'
                   r'|skills/engineering/statechart/scripts/test/corpus/[^/]+)/view\.mjs')
 VIEW_EXPORTS = {'state', 'step', 'group', 'colors', 'title'}
+# The driver in tests/coverage_metric_fixtures.py requires this one by path.
+REQUIRED = {'DynaDocs.Tests/coverage/javascript_coverage.cjs': {'join'}}
 HOST_ENTRIES = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_discovery.cjs',
                 'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs', 'setup-skills.mjs',
                 'javascript_coverage.cjs',  # run by gate_adapter.py's coverage rows
@@ -129,9 +131,9 @@ def issue_findings(root, paths, rows):
 
 
 def read_by_name(finding):
-    """An export the statechart CLI reads from a view it loads, which no import can show."""
-    return (finding['gate'] == 'knip-exports' and VIEW.fullmatch(finding['path']) is not None
-            and finding['diagnostic'].get('name') in VIEW_EXPORTS)
+    """An export another program reads from a file it loads by path, which no import can show."""
+    names = VIEW_EXPORTS if VIEW.fullmatch(finding['path']) else REQUIRED.get(finding['path'], ())
+    return finding['gate'] == 'knip-exports' and finding['diagnostic'].get('name') in names
 
 
 def normalize_report(root, model, rows):
@@ -148,7 +150,7 @@ def normalize_report(root, model, rows):
     except (ValueError, KeyError, TypeError) as error:
         errors.append({'message': str(error)})
     held = [item for item in findings if read_by_name(item)]
-    return result({'model': model, 'native': rows, 'viewExports': held},
+    return result({'model': model, 'native': rows, 'readByName': held},
                   [item for item in findings if item not in held], errors)
 
 
@@ -181,7 +183,7 @@ def collect_knip(runner, graph='javascript'):
         return result({'model': model}, errors=[*model['errors'], {'message': 'Native Knip execution failed', 'command': row}])
     rows = [json.loads(line) for line in Path(row['stdout']).read_text(encoding='utf-8').splitlines() if line.strip()]
     answer = normalize_report(runner.root, model, rows)
-    if row['exit_code'] == 1 and not (answer['findings'] or answer['facts']['viewExports']):
+    if row['exit_code'] == 1 and not (answer['findings'] or answer['facts']['readByName']):
         answer['errors'].append({'message': 'Native Knip failed without accounted issues', 'command': row})
         answer['status'] = 'error'
     return answer
