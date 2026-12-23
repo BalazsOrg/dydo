@@ -51,7 +51,7 @@ For the 4.0.0 release entry.
 - `DynaDocs.Tests/coverage/code_check.py`, `code_check_manifest.py`, `code_check_memory.py`,
   `code_check_rows.py`, `code_check.json` (was `gap_check.json`), `gap_check.py`,
   `sync_testing_example.py`, `gate_inventory.py` and `release_static.py`
-- `DynaDocs.Tests/coverage/tests/`: `test_runner_old_name.py` (new), `facade_fixture.py`,
+- `DynaDocs.Tests/coverage/tests/`: `test_runner_old_name.py` (new), `facade_fixture.py`, `test_adapter_main.py`,
   `test_facade_grammar.py`, `test_facade_suite_verdict.py`, `test_gates_inventory.py`,
   `test_isolated_runner.py`, `test_release_gates.py` and `test_shipped_manifest.py`
 - `.github/workflows/ci.yml` and `release.yml`; `.github/actions/`: `changed-static`, `dotnet-tests`,
