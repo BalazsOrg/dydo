@@ -40,16 +40,24 @@ public sealed class ArchiveBackslashNameTests : ArchiveCaseBase
 
     private async Task<string> DryRunKeepingEverything(string tree, int expectedExit)
     {
-        var files = TreeState.Of(tree);
+        var entries = Snapshot(tree);
         var targets = Targets();
 
         var result = await DydoAsync("archive", "worktree", tree, "--dry-run");
 
         var output = result.Stdout + result.Stderr;
         Assert.True(result.ExitCode == expectedExit, $"exit {result.ExitCode}, expected {expectedExit}:\n{output}");
-        Assert.Equal(files, TreeState.Of(tree));
+        Assert.Equal(entries, Snapshot(tree));
         Assert.Equal(targets, Targets());
         Assert.False(Path.Exists(ArchiveRoot), $"Unexpected archive at {ArchiveRoot}");
         return output;
     }
+
+    // The names as they are on disk: TreeState writes a backslash as a slash, the very mix-up under test.
+    private static (string Name, string? Bytes)[] Snapshot(string root) =>
+        Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal)
+            .Select(path => (Path.GetRelativePath(root, path),
+                Directory.Exists(path) ? null : Convert.ToHexString(File.ReadAllBytes(path))))
+            .ToArray();
 }
