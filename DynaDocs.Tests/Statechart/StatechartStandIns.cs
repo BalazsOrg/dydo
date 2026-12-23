@@ -4,7 +4,6 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
@@ -98,7 +97,7 @@ internal static class StatechartStandIns
         ["schema"] = 1, ["protocol"] = 1,
         ["platforms"] = new JsonArray(new JsonObject
         {
-            ["rid"] = RuntimeInformation.RuntimeIdentifier,
+            ["rid"] = StatechartRuntime.Identifier,
             ["node"] = Row(root, "/node/node.tar.gz", served),
             ["java"] = Row(root, "/java/java.tar.gz", served)
         }),

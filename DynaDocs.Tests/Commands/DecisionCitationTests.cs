@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
 [Collection("Integration")]
-[Trait("Job", "contract: DR 066 §4, dydo check validates the slugs in a decision record's applies and weighed")]
+[Trait("Job", "contract: DR 066 §4 and DYD-2943, dydo check reads each slug a decision record cites and fails only for one its project certainly lacks")]
 public sealed class DecisionCitationTests : IDisposable
 {
     private const string Reference = "---\narea: general\ntype: reference\n---\n\n";
@@ -35,6 +35,9 @@ public sealed class DecisionCitationTests : IDisposable
     [Theory]
     [InlineData("applies: acme-no", "Line 6: applies cites 'acme-no'")]
     [InlineData("applies: [acme-time, 'acme-no']", "Line 6: applies cites 'acme-no'")]
+    [InlineData("applies: acme-design", "Line 6: applies cites 'acme-design'")]
+    [InlineData("applies: acme-tim", "Line 6: applies cites 'acme-tim'")]
+    [InlineData("applies: acme-part", "Line 6: applies cites 'acme-part'")]
     [InlineData("applies: [acme-time,\n  acme-no]", "Line 7: applies cites 'acme-no'")]
     [InlineData("applies:\n  - acme-time\n  - acme-no", "Line 8: applies cites 'acme-no'")]
     [InlineData("weighed: acme-no over acme-time, because now", "Line 6: weighed winner cites 'acme-no'")]
@@ -48,8 +51,75 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
-    public void MentionsAndCrossReferencesDeclareNothing() =>
-        Check(Decide("applies: [acme-prose, acme-example, acme-listed]"), errors: 3, warnings: 0);
+    public void AMentionNeitherDeclaresNorRulesOutASlug()
+    {
+        var output = Check(Decide("applies: [acme-prose, acme-example, acme-listed]"), errors: 0, warnings: 3);
+        Assert.Contains("applies cites 'acme-prose', which dydo cannot confirm: skills/engineering/acme-principles/SKILL.md mentions it", output);
+        Assert.Contains("applies cites 'acme-listed', which dydo cannot confirm: the document titled 'acme Axioms' mentions it", output);
+    }
+
+    [Theory]
+    [InlineData("SKILL.md", "  - [acme-more](resources/acme-more.md) - Nested.\n")]
+    [InlineData("SKILL.md", "\n## More\n\n| Slug | When |\n| --- | --- |\n| [acme-more](resources/acme-more.md) | Now |\n")]
+    [InlineData("SKILL.md", "\n## More\n\n[acme-more](resources/acme-more.md) - No bullet.\n")]
+    [InlineData("SKILL.md", "- [acme-other](resources/acme-other.md), [acme-more](resources/acme-more.md) - Two links.\n")]
+    [InlineData("SKILL.md", "\n## More\n\n> - [acme-more](resources/acme-more.md) - Quoted.\n")]
+    [InlineData("SKILL.md", "\n## More\n\n**More.** Named only by its title.\n")]
+    [InlineData("SKILL.md", "\n### acme-more\n\nIts own heading.\n")]
+    [InlineData("SKILL.md", "- [acme-other](resources/acme-other.md) - One.\n\n  **More.** Under another entry.\n")]
+    [InlineData("axioms.md", "\n### acme-more\n\nBelow another axiom.\n")]
+    [InlineData("axioms.md", "\n### More\n\nNamed only by its title.\n")]
+    [InlineData("axioms.md", "\n- **acme-more** as a list item\n")]
+    [InlineData("axioms.md", "\nAlso _acme-more_, in emphasis.\n")]
+    [InlineData("retired.md", "\nacme-more | Text | retired | Gone |\n")]
+    public void ASlugDeclaredInALayoutDydoDoesNotReadIsNeverAnError(string source, string addition)
+    {
+        var file = Source(source);
+        File.WriteAllText(file, File.ReadAllText(file).Replace("## Related\n", "") + addition);
+        var output = Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1);
+        Assert.Contains("applies cites 'acme-more', which dydo cannot confirm", output);
+        Assert.Contains(Named(source), output);
+    }
+
+    [Fact]
+    public void APrincipleWhoseIndexEntryIsMissingIsNeverAnError()
+    {
+        Write("skills/engineering/acme-principles/resources/acme-more.md", "# More\n");
+        Assert.Contains("skills/engineering/acme-principles/resources/acme-more.md",
+            Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
+    public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()
+    {
+        foreach (var copy in Enumerable.Range(1, 5))
+            Write($"manual/law/acme/copy-{copy}.md", Reference + "# acme Axioms\n\n### acme-more\n");
+        var output = Check(Decide("applies: [acme-more, acme-time]"), errors: 0, warnings: 1);
+        Assert.Contains("cannot confirm: the document titled 'acme Axioms' exists 6 times\n", output.ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("acme-time , ", 40, "")]
+    [InlineData("acme-time , ", 40, "# why\n  acme-time]")]
+    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n]")]
+    [InlineData(" ", 100_000, "#")]
+    [Trait("Job", "trap: DYD-3852 a list dydo cannot read doubled the check's time with each entry")]
+    public void AListDydoCannotReadIsGivenUpAtOnce(string part, int count, string end)
+    {
+        var output = Check(Decide("applies: [acme-time" + string.Concat(Enumerable.Repeat(part, count)) + end), errors: 0, warnings: 1);
+        Assert.Contains("Line 6: applies has an entry dydo cannot read", output);
+    }
+
+    [Theory]
+    [InlineData("applies: [{0}]")]
+    [InlineData("weighed: acme-time over {0}, because now")]
+    [Trait("Job", "trap: DYD-3851 a slug of 40,000 characters exhausted memory")]
+    public void ASlugFarTooLongIsOneShortWarning(string fields)
+    {
+        var output = Check(Decide(string.Format(fields, "a" + string.Concat(Enumerable.Repeat("-a", 20_000)))), errors: 0, warnings: 1);
+        Assert.True(output.Length < 2_000, $"{output.Length} characters of output");
+    }
 
     [Theory]
     [InlineData("skills/engineering/acme-principles/SKILL.md", null)]
@@ -65,12 +135,7 @@ public sealed class DecisionCitationTests : IDisposable
         if (content != null) Write(source, content);
         var output = Check(Decide("applies: [acme-no]"), errors: 0, warnings: 1);
         Assert.Contains("applies cites 'acme-no'", output);
-        Assert.Contains(Path.GetFileName(source) switch
-        {
-            "SKILL.md" => "skills/engineering/acme-principles/SKILL.md",
-            "axioms.md" => "acme Axioms",
-            _ => "acme Retired Principles",
-        }, output);
+        Assert.Contains(Named(Path.GetFileName(source)), output);
     }
 
     [Fact]
@@ -119,6 +184,7 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("applies:\n  - 'acme-time")]
     [InlineData("applies: acme-time\napplies: acme-time")]
     [InlineData("weighed: acme-time beats acme-design-simple")]
+    [InlineData("weighed: acme-time over acme-design-simple. Because now")]
     [InlineData("weighed: [acme-time over acme-design-simple, because now]")]
     public void AnUnreadableEntryIsAWarning(string fields) => Check(Decide(fields), errors: 0, warnings: 1);
 
@@ -127,6 +193,7 @@ public sealed class DecisionCitationTests : IDisposable
         Check(Decide("weighed:\n  - 'unfinished\n  - acme-one over acme-two, because now"), errors: 2, warnings: 1);
 
     [Fact]
+    [Trait("Job", "contract: dydo check <path> reports only on the decision records it selects")]
     public void OnlySelectedDecisionRecordsAreReported()
     {
         var selected = Decide("applies: acme-selected");
@@ -140,10 +207,20 @@ public sealed class DecisionCitationTests : IDisposable
         Assert.Contains("acme-neighbor", folder);
     }
 
+    private string Source(string name) =>
+        Path.Combine(_root, name == "SKILL.md" ? "skills/engineering/acme-principles" : "manual/law/acme", name);
+
+    private static string Named(string source) => source switch
+    {
+        "SKILL.md" => "skills/engineering/acme-principles/SKILL.md",
+        "axioms.md" => "the document titled 'acme Axioms'",
+        _ => "the document titled 'acme Retired Principles'",
+    };
+
     private void Law(string name)
     {
         Write($"skills/engineering/{name}-principles/SKILL.md",
-            $"---\nname: {name}-principles\n---\n\n# Principles\n\nSee `{name}-prose`.\n\n```\n- [{name}-example](resources/{name}-example.md)\n```\n\n" +
+            $"---\nname: {name}-principles\n---\n\n# Principles\n\nSee `{name}-prose`, not `counter{name}-part`.\n\n```\n- [{name}-example](resources/{name}-example.md)\n```\n\n" +
             $"## Design\n\n- [{name}-design-simple](resources/{name}-design-simple.md) - When choosing. Prefer simplicity.\n");
         Write($"manual/law/{name}/axioms.md", Reference + $"# {name} Axioms\n\n## {name}-time\n\n- `{name}-listed`\n\n## Related\n");
         Write($"manual/law/{name}/retired.md", Reference + $"# {name} Retired Principles\n\n{Register}\n## Related\n");
