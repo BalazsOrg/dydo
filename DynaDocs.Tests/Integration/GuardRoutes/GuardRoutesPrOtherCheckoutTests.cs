@@ -8,8 +8,7 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// <summary>
 /// What the PR-ready check's refusal tells an agent whose PR branch sits in a checkout other than the
 /// call's (dydo/understand/guard-system-enforcement.md, Also Enforced, the PR-ready check): <c>wt</c>
-/// is a linked worktree holding the pushed branch <c>topic</c>, and the call runs in the project. Each
-/// case follows the refusal's own words to an allowed call.
+/// is a linked worktree holding the pushed branch <c>topic</c>, and the call runs in the project.
 /// </summary>
 [Collection("Integration")]
 public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
@@ -69,6 +68,8 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
 
         Assert.True(Decision(refused) == "deny", refused.Stderr);
         Assert.Contains($"Checked: {Wt}", refused.Stderr);
+        // Git then merges only what the command names, so it must name the upstream the check compared.
+        Git(Wt, "config", "merge.defaultToUpstream", "false");
         var merged = RunOffered(refused.Stderr);
         Assert.True(merged.Ok, merged.Error);
 
@@ -113,16 +114,16 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
     }
 
     /// <summary>
-    /// Runs the refusal's command in the worktree its Checked line names. It holds no path and nothing a
-    /// shell reads specially, so its words are what any shell passes to git.
+    /// Runs the refusal's command in the worktree its Checked line names. It is the same text every time,
+    /// and its one quoted word expands in no shell, so dropping the quotes leaves the words git is passed.
     /// </summary>
     private GitResult RunOffered(string refusal)
     {
         var offered = FastForward().Match(refusal);
         Assert.True(offered.Success, $"the refusal should end a line with the fast-forward command\n{refusal}");
-        return GitRunner.Run(Wt, offered.Groups["args"].Value.Split(' '));
+        return GitRunner.Run(Wt, offered.Groups["args"].Value.Replace("\"", "", StringComparison.Ordinal).Split(' '));
     }
 
-    [GeneratedRegex(@"git (?<args>merge --ff-only[a-z -]*)\r?$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"git (?<args>merge --ff-only[^\r\n]*)\r?$", RegexOptions.Multiline)]
     private static partial Regex FastForward();
 }
