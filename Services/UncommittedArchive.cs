@@ -21,6 +21,9 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     public const string FolderName = ".uncommitted";
 
+    /// <summary>The kind, and folder, of a tracked file's own bytes, kept when a Git filter changes them on the way in.</summary>
+    public const string Working = "working";
+
     private const string StampFormat = "yyyyMMdd'T'HHmmss'Z'";
     private readonly string _root = Path.Combine(gitCommonDirectory, "dydo", "safe-delete-archive", FolderName);
     private readonly string _former = Path.Combine(gitCommonDirectory, "dydo", "clean-archive");
@@ -67,6 +70,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 Files =
                 [
                     .. plan.Tracked.Select(path => new UncommittedFile(path, "tracked", SizeOf(Path.Combine(tree.Path, path)))),
+                    .. Filtered(tree.Path, plan.Tracked).Select(path => Copy(tree.Path, path, Working, staging)),
                     .. plan.Untracked.Select(path => Copy(tree.Path, path, "untracked", staging)),
                     .. plan.Evidence.Select(path => Copy(tree.Path, path, "evidence", staging)),
                 ],
@@ -129,7 +133,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         var manifest = JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(entry, "manifest.json")), SafeDeleteJsonContext.Default.UncommittedManifest);
         // Links came later than the first entries; every other field was always written.
         if (manifest is not { Worktree.Length: > 0, Head.Length: 40 or 64, Files: not null } || !manifest.Head.All(char.IsAsciiHexDigit)
-            || manifest.Files.Any(file => file is not { Path.Length: > 0, Kind: "tracked" or "untracked" or "evidence" })
+            || manifest.Files.Any(file => file is not { Path.Length: > 0, Kind: "tracked" or Working or "untracked" or "evidence" })
             || manifest.Links?.Any(link => link is not { Path.Length: > 0, Target.Length: > 0 }) == true)
             throw new InvalidDataException("Invalid manifest.json");
         return manifest;
@@ -146,6 +150,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     /// </summary>
     public List<string> Prune(DateTime utcNow, IReadOnlySet<string> keep, bool dryRun)
     {
+        if (!dryRun)
+            KeepFormerCommits();
         var pruned = new List<string>();
         var remaining = new List<(string Path, long Bytes)>();
         foreach (var (path, stamp) in Entries())
@@ -168,13 +174,27 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return pruned;
     }
 
+    // The former dydo clean did not keep an entry's commit, so a garbage collection could take it before the entry expired.
+    private void KeepFormerCommits()
+    {
+        foreach (var entry in Entries().Select(entry => entry.Path).Where(path => Path.GetDirectoryName(path) == _former))
+        {
+            var name = Path.GetFileName(entry);
+            if (TryRead(entry) is { } manifest && !Anchored(name) && SafeDeleteGit.Read(gitCommonDirectory, "cat-file", "-e", manifest.Head + "^{commit}").Ok)
+                SafeDeleteGit.Read(gitCommonDirectory, "update-ref", "--", Anchor(name), manifest.Head!, new string('0', manifest.Head!.Length));
+        }
+    }
+
     /// <summary>Prints every entry, newest first, with what it holds and when it expires; false when there is none.</summary>
     public bool List(TextWriter output)
     {
         var entries = Entries().Reverse().ToList();
         foreach (var (path, stamp) in entries)
             output.WriteLine($"{Path.GetFileName(path)}: {Describe(path)}; expires {stamp + Retention:O}, or sooner past clean.archiveSizeCapMb; {Megabytes(SizeOf(path))} in {path}");
-        return entries.Count > 0;
+        var stopped = Directory.Exists(_root) ? Directory.GetDirectories(_root, ".incomplete-*") : [];
+        foreach (var path in stopped)
+            output.WriteLine($"{Path.GetFileName(path)}: copy of a run that was stopped before it removed anything; retained in {path}");
+        return entries.Count + stopped.Length > 0;
     }
 
     // Every folder from the git directory down to an entry is real, so what is enumerated is inside it.
@@ -211,7 +231,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             if (!dryRun)
             {
                 LinkSafeDelete.DeleteTree(path);
-                if (Path.GetDirectoryName(path) == _root && Anchored(name))
+                if (Anchored(name))
                     SafeDeleteGit.Read(gitCommonDirectory, "update-ref", "--no-deref", "-d", Anchor(name));
             }
         }
@@ -241,15 +261,36 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     private static string Describe(string entry)
     {
+        if (TryRead(entry) is not { } manifest)
+            return "uncommitted work (no readable manifest.json)";
+        var files = manifest.Files!.Count(file => file.Kind != Working);
+        var links = manifest.Links is { Count: > 0 } some ? $", {some.Count} link(s)" : "";
+        return $"uncommitted work of {manifest.Worktree}, {files} file(s){links} on {manifest.Branch ?? "a detached HEAD"} at {manifest.Head}";
+    }
+
+    private static UncommittedManifest? TryRead(string entry)
+    {
         try
         {
-            var manifest = Read(entry);
-            var links = manifest.Links is { Count: > 0 } some ? $", {some.Count} link(s)" : "";
-            return $"uncommitted work of {manifest.Worktree}, {manifest.Files!.Count} file(s){links} on {manifest.Branch ?? "a detached HEAD"} at {manifest.Head}";
+            return Read(entry);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
-            return "uncommitted work (no readable manifest.json)";
+            return null;
+        }
+    }
+
+    // A patch holds what a clean filter (LFS, a notebook stripper) makes of a file, so such a file is copied as it is too.
+    private static IEnumerable<string> Filtered(string worktree, IReadOnlyList<string> tracked)
+    {
+        foreach (var paths in tracked.Where(path => new FileInfo(Path.Combine(worktree, path)) is { Exists: true, LinkTarget: null }).Chunk(200))
+        {
+            var listed = GitRunner.RunIsolated(worktree, SafeDeleteGit.Environment, ["check-attr", "-z", "filter", "--", .. paths]);
+            if (!listed.Ok)
+                throw new InvalidDataException($"git could not read its attributes: {listed.Error}");
+            // Three fields per file: its path, the attribute's name and its value.
+            foreach (var field in listed.Entries.Chunk(3).Where(field => field[2] is not ("unspecified" or "unset")))
+                yield return field[0];
         }
     }
 

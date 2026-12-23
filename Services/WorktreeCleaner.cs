@@ -28,8 +28,8 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             var archive = ArchiveCleanup.Open(repository, currentDirectory, dependencies);
             var store = new SafeDeleteStore(repository.Root, output);
             using var held = dryRun ? null : Hold(store);
-            return Clean(new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), dryRun, dependencies.Now().UtcDateTime),
-                targets, all);
+            return Clean(new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), all, dryRun, dependencies.Now().UtcDateTime),
+                targets);
         }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {
@@ -37,17 +37,17 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         }
     }
 
-    private int Clean(Run run, IReadOnlyList<string> targets, bool all)
+    private int Clean(Run run, IReadOnlyList<string> targets)
     {
         var problem = false;
-        foreach (var (target, tree) in Select(run.Repository.Trees, targets, all))
+        foreach (var (target, tree) in Select(run.Repository.Trees, targets, run.All))
         {
             var outcome = tree == null
                 ? new Outcome($"skipped {target}: not a worktree of this repository", Removed: false, Failed: false)
                 : CleanOne(tree, run);
             output.WriteLine(outcome.Line);
             // A named worktree that was not removed is a refusal; --all skips are expected.
-            problem |= outcome.Failed || (!all && !outcome.Removed);
+            problem |= outcome.Failed || (!run.All && !outcome.Removed);
         }
 
         problem |= !ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.Written, run.DryRun, output);
@@ -110,7 +110,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (tree.Locked)
             return "it is locked";
         if (!Directory.Exists(tree.Path))
-            return null;
+            return run.All ? "its folder is missing, perhaps on a drive that is not mounted; name it to drop its registration" : null;
         if (SafeDeleteRepository.InProgress(SafeDeleteGit.Require(tree.Path, "rev-parse", "--absolute-git-dir")) is { } operation)
             return $"a Git operation is under way there ({operation}); finish or abort it first";
         if (SafeDeleteGit.Require(tree.Path, "ls-files", "--unmerged").Length > 0)
@@ -240,7 +240,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private sealed record Outcome(string Line, bool Removed, bool Failed);
 
-    private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, bool DryRun, DateTime Now)
+    private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, bool All, bool DryRun, DateTime Now)
     {
         public HashSet<string> Written { get; } = [];
     }

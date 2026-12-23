@@ -23,6 +23,7 @@ public sealed class CleanSafetyTests : IDisposable
     [InlineData("edit hidden by skip-worktree")]
     [InlineData("edit hidden by assume-unchanged")]
     [InlineData("edit under the user's textconv, prefix, color and whitespace settings")]
+    [InlineData("edit a clean filter strips")]
     [Trait("Job", "trap: DYD-1261 dydo clean removed each of these with exit 0 and no copy; now each comes back from dydo archive restore, after a garbage collection too")]
     public void WorkTheFormerCleanLost_ComesBack(string kind)
     {
@@ -46,6 +47,11 @@ public sealed class CleanSafetyTests : IDisposable
             case "edit hidden by skip-worktree" or "edit hidden by assume-unchanged":
                 Git(tree, "update-index", kind.EndsWith("skip-worktree", StringComparison.Ordinal) ? "--skip-worktree" : "--assume-unchanged", "readme.md");
                 Write(tree, "readme.md", "hidden\n");
+                break;
+            case "edit a clean filter strips":
+                Git(_case.Main, "config", "filter.strip.clean", "sed s/secret/stripped/");
+                Write(tree, ".gitattributes", "*.md filter=strip\n");
+                Write(tree, "readme.md", "hello\nsecret\n");
                 break;
             default:
                 File.WriteAllText(Path.Combine(_case.Machine.Home, ".gitconfig"),
@@ -142,6 +148,8 @@ public sealed class CleanSafetyTests : IDisposable
 
         Assert.Equal(before, Work(tree));
         Assert.Equal(finished, _case.ArchiveEntries().Count(entry => !Path.GetFileName(entry).StartsWith('.')));
+        var listed = DydoCli.Run("archive", "list").Stdout;
+        Assert.All(_case.ArchiveEntries(), entry => Assert.Contains(Path.GetFileName(entry), listed));
         Assert.Equal(0, _case.Clean("feature").Code);
         Restore(_case.ArchiveEntries()[^1]);
         Assert.Equal(before, Work(tree));
@@ -211,6 +219,23 @@ public sealed class CleanSafetyTests : IDisposable
 
         Directory.Move(away + ".unmounted", away);
         Assert.Equal("away", Git(away, "symbolic-ref", "--short", "HEAD").Text.Trim());
+    }
+
+    [Fact]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean --all skips a worktree whose folder is missing, which may be on a drive that is not mounted; naming it drops its registration")]
+    public void All_KeepsATreeWhoseFolderIsAway_UntilItIsNamed()
+    {
+        var away = _case.AddWorktree("away");
+        Directory.Move(away, away + ".unmounted");
+
+        var (all, stdout, _) = _case.Clean("--all");
+        var registered = Git(_case.Main, "worktree", "list", "--porcelain").Text;
+        var named = _case.Clean("away");
+
+        Assert.Equal((0, 0), (all, named.Code));
+        Assert.StartsWith($"skipped {away}: its folder is missing", LineFor(stdout, away));
+        Assert.Contains("branch refs/heads/away", registered);
+        Assert.DoesNotContain("branch refs/heads/away", Git(_case.Main, "worktree", "list", "--porcelain").Text);
     }
 
     private (int Code, string Stdout) CleanAt(string step, string target, Action action)

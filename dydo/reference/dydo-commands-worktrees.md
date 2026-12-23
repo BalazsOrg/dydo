@@ -160,7 +160,7 @@ failed worktree always keeps its branch, and its line says so.
   submodule: commit and push it, or clean it, first. A worktree whose
   submodules are clean and pushed is removed as usual.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, edits
-  hidden by `assume-unchanged` or `skip-worktree` included; untracked files git does not
+  hidden by `assume-unchanged` or `skip-worktree` included, and the file's own bytes when a Git filter such as LFS changes them; untracked files git does not
   ignore; dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
   `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits of a detached
   HEAD that no branch, tag or remote ref holds. A link among those paths is never followed or copied: its
@@ -170,14 +170,14 @@ failed worktree always keeps its branch, and its line says so.
   is not evidence, and the worktree's line counts the files skipped. A `WARNING:` on stderr lists every
   archived file, the count of build output skipped, the archive path and the restore command; there is no confirmation step.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
-  `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `untracked/`, `evidence/` and `manifest.json`
+  `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (files under a Git filter), `untracked/`, `evidence/` and `manifest.json`
   (worktree, branch, HEAD, files, sizes, hashes, time, links). The ref `refs/dydo-archive/<id>` keeps its HEAD from Git's garbage
   collection and goes with the entry.
 - **Copy, prove, check again, remove:** the copy is written under a temporary name and proved from the bytes on disk:
   the patches must rebuild exactly the tracked work, and every copied file must match its hash. Only then does it become an
   entry. The worktree is read once more just before it is removed. If the copy fails, as on a full
   disk, or the worktree changed meanwhile, its line is `failed` and nothing is removed. A run stopped at any point leaves the
-  worktree or a finished entry. When `<git common dir>/dydo` or a folder of the archive in it is a link, dydo does
+  worktree or a finished entry; an unfinished copy keeps its `.incomplete-` name and is listed. When `<git common dir>/dydo` or a folder of the archive in it is a link, dydo does
   not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
   prints `archive not pruned` with the reason and exits `2`.
 - **Branches:** after `git fetch --prune origin`, the local branch is deleted when its tip is
@@ -197,8 +197,8 @@ failed worktree always keeps its branch, and its line says so.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
   follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
   work); when that fails, as with paths past 260 characters on Windows, dydo deletes the folder
-  itself through the extended-length path and removes its registration. Other worktrees' registrations are left alone, even
-  when their folders are away.
+  itself through the extended-length path and removes its registration. A worktree whose folder is missing may be on a drive that is not mounted, so `--all` skips
+  it; naming it drops its registration.
 - **Busy worktrees:** on Windows a worktree counts as in use when its folder cannot be renamed (a
   process has its working directory or an open file inside); on Linux when a process's working
   directory is inside it. macOS has no detection, so stop processes there first. If the Windows
@@ -238,7 +238,8 @@ repository, which can happen to an old `dydo clean` entry whose branch is gone, 
 The former name of [dydo archive clean](#dydo-archive-clean). It takes the same arguments, gives the same stdout and exit codes, and
 says on stderr where it went; `dydo clean --archive` is `dydo archive list`. Entries it archived before the move stay in
 `<git common dir>/dydo/clean-archive/`: `dydo archive list` names them, `dydo archive restore` restores them and
-the archive's one cleanup removes them after their 90 days. Nothing new is written there.
+the archive's one cleanup removes them after their 90 days. Any real run also adds a ref `refs/dydo-archive/<id>` for each whose commit is still there, so
+Git's garbage collection no longer takes it. Nothing new is written in that folder.
 
 ## Related
 

@@ -8,6 +8,9 @@ using DynaDocs.Models;
 /// </summary>
 internal static class ArchiveCleanup
 {
+    /// <summary>The uncommitted-work archive for listing and restoring, which need no settings.</summary>
+    public static UncommittedArchive OpenToRead(SafeDeleteRepository repository) => new(repository.Common, long.MaxValue, _ => { });
+
     /// <summary>The uncommitted-work archive with the cap the nearest dydo.json sets; throws when that setting is unusable.</summary>
     public static UncommittedArchive Open(SafeDeleteRepository repository, string directory, SafeDeleteDependencies dependencies)
     {

@@ -143,6 +143,29 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-1261 a former entry whose branch was deleted lost its commit to git gc before its 90 days; any real run now keeps the commit, and list and restore work whatever the size cap says")]
+    public void AFormerEntrysCommit_SurvivesGarbageCollection_AfterAnyRealRun()
+    {
+        var loose = Path.Combine(_case.Root, "loose");
+        Git(_case.Main, "worktree", "add", "-q", "--detach", loose);
+        CommitFile(loose, "only.txt", "only here\n");
+        var head = Git(loose, "rev-parse", "HEAD").Text.Trim();
+        var tree = Path.Combine(_case.Root, "back");
+        var entry = FormerEntry(tree, "feature", links: false, head: head);
+        Git(_case.Main, "worktree", "remove", "--force", loose);
+
+        Assert.Equal(0, _case.Clean("--all").Code);
+        Git(_case.Main, "reflog", "expire", "--expire=now", "--all");
+        Git(_case.Main, "gc", "-q", "--prune=now");
+        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 0 } }""");
+        var list = DydoCli.Run("archive", "list");
+        var (code, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(entry));
+
+        Assert.True(list.Code == 0 && code == 0, list.Stderr + output);
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "only.txt")));
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive clean, an expired entry takes the ref that kept its commit")]
     public void AnExpiredEntry_TakesItsRefWithIt()
     {

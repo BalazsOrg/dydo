@@ -11,7 +11,7 @@ internal sealed partial class SafeDeleteService
         var repository = new SafeDeleteRepository(directory);
         SafeDeletePaths.NoLinks(repository.Root);
         var damaged = 0;
-        var any = ArchiveCleanup.Open(repository, directory, dependencies).List(output);
+        var any = ArchiveCleanup.OpenToRead(repository).List(output);
         foreach (var entry in Directory.Exists(repository.Root) ? Directory.EnumerateDirectories(repository.Root) : [])
         {
             var id = Path.GetFileName(entry);
@@ -46,7 +46,7 @@ internal sealed partial class SafeDeleteService
         var repository = new SafeDeleteRepository(directory);
         var store = new SafeDeleteStore(repository.Root, output);
         SafeDeletePaths.NoLinks(repository.Root);
-        var uncommitted = ArchiveCleanup.Open(repository, directory, dependencies);
+        var uncommitted = ArchiveCleanup.OpenToRead(repository);
         if (!Directory.Exists(repository.Root) && !uncommitted.Exists) throw new InvalidDataException("Archive root is absent");
         using var held = store.Lock();
         if (uncommitted.Find(id) is { } work)

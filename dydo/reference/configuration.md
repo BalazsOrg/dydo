@@ -94,7 +94,7 @@ independent-proof scratch bytes, available/total bytes, both settings and the co
 Dry-run never fetches; missing remote objects make its estimate a lower bound. Remote transfer size
 is not promised before transfer. Space checks cannot reserve space against unrelated writers.
 
-`clean` is optional. Every `dydo archive` subcommand reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
+`clean` is optional. Every `dydo archive` subcommand that removes something reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
 run, exit `2`, when it is not a positive whole number; without the field the cap is 1024 MB. It covers only the
 uncommitted-work entries of [dydo archive clean](./dydo-commands-worktrees.md#dydo-archive-clean); those older than 90 days are pruned whatever the cap.
 

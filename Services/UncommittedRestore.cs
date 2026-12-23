@@ -65,7 +65,7 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
         {
             var source = LinkSafeDelete.Extended(SafeDeletePaths.Child(Path.Combine(entry, file.Kind), file.Path));
             var target = Target(path, file.Path);
-            File.Copy(source, target);
+            File.Copy(source, target, overwrite: file.Kind == UncommittedArchive.Working);
             if (SafeDeletePaths.Hash(target) != SafeDeletePaths.Hash(source))
                 throw new InvalidDataException($"Restored file differs from the entry: {file.Path}");
         }
