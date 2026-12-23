@@ -95,7 +95,8 @@ work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
-The read takes about 30 requests and 20 seconds for a Project of 350 open tickets and 550 completed Reviews.
+A Project of 350 open tickets and 550 completed Reviews took 37 requests and 11 seconds on 2026-12-23. That is 5% of
+the points Linear allows a user in an hour, and every key of that user shares them.
 
 **Findings.** What asks for an officer's look comes first, or `none`. A kind that names more than five
 tickets gives the count and the oldest five, and marks every one of them on its row below.
