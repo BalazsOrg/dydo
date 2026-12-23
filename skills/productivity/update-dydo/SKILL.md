@@ -91,7 +91,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    that path and how the update applied that choice.
    Include collisions still unresolved from earlier updates.
    Name the path and ask the user how to handle the two versions.
-   Leave the project file untouched until they decide.
+   Leave the project file untouched until they decide. A skill collides as a whole folder: hold back
+   upstream's other files for it too.
    In step 9, record each resolved path, how the user chose to handle the two versions there
    and the actual outcome (kept, merged or taken from upstream, for example).
    List unresolved paths as left to the user.
@@ -177,7 +178,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    - every file of the merge set has new's mode, and each one without project edits new's blob too.
      Stage the update, then compare `git ls-files -s -- <paths>` in the project with
      `git ls-tree -r <new> -- <paths>` in the clone, each file paired as in step 4. Report every
-     mismatch with both sides, then repair it; a blob that differs only in line endings stays;
+     mismatch with both sides, then repair it; a blob that differs only in line endings stays,
+     and so does a path left to the user;
    - `dydo token-limit --base <the branch the update merges into>` exits 0. For an upstream file it
      names, propose an entry in the project's token-limit ignore file: a `#` line with the reason,
      vendored from dydo, then the exact path. Add it with the user's OK; keep the file whole. Any
