@@ -26,7 +26,9 @@ public sealed class MapMemoryTests : IDisposable
         Linear.Serve(call => IssuesPage(Node(Issue(1)), projectId: call.Var("projectId")!).Replace("Issue 1", title, StringComparison.Ordinal));
 
     /// <summary>A graph with every part a saved map must keep: issues, an external far end, both relation kinds.</summary>
-    internal static string Populated(string title) => IssuesPage(string.Join(",",
+    internal static string Populated(LinearCall call, string title) => call.Operation == "MapLinkedIssues"
+        ? LinkedPage(Issue(9, "completed", InOther))
+        : IssuesPage(string.Join(",",
         Node(Issue(1, assignee: "Ada", labels: Labels("Feature")), relations: Connection(Outgoing("r-rel", "related", Issue(2)))),
         Node(Issue(2, "started", parent: """{"id":"id-1","identifier":"DYD-1"}"""),
             inverseRelations: Connection(string.Join(",", Incoming("r-rel", "related", Issue(1)),
@@ -72,7 +74,7 @@ public sealed class MapMemoryTests : IDisposable
     {
         var before = DateTimeOffset.UtcNow;
         Answer? fresh = null, saved = null;
-        Linear.Serve(_ => Populated("First"));
+        Linear.Serve(call => Populated(call, "First"));
         await MapRun.Serve(async browser =>
         {
             fresh = await browser.Graph();
@@ -163,6 +165,22 @@ public sealed class MapMemoryTests : IDisposable
         Assert.Equal(outside, Env.Listing().Keys.Where(path => !path.StartsWith("cache", StringComparison.Ordinal)).ToHashSet());
     }
 
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-3752 on an account with no local application data folder yet, dydo map saved its Linear snapshots under ./dydo/map, where they could be committed")]
+    public async Task BeforeTheAccountHasItsDataFolder_TheMapIsSavedUnderHome_NotInTheProject()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the folder comes with the user account on Windows");
+        Env.Set("DYDO_MAP_CACHE_DIR", null);
+        Env.Set("XDG_DATA_HOME", null);
+
+        await Open("Private");
+
+        Assert.Empty(Directory.GetFileSystemEntries(Env.Project));
+        var saved = Assert.Single(Directory.GetFiles(Path.Combine(Env.Scratch, "home"), "*", SearchOption.AllDirectories));
+        Assert.Contains($"{Path.DirectorySeparatorChar}{Path.Combine("dydo", "map")}{Path.DirectorySeparatorChar}", saved, StringComparison.Ordinal);
+        Assert.Equal(("Private", 0), await SavedInNewRun());
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (corrupt or inaccessible files are misses; cache I/O never fails a fresh read)")]
     [InlineData("corrupt")]
@@ -178,7 +196,7 @@ public sealed class MapMemoryTests : IDisposable
         switch (damage)
         {
             case "corrupt": File.WriteAllText(file, "broken"); break;
-            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":1", "\"version\":999", StringComparison.Ordinal)); break;
+            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":2", "\"version\":1", StringComparison.Ordinal)); break;
             case "for another Project": File.WriteAllText(file, json.Replace(ProjectId, OtherProjectId, StringComparison.Ordinal)); break;
             case "unreadable": File.Delete(file); Directory.CreateDirectory(file); break;
             default: Directory.Delete(Env.Cache, true); File.WriteAllText(Env.Cache, "a file where the cache folder goes"); break;

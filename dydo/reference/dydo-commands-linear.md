@@ -60,6 +60,12 @@ then fresh changes use the normal Refresh animation. Its timestamp identifies sa
 fetch retains that map and timestamp, warns, and permits Refresh to retry. An unchanged graph settles
 quietly; reduced motion keeps the viewing window without motion.
 
+The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
+3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
+shown sits under it. Linear filters the read on state and closing time, so older closed tickets cost
+nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
+drawn only when both its ends are. Archived tickets are never shown.
+
 A Project opens on its top-level tickets: every card with children starts collapsed, on every
 visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
 and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or

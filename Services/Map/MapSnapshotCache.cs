@@ -9,9 +9,12 @@ using DynaDocs.Services.Map.Contract;
 /// <summary>Disposable, account-scoped snapshots. Cache failures are misses; only complete files are committed.</summary>
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
-    private const int Version = 1;
+    private const int Version = 2;
+    // Without DoNotVerify a missing local application data folder comes back empty, and the maps would land in the
+    // working directory (DYD-3752), as the mode store once did.
     private readonly string directory = Path.Combine(
-        root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dydo", "map"),
+        root ?? Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo", "map"),
         Hash(JsonSerializer.Serialize(new[] { endpoint.AbsoluteUri, apiKey }, MapJsonContext.Default.StringArray)));
 
     public async Task<MapSnapshot?> ReadAsync(string projectId, CancellationToken ct)
@@ -75,7 +78,7 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
 
     private static bool ValidIssue(MapIssue? issue) =>
         issue is { Id: not null, Identifier: not null, Title: not null, Url: not null,
-            State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null }
+            State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null, CreatedAt: not null }
         && (issue.Project is null or { Id: not null, Name: not null })
         && issue.Labels.All(label => label is { Name: not null, Color: not null });
 }
