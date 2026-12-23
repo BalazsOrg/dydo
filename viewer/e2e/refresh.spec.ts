@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Graph } from '../src/api/types';
-import { DYDO_TEAM, everyPlate, fixture, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { DYDO_TEAM, everyPlate, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const before = fixture<Graph>('graph-scenario.json');
-const after = fixture<Graph>('graph-scenario-refreshed.json');
+const before = loadGraph('graph-scenario.json');
+const after = loadGraph('graph-scenario-refreshed.json');
 const CHANGED = ['DYD-263', 'DYD-264', 'DYD-265', 'DYD-266', 'DYD-268'];
 const ADDED = ['DYD-290', 'DYD-291'];
 const REMOVED = ['DYD-262', 'DYD-9001'];

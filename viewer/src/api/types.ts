@@ -32,6 +32,9 @@ export interface Issue {
   project: { id: string; name: string } | null;
   /** In Linear's order; empty when the issue has none. `color` is Linear's hex. */
   labels: { name: string; color: string }[];
+  /** ISO timestamps; `closedAt` is null while the issue is open. */
+  createdAt: string;
+  closedAt: string | null;
 }
 
 export interface Relation {

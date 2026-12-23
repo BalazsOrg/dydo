@@ -25,6 +25,10 @@ export interface FakeIssue {
   teamId: string;
   projectId: string | null;
   labels: { name: string; color: string }[];
+  createdAt: string;
+  /** When it was completed or canceled. */
+  closedAt: string | null;
+  parentId: string | null;
 }
 
 /** `from` blocks, or relates to, `to`. */
@@ -77,7 +81,7 @@ export function createWorkspace(): Workspace {
   };
 }
 
-function issue(identifier: string, title: string, projectId: string, rest: Partial<FakeIssue> = {}): FakeIssue {
+export function issue(identifier: string, title: string, projectId: string, rest: Partial<FakeIssue> = {}): FakeIssue {
   return {
     id: `issue-${identifier}`,
     identifier,
@@ -88,6 +92,9 @@ function issue(identifier: string, title: string, projectId: string, rest: Parti
     teamId: 'team-dyd',
     projectId,
     labels: [],
+    createdAt: '2026-12-01T09:00:00.000Z',
+    closedAt: null,
+    parentId: null,
     ...rest,
   };
 }

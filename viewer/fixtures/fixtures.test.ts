@@ -27,6 +27,8 @@
  * UUIDv5 ids of `dydo-map-fixture/issue/<identifier>`, DYD-264 blocks DYD-290 which blocks DYD-291, and
  * DYD-270 no longer blocks DYD-266.
  *
+ * `createdAt` and `closedAt` are not in the files; `loadGraph` derives them.
+ *
  * `labels` (DYD-303) are each issue's real labels, captured 2026-10-02 through the Linear MCP
  * (list_issues with labels, in Linear's order), coloured as list_issue_labels gives the Dydo workspace's
  * labels: AFK #30A46C, HITL #F76B15, Feature #BB87FC, Bug #EB5757, Question #F2C94C, Research #95A2B3,
@@ -47,6 +49,7 @@ import { describe, expect, it } from 'vitest';
 import type { Graph, Issue, Project } from '../src/api/types';
 import { describeDiff, diffGraphs } from '../src/graph/graphDiff';
 import { pickableIds } from '../src/graph/rules';
+import { loadGraph } from './loadGraph';
 
 const load = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf-8')) as T;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -54,7 +57,7 @@ const STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', '
 const graphs = readdirSync(new URL('.', import.meta.url)).filter((name) => name.startsWith('graph-'));
 
 function expectContractIssue(issue: Issue): void {
-  expect(Object.keys(issue).sort()).toEqual(['assignee', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url']);
+  expect(Object.keys(issue).sort()).toEqual(['assignee', 'closedAt', 'createdAt', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url']);
   expect(issue.id).toMatch(UUID);
   expect(STATE_TYPES).toContain(issue.state.type);
   expect(issue.state.color).toMatch(/^#[0-9a-f]{6}$/);
@@ -66,7 +69,7 @@ function expectContractIssue(issue: Issue): void {
 }
 
 describe.each(graphs)('%s', (name) => {
-  const graph = load<Graph>(name);
+  const graph = loadGraph(name);
   const ids = new Set([...graph.issues, ...graph.external].map((issue) => issue.id));
 
   it('holds contract-shaped issues only', () => {
@@ -87,7 +90,7 @@ describe.each(graphs)('%s', (name) => {
 
 describe('large fixture', () => {
   it('has the 150+ issues, plates and blockers acceptance criterion 1 needs', () => {
-    const graph = load<Graph>('graph-large.json');
+    const graph = loadGraph('graph-large.json');
     expect(graph.issues.length).toBeGreaterThanOrEqual(150);
     expect(graph.issues.some((issue) => issue.parentId !== null)).toBe(true);
     expect(graph.relations.some((relation) => relation.type === 'blocks')).toBe(true);
@@ -95,7 +98,7 @@ describe('large fixture', () => {
 });
 
 describe('scenario fixtures', () => {
-  const scenario = load<Graph>('graph-scenario.json');
+  const scenario = loadGraph('graph-scenario.json');
   const byIdentifier = (graph: Graph, identifier: string) =>
     [...graph.issues, ...graph.external].find((issue) => issue.identifier === identifier) as Issue;
   const pickable = (graph: Graph) => [...pickableIds(graph)].map((id) => graph.issues.find((issue) => issue.id === id)?.identifier);
@@ -115,7 +118,7 @@ describe('scenario fixtures', () => {
   });
 
   it('refreshes into several changed, added and removed issues and a changed blocking link', () => {
-    const refreshed = load<Graph>('graph-scenario-refreshed.json');
+    const refreshed = loadGraph('graph-scenario-refreshed.json');
     const diff = diffGraphs(scenario, refreshed);
     const identifiers = (graph: Graph, ids: Iterable<string>) => [...ids].map((id) => [...graph.issues, ...graph.external].find((issue) => issue.id === id)?.identifier).sort();
     expect(Object.fromEntries([...diff.changed].map(([id, fields]) => [identifiers(scenario, [id])[0], fields]))).toEqual({
@@ -141,7 +144,7 @@ describe('scenario fixtures', () => {
   });
 
   it.each(['graph-scenario-assigned.json', 'graph-scenario-blocked.json'])('%s removes the pickable marker', (name) => {
-    expect(pickable(load<Graph>(name))).toEqual([]);
+    expect(pickable(loadGraph(name))).toEqual([]);
   });
 });
 

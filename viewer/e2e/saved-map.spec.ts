@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Graph } from '../src/api/types';
-import { fixture, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const saved = fixture<Graph>('graph-scenario.json');
+const saved = loadGraph('graph-scenario.json');
 const stamp = '2026-10-04T12:00:00Z';
 const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh' });
 
