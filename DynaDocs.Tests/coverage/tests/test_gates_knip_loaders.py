@@ -39,6 +39,20 @@ class LoadedByPathTests(unittest.TestCase):
                        finding('npm/lib/download.js', 'state'), finding('claims/statechart/view.mjs', 'state')):
             self.assertFalse(gate_knip.read_by_name(judged), judged)
 
+    def test_the_report_holds_what_a_loader_reads_and_judges_the_rest(self):
+        """Job: trap: DYD-3779, the rule held nothing once the report stopped applying it."""
+        def export(name):
+            return {'name': name, 'line': 1, 'col': 1, 'pos': 0}
+        model = gate_knip.workspace_model(ROOT, [VIEW])
+        issue = {kind: [] for kind in gate_knip.ISSUES}
+        rows = [{'issues': [{**issue, 'file': '../../' + VIEW, 'exports': [export('step'), export('helper')]}]},
+                {'kind': 'measurement', 'includedWorkspaceDirs': [str(ROOT / folder) for folder in model['packages']],
+                 'counters': {**{kind: 0 for kind in gate_knip.ISSUES}, 'exports': 2, 'total': 1, 'processed': 1}}]
+        report = gate_knip.normalize_report(ROOT, model, rows)
+        self.assertEqual([], report['errors'])
+        self.assertEqual(['helper'], [row['diagnostic']['name'] for row in report['findings']])
+        self.assertEqual(['step'], [row['diagnostic']['name'] for row in report['facts']['readByName']])
+
 
 if __name__ == '__main__':
     unittest.main()

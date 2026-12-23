@@ -53,6 +53,8 @@ def problems(root, repository, tag=None):
     page = notes_link(root)[1]
     if not page or not (root / page).is_file():
         wrong.append(f"the release notes page is not in the tree: {page}")
+    elif not re.match(rf"dydo-{str(expected).replace('.', '-')}[-.]", Path(page).name):
+        wrong.append(f"the release notes page is another version's: {page}")
     url = f"git+https://github.com/{repository}.git"
     for path in NPM_PACKAGES:
         actual = read_json(root, path).get("repository", {}).get("url")

@@ -1,10 +1,12 @@
 """Judge the whole-tree static run by the files a release changes (DR 068 G5).
 
-Usage: python release_static.py [--since REF]
+Usage: python release_static.py --released TAG...
+       python release_static.py --since REF
 
 `gap_check.py gate static` measures the whole tree first and is only a report here. A finding in a file changed
-since REF, by default the last release tag before this commit, fails the release. So does one no file of this
-tree is named in, and a stack that was not measured at this commit.
+since the last release fails this one. So does one no file of this tree is named in, and a stack that was not
+measured at this commit. The last release is the newest of the published TAGs that this commit follows: a tag
+whose own release was refused is not one, so what it was refused for stays in the comparison.
 """
 import argparse
 import json
@@ -21,8 +23,10 @@ def git(root, *args):
                           encoding="utf-8").stdout
 
 
-def last_release(root):
-    return git(root, "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD^").strip()
+def last_release(root, released):
+    """The newest published tag before this commit, never this commit's own; None when there is none."""
+    before = git(root, "tag", "--merged", "HEAD^", "--list", "v*", "--sort=-version:refname").split()
+    return next((tag for tag in before if tag in released), None)
 
 
 def listed(root, *args):
@@ -77,8 +81,14 @@ def judge(root, since):
 
 def main(argv=None, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--since")
-    since = parser.parse_args(argv).since or last_release(root)
+    baseline = parser.add_mutually_exclusive_group(required=True)
+    baseline.add_argument("--since", metavar="REF")
+    baseline.add_argument("--released", nargs="*", metavar="TAG")
+    args = parser.parse_args(argv)
+    since = args.since or last_release(root, args.released)
+    if since is None:
+        print("No published release comes before this commit, so nothing says which files it changes.")
+        return 2
     failing, reported, missing = judge(root, since)
     print(f"Static findings, by the files changed since {since}")
     for title, rows in (("Not measured", missing), ("In files this release changes", failing),

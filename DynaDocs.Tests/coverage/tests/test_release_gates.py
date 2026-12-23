@@ -15,7 +15,9 @@ from workflow_fixtures import ROOT
 from workflow_reading import jobs
 
 OWNER = "BalazsOrg/dydo"
-NOTES = "https://github.com/x/dydo/blob/v{}/dydo/project/changelog/4.md"
+PAGE = "dydo/project/changelog/dydo-4-0-0-rework.md"
+OLD_PAGE = "dydo/project/changelog/dydo-3-6-0-merge.md"
+NOTES = "https://github.com/x/dydo/blob/v{}/" + PAGE
 TOOLS = "DynaDocs.Tests/coverage"
 
 
@@ -39,7 +41,7 @@ class PinsTests(unittest.TestCase):
             "lint/eslint-plugin-dydo/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
             "Resources/Statechart/payload.json": json.dumps({"release": "4.0.0"}),
             "dydo.json": json.dumps({"dydoVersion": "4.0.0"}),
-            "dydo/project/changelog/4.md": "# 4.0.0\n"}
+            PAGE: "# 4.0.0\n", OLD_PAGE: "# 3.6.0\n"}
         for path, text in self.files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).write_text(text, encoding="utf-8")
@@ -57,7 +59,8 @@ class PinsTests(unittest.TestCase):
         cases = [("DynaDocs.csproj", "<Version>4.0.0", "<Version>3.6.0"),
                  ("DynaDocs.csproj", "<InformationalVersion>4.0.0", "<InformationalVersion>3.6.0"),
                  ("DynaDocs.csproj", "blob/v4.0.0", "blob/v3.6.0"),
-                 ("DynaDocs.csproj", "changelog/4.md", "changelog/missing.md"),
+                 ("DynaDocs.csproj", PAGE, "dydo/project/changelog/dydo-4-0-0-missing.md"),
+                 ("DynaDocs.csproj", PAGE, OLD_PAGE),
                  ("DynaDocs.csproj", "<Version>4.0.0</Version>", ""),
                  ("lint/Dydo.Analyzers/Dydo.Analyzers.csproj", "4.0.0", "3.6.0"),
                  ("npm/package.json", '"4.0.0"', '"3.6.0"'),
@@ -73,7 +76,7 @@ class PinsTests(unittest.TestCase):
                 for tag in ("v4.0.0", None):
                     code, output = self.check(tag)
                     self.assertEqual(1, code, output)
-                self.assertIn(path if "changelog" not in old else "release notes page", output)
+                self.assertIn("release notes page" if old == PAGE else path, output)
                 (self.root / path).write_text(self.files[path], encoding="utf-8")
 
     def test_a_tag_no_pin_carries_stops_the_release(self):
@@ -114,7 +117,10 @@ class StaticVerdictTests(unittest.TestCase):
         self.write(f"{release_static.RESULTS}/node-static.json", json.dumps({
             "candidate": {"commit": commit or self.git("rev-parse", "HEAD")}, "findings": findings, "gaps": list(gaps),
             "exitCode": 2 if gaps else int(bool(findings))}))
-        return quiet(lambda: release_static.main([], self.root))
+        return self.verdict()
+
+    def verdict(self, *released):
+        return quiet(lambda: release_static.main(["--released", *(released or ("v1.0.0",))], self.root))
 
     def test_only_a_finding_in_a_changed_file_fails(self):
         """Job: contract: DR 068 G5, at a release the static gates judge the changed files and report the rest."""
@@ -132,7 +138,20 @@ class StaticVerdictTests(unittest.TestCase):
         self.assertEqual(2, self.judge([], commit="0" * 40)[0])
         self.assertEqual(2, self.judge([], gaps=[{"message": "a collector failed"}])[0])
         (self.root / release_static.RESULTS / "node-static.json").unlink()
-        self.assertEqual(2, quiet(lambda: release_static.main([], self.root))[0])
+        self.assertEqual(2, self.verdict()[0])
+
+    def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
+        """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
+        finding = {"gate": "cognitive", "path": "new.js"}
+        self.git("tag", "v1.1.0")
+        self.write("later.js", "1")
+        self.commit("three")
+        self.git("tag", "v1.1.1")
+        self.judge([finding])
+        self.assertEqual(1, self.verdict("v1.0.0")[0], "v1.1.0 was refused")
+        self.assertEqual(0, self.verdict("v1.1.0", "v1.0.0")[0], "v1.1.0 was published")
+        self.assertEqual(1, self.verdict("v1.1.1", "v1.0.0")[0], "a rerun after v1.1.1 itself was published")
+        self.assertEqual(2, self.verdict("v0.9.0")[0], "nothing published comes before")
 
 
 class ReleaseWorkflowTests(unittest.TestCase):
