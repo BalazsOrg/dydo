@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { basename, isAbsolute, posix, relative, sep } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, isAbsolute, join, posix, relative, sep } from 'node:path';
 
 const limit = 15;
 const catchAlls = ['services', 'helpers', 'utils', 'common', 'misc'];
@@ -19,6 +19,16 @@ const stacks = new Map([
   }],
 ]);
 
+// Windows starts a bare name from the current folder first, here the repository being checked, which may
+// hold a git.exe of its own. So git is started there by the full path of the first one on PATH.
+function installedGit() {
+  if (process.platform !== 'win32') return 'git';
+  const git = (process.env.PATH ?? '').split(';').map(folder => folder.replaceAll('"', ''))
+    .filter(folder => /^(?:[a-z]:[\\/]|[\\/]{2})/i.test(folder)).map(folder => join(folder, 'git.exe')).find(existsSync);
+  if (!git) throw new Error('git is not on PATH.');
+  return git;
+}
+
 function directoryListing(directory, sourceRoot) {
   let args = ['ls-files', '-z', '--full-name', '--', '.'];
   if (sourceRoot) {
@@ -28,7 +38,7 @@ function directoryListing(directory, sourceRoot) {
     }
     args = ['--literal-pathspecs', 'ls-files', '-z', '--', subtree ? `${subtree}/` : '.'];
   }
-  return execFileSync('git', args, {
+  return execFileSync(installedGit(), args, {
     cwd: sourceRoot || directory, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }

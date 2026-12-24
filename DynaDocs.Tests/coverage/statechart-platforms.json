@@ -38,9 +38,9 @@
       ]
     },
     "skills/engineering/statechart/scripts/windows.ts": {
-      "sha256": "44066ef21999bb6cf6667fb747a94e2e75280d65aa89a48cfb822194a5112b90",
+      "sha256": "26404d464b080dcf8b2d2f709bafbf263d3ec846ba1f91143e11c85778d2c636",
       "windows": [
-        "guardWorker:6:7"
+        "guardWorker:9:7"
       ]
     }
   }

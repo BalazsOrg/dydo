@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
+import { program, shellEnvironment } from "./programs.mjs";
 import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
 
 // Older writers could cache a playable fragment after a failed command.
@@ -22,7 +23,7 @@ const voiceFile = (build, m, key) => {
 
 const run = (cmd, args, { input, shell = false, inherit = false } = {}) =>
   new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { shell, stdio: ["pipe", "ignore", inherit ? "inherit" : "pipe"] });
+    const p = spawn(shell ? cmd : program(cmd), args, { shell, env: shellEnvironment(), stdio: ["pipe", "ignore", inherit ? "inherit" : "pipe"] });
     let err = "";
     p.stderr?.on("data", (d) => (err += d));
     p.stdin.end(input ?? "");
@@ -170,7 +171,7 @@ const voiceLabel = () => {
   let name = flags.voice === undefined ? undefined : String(flags.voice);
   if (!name && engine === "sapi") {
     try {
-      name = execFileSync(process.platform === "win32" ? "powershell" : "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      name = execFileSync(program(process.platform === "win32" ? "powershell" : "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command",
         "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Voice.Name"]).toString().trim();
     } catch {}
   }
@@ -270,7 +271,7 @@ const speak = async ({ build, moments, scratch }) => {
 const duration = (file) => {
   const p = pcm(file);
   if (p) return p.length / 2 / SR;
-  return Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
+  return Number(execFileSync(program("ffprobe"), ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
 };
 
 
