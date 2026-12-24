@@ -3,6 +3,7 @@
 These rows test the fixture, not the facade: a fixture that can write beside its scratch folder is a
 blocker under DYD-1781's bar. Round 1 of review (DYD-3413) found that a stand-in parsed `path=text`
 from one string, so a temp folder named `area=one` sent a write to its sibling `area`."""
+import errno
 from itertools import count
 import os
 from pathlib import Path
@@ -73,6 +74,80 @@ class FacadeFixtureSafetyTests(unittest.TestCase):
         with patch("shutil.copy2", side_effect=failure), self.assertRaises(OSError) as caught:
             FacadeRepository(self, parent=self.outer)
         self.assertIs(failure, caught.exception)
+
+    def test_unavailable_pidfd_cleanup_prevents_facade_launch(self):
+        """Job: trap: DYD-3588, finding out at teardown that the kernel cannot stop or monitor a stand-in can strand it"""
+        self.addCleanup(lambda: self.assertEqual([], list(self.outer.iterdir())))
+        facade = FacadeRepository(self, parent=self.outer)
+        launch = self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("attempted launch")))
+        self.enterContext(patch.object(signal, "pidfd_send_signal", create=True))
+
+        for facility, error in (("os.pidfd_open", errno.ENOSYS),
+                                ("os.pidfd_open", errno.EPERM),
+                                ("signal.pidfd_send_signal", errno.EPERM),
+                                ("selectors.DefaultSelector.register", errno.EPERM),
+                                ("selectors.DefaultSelector.select", errno.EPERM)):
+            with self.subTest(facility=facility, error=error):
+                failure = OSError(error, facility)
+                with patch(facility, side_effect=failure, create=True), self.assertRaises(OSError) as caught:
+                    facade.run("all", wait=False)
+                self.assertIs(failure, caught.exception)
+                launch.assert_not_called()
+
+    def test_selector_denial_before_first_launch_leaves_only_the_original_error(self):
+        """Job: trap: DYD-3654, persistent selector denial caused another error during automatic cleanup"""
+        self.addCleanup(lambda: self.assertEqual([], list(self.outer.iterdir())))
+        failure = PermissionError("selector denied")
+        denial = patch("selectors.DefaultSelector", side_effect=failure)
+        launch = patch.object(subprocess, "Popen", side_effect=AssertionError("attempted launch"))
+        self.addCleanup(launch.stop)
+        self.addCleanup(denial.stop)
+        facade = FacadeRepository(self, parent=self.outer)
+        launch.start()
+        denial.start()
+
+        with self.assertRaises(PermissionError) as caught:
+            facade.run("all", wait=False)
+        self.assertIs(failure, caught.exception)
+
+    def test_refused_launch_cannot_hide_cleanup_failure_for_an_earlier_start(self):
+        """Job: trap: DYD-3654, even an interrupted spawn or a registry entry alone can leave work to clean up"""
+        for start in ("previous", "interrupted", "registered"):
+            with self.subTest(start=start):
+                facade = FacadeRepository(self, parent=self.outer)
+                with patch.object(subprocess, "Popen") as launch, patch.object(signal, "pidfd_send_signal"):
+                    if start == "registered":
+                        (facade.registry / str(sys.maxsize)).touch()
+                    elif start == "interrupted":
+                        launch.side_effect = InterruptedError("spawn interrupted")
+                        with self.assertRaises(InterruptedError):
+                            facade.run("all", wait=False)
+                    else:
+                        launch.return_value.pid = sys.maxsize
+                        facade.run("all", wait=False)
+
+                    launch.side_effect = AssertionError("attempted another launch")
+                    with patch("selectors.DefaultSelector", side_effect=PermissionError("selector denied")):
+                        with self.assertRaises(PermissionError):
+                            facade.run("all", wait=False)
+                        with self.assertRaises(PermissionError):
+                            facade.end_owned()
+
+    def test_other_posix_hosts_can_set_up_but_skip_facade_launch(self):
+        """Job: trap: DYD-3655, non-Linux POSIX tests reached Linux-only pidfd calls even for help"""
+        self.enterContext(patch.object(sys, "platform", "darwin"))
+        self.enterContext(patch.object(subprocess, "run"))
+        launch = self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("attempted launch")))
+        self.enterContext(patch.object(os, "pidfd_open", side_effect=AssertionError("Linux pidfd required")))
+        self.addCleanup(lambda: self.assertEqual([], list(self.outer.iterdir())))
+        try:
+            facade = FacadeRepository(self, parent=self.outer)
+        except unittest.SkipTest as error:
+            self.fail(f"setup-only consumer was skipped: {error}")
+        self.assertTrue((facade.repo / "tools/gap_check.json").is_file())
+        with self.assertRaisesRegex(unittest.SkipTest, "Linux"):
+            facade.run("--help")
+        launch.assert_not_called()
 
     def test_a_scratch_folder_named_with_equals_or_newline_keeps_its_siblings(self):
         """Job: trap: DYD-3413 B1, a stand-in told to refresh an artifact under a folder named with '=' or a newline writes there and nowhere beside it"""

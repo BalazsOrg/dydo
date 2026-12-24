@@ -12,7 +12,7 @@ calls the facade's own `main`; by default they do not exist, so no host cgroup d
 The facade runs in a session of its own. Its single-threaded launchers pass a shared lock to
 each child, which must register before exec. Teardown takes the same lock exclusively.
 """
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unittest
 
 COVERAGE = Path(__file__).resolve().parents[1]
 FACADE = COVERAGE / "gap_check.py"
@@ -195,6 +196,27 @@ def alive(pid):
         return False
 
 
+@contextmanager
+def ownership_checks(owns):
+    unreadable = {}
+
+    def verified(pid):
+        try:
+            return owns(pid)
+        except OSError as error:
+            unreadable[pid] = error.errno
+            return False
+
+    try:
+        yield verified
+    except Exception as error:
+        if unreadable:
+            error.add_note(f"Unverified ownership (pid to errno): {unreadable}")
+        raise
+    if unreadable:
+        raise OSError(f"Unverified ownership (pid to errno): {unreadable}")
+
+
 class FacadeRepository:
     """One case's repository. `stack()` builds manifest stacks whose rows run the stand-in child."""
 
@@ -204,6 +226,7 @@ class FacadeRepository:
         scope = tempfile.TemporaryDirectory(prefix="dydo-facade-test-", dir=parent or fixture_parent())
         case.addCleanup(scope.cleanup)
         self.processes = []
+        self._launch_attempted = False
         self.scratch = Path(scope.name)
         self.repo, self.bin = self.scratch / "repo", self.scratch / "bin"
         for folder in (self.repo / "tools", self.bin, self.scratch / "home", self.scratch / "tmp", self.scratch / "cgroup"):
@@ -266,8 +289,24 @@ class FacadeRepository:
 
     def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None):
         """Run the facade copy in `folder` (the repository's `tools`, by default)."""
+        if sys.platform != "linux":
+            raise unittest.SkipTest("facade launches require Linux pidfds and /proc for safe cleanup")
+        with ExitStack() as handles, selectors.DefaultSelector() as exits:
+            handle = os.pidfd_open(os.getpid())
+            handles.callback(os.close, handle)
+            signal.pidfd_send_signal(handle, 0)
+            exits.register(handle, selectors.EVENT_READ)
+            if exits.select(0):
+                raise RuntimeError("pidfd reported the test runner itself as exited")
+        try:
+            with Path(f"/proc/{os.getpid()}/environ").open("rb", buffering=0) as source:
+                source.read(1)
+        except OSError as error:
+            raise OSError(error.errno, "cannot read process ownership markers") from None
+
         command = [sys.executable, "-c", BOOTSTRAP, str(folder or self.repo / "tools"), str(self.cgroup_root),
                    str(self.self_cgroup), str(factor), *arguments]
+        self._launch_attempted = True
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
         self.processes.append(process)
@@ -299,38 +338,46 @@ class FacadeRepository:
                 time.sleep(min(0.01, remaining))
 
     def owns(self, pid):
-        """Whether `pid` is still one of this case's processes, so a pid the system reused for another
-        process is never signalled. Every process the case starts inherits its environment, which names
-        the scratch folder as CHILD_SCRATCH; a stand-in leader started as `tools/child.py` from the
-        scratch folder carries no absolute scratch path on its command line, so the environment decides."""
-        marker = b"\0CHILD_SCRATCH=" + str(self.scratch).encode() + b"\0"
+        """Only the inherited scratch marker identifies stand-ins launched with relative paths."""
+        marker = b"\0CHILD_SCRATCH=" + os.fsencode(self.scratch) + b"\0"
         try:
             return marker in b"\0" + Path(f"/proc/{pid}/environ").read_bytes()
-        except OSError:
+        except (FileNotFoundError, ProcessLookupError):
             return False
+        except OSError as error:
+            raise OSError(error.errno, f"cannot verify ownership of {pid}") from None
 
-    def _pin_owned(self, pids, handles, exits):
+    @staticmethod
+    def _pin_owned(pids, handles, exits, verified):
         """Check ownership again after opening the pidfd in case the pid was reused."""
         for pid in pids:
-            if not self.owns(pid):
+            if not verified(pid):
                 continue
             try:
                 handle = os.pidfd_open(pid)
             except ProcessLookupError:
                 continue
             handles.callback(os.close, handle)
-            if self.owns(pid):
+            if verified(pid):
                 exits.register(handle, selectors.EVENT_READ, pid)
 
     def end_owned(self):
         """Signal only the verified handles. Pipe EOF alone cannot confirm their exit."""
         deadline = time.monotonic() + 10
-        with ExitStack() as handles, selectors.DefaultSelector() as exits:
-            self._pin_owned((process.pid for process in self.processes), handles, exits)
+        with ownership_checks(self.owns) as verified, ExitStack() as handles, ExitStack() as monitoring:
+            exits = None
+            if self._launch_attempted or self.processes:
+                exits = monitoring.enter_context(selectors.DefaultSelector())
+                self._pin_owned((process.pid for process in self.processes), handles, exits, verified)
             registry = os.open(self.registry, os.O_RDONLY | os.O_DIRECTORY)
             handles.callback(os.close, registry)
             self._stop_launches(registry, deadline)
-            self._pin_owned(map(int, os.listdir(registry)), handles, exits)
+            registered = os.listdir(registry)
+            if exits is None:
+                if not registered:
+                    return
+                exits = monitoring.enter_context(selectors.DefaultSelector())
+            self._pin_owned(map(int, registered), handles, exits, verified)
             for key in exits.get_map().values():
                 try:
                     signal.pidfd_send_signal(key.fd, signal.SIGKILL)
