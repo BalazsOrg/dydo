@@ -24,6 +24,9 @@ export function makeIssue(id: string, overrides: Partial<Issue> & { type?: State
     team: { id: 'team-1', key: 'T' },
     project: { id: 'project-1', name: 'Project One' },
     labels: [],
+    createdAt: '2026-12-01T09:00:00.000Z',
+    work: null,
+    closedAt: ['completed', 'canceled', 'duplicate'].includes(type) ? '2026-12-21T09:00:00.000Z' : null,
     ...rest,
   };
 }

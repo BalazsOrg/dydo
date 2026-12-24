@@ -27,6 +27,10 @@ class EmbeddedDataTests(unittest.TestCase):
         for ch in "<>&\u2028\u2029":
             self.assertNotIn(ch, data)
 
+    def test_the_script_keeps_no_module_line(self):
+        self.assertIn("function prep(", self.html)
+        self.assertIsNone(re.search(r"(?m)^(?:import|export)\b", self.html))
+
     def test_data_parses_back_to_the_same_text(self):
         self.assertEqual(self.libs, json.loads(embedded(self.html)))
 

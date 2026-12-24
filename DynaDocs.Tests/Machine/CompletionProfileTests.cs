@@ -67,12 +67,13 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
-    [InlineData("utf8")]
-    [InlineData("utf8-bom")]
-    [InlineData("utf16-le")]
-    [InlineData("utf32-be")]
-    [Trait("Job", "trap: a PowerShell profile's bytes and encoding must survive the appended completion line")]
-    public void PowerShellProfile_GetsTheLineAfterItsBytes_InItsEncoding(string encodingName)
+    [InlineData("powershell", "utf8", PowerShellLine)]
+    [InlineData("powershell", "utf8-bom", PowerShellLine)]
+    [InlineData("powershell", "utf16-le", PowerShellLine)]
+    [InlineData("powershell", "utf32-be", PowerShellLine)]
+    [InlineData("bash", "utf16-le", "eval \"$(dydo completions bash)\"")]
+    [Trait("Job", "trap: a profile's bytes and encoding must survive the appended completion line, and the line must be found again in that encoding")]
+    public void Profile_GetsTheLineAfterItsBytes_InItsEncoding(string shell, string encodingName, string line)
     {
         var encoding = ProfileEncoding(encodingName);
         var profile = Path.Combine(_machine.Home, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
@@ -80,11 +81,11 @@ public sealed class CompletionProfileTests : IDisposable
         var original = Encode(encoding, "# árvíztűrő 日本語\n");
         File.WriteAllBytes(profile, original);
 
-        ShellCompletionInstaller.InstallToProfile("powershell", profile);
+        ShellCompletionInstaller.InstallToProfile(shell, profile);
         var first = File.ReadAllBytes(profile);
-        ShellCompletionInstaller.InstallToProfile("powershell", profile);
+        ShellCompletionInstaller.InstallToProfile(shell, profile);
 
-        Assert.Equal(original.Concat(encoding.GetBytes($"\n{Marker}\n{PowerShellLine}\n")), first);
+        Assert.Equal(original.Concat(encoding.GetBytes($"\n{Marker}\n{line}\n")), first);
         Assert.Equal(first, File.ReadAllBytes(profile));
     }
 

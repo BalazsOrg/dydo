@@ -81,7 +81,7 @@ init mode.
 | `dydo clean` | Remove linked worktrees, archiving their uncommitted work first. |
 | `dydo pr-ready` | Check a tree is committed and pushed before a PR opens. |
 | `dydo map` | Serve a read-only map of a Linear Project on localhost. |
-| `dydo survey` | Print a read-only digest of a Linear Project's lanes. |
+| `dydo survey` | Print what is free to pick up in a Linear Project, or with `board` its open work. |
 | `dydo usage` | Show which provider has quota left now, read through a local CLIProxyAPI. |
 | `dydo completions`, `version`, `help` | Shell and utility commands. |
 

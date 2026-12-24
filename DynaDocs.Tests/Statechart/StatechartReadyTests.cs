@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Statechart;
 
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 using System.Runtime.Versioning;
@@ -153,7 +152,7 @@ public class StatechartReadyTests
     {
         var caller = Directory.CreateDirectory(Path.Combine(root, "caller")).FullName;
         WriteReadyModel(caller);
-        return StatechartRequest.Capture(["ReadyModel.tla", "--out", "chart"], caller, new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+        return StatechartRequest.Capture(["ReadyModel.tla", "--out", "chart"], caller, new StatechartAssets(), StatechartRuntime.Identifier);
     }
 
     [UnsupportedOSPlatform("windows")]

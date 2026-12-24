@@ -116,8 +116,8 @@ review, coordinate, and audit from independently reviewable contracts.
 - The coordinator decides mechanically only; every judgement goes to a fresh agent's ticket (H5).
 - A Project's map holder is its coordinator with a captain on a Wayfinding ticket, which charts it
   with `wayfinder` (S14; DYD-1195 b46e8343).
-- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Implement,
-  Review, Findings or Research resource; lookups go to native helpers, which hold no ticket.
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Change,
+  Verdict, Findings or Answer resource and the `implement`, `review` or `research` skill; lookups go to native helpers, which hold no ticket.
 - Every other skill, `co-thinker` among them, is a plain skill any session loads when the work needs
   it.
 - A fresh agent independently reviews each implementation ticket before the user harmonizes it.
@@ -258,8 +258,8 @@ management, including FutureFeatures.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved
-map per opened Project for comparison on revisit, and `dydo survey`, a plain-text digest of one
-Project's lanes that keeps nothing. Agents use
+map per opened Project for comparison on revisit, and `dydo survey`, a plain-text view of one
+Project's open work that keeps nothing. Agents use
 Linear's official MCP, UI, API, and integrations for live work.
 
 ## Installation

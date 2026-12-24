@@ -20,7 +20,7 @@ boundary and remains the sole owner of live project-management state.
 No step provisions, polls, or mirrors Linear. Agents reach Linear through its official MCP, UI,
 API, and integrations. The two exceptions inside dydo only read, on demand: `dydo map`, which
 retains only disposable saved maps for comparison ([DR 052](../project/decisions/052-dydo-map-read-only-linear-view.md)),
-and `dydo survey`, which prints a Project's lane findings and keeps nothing
+and `dydo survey`, which prints a Project's open work and findings and keeps nothing
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Both read through one client.
 
 ## Component layout
@@ -59,11 +59,11 @@ The folders under `skills/` are the only editable skill source. Host projections
 
 ## Knowledge and work boundary
 
-Linear owns Initiatives, Projects, tickets, optional Milestones and Cycles, and every live field:
+Linear owns Initiatives, Projects, tickets, optional Milestones and Cycles, temporary
+[feature specs](../reference/feature-spec-convention.md), and every live field:
 status, priority, assignment, dependencies, updates, review state.
 
-Git and dydo own architecture, Decisions, temporary
-[feature specs](../reference/feature-spec-convention.md), guides, audits, inquisitions,
+Git and dydo own architecture, Decisions, guides, audits, inquisitions,
 assimilation briefs, changelog, release tags, and pitfalls. Linear owns FutureFeatures with the rest
 of the work graph. Branches, worktrees, sessions, native sub-agents, commits, pull requests, and
 review passes are execution evidence linked to a Linear ticket, not work-record types. The

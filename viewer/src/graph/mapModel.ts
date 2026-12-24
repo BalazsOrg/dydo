@@ -1,12 +1,6 @@
-import type { ElkNode } from 'elkjs/lib/elk-api';
 import type { Graph, Issue, Relation } from '../api/types';
-import { isClosed, pickableIds } from './rules';
-
-const CARD = { width: 280, height: 96 } as const;
-const EXTERNAL = { width: 230, height: 70 } as const;
-const PLATE_HEADER = 96;
-// The header plus room for the collapse pill sits above the sub-issues.
-const PLATE_PADDING = `[top=${String(PLATE_HEADER + 34)},left=18,bottom=18,right=18]`;
+import { mapOrder, type MapOrder, type SiblingLink } from './mapOrder';
+import { isClosed, isShould, pickableIds } from './rules';
 
 export type MapNodeKind = 'issue' | 'plate' | 'external';
 
@@ -21,7 +15,20 @@ export interface MapNode {
   collapsed: boolean;
   /** Sub-issues at any depth, for plates. */
   descendants: number;
+  signals: Signals;
 }
+
+/** What a card's chips warn of. */
+export interface Signals {
+  /** How many open shoulds sit under it, at any depth. */
+  shoulds: number;
+  /** The open blockers that are in no group with it: they sit outside the card that holds it. */
+  blockers: Issue[];
+  /** The quiet ones among it and its sub-issues. */
+  quiet: Issue[];
+}
+
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], quiet: [] };
 
 export interface MapEdge {
   id: string;
@@ -31,11 +38,35 @@ export interface MapEdge {
   muted: boolean;
 }
 
+/** The cards of the top level, whose `plate` is null, or those in one expanded plate, in the order they are laid out. */
+export interface MapLevel {
+  plate: string | null;
+  order: MapOrder;
+  links: LevelLink[];
+}
+
+/** An edge as seen on the innermost level that holds both its ends. */
+export interface LevelLink extends SiblingLink {
+  edge: MapEdge;
+  source: EdgeEnd;
+  target: EdgeEnd;
+}
+
+/** One end of an edge, and the nodes that lead to it: the outermost card it is reached through first, its own node last. */
+export interface EdgeEnd {
+  edge: string;
+  side: 'source' | 'target';
+  path: string[];
+}
+
 export interface MapModel {
   /** Parents precede their children, as React Flow requires. */
   nodes: MapNode[];
   edges: MapEdge[];
-  elk: ElkNode;
+  /** Each plate's level follows those of the plates inside it. */
+  levels: MapLevel[];
+  /** The inner end of each edge between a plate and an issue inside it; its path starts at that plate. */
+  inside: EdgeEnd[];
 }
 
 export interface ViewOptions {
@@ -43,11 +74,12 @@ export interface ViewOptions {
   showRelated: boolean;
 }
 
-/** Turns a contract Graph into the visible map: plates, re-anchored edges and the ELK input. */
+/** Turns a contract Graph into the visible map: plates, re-anchored edges and the order of every level. */
 export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   const tree = new IssueTree(graph.issues);
   const pickable = pickableIds(graph);
   const edges = visibleEdges(graph, view, tree);
+  const blockers = blockersElsewhere(graph, view, tree);
   const linkedExternal = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
   const nodes: MapNode[] = [];
@@ -62,7 +94,12 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
       pickable: pickable.has(issue.id),
       closed: isClosed(issue),
       collapsed,
-      descendants: tree.descendantCount(issue.id),
+      descendants: tree.descendants(issue.id).length,
+      signals: {
+        shoulds: tree.descendants(issue.id).filter((under) => !isClosed(under) && isShould(under)).length,
+        blockers: blockers.get(issue.id) ?? [],
+        quiet: [issue, ...tree.descendants(issue.id)].filter((under) => under.work?.quiet === true),
+      },
     });
     if (!collapsed) children.forEach((child) => visit(child, issue.id));
   };
@@ -70,10 +107,10 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   graph.external
     .filter((issue) => linkedExternal.has(issue.id))
     .forEach((issue) =>
-      nodes.push({ id: issue.id, kind: 'external', issue, parentId: null, pickable: false, closed: isClosed(issue), collapsed: false, descendants: 0 }),
+      nodes.push({ id: issue.id, kind: 'external', issue, parentId: null, pickable: false, closed: isClosed(issue), collapsed: false, descendants: 0, signals: NO_SIGNALS }),
     );
 
-  return { nodes, edges, elk: elkGraph(nodes, edges, tree) };
+  return { nodes, edges, ...levelsOf(nodes, edges, tree) };
 }
 
 export function platesAbove(graph: Graph, id: string): string[] {
@@ -101,87 +138,51 @@ export function edgeId(type: Relation['type'], source: string, target: string): 
   return `${type}:${source}->${target}`;
 }
 
-const LAYERED: Record<string, string> = {
-  'elk.algorithm': 'layered',
-  'elk.direction': 'RIGHT',
-  'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-  'elk.edgeRouting': 'ORTHOGONAL',
-  'elk.layered.mergeEdges': 'true',
-  'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-  'elk.layered.compaction.postCompaction.strategy': 'EDGE_LENGTH',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-  'elk.layered.spacing.edgeNodeBetweenLayers': '14',
-  'elk.layered.spacing.edgeEdgeBetweenLayers': '6',
-  'elk.spacing.nodeNode': '18',
-  'elk.spacing.edgeNode': '16',
-  'elk.spacing.edgeEdge': '8',
-};
-
-/**
- * Each connected group of top-level nodes is one layered layout (plates included); the groups are
- * then packed into rows. A single layered run would stack every unconnected issue in one column.
- */
-function elkGraph(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): ElkNode {
-  const elkNodes = new Map<string, ElkNode>();
-  for (const node of nodes) {
-    const elkNode: ElkNode =
-      node.kind === 'plate' && !node.collapsed
-        ? { id: node.id, layoutOptions: { 'elk.padding': PLATE_PADDING }, children: [] }
-        : { id: node.id, ...(node.kind === 'external' ? EXTERNAL : CARD) };
-    elkNodes.set(node.id, elkNode);
-    if (node.parentId !== null) elkNodes.get(node.parentId)?.children?.push(elkNode);
+/** Each drawn card's open blockers from outside the plate it is in, by the card's id; those inside it are in its group. */
+function blockersElsewhere(graph: Graph, view: ViewOptions, tree: IssueTree): Map<string, Issue[]> {
+  const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
+  const found = new Map<string, Issue[]>();
+  for (const { type, from, to } of graph.relations) {
+    const [blocker, blocked] = [byId.get(from), byId.get(to)];
+    if (type !== 'blocks' || blocker === undefined || blocked === undefined || isClosed(blocker) || isClosed(blocked)) continue;
+    const card = tree.anchor(to, view.collapsed);
+    const plate = tree.path(card).at(-2);
+    if (plate !== undefined && !tree.path(from).includes(plate)) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
   }
-  // ELK cannot route an edge between a plate and its own descendant; such edges are drawn unrouted.
-  const routable = edges.filter((edge) => !tree.isAncestor(edge.source, edge.target) && !tree.isAncestor(edge.target, edge.source));
-  const groups = connectedGroups(
-    nodes.filter((node) => node.parentId === null).map((node) => node.id),
-    routable.map((edge) => [tree.top(edge.source), tree.top(edge.target)]),
-  );
-  const groupOf = new Map(groups.flatMap((group, index) => group.map((id) => [id, index] as const)));
-  const components = groups.map(
-    (group, index): ElkNode => ({
-      id: `${COMPONENT_PREFIX}${String(index)}`,
-      layoutOptions: { ...LAYERED, 'elk.padding': '[top=0,left=0,bottom=0,right=0]' },
-      children: group.flatMap((id) => elkNodes.get(id) ?? []),
-      edges: [],
-    }),
-  );
-  for (const edge of routable) {
-    const component = components[groupOf.get(tree.top(edge.source)) ?? 0];
-    component?.edges?.push({ id: edge.id, sources: [edge.source], targets: [edge.target] });
-  }
-  return {
-    id: 'root',
-    layoutOptions: {
-      'elk.algorithm': 'rectpacking',
-      'elk.aspectRatio': '1.7',
-      'elk.spacing.nodeNode': '60',
-      'elk.json.edgeCoords': 'ROOT',
-      'elk.json.shapeCoords': 'PARENT',
-    },
-    children: components,
-  };
+  return found;
 }
 
-export const COMPONENT_PREFIX = 'component:';
-
-/** Groups of ids joined by links, biggest first; ties keep input order. */
-export function connectedGroups(ids: string[], links: [string, string][]): string[][] {
-  const root = new Map(ids.map((id) => [id, id]));
-  const find = (id: string): string => {
-    const up = root.get(id) ?? id;
-    if (up === id) return id;
-    const top = find(up);
-    root.set(id, top);
-    return top;
-  };
-  links.forEach(([a, b]) => root.set(find(a), find(b)));
-  const groups = new Map<string, string[]>();
-  ids.forEach((id) => {
-    const key = find(id);
-    groups.set(key, [...(groups.get(key) ?? []), id]);
-  });
-  return [...groups.values()].sort((a, b) => b.length - a.length);
+/** The top level and each expanded plate's, all ordered by the same rule. */
+function levelsOf(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): Pick<MapModel, 'levels' | 'inside'> {
+  const openedAt = new Map(nodes.map((node) => [node.id, node.kind === 'external' ? Infinity : Date.parse(node.issue.createdAt)]));
+  const links = new Map<string | null, LevelLink[]>();
+  const inside: EdgeEnd[] = [];
+  for (const edge of edges) {
+    const source = tree.path(edge.source);
+    const target = tree.path(edge.target);
+    const shared = source.filter((id, index) => id === target[index]).length;
+    const end = (side: EdgeEnd['side'], path: string[], from: number): EdgeEnd => ({ edge: edge.id, side, path: path.slice(from) });
+    const from = source[shared];
+    const to = target[shared];
+    if (from === undefined || to === undefined) {
+      inside.push(from === undefined ? end('target', target, shared - 1) : end('source', source, shared - 1));
+      continue;
+    }
+    const plate = source[shared - 1] ?? null;
+    const link = { from, to, blocks: edge.type === 'blocks', edge, source: end('source', source, shared), target: end('target', target, shared) };
+    links.set(plate, [...(links.get(plate) ?? []), link]);
+  }
+  const plates = nodes.filter((node) => node.kind === 'plate' && !node.collapsed).map((node) => node.id);
+  const levels = [null, ...plates].reverse().map((plate) => ({
+    plate,
+    links: links.get(plate) ?? [],
+    order: mapOrder(
+      nodes.filter((node) => node.parentId === plate).map((node) => node.id),
+      links.get(plate) ?? [],
+      (id) => openedAt.get(id) ?? Infinity,
+    ),
+  }));
+  return { levels, inside };
 }
 
 class IssueTree {
@@ -207,8 +208,8 @@ class IssueTree {
     return this.childMap.get(id) ?? [];
   }
 
-  descendantCount(id: string): number {
-    return this.children(id).reduce((sum, child) => sum + 1 + this.descendantCount(child.id), 0);
+  descendants(id: string): Issue[] {
+    return this.children(id).flatMap((child) => [child, ...this.descendants(child.id)]);
   }
 
   /** The node an issue is drawn as: itself, or its outermost collapsed ancestor. */
@@ -220,15 +221,9 @@ class IssueTree {
     return anchor;
   }
 
-  /** The top-level issue an issue sits under, or the issue itself. */
-  top(id: string): string {
-    let top = id;
-    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) top = up;
-    return top;
-  }
-
-  isAncestor(ancestor: string, id: string): boolean {
-    return this.ancestors(id).includes(ancestor);
+  /** The issue and every issue above it, outermost first. */
+  path(id: string): string[] {
+    return [...this.ancestors(id).reverse(), id];
   }
 
   ancestors(id: string): string[] {

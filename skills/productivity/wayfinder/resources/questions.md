@@ -14,7 +14,7 @@ As officer, follow [A level-0 Question](officer-answer.md) for a level-0 Ask. Ot
 ## Research
 
 1. Reuse answers and assignments. For missing research the authorised officer opens
-   or reuses the AFK `research` Question and sends a fresh `/ticket-captain` with Research.
+   or reuses the AFK `research` Question and sends a fresh `/ticket-captain` with `/research`.
 2. As researcher, [trace any Review](review-evidence.md) before consultation and on return. Stop if pending.
    Record a settled answer, reasons, sources and any verified FAIL evidence. Set it Done.
    On confirmed withdrawal record why and set it Canceled. Return either result

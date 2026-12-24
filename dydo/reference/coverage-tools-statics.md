@@ -24,7 +24,7 @@ type: reference
 | `python` | `python-dependencies` | AST import graph and cycles; a dynamic `__import__`, `import_module` or `spec_from_file_location` call is a gap, not a finding |
 | `node` | `javascript-source` | `js_metrics.cjs`: ESLint with `eslint-plugin-sonarjs`, `allowInlineConfig: false`, complexity and cognitive complexity reported at threshold 0 so every function yields its value |
 | `node` | `javascript-dependencies` | `dependency-cruiser` over the maintained set: cycles and unresolved imports |
-| `node` | `javascript-unused-exports` | `knip` across the `DynaDocs.Tests/coverage` and `npm` packages, its counters cross-checked against the detailed report |
+| `node` | `javascript-unused-exports` | `knip` across the `DynaDocs.Tests/coverage` and `npm` packages, its counters cross-checked against the detailed report. Files another program loads by path are its entries, each with its loader in `gate_knip.py`; a statechart view's five exports are read by `dydo statechart --view`, so they count as used |
 | `node` | `clones` | `jscpd` over the maintained C#, Python and JavaScript sources, plus a per-source eligibility proof that a skipped file really is under 15 lines or 100 tokens |
 | `viewer` | `typescript-build` | `pnpm -C viewer run typecheck` (`tsc --noEmit`, strict with `noUnused*`); each `file(line,col): error TSnnnn` line is a finding, a nonzero exit with none is a gap |
 | `viewer` | `typescript-lint` | `pnpm -C viewer run lint --no-inline-config --format json --output-file <raw>/eslint.json`; every message, warnings included, is a finding, and exit 2 or a lint failure with no message is a gap |

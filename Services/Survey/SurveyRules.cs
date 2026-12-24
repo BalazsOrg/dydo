@@ -7,11 +7,9 @@ using DynaDocs.Services.Map.Contract;
 /// The survey's finding rules over one Project read. Closed means a <c>completed</c>, <c>canceled</c> or
 /// <c>duplicate</c> state; every other state type, backlog and triage included, is open. A blocker is a
 /// <c>blocks</c> relation in the graph, so a linked issue's blockers outside the Project are not seen.
-/// A ledger row is judged on the identifiers it names that are in the graph, and on its <c>State</c> cell.
 /// </summary>
 internal static class SurveyRules
 {
-    private static readonly HashSet<string> ClosedTypes = ["completed", "canceled", "duplicate"];
     private static readonly HashSet<string> AutoOfferTypes = new(StringComparer.OrdinalIgnoreCase)
         { "Feature", "Bug", "Review", "Enablement", "Prototype" };
 
@@ -21,12 +19,11 @@ internal static class SurveyRules
         var byId = graph.Issues.Concat(graph.External).ToDictionary(issue => issue.Id);
         var blockers = graph.Relations.Where(relation => relation.Type == "blocks")
             .ToLookup(relation => relation.To, relation => byId[relation.From]);
-        var ledger = Ledger.Parse(read.Content);
 
         var unblocked = byId.Values
-            .Where(issue => IsOpen(issue) && issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
+            .Where(issue => issue.IsOpen() && issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
-        var open = graph.Issues.Where(IsOpen).ToList();
+        var open = graph.Issues.Where(issue => issue.IsOpen()).ToList();
         var offerable = open.Where(CanOffer).ToList();
 
         IEnumerable<SurveyFinding> findings =
@@ -37,12 +34,9 @@ internal static class SurveyRules
                 .Select(issue => Finding("pickable", issue, "unstarted, unassigned, no open blocker")),
             .. offerable.Where(issue => issue.State.Type == "backlog" && issue.Assignee is null && blockers[issue.Id].All(IsClosed))
                 .Select(issue => Finding("uncontracted", issue, "Backlog, unassigned, no open blocker")),
-            .. open.Where(issue => issue.State.Type == "started" && issue.Assignee is null)
-                .Select(issue => Finding("started-unassigned", issue, $"{issue.State.Name}, with no assignee")),
             .. open.Where(issue => read.Priorities[issue.Id] == 0
                     && issue.Labels.Any(label => label.Name.Equals("Question", StringComparison.OrdinalIgnoreCase)))
                 .Select(issue => Finding("question-no-priority", issue, "an open Question with no priority")),
-            .. ledger is null ? NoLedger(graph, open) : LedgerFindings(ledger, open, byId, read.Parents),
         ];
 
         return [.. findings
@@ -57,49 +51,21 @@ internal static class SurveyRules
         + string.Join(", ", blockers.Select(blocker => blocker.Identifier).Distinct()
             .OrderBy(KeyPrefix, StringComparer.Ordinal).ThenBy(KeyNumber));
 
-    private static IEnumerable<SurveyFinding> NoLedger(MapGraph graph, List<MapIssue> open) =>
-    [
-        new("no-ledger", "-", graph.Project.Name, "the Project body has no ## heading containing \"ledger\""),
-        .. open.Select(issue => Finding("unlaned", issue, "open, and the Project has no ledger")),
-    ];
-
-    private static IEnumerable<SurveyFinding> LedgerFindings(
-        List<LedgerRow> ledger, List<MapIssue> open, Dictionary<string, MapIssue> byId,
-        IReadOnlyDictionary<string, string> parents)
-    {
-        var named = ledger.SelectMany(row => row.Keys).ToHashSet();
-        var byKey = byId.Values.ToDictionary(issue => issue.Identifier);
-
-        bool Laned(MapIssue issue) =>
-            named.Contains(issue.Identifier) || parents.TryGetValue(issue.Id, out var parent) && named.Contains(parent);
-
-        return
-        [
-            .. open.Where(issue => !Laned(issue))
-                .Select(issue => Finding("unlaned", issue, "open, and no ledger row names it or its parent")),
-            .. ledger.Where(row => !ReadsAsDone(row))
-                .Select(row => row.Keys.Where(byKey.ContainsKey).Select(key => byKey[key]).ToList())
-                .Where(issues => issues.Count > 0 && issues.All(IsClosed))
-                .Select(issues => Finding("stale-row", issues[0], "the row names only closed issues: "
-                    + string.Join(", ", issues.Select(issue => $"{issue.Identifier} {issue.State.Name}")))),
-        ];
-    }
-
     private static SurveyFinding Finding(string kind, MapIssue issue, string reason) =>
         new(kind, issue.Identifier, issue.Title, reason);
 
-    private static bool IsClosed(MapIssue issue) => ClosedTypes.Contains(issue.State.Type);
+    private static bool IsClosed(MapIssue issue) => !issue.IsOpen();
 
-    private static bool IsOpen(MapIssue issue) => !IsClosed(issue);
+    private static bool CanOffer(MapIssue issue)
+    {
+        bool HasLabel(string name) =>
+            issue.Labels.Any(label => label.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-    private static bool CanOffer(MapIssue issue) =>
-        issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name))
-        && !issue.Labels.Any(label => label.Name.Equals("nit", StringComparison.OrdinalIgnoreCase));
+        var rootInquisition = issue.ParentId is null && HasLabel("Review") && HasLabel("Inquisition");
+        return !rootInquisition && !HasLabel("nit") && issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name));
+    }
 
     private static string KeyPrefix(string key) => key[..(key.LastIndexOf('-') + 1)];
 
     private static int KeyNumber(string key) => int.TryParse(key[(key.LastIndexOf('-') + 1)..], out var number) ? number : 0;
-
-    // Only a table row's State cell says done; prose and list items never do, so a word in them cannot hide a row.
-    private static bool ReadsAsDone(LedgerRow row) => string.Equals(row.State, "done", StringComparison.OrdinalIgnoreCase);
 }

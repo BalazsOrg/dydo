@@ -7,7 +7,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { packageFixture } = require('./launcher.test.cjs');
 
-// Job: contract: DR 062 §2 and Desktop Approval Prompts, preserve exit 3 even when the lifetime pipe closes early.
+// Job: contract: DR 062 §2 (request and exit 3) and DYD-415 (hidden console and private lifetime pipe).
 test('statechart returns the native first-use plan and request unchanged', t => {
   const app = packageFixture(t);
   fs.writeFileSync(path.join(app.root, 'desktop.cjs'), `
@@ -51,6 +51,7 @@ test('statechart resume observes shim death even while caller stdin stays open',
   const request = path.join(app.root, 'saved request.json');
   const shim = spawn(process.execPath, [app.launcher, 'statechart', 'resume', '--request', request], app.options);
   const closed = once(shim, 'close');
+  shim.stdin.write('x');
   let output = '';
   let errors = '';
   shim.stderr.on('data', chunk => { errors += chunk; });

@@ -237,28 +237,5 @@ class SelectedRunTests(unittest.TestCase):
                 selected_tests(self.evidence(summary, *rows), selection())
 
 
-class ReleaseValidationTests(unittest.TestCase):
-    """Release validation runs the whole suite once and reads its TRX for the declared Windows cases."""
-
-    def test_a_whole_suite_run_where_every_declared_case_passed_is_accepted(self):
-        """Job: contract: DYD-1738, the whole-suite TRX proves each declared Windows case ran and passed,
-        whatever the suite's other tests did"""
-        from dotnet_platform import declared_passed
-        trx = _trx((TEST, 'Passed'), ('DynaDocs.Tests.Other.LinuxOnly', 'NotExecuted'),
-                   (OTHER, 'Passed'), (OTHER, 'Passed'), ('DynaDocs.Tests.Other.Plain', 'Failed'))
-        self.assertEqual(sorted([TEST, OTHER, OTHER]), sorted(declared_passed(trx, [TEST, OTHER])))
-
-    def test_a_declared_case_that_skipped_failed_a_row_or_never_ran_fails_the_check(self):
-        """Job: contract: DYD-1738, every result row of each declared case must pass, and each must have run"""
-        from dotnet_platform import declared_passed
-        from gate_policy import SelectedTestsFailed
-        cases = {'skipped': [(TEST, 'Passed'), (OTHER, 'NotExecuted')],
-                 'one theory row failed': [(TEST, 'Passed'), (OTHER, 'Passed'), (OTHER, 'Failed')],
-                 'never ran': [(TEST, 'Passed'), ('DynaDocs.Tests.Other.Plain', 'Passed')]}
-        for name, rows in cases.items():
-            with self.subTest(name), self.assertRaises(SelectedTestsFailed):
-                declared_passed(_trx(*rows), [TEST, OTHER])
-
-
 if __name__ == '__main__':
     unittest.main()

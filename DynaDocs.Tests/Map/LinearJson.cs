@@ -11,6 +11,11 @@ internal static class LinearJson
     public const string InOther = """{"id":"p-other","name":"Other"}""";
     public const string NoProject = "null";
 
+    /// <summary>When every <see cref="Issue"/> was opened; none says when it was closed.</summary>
+    public const string Times = """
+        "createdAt":"2026-12-01T09:00:00.000Z","completedAt":null,"canceledAt":null
+        """;
+
     public static readonly IReadOnlyDictionary<string, string> States = new Dictionary<string, string>
     {
         ["triage"] = "Triage", ["backlog"] = "Backlog", ["unstarted"] = "Todo", ["started"] = "In Progress",
@@ -28,9 +33,13 @@ internal static class LinearJson
         string? labels = null,
         int? priority = null) => $$"""
         "id":"id-{{number}}","identifier":"DYD-{{number}}","title":"Issue {{number}}","url":"https://linear.app/x/issue/DYD-{{number}}",
-        "archivedAt":null,"state":{{State(type)}},"assignee":{{(assignee == null ? "null" : $$"""{"name":"{{assignee}}"}""")}},
+        "archivedAt":null,{{Times}},"state":{{State(type)}},"assignee":{{(assignee == null ? "null" : $$"""{"name":"{{assignee}}"}""")}},
         "parent":{{parent}},"team":{"id":"t-dyd","key":"DYD"},"project":{{project}}{{(labels == null ? "" : $",\"labels\":{labels}")}}{{(priority == null ? "" : $",\"priority\":{priority}")}}
         """;
+
+    /// <summary>What an issue's <c>parent</c> says of the issue above it.</summary>
+    public static string Parent(int number) =>
+        $$"""{"id":"id-{{number}}","identifier":"DYD-{{number}}","state":{{State("started")}},"labels":{{Labels()}}}""";
 
     /// <summary>The same <see cref="Issue"/>, archived.</summary>
     public static string Archived(string issue) =>
@@ -52,17 +61,24 @@ internal static class LinearJson
     public static string Incoming(string relationId, string type, string farEnd) =>
         $$"""{"id":"{{relationId}}","type":"{{type}}","issue":{{{farEnd}}} }""";
 
-    public static string Node(string issue, string? relations = null, string? inverseRelations = null) =>
-        $$"""{{{issue}},"relations":{{relations ?? Connection("")}},"inverseRelations":{{inverseRelations ?? Connection("")}}}""";
+    /// <param name="activity">Its <c>updatedAt</c>, attachments and comments; quiet since it was opened, with none, by default.</param>
+    public static string Node(string issue, string? relations = null, string? inverseRelations = null, string? activity = null) => $$"""
+        {{{issue}},{{activity ?? $"\"updatedAt\":\"2026-12-01T09:00:00.000Z\",\"attachments\":{Connection("")},\"comments\":{Connection("")}"}},
+         "relations":{{relations ?? Connection("")}},"inverseRelations":{{inverseRelations ?? Connection("")}}}
+        """;
 
     public static string IssuesPage(string nodes, bool more = false, string? cursor = null, string projectId = ProjectId) =>
         $$"""{"data":{"project":{"id":"{{projectId}}","name":"Map","url":"https://linear.app/x/project/map-25acbbb9a90b","issues":{{Connection(nodes, more, cursor)}} } } }""";
 
-    public static string ProjectContent(string content) =>
-        $$"""{"data":{"project":{"content":{{System.Text.Json.JsonSerializer.Serialize(content)}} } } }""";
+    /// <summary>The issues a query named by id.</summary>
+    public static string LinkedPage(params string[] issues) =>
+        $$"""{"data":{"issues":{{Connection(string.Join(",", issues.Select(issue => $"{{{issue}}}")))}} } }""";
 
     public static string RelationsPage(string relations, string inverseRelations) =>
         $$"""{"data":{"issue":{"relations":{{relations}},"inverseRelations":{{inverseRelations}} } } }""";
+
+    /// <summary>A further page of one of an issue's lists, such as <c>relations</c>.</summary>
+    public static string MorePage(string list, string connection) => $$"""{"data":{"issue":{"{{list}}":{{connection}} } } }""";
 
     public const string NoProjectAnswer = """{"data":{"project":null}}""";
 

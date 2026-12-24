@@ -36,7 +36,7 @@ public sealed class MapWriterTests : IDisposable
     {
         Skip.If(OperatingSystem.IsWindows(), "a read-only folder cannot refuse a new file on Windows");
         Skip.If(Environment.UserName == "root", "root writes into a read-only folder");
-        Linear.Serve(_ => MapMemoryTests.Populated("Old"));
+        Linear.Serve(call => MapMemoryTests.Populated(call, "Old"));
         await MapRun.Serve(async browser => await browser.Graph(), "--no-browser");
         var old = SavedGraph(await SavedInNewRun());
         var partition = Path.GetDirectoryName(Assert.Single(Env.CacheFiles()))!;
@@ -45,7 +45,7 @@ public sealed class MapWriterTests : IDisposable
         Answer? fresh = null;
         try
         {
-            Linear.Serve(_ => MapMemoryTests.Populated("New"));
+            Linear.Serve(call => MapMemoryTests.Populated(call, "New"));
             await MapRun.Serve(async browser => fresh = await browser.Graph(), "--no-browser");
         }
         finally
@@ -67,13 +67,15 @@ public sealed class MapWriterTests : IDisposable
         // commits race rather than follow each other.
         var reads = 0;
         var allReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Linear.Answer = async _ =>
+        Linear.Answer = async call =>
         {
+            if (call.Operation == "MapLinkedIssues")
+                return (200, MapMemoryTests.Populated(call, ""));
             var n = Interlocked.Increment(ref reads);
             if (n == 3)
                 allReading.TrySetResult();
             await allReading.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            return (200, MapMemoryTests.Populated($"Writer {n}"));
+            return (200, MapMemoryTests.Populated(call, $"Writer {n}"));
         };
         var processes = new List<MapProcess>();
         var graphs = new List<string>();

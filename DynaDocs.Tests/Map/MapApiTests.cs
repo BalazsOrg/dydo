@@ -147,7 +147,7 @@ public sealed class MapApiTests : IDisposable
         }, "--no-browser");
 
         Assert.Equal(("unstarted", "started"), (first, second));
-        Assert.Equal(2, Linear.CallsTo("ProjectIssues"));
+        Assert.Equal(2, Linear.CallsTo("MapIssues"));
     }
 
     [Fact]
@@ -186,6 +186,7 @@ public sealed class MapApiTests : IDisposable
         {
             "Teams" => Teams(Team("t1", "DYD", "Dydo"), null),
             "TeamProjects" => Projects(Project("p1", "Map"), null),
+            "MapLinkedIssues" => LinkedPage(Issue(9, project: InOther)),
             _ => IssuesPage(Node(Issue(1), inverseRelations: Connection(Incoming("r1", "blocks", Issue(9, project: InOther))))),
         });
         var answers = new List<Answer>();

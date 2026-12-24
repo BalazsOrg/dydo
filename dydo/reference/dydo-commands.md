@@ -148,7 +148,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo merge
 
-[dydo merge](./dydo-commands-delivery.md#dydo-merge)
+[dydo merge](./dydo-commands-delivery.md#dydo-merge), and its route [into the default branch](./dydo-merge-into-master.md)
 
 ## Validation Command
 

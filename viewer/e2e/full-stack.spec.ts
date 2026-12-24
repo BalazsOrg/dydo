@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Page } from '@playwright/test';
 import { startFakeLinear, type FakeLinear } from './fake-linear/server';
+import { issue } from './fake-linear/workspace';
 import { node } from './serveFixtures';
 import type { Graph } from '../src/api/types';
 
@@ -101,6 +102,55 @@ test('labels come from Linear in its colours, by name, beside the identifier lin
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('status')).toHaveText('1 changed');
   await expect(card.locator('.label-chip')).toHaveCount(0);
+});
+
+test('a ticket just closed is faded, one closed long ago is gone, and open work stays under its old closed parent', async ({ page, map, linear }) => {
+  const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  linear.workspace.issues.push(
+    issue('DYD-4', 'Closed lately', 'project-map', { state: done, closedAt: daysAgo(2) }),
+    issue('DYD-5', 'Closed long ago', 'project-map', { state: done, closedAt: daysAgo(4) }),
+    issue('DYD-6', 'Old parent', 'project-map', { state: done, closedAt: daysAgo(40) }),
+    issue('DYD-7', 'Open should', 'project-map', { parentId: 'issue-DYD-6' }),
+    issue('DYD-8', 'Closed lately too', 'project-map', { state: done, closedAt: daysAgo(1), parentId: 'issue-DYD-6' }),
+    issue('DYD-9', 'Closed long ago too', 'project-map', { state: done, closedAt: daysAgo(30), parentId: 'issue-DYD-6' }),
+  );
+  await openProjectMap(page, map);
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-4').locator('.issue-card')).toHaveCSS('opacity', '0.55');
+  await expect(node(page, 'DYD-5')).toHaveCount(0);
+  await expect(node(page, 'DYD-6').locator('.plate-header')).toHaveCSS('opacity', '0.55');
+  await page.getByRole('button', { name: 'Expand DYD-6' }).click();
+  await expect(node(page, 'DYD-7').locator('.issue-card')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-8').locator('.issue-card')).toHaveCSS('opacity', '0.55');
+  await expect(node(page, 'DYD-9')).toHaveCount(0);
+});
+
+test('cards say what runs now and the latest verdict, and warn of shoulds, a blocker outside the group and quiet work', async ({ page, map, linear }) => {
+  const started = { name: 'In Progress', type: 'started', color: '#f2c94c' };
+  const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
+  const should = { name: 'should', color: '#f5a623' };
+  const review = { name: 'Review', color: '#5e6ad2' };
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  linear.workspace.issues.push(
+    issue('DYD-4', 'Lay out the map', 'project-map', { state: started }),
+    issue('DYD-5', 'Route the edges', 'project-map', { state: started, parentId: 'issue-DYD-4', updatedAt: minutesAgo(121) }),
+    issue('DYD-6', 'Reword a line', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
+    issue('DYD-7', 'Drop a helper', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
+    issue('DYD-8', 'Review r2: DYD-4', 'project-map', { state: started, labels: [review] }),
+    issue('DYD-9', 'Review DYD-4', 'project-map', { state: done, labels: [review], closedAt: minutesAgo(9 * 24 * 60), comments: ['FAIL - rubric/type: code; one blocker'] }),
+  );
+  linear.workspace.relations.push({ id: 'relation-1-6', type: 'blocks', from: 'issue-DYD-1', to: 'issue-DYD-6' });
+  await openProjectMap(page, map);
+  const card = node(page, 'DYD-4').locator('.plate-header');
+  await expect(card.locator('.card-now')).toHaveText('now: DYD-5 Route the edges+1');
+  await expect(card.locator('.card-now')).toHaveAttribute('title', 'DYD-5 Route the edges\nDYD-8 Review r2: DYD-4');
+  await expect(card.locator('.work-chip')).toHaveText(['FAIL', 'liveness', '2 shoulds']);
+  await expect(node(page, 'DYD-9')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand DYD-4' }).click();
+  await expect(node(page, 'DYD-5').locator('.work-chip')).toHaveText(['liveness']);
+  await expect(node(page, 'DYD-6').locator('.work-chip')).toHaveText(['⛓ DYD-1']);
+  await expect(node(page, 'DYD-1').locator('.card-now, .card-chips')).toHaveCount(0);
 });
 
 test('a blocker in another Project links to Linear and opens its Project, focused', async ({ page, map }) => {
