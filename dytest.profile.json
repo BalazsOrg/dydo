@@ -24,14 +24,14 @@
         "runtime": {"version": "(?m)^Stryker\\.NET runtime (\\d+\\.\\d+\\.\\d+)\\r?$",
                     "stage_version": "(?m)^Stryker\\.NET runtime (\\d+\\.\\d+\\.\\d+)\\r?$"}
       },
-      "environment_inputs": ["DOTNET_ROOT", "DOTNET_ROLL_FORWARD"], "preconditions": ["stryker-cache"],
+      "environment_inputs": ["DOTNET_ROOT", "DOTNET_ROLL_FORWARD"], "preconditions": ["mutation-shield", "stryker-cache"],
       "stages": [{"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "produce", "{request}", "{output}", "--project-dir", "..", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache", "{mutate}"],
                   "cwd": "DynaDocs.Tests"}],
       "mutate_arguments": {"each": ["{path}"]},
       "report": {"path": "reports/mutation-report.json"}, "sidecar": {"path": "reports/dytest-sidecar.json"},
       "config_files": ["DynaDocs.Tests/.config/dotnet-tools.json", "Directory.Build.props", "DynaDocs.csproj",
                        "DynaDocs.Tests/DynaDocs.Tests.csproj", "DynaDocs.Tests/packages.lock.json",
-                       "DynaDocs.Tests/mutation/stryker-config.json", "DynaDocs.Tests/mutation/NuGet.Config"],
+                       "DynaDocs.Tests/mutation/stryker-config.json", "DynaDocs.Tests/mutation/NuGet.Config", "DynaDocs.Tests/mutation/check-shield.sh"],
       "prepared_paths": [".dytest/mutation-cache", "bin", "DynaDocs.Tests/bin"],
       "disabled_mutators": [], "timeout_s": 3600
     }
@@ -44,17 +44,21 @@
     "tool": "dotnet-stryker", "version_constraint": "5.2.x",
     "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "probe", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
               "cwd": "DynaDocs.Tests", "timeout_s": 60},
-    "install_instruction": "Prepare mutation testing as dydo/guides/turn-on-dytest.md says."
+    "install_instruction": "Prepare the machine as dydo/guides/testing-mutation.md says."
   }, {
     "tool": "stryker-runtime", "version_constraint": "10.0.x",
     "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "probe", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
               "cwd": "DynaDocs.Tests", "timeout_s": 60},
     "install_instruction": "Install the .NET 10 runtime."
   }, {
+    "tool": "mutation-shield", "version_constraint": "1.0",
+    "check": {"argv": ["bash", "mutation/check-shield.sh"], "cwd": "DynaDocs.Tests", "timeout_s": 10},
+    "install_instruction": "Start the campaign with DynaDocs.Tests/mutation/run.sh BASE."
+  }, {
     "tool": "stryker-cache", "version_constraint": "1.0",
     "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "check-cache", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
               "cwd": "DynaDocs.Tests", "timeout_s": 60},
-    "install_instruction": "Prepare mutation testing as dydo/guides/turn-on-dytest.md says."
+    "install_instruction": "Prepare the machine as dydo/guides/testing-mutation.md says."
   }],
   "evidence": {
     "results_dir": ".dytest/results", "history_dir": ".dytest/history",

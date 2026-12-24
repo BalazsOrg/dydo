@@ -1,0 +1,69 @@
+---
+area: guides
+type: guide
+explains:
+- DynaDocs.Tests/mutation/*
+- DynaDocs.Tests/.config/dotnet-tools.json
+- DynaDocs.Tests/packages.lock.json
+---
+
+# Mutation Testing
+
+A mutation campaign changes dydo's code on purpose, one small fault at a time, and sees whether a test fails. A fault no
+test notices is a survivor: a gap in the tests. DYTEST runs Stryker.NET for it, on Linux, for the source files
+`dytest.profile.json` lists. Nothing starts a campaign by itself, and no gate asks for one.
+
+## Only behind the shield
+
+A campaign runs your code with faults in it, as you. DYTEST 0.2.0 keeps it from the network and from nothing else; one
+campaign on `dydo test` opened a text editor on the desktop
+([DYD-4301](https://linear.app/bodnar-balazs/issue/DYD-4301)). So start one only like this, from a clean checkout:
+
+```bash
+DynaDocs.Tests/mutation/run.sh BASE    # BASE: the commit your change starts from
+```
+
+`run.sh` gives the campaign no display and no session bus, hides every other process, and lets it write below `.dytest`
+alone. Stand-ins for `xdg-open`, `gnome-open`, `gio` and `kfmclient` write down what a fault tried to open. Without the
+shield, DYTEST calls the campaign unavailable and starts nothing.
+
+Even so, stay with code that is harmless when it goes wrong. `Commands/TestCommand.cs` is; `Services/Merge/` runs git
+and has not been tried.
+
+## Prepare, once per machine
+
+You need DYTEST as [Turn on DYTEST](./turn-on-dytest.md) installs it, and Bubblewrap (`/usr/bin/bwrap`).
+
+```bash
+dytest mutation setup-connectors --stack dotnet
+dytest template stryker-net-prepare > /tmp/stryker-net-prepare.sh
+cd DynaDocs.Tests
+sh /tmp/stryker-net-prepare.sh DynaDocs.Tests.csproj ~/.nuget/NuGet/NuGet.Config ../.dytest/mutation-cache
+```
+
+The last line fills a cache of about 1 GB from the feeds that NuGet.Config names; a campaign itself fetches nothing. Run
+it again when a package changes, and build `DynaDocs.Tests` before each campaign.
+
+## Read the result
+
+| It ends with | It means |
+| --- | --- |
+| `complete (exit 1)`, with `survivor` in the last line | A test is missing. DYTEST counts the survivors and does not name them ([DYD-4303](https://linear.app/bodnar-balazs/issue/DYD-4303)). |
+| `complete (exit 1)`, `killed` and no `survivor` | The tests notice every fault on the changed lines. It is no exit 0, because DYTEST leaves one fault open that Stryker skips itself: removing the whole method ([DYD-4302](https://linear.app/bodnar-balazs/issue/DYD-4302)). |
+| `cancelled (exit 3)` | It was stopped. It says nothing about the tests. |
+| `unavailable (exit 2)` | The shield, the tool or its cache is missing. The line below says which. |
+
+Only faults on changed lines count, and only the tests of the file's feature run. They have to call the code in the test
+process: a test that starts the built `dydo` runs the code without the fault.
+
+A campaign on `Commands/TestCommand.cs` took about 100 seconds and 1.7 GB of memory on Nightfury (24 cores), with the four
+test processes `mutation/stryker-config.json` allows. Stryker compiles all of dydo each time, so most of that is the same for
+every file, and each changed file is a campaign of its own.
+
+---
+
+## Related
+
+- [Testing Strategy](./testing-strategy.md)
+- [Testing Measurements](./testing-measurements.md)
+- [Turn on DYTEST](./turn-on-dytest.md)
