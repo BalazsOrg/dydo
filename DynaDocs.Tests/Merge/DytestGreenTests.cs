@@ -7,130 +7,12 @@ using Dytest.TestTags;
 using static MergeScenario;
 
 /// <summary>
-/// What <c>dydo merge</c> asks DYTEST, on real commits with a scripted <c>dytest</c>: a PR that changes source the profile
-/// lists needs a green for the combined tree, every other PR merges and is told it is not covered, and no answer that
-/// falls short of a green for that very tree and target lets anything land.
+/// What <c>dydo merge</c> asks DYTEST and what it takes for a green: no answer that falls short of a green for the very
+/// tree and target lets a covered change land (DYD-3496, as decided on 24 December).
 /// </summary>
 [Collection("Integration")]
-public sealed class DytestGreenTests : IDisposable
+public sealed class DytestGreenTests : DytestCase
 {
-    private const string Listed = "Source/Widget.cs";
-    private const string Sources = """[{ "pattern": "Source/*.cs", "owners": ["app.widget"] }]""";
-    private const string AllStand = "; the review and the hosted checks stand alone";
-
-    private readonly RealMerge _m = new();
-
-    public void Dispose() => _m.Dispose();
-
-    private static string Profile(string sources = Sources, string enabled = "true") => $$"""
-        {
-          "registry": [{ "id": "app", "parent": null }, { "id": "app.widget", "parent": "app" }],
-          "gate": { "enabled": {{enabled}}, "sources": {{sources}} }
-        }
-        """;
-
-    private void OnTarget(string? profile, params (string Path, string Text)[] files) =>
-        SyncTicket(_m.CommitOn(Target, "target work", [.. files, (Listed, "one\n"), .. profile == null ? Array.Empty<(string, string)>() : [("dytest.profile.json", profile)]]));
-
-    private void SyncTicket(string tip)
-    {
-        _m.Run("switch", "ticket");
-        _m.Run("merge", "--ff-only", tip);
-    }
-
-    private void OnTicket(params (string Path, string Text)[] files) => _m.CommitOn("ticket", "ticket work", files);
-
-    /// <summary>dytest answers like 0.2.0 for the tree and target it is asked about; a case changes the one thing it is about.</summary>
-    private void Dytest(string status, Action<JsonObject>? change = null, int? exit = null) => _m.Scenario.Dytest = arguments =>
-    {
-        var answer = JsonNode.Parse($$"""
-            {
-              "schema": "dytest.gate-receipt/v1", "status": "{{status}}", "tree": "{{After(arguments, "--tree")}}",
-              "selection": { "families": ["app"], "full_required": false }, "key": "k",
-              "receipt": { "run_id": "run1", "attempt": 1 }, "reason": {{(status is "green" or "red" ? "null" : "\"the reason DYTEST gives\"")}},
-              "gate": {
-                "status": "{{(status == "green" ? "passed" : "test-failed")}}", "pinned": { "target": "{{After(arguments, "--base")}}" },
-                "failures": ["selected native tests failed"], "executed": { "run": 0, "passed": 0, "failed": 0, "rows": [] }, "reused": { "count": 2 }, "statics_gaps": [], "tagged_for_review": []
-              }
-            }
-            """)!.AsObject();
-        change?.Invoke(answer);
-        return new DytestReply(exit ?? status switch { "green" => 0, "red" => 1, "missing" => 2, _ => 4 }, answer.ToJsonString() + "\n", "");
-    };
-
-    private static string After(IReadOnlyList<string> arguments, string option) => arguments.SkipWhile(argument => argument != option).ElementAt(1);
-
-    private string AssertStops(int exit, string stderr)
-    {
-        var dry = _m.Merge(dryRun: true);
-        var real = _m.Merge();
-
-        Assert.True((dry.Exit, real.Exit) == (exit, exit), $"dry {dry}, real {real}");
-        Assert.Contains(stderr, real.Stderr, StringComparison.Ordinal);
-        Assert.Equal(dry.Stderr, real.Stderr);
-        Assert.Null(_m.Scenario.DytestNote);
-        Assert.Empty(_m.GitHub.Writes);
-        return real.Stderr;
-    }
-
-    private void AssertMergesNotCovered(string why)
-    {
-        var (exit, _, stderr) = _m.Merge();
-
-        Assert.True(exit == 0, stderr);
-        Assert.Equal($"note: not covered by DYTEST: {why}{AllStand}", _m.Scenario.DytestNote);
-        Assert.Empty(_m.Scenario.DytestCalls);
-    }
-
-    [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a project without DYTEST, or without a gate, still merges and is told that nothing was covered")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (a project without DYTEST still merges, and is told so)")]
-    [InlineData("no profile", "this project has no dytest.profile.json")]
-    [InlineData("no gate", "dytest.profile.json has no gate")]
-    [InlineData("gate off", "the gate in dytest.profile.json is turned off")]
-    [InlineData("no source", "the gate in dytest.profile.json lists no source")]
-    public void AProjectDytestDoesNotGate_MergesAsNotCovered(string setup, string why)
-    {
-        OnTarget(setup switch
-        {
-            "no profile" => null,
-            "no gate" => "{}",
-            "gate off" => Profile(enabled: "false"),
-            _ => Profile(sources: "[]")
-        });
-        OnTicket((Listed, "two\n"));
-
-        AssertMergesNotCovered(why);
-    }
-
-    [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a change outside the listed source merges and is told it was not covered")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (a change DYTEST does not cover is said to be not covered, never green)")]
-    [InlineData("docs/widget.md")]
-    [InlineData("Other/Widget.cs")]
-    [InlineData("source/Widget.cs")]
-    [InlineData("Source/Widget.txt")]
-    public void AChangeOutsideTheList_MergesAsNotCovered(string path)
-    {
-        OnTarget(Profile("""[{ "pattern": "Source/*", "owners": ["app.widget"] }]"""));
-        _m.Run("config", "core.ignorecase", "false");
-        OnTicket((path, "two\n"));
-
-        AssertMergesNotCovered("the PR changes no source that dytest.profile.json lists");
-    }
-
-    [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("a PR that only deletes listed source can never get a green, and says what it deletes")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (deleted source has no green to ask for, and is named)")]
-    public void ADeletedListedFile_MergesAsNotCovered_AndIsNamed()
-    {
-        OnTarget(Profile());
-        _m.Run("rm", Listed);
-        _m.Commit("ticket work");
-
-        AssertMergesNotCovered($"the PR changes no source that dytest.profile.json lists; it removes {Listed}, and DYTEST checks only files that remain");
-    }
-
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a green for the combined tree on the pinned target lets a covered change land, and what it leaves uncovered is said")]
     [Trait("Job", "contract: 4.0.0 spec R23 (covered source lands on a green for the combined tree)")]
@@ -178,7 +60,7 @@ public sealed class DytestGreenTests : IDisposable
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("an answer that is no green for this very tree, target and feature never lets a covered change land")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (a green for anything but this tree, target and feature is no green)")]
+    [Trait("Job", "edge: 4.0.0 spec R23 (a green for anything but this tree, target and feature is no green)")]
     [InlineData("another tree", 2)]
     [InlineData("another schema", 2)]
     [InlineData("a status of its own", 2)]
@@ -214,7 +96,7 @@ public sealed class DytestGreenTests : IDisposable
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("a dytest that prints no answer stops a covered change, with the first line it said")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (an unreadable DYTEST answer is a tool error that names the tool)")]
+    [Trait("Job", "edge: 4.0.0 spec R23 (an unreadable DYTEST answer is a tool error that names the tool)")]
     [InlineData("")]
     [InlineData("Gate receipt green")]
     [InlineData("[]")]
@@ -225,57 +107,6 @@ public sealed class DytestGreenTests : IDisposable
         _m.Scenario.Dytest = _ => new DytestReply(0, output, "\nunrecognized arguments: --receipt-only\nmore");
 
         AssertStops(2, "dytest exited 0 without an answer dydo can read: unrecognized arguments: --receipt-only; check that dytest --version says 0.2.0");
-    }
-
-    [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a PR that takes its own change off the list would otherwise land unchecked")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (a PR cannot take its own change off DYTEST's list)")]
-    [InlineData("unlisted")]
-    [InlineData("gate off")]
-    [InlineData("profile gone")]
-    public void APrThatTakesItsOwnChangeOffTheList_IsRefused(string how)
-    {
-        OnTarget(Profile());
-        OnTicket((Listed, "two\n"), ("dytest.profile.json", how == "gate off" ? Profile(enabled: "false") : Profile("[]")));
-        if (how == "profile gone")
-        {
-            _m.Run("rm", "dytest.profile.json");
-            _m.Commit("no profile");
-        }
-
-        AssertStops(1, $"refused: the PR changes {Listed} and takes it off the sources in dytest.profile.json");
-        Assert.Empty(_m.Scenario.DytestCalls);
-    }
-
-    [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a profile that cannot be read is refused with what is wrong, since what it covers is unknown")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (an unreadable profile is never read as covering nothing)")]
-    [InlineData("{", "it is not JSON: ")]
-    [InlineData("[]", "it is not a JSON object")]
-    [InlineData("""{ "gate": { "enabled": true, "sources": [] } }""", "registry is not a list of objects")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true } }""", "sources is not a list of objects")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{}] } }""", "an entry has no pattern")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs" }] } }""", "the source 'a.cs' has no owners")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs", "owners": ["b"] }] } }""", "the registry leads 'b' to no top feature")]
-    [InlineData("""{ "registry": [{ "id": "b", "parent": "b" }], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs", "owners": ["b"] }] } }""", "the registry leads 'b' to no top feature")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a[bc].cs", "owners": ["b"] }] } }""", "cannot read the pattern 'a[bc].cs'")]
-    public void AProfileThatCannotBeRead_IsRefused(string profile, string why)
-    {
-        OnTarget(Profile());
-        OnTicket(("dytest.profile.json", profile));
-
-        AssertStops(1, $"refused: dytest.profile.json in the combined tree cannot be read, so what DYTEST covers is unknown: {(why.StartsWith("cannot", StringComparison.Ordinal) ? "dydo merge " : "")}{why}");
-    }
-
-    [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("the PR that repairs a broken profile can land")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (a broken profile on the target does not stop its own repair)")]
-    public void ThePrThatRepairsTheProfile_Merges()
-    {
-        OnTarget("{");
-        OnTicket(("dytest.profile.json", Profile()));
-
-        AssertMergesNotCovered("the PR changes no source that dytest.profile.json lists");
     }
 
     [Fact]
@@ -294,5 +125,19 @@ public sealed class DytestGreenTests : IDisposable
 
         Assert.Equal(After(_m.Scenario.DytestCalls[0], "--tree"), _m.Run("rev-parse", "HEAD^{tree}"));
         Assert.Contains($"dydo test gate --base {_m.Tip} --feature app.widget", lines);
+    }
+
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("full evidence covers every feature, whatever families it names")]
+    [Trait("Job", "contract: DYTEST 0.2.0 dytest.gate-receipt/v1 (full_required is evidence for every feature)")]
+    public void AGreenOnFullEvidence_CoversEveryFeature()
+    {
+        OnTarget(Profile());
+        OnTicket((Listed, "two\n"));
+        Dytest("green", answer => answer["selection"] = JsonNode.Parse("""{ "families": [], "full_required": true }"""));
+
+        var (exit, _, stderr) = _m.Merge();
+
+        Assert.True(exit == 0, stderr);
     }
 }

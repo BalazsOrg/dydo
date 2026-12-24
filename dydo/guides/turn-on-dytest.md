@@ -141,6 +141,7 @@ only inform, and no coverage package is needed.
 | `Gate test-failed` with `no level` or `no job` | Add the tag to the test it names, on the PR's branch. Check its `Feature` too. |
 | `Gate test-failed` with `selected native tests failed` | A test failed. The gate does not say which: run `dotnet test Tests/Tests.csproj` to see it. |
 | `run dytest gate setup-producers` | Run it; it is needed again after each DYTEST install. |
+| `execution identity absent from plan` naming a test | The test's name holds an emoji or a line separator, usually from its `InlineData`. Write it another way there. |
 | `... the producer cannot measure` | Rewrite the member it names, usually a lambda in a property's initializer: name a method instead. |
 
 To cover more, add patterns to `gate.sources` and tag their tests. To stop covering a file, remove its pattern in a

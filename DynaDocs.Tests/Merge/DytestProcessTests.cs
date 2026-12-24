@@ -21,7 +21,7 @@ public sealed class DytestProcessTests : IDisposable
 
     [SkippableFact]
     [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Contract("dytest runs in the checkout with the arguments as given, away from an inherited git folder, and its whole answer comes back")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (dydo merge asks the installed dytest in the checkout)")]
+    [Trait("Job", "contract: DYD-3496, decision of 24 December (dydo merge asks the installed dytest in the checkout)")]
     public void Dytest_RunsInTheCheckout_AndItsAnswerComesBack()
     {
         if (!OperatingSystem.IsLinux())
@@ -39,7 +39,7 @@ public sealed class DytestProcessTests : IDisposable
 
     [SkippableFact]
     [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Contract("without dytest on PATH there is no answer")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (dytest that is not installed is told apart from one that fails)")]
+    [Trait("Job", "contract: DYD-3496, decision of 24 December (dytest that is not installed is told apart from one that fails)")]
     public void WithoutDytestOnPath_ThereIsNoAnswer()
     {
         if (!OperatingSystem.IsLinux())
@@ -51,7 +51,7 @@ public sealed class DytestProcessTests : IDisposable
 
     [SkippableFact]
     [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Edge("a dytest that cannot start is a failed answer, not a missing install")]
-    [Trait("Job", "contract: 4.0.0 spec R23 (dytest that cannot start is a tool error)")]
+    [Trait("Job", "edge: DYD-3496, decision of 24 December (dytest that cannot start is a tool error)")]
     public void ADytestThatCannotStart_IsAFailedAnswer()
     {
         if (!OperatingSystem.IsLinux())
@@ -65,5 +65,22 @@ public sealed class DytestProcessTests : IDisposable
 
         Assert.Equal(-1, reply!.ExitCode);
         Assert.StartsWith("dytest could not start: ", reply.Error, StringComparison.Ordinal);
+    }
+
+    [SkippableFact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Edge("a child that outlives dytest and holds its output open does not hold the merge")]
+    [Trait("Job", "edge: DYD-4232 (dytest has a time limit, its pipes included)")]
+    public void ADytestThatDoesNotLetGo_IsAFailedAnswer_AfterTheLimit()
+    {
+        if (!OperatingSystem.IsLinux())
+            throw new SkipException("DYTEST is Linux-only (DYD-3245).");
+        var dytest = Path.Combine(_folder, "dytest");
+        File.WriteAllText(dytest, "#!/bin/sh\nsleep 5 &\necho answered\n");
+        File.SetUnixFileMode(dytest, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        Environment.SetEnvironmentVariable("PATH", _folder + ":" + _saved["PATH"]);
+
+        var reply = DytestProcess.Run(_folder, ["gate"], TimeSpan.FromSeconds(1));
+
+        Assert.Equal(new DytestReply(-1, "", "dytest gave no whole answer within 1 seconds"), reply);
     }
 }

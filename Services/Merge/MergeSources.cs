@@ -16,6 +16,6 @@ internal sealed record MergeSources(Func<string, IGitHubApi> GitHub)
     /// <summary>Sleeps between the report's rereads.</summary>
     public Action<TimeSpan> Wait { get; init; } = Thread.Sleep;
 
-    // Named, since DYTEST's gate cannot measure a lambda in a property's initializer, and so never turns green on one.
+    // Named, since DYTEST's gate cannot measure a lambda in a property's initializer, and so never turns green on one (DYD-4223).
     private static ICommitGraph Git(string root) => new GitCommitGraph(root);
 }

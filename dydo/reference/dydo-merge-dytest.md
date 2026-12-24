@@ -1,7 +1,7 @@
 ---
 area: reference
 type: reference
-explains: ["Services/Merge/DytestGreen.cs", "Services/Merge/DytestCoverage.cs", "Services/Merge/DytestProcess.cs"]
+explains: ["Services/Merge/DytestGreen.cs", "Services/Merge/DytestScope.cs", "Services/Merge/DytestCoverage.cs", "Services/Merge/DytestProcess.cs"]
 ---
 
 # What dydo merge asks DYTEST
@@ -13,17 +13,22 @@ DYTEST on in a project, see [Turn on DYTEST](../guides/turn-on-dytest.md).
 
 ## What is covered
 
-A file is covered when a pattern in `gate.sources` of `dytest.profile.json` matches it, the gate is enabled, and
-DYTEST measures its type: C#, Python, TypeScript or JavaScript. In a pattern `*` also crosses folders, as in
-DYTEST. `dydo merge` compares the pinned target with the combined tree and reads the profile in both.
+A file is covered when the gate in `dytest.profile.json` is enabled, a pattern in `gate.sources` matches it, none in
+`gate.exclusions` does, and DYTEST measures its type: C#, Python, TypeScript or JavaScript. Patterns mean what they
+mean in DYTEST: `*` also crosses folders, and `[ab]` is one of those characters. `dydo merge` compares the pinned
+target with the combined tree and reads the profile in both.
 
 | The PR | What happens |
 | --- | --- |
 | changes covered source, and DYTEST is green | It merges. `note: DYTEST is green for the combined tree ...` names the run, how many tests it ran, the covered files and how many others are not covered. DYTEST 0.2.0 leaves out a changed test that names no feature, so compare the count with what you expect. |
 | changes no covered source, or the project has no profile or no gate | It merges, from any folder. `note: not covered by DYTEST: ...` says why. dydo does not run `dytest`. |
 | deletes covered source and changes none | It merges as not covered, and the note names the deleted files. DYTEST checks only files that remain. |
-| changes a file and takes it off the list | Refused. Change the list in a PR of its own first. |
-| holds a profile dydo cannot read | Refused, with what is wrong. A PR that repairs the target's broken profile merges. |
+| changes a covered file and has it no longer covered | Refused, whether the profile drops it, excludes it or is gone. Change the profile in a PR of its own first. |
+| moves a covered file to where it is not covered | Refused. List its new path in the same PR. A move is what git sees as one, or a new file of the same name. |
+| changes source or the profile, and the profile cannot be read | Refused, with what is wrong. A PR that only repairs the target's broken profile merges. |
+
+Other edits to the profile, such as a changed test command or producer, are not refused. DYTEST judges by the profile
+in the combined tree, so review such an edit with care.
 
 ## What stops a covered change
 
@@ -33,8 +38,8 @@ Not covered and not asked are different lines: none of these is ever shown as `n
 | --- | --- | --- |
 | red | `1` | Fix the failures it lists on the ticket branch; the new head needs a new Review. |
 | no green in this checkout | `1` | Run the steps below. |
-| not installed | `1` | Install it with the command it prints, then run the steps. |
-| an error, or an answer dydo cannot read | `2` | Follow the reason it gives; check that `dytest --version` says `0.2.0`. |
+| not installed | `1` | Install it with the command it prints, then run the steps. A `dytest` in the checkout itself is never used. |
+| an error, an answer dydo cannot read, or none within 10 minutes | `2` | Follow the reason it gives; check that `dytest --version` says `0.2.0`. |
 
 The refusal prints the steps with the real commits filled in. In a clean checkout of the project:
 
@@ -50,12 +55,17 @@ project builds.
 
 ## When a green goes stale
 
-A green holds for one tree, one target tip and one folder. It no longer counts when:
+A green holds for one tree in one folder, and `dydo merge` asks for it against the pinned target tip. It no longer
+counts when:
 
-- the target or the PR's head moves, which gives another combined tree. `dydo merge` also refuses a target that
-  is off its pin, up to the moment it writes;
+- the target or the PR's head moves: that gives another combined tree, and `dydo merge` refuses a target that is off
+  its pin;
 - the checkout holds another commit's files or uncommitted changes;
 - you run `dydo merge` in another folder, or the build output changed since the gate ran.
+
+One gap is left. Into a feature branch, GitHub cannot tie its merge to a tip, so `dydo merge` reads the tip again right
+before it writes. A target that moves in that instant still gets the merge. The command then says so, exits `2`, and
+the landed merge needs a review. The route into the default branch has no such gap.
 
 ---
 

@@ -19,12 +19,13 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         Read(InScratch(repository, git => git("", ["merge-tree", "--write-tree", "--no-messages", "--name-only", first, second])));
 
     /// <summary>
-    /// What a clean merge changes on <paramref name="first"/>, each path with git's status letter and a renamed file under both its
-    /// names, and the text of its file at <paramref name="path"/>, null when it holds none. Read here, since its objects go with the scratch.
+    /// What a clean merge changes on <paramref name="first"/>: each entry git's status letter and its path, or both paths of a file
+    /// git sees as moved (<c>R</c>); and the text of its file at <paramref name="path"/>, null when it holds none. Read here, since
+    /// its objects go with the scratch.
     /// </summary>
-    public static (IReadOnlyList<(string Status, string Path)> Changes, string? File, string? Error) Contents(string repository, string first, string second, string path)
+    public static (IReadOnlyList<string[]> Changes, string? File, string? Error) Contents(string repository, string first, string second, string path)
     {
-        IReadOnlyList<(string, string)> changes = [];
+        List<string[]> changes = [];
         string? file = null;
         var last = InScratch(repository, git =>
         {
@@ -32,10 +33,11 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
             if (!merge.Ok)
                 return merge;
             var tree = merge.Text.Trim();
-            var diff = git("", ["diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", "--name-status", first, tree]);
+            // -l0: git tells moves among any number of files, not only below its limit.
+            var diff = git("", ["diff-tree", "-r", "-z", "--find-renames=50%", "-l0", "--ignore-submodules=none", "--name-status", first, tree]);
             if (!diff.Ok)
                 return diff;
-            changes = [.. diff.Text.Split('\0', StringSplitOptions.RemoveEmptyEntries).Chunk(2).Select(entry => (entry[0], entry[1]))];
+            changes = Entries(diff.Text);
             var listed = git("", ["ls-tree", "--name-only", tree, "--", path]);
             if (!listed.Ok || listed.Text.Length == 0)
                 return listed;
@@ -44,6 +46,20 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
             return text;
         });
         return last.Ok ? (changes, file, null) : ([], null, Why(last));
+    }
+
+    // NUL ends every field: a status and a path, or R with its score and two paths.
+    private static List<string[]> Entries(string output)
+    {
+        var fields = output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        var entries = new List<string[]>();
+        for (var at = 0; at < fields.Length;)
+        {
+            var paths = fields[at].StartsWith('R') ? 2 : 1;
+            entries.Add([fields[at][..1], .. fields[(at + 1)..(at + 1 + paths)]]);
+            at += 1 + paths;
+        }
+        return entries;
     }
 
     /// <summary>

@@ -70,12 +70,16 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; nothing merged: {merge.Error}");
     }
 
-    public (IReadOnlyList<FileChange> Changes, string? File) Merged(string first, string second, string path)
+    public MergedChange Merged(string target, string head)
     {
-        var (changes, file, error) = AutomaticMerge.Contents(root, first, second, path);
-        return error == null
-            ? ([.. changes.Select(change => new FileChange(change.Status, change.Path))], file)
-            : throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(first)} and {CommitSha.Short(second)} changes; nothing merged: {error}");
+        var (changes, profile, error) = AutomaticMerge.Contents(root, target, head, DytestCoverage.ProfileName);
+        if (error != null)
+            throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(target)} and {CommitSha.Short(head)} changes; nothing merged: {error}");
+        var moves = changes.Where(change => change.Length == 3).Select(change => (From: change[1], To: change[2])).ToList();
+        return new MergedChange(
+            [.. changes.Where(change => change.Length == 2).Select(change => new FileChange(change[0], change[1])),
+                .. moves.SelectMany(move => new[] { new FileChange("D", move.From), new FileChange("A", move.To) })],
+            moves, profile);
     }
 
     public IReadOnlyList<LoggedCommit> History(params string[] tips) => Log("read the history of the merge", ["--topo-order", .. tips]);

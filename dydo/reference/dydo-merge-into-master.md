@@ -48,10 +48,8 @@ GitHub's own merge call here, which cannot be tied to a tip.
 
 ## What it does not check
 
-It prints one `note: not checked:` line, dry run or real, for each of these:
-
-- when the PR's branch is a `feature/*` branch, the user's acceptance at the landing walkthrough. That
-  comes before the merge, and its officer makes sure of it.
+When the PR's branch is a `feature/*` branch, it prints a `note: not checked:` line, dry run or real, for the
+user's acceptance at the landing walkthrough. That comes before the merge, and its officer makes sure of it.
 
 A door line can be wrong and the command cannot tell, so the reviewer judges it against the one-way kinds
 in the [Working-Tree Standard](../guides/working-tree-standard.md#merging).

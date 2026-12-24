@@ -1,17 +1,19 @@
 namespace DynaDocs.Services.Merge;
 
-using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using static GitHubJson;
 
 /// <summary>
-/// Which source files a commit's <c>dytest.profile.json</c> has DYTEST cover, read as DYTEST 0.2.0 reads it: the
-/// <c>gate.sources</c> patterns, whose <c>*</c> crosses folders, over the file types it measures.
+/// Which source files a commit's <c>dytest.profile.json</c> has DYTEST check, read as DYTEST 0.2.0 reads it: the files
+/// <c>gate.sources</c> lists and <c>gate.exclusions</c> does not, of the types it measures.
 /// </summary>
 internal sealed class DytestCoverage
 {
     public const string ProfileName = "dytest.profile.json";
+
+    /// <summary>A key given twice is an error, never one of its two values: DYTEST and dydo could pick different ones.</summary>
+    public static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
     // The types DYTEST's producers measure. A listed file of another type can never get a green.
     private static readonly HashSet<string> Measured =
@@ -19,6 +21,7 @@ internal sealed class DytestCoverage
 
     private readonly Dictionary<string, string?> _parents = [];
     private readonly List<(string Pattern, IReadOnlyList<string> Owners)> _sources = [];
+    private readonly List<string> _excluded = [];
 
     private DytestCoverage(string? nothing) => Nothing = nothing;
 
@@ -41,10 +44,19 @@ internal sealed class DytestCoverage
             coverage._parents[Name(row, "id")] = Text(row, "parent");
         foreach (var row in Rows(gate, "sources"))
             coverage._sources.Add((Pattern(row), coverage.Owners(row)));
+        if (gate.ContainsKey("exclusions"))
+            coverage._excluded.AddRange(Rows(gate, "exclusions").Select(Pattern));
         return coverage._sources.Count > 0 ? coverage : new DytestCoverage($"the gate in {ProfileName} lists no source");
     }
 
-    public bool Covers(string path) => Measured.Contains(Path.GetExtension(path)) && Matching(path).Any();
+    /// <summary>Covers nothing, for this reason: a profile that could not be read, where that decides nothing.</summary>
+    public static DytestCoverage Unread(string why) => new(why);
+
+    /// <summary>Whether DYTEST can check files of this type at all.</summary>
+    public static bool Measures(string path) => Measured.Contains(Path.GetExtension(path));
+
+    public bool Covers(string path) =>
+        Measures(path) && Matching(path).Any() && !_excluded.Exists(pattern => PythonGlob.IsMatch(path, pattern));
 
     /// <summary>The features that own the files, which DYTEST takes as the ones to run.</summary>
     public IReadOnlyList<string> OwnersOf(IEnumerable<string> paths) =>
@@ -65,13 +77,13 @@ internal sealed class DytestCoverage
     }
 
     private IEnumerable<(string Pattern, IReadOnlyList<string> Owners)> Matching(string path) =>
-        _sources.Where(source => FileSystemName.MatchesSimpleExpression(source.Pattern, path, ignoreCase: false));
+        _sources.Where(source => PythonGlob.IsMatch(path, source.Pattern));
 
     private static JsonNode Parse(string text)
     {
         try
         {
-            return JsonNode.Parse(text) as JsonObject ?? throw new InvalidDataException("it is not a JSON object");
+            return JsonNode.Parse(text, documentOptions: Strict) as JsonObject ?? throw new InvalidDataException("it is not a JSON object");
         }
         catch (JsonException error)
         {
@@ -87,11 +99,10 @@ internal sealed class DytestCoverage
     private static string Name(JsonNode row, string name) =>
         Text(row, name) is { Length: > 0 } value ? value : throw new InvalidDataException($"an entry has no {name}");
 
-    // DYTEST gives [ a meaning of its own; read here as a plain character, it would drop the files it matches unsaid.
     private static string Pattern(JsonNode row) =>
-        Name(row, "pattern") is var pattern && pattern.IndexOfAny(['[', '\\']) < 0
+        Name(row, "pattern") is var pattern && !pattern.Contains('\\')
             ? pattern
-            : throw new InvalidDataException($"dydo merge cannot read the pattern '{pattern}': write it with * and ? only");
+            : throw new InvalidDataException($"the pattern '{pattern}' has a backslash, which DYTEST refuses: write folders with /");
 
     private List<string> Owners(JsonNode row)
     {

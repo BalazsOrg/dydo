@@ -22,59 +22,23 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
     /// <exception cref="MergeStop">The PR changes covered source and DYTEST has no green for it.</exception>
     public string Check()
     {
-        var (changed, profile) = commits.Merged(pin, sha, DytestCoverage.ProfileName);
-        var before = TargetCoverage();
-        var now = Coverage(profile);
-        var kept = changed.Where(change => change.Status != "D").Select(change => change.Path).ToList();
-        var unlisted = kept.Where(path => before?.Covers(path) == true && !now.Covers(path)).ToList();
-        if (unlisted.Count > 0)
-            throw MergeStop.Refused($"the PR changes {List(unlisted)} and takes it off the sources in {DytestCoverage.ProfileName}, so DYTEST would not check the change; "
-                + "change the list in a PR of its own, and merge that one first");
+        var scope = DytestScope.Of(commits.Merged(pin, sha), commits.File(pin, DytestCoverage.ProfileName));
+        var gone = scope.Removed.Count == 0 ? "" : $"; it removes {DytestScope.List(scope.Removed)}, and DYTEST checks only files that remain";
+        if (scope.Covered.Count == 0)
+            return $"{NotCovered}: {scope.Coverage.Nothing ?? $"the PR changes no source that {DytestCoverage.ProfileName} has it check"}{gone}; the review and the hosted checks stand alone";
 
-        var covered = kept.Where(now.Covers).ToList();
-        var removed = changed.Where(change => change.Status == "D" && before?.Covers(change.Path) == true).Select(change => change.Path).ToList();
-        var gone = removed.Count == 0 ? "" : $"; it removes {List(removed)}, and DYTEST checks only files that remain";
-        if (covered.Count == 0)
-            return $"{NotCovered}: {now.Nothing ?? $"the PR changes no source that {DytestCoverage.ProfileName} lists"}{gone}; the review and the hosted checks stand alone";
-
-        var (run, tests) = RequireGreen(covered, now);
-        var others = changed.Count - covered.Count - removed.Count;
-        return $"DYTEST is green for the combined tree {Short(tree)} (run {run}, {tests} tests), covering {List(covered)}{gone}"
-            + (others == 0 ? "" : $"; {NotCovered}: the PR's other changed files ({others})");
-    }
-
-    // A target whose own profile cannot be read must not stop the PR that repairs it.
-    private DytestCoverage? TargetCoverage()
-    {
-        try
-        {
-            return DytestCoverage.Read(commits.File(pin, DytestCoverage.ProfileName));
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
-    }
-
-    private static DytestCoverage Coverage(string? profile)
-    {
-        try
-        {
-            return DytestCoverage.Read(profile);
-        }
-        catch (InvalidDataException error)
-        {
-            throw MergeStop.Refused($"{DytestCoverage.ProfileName} in the combined tree cannot be read, so what DYTEST covers is unknown: {error.Message}; correct it in this PR");
-        }
+        var (run, tests) = RequireGreen(DytestScope.List(scope.Covered), scope);
+        return $"DYTEST is green for the combined tree {Short(tree)} (run {run}, {tests} tests), covering {DytestScope.List(scope.Covered)}{gone}"
+            + (scope.Others == 0 ? "" : $"; {NotCovered}: the PR's other changed files ({scope.Others})");
     }
 
     /// <returns>The DYTEST run the green comes from, and how many tests it ran: DYTEST 0.2.0 leaves out one that names no feature, unsaid.</returns>
-    private (string Run, int Tests) RequireGreen(List<string> covered, DytestCoverage coverage)
+    private (string Run, int Tests) RequireGreen(string covered, DytestScope scope)
     {
-        var features = coverage.OwnersOf(covered);
+        var features = scope.Coverage.OwnersOf(scope.Covered);
         List<string> arguments = ["gate", "--receipt-only", "--tree", tree, "--profile", DytestCoverage.ProfileName, "--base", pin, "--json"];
         arguments.AddRange(features.SelectMany(feature => new[] { "--feature", feature }));
-        var what = $"the PR changes source DYTEST covers ({List(covered)})";
+        var what = $"the PR changes source DYTEST covers ({covered})";
         var reply = dytest(arguments) ?? throw MergeStop.Refused($"{what}, and DYTEST could not be asked: {DytestInstall.Missing}", Steps(features));
         var answer = Answer(reply) ?? throw MergeStop.ToolError($"{what}, and DYTEST could not be asked; nothing merged: dytest exited {reply.ExitCode} without an answer dydo can read"
             + $"{(FirstLine(reply.Error) is { Length: > 0 } said ? $": {said}" : "")}; check that dytest --version says 0.2.0");
@@ -82,7 +46,7 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
         switch (Text(answer, "status"))
         {
             case "green":
-                return GreenRun(answer, features, coverage);
+                return GreenRun(answer, features, scope);
             case "red":
                 throw MergeStop.Refused($"{what}, and DYTEST is red for the combined tree {Short(tree)}; fix it on the ticket branch, and the new head needs a new Review", Failures(answer));
             case "missing":
@@ -97,7 +61,7 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
     {
         try
         {
-            var answer = JsonNode.Parse(reply.Output);
+            var answer = JsonNode.Parse(reply.Output, documentOptions: DytestCoverage.Strict);
             return Text(answer, "schema") == "dytest.gate-receipt/v1" && Text(answer, "tree") == tree
                 && Text(answer, "status") is { } status && Exits.TryGetValue(status, out var exit) && exit == reply.ExitCode
                 ? answer
@@ -110,13 +74,15 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
     }
 
     // A branch DYTEST ran on before keeps its own features, and they win over the ones asked for.
-    private (string Run, int Tests) GreenRun(JsonNode answer, IReadOnlyList<string> features, DytestCoverage coverage)
+    private (string Run, int Tests) GreenRun(JsonNode answer, IReadOnlyList<string> features, DytestScope scope)
     {
         if (Text(answer, "gate", "status") != "passed" || Text(answer, "gate", "pinned", "target") != pin || Text(answer, "receipt", "run_id") is not { Length: > 0 } run
             || At(answer, "gate", "reused", "count") is not JsonValue count || !count.TryGetValue<int>(out var tests) || tests < 1)
             throw MergeStop.ToolError($"DYTEST's green for the combined tree {Short(tree)} does not name a passed gate with tests on {Short(pin)}; nothing merged");
+        if (Items(answer, "gate", "exclusions").Select(row => Text(row, "path") ?? "").Intersect(scope.Covered).ToList() is { Count: > 0 } skipped)
+            throw MergeStop.ToolError($"DYTEST's green for the combined tree {Short(tree)} leaves out {DytestScope.List(skipped)}, which dydo reads the profile to cover; nothing merged");
         var ran = Items(answer, "selection", "families").Select(family => Text(family)).ToHashSet();
-        var missed = features.Select(coverage.Family).Where(family => !ran.Contains(family)).Distinct().ToList();
+        var missed = features.Select(scope.Coverage.Family).Where(family => !ran.Contains(family)).Distinct().ToList();
         return missed.Count == 0 || Flag(answer, "selection", "full_required")
             ? (run, tests)
             : throw MergeStop.Refused($"DYTEST's green for the combined tree {Short(tree)} leaves out {string.Join(", ", missed)}, which owns source the PR changes", Steps(features));
@@ -143,7 +109,4 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
     }
 
     private static string FirstLine(string text) => text.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0) ?? "";
-
-    private static string List(List<string> paths) =>
-        string.Join(", ", paths.Take(Named)) + (paths.Count > Named ? $" and {paths.Count - Named} more" : "");
 }

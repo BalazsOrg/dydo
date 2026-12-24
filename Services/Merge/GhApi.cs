@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using DynaDocs.Utils;
 
 /// <summary>
 /// GitHub's REST API through the gh CLI on one host. gh runs without a shell, with an explicit
@@ -18,9 +19,11 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
 
     public GitHubReply Send(string method, string path, JsonObject? body = null)
     {
+        if (InstalledProgram.Find(executable) is not { } gh)
+            return new GitHubReply(0, null, "gh could not start: no gh on PATH");
         try
         {
-            using var process = Process.Start(StartInfo(executable, host, method, path, body != null))!;
+            using var process = Process.Start(StartInfo(gh, host, method, path, body != null))!;
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEndAsync();
             WriteInput(process, body);
