@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 /// <summary>
 /// A command's words with the home and the current folder filled in as its shell fills them (DYD-4265): an unquoted
 /// <c>~</c> that opens a word, alone or before a slash, and <c>$HOME</c>, <c>${HOME}</c>, <c>$PWD</c> and
-/// <c>${PWD}</c> outside single quotes and unescaped. Any other variable, a <c>~user</c> and a substitution stay as
+/// <c>${PWD}</c> outside single quotes and unescaped, their names in any case in PowerShell. Any other variable, a <c>~user</c> and a substitution stay as
 /// written. <see cref="ShellReader"/> still reads the quotes: each place that expands is marked in the word as
 /// written, the marked word is read, and the marks give way to the folders.
 /// </summary>
@@ -28,7 +28,8 @@ internal static partial class PlainExpansion
         var quoted = ShellReader.Read(raw, posix).Source.SingleQuotes;
         var escape = posix ? '\\' : '`';
         var marked = VariableRegex().Replace(raw, variable =>
-            quoted.Any(range => range.Start.Value <= variable.Index && variable.Index < range.End.Value) || IsEscaped(raw, variable.Index, escape)
+            quoted.Any(range => range.Start.Value <= variable.Index && variable.Index < range.End.Value)
+            || IsEscaped(raw, variable.Index, escape) || (posix && variable.Value.Any(char.IsAsciiLetterLower))
                 ? variable.Value
                 : MarkOf(variable.Value).ToString());
         marked = TildeRegex().Replace(marked, HomeMark.ToString());
@@ -38,7 +39,7 @@ internal static partial class PlainExpansion
             .Replace(DirectoryMark.ToString(), directory, StringComparison.Ordinal);
     }
 
-    private static char MarkOf(string variable) => variable.Contains("HOME", StringComparison.Ordinal) ? HomeMark : DirectoryMark;
+    private static char MarkOf(string variable) => variable.Contains("HOME", StringComparison.OrdinalIgnoreCase) ? HomeMark : DirectoryMark;
 
     private static bool IsEscaped(string text, int at, char escape)
     {
@@ -57,6 +58,7 @@ internal static partial class PlainExpansion
     [GeneratedRegex(@"^~(?=[/\\]|\z)")]
     private static partial Regex TildeRegex();
 
-    [GeneratedRegex(@"\$(?:(?:HOME|PWD)(?![A-Za-z0-9_])|\{(?:HOME|PWD)\})")]
+    // In any case, as PowerShell takes a variable's name; bash's are the upper-case ones only.
+    [GeneratedRegex(@"\$(?:(?:HOME|PWD)(?![A-Za-z0-9_])|\{(?:HOME|PWD)\})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VariableRegex();
 }

@@ -106,8 +106,6 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [InlineData("git -C '~/clone' push")]
     [InlineData("git -C '$HOME/clone' push")]
     [InlineData("git -C ./~/clone push")]
-    [InlineData("git -C ~nobody/clone push")]
-    [InlineData("git -C $HOMER/clone push")]
     [InlineData("git -C $CLONES/clone push")]
     public async Task AFolderTheShellDoesNotTakeFromHome_NeverBlocksOnItsOwn(string line)
     {
@@ -127,6 +125,34 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
         await Repositories("main");
 
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
+    }
+
+    // Another user's home, and a variable whose name only starts with HOME. A repository on main stands where a
+    // guard that stopped reading at ~ or $HOME would look.
+    [Theory]
+    [Trait("Job", "contract: guard-system-enforcement.md a folder named through ~user or any other variable resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
+    [InlineData("git -C ~nobody/clone push", "homenobody")]
+    [InlineData("git -C $HOMER/clone push", "homeR")]
+    public async Task ANameThatOnlyStartsLikeHome_IsAnotherFolder(string line, string misread)
+    {
+        await Repositories("feature");
+        var other = Path.Combine(HostScratch, misread, "clone");
+        Create(other, Path.Combine(HostScratch, "other-origin.git"));
+        Git(other, "checkout", "-q", "-b", "main");
+
+        await AssertAnswers(line, refused: false, HomeShells);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-enforcement.md the variables are read as the shell reads them: PowerShell ignores their case, and to bash $pwd is another variable")]
+    [InlineData("git -C $pwd push")]
+    [InlineData("git -C \"${Pwd}\" push")]
+    public async Task AVariableInAnotherCase_IsTheSameOneOnlyInPowerShell(string line)
+    {
+        await Repositories("main");
+
+        await AssertAnswers(line, refused: true, [Pwsh], cwd: Clone);
+        await AssertAnswers(line, refused: false, [ClaudeBash, Codex], cwd: Clone);
     }
 
     // No shell reads an argv array, so git is handed the characters themselves.
