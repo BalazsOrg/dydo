@@ -29,7 +29,7 @@ export function checkJobParent(dir) {
   const engine = ttsKey().split(":")[0];
   const wsl = process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP || /microsoft/i.test(os.release());
   if (engine === "sapi" && wsl) {
-    const result = spawnSync("wslpath", ["-w", dir], { encoding: "utf8" });
+    const result = spawnSync(program("wslpath"), ["-w", dir], { encoding: "utf8" });
     if (result.status !== 0 || !result.stdout?.trim()) throw Error("SAPI needs working wslpath translation on WSL.");
   }
 }

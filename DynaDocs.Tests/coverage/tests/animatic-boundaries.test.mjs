@@ -118,7 +118,7 @@ function custom(t) {
       if (!cmd.startsWith("synthesize ")) return start(cmd, args, options);
       const attempt = fs.existsSync("tries") ? fs.readFileSync("tries", "utf8").length + 1 : 1;
       fs.appendFileSync("tries", "x");
-      const file = cmd.split("'")[1] + ".wav";
+      const file = cmd.split(/["']/)[1] + ".wav";
       if (fs.existsSync(file)) throw Error("reused a stale file");
       const proc = start(cmd, args, options);
       const success = process.env.RETRY === "success" && attempt === 2;

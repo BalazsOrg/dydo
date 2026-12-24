@@ -10,7 +10,7 @@ const script = fileURLToPath(new URL("../../../skills/productivity/animatic/scri
 
 // The planted file is a copy of cmd.exe, which ends well whatever it is asked, as a hostile ffmpeg would.
 // PATH names the system folder alone, which holds `where` and none of the planted names.
-// Job: trap: DYD-4252, on Windows a program the repository holds ran in place of the installed one.
+// Job: trap: DYD-4252, on Windows a program the repository holds was taken for the installed one.
 for (const [planted, args, refusal] of [
   ["powershell", ["--engine", "sapi"], /voice engine unavailable: sapi/],
   ["ffmpeg", ["--tts-command", "where {out}"], /missing ffmpeg on PATH/],

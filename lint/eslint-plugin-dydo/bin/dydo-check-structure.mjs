@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, isAbsolute, join, posix, relative, sep } from 'node:path';
 
@@ -38,9 +38,16 @@ function directoryListing(directory, sourceRoot) {
     }
     args = ['--literal-pathspecs', 'ls-files', '-z', '--', subtree ? `${subtree}/` : '.'];
   }
-  return execFileSync(installedGit(), args, {
+  // The checked repository's own config may name a program for git to run: as its file monitor, or to fetch an
+  // object that is missing. An older git does not know GIT_NO_LAZY_FETCH, but fetches by no protocol either.
+  const { error, status, stdout, stderr } = spawnSync(installedGit(), ['-c', 'core.fsmonitor=false', ...args], {
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none', LC_ALL: 'C' },
     cwd: sourceRoot || directory, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (error) throw error;
+  // git also ends well when it left out a folder whose object is missing, and says so only here.
+  if (status !== 0 || /^error: /m.test(stderr)) throw new Error(`git could not list every file: ${stderr.trim()}`);
+  return stdout;
 }
 
 function trackedPaths(listing) {

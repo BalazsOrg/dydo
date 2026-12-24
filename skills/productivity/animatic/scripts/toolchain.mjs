@@ -7,7 +7,7 @@ import path from "node:path";
 import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion } from "./media.mjs";
-import { program } from "./programs.mjs";
+import { onPath, program } from "./programs.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
 // same physical path for module resolution, approval and the installer cwd.
@@ -55,10 +55,6 @@ const sha = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
 
 // The machine's own voice first; Kokoro only where there is none.
 const isWSL = () => process.platform === "linux" && /microsoft/i.test(fs.readFileSync("/proc/version", "utf8"));
-const onPath = (bin) =>
-  process.platform === "win32"
-    ? spawnSync(program("where"), [/[\\/:]/.test(bin) ? bin : `$PATH:${bin}`], { stdio: "ignore" }).status === 0
-    : spawnSync("sh", ["-c", 'command -v "$1"', "sh", bin], { stdio: "ignore" }).status === 0;
 
 const detectEngine = () => {
   if (process.platform === "darwin" && onPath("say")) return "say";
@@ -148,7 +144,7 @@ function checkCommand(command) {
 function checkNativeVoice(engine) {
   const name = String(flags.voice);
   if (engine === "say") {
-    const voices = spawnSync("say", ["-v", "?"], { encoding: "utf8" });
+    const voices = spawnSync(program("say"), ["-v", "?"], { encoding: "utf8" });
     return voices.stdout?.split("\n").some(line => line.startsWith(name + " "));
   }
   return spawnSync(program(engine), ["--stdout", "-v", name, ""], { stdio: "ignore" }).status === 0;

@@ -139,7 +139,7 @@ function fixture(t) {
         command = "espeak";
       }
       if (command.startsWith("synthesize ")) {
-        const base = command.split("'")[1];
+        const base = command.split(/["']/)[1];
         args = ["-w", base + ".wav"];
         command = "espeak";
       }
@@ -321,7 +321,7 @@ function fixture(t) {
     });
   }
   return {
-    run, put, file, repairUntilVerification, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
+    run, put, file, programs, repairUntilVerification, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
     rates: () => fs.existsSync(file("rates")) ? Object.assign({}, ...fs.readdirSync(file("rates")).map(n => JSON.parse(fs.readFileSync(file("rates/" + n))))) : {},
     actions: () => fs.existsSync(file("actions")) ? fs.readFileSync(file("actions"), "utf8") : "",
   };
