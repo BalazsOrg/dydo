@@ -9,7 +9,7 @@ using DynaDocs.Services.Map.Contract;
 /// <summary>Disposable, account-scoped snapshots. Cache failures are misses; only complete files are committed.</summary>
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
-    private const int Version = 2;
+    private const int Version = 3;
     // Without DoNotVerify a missing local application data folder comes back empty, and the maps would land in the
     // working directory (DYD-3752), as the mode store once did.
     private readonly string directory = Path.Combine(
@@ -80,5 +80,6 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
         issue is { Id: not null, Identifier: not null, Title: not null, Url: not null,
             State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null, CreatedAt: not null }
         && (issue.Project is null or { Id: not null, Name: not null })
-        && issue.Labels.All(label => label is { Name: not null, Color: not null });
+        && issue.Labels.All(label => label is { Name: not null, Color: not null })
+        && (issue.Work is null || (issue.Work.Now?.All(part => part is { Identifier: not null, Title: not null }) ?? false));
 }

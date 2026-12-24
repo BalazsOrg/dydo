@@ -29,6 +29,8 @@ export interface FakeIssue {
   /** When it was completed or canceled. */
   closedAt: string | null;
   parentId: string | null;
+  updatedAt: string;
+  comments: string[];
 }
 
 /** `from` blocks, or relates to, `to`. */
@@ -95,6 +97,8 @@ export function issue(identifier: string, title: string, projectId: string, rest
     createdAt: '2026-12-01T09:00:00.000Z',
     closedAt: null,
     parentId: null,
+    updatedAt: new Date().toISOString(),
+    comments: [],
     ...rest,
   };
 }

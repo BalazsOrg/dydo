@@ -30,13 +30,14 @@ describe('Legend', () => {
     ]);
   });
 
-  it('shows the pickable and outside-Project swatches', () => {
+  it('shows the pickable, outside-Project and outside-its-group swatches', () => {
     render(<Legend />);
     expect(screen.getByLabelText('Legend')).toBeTruthy();
     const swatches = [...document.querySelectorAll('.legend-swatch')].map((swatch) => [swatch.className, swatch.parentElement?.textContent?.trim()]);
     expect(swatches).toEqual([
       ['legend-swatch pickable-swatch', 'pickable'],
       ['legend-swatch external-swatch', 'ticket outside this Project'],
+      ['legend-swatch chain-swatch', '⛓ blocked from outside its group'],
     ]);
   });
 });

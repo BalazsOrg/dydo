@@ -114,6 +114,8 @@ const fan = makeGraph(
   [blocks('A', 'B'), ...(blocked ?? []).map((id) => blocks('A', id)), ...(blockers ?? []).map((id) => blocks(id, 'B'))],
 );
 
+const running = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
+
 /** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
 function meet(one: Point[], two: Point[]): boolean {
   const turns = (points: Point[]) => points.slice(1, -1).map(({ x, y }) => `${String(Math.round(x))},${String(Math.round(y))}`);
@@ -157,6 +159,7 @@ describe('layoutMap', () => {
     ['a card below a wide one in one column', makeGraph([...besideTheChain, ...wide], past)],
     ['two pairs across two cards', makeGraph(sideBySide, [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'E')])],
     ['a card that blocks its own child', makeGraph(own, [blocks('P', 'A'), blocks('B', 'X')])],
+    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, work: running } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
     ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
     ['two cards that block one, inside a card', makeGraph(trunk, shared)],
     ['many lines between two cards of the chain', fan],
@@ -196,6 +199,12 @@ describe('layoutMap', () => {
       const { at } = await drawn(makeGraph(issues, order));
       expect(at('B').y).toBe(at('Q').y);
     }
+  });
+
+  it('gives a card and a plate header room for the rows they show', async () => {
+    const work = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
+    const { at } = await drawn(makeGraph([{ ...opened('P', 1), work }, opened('A', 2, 'P'), { ...opened('X', 3), work }]));
+    expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 34]);
   });
 
   it('keeps a blocker left when a related link points the other way', async () => {

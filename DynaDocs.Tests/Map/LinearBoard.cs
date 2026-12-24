@@ -7,8 +7,8 @@ using static LinearJson;
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers
 /// dydo's queries: each Project issue a node with its relations both ways, and issues outside the Project
 /// only as their far ends or when asked for by id. Issue n is DYD-n, "Issue n", opened just after issue n-1
-/// and changed just now, which is also when a closed one was closed. The board's read gets only what its
-/// filter asks for: open issues, completed Reviews and spec documents; so does the map's.
+/// and changed just now, which is also when a closed one was closed. The board's and the map's reads get
+/// only what their filters ask for.
 /// </summary>
 internal sealed class LinearBoard
 {
@@ -115,10 +115,11 @@ internal sealed class LinearBoard
 
         var window = LinearQueries.AsksForTheMapWindow(call);
         if (call.Operation is "MapAncestors" or "MapLinkedIssues")
-            return LinkedPage([.. Named(call.Query).Where(issue => !window || OnMap(issue)).Select(issue => NodeOf(issue, true)[1..^1])]);
+            return LinkedPage([.. Named(call.Query).Where(issue => !window || OnMap(issue)).Select(issue => NodeOf(issue, true).Trim()[1..^1])]);
 
         var board = call.Operation == "BoardIssues";
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)) && (!window || OnMap(issue)))
+        var reviews = LinearQueries.AsksForCompletedReviews(call);
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
             .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, call.Operation != "ProjectIssues")).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
@@ -158,17 +159,17 @@ internal sealed class LinearBoard
     private static IEnumerable<string> Of(List<(int Issue, string Json)> items, int issue) =>
         items.Where(item => item.Issue == issue).Select(item => item.Json);
 
-    private string BoardFields(Item issue)
+    private string Activity(Item issue)
     {
         var comments = Of(_comments, issue.Number).ToList();
         return $$"""
-            ,"updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            "updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
             "comments":{{Connection(string.Join(",", comments.Take(CommentsRead)), more: comments.Count > CommentsRead, cursor: "k1")}}
             """;
     }
 
     private string NodeOf(Item issue, bool board) => Node(
-        Json(issue, board) + (board ? BoardFields(issue) : ""),
+        Json(issue, board), activity: Activity(issue),
         relations: Connection(string.Join(",", _relations.Where(r => r.From == issue.Number)
             .Select(r => Outgoing(r.Id, r.Type, FarEnd(r.To, board))))),
         inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number)

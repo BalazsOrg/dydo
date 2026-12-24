@@ -146,6 +146,24 @@ test('a failed refresh keeps the map and shows the error', async ({ page }) => {
   await expect(refresh(page)).toBeEnabled();
 });
 
+test('the ring on a parent card goes around its whole header, rows included', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveFixtures(page);
+  let verdict = 'FAIL T-1';
+  const work = () => ({ now: [{ identifier: 'T-2', title: 'Build it' }], verdict, quiet: false });
+  await page.route('**/api/graph?*', (route) => route.fulfill({
+    json: { ...before, issues: before.issues.map((issue) => (issue.identifier === 'DYD-265' ? { ...issue, work: work() } : issue)) },
+  }));
+  await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(before)));
+  await expect(node(page, 'DYD-265').locator('.work-chip')).toHaveText(['FAIL']);
+  verdict = 'PASS T-3';
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  const [ring, header] = [node(page, 'DYD-265').locator('.refresh-ring'), node(page, 'DYD-265').locator('.plate-header')];
+  await expect(ring).toBeAttached();
+  const [around, inner] = [await ring.boundingBox(), await header.boundingBox()];
+  expect((around?.y ?? 0) + (around?.height ?? 0)).toBeGreaterThanOrEqual((inner?.y ?? 0) + (inner?.height ?? 0));
+});
+
 test('Refresh waits for a Project', async ({ page }) => {
   await serveFixtures(page);
   await page.goto(`/?team=${DYDO_TEAM}`);

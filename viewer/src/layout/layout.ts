@@ -2,17 +2,15 @@ import ELK from 'elkjs/lib/elk-api';
 import elkWorkerUrl from 'elkjs/lib/elk-worker.min.js?url';
 import type { ELK as Elk, ElkExtendedEdge } from 'elkjs/lib/elk-api';
 import type { XYPosition } from '@xyflow/react';
-import type { MapLevel, MapModel, MapNode } from '../graph/mapModel';
+import type { MapLevel, MapModel } from '../graph/mapModel';
 import { arrange, type Box, type Size } from './arrange';
+import { cardSize } from './cardSize';
 import { Crossings } from './crossings';
 import { elkLevel } from './elkLevel';
 import { toFlow, type MapFlow } from './toFlow';
 
-const CARD = { width: 280, height: 96 } as const;
-const EXTERNAL = { width: 230, height: 70 } as const;
-const PLATE_HEADER = 96;
-/** The header plus room for the collapse pill sits above the sub-issues. */
-const PLATE_PADDING = { top: PLATE_HEADER + 34, side: 18 } as const;
+/** Above the sub-issues of a plate, below its header, is room for the collapse pill. */
+const PLATE_PADDING = { pill: 34, side: 18 } as const;
 
 /** ELK runs in a Web Worker so a large layout never blocks the page. */
 export function createElk(): Elk {
@@ -30,10 +28,6 @@ export async function layoutMap(elk: Elk, model: MapModel): Promise<MapFlow> {
   return toFlow(model, boxes, crossings.routes());
 }
 
-function cardSize({ kind }: MapNode): Size {
-  return kind === 'external' ? EXTERNAL : CARD;
-}
-
 async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, crossings: Crossings): Promise<void> {
   const { plate, order } = level;
   const groups = [...(order.mainline === null ? [] : [order.mainline]), ...order.rest];
@@ -47,7 +41,9 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
     lines: lines.filter((line) => group.ids.includes(line.child)),
   }));
   const { places, detours, size } = arrange(order.mainline === null ? null : (blocks[0] ?? null), order.mainline === null ? blocks : blocks.slice(1));
-  const origin = plate === null ? { x: 0, y: 0 } : { x: PLATE_PADDING.side, y: PLATE_PADDING.top };
+  // Until its own level is laid out, a plate's box is its header.
+  const top = sizeOf(boxes.get(plate ?? '')).height + PLATE_PADDING.pill;
+  const origin = plate === null ? { x: 0, y: 0 } : { x: PLATE_PADDING.side, y: top };
   const width = size.width + 2 * PLATE_PADDING.side;
   groups.forEach((group, index) => {
     const corner = moved(places[index] ?? { x: 0, y: 0 }, origin);
@@ -74,7 +70,7 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
       crossings.addLeg(plate ?? '', line, [...start, beside, ...(lane === null ? [] : [{ x: lane.x, y: beside.y }, lane]), side]);
     }
   });
-  if (plate !== null) boxes.set(plate, { x: 0, y: 0, width, height: size.height + PLATE_PADDING.top + PLATE_PADDING.side });
+  if (plate !== null) boxes.set(plate, { x: 0, y: 0, width, height: size.height + top + PLATE_PADDING.side });
 }
 
 function sizeOf(box: Partial<Size> | undefined): Size {

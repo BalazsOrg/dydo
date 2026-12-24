@@ -56,7 +56,7 @@ public sealed class MapGraphTests : IDisposable
     {
         Linear.Serve(_ => IssuesPage(string.Join(",",
             Node(Issue(1, assignee: "Ada", labels: Labels("Feature"))),
-            Node(Issue(2, "duplicate", parent: """{"id":"id-1","identifier":"DYD-1"}""", labels: "null")))));
+            Node(Issue(2, "duplicate", parent: Parent(1), labels: "null")))));
 
         var graph = await Graph();
         var project = graph.GetProperty("project");

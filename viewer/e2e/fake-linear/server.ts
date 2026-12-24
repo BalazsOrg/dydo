@@ -64,7 +64,7 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
       };
     case 'MapIssues': {
       const project = find(workspace.projects, variables['projectId']);
-      const issues = workspace.issues.filter((issue) => issue.projectId === project.id && inWindow(issue));
+      const issues = workspace.issues.filter((issue) => issue.projectId === project.id && (inWindow(issue) || isCompletedReview(issue)));
       return {
         project: {
           id: project.id,
@@ -84,14 +84,22 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
   }
 }
 
-/** What the map's filter asks for: open issues, and those closed in the last three days. */
+/** What the map's filter lets through: open issues, and those closed in the last three days. */
 function inWindow(issue: FakeIssue): boolean {
   return issue.closedAt === null || Date.now() - Date.parse(issue.closedAt) <= 3 * 24 * 60 * 60 * 1000;
+}
+
+/** The Project's read asks for these too, however old. */
+function isCompletedReview(issue: FakeIssue): boolean {
+  return issue.state.type === 'completed' && issue.labels.some((label) => label.name === 'Review');
 }
 
 function projectIssue(workspace: Workspace, issue: FakeIssue) {
   return {
     ...issueFields(workspace, issue),
+    updatedAt: issue.updatedAt,
+    attachments: connection([]),
+    comments: connection(issue.comments.map((body) => ({ createdAt: issue.createdAt, body, parent: null }))),
     relations: connection(workspace.relations
       .filter((relation) => relation.from === issue.id)
       .map((relation) => ({ id: relation.id, type: relation.type, relatedIssue: { id: relation.to } }))),
@@ -129,13 +137,15 @@ function issueFields(workspace: Workspace, issue: FakeIssue) {
 interface FakeParent {
   id: string;
   identifier: string;
+  state: FakeIssue['state'];
+  labels: { nodes: FakeIssue['labels'] };
   parent: FakeParent | null;
 }
 
 function parentOf(workspace: Workspace, issue: FakeIssue): FakeParent | null {
   if (issue.parentId === null) return null;
   const parent = find(workspace.issues, issue.parentId);
-  return { id: parent.id, identifier: parent.identifier, parent: parentOf(workspace, parent) };
+  return { id: parent.id, identifier: parent.identifier, state: parent.state, labels: { nodes: parent.labels }, parent: parentOf(workspace, parent) };
 }
 
 function find<T extends { id: string }>(items: T[], id: string | null | undefined): T {
