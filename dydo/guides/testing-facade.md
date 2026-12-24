@@ -137,7 +137,8 @@ beside it. **To adopt it, copy every file of `dydo/reference/code-check-example/
 your project, names unchanged,** then name that folder's `code_check.py` in
 [`testing.runner`](../reference/configuration.md#fields). `code_check.json` there is the manifest to
 adapt; the four Python files run as they are. A project that already has a `code_check.json` keeps its own.
-The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records.
+The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records. If the folder
+already has a `.gitignore`, keep it and add the line `__pycache__/` instead of copying the example's.
 
 The runner discovers the enclosing Git root; paths in the manifest resolve from that root. Outside
 Git, they resolve from the runner's folder.

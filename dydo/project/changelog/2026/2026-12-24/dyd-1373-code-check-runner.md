@@ -36,26 +36,32 @@ For the 4.0.0 release entry.
    list the rename as pending. The old name keeps working, because `dydo code-check` and
    `dydo gap-check` both run whatever file `testing.runner` in `dydo.json` names.
    - **Check the size first.** The token limit counts a renamed file as changed. When the runner is over
-     the project's limit (5,000 tokens unless `dydo.json` says otherwise, counted as bytes ÷ 4), the
-     plain rename fails `dydo token-limit`. The user then chooses: keep the old name, which finishes this
-     step, or rename the file and split it into modules under the limit, keeping the project's edits.
+     the project's limit (5,000 tokens unless `dydo.json` says otherwise, counted as bytes ÷ 4) and the
+     limit's ignore file does not list it, the plain rename fails `dydo token-limit`. The user then
+     chooses: keep the old name, which finishes this step, or rename the file and split it into modules
+     under the limit, keeping the project's edits. dydo's own split runner, below, is one way to do that.
+     A project that splits its runner also ignores `__pycache__/` beside it.
    - **Record today's result.** Run the project's usual check command, and keep its output and exit code.
-   - **Rename both files.** From a clean tree, `git mv` the project's `gap_check.py` to `code_check.py`
-     and the `gap_check.json` beside it to `code_check.json`: the runner reads the manifest that carries
-     its own name. Keep the project's file and its edits. dydo's own `gap_check.py` now only forwards to
-     a split runner, so copying it over the project's would lose the project's runner.
+   - **Rename both files.** First make sure the runner and its manifest are committed, so that Git can
+     restore them. Then `git mv` the project's `gap_check.py` to `code_check.py` and the `gap_check.json`
+     beside it to `code_check.json`: the runner reads the manifest that carries its own name. Keep the
+     project's file and its edits. dydo's own `gap_check.py` now only forwards to a split runner, so
+     copying it over the project's would lose the project's runner.
    - **Change every live reference:** CI workflows, scripts that run or import the file, ignore lists,
      tool configuration and docs. Leave historical records as they are.
    - **Change `testing.runner`** in `dydo.json` to the new path. The guard protects that file, so give the
      user the line and wait until they have edited it. A project that runs its file directly, with no
      `testing.runner`, has no line to change.
-   - **Check, then commit it all together.** The same command under the new name gives the recorded
-     result. If it does not, do not commit: find what still names the old file, or put both names back.
+   - **Check it.** The same command under the new name gives the recorded result. All of these changes
+     belong in one commit. If the result differs, find what still names the old file, or put both names
+     back.
 
    Moving to dydo's own split runner is optional, and a separate change after the rename is committed.
    From `dydo/reference/code-check-example/` in the dydo repository at the new tag, copy the four Python
-   files and `.gitignore` into the folder of the project's runner. Its `code_check.py` replaces the project's, so carry the
+   files into the folder of the project's runner. Its `code_check.py` replaces the project's, so carry the
    project's edits over from Git. Keep the project's own `code_check.json`; the example's is a template.
+   If the folder already has a `.gitignore`, add the line `__pycache__/` to it; otherwise copy the
+   example's. Then run the same check again: it gives the recorded result.
 
 ## Files Changed
 
