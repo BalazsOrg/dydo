@@ -24,6 +24,9 @@ asks before it changes anything you wrote.
 - **Skills.** 13 new skills and 7 retired ones; `research` moved. Steps 3 and 4 list them.
 - **Reviews.** A review is its own Linear ticket. A problem that must be fixed now becomes a Bug
   under the ticket that was reviewed.
+- **AGENTS.md.** It gains the section "How work happens here": one agent holds one ticket, when a
+  ticket is the right size, and that every agent on a ticket is its captain. The updater merges it
+  into your `AGENTS.md` and keeps what you wrote there.
 - **File size.** `dydo pr-ready` refuses a branch that adds or changes a file over 5,000 tokens,
   counted as bytes divided by 4. Files you don't touch are not checked.
 - **Pull requests.** `dydo pr-ready --opening` lets a writer open a pull request before its review.
@@ -42,15 +45,17 @@ asks before it changes anything you wrote.
   and `dydo gap-check` works as before. GAP(DYD-1373): `dydo code-check`. GAP(DYD-971): the default
   gates.
 - **Map.** `dydo map` shows open tickets and those closed in the last 3 days, faded. It opens with
-  every card collapsed, and the address bar remembers what you expand. GAP(DYD-3251, DYD-3252): the
-  new order and what a card says.
+  every card collapsed, and the address bar remembers what you expand. A blocker sits left of what
+  it blocks, the longest chain is the top row, and the other groups follow, oldest left.
+  GAP(DYD-3252): what a card says.
 - **Merge.** `dydo merge` now needs `LINEAR_API_KEY`. It reads the Review ticket that the pull
   request's PASS line names, and merges only when that ticket is Done and holds the same PASS. It
   also refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
-  until that work is back on it. GAP(DYD-1207), pull request 558: merging into the default branch
-  and the `guardPaths` list in `dydo.json` that opens that route. For `feature/*` merges too, a
-  required check that a GitHub ruleset ties to an app counts only when that app ran it, so a project
-  that fills such a check another way gets its merges refused.
+  until that work is back on it. A required check that a GitHub ruleset ties to an app counts only
+  when that app ran it, so a project that fills such a check another way gets its merges refused.
+- **Merging into the default branch.** `dydo merge` can land a pull request on `master` or `main`
+  without your click when it says it is two-way and its evidence is complete. This stays off until
+  you turn it on in step 15. A pull request that changes any `dydo.json` always waits for you.
 - **Specs.** A feature's spec is now a Linear document on its Project, not a file in the repository.
   Step 8 covers specs you already have.
 - **Decision records.** `dydo check` looks up the principles a record cites in `applies:` and
@@ -165,7 +170,13 @@ asks before it changes anything you wrote.
     if they use `dydo merge`. Without it every merge is refused. Check too that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
     `; review <Review ticket>`.
-15. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
+15. **Decide whether agents may merge into the default branch.** Ask the user. Without a
+    `guardPaths` list in `dydo.json` on that branch, nothing lands there without their click, as
+    before. To turn it on, the user adds the list: the paths whose change must wait for them, such
+    as CI workflows, the files that wire the guard, the scripts their checks run, and database
+    migrations. Every entry must match a file on that branch, or `dydo merge` lands nothing there.
+    `dydo/reference/dydo-merge-into-master.md` has the rules.
+16. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
     `Implementing`, `In Review` and `Ready to Merge`, after moving any open ticket in them to
     `In Progress`. The updater keeps and reports statuses only the project has, so it leaves this to
     the owner. Keep only `FutureFeature`, `Backlog`, `Todo`, `In Progress`, `Done`, `Canceled` and
@@ -173,7 +184,7 @@ asks before it changes anything you wrote.
 
     GAP(DYD-2862): the captain skill still sets `In Review` when a change is ready.
     GAP(DYD-1076): Getting Started still says to keep the three statuses until dydo ships.
-16. **In Linear, add the new labels, with the user's OK.** Add `Review` and `Wayfinding` to the
+17. **In Linear, add the new labels, with the user's OK.** Add `Review` and `Wayfinding` to the
     `Type` group. Add a `Scope` group with `Leaf evidence check`, `Ticket review`,
     `Feature / Milestone` and `Inquisition`. Put `Merge` and the old `Inquisition` Type on no new
     ticket. Old tickets keep them. After the manual rename below, create whichever of the Linear
