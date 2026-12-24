@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bareNames, standIns } from "./animatic-windows.mjs";
 
 const script = fileURLToPath(new URL("../../../skills/productivity/animatic/scripts/animatic.mjs", import.meta.url));
 const model = "models/onnx-community/Kokoro-82M-v1.0-ONNX";
@@ -106,6 +107,7 @@ function fixture(t) {
     import { syncBuiltinESMExports } from "node:module";
     import { EventEmitter } from "node:events";
     import path from "node:path";
+    ${bareNames}
     if (process.env.SENTINELS) {
       for (const name of [".verify-" + process.pid + ".ffconcat", ".sapi-" + process.pid + ".json"]) {
         fs.writeFileSync(name, "existing");
@@ -306,7 +308,7 @@ function fixture(t) {
     const defaults = extra.includes("--engine") ? [] : ["--engine", "kokoro", "--voice", "af_heart"];
     const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
       ...defaults, ...extra], {
-      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, PLAYWRIGHT_BROWSERS_PATH: file("browsers"), ...env },
+      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, PLAYWRIGHT_BROWSERS_PATH: file("browsers"), ...standIns(put, file), ...env },
     });
     if (result.error) throw result.error;
     return { status: result.status, output: result.stdout + result.stderr };
@@ -314,7 +316,7 @@ function fixture(t) {
   function repairUntilVerification(approved) {
     return fork(script, ["setup", "--engine", "kokoro", "--voice", "af_heart", ...approved], {
       execArgv: ["--import", "./tools.mjs"], cwd: root, silent: true, timeout: 15000,
-      env: { ...process.env, ANIMATIC_HOME: root },
+      env: { ...process.env, ...standIns(put, file), ANIMATIC_HOME: root },
     });
   }
   return {
