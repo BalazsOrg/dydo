@@ -9,9 +9,9 @@ date: 2026-12-23
 ## Summary
 
 `dydo code-check` is the command that runs a project's own check runner, the one `testing.runner` in
-its `dydo.json` names. It is `dydo gap-check` under its settled name. Help, shell completion and the
-[command reference](../../../../reference/dydo-commands-utilities.md#dydo-code-check) show only the
-new name.
+its `dydo.json` names. It is `dydo gap-check` under its settled name. Help and shell completion show only
+the new name; the [command reference](../../../../reference/dydo-commands-utilities.md#dydo-code-check)
+also documents the old one.
 
 `dydo gap-check` stays as a compatibility alias through 4.0.0. It starts the same runner once, with
 the same arguments, output, exit code and cancellation. dydo's own error lines start with the name
