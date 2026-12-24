@@ -69,7 +69,7 @@ dydo test gate [args]       # runs: dytest gate [args]
 dydo test dashboard [args]  # runs: dytest dashboard [args]
 ```
 
-dydo starts `dytest` from PATH in the current directory and passes every argument after `test`
+dydo starts the `dytest` on PATH, never one in the current folder, in the current directory and passes every argument after `test`
 exactly as supplied, `--help` included. `dytest` writes straight to the caller's stdout and stderr,
 and its exit code is dydo's. dydo adds no gate configuration and no fallback runner. When no
 runnable `dytest` is on PATH, each form prints one line naming where DYTEST comes from and the

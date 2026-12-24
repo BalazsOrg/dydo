@@ -188,7 +188,6 @@ the base pin only adds a refusal. In order, it checks:
   files and the fix: merge the target into the ticket branch, resolve it there, and get the resolution a
   new Review. A merge resolved by hand among the PR's own commits is the ticket's work, which the PASS on
   the head covers; the merge into the target itself is never shaped by hand, since only this tree lands.
-  No DYTEST receipt for the combined tree is asked for yet (DYD-3496).
 - **Checks:** every check suite, latest check run and legacy commit status on the SHA is read to
   the last page. The fixed in-code inert-app list, matched by GitHub App slug, contains only
   `blacksmith-sh`. A listed app's suite is ignored only when its status is `queued`, `in_progress`,
@@ -204,6 +203,9 @@ the base pin only adds a refusal. In order, it checks:
   No ignored suite is hidden: a merge or dry run prints one
   `note: ignored inert app blacksmith-sh (queued, no runs)` line for each, and a checks refusal
   appends `; ignored inert app <slug> (<status>, no runs)` for each.
+- **DYTEST:** a PR that changes source `dytest.profile.json` lists needs DYTEST's green for the combined
+  tree on the pinned tip; any other PR merges and a `note:` says it is not covered. See
+  [What `dydo merge` asks DYTEST](./dydo-merge-dytest.md).
 
 Then it merges: `POST repos/<owner>/<repo>/merges` names the validated base and the SHA, so a later
 retarget or push cannot change where or what lands. GitHub cannot make that call conditional on a
