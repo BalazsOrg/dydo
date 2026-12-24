@@ -195,7 +195,7 @@ public sealed class MasterRefusalTests : MasterMerge
 
     // The list fails shut: a slip in it would otherwise guard less than it says, and say nothing.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an entry that matches no file on master shuts the route and is named")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an entry that matches no file on master shuts the route and is named"), Trap("an entry that matched no file guarded nothing, unsaid")]
     [Trait("Job", "contract: 4.0.0 spec R27, trap: DYD-4039 (an entry that matches no file on master shuts the route and is named)")]
     [InlineData(" ")]
     [InlineData("/")]

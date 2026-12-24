@@ -11,7 +11,7 @@ using Dytest.TestTags;
 public sealed class OwnedTestsTests
 {
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(OwnedTestsTests)), Trap("DYTEST's gate passed over a failing test that named no feature")]
+    [Feature("dydo.merge"), UnitTest(needs: "a way to ask DYTEST which tests it will not run or match", notBuilt: "DYTEST 0.2.0 has none"), Trap("DYTEST's gate passed over a failing test that named no feature")]
     [Trait("Job", "trap: DYD-4225 DYTEST's gate passes over a test that names no feature")]
     public void EveryTestDytestShouldRun_NamesAFeature_UnlessItIsForWindowsAlone()
     {
@@ -22,7 +22,7 @@ public sealed class OwnedTestsTests
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(OwnedTestsTests)), Trap("an emoji or a line separator in a test's name kept DYTEST's gate from turning green")]
+    [Feature("dydo.merge"), UnitTest(needs: "a way to ask DYTEST which tests it will not run or match", notBuilt: "DYTEST 0.2.0 has none"), Trap("an emoji or a line separator in a test's name kept DYTEST's gate from turning green")]
     [Trait("Job", "trap: DYD-4222 DYTEST cannot match a test whose name holds an emoji or a line separator")]
     public void NoTestDytestShouldRun_HasANameItCannotMatch()
     {

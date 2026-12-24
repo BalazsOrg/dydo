@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
-using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
@@ -16,7 +16,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     private const string Commit = "0123456789ab";
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a finished Review holding the PR's PASS merges, and the trailer references that verdict")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a finished Review holding the PR's PASS merges, and the trailer references that verdict")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a finished Review holding the PR's PASS merges, and the trailer references that verdict)")]
     [InlineData("DYD-9")]
     [InlineData("https://linear.app/acme/issue/DYD-9")]
@@ -40,7 +40,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PASS line that does not name one Review ticket is refused, naming the form")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS line that does not name one Review ticket is refused, naming the form")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a PASS line that does not name one Review ticket is refused, naming the form)")]
     [InlineData("")]
     [InlineData("; review pending")]
@@ -61,7 +61,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a Review that is not Done is refused")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Review that is not Done is refused")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a Review that is not Done is refused)")]
     [InlineData("In Progress", "started")]
     [InlineData("Todo", "unstarted")]
@@ -75,7 +75,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a finished ticket that is not a Review holds no verdict")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a finished ticket that is not a Review holds no verdict")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a finished ticket that is not a Review holds no verdict)")]
     [InlineData("Bug", "Type")]
     [InlineData("Review", null)]
@@ -88,7 +88,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a deleted Review is refused")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a deleted Review is refused")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a deleted Review is refused)")]
     public void ADeletedReview_IsRefused()
     {
@@ -98,7 +98,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the PR's PASS must be the Review's own: same commit, rubric and base")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the PR's PASS must be the Review's own: same commit, rubric and base")]
     [Trait("Job", "contract: 4.0.0 spec R17 (the PR's PASS must be the Review's own: same commit, rubric and base)")]
     [InlineData("no verdict", "Looks good.", "Review DYD-9 holds no PASS for " + Commit)]
     [InlineData("a quoted PASS", "> PASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase, "Review DYD-9 holds no PASS for " + Commit)]
@@ -129,7 +129,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
 
     // The single-family reviews of 23 December (DYD-3797, DYD-3806) set the whole line as code.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a verdict line set as code counts as the line it is")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a verdict line set as code counts as the line it is"), Trap("a PASS set as code was not seen")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a verdict line set as code counts as the line it is); trap: PRs 541 and 542 refused")]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -146,7 +146,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a FAIL set as code refuses like any other")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a FAIL set as code refuses like any other")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a FAIL set as code refuses like any other)")]
     [InlineData("`{0}`")]
     [InlineData("`{0}")]
@@ -158,7 +158,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a line that names two commits or two bases passes neither, and fails each")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a line that names two commits or two bases passes neither, and fails each")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a line that names two commits or two bases passes neither, and fails each)")]
     [InlineData("PASS", "candidate " + Sha + "; candidate " + Moved + "; base " + ReviewBase, "holds no PASS for")]
     [InlineData("PASS", "candidate " + Moved + "; candidate " + Sha + "; base " + ReviewBase, "holds no PASS for")]
@@ -177,7 +177,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
 
     // skills/roles/officers/ticket-captain/resources/review.md gives the comment's line without its own key.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the Review's own line may leave out its key, or name it in any form")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the Review's own line may leave out its key, or name it in any form")]
     [Trait("Job", "contract: 4.0.0 spec R17 (the Review's own line may leave out its key, or name it in any form)")]
     [InlineData("")]
     [InlineData("; review [DYD-9](https://linear.app/acme/issue/DYD-9/review-dyd-1)")]
@@ -194,7 +194,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a FAIL for the commit on the Review refuses, whatever page it is on and whatever the PR shows")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a FAIL for the commit on the Review refuses, whatever page it is on and whatever the PR shows")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a FAIL for the commit on the Review refuses, whatever page it is on and whatever the PR shows)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -207,7 +207,7 @@ public sealed class ReviewTicketTests : ReviewTicketCase
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("every PASS line for the commit must hold on the Review it names")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every PASS line for the commit must hold on the Review it names")]
     [Trait("Job", "contract: 4.0.0 spec R17 (every PASS line for the commit must hold on the Review it names)")]
     public void ASecondPassTheReviewLacks_IsRefused()
     {

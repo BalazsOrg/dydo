@@ -10,8 +10,8 @@ the source you list only when DYTEST is green for the tree that lands. A project
 before, with a note that nothing was covered.
 
 This page takes a .NET project with xUnit tests, on Linux, from nothing to its first covered merge. Start small: one
-source file and its tests. Everything you don't list stays "not covered". For Python and TypeScript, use the routes
-in DYTEST's own `docs/install.md`.
+source file and its tests. A PR that changes nothing you list stays "not covered"; one that does has every source file
+it changes judged, listed or not. For Python and TypeScript, use the routes in DYTEST's own `docs/install.md`.
 
 ## 1. Install it, once per machine
 
@@ -139,6 +139,9 @@ only inform, and no coverage package is needed.
 | --- | --- |
 | `Gate evidence-missing: ... no current changed maintained source modules` | The branch changes no listed source, so there is nothing to gate. Merge as usual. |
 | `Gate evidence-missing: ... exact-tree evidence missing` | DYTEST judges only a clean tree. Remove your changes, or commit them on the PR's branch and start step 5 again. |
+| the same, and `git status` shows nothing | The project tracks a symbolic link or a submodule, and DYTEST 0.2.0 gives such a project no green. Replace the link by a file, or turn the gate off until DYTEST can. |
+| `missing declared ... producer tooling` | The PR also changes a file in a language your profile names no producer for. Put that file in a PR of its own, or add its producer. |
+| `cognitive complexity above 20` | It names the method. Make it simpler. If the file is not one you list, you can put it in a PR of its own instead. |
 | `Gate test-failed` with `no level` or `no job` | Add the tag to the test it names, on the PR's branch. Check its `Feature` too. |
 | `Gate test-failed` with `selected native tests failed` | A test failed. The gate does not say which: run `dotnet test Tests/Tests.csproj` to see it. |
 | `run dytest gate setup-producers` | Run it; it is needed again after each DYTEST install. |

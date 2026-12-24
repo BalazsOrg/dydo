@@ -21,7 +21,7 @@ public sealed class DytestProcessTests : IDisposable
 
     [SkippableFact]
     [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Contract("dytest runs in the checkout with the arguments as given, away from an inherited git folder, and its whole answer comes back")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (dydo merge asks the installed dytest in the checkout)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (dydo merge asks the installed dytest in the checkout)")]
     public void Dytest_RunsInTheCheckout_AndItsAnswerComesBack()
     {
         if (!OperatingSystem.IsLinux())
@@ -39,7 +39,7 @@ public sealed class DytestProcessTests : IDisposable
 
     [SkippableFact]
     [Feature("dydo.merge"), IntegrationTest(typeof(DytestProcess)), Contract("without dytest on PATH there is no answer")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (dytest that is not installed is told apart from one that fails)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (dytest that is not installed is told apart from one that fails)")]
     public void WithoutDytestOnPath_ThereIsNoAnswer()
     {
         if (!OperatingSystem.IsLinux())

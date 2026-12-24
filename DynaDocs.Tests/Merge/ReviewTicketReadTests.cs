@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Net;
-using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
@@ -13,7 +13,7 @@ using static MergeScenario;
 public sealed class ReviewTicketReadTests : ReviewTicketCase
 {
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a Linear answer whose fields are of another kind than asked for refuses the merge")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Linear answer whose fields are of another kind than asked for refuses the merge"), Trap("a Linear answer of another shape ended in an exception")]
     [Trait("Job", "contract: DYD-903 (a Linear answer whose fields are of another kind than asked for refuses the merge); trap: DYD-3737 4")]
     [InlineData("trashed", "\"true\"")]
     [InlineData("trashed", "1")]
@@ -38,7 +38,7 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("every page of the ticket is read whole: a later one of another shape, or of a ticket changed meanwhile, refuses")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every page of the ticket is read whole: a later one of another shape, or of a ticket changed meanwhile, refuses"), Trap("a later page that could not be read was left out, unsaid")]
     [Trait("Job", "contract: DYD-903 (every page of the ticket is read whole: a later one of another shape, or of a ticket changed meanwhile, refuses); trap: DYD-3750 4")]
     [InlineData("trashed", "\"true\"")]
     [InlineData("trashed", "true")]
@@ -53,12 +53,12 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("Linear leaves the deletion flag null on a ticket never deleted")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("Linear leaves the deletion flag null on a ticket never deleted")]
     [Trait("Job", "contract: DYD-903 (Linear leaves the deletion flag null on a ticket never deleted)")]
     public void ANullDeletionFlag_IsNotDeleted() => AssertMergesWith("trashed", "null");
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a page that says more follow must name a new one, or the read stops there")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a page that says more follow must name a new one, or the read stops there"), Trap("a page that named itself as the next kept the read going")]
     [Trait("Job", "contract: DYD-903 (a page that says more follow must name a new one, or the read stops there); trap: DYD-3783 2")]
     [InlineData("null")]
     [InlineData("\"1\"")]
@@ -74,7 +74,7 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("Linear gives no cursor after the last page")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("Linear gives no cursor after the last page")]
     [Trait("Job", "contract: DYD-903 (Linear gives no cursor after the last page)")]
     public void ANullLastCursor_IsTheEnd() => AssertMergesWith("pageInfo", """{ "hasNextPage": false, "endCursor": null }""");
 
@@ -88,7 +88,7 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("with no LINEAR_API_KEY the Review cannot be read, and the merge is refused before any request")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("with no LINEAR_API_KEY the Review cannot be read, and the merge is refused before any request")]
     [Trait("Job", "contract: DYD-903 (with no LINEAR_API_KEY the Review cannot be read, and the merge is refused before any request)")]
     [InlineData(null)]
     [InlineData("")]
@@ -102,7 +102,7 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a Linear that cannot be reached or gives no ticket refuses the merge, with its reason, and never prints the key")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Linear that cannot be reached or gives no ticket refuses the merge, with its reason, and never prints the key")]
     [Trait("Job", "contract: DYD-903 (a Linear that cannot be reached or gives no ticket refuses the merge, with its reason, and never prints the key)")]
     [InlineData("unreachable", "Could not reach Linear")]
     [InlineData("timeout", "did not answer in time")]
@@ -136,7 +136,7 @@ public sealed class ReviewTicketReadTests : ReviewTicketCase
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR already in its base needs no Review read, so a rerun after a lost answer works without Linear")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PR already in its base needs no Review read, so a rerun after a lost answer works without Linear")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a PR already in its base needs no Review read, so a rerun after a lost answer works without Linear)")]
     public void AnAlreadyIntegratedPr_NeedsNoLinear()
     {

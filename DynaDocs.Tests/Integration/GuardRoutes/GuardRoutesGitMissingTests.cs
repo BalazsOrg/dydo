@@ -95,7 +95,7 @@ public sealed class GuardRoutesGitMissingTests : GuardHookCaseBase
 
     // The guard lets a call through on an exception it does not expect, so none may leave the lookup.
     [Fact]
-    [Feature("dydo"), UnitTest("a system on which looking for a file fails in a way the lookup does not foresee", "the failures it knows are the integration cases above; this is for the ones it does not"), Trap("a lookup that failed in a way nobody expected ended in the guard letting the call through")]
+    [Feature("dydo"), UnitTest(needs: "a system on which looking for a file fails in a way the lookup does not foresee", notBuilt: "the failures it knows are the integration cases above; this is for the ones it does not"), Trap("a lookup that failed in a way nobody expected ended in the guard letting the call through")]
     [Trait("Job", "trap: DYD-4253 whatever fails while git is looked for, git gave no answer")]
     public void ALookupThatFailsUnexpectedly_IsAGitThatDidNotStart()
     {
