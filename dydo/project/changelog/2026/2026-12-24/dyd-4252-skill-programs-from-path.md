@@ -24,8 +24,8 @@ Two more ways for a repository to have a program run are closed, on every system
 
 - **A narration line or a folder name** could add a command to a `--tts-command`. Each now reaches the
   voice program as one argument. On Windows, `{text}` and `{out}` had never been quoted for its shell.
-- **`dydo-check-structure`** ran the program a repository's own `.git/config` can name for git to call
-  (`core.fsmonitor`). It now tells git not to.
+- **`dydo-check-structure`** ran the programs a repository's own `.git/config` can name for git: one that
+  watches files (`core.fsmonitor`) and one that fetches a missing object. It now tells git to use neither.
 
 ## Files Changed
 

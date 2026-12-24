@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fixture, succeeds } from "./animatic-fixture.mjs";
+import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
 
 const windows = process.platform === "win32";
 const onWindows = { skip: !windows && "cmd.exe runs the voice command on Windows only" };
@@ -26,7 +26,9 @@ function voiced(t) {
 
 const speak = (f, command, env) => f.run("speak", ["--tts-command", command], env);
 const node = `"${process.execPath}" voice.mjs`;
-const line = `Tom's 50%PATHEXT% "two" & echo x> second & rem $' | more $\` $& ^& end\\`;
+const line = `Tom's 50\\%PATHEXT% "two\u301d & echo x> second & rem $' | more $\` $& ^& \u00a5500 end\\\u00a5`;
+// A double quote and what Windows may turn into one arrive as an apostrophe, and nothing stands as a backslash at the end.
+const heardOnWindows = line.replace(/["\u301d]/g, "'") + " ";
 
 // Job: trap: DYD-4281, a narration line or a folder name added a command of its own to the voice command.
 for (const [form, command, skip] of [
@@ -41,11 +43,19 @@ for (const [form, command, skip] of [
     succeeds(speak(f, command, { STORY: `${folder}/story.json` }), /voiced 1 line/);
     const heard = JSON.parse(f.read("heard.json"));
     assert.equal(heard.length, 2, heard);
-    assert.equal(heard[1], windows ? line.replaceAll('"', "'") : line);
+    assert.equal(heard[1], windows ? heardOnWindows : line);
     assert.ok(heard[0].startsWith(path.join(f.file(folder), "build")), heard[0]);
     assert.ok(!fs.existsSync(f.file("second")), "a second command ran");
   });
 }
+
+// Job: trap: DYD-4283, Windows turns some characters of a path into a double quote for the voice program.
+test("a folder whose name cannot be given safely is refused with a way out", onWindows, t => {
+  const f = voiced(t);
+  f.put("a\u02ba b/story.json", f.read("story.json"));
+  stopped(speak(f, `${node} {out} {text}`, { STORY: "a\u02ba b/story.json" }), /cannot safely be given the path.*--to <folder>/);
+  assert.ok(!fs.existsSync(f.file("heard.json")));
+});
 
 // The project holds a voice.cmd and a cmd.exe of its own, PATH names the current folder first, and no ComSpec is set.
 function hostile(t) {

@@ -45,11 +45,22 @@ function endsQuoted(text) {
   return quoted;
 }
 
-// One argument for cmd.exe, which reads each side of a pipe twice, so carets alone do not hold. Double quotes do,
-// but the value may hold none, nor a line break: an apostrophe and a space sound the same. A percent sign stands
-// outside the quotes, where it names no variable, and backslashes before a quote are doubled for the program.
+// What a program that reads its arguments in Windows' ANSI code page gets as a double quote, and as a backslash
+// right before one: the characters Microsoft's best-fit tables turn into them, on any code page.
+const QUOTE = /["\u02ba\u030e\u301d\u301e\uff02]/g;
+const ESCAPE = /[\\\u00a5\u20a9\u2216\uff3c]*[\u00a5\u20a9\u2216\uff3c]\\*(?=%|$)/g;
+
+// The narration without them, or line breaks: an apostrophe and a space sound the same.
+const spoken = text => text.replace(/[\r\n]+/g, " ").replace(QUOTE, "'").replace(ESCAPE, "$& ");
+
+// One argument for cmd.exe, which reads each side of a pipe twice, so carets alone do not hold. Double quotes do.
+// A percent sign stands outside them, where it names no variable, and backslashes before a quote are doubled for
+// the program. A path is given as it is or not at all.
 function cmdWord(value, quoted) {
-  const word = value.replace(/[\r\n]+/g, " ").replace(/["\uff02]/g, "'").replace(/(\\*)%/g, '$1$1"^%"').replace(/\\+$/, "$&$&");
+  if (value.search(QUOTE) >= 0 || value.search(ESCAPE) >= 0) {
+    throw Error(`a voice command on Windows cannot safely be given the path ${value}. Put this animatic elsewhere with --to <folder>`);
+  }
+  const word = value.replace(/(\\*)%/g, '$1$1"^%"').replace(/\\+$/, "$&$&");
   return quoted ? word : `"${word}"`;
 }
 
@@ -58,5 +69,5 @@ const shWord = value => `'${value.replace(/'/g, "'\\''")}'`;
 // The voice command with each {name} filled in as one argument, whatever characters the value holds.
 export const fillCommand = (command, values) => command.replace(/\{(?:out|text)\}/g, (name, at) => {
   const value = values[name.slice(1, -1)];
-  return windows ? cmdWord(value, endsQuoted(command.slice(0, at))) : shWord(value);
+  return windows ? cmdWord(name === "{text}" ? spoken(value) : value, endsQuoted(command.slice(0, at))) : shWord(value);
 });

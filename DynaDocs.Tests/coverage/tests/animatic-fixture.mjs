@@ -139,7 +139,7 @@ function fixture(t) {
         command = "espeak";
       }
       if (command.startsWith("synthesize ")) {
-        const base = command.split("'")[1];
+        const base = command.split(/["']/)[1];
         args = ["-w", base + ".wav"];
         command = "espeak";
       }
