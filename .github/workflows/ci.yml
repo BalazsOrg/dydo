@@ -212,6 +212,7 @@ jobs:
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyBodyTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesBodyFileTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesMergeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPushFolderTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorkerLaneTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesModeSetTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesWorktreeRemovalTests

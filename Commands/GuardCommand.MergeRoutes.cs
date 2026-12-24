@@ -11,7 +11,8 @@ using DynaDocs.Services;
 /// <c>master</c>, <c>main</c> (any case) or the name the local <c>origin/HEAD</c> points at. A push
 /// names its branch, or HEAD (the current branch), or none (the current branch's upstream, else the
 /// current branch); git state is read offline in the call's directory, the PR check's, or the
-/// directory git -C names there. State git cannot read resolves nothing, so it never blocks on its own.
+/// directory git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
+/// resolves nothing, so it never blocks on its own.
 /// </summary>
 public static partial class GuardCommand
 {
@@ -19,7 +20,10 @@ public static partial class GuardCommand
 
     internal static int? BlockIfMergeRoute(string command, IReadOnlyList<string>? argv, string? cwd, ShellDialect shell, GuardEnv env)
     {
-        var routes = argv != null ? PrCallScanner.FindMergeRoutesInArgv(argv) : PrCallScanner.FindMergeRoutes(command, shell);
+        var directory = CallDirectory(cwd, env);
+        var routes = argv != null
+            ? PrCallScanner.FindMergeRoutesInArgv(argv, directory)
+            : PrCallScanner.FindMergeRoutes(command, directory, shell);
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.Merge) is { } merge)
             return RefusePr("BLOCKED: Agents merge PRs only through dydo merge, never with gh or the GitHub API (DR 061).",
                 $"  Detected: {merge.Form}",
@@ -33,7 +37,6 @@ public static partial class GuardCommand
                 $"  Detected: {change.Form}",
                 "  Integrate reviewed work into its feature/* branch with dydo merge instead.");
 
-        var directory = CallDirectory(cwd, env);
         foreach (var push in routes)
         {
             var tree = Path.GetFullPath(Path.Combine(directory, push.Directory ?? ""));
