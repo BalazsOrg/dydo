@@ -30,7 +30,7 @@ public sealed class MapMemoryTests : IDisposable
         ? LinkedPage(Issue(9, "completed", InOther))
         : IssuesPage(string.Join(",",
         Node(Issue(1, assignee: "Ada", labels: Labels("Feature")), relations: Connection(Outgoing("r-rel", "related", Issue(2)))),
-        Node(Issue(2, "started", parent: """{"id":"id-1","identifier":"DYD-1"}"""),
+        Node(Issue(2, "started", parent: Parent(1)),
             inverseRelations: Connection(string.Join(",", Incoming("r-rel", "related", Issue(1)),
                 Incoming("r-ext", "blocks", Issue(9, "completed", InOther))))))).Replace("Issue 1", title, StringComparison.Ordinal);
 
@@ -196,7 +196,7 @@ public sealed class MapMemoryTests : IDisposable
         switch (damage)
         {
             case "corrupt": File.WriteAllText(file, "broken"); break;
-            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":2", "\"version\":1", StringComparison.Ordinal)); break;
+            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":3", "\"version\":2", StringComparison.Ordinal)); break;
             case "for another Project": File.WriteAllText(file, json.Replace(ProjectId, OtherProjectId, StringComparison.Ordinal)); break;
             case "unreadable": File.Delete(file); Directory.CreateDirectory(file); break;
             default: Directory.Delete(Env.Cache, true); File.WriteAllText(Env.Cache, "a file where the cache folder goes"); break;

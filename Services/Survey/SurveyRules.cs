@@ -10,7 +10,6 @@ using DynaDocs.Services.Map.Contract;
 /// </summary>
 internal static class SurveyRules
 {
-    private static readonly HashSet<string> ClosedTypes = ["completed", "canceled", "duplicate"];
     private static readonly HashSet<string> AutoOfferTypes = new(StringComparer.OrdinalIgnoreCase)
         { "Feature", "Bug", "Review", "Enablement", "Prototype" };
 
@@ -22,9 +21,9 @@ internal static class SurveyRules
             .ToLookup(relation => relation.To, relation => byId[relation.From]);
 
         var unblocked = byId.Values
-            .Where(issue => IsOpen(issue) && issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
+            .Where(issue => issue.IsOpen() && issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
-        var open = graph.Issues.Where(IsOpen).ToList();
+        var open = graph.Issues.Where(issue => issue.IsOpen()).ToList();
         var offerable = open.Where(CanOffer).ToList();
 
         IEnumerable<SurveyFinding> findings =
@@ -55,9 +54,7 @@ internal static class SurveyRules
     private static SurveyFinding Finding(string kind, MapIssue issue, string reason) =>
         new(kind, issue.Identifier, issue.Title, reason);
 
-    private static bool IsClosed(MapIssue issue) => ClosedTypes.Contains(issue.State.Type);
-
-    internal static bool IsOpen(MapIssue issue) => !IsClosed(issue);
+    private static bool IsClosed(MapIssue issue) => !issue.IsOpen();
 
     private static bool CanOffer(MapIssue issue)
     {

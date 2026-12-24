@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapModel, type MapModel } from './mapModel';
+import type { Graph } from '../api/types';
+import { buildMapModel, NO_SIGNALS, type MapModel } from './mapModel';
 import { blocks, makeGraph, makeIssue, related } from './testIssues';
 
 const expanded = { collapsed: new Set<string>(), showRelated: false };
@@ -56,6 +57,54 @@ describe('buildMapModel plates', () => {
   });
 });
 
+describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
+  const should = [{ name: 'should', color: '#F5A623' }];
+  const quiet = { now: [], verdict: null, quiet: true };
+  const signals = (graph: Graph, collapsed: string[] = []) =>
+    Object.fromEntries(
+      buildMapModel(graph, { collapsed: new Set(collapsed), showRelated: false }).nodes.map(({ id, signals: { shoulds, blockers, quiet: silent } }) => [
+        id,
+        [shoulds, blockers.map((issue) => issue.id).join(), silent.map((issue) => issue.id).join()],
+      ]),
+    );
+
+  it('counts the open shoulds under a card at any depth, not itself or a closed one', () => {
+    const graph = makeGraph([
+      makeIssue('P', { labels: should }),
+      makeIssue('A', { parentId: 'P', labels: should }),
+      makeIssue('B', { parentId: 'P', labels: should, type: 'completed' }),
+      makeIssue('C', { parentId: 'A', labels: should, type: 'backlog' }),
+    ]);
+    expect(signals(graph)).toEqual({ P: [2, '', ''], A: [1, '', ''], B: [0, '', ''], C: [0, '', ''] });
+  });
+
+  it('names the open blockers of a card that sit outside the card holding it', () => {
+    // In P, A blocks B. From outside, X and the external E block B, D is a closed blocker, and P blocks its own C. S blocks P itself.
+    const graph = makeGraph(
+      [makeIssue('P'), ...['A', 'B', 'C'].map((id) => makeIssue(id, { parentId: 'P' })), makeIssue('X'), makeIssue('D', { type: 'completed' }), makeIssue('S')],
+      [blocks('A', 'B'), blocks('X', 'B'), blocks('E', 'B'), blocks('D', 'B'), blocks('P', 'C'), blocks('S', 'P'), related('X', 'A')],
+      [makeIssue('E', { project: null })],
+    );
+    const none = [0, '', ''];
+    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: none, X: none, D: none, S: none, E: none });
+    // Collapsed into P, that same block joins P with X on the top level: one group.
+    expect(signals(graph, ['P'])).toMatchObject({ P: none });
+  });
+
+  it('names an outside blocker once on the collapsed card that holds two tickets it blocks', () => {
+    const graph = makeGraph(
+      [makeIssue('Q'), makeIssue('P', { parentId: 'Q' }), makeIssue('A', { parentId: 'P' }), makeIssue('B', { parentId: 'P' }), makeIssue('Y')],
+      [blocks('Y', 'A'), blocks('Y', 'B')],
+    );
+    expect(signals(graph, ['P'])['P']).toEqual([0, 'Y', '']);
+  });
+
+  it('marks a card whose own work or a sub-ticket\'s has gone quiet', () => {
+    const graph = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('C', { parentId: 'A', type: 'started', work: quiet }), makeIssue('X', { work: quiet })]);
+    expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], C: [0, '', 'C'], X: [0, '', 'X'] });
+  });
+});
+
 describe('buildMapModel edges', () => {
   it('draws blocks from blocker to blocked, muted when the blocker is closed', () => {
     const graph = makeGraph(tree, [blocks('X', 'C'), blocks('A', 'X')]);
@@ -107,6 +156,7 @@ describe('buildMapModel edges', () => {
       closed: true,
       collapsed: false,
       descendants: 0,
+      signals: NO_SIGNALS,
     });
   });
 

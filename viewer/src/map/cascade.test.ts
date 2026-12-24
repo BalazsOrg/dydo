@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphDiff } from '../graph/graphDiff';
-import type { MapNode } from '../graph/mapModel';
+import { NO_SIGNALS, type MapNode } from '../graph/mapModel';
 import { makeIssue } from '../graph/testIssues';
 import type { MapFlow, MapFlowNode } from '../layout/toFlow';
 import { exitCascade, exitHold, planCascade, readingOrder, TIMING } from './cascade';
 
 function flowNode(id: string, x: number, y: number, extra: { parentId?: string; title?: string; width?: number } = {}): MapFlowNode {
-  const node: MapNode = { id, kind: 'issue', issue: makeIssue(id, extra.title === undefined ? {} : { title: extra.title }), parentId: extra.parentId ?? null, pickable: false, closed: false, collapsed: false, descendants: 0 };
+  const node: MapNode = { id, kind: 'issue', issue: makeIssue(id, extra.title === undefined ? {} : { title: extra.title }), parentId: extra.parentId ?? null, pickable: false, closed: false, collapsed: false, descendants: 0, signals: NO_SIGNALS };
   return { id, type: 'issue', position: { x, y }, width: extra.width ?? 280, height: 96, data: { node }, ...(extra.parentId === undefined ? {} : { parentId: extra.parentId }) };
 }
 
