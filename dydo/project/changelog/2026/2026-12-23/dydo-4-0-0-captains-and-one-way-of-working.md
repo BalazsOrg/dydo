@@ -48,7 +48,8 @@ asks before it changes anything you wrote.
 - **Map.** `dydo map` shows open tickets and those closed in the last 3 days, faded. It opens with
   every card collapsed, and the address bar remembers what you expand. A blocker sits left of what
   it blocks, the longest chain is the top row, and the other groups follow, oldest left.
-  GAP(DYD-3252): what a card says.
+  A card names what runs on its ticket and the latest review's verdict, and marks quiet work, a
+  blocker in another group and open shoulds.
 - **Merge.** `dydo merge` now needs `LINEAR_API_KEY`. It reads the Review ticket that the pull
   request's PASS line names, and merges only when that ticket is Done and holds the same PASS. It
   also refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
