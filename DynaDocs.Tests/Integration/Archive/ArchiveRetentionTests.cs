@@ -23,7 +23,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
 {
     private static readonly DateTimeOffset Created = new(2026, 2, 14, 23, 30, 0, TimeSpan.FromHours(-5));
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (explicit UTC creation and expiry 30 calendar days apart, listed)")]
     public async Task Entry_ExpiresThirtyCalendarDaysAfterItsUtcCreation()
     {
@@ -41,7 +41,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Contains(ArchiveIds().Single(), list.Stdout);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (only real archive runs purge, only complete entries strictly past expiry; list, restore, help, dry-run and refusals never purge)")]
     public async Task OnlyARealArchiveRun_PurgesAnEntry_AndOnlyStrictlyPastItsExpiry()
     {
@@ -70,7 +70,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Equal(2, ArchiveIds().Count);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (malformed and incomplete entries are retained, with a diagnostic, by a purging run)")]
     public async Task MalformedAndIncompleteEntries_SurviveAPurgingRun()
     {
@@ -97,7 +97,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Contains("20260214T000000Z-malformed", purge.Stdout);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a linked archive root or entry fails closed: nothing behind the link is read, listed, restored or purged)")]
     [InlineData("root")]
     [InlineData("entry")]
@@ -131,7 +131,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Equal(behind, Files(outside));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a corrupt or empty bundle cannot restore refs and the damaged entry survives expiry)")]
     [InlineData("corrupt")]
     [InlineData("empty")]
@@ -151,7 +151,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Equal(bytes, File.ReadAllBytes(bundle));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a traversal path cannot restore refs or files and the damaged entry survives expiry)")]
     public async Task ManifestPathClimbingOutOfTheWorktree_FailsTheRestore()
     {

@@ -26,7 +26,7 @@ public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
         "the remote ref moved", "GitHub's lookup fails",
     ];
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (deletion order: the leased remote delete, then the worktree, then the local branch; the archive restores what was deleted); trap: the old PublicFork_LeasedOwnDeletionAuthorizesRemainingLocalSteps (a public fork with forks completes after its own deletion)")]
     [MemberData(nameof(EligibleTargets))]
     public async Task EligibleRemoteTarget_IsDeletedOnTheRemoteFirst_ThenTheWorktree_ThenLocally(bool worktree, string visibility, bool fork, int forks)
@@ -56,7 +56,7 @@ public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
         Assert.Null(RemoteTopic());
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an expected-OID remote lease: a ref another push moved after the last check is kept, and so is every local target)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -74,7 +74,7 @@ public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
         AssertLocalKept(tip, tree);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (identity, visibility/fork metadata, OID and PR eligibility are rechecked before the leased push; a change or a failed lookup keeps every target)")]
     [MemberData(nameof(ChangesBeforeThePush))]
     public async Task ChangeSeenBeforeThePush_KeepsEveryTarget(string change)
@@ -107,7 +107,7 @@ public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
         AssertLocalKept(tip, null);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (metadata is reread after pagination, immediately before the leased push: fork metadata that changes while the listings are read keeps every target)")]
     [InlineData(1, false)]
     [InlineData(0, true)]

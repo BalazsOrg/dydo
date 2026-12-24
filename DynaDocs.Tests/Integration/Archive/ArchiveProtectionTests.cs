@@ -22,7 +22,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         "worktree under a previous T3 root", "worktree under T3CODE_HOME", "unreadable T3 settings",
     ];
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets and T3 worktrees are refused before anything changes)")]
     [MemberData(nameof(Protected))]
     public async Task ProtectedTarget_IsRefused_AndKeptWhole(string target)
@@ -50,7 +50,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (T3 settings retain only their own roots; an ordinary worktree beside them is archived)")]
     public async Task T3SettingsNamingAnotherRoot_LeaveAnOrdinaryWorktreeArchivable()
     {

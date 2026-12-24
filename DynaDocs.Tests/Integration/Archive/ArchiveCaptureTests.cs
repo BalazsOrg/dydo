@@ -15,7 +15,7 @@ using DynaDocs.Services;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveCaptureTests : ArchiveCaseBase
 {
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (every file, empty folders, link and mode metadata, the index; partially staged and working versions distinct; no commit; links not traversed)")]
     public async Task EveryKindOfWork_ComesBackAfterTheSourceForgetsIt()
     {
@@ -54,7 +54,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Empty(GitIn(tree, "rev-list", "--all").Split('\n').Except(commits.Split('\n')));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: the old ResolvedStashConflict journey (a resolved conflict's stages survive as resolve-undo, so checkout -m recreates it after the source forgets them)")]
     public async Task ResolvedStashConflict_CanBeRecreatedAfterTheRoundTrip()
     {
@@ -83,7 +83,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Contains("committed version", recreated);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (twin of the nested-repository refusal: repository-like files that are no repository are ordinary files)")]
     public async Task RepositoryLookalikeFolder_ComesBackAsOrdinaryFiles()
     {
@@ -101,7 +101,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal(before, TreeState.Of(tree));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a versioned manifest, a nonempty self-contained history bundle, every tip, payload hashes)")]
     public async Task Entry_HoldsAVersionedManifestAndASelfContainedBundle()
     {
@@ -126,7 +126,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Contains(bundles, bundle => GitIn(empty, "bundle", "list-heads", bundle).Contains(tip, StringComparison.Ordinal));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: DYD-1133 (repository-local exclude and attribute inputs survive the proof and the restore)")]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -158,7 +158,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal(attributes ? "file.txt: archive-proof: local" : "file.txt: archive-proof: unspecified", GitIn(tree, "check-attr", "archive-proof", "--", "file.txt"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-1134 (a Linux filename holding colons round-trips by its exact name and bytes)")]
     public async Task IgnoredFileWithColonsInItsName_ComesBackByItsExactName()
     {
@@ -178,7 +178,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Contains("!! " + relative, GitIn(tree, "status", "--porcelain=v1", "--ignored", "--untracked-files=all"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (saved file-mode settings reach the restored config.worktree; shared settings unchanged)")]
     public async Task WorktreeOnlySettings_ReachTheRestoredWorktree_AndSharedSettingsStay()
     {
@@ -199,7 +199,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         Assert.Equal(shared, File.ReadAllBytes(Path.Combine(TestDir, ".git", "config")));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (with worktree config off, restore refuses when inherited settings differ, and changes no shared setting)")]
     public async Task ChangedSharedSettings_RefuseTheRestore_AndAreLeftAsTheyAre()
     {

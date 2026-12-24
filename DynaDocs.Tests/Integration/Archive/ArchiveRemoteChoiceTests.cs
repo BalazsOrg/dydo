@@ -11,7 +11,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
 {
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (with no upstream: origin, else the sole remote)")]
     [InlineData("origin", new[] { "backup", "origin" })]
     [InlineData("mirror", new[] { "mirror" })]
@@ -37,7 +37,7 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.All(served, line => Assert.EndsWith($"'owner/{chosen}.git'", line));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the upstream chooses only the remote; only the same-name ref is targeted; a differently named upstream is reported as kept)")]
     public async Task Upstream_ChoosesOnlyTheRemote_AndItsDifferentlyNamedRefIsKept()
     {
@@ -68,7 +68,7 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.All(refs, asked => Assert.Equal("qualifiedName=refs/heads/topic", asked));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the remote's live default and feature/* branches are protected)")]
     [InlineData("the remote's default is topic")]
     [InlineData("the remote's default is unborn, so it cannot be shown to differ")]
@@ -94,7 +94,7 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         await AssertRefusedAsync(row, "archive", "branch", branch);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (feature/* protection is the remote's: a local repository needs no remote)")]
     public async Task LocalFeatureBranch_WithNoRemote_IsArchived()
     {
