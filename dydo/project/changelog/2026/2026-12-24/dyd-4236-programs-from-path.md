@@ -22,7 +22,12 @@ A `testing.runner` that is a bare name of a file in the project's own root has t
 error says so.
 
 The guard now refuses a `git push` and a call that opens a pull request when git cannot start at all. Before, it took
-that for "not a repository" and let the call through.
+that for "not a repository" and let the call through. It refuses them from a folder that is not there too.
+
+The guard also refuses to open a pull request when git cannot compare the branch with its upstream, as after a damaged
+fetch. Before, that made the check fail, and a check that fails lets the call through.
+
+`dydo pr-ready` and `dydo token-limit` say when git is missing. Before, they called the folder no git work tree.
 
 ## Files Changed
 
@@ -30,7 +35,10 @@ that for "not a repository" and let the call through.
   `Services/SafeDeleteGitHub.cs`, `Commands/TestCommand.cs`, `Commands/GapCheckCommand.cs`,
   `Services/Map/BrowserLauncher.cs` and `Services/Statechart/StatechartPrerequisites.cs`
 - the guard: `Services/GitResult.cs`, `Services/PrReadyCheck.cs`, `Commands/GuardCommand.MergeRoutes.cs`,
-  `dydo/understand/guard-system-enforcement.md` and `GuardRoutesGitMissingTests.cs`
-- `DynaDocs.Tests/Services/InstalledProgramTests.cs`, `InstalledProgramWindowsTests.cs`, and the Windows tests CI runs in
+  `Commands/GuardCommand.PrReady.cs`, `Commands/PrReadyCommand.cs`, `Services/TokenLimitGate.cs`,
+  `dydo/understand/guard-system-enforcement.md`, `GuardRoutesGitMissingTests.cs`, `GuardRoutesPrReadyTreeTests.cs` and
+  `GuardRoutesPrReadyCase.cs`
+- `DynaDocs.Tests/Services/InstalledProgramTests.cs`, `InstalledProgramWindowsTests.cs`, `Map/LinearIsolation.cs`,
+  `Statechart/StatechartPrerequisitesTests.cs`, and the Windows tests CI runs in
   `DynaDocs.Tests/coverage/dotnet-platforms.json`
 - `dydo/reference/configuration.md` and this entry

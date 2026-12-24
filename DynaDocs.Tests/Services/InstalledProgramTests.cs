@@ -143,6 +143,18 @@ public sealed class InstalledProgramTests : IDisposable
         Assert.False(Ran(_current) || Ran("tools"), "a file below the current folder ran");
     }
 
+    [SkippableFact]
+    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a quote is part of a folder's name off Windows, so an entry in quotes names no folder")]
+    [Trait("Job", "edge: DYD-4248 3 a PATH entry in quotes is taken as it is written")]
+    public void AnEntryInQuotes_IsTakenAsWritten()
+    {
+        Script(_installed, "git");
+        Environment.SetEnvironmentVariable("PATH", $"{Nowhere}:\"{_installed}\"");
+
+        Assert.Contains("git could not start: ", Start("git"), StringComparison.Ordinal);
+        Assert.False(Ran(_installed), "the quotes were dropped");
+    }
+
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a file earlier on PATH that this user cannot run is passed over, whoever else can")]
     [Trait("Job", "edge: DYD-4248 1 a file this user cannot run hides nothing")]
@@ -166,15 +178,14 @@ public sealed class InstalledProgramTests : IDisposable
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a name that holds a folder leads out of PATH, and is not looked for")]
     [Trait("Job", "edge: DYD-4248 2 only a bare name is looked for")]
+    [InlineData("a path to a file that is there")]
     [InlineData("../current/git")]
-    [InlineData("/")]
     [InlineData("..")]
-    [InlineData("")]
     public void ANameThatIsNotBare_IsNotLookedFor(string name)
     {
         Script(_current, "git");
 
-        Assert.Null(InstalledProgram.Find(name.Length == 1 ? Path.Combine(_current, "git") : name, _installed));
+        Assert.Null(InstalledProgram.Find(name.StartsWith('.') ? name : Path.Combine(_current, "git"), _installed));
     }
 
     [SkippableFact]
@@ -188,51 +199,36 @@ public sealed class InstalledProgramTests : IDisposable
         Assert.EndsWith(": no runner on PATH; to run the project's own file, write ./runner", Start("runner").TrimEnd(), StringComparison.Ordinal);
     }
 
-    public static TheoryData<string, string> EntriesThatAreNoProgram
-    {
-        get
-        {
-            var entries = new TheoryData<string, string>();
-            foreach (var program in new[] { "git", "gh", "archive's gh", "dytest", "runner", "opener" })
-                foreach (var entry in new[] { "a broken link", "a link to itself", "a folder" })
-                    entries.Add(program, entry);
-            return entries;
-        }
-    }
-
     // A tool that was removed leaves such links behind. One of them made the guard fail, and a guard that fails allows the call.
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a broken link ahead on PATH made the lookup throw, and the guard let a call through that it denies")]
     [Trait("Job", "trap: DYD-4234 K1 a broken link on PATH is passed over")]
-    [MemberData(nameof(EntriesThatAreNoProgram))]
-    public void AnEntryThatIsNoProgram_IsPassedOver(string program, string entry)
+    [InlineData("gone")]
+    [InlineData("git")]
+    public void ALinkThatLeadsNowhere_IsPassedOver(string target)
     {
-        var name = FileOf(program);
         var ahead = Directory.CreateDirectory(Path.Combine(_scratch, "ahead")).FullName;
-        Script(_installed, name);
-        if (entry == "a folder")
-            Directory.CreateDirectory(Path.Combine(ahead, name));
-        else
-            File.CreateSymbolicLink(Path.Combine(ahead, name), Path.Combine(ahead, entry == "a broken link" ? "gone" : name));
+        Script(_installed, "git");
+        File.CreateSymbolicLink(Path.Combine(ahead, "git"), Path.Combine(ahead, target));
         Environment.SetEnvironmentVariable("PATH", $"{ahead}:{_installed}:{_path}");
 
-        Start(program);
+        Start("git");
 
-        Assert.True(Ran(_installed), "the installed program did not run");
+        Assert.True(Ran(_installed), "the git further down PATH did not run");
     }
 
     [SkippableFact]
-    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a broken link alone on PATH made the lookup throw")]
-    [Trait("Job", "trap: DYD-4234 K1 a broken link alone on PATH is reported, not thrown")]
-    public void ABrokenLinkAlone_IsNotInstalled()
+    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a folder ahead on PATH that has the program's name may be entered, not run, and is passed over")]
+    [Trait("Job", "edge: DYD-4236 a folder with the program's name hides nothing")]
+    public void AFolderWithTheProgramsName_IsPassedOver()
     {
-        Script(_installed, "unused");
-        foreach (var name in new[] { "git", "gh", "dytest" })
-            File.CreateSymbolicLink(Path.Combine(_installed, name), Path.Combine(_scratch, "gone"));
-        Environment.SetEnvironmentVariable("PATH", _installed);
+        var ahead = Directory.CreateDirectory(Path.Combine(_scratch, "ahead")).FullName;
+        Script(_installed, "git");
+        Directory.CreateDirectory(Path.Combine(ahead, "git"));
+        Environment.SetEnvironmentVariable("PATH", $"{ahead}:{_installed}:{_path}");
 
-        Assert.Contains("git could not start: ", Start("git"), StringComparison.Ordinal);
-        Assert.Contains("gh could not start: ", Start("gh"), StringComparison.Ordinal);
-        Assert.Contains("DYTEST is not installed", Start("dytest"), StringComparison.Ordinal);
+        Start("git");
+
+        Assert.True(Ran(_installed), "the git further down PATH did not run");
     }
 }

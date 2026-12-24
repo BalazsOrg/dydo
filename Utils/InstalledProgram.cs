@@ -4,10 +4,11 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 /// <summary>
-/// Finds an installed program on PATH alone. For a bare name, .NET and Windows look beside dydo's own file and in the current
-/// folder before PATH, so a repository that holds a file called <c>git</c> would have dydo run it, and believe it
-/// (DYD-4236). Whatever starts a program by its name asks here first and starts the full path. An entry that cannot run,
-/// such as the broken link a removed tool leaves, is passed over: a lookup that throws would make the guard allow the call.
+/// Finds an installed program on PATH alone. For a bare name, .NET and Windows look beside dydo's own file, in the current
+/// folder and, on Windows, in the system folders before PATH, so a repository that holds a file called <c>git</c> would have
+/// dydo run it, and believe it (DYD-4236). Whatever starts a program by its name asks here first and starts the full path.
+/// An entry that cannot run, such as the broken link a removed tool leaves, is passed over: a lookup that throws would make
+/// the guard allow the call.
 /// </summary>
 internal static class InstalledProgram
 {
@@ -19,7 +20,7 @@ internal static class InstalledProgram
     /// <param name="name">A bare name; one that holds a folder or a drive is not looked for.</param>
     /// <param name="path">The folders to search, in PATH's own form. An empty or relative one means the current folder or one below it, and is passed over.</param>
     public static string? Find(string name, string? path) =>
-        name.Length == 0 || Path.GetFileName(name) != name
+        Path.GetFileName(name) != name
             ? null
             : (path ?? "").Split(Path.PathSeparator)
                 .Where(Path.IsPathFullyQualified)

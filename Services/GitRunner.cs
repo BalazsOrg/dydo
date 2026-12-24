@@ -28,7 +28,7 @@ internal static class GitRunner
         params string[] arguments) =>
         StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments);
 
-    private static GitResult Finish(Func<ProcessStartInfo> start, string input)
+    internal static GitResult Finish(Func<ProcessStartInfo> start, string input)
     {
         ProcessStartInfo ready;
         try
@@ -55,7 +55,8 @@ internal static class GitRunner
         }
         catch (Win32Exception ex)
         {
-            return GitResult.CouldNotStart(ex.Message);
+            // The system reports a missing folder and a missing program alike.
+            return Directory.Exists(ready.WorkingDirectory) ? GitResult.CouldNotStart(ex.Message) : GitResult.NoFolder(ready.WorkingDirectory);
         }
     }
 

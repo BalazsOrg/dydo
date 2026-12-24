@@ -21,7 +21,7 @@ internal static class PrReadyCheck
     {
         var inside = GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree");
         if (!inside.Started)
-            return [$"{inside.Error}; the tree was not checked"];
+            return [inside.Unchecked];
         if (!inside.Text.StartsWith("true", StringComparison.Ordinal))
             return null;
 
@@ -70,7 +70,10 @@ internal static class PrReadyCheck
             return "HEAD has no upstream; push the branch with git push -u";
 
         var name = upstream.Text.Trim();
-        var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
+        var compared = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}");
+        var counts = compared.Text.Split();
+        if (!compared.Ok || counts.Length < 2)
+            return $"HEAD cannot be compared with its upstream {name}: {compared.Error}";
         if (counts is ["0", "0", ..])
             return null;
         // It holds no path, since the caller names the tree. A plain merge would replace an ignored file in

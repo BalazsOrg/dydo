@@ -10,7 +10,13 @@ internal sealed record GitResult(int ExitCode, byte[] Output, string Error)
     /// <summary>The answer of a git that never ran, which says nothing about the repository.</summary>
     public static GitResult CouldNotStart(string why) => new(NotStarted, [], $"git could not start: {why}");
 
+    /// <summary>The answer for a folder that is not there. It holds no repository, whether git is installed or not.</summary>
+    public static GitResult NoFolder(string folder) => new(128, [], $"there is no folder {folder}");
+
     public bool Started => ExitCode != NotStarted;
+
+    /// <summary>What a check of a tree says when git did not start.</summary>
+    public string Unchecked => $"{Error}; the tree was not checked";
 
     public bool Ok => ExitCode == 0;
 
