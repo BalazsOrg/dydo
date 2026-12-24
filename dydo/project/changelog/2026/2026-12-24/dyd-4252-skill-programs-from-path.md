@@ -13,12 +13,19 @@ that held a file called `ffmpeg.exe`, `powershell.exe` or `git.exe` could so hav
 scripts, with the user's rights. Linux and macOS were never affected.
 
 - **`/animatic`** starts `ffmpeg`, `ffprobe`, `espeak` and PowerShell by the full path of the first one
-  on `PATH`. A voice command given with `--tts-command` no longer picks up a program from the current
-  folder either; name such a program by its path, as in `.\voice.exe`.
+  on `PATH`. A voice command given with `--tts-command` no longer picks up a program, or its shell, from
+  the current folder either; name such a program by its path, as in `.\voice.exe`.
 - **`/statechart`** starts PowerShell from the Windows system folder.
 - **`dydo-check-structure`**, from `eslint-plugin-dydo`, starts the `git` on `PATH`.
 
 An empty or relative entry in `PATH` is passed over. dydo's own commands follow the same rules.
+
+Two more ways for a repository to have a program run are closed, on every system:
+
+- **A narration line or a folder name** could add a command to a `--tts-command`. Each now reaches the
+  voice program as one argument. On Windows, `{text}` and `{out}` had never been quoted for its shell.
+- **`dydo-check-structure`** ran the program a repository's own `.git/config` can name for git to call
+  (`core.fsmonitor`). It now tells git not to.
 
 ## Files Changed
 

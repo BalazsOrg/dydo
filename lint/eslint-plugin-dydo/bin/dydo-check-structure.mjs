@@ -38,7 +38,8 @@ function directoryListing(directory, sourceRoot) {
     }
     args = ['--literal-pathspecs', 'ls-files', '-z', '--', subtree ? `${subtree}/` : '.'];
   }
-  return execFileSync(installedGit(), args, {
+  // The checked repository's own config may name a program in core.fsmonitor, which git would run.
+  return execFileSync(installedGit(), ['-c', 'core.fsmonitor=false', ...args], {
     cwd: sourceRoot || directory, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }

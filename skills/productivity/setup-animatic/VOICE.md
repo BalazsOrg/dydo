@@ -22,7 +22,8 @@ The built-in voices are free and instant, and sound robotic. Kokoro-82M is a loc
 
 The script runs the command once per line through the shell:
 
-- The line arrives on **stdin**, and as `{text}`, already shell-quoted. A command uses one or the other.
+- The line arrives on **stdin**, and as `{text}`, already quoted for the shell. A command uses one or the other.
+- On Windows the shell is cmd.exe: put the command's own arguments in double quotes, and name a program in the current folder by its path, such as `.\voice.exe`. There `{text}` arrives with `'` for each `"` and a space for each line break; stdin holds the line unchanged.
 - `{out}` is a path **with no extension**. The command writes `{out}.wav`, `{out}.mp3`, `{out}.aiff` or whatever its tool produces; the script converts it.
 - Speech is cached per line and per command string, so changing the command re-voices everything.
 - A line whose command fails, writes nothing or writes an empty file (edge-tts's "No audio received") is retried 3 times with a short backoff, then the run stops and names the line. An empty file is never cached. The same holds for every engine.
