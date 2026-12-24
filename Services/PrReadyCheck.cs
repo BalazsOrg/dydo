@@ -15,11 +15,14 @@ internal static class PrReadyCheck
 
     /// <summary>
     /// Every reason the tree at <paramref name="directory"/> is not ready, or null when it is not a git
-    /// work tree (or git cannot run).
+    /// work tree. A git that cannot start is a reason: nobody can tell what the tree holds.
     /// </summary>
     public static List<string>? TreeProblems(string directory)
     {
-        if (!GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree").Text.StartsWith("true", StringComparison.Ordinal))
+        var inside = GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree");
+        if (!inside.Started)
+            return [$"{inside.Error}; the tree was not checked"];
+        if (!inside.Text.StartsWith("true", StringComparison.Ordinal))
             return null;
 
         var problems = StatusProblems(GitRunner.Run(directory, "status", "--porcelain=v1", "-z", "--untracked-files=all"));

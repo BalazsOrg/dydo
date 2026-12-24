@@ -34,6 +34,10 @@ public static partial class GuardCommand
                 "  Integrate reviewed work into its feature/* branch with dydo merge instead.");
 
         var directory = CallDirectory(cwd, env);
+        if (routes.Count > 0 && GitRunner.Run(directory, "version") is { Started: false } unread)
+            return RefusePr("BLOCKED: The guard cannot tell whether this git push updates the default branch, which is the user's (DR 061).",
+                $"  Detected: {routes[0].Form}",
+                $"  {unread.Error}. Put git on the PATH of the program that runs the guard, then retry.");
         foreach (var push in routes)
         {
             var tree = Path.GetFullPath(Path.Combine(directory, push.Directory ?? ""));

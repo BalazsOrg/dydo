@@ -23,7 +23,7 @@ internal static class SafeDeleteGitHub
             var bytes = 0;
             JsonDocument Read(params string[] arguments)
             {
-                var start = new ProcessStartInfo("gh") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+                var start = new ProcessStartInfo(DynaDocs.Utils.InstalledProgram.Require("gh")) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
                 foreach (var arg in arguments) start.ArgumentList.Add(arg);
                 var result = Run(startInfo(start), deadline.Token, MaxBytes - bytes);
                 bytes = checked(bytes + Encoding.UTF8.GetByteCount(result));
