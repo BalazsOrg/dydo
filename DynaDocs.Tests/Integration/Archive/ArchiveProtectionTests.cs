@@ -6,10 +6,10 @@ using System.Text.Json.Nodes;
 /// <summary>
 /// The targets <c>dydo archive</c> protects (dydo/reference/dydo-commands-worktrees.md, dydo
 /// archive): the main, current, locked, missing and in-use worktrees, a branch checked out
-/// elsewhere, the authoritative local default, and the T3 worktrees the production policy retains
-/// (under <c>/.t3/worktrees/</c>, the settings' current and previous roots, or T3CODE_HOME), with
-/// unreadable settings refusing too. Each refusal exits 2 and leaves every ref, registration and
-/// file as it was, with nothing published.
+/// elsewhere, the authoritative local default, and any worktree while T3's settings are unreadable. Each
+/// refusal exits 2 and leaves every ref, registration and file as it was, with nothing published. A T3
+/// worktree (under <c>/.t3/worktrees/</c>, the settings' current and previous roots, or T3CODE_HOME) is
+/// left alone too, with an answer instead of a refusal.
 /// </summary>
 [Collection("Integration")]
 public sealed class ArchiveProtectionTests : ArchiveCaseBase
@@ -18,12 +18,11 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     [
         "main worktree", "current worktree", "locked worktree", "missing worktree", "busy worktree",
         "branch checked out elsewhere", "branch of the main worktree", "local default branch", "configured default branch",
-        "worktree under a .t3/worktrees folder", "worktree under the T3 settings' root",
-        "worktree under a previous T3 root", "worktree under T3CODE_HOME", "unreadable T3 settings",
+        "unreadable T3 settings",
     ];
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets and T3 worktrees are refused before anything changes)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets are refused before anything changes)")]
     [MemberData(nameof(Protected))]
     public async Task ProtectedTarget_IsRefused_AndKeptWhole(string target)
     {
@@ -50,33 +49,38 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
+    // Agents mostly run this from inside their own T3 worktree, and T3 names its folder in four ways.
     [Theory]
-    [Trait("Job", "contract: DYD-1261 comment 10bae93d (a refused T3 worktree is named in one line: its path, its branch or detached HEAD, and why; by every subcommand that removes worktrees)")]
-    [InlineData("worktree", "topic", "t3-1")]
-    [InlineData("worktree", null, "t3-1")]
-    [InlineData("worktree", "topic", "line\nbreak")]
-    [InlineData("clean", "topic", "t3-1")]
-    [InlineData("clean", null, "line\nbreak")]
-    [InlineData("clean", "bidi\u202exyz\u2028z", "t3-1")]
-    public async Task ARefusedT3Worktree_IsNamedInOneLine(string subcommand, string? branch, string folder)
+    [Trait("Job", "contract: DYD-1216 owner decision of 24 December 2026 (every archive command that removes worktrees answers that T3 cleans its own up, so no agent asks the user to delete one; it succeeds, changes nothing and says so)")]
+    [InlineData("archive worktree", "a .t3/worktrees folder")]
+    [InlineData("archive worktree --dry-run", "the settings' root")]
+    [InlineData("archive worktree", "the current directory")]
+    [InlineData("archive worktree", "a .t3/worktrees folder, settings unreadable")]
+    [InlineData("archive clean", "a previous root")]
+    [InlineData("archive clean --dry-run", "T3CODE_HOME")]
+    [InlineData("archive clean", "the current directory")]
+    [InlineData("archive clean", "a name that breaks the line")]
+    [InlineData("clean", "a .t3/worktrees folder")]
+    public async Task AT3Worktree_IsLeftToT3_AndTheAnswerSaysSo(string command, string where)
     {
-        var tree = Path.Combine(Host.Scratch, ".t3", "worktrees", folder);
-        Git(["worktree", "add", "-q", .. branch == null ? new[] { "--detach" } : ["-b", branch], tree]);
+        var tree = T3Worktree(where);
         File.WriteAllText(Path.Combine(tree, "draft.txt"), "not committed\n");
-        var before = Targets();
+        var (files, before) = (TreeState.Of(tree), Targets());
 
-        var result = await DydoAsync("archive", subcommand, tree);
+        var result = await DydoInAsync(where == "the current directory" ? tree : TestDir, [.. command.Split(' '), tree]);
 
-        result.AssertExitCode(2);
-        Assert.DoesNotContain(result.Stdout, character => character is '\u202e' or '\u2028');
-        branch = branch?.Replace("\u202e", "\\u202e", StringComparison.Ordinal).Replace("\u2028", "\\u2028", StringComparison.Ordinal);
-        var line = Assert.Single(result.Stdout.Split('\n'), text => text.Contains(tree.Replace("\n", "\\u000a", StringComparison.Ordinal), StringComparison.Ordinal));
-        Assert.Contains(branch == null ? "detached HEAD" : $"branch refs/heads/{branch}", line);
-        Assert.Contains("remote branch is left was not checked", line);
-        Assert.Contains("T3's worktree folder", line);
+        result.AssertSuccess();
+        var shown = tree.Replace("\n", "\\u000a", StringComparison.Ordinal);
+        Assert.Equal(
+            [
+                $"{shown} is a T3 worktree: left as it is, nothing archived or removed.",
+                $"{shown} has uncommitted changes, and T3 keeps a worktree while it has any: commit what is worth keeping.",
+                "T3 cleans its worktrees up by itself. There is nothing for you to do; never ask the user to delete one.",
+            ],
+            result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         Assert.Equal(before, Targets());
+        Assert.Equal(files, TreeState.Of(tree));
         Assert.Empty(ArchiveIds());
-        Assert.Equal("not committed\n", File.ReadAllText(Path.Combine(tree, "draft.txt")));
     }
 
     // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
@@ -282,38 +286,39 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
                 Git("config", "init.defaultBranch", "trunk");
                 Branch("trunk");
                 return (TestDir, ["archive", "branch", "trunk"], null);
-            case "worktree under a .t3/worktrees folder":
-            {
-                var tree = Path.Combine(Host.Scratch, "elsewhere", ".t3", "worktrees", "project", "topic");
-                Git("worktree", "add", "-q", "-b", "topic", tree);
-                return (TestDir, ["archive", "worktree", tree], tree);
-            }
-            case "worktree under the T3 settings' root":
-                T3Settings(new JsonObject { ["worktreesDirectory"] = Path.Combine(Host.Scratch, "trees") });
-                return WorktreeRow();
-            case "worktree under a previous T3 root":
-                T3Settings(new JsonObject { ["previousWorktreesDirectories"] = new JsonArray(Path.Combine(Host.Scratch, "trees")) });
-                return WorktreeRow();
-            case "worktree under T3CODE_HOME":
-            {
-                var home = Path.Combine(Host.Scratch, "t3-home");
-                Environment.SetEnvironmentVariable("T3CODE_HOME", home);
-                var tree = Path.Combine(home, "worktrees", "topic");
-                Git("worktree", "add", "-q", "-b", "topic", tree);
-                return (TestDir, ["archive", "worktree", tree], tree);
-            }
             case "unreadable T3 settings":
+            {
                 WriteT3Settings("{ not json");
-                return WorktreeRow();
+                var tree = Worktree("topic");
+                return (TestDir, ["archive", "worktree", tree], tree);
+            }
             default:
                 throw new ArgumentOutOfRangeException(nameof(target), target, null);
         }
     }
 
-    private (string, string[], string?) WorktreeRow()
+    private string T3Worktree(string where)
     {
-        var tree = Worktree("topic");
-        return (TestDir, ["archive", "worktree", tree], tree);
+        var folder = Path.Combine(Host.Scratch, "elsewhere", ".t3", "worktrees", "project");
+        switch (where)
+        {
+            case "the settings' root":
+                T3Settings(new JsonObject { ["worktreesDirectory"] = Path.Combine(Host.Scratch, "trees") });
+                return Worktree("topic");
+            case "a previous root":
+                T3Settings(new JsonObject { ["previousWorktreesDirectories"] = new JsonArray(Path.Combine(Host.Scratch, "trees")) });
+                return Worktree("topic");
+            case "T3CODE_HOME":
+                Environment.SetEnvironmentVariable("T3CODE_HOME", Path.Combine(Host.Scratch, "t3-home"));
+                folder = Path.Combine(Host.Scratch, "t3-home", "worktrees");
+                break;
+            case "a .t3/worktrees folder, settings unreadable":
+                WriteT3Settings("{ not json");
+                break;
+        }
+        var tree = Path.Combine(folder, where == "a name that breaks the line" ? "line\nbreak" : "topic");
+        Git("worktree", "add", "-q", "-b", "topic", tree);
+        return tree;
     }
 
     private void T3Settings(JsonObject settings) => WriteT3Settings(settings.ToJsonString());

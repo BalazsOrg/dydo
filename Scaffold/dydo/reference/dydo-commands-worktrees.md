@@ -90,11 +90,13 @@ ownership refuse. Unsupported Windows reparse points, alternate streams, hard li
 metadata also refuse. Files retain Unix modes or Windows security descriptors. Worktree restoration
 requires the original platform's metadata support.
 
-T3 targets are recognized under default, configured and previous roots and the `/.t3/worktrees/`
-path form. Unreadable T3 settings refuse worktree removal. Both `worktree` and `clean` leave a recognized
-target in place and name what is left over in one line: the path, the branch or detached HEAD, and the reason. T3 documents no
-supported way to release one chosen worktree while its thread and history stay.
-A worktree T3 recreates later does not hold archived work.
+A T3 worktree is T3's to remove. It is recognized by the `/.t3/worktrees/` path form and under T3's default, configured and
+previous roots. `worktree` and `clean` change nothing there, answer that T3 cleans it up by itself, and exit `0`, whatever state it is in and
+with `--dry-run` too. So the output, not the exit code, says whether anything was archived. While T3's settings cannot be
+read, a worktree outside a `/.t3/worktrees/` folder is refused, since it may be T3's.
+
+T3 does this only while its own cleanup is on: T3 **Settings → Worktrees → Cleanup**, which T3 ships switched off. By default that cleanup (T3 0.1.17) keeps the
+branch and a worktree with uncommitted changes, and deletes ignored files without a copy. It never removes a folder that no T3 thread uses.
 
 Restore is local by default and never overwrites a branch, path or conflicting recovery ref.
 The primary branch uses the original local tip (or remote-only tip); a worktree uses its saved HEAD
@@ -110,7 +112,7 @@ uncommitted-work entries. There is one cleanup: every actual `archive branch`, `
 complete entries strictly past expiry, then the oldest uncommitted-work entries until those fit `clean.archiveSizeCapMb` in
 `dydo.json` (default 1024). The cap never takes an entry younger than a day, and a run never removes one it wrote. The cleanup runs last: a `branch` or `worktree` run that
 refuses has cleaned nothing, and a `clean` run cleans whatever became of its worktrees.
-List, restore, help, dry-run, a refused `branch` or `worktree` run and inactivity never purge. `branch` and `worktree` entries have no size cap, and no background job exists.
+List, restore, help, dry-run, a refused `branch` or `worktree` run, a run that meets only T3 worktrees and inactivity never purge. `branch` and `worktree` entries have no size cap, and no background job exists.
 One run holds the archive at a time; a second one changes nothing, says so and exits 2.
 Malformed/incomplete entries are retained with diagnostics. Linked containers, corrupt/empty
 payloads and traversal paths fail closed. Space defaults are the larger of 5368709120 bytes and 10 percent of each allocation volume;
