@@ -23,12 +23,19 @@ campaign on `dydo test` opened a text editor on the desktop
 DynaDocs.Tests/mutation/run.sh BASE    # BASE: the commit your change starts from
 ```
 
-`run.sh` gives the campaign no display and no session bus, hides every other process, and lets it write below `.dytest`
-alone. Stand-ins for `xdg-open`, `gnome-open`, `gio` and `kfmclient` write down what a fault tried to open. Without the
-shield, DYTEST calls the campaign unavailable and starts nothing.
+| Behind the shield, a fault | |
+| --- | --- |
+| opens a file or a window | It has no display and no session bus. Stand-ins for `xdg-open`, `gnome-open`, `gio` and `kfmclient` write the call down. |
+| writes or deletes a file | Every disk is read-only, except `.dytest` in the checkout. `/tmp`, `/var/tmp` and `/dev` are the campaign's own. |
+| ends another process | It sees only its own. |
+| talks to a service of the machine, such as Docker | `/run` is empty. |
+| **reads your files** | **It still can.** Nothing leaves the machine: DYTEST gives it no network. |
+| **talks to a program that listens on a socket on a disk** | **It still can,** if you may. Dropbox has one in the home folder. |
 
-Even so, stay with code that is harmless when it goes wrong. `Commands/TestCommand.cs` is; `Services/Merge/` runs git
-and has not been tried.
+Without the shield, DYTEST calls the campaign unavailable and starts nothing.
+
+Stay with code that is harmless when it goes wrong. `Commands/TestCommand.cs` is; `Services/Merge/` runs git and has not
+been tried.
 
 ## Prepare, once per machine
 
@@ -42,13 +49,14 @@ sh /tmp/stryker-net-prepare.sh DynaDocs.Tests.csproj ~/.nuget/NuGet/NuGet.Config
 ```
 
 The last line fills a cache of about 1 GB from the feeds that NuGet.Config names; a campaign itself fetches nothing. Run
-it again when a package changes, and build `DynaDocs.Tests` before each campaign.
+it again when a package changes, and build `DynaDocs.Tests` before each campaign. A changed package, in `DynaDocs.Tests` or
+in `DynaDocs.csproj`, also changes `DynaDocs.Tests/packages.lock.json`; commit it too.
 
 ## Read the result
 
 | It ends with | It means |
 | --- | --- |
-| `complete (exit 1)`, with `survivor` in the last line | A test is missing. DYTEST counts the survivors and does not name them ([DYD-4303](https://linear.app/bodnar-balazs/issue/DYD-4303)). |
+| `complete (exit 1)`, and the feature's line names a `survivor` | A test is missing. DYTEST counts the survivors and does not name them ([DYD-4303](https://linear.app/bodnar-balazs/issue/DYD-4303)). |
 | `complete (exit 1)`, `killed` and no `survivor` | The tests notice every fault on the changed lines. It is no exit 0, because DYTEST leaves one fault open that Stryker skips itself: removing the whole method ([DYD-4302](https://linear.app/bodnar-balazs/issue/DYD-4302)). |
 | `cancelled (exit 3)` | It was stopped. It says nothing about the tests. |
 | `unavailable (exit 2)` | The shield, the tool or its cache is missing. The line below says which. |

@@ -24,13 +24,13 @@ public sealed class TestCommandTests : IDisposable
 
     private string Written => Path.Combine(_folder, "arguments");
 
-    private void Install(string script, UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute)
+    private void Install(string script)
     {
         OnlyOnLinux();
         var dytest = Path.Combine(_folder, "dytest");
         File.WriteAllText(dytest, script);
         if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(dytest, mode);
+            File.SetUnixFileMode(dytest, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Environment.SetEnvironmentVariable("PATH", _folder + ":" + _path);
     }
 
@@ -99,7 +99,7 @@ public sealed class TestCommandTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Edge("only a first word test hands the whole command line to dytest, before dydo parses it")]
+    [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Contract("only a first word test hands the whole command line to dytest, before dydo parses it")]
     [Trait("Job", "contract: DYD-3245 dydo test skips dydo's own parser, and nothing else does")]
     [InlineData(true, "test")]
     [InlineData(true, "test", "--help")]

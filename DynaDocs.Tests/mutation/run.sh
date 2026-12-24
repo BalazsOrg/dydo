@@ -1,7 +1,7 @@
 #!/bin/bash
 # Mutation testing of dydo's own code, behind a shield: DynaDocs.Tests/mutation/run.sh BASE
 # A campaign runs the changed code with deliberate faults, as you, and DYTEST 0.2.0 keeps it from the network alone. One opened an editor
-# on a desktop (DYD-4301). Here it gets no display, no session bus, no process outside its own, and writes only below .dytest.
+# on a desktop (DYD-4301). Here it gets no display, no process outside its own, no service under /run, and every disk read-only but .dytest.
 # dydo/guides/testing-mutation.md says how to prepare the machine and how to read the result.
 set -eu
 [ $# = 1 ] || { echo "usage: $0 BASE" >&2; exit 2; }

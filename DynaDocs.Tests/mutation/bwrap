@@ -7,8 +7,10 @@ if [ "${1-} ${2-} ${3-} ${4-} ${5-}" != "--unshare-user --die-with-parent --dev-
 fi
 shift 5
 real=/usr/bin/bwrap
-exec "$real" --unshare-user --die-with-parent --dev-bind / / --unshare-pid --proc /proc \
-  --ro-bind "$HOME" "$HOME" --ro-bind "$DYDO_SHIELD_ROOT" "$DYDO_SHIELD_ROOT" --bind "$DYDO_SHIELD_ROOT/.dytest" "$DYDO_SHIELD_ROOT/.dytest" \
-  --tmpfs /tmp --tmpfs /run/user --tmpfs /run/dbus \
+evidence="$DYDO_SHIELD_ROOT/.dytest"
+# Every disk read-only, no socket of the machine's services, own devices, processes and temp folders. Last, so that it wins: .dytest can be
+# written, except the programs of the shield itself, which DYTEST starts again outside the sandbox.
+exec "$real" --unshare-user --die-with-parent --unshare-pid --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var/tmp \
+  --ro-bind "$DYDO_SHIELD_ROOT" "$DYDO_SHIELD_ROOT" --bind "$evidence" "$evidence" --ro-bind "$evidence/shield/bin" "$evidence/shield/bin" \
   --unsetenv DISPLAY --unsetenv WAYLAND_DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv XDG_RUNTIME_DIR --unsetenv XAUTHORITY \
   "$@"
