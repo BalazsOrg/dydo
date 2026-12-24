@@ -47,6 +47,8 @@ Pending independent review.
 
 Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --opening --body <that file> --base origin/<the PR's target branch>` as its own command before opening the PR, and fix what it reports. If the installed dydo has no `--opening`, stop and tell your officer. Once the PASS line is in the body, run it without `--opening` before readying the PR. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body.
 
+When another worktree holds the PR's branch, keep your session where it is and name the branch, so the guard checks that worktree: add `--head <branch>` to `gh pr create`, and mark the PR ready with `gh pr ready <branch>`. Give `dydo pr-ready` that worktree's path as its first argument.
+
 ## Sections
 
 Skip all preambles and keep prose brief. Use the user's domain language: from the repository root read the root glossary `dydo/glossary.md` first, then only the area glossaries the change touches, by the `domain-modeling` skill's "Which glossaries to read".
