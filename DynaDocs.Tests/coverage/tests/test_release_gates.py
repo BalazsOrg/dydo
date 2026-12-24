@@ -132,6 +132,15 @@ class StaticVerdictTests(unittest.TestCase):
         self.assertEqual(1, self.judge([old, new])[0])
         self.assertEqual(1, self.judge([{"gate": "clone", "fragments": [{"path": "old.js"}, {"path": "new.js"}]}])[0])
 
+    def test_a_type_error_fails_wherever_it_is(self):
+        """Job: trap: DYD-3976, a change that broke the types of a file it did not touch was only reported, and
+        no other CI step type-checks the statechart package."""
+        error = {"gate": "typescript-build", "path": "old.js", "code": "TS2554"}
+        code, output = self.judge([error, {"gate": "cognitive", "path": "old.js"}])
+        self.assertEqual(1, code)
+        self.assertIn("Failing: 1", output)
+        self.assertIn("Elsewhere, reported only: 1", output)
+
     def test_what_nothing_measured_or_attributed_never_passes(self):
         """Job: trap: DYD-3706, the whole-tree run may fail, so its missing, stale or partial result must not pass."""
         self.assertEqual(1, self.judge([{"gate": "namespace-cycle", "members": ["A", "B"]}])[0])
@@ -139,6 +148,22 @@ class StaticVerdictTests(unittest.TestCase):
         self.assertEqual(2, self.judge([], gaps=[{"message": "a collector failed"}])[0])
         (self.root / release_static.RESULTS / "node-static.json").unlink()
         self.assertEqual(2, self.verdict()[0])
+
+    def test_a_ci_job_judges_only_the_stack_it_measured(self):
+        """Job: contract: DR 068 G5, a CI job measures one stack and judges that stack's changed files, never an
+        unmeasured stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
+        static = {"static": {"state": "configured"}}
+        self.write(f"{TOOLS}/gap_check.json", json.dumps({"stacks": [
+            {"name": "node", "capabilities": static}, {"name": "python", "capabilities": static}]}))
+        self.commit("three")
+        self.judge([{"gate": "cognitive", "path": "new.js"}])
+
+        def ci(since, stack):
+            return quiet(lambda: release_static.main(["--since", since, "--stack", stack], self.root))[0]
+        self.assertEqual(1, ci("v1.0.0", "node"))
+        self.assertEqual(0, ci("HEAD^", "node"), "new.js did not change since")
+        self.assertEqual(2, ci("v1.0.0", "python"), "python was not measured")
+        self.assertEqual(2, ci("v1.0.0", "pyton"))
 
     def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
         """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
