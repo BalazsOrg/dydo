@@ -35,7 +35,7 @@ public partial class DotnetMemberOrderFixTests
                 "StaticSequence's initializers were reordered:\n" + result);
             Assert.True(result.IndexOf("Second { get; } = ", StringComparison.Ordinal) < result.IndexOf("Third = ", StringComparison.Ordinal),
                 "InstanceSequence's initializers were reordered:\n" + result);
-            Assert.Equal(Fixed, result);
+            Assert.Equal(Fixed.ReplaceLineEndings("\n"), result);
 
             var check = await Run(fixture, [.. command, "--verify-no-changes"]);
             var remaining = RemainingDiagnostic().Matches(check.Output).Select(match => match.Value)

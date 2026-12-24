@@ -228,6 +228,11 @@ public sealed class ViewerPackTests : IDisposable
         return Finish(start);
     }
 
+    // Where Windows keeps programs and settings: without them NuGet's own targets fail on a null path. None is
+    // set elsewhere.
+    private static readonly string[] WindowsFolders =
+        ["SystemRoot", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"];
+
     // Only these variables reach the SDK: MSBuild reads every environment variable as a property.
     private static ProcessStartInfo Start(string directory, IEnumerable<string> arguments)
     {
@@ -240,6 +245,9 @@ public sealed class ViewerPackTests : IDisposable
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         start.Environment.Clear();
+        foreach (var name in WindowsFolders)
+            if (Environment.GetEnvironmentVariable(name) is { } folder)
+                start.Environment[name] = folder;
         start.Environment["PATH"] = Path.GetDirectoryName(Dotnet.Value)!;
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
