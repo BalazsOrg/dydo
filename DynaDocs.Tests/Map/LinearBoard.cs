@@ -6,9 +6,9 @@ using static LinearJson;
 /// <summary>
 /// One Project as Linear holds it, answered through <see cref="FakeLinear"/> the way Linear answers
 /// dydo's queries: each Project issue a node with its relations both ways, and issues outside the Project
-/// only as their far ends or when asked for by id. Issue n is DYD-n, "Issue n", opened just after issue n-1
-/// and changed just now, which is also when a closed one was closed. The board's and the map's reads get
-/// only what their filters ask for.
+/// only by id, or as free tickets with a link. Issue n is DYD-n, "Issue n", opened just after issue n-1
+/// and changed just now, which is also when a closed one was closed. Every read gets only what its filter
+/// asks for.
 /// </summary>
 internal sealed class LinearBoard
 {
@@ -21,13 +21,16 @@ internal sealed class LinearBoard
     /// <summary>What the first read of a ticket's comments holds; the rest is a page of its own.</summary>
     public const int CommentsRead = 50;
 
+    /// <summary>How many of the links into a ticket the survey's read of free tickets holds.</summary>
+    public const int LinksRead = 10;
+
     /// <summary>The Project's documents, by title.</summary>
     public List<string> Documents { get; } = [];
 
     /// <summary>Linear's type for the Project's status.</summary>
     public string Status { get; set; } = "started";
 
-    /// <summary>Project issues per page; Linear's page holds 20.</summary>
+    /// <summary>Project issues per page.</summary>
     public int PageSize { get; set; } = 20;
 
     /// <summary>Project issues whose incoming relations go on past the first page, as Linear marks them.</summary>
@@ -114,18 +117,29 @@ internal sealed class LinearBoard
             return Linked(call.Query);
 
         var window = LinearQueries.AsksForTheMapWindow(call);
-        if (call.Operation is "MapAncestors" or "MapLinkedIssues")
-            return LinkedPage([.. Named(call.Query).Where(issue => !window || OnMap(issue)).Select(issue => NodeOf(issue, true).Trim()[1..^1])]);
+        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
+            return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
+
+        if (call.Operation == "FreeLinkedIssues")
+            return Whole(_issues.Values.Where(issue => !issue.Archived && IsOpen(issue) && issue.Assignee is null && HasRelated(issue)), LinksRead);
 
         var board = call.Operation == "BoardIssues";
         var reviews = LinearQueries.AsksForCompletedReviews(call);
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
-            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue, call.Operation != "ProjectIssues")).ToList();
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
+            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
         return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
     }
+
+    private string Whole(IEnumerable<Item> issues, int links = int.MaxValue) =>
+        LinkedPage([.. issues.Select(issue => NodeOf(issue, links).Trim()[1..^1])]);
+
+    // Linear's hasRelatedRelations: a `related` link, or a `blocks` link with a closed end, in either direction.
+    private bool HasRelated(Item issue) =>
+        _relations.Exists(r => (r.From == issue.Number || r.To == issue.Number)
+            && (r.Type == "related" || !IsOpen(_issues[r.From]) || !IsOpen(_issues[r.To])));
 
     // Linear leaves archived issues out of a query that does not ask for them.
     private IEnumerable<Item> Named(string query) =>
@@ -147,12 +161,14 @@ internal sealed class LinearBoard
             """;
     }
 
+    private static bool IsOpen(Item issue) => issue.Type is not ("completed" or "canceled" or "duplicate");
+
     private static bool OnBoard(Item issue) =>
-        issue.Type is not ("completed" or "canceled" or "duplicate")
+        IsOpen(issue)
         || (issue.Type == "completed" && issue.Labels.Split(',').Contains("Review"));
 
     private static bool OnMap(Item issue) =>
-        issue.Type is not ("completed" or "canceled" or "duplicate") || issue.ClosedHours <= 72;
+        IsOpen(issue) || issue.ClosedHours <= 72;
 
     private string Created(Item issue) => _today.AddDays(-issue.DaysOld).AddSeconds(issue.Number).ToString("O");
 
@@ -168,21 +184,20 @@ internal sealed class LinearBoard
             """;
     }
 
-    private string NodeOf(Item issue, bool board) => Node(
-        Json(issue, board), activity: Activity(issue),
+    private string NodeOf(Item issue, int links = int.MaxValue) => Node(
+        Json(issue), activity: Activity(issue),
         relations: Connection(string.Join(",", _relations.Where(r => r.From == issue.Number)
-            .Select(r => Outgoing(r.Id, r.Type, FarEnd(r.To, board))))),
-        inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number)
-            .Select(r => Incoming(r.Id, r.Type, FarEnd(r.From, board)))),
-            more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
+            .Select(r => Outgoing(r.Id, r.Type, FarEnd(r.To))))),
+        inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number).Take(links)
+            .Select(r => Incoming(r.Id, r.Type, FarEnd(r.From)))),
+            more: Overflowing.Contains(issue.Number) || _relations.Count(r => r.To == issue.Number) > links, cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
-    // The board and the map ask for a linked ticket's id alone; the digest reads it whole.
-    private string FarEnd(int number, bool board) => board ? $"\"id\":\"id-{number}\"" : Json(_issues[number], board);
+    private string FarEnd(int number) => $"\"id\":\"id-{number}\",\"project\":{_issues[number].Project}";
 
-    private string Json(Item issue, bool board)
+    private string Json(Item issue)
     {
         var json = Issue(
-            issue.Number, issue.Type, issue.Project, issue.Assignee, parent: Parent(issue, board),
+            issue.Number, issue.Type, issue.Project, issue.Assignee, parent: Parent(issue),
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
         json = json.Replace(Times, TimesOf(issue), StringComparison.Ordinal);
@@ -200,12 +215,12 @@ internal sealed class LinearBoard
     }
 
     // dydo asks for the five tickets above an issue, so Linear names no sixth.
-    private string Parent(Item issue, bool board, int depth = 5)
+    private string Parent(Item issue, int depth = 5)
     {
         if (issue.Parent is not { } parent || depth == 0)
             return "null";
         var above = _issues[parent];
-        var labels = board ? $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, board, depth - 1)}" : "";
+        var labels = $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, depth - 1)}";
         return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
     }
 
