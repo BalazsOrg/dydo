@@ -1,4 +1,8 @@
 <Project>
+  <!-- Mutation testing (dytest template stryker-net-build-props): its build stays out of the bin folders a campaign tests against. -->
+  <PropertyGroup Condition="'$(StrykerMutation)' == 'true'">
+    <BaseOutputPath>obj/stryker-bin/</BaseOutputPath>
+  </PropertyGroup>
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
