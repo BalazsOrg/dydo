@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
+using DynaDocs.Commands;
+using Dytest.TestTags;
 using static MergeScenario;
 
 /// <summary>
@@ -42,6 +44,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PASS stands across clean syncs; the trailers name the reviewed commit and the merge takes the head")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a PASS stands across clean syncs; the trailers name the reviewed commit and the merge takes the head)")]
     [InlineData(1, false)]
     [InlineData(2, false)]
@@ -64,6 +67,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a commit of its own after the PASS needs a fresh Review, wherever it sits among the syncs")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a commit of its own after the PASS needs a fresh Review, wherever it sits among the syncs)")]
     [InlineData("alone")]
     [InlineData("before a sync")]
@@ -80,6 +84,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a hand-shaped sync needs a fresh Review, also under a later clean one")]
     [Trait("Job", "contract: 4.0.0 spec R24 and R19 (a hand-shaped sync needs a fresh Review, also under a later clean one); trap: DYD-2855")]
     [InlineData(false)]
     [InlineData(true)]
@@ -94,6 +99,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a clean merge of a commit the target does not hold is not a sync")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a clean merge of a commit the target does not hold is not a sync)")]
     public void AMergeOfWorkTheTargetLacks_IsRefused()
     {
@@ -105,6 +111,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a sync's reviewed side is its first parent: the target merged with the ticket on the other side is no sync")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a sync's reviewed side is its first parent: the target merged with the ticket on the other side is no sync)")]
     public void AMergeWithItsParentsSwapped_IsRefused()
     {
@@ -116,6 +123,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a FAIL for the head refuses, though an ancestor has a PASS")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a FAIL for the head refuses, though an ancestor has a PASS)")]
     public void AFailForTheHead_RefusesThePassOnItsAncestor()
     {

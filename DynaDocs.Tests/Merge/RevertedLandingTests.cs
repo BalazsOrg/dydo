@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
+using DynaDocs.Commands;
+using Dytest.TestTags;
 using static MergeScenario;
 
 /// <summary>What <c>dydo merge</c> refuses because the target reverted it (4.0.0 spec R22), and the honest merges it must let through.</summary>
@@ -7,6 +9,7 @@ using static MergeScenario;
 public sealed class RevertedLandingTests : RevertedLandingCase
 {
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a repair landed again without its reverted change is refused, however the revert came in"), Trap("clean merge that loses the original change, , and 2")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a repair landed again without its reverted change is refused, however the revert came in); trap: DYD-903 clean merge that loses the original change, DYD-3737 1, DYD-3750 1 and 2")]
     [InlineData("the repair alone")]
     [InlineData("the branch went on from its own landing")]
@@ -67,6 +70,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // Reverted commit by commit, only what a revert names is out.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert of one commit of the landing refuses and names that commit")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert of one commit of the landing refuses and names that commit)")]
     public void ARevertOfOneCommit_NamesOnlyThatCommit()
     {
@@ -80,6 +84,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert made on a branch cut from the ticket and landed after it refuses")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert made on a branch cut from the ticket and landed after it refuses); trap: DYD-3941 3")]
     public void ARevertMadeOffTheLanding_IsRefused()
     {
@@ -96,6 +101,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // Stacked part-way up a ticket that went on: what it never held is not its to restore.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch is refused only for reverted commits it holds")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch is refused only for reverted commits it holds); trap: DYD-3942 2")]
     public void ARevertOfACommitTheBranchNeverHeld_DoesNotRefuse()
     {
@@ -112,6 +118,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // A branch name is whatever its author typed, and the refusal is run by agents.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a branch name a shell would act on is not printed into a command")]
     [Trait("Job", "security: a branch name a shell would act on is not printed into a command")]
     public void ABranchNameAShellWouldActOn_IsNotPrintedIntoACommand()
     {
@@ -126,6 +133,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a restore the branch undid again restores nothing")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a restore the branch undid again restores nothing)")]
     public void ARestoreUndoneOnTheBranch_IsRefused()
     {
@@ -141,6 +149,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert the target itself reverted no longer refuses, though another ticket had synced it")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert the target itself reverted no longer refuses, though another ticket had synced it)")]
     public void ARevertTheTargetReverted_DoesNotRefuse()
     {
@@ -157,6 +166,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // Honest second landings of a branch whose first one stands.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch whose landing the target still holds lands more work, even work that undoes its own")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch whose landing the target still holds lands more work, even work that undoes its own); trap: DYD-3769 B2")]
     [InlineData("more work")]
     [InlineData("its own file removed")]
@@ -192,6 +202,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // The target moved the landed file before the revert, whose own message names nothing: only what it changes shows it.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an unnamed revert is seen through a rename on the target")]
     [Trait("Job", "contract: 4.0.0 spec R22 (an unnamed revert is seen through a rename on the target)")]
     public void AnUnnamedRevertAfterARename_IsRefused()
     {
@@ -212,6 +223,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // The rest of the landing changed nothing on the target, so undoing one commit looks like undoing all of it.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert that names one commit takes out no other, though the landing held nothing else to undo")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert that names one commit takes out no other, though the landing held nothing else to undo)")]
     public void ARevertOfTheOnlyCommitThatCounted_LeavesTheOthers()
     {
@@ -229,6 +241,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // Built on commits the target took out: landing it alone would drop them unsaid too, so it either restores them or leaves them.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("work stacked on reverted commits is refused, and lands once rebased off them under another name")]
     [Trait("Job", "contract: 4.0.0 spec R22 (work stacked on reverted commits is refused, and lands once rebased off them under another name); trap: DYD-3737 2")]
     public void WorkStackedOnRevertedCommits_LandsOnceRebasedOffThem()
     {
@@ -244,6 +257,7 @@ public sealed class RevertedLandingTests : RevertedLandingCase
 
     // Another ticket cut from a target that held the landing: merging it rightly keeps the change reverted.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("another ticket's branch is not refused for a revert that is not its own")]
     [Trait("Job", "contract: 4.0.0 spec R22 (another ticket's branch is not refused for a revert that is not its own)")]
     [InlineData(false)]
     [InlineData(true)]

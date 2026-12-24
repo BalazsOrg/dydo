@@ -1,6 +1,8 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
+using DynaDocs.Commands;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -14,6 +16,7 @@ public sealed class MasterRouteTests : MasterMerge
     private const string NoReceipt = "note: not checked: a green DYTEST receipt for the combined tree";
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a two-way PR into master with whole evidence merges, dry run and real, and the missing receipt check is said")]
     [Trait("Job", "contract: 4.0.0 spec R26 (a two-way PR into master with whole evidence merges, dry run and real, and the missing receipt check is said)")]
     public void ATwoWayPrWithWholeEvidence_LandsOnMaster()
     {
@@ -27,6 +30,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the review and CI rules of a feature merge hold for master too")]
     [Trait("Job", "contract: 4.0.0 spec R26 (the review and CI rules of a feature merge hold for master too)")]
     [InlineData("no PASS", "refused: PR #7's Independent review holds no PASS for candidate")]
     [InlineData("a FAIL beside the PASS", "refused: the review section also holds a FAIL for")]
@@ -64,6 +68,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PASS that names no base in full says nothing sure of what it was judged against, so master refuses it")]
     [Trait("Job", "contract: 4.0.0 spec R26 (a PASS that names no base in full says nothing sure of what it was judged against, so master refuses it)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -82,6 +87,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // The head's CI ran on the head's own tree. That is the tree master gets only while the head holds master's tip.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("gates are green on the combined tree with current master only when the head holds it; a clean sync keeps the PASS")]
     [Trait("Job", "contract: 4.0.0 spec R26, R29 (gates are green on the combined tree with current master only when the head holds it; a clean sync keeps the PASS)")]
     public void AHeadBehindMaster_IsRefusedUntilItSyncs()
     {
@@ -96,6 +102,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("master that moves after the checks keeps the merge out, and nothing lands")]
     [Trait("Job", "contract: 4.0.0 spec R29 (master that moves after the checks keeps the merge out, and nothing lands)")]
     public void MasterThatMovesBeforeTheLanding_KeepsTheMergeOut()
     {
@@ -115,6 +122,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR that changes while the checks run is not the one they judged")]
     [Trait("Job", "contract: 4.0.0 spec R27, R29 (a PR that changes while the checks run is not the one they judged)")]
     [InlineData("its door")]
     [InlineData("its base")]
@@ -149,6 +157,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // A person's click, or a merge by hand, is not this command's landing.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge, a SHA already in the base first (a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2)")]
     [InlineData(true)]
     [InlineData(false)]
@@ -171,6 +180,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing PR lands on its own review of the feature branch's head, and the unseen walkthrough is said")]
     [Trait("Job", "contract: 4.0.0 spec N6 (a landing PR lands on its own review of the feature branch's head, and the unseen walkthrough is said)")]
     public void AFeatureBranchOfManyMergedPrs_LandsOnItsOwnReview()
     {
@@ -189,6 +199,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // The steps' usual last push would land the restore on the feature branch without a PR or a review.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing reverted on master is refused, and its steps push to a branch of their own, never to the feature branch")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a landing reverted on master is refused, and its steps push to a branch of their own, never to the feature branch)")]
     public void ARevertedLanding_IsNotRestoredOntoTheFeatureBranchDirectly()
     {
@@ -214,6 +225,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // What lands is the head against master's tip; what was reviewed is the commit against the base its PASS names.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the review saw all that lands"), Trap("a sync that drops master's work, passed against an older base, took that work off master")]
     [Trait("Job", "contract: 4.0.0 spec R26 (the review saw all that lands); trap: DYD-4036 a sync that drops master's work, passed against an older base, took that work off master")]
     [InlineData("-s ours")]
     [InlineData("resolved by hand")]
@@ -242,6 +254,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // Of two merge bases git shows a reviewer one, and it may be the one that never held what the commit dropped.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
     [Trait("Job", "trap: DYD-4061 a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
     public void APassOnACommitWithTwoMergeBases_IsRefusedUntilTheSyncedHeadIsReviewed()
     {
@@ -265,6 +278,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PASS from before a clean sync names the master it was judged against, and stands")]
     [Trait("Job", "contract: 4.0.0 spec R24 (a PASS from before a clean sync names the master it was judged against, and stands)")]
     public void APassFromBeforeACleanSync_NamesTheOlderBaseAndLands()
     {
@@ -276,6 +290,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a required check that names an app is green only by that app's run"), Trap("a commit status of the same name counted")]
     [Trait("Job", "contract: 4.0.0 spec R26 (a required check that names an app is green only by that app's run); trap: DYD-4037 a commit status of the same name counted")]
     [InlineData("a status", false)]
     [InlineData("another app's run", false)]
@@ -303,6 +318,7 @@ public sealed class MasterRouteTests : MasterMerge
 
     // origin/HEAD is set in every ordinary clone.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the route is open where the local origin/HEAD names the default branch")]
     [Trait("Job", "contract: dydo-merge-into-master (the route is open where the local origin/HEAD names the default branch)")]
     public void AnOrdinaryClone_LandsOnMaster()
     {
@@ -312,6 +328,7 @@ public sealed class MasterRouteTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a closed PR that never landed is refused")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a closed PR that never landed is refused)")]
     public void AClosedPrThatNeverLanded_IsRefused()
     {

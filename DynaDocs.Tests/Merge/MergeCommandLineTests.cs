@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using DynaDocs.Commands;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -38,6 +39,7 @@ public sealed class MergeCommandLineTests : IDisposable
     ];
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the command line merges the PR it names, from the current checkout")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the command line merges the PR it names, from the current checkout)")]
     public void TheCommandLine_RunsTheMergeOfThePrItNames()
     {
@@ -49,6 +51,7 @@ public sealed class MergeCommandLineTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("--dry-run runs every read and check and merges nothing")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (--dry-run runs every read and check and merges nothing)")]
     public void TheDryRunOption_WritesNothing()
     {
@@ -60,6 +63,7 @@ public sealed class MergeCommandLineTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a missing, short or non-hex pin refuses before any network call, the head pin first")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a missing, short or non-hex pin refuses before any network call, the head pin first)")]
     [InlineData(null, Tip, HeadRefusal)]
     [InlineData("0123456", Tip, HeadRefusal)]
@@ -86,6 +90,7 @@ public sealed class MergeCommandLineTests : IDisposable
 
     // Upper-case hex is still the full 40-character SHA; it names the same commits.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a pin is any full 40-character hex SHA")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a pin is any full 40-character hex SHA)")]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -109,6 +114,7 @@ public sealed class MergeCommandLineTests : IDisposable
 
     // The released command, with the real gh behind it: no pins refuses before gh is ever started.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the shipped command refuses missing pins before any network call")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the shipped command refuses missing pins before any network call)")]
     public void TheShippedCommandWithoutPins_RefusesBeforeGhRuns()
     {
