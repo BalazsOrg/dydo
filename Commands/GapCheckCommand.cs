@@ -48,7 +48,8 @@ public static class GapCheckCommand
             Process? process;
             try
             {
-                start.FileName = IsExplicitPath(runner[0]) ? runnerPath : InstalledProgram.Require(runner[0]);
+                var advice = File.Exists(runnerPath) ? $"; to run the project's own file, write ./{runner[0]}" : "";
+                start.FileName = IsExplicitPath(runner[0]) ? runnerPath : InstalledProgram.Require(runner[0], advice);
                 process = Process.Start(start);
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)

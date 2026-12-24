@@ -30,9 +30,21 @@ internal static class GitRunner
 
     private static GitResult Finish(Func<ProcessStartInfo> start, string input)
     {
+        ProcessStartInfo ready;
         try
         {
-            using var process = Process.Start(start())!;
+            ready = start();
+        }
+        catch (Exception ex)
+        {
+            // Whatever goes wrong while git is looked for, the caller learns that git gave no answer: the guard lets a call
+            // through on an exception it does not expect.
+            return GitResult.CouldNotStart(ex.Message);
+        }
+
+        try
+        {
+            using var process = Process.Start(ready)!;
             var error = process.StandardError.ReadToEndAsync();
             var fed = Feed(process.StandardInput, input);
             using var output = new MemoryStream();
@@ -43,7 +55,7 @@ internal static class GitRunner
         }
         catch (Win32Exception ex)
         {
-            return new GitResult(-1, [], $"git could not start: {ex.Message}");
+            return GitResult.CouldNotStart(ex.Message);
         }
     }
 

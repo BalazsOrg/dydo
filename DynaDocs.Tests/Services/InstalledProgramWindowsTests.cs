@@ -35,7 +35,7 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     }
 
     [SkippableFact]
-    [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Trap("Windows ran a git.exe in the current folder in place of the installed one")]
+    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("Windows ran a git.exe in the current folder in place of the installed one")]
     [Trait("Job", "trap: DYD-4236 Windows ran a file in the current folder in place of the installed program")]
     public void TheInstalledGitRuns_NotOneInTheCurrentFolder()
     {
@@ -48,14 +48,22 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     }
 
     [SkippableTheory]
-    [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Edge("an empty or relative PATH entry does not lead Windows back to the current folder")]
+    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a program in the current folder alone ran, PATH entries that lead back there included")]
     [Trait("Job", "trap: DYD-4236 a program that is not on PATH is reported, whatever the current folder holds")]
     [InlineData("")]
     [InlineData(".")]
     [InlineData("\"\"")]
+    [InlineData("the current folder without its drive")]
+    [InlineData("the drive without its folder")]
     public void ADytestInTheCurrentFolderAlone_IsNotInstalled(string entry)
     {
         Plant("dytest");
+        entry = entry switch
+        {
+            "the current folder without its drive" => _current[2..],
+            "the drive without its folder" => _current[..2],
+            _ => entry
+        };
         Environment.SetEnvironmentVariable("PATH", $"{entry};{Environment.SystemDirectory};{entry}");
 
         var (exit, _, stderr) = ConsoleCapture.All(() => TestCommand.ExecuteAsync([]).GetAwaiter().GetResult());
@@ -63,5 +71,21 @@ public sealed class InstalledProgramWindowsTests : IDisposable
         Assert.Equal(ExitCodes.ToolError, exit);
         Assert.StartsWith("dydo test: DYTEST is not installed: no runnable dytest on PATH.", stderr, StringComparison.Ordinal);
         Assert.False(File.Exists(Ran), "a script in the current folder ran");
+    }
+
+    [SkippableFact]
+    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Contract("a name that has its extension is looked for as it is, on PATH and not in the current folder")]
+    [Trait("Job", "contract: DYD-4250 3 .exe is added only to a name without an extension")]
+    public void ARunnerNamedWithItsExtension_IsTheOneOnPath()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows alone runs a file by its extension.");
+        var installed = Directory.CreateDirectory(Path.Combine(_current, "installed")).FullName;
+        File.WriteAllText(Path.Combine(installed, "checks.cmd"), "@exit /b 7\r\n");
+        File.WriteAllText(Path.Combine(_current, "checks.cmd"), "@exit /b 8\r\n");
+        File.WriteAllText(Path.Combine(_current, "dydo.json"), """{ "testing": { "runner": ["checks.cmd"] } }""");
+        Environment.CurrentDirectory = _current;
+        Environment.SetEnvironmentVariable("PATH", $"{installed};{_path}");
+
+        Assert.Equal(7, DydoCli.Run("gap-check").Code);
     }
 }
