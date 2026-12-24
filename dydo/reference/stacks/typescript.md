@@ -16,7 +16,7 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-test-placement
 
-- **Registry:** none. It is a Node.js command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Registry:** a dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
 - **Add it:** with that package. The command runs independently of ESLint configuration.
 - **Rules:** `frontend-test-placement`.
 
@@ -59,7 +59,7 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-structure
 
-- **Registry.** None. It is a Node.js command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Registry.** A dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
 - **Add it.** With that package. The command runs independently of ESLint. Directory scans
   also need Git on `PATH`.
 - **Rules.** `folder-size` and `catch-all` in `frontend` mode.
@@ -92,8 +92,8 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### eslint-plugin-dydo
 
-- **Registry:** none. The package is a file on each dydo release on GitHub, from 4.0.0 on. It
-  requires Node.js 18.18.0 or later and declares ESLint 9 or later as a peer.
+- **Registry:** a dydo release on GitHub: a file on each one, from 4.0.0 on. The package requires
+  Node.js 18.18.0 or later and declares ESLint 9 or later as a peer.
 - **Add it:** in `package.json`'s `devDependencies`, where `<dydo version>`, both times, is the
   dydo release the project runs (`dydoVersion` in `dydo.json`):
 

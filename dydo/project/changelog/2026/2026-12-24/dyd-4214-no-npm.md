@@ -34,3 +34,12 @@ For the 4.0.0 release entry.
    `npm uninstall -g dydo`, open a new shell and check that `dydo version` prints the new release. Each
    teammate does this on their own machine. Change a script or CI job that installs dydo from npm the
    same way.
+
+## Files Changed
+
+- `.github/workflows/release.yml` and `DynaDocs.Tests/coverage/tests/test_release_gates.py`
+- `README.md`, `npm/README.md` and `dydo/guides/getting-started.md`
+- `dydo/reference/`: `about-dynadocs.md`, `coverage-tools-provisioning.md`, and in `stacks/` `_stacks.md`,
+  `dotnet.md` and `typescript.md`; `Scaffold/dydo/reference/`: the same files but the provisioning page
+- `skills/productivity/update-dydo/SKILL.md`
+- `dydo/project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md`

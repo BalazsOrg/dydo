@@ -212,6 +212,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         workflow = jobs(ROOT / ".github/workflows/release.yml")
         upload = next(step["with"] for step in workflow["lint-packages"]["steps"] if step.get("name") == f"Upload {package}")
         self.assertTrue(upload["path"].endswith(f"/{package}-*.tgz"), upload["path"])
+        self.assertEqual("error", upload["if-no-files-found"])
         steps = workflow["release"]["steps"]
         self.assertTrue(fnmatch.fnmatch(upload["name"], steps[0]["with"]["pattern"]), upload["name"])
         self.assertIn("sha256sum * > checksums.txt", steps[1]["run"])

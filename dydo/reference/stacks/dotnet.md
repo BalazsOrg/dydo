@@ -79,8 +79,8 @@ first. Make the build pass in the same change that enables the check.
 
 ### dydo-check-structure
 
-- **Registry.** None. It is a Node.js command in `eslint-plugin-dydo`, a file on each dydo
-  release on GitHub, from 4.0.0 on. The package requires Node.js 18.18.0 or later and declares
+- **Registry.** A dydo release on GitHub. It is a command in `eslint-plugin-dydo`, a file on
+  each release, from 4.0.0 on. The package requires Node.js 18.18.0 or later and declares
   ESLint 9 or later as a peer. The command runs independently of ESLint. Directory scans also
   need Git on `PATH`.
 - **Add it.** If the project already has the package at its dydo version, reuse it. Otherwise
