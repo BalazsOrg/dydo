@@ -148,12 +148,12 @@ class ExampleSyncTests(unittest.TestCase):
                          {path.name: path.read_bytes() for path in self.target.iterdir()})
 
     def test_the_repository_example_is_the_canonical_runner(self):
-        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/code-check-example holds the derived copy of the canonical runner and its manifest, nothing else, and starts there as it stands"""
+        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/code-check-example holds the derived copy of the canonical runner, a manifest and a .gitignore, nothing else, and starts there as it stands"""
         example = Path(COVERAGE).parents[1] / "dydo/reference/code-check-example"
-        started = subprocess.run([sys.executable, str(example / "code_check.py"), "capabilities"],
+        started = subprocess.run([sys.executable, "-B", str(example / "code_check.py"), "capabilities"],
                                  capture_output=True, text=True, timeout=60)
 
-        self.assertEqual({*RUNNER_FILES, "code_check.json"}, {path.name for path in example.iterdir()})
+        self.assertEqual({*RUNNER_FILES, "code_check.json", ".gitignore"}, {path.name for path in example.iterdir()} - {"__pycache__"})
         for name in RUNNER_FILES:
             self.assertEqual((COVERAGE / name).read_bytes(), (example / name).read_bytes(), name)
         self.assertNotIn("Traceback", started.stderr)

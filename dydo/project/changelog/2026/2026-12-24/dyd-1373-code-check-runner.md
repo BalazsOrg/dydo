@@ -54,7 +54,7 @@ For the 4.0.0 release entry.
 
    Moving to dydo's own split runner is optional, and a separate change after the rename is committed.
    From `dydo/reference/code-check-example/` in the dydo repository at the new tag, copy the four Python
-   files into the folder of the project's runner. Its `code_check.py` replaces the project's, so carry the
+   files and `.gitignore` into the folder of the project's runner. Its `code_check.py` replaces the project's, so carry the
    project's edits over from Git. Keep the project's own `code_check.json`; the example's is a template.
 
 ## Files Changed

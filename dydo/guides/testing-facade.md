@@ -136,8 +136,11 @@ The canonical runner is `DynaDocs.Tests/coverage/code_check.py` with the `code_c
 beside it. **To adopt it, copy every file of `dydo/reference/code-check-example/` into one folder of
 your project, names unchanged,** then name that folder's `code_check.py` in
 [`testing.runner`](../reference/configuration.md#fields). `code_check.json` there is the manifest to
-adapt; the four Python files run as they are. A project that already has a `code_check.json` keeps its own. The runner discovers the enclosing Git root; paths in
-the manifest resolve from that root. Outside Git, they resolve from the runner's folder.
+adapt; the four Python files run as they are. A project that already has a `code_check.json` keeps its own.
+The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records.
+
+The runner discovers the enclosing Git root; paths in the manifest resolve from that root. Outside
+Git, they resolve from the runner's folder.
 
 The example's Python files are derived copies, not a second maintained source:
 `DynaDocs.Tests/coverage/sync_testing_example.py` writes them from the canonical bytes, and

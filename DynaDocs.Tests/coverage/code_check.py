@@ -10,9 +10,8 @@ import time
 import uuid
 from pathlib import Path
 
-# `python -I` and `-P` leave this folder off the path. Bytecode beside the runner would dirty the tree it records.
+# `python -I`, `-P` and PYTHONSAFEPATH leave this folder off the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.dont_write_bytecode = True
 try:
     import code_check_rows
     from code_check_manifest import CAPS, EXITS, ContractError, contained, prepare_row, read_manifest, result
