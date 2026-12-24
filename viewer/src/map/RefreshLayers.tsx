@@ -9,8 +9,8 @@ interface RefreshLayersProps {
   id: string;
   /** The new status colour as it reads on this theme. */
   ring: string;
-  /** A plate rings its header only. */
-  region: 'card' | 'header';
+  /** A plate rings its header only, this high. */
+  region: 'card' | { header: number };
   /** Draws the node's old look. */
   drawOld: (previous: MapNode) => ReactNode;
 }
@@ -31,7 +31,11 @@ export function RefreshLayers({ id, ring, region, drawOld }: RefreshLayersProps)
           {drawOld(mark.previous)}
         </div>
       )}
-      <div className={`refresh-ring refresh-${region}`} style={{ '--ring': ring } as React.CSSProperties} aria-hidden="true" />
+      <div
+        className={`refresh-ring refresh-${region === 'card' ? 'card' : 'header'}`}
+        style={{ '--ring': ring, ...(region === 'card' ? {} : { '--header': `${String(region.header)}px` }) } as React.CSSProperties}
+        aria-hidden="true"
+      />
     </>
   );
 }

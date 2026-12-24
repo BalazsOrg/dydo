@@ -12,9 +12,9 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// <item><c>DYDO_MAP_CACHE_DIR</c> is a scratch folder; <c>HOME</c>, <c>XDG_DATA_HOME</c> and
 /// <c>XDG_CONFIG_HOME</c> are scratch too, so a cache that ignored the override still lands in scratch
 /// off Windows.</item>
-/// <item><c>PATH</c> is one relative entry, <c>../bin</c>, from the scratch working directory to a folder
-/// whose <c>xdg-open</c> and <c>open</c> record the URL they get. Relative, so no character of the real
-/// temp path, a <c>:</c> included, can split it into an entry outside scratch (DYD-3369).</item>
+/// <item><c>PATH</c> is one scratch folder whose <c>xdg-open</c> and <c>open</c> record the URL they get. Its own path
+/// never holds PATH's separator, so a <c>:</c> in the real temp path cannot split it into an entry outside scratch
+/// (DYD-3369). dydo searches no relative entry (DYD-4236).</item>
 /// <item>Every proxy variable is cleared, and the process-wide <see cref="HttpClient.DefaultProxy"/>, which
 /// .NET reads from them once, is no proxy until dispose, so dydo's own client reaches the fake directly.
 /// Windows names variables in any case, so there each is saved once (DYD-3371).</item>
@@ -23,14 +23,13 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// </summary>
 internal sealed class LinearIsolation : IDisposable
 {
-    public const string StubPath = "../bin";
-
     private static readonly string[] Proxies =
         ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"];
 
     private readonly Dictionary<string, string?> _saved =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
+    private readonly string? _bin;
     private readonly string _original = Environment.CurrentDirectory;
     private readonly System.Net.IWebProxy _proxy = HttpClient.DefaultProxy;
 
@@ -43,10 +42,10 @@ internal sealed class LinearIsolation : IDisposable
         {
             Cache = Path.Combine(Scratch, "cache");
             Project = Directory.CreateDirectory(Path.Combine(Scratch, "project")).FullName;
-            var bin = Directory.CreateDirectory(Path.Combine(Scratch, "bin")).FullName;
+            _bin = FixtureRoot.CreateFolder(FixtureRoot.Path.Contains(Path.PathSeparator) ? "/tmp" : FixtureRoot.Path, "dydo-openers-");
             Opened = Path.Combine(Scratch, "opened.txt");
             foreach (var opener in new[] { "xdg-open", "open" })
-                WriteOpener(Path.Combine(bin, opener), Opened);
+                WriteOpener(Path.Combine(_bin, opener), Opened);
 
             Set("LINEAR_API_KEY", FakeLinear.Key);
             Set("DYDO_LINEAR_ENDPOINT", endpoint.AbsoluteUri);
@@ -58,7 +57,7 @@ internal sealed class LinearIsolation : IDisposable
                 Set(proxy, null);
             HttpClient.DefaultProxy = new System.Net.WebProxy();
             Environment.CurrentDirectory = Project;
-            Set("PATH", StubPath);
+            Set("PATH", _bin);
         }
         catch
         {
@@ -107,5 +106,7 @@ internal sealed class LinearIsolation : IDisposable
             Environment.SetEnvironmentVariable(name, value);
         _saved.Clear();
         LinkSafeDelete.DeleteTree(Scratch);
+        if (_bin != null)
+            LinkSafeDelete.DeleteTree(_bin);
     }
 }

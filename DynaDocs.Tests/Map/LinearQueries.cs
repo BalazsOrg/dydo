@@ -28,9 +28,19 @@ internal static class LinearQueries
         relations { {{Outgoing}} } inverseRelations { {{Incoming}} }
         """;
 
+    // What the board and the map compute from besides: signs of life, thread links, verdicts and the parent's state.
+    private const string Work = $$"""
+        {{Issue}} {{Links}} updatedAt
+        parent { state { type } labels(first: 10) { nodes { name color } } }
+        attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
+        """;
+
     // Open tickets, and those closed in the last three days (dydo 4.0.0 S19).
     private const string MapWindow =
-        """or: [{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }]""";
+        """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }""";
+
+    private const string CompletedReviews =
+        """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
 
     public static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>
     {
@@ -53,11 +63,11 @@ internal static class LinearQueries
             """,
         ["MapIssues"] = $$"""
             query MapIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes { {{Issue}} {{Links}} } } }
+              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes { {{Work}} } } }
             }
             """,
         ["MapAncestors"] = $$"""
-            query MapAncestors($after: String) { issues(after: $after) { nodes { {{Issue}} {{Links}} } {{PageInfo}} } }
+            query MapAncestors($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
             """,
         ["MapLinkedIssues"] = $$"""
             query MapLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
@@ -76,10 +86,7 @@ internal static class LinearQueries
               issues(after: $after, filter: { or: [
                 { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
                 { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
-              ] }) { {{PageInfo}} nodes {
-                {{Issue}} {{Links}} updatedAt
-                parent { state { type } labels(first: 10) { nodes { name color } } }
-                attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}} } } }
+              ] }) { {{PageInfo}} nodes { {{Work}} } } }
             }
             """,
         ["LinkedIssues"] = $$"""
@@ -98,9 +105,13 @@ internal static class LinearQueries
             """,
     };
 
-    /// <summary>Whether Linear would send <paramref name="call"/> only the tickets the map shows.</summary>
+    /// <summary>Whether <paramref name="call"/> filters its tickets to those the map shows.</summary>
     public static bool AsksForTheMapWindow(LinearCall call) =>
         Flat(call.Query).Contains(Flat(MapWindow), StringComparison.Ordinal);
+
+    /// <summary>Whether that filter lets completed Reviews through too, however old.</summary>
+    public static bool AsksForCompletedReviews(LinearCall call) =>
+        Flat(call.Query).Contains(Flat(CompletedReviews), StringComparison.Ordinal);
 
     /// <summary>Why Linear would not answer <paramref name="call"/> as the fake does, or null.</summary>
     public static string? Refusal(LinearCall call)

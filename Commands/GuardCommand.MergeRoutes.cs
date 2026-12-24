@@ -12,7 +12,8 @@ using DynaDocs.Services;
 /// names its branch, or HEAD (the current branch), or none (the current branch's upstream, else the
 /// current branch); git state is read offline in the call's directory, the PR check's, or the
 /// directory git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
-/// resolves nothing, so it never blocks on its own.
+/// resolves nothing, so it never blocks on its own; a call directory where no git answers does
+/// (<see cref="NoGitAnswer"/>).
 /// </summary>
 public static partial class GuardCommand
 {
@@ -37,6 +38,9 @@ public static partial class GuardCommand
                 $"  Detected: {change.Form}",
                 "  Integrate reviewed work into its feature/* branch with dydo merge instead.");
 
+        if (routes.Count > 0 && NoGitAnswer(directory) is { } silent)
+            return RefusePr("BLOCKED: The guard cannot tell whether this git push updates the default branch, which is the user's (DR 061).",
+                $"  Detected: {routes[0].Form}", silent);
         foreach (var push in routes)
         {
             var tree = Path.GetFullPath(Path.Combine(directory, push.Directory ?? ""));
@@ -46,6 +50,17 @@ public static partial class GuardCommand
                     "  Push your own branch, open a PR from it and merge that with dydo merge.");
         }
         return null;
+    }
+
+    /// <summary>Why no git answers in the call's directory, and what to do about it, or null when one does.</summary>
+    private static string? NoGitAnswer(string directory)
+    {
+        var git = GitRunner.Run(directory, "version");
+        if (git.Ok)
+            return null;
+        return git.Started
+            ? $"  {git.Error}. Make the call from a folder where git runs."
+            : $"  {git.Error}. Put git on the PATH of the program that runs the guard, then retry.";
     }
 
     /// <summary>The directory a shell call runs in: the host's per-call cwd or workdir, else the session's, else the project root.</summary>

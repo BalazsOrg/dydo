@@ -1,6 +1,6 @@
 import type { Graph, Issue, Relation } from '../api/types';
 import { mapOrder, type MapOrder, type SiblingLink } from './mapOrder';
-import { isClosed, pickableIds } from './rules';
+import { isClosed, isShould, pickableIds } from './rules';
 
 export type MapNodeKind = 'issue' | 'plate' | 'external';
 
@@ -15,7 +15,20 @@ export interface MapNode {
   collapsed: boolean;
   /** Sub-issues at any depth, for plates. */
   descendants: number;
+  signals: Signals;
 }
+
+/** What a card's chips warn of. */
+export interface Signals {
+  /** How many open shoulds sit under it, at any depth. */
+  shoulds: number;
+  /** The open blockers that are in no group with it: they sit outside the card that holds it. */
+  blockers: Issue[];
+  /** The quiet ones among it and its sub-issues. */
+  quiet: Issue[];
+}
+
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], quiet: [] };
 
 export interface MapEdge {
   id: string;
@@ -66,6 +79,7 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   const tree = new IssueTree(graph.issues);
   const pickable = pickableIds(graph);
   const edges = visibleEdges(graph, view, tree);
+  const blockers = blockersElsewhere(graph, view, tree);
   const linkedExternal = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
   const nodes: MapNode[] = [];
@@ -80,7 +94,12 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
       pickable: pickable.has(issue.id),
       closed: isClosed(issue),
       collapsed,
-      descendants: tree.descendantCount(issue.id),
+      descendants: tree.descendants(issue.id).length,
+      signals: {
+        shoulds: tree.descendants(issue.id).filter((under) => !isClosed(under) && isShould(under)).length,
+        blockers: blockers.get(issue.id) ?? [],
+        quiet: [issue, ...tree.descendants(issue.id)].filter((under) => under.work?.quiet === true),
+      },
     });
     if (!collapsed) children.forEach((child) => visit(child, issue.id));
   };
@@ -88,7 +107,7 @@ export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
   graph.external
     .filter((issue) => linkedExternal.has(issue.id))
     .forEach((issue) =>
-      nodes.push({ id: issue.id, kind: 'external', issue, parentId: null, pickable: false, closed: isClosed(issue), collapsed: false, descendants: 0 }),
+      nodes.push({ id: issue.id, kind: 'external', issue, parentId: null, pickable: false, closed: isClosed(issue), collapsed: false, descendants: 0, signals: NO_SIGNALS }),
     );
 
   return { nodes, edges, ...levelsOf(nodes, edges, tree) };
@@ -117,6 +136,20 @@ function visibleEdges(graph: Graph, view: ViewOptions, tree: IssueTree): MapEdge
 
 export function edgeId(type: Relation['type'], source: string, target: string): string {
   return `${type}:${source}->${target}`;
+}
+
+/** Each drawn card's open blockers from outside the plate it is in, by the card's id; those inside it are in its group. */
+function blockersElsewhere(graph: Graph, view: ViewOptions, tree: IssueTree): Map<string, Issue[]> {
+  const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
+  const found = new Map<string, Issue[]>();
+  for (const { type, from, to } of graph.relations) {
+    const [blocker, blocked] = [byId.get(from), byId.get(to)];
+    if (type !== 'blocks' || blocker === undefined || blocked === undefined || isClosed(blocker) || isClosed(blocked)) continue;
+    const card = tree.anchor(to, view.collapsed);
+    const plate = tree.path(card).at(-2);
+    if (plate !== undefined && !tree.path(from).includes(plate)) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
+  }
+  return found;
 }
 
 /** The top level and each expanded plate's, all ordered by the same rule. */
@@ -175,8 +208,8 @@ class IssueTree {
     return this.childMap.get(id) ?? [];
   }
 
-  descendantCount(id: string): number {
-    return this.children(id).reduce((sum, child) => sum + 1 + this.descendantCount(child.id), 0);
+  descendants(id: string): Issue[] {
+    return this.children(id).flatMap((child) => [child, ...this.descendants(child.id)]);
   }
 
   /** The node an issue is drawn as: itself, or its outermost collapsed ancestor. */

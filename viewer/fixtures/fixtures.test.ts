@@ -27,7 +27,7 @@
  * UUIDv5 ids of `dydo-map-fixture/issue/<identifier>`, DYD-264 blocks DYD-290 which blocks DYD-291, and
  * DYD-270 no longer blocks DYD-266.
  *
- * `createdAt` and `closedAt` are not in the files; `loadGraph` derives them.
+ * `createdAt`, `closedAt` and `work` are not in the files; `loadGraph` derives them.
  *
  * `labels` (DYD-303) are each issue's real labels, captured 2026-10-02 through the Linear MCP
  * (list_issues with labels, in Linear's order), coloured as list_issue_labels gives the Dydo workspace's
@@ -57,7 +57,7 @@ const STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', '
 const graphs = readdirSync(new URL('.', import.meta.url)).filter((name) => name.startsWith('graph-'));
 
 function expectContractIssue(issue: Issue): void {
-  expect(Object.keys(issue).sort()).toEqual(['assignee', 'closedAt', 'createdAt', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url']);
+  expect(Object.keys(issue).sort()).toEqual(['assignee', 'closedAt', 'createdAt', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url', 'work']);
   expect(issue.id).toMatch(UUID);
   expect(STATE_TYPES).toContain(issue.state.type);
   expect(issue.state.color).toMatch(/^#[0-9a-f]{6}$/);

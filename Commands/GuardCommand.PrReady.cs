@@ -36,6 +36,9 @@ public static partial class GuardCommand
             return null;
 
         var directory = CallDirectory(cwd, env);
+        // Only git can say that a directory is outside git, so without an answer the call is refused.
+        if (NoGitAnswer(directory) is { } silent)
+            return RefusePr("BLOCKED: The guard cannot check the tree this PR call shows.", silent);
         var directoryProblems = PrReadyCheck.TreeProblems(directory);
         if (directoryProblems == null)
             return null;
