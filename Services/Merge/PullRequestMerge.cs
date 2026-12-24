@@ -7,10 +7,10 @@ using static CommitSha;
 using static GitHubJson;
 
 /// <summary>
-/// <c>dydo merge</c>: merge a reviewed PR into its <c>feature/*</c> base with a merge commit, or refuse.
-/// In order: the repository is origin's; a SHA the feature base holds already is success only by the merge
-/// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch and not the
-/// default; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
+/// <c>dydo merge</c>: merge a reviewed PR into its base, a <c>feature/*</c> branch or the default branch, with a merge commit, or refuse.
+/// In order: the repository is origin's; a SHA the base holds already is success only by the merge
+/// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch, or the
+/// default branch for a two-way PR that meets that route's own rules too; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
 /// PR's <c>base.sha</c>, is the pin; no work the target reverted is left out unsaid; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
 /// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
 /// git's automatic merge of them is the tree that lands; its checks are green. The merge
@@ -22,8 +22,7 @@ using static GitHubJson;
 internal sealed partial class PullRequestMerge
 {
     private static readonly HashSet<string> DefaultBranchNames = new(["master", "main"], StringComparer.OrdinalIgnoreCase);
-    private const string MainRoute = "dydo merge does not merge into it: a one-way change lands there by the user's click, "
-        + "and a two-way change's AFK route is not built yet";
+    private const string Bases = "dydo merge merges only into feature/* branches and, for a two-way PR, into the default branch when it is named master or main";
 
     // The pauses before each reread when GitHub's reads lag behind a merge: three rereads after the first, four seconds in all.
     private static readonly TimeSpan[] RereadPauses = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
@@ -76,7 +75,7 @@ internal sealed partial class PullRequestMerge
         var defaultBranch = ReadDefaultBranch();
         if (!pull.Closed)
             CheckPull(pull, defaultBranch);
-        else if (!IsFeatureBase(pull.Base, defaultBranch))
+        else if (!IsMaster(pull.Base, defaultBranch) && !IsFeatureBase(pull.Base, defaultBranch))
             throw Closed();
         // What the branch holds comes before the pin, the head and every other check: GitHub can still show a landed PR as open.
         if (pull.Merged)
@@ -92,7 +91,10 @@ internal sealed partial class PullRequestMerge
                 + $"review {Short(pull.HeadSha)} or merge what was reviewed");
         if (tip != _pin)
             throw OffThePin(pull.Base, tip);
-        RevertedLanding.Refuse(_commits, pull.Base, pull.HeadRef, _pin, _sha);
+        var master = IsMaster(pull.Base, defaultBranch);
+        RevertedLanding.Refuse(_commits, pull.Base, pull.HeadRef, master && GathersPrs(pull), _pin, _sha);
+        if (master)
+            CheckMasterRoute(pull, branch);
         var review = ApprovedReview(pull);
         // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
@@ -100,6 +102,11 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused(checks);
         foreach (var suite in ignored)
             Console.WriteLine($"note: ignored {suite}");
+        if (master)
+        {
+            CheckUnchanged(pull);
+            SayWhatWasNotChecked(pull, tree);
+        }
 
         if (dryRun)
         {
@@ -108,7 +115,7 @@ internal sealed partial class PullRequestMerge
         }
 
         var message = CommitMessage(pull, review);
-        var merge = Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
+        var merge = master || Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
             return VouchFor(pull);
         CheckLanded(pull.Base, merge, tree);
@@ -142,15 +149,14 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"PR #{_number} is a draft");
         if (pull.HeadRepo == null || !string.Equals(pull.HeadRepo, pull.BaseRepo, StringComparison.OrdinalIgnoreCase))
             throw MergeStop.Refused($"PR #{_number} comes from {pull.HeadRepo ?? pull.HeadLabel}; dydo merge merges same-repository PRs only");
-        if (DefaultNamed(pull.Base, defaultBranch) is { } named)
-            throw MergeStop.Refused($"{pull.Base} is this repository's default branch ({named}); {MainRoute}");
-        if (DefaultBranchNames.Contains(pull.Base))
-            throw MergeStop.Refused($"{pull.Base} is a default branch name (this repository's default is {defaultBranch}); "
-                + MainRoute);
-        if (!FeatureBranch.IsValid(pull.Base, _checkout.Root))
-            throw MergeStop.Refused($"PR #{_number} targets {pull.Base}; dydo merge merges only into feature/* branches - "
-                + "into master, main or the default branch a one-way change lands by the user's click, "
-                + "and a two-way change's AFK route is not built yet");
+        if (IsMaster(pull.Base, defaultBranch))
+            CheckDoor(pull);
+        else if (DefaultNamed(pull.Base, defaultBranch) is { } named)
+            throw MergeStop.Refused($"{pull.Base} is this repository's default branch ({named}); {Bases}");
+        else if (DefaultBranchNames.Contains(pull.Base))
+            throw MergeStop.Refused($"{pull.Base} is a default branch name (this repository's default is {defaultBranch}); {Bases}");
+        else if (!FeatureBranch.IsValid(pull.Base, _checkout.Root))
+            throw MergeStop.Refused($"PR #{_number} targets {pull.Base}; {Bases}");
     }
 
     private bool IsFeatureBase(string name, string defaultBranch) =>

@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.RegularExpressions;
-using DynaDocs.Services;
 using static MergeScenario;
 
 /// <summary>
@@ -84,23 +83,8 @@ public abstract partial class RevertedLandingCase : IDisposable
     protected void FollowTheSteps(string? resolution = null)
     {
         var refusal = _m.Merge(dryRun: true).Stderr;
-        var steps = StepsRegex().Matches(refusal).Select(match => match.Groups[1].Value.Split(' ')).ToList();
-        Assert.True(steps.Count > 0, refusal);
-        var url = _m.Run("remote", "get-url", "origin");
-        var origin = Path.Combine(_m.Scenario.Root, ".git", "test-origin.git");
-        _m.Run("init", "--bare", "--quiet", origin);
-        _m.Run("remote", "set-url", "origin", origin);
-        _m.Run("push", "--quiet", "--force", "origin", $"ticket:refs/heads/{_m.HeadRef}", Target);
-        foreach (var step in steps)
-        {
-            if (GitRunner.Run(_m.Scenario.Root, step) is not { Ok: false } stopped)
-                continue;
-            Assert.True(step[0] == "merge" && resolution != null, $"git {string.Join(' ', step)}: {stopped.Text}{stopped.Error}\nof\n{refusal}");
-            _m.Commit("resolve", ("shared.txt", resolution!));
-        }
-        _m.Run("fetch", "--quiet", "origin");
+        _m.RunPrintedSteps(refusal, resolution);
         _m.Run("branch", "-f", "ticket", $"origin/{_m.HeadRef}");
-        _m.Run("remote", "set-url", "origin", url);
         _m.Reviewed = null;
     }
 
@@ -114,7 +98,4 @@ public abstract partial class RevertedLandingCase : IDisposable
 
     [GeneratedRegex("^(left out|reverted by): (.+?)\r?$", RegexOptions.Multiline)]
     private static partial Regex NamedRegex();
-
-    [GeneratedRegex("^  git (.+?)\r?$", RegexOptions.Multiline)]
-    private static partial Regex StepsRegex();
 }

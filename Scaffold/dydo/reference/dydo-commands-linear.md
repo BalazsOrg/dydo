@@ -65,6 +65,13 @@ shown sits under it. Linear filters the read on state and closing time, so older
 nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
 drawn only when both its ends are. Archived tickets are never shown.
 
+One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
+between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
+blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
+as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
+neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
+opened, on every drawing; nothing stores a position.
+
 A Project opens on its top-level tickets: every card with children starts collapsed, on every
 visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
 and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or

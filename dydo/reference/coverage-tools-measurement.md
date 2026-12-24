@@ -1,5 +1,5 @@
 ---
-explains: ["DynaDocs.Tests/coverage/csharp_coverage.py", "DynaDocs.Tests/coverage/csharp_join.py", "DynaDocs.Tests/coverage/metrics/**", "DynaDocs.Tests/coverage/gate_versions.py"]
+explains: ["DynaDocs.Tests/coverage/csharp_coverage.py", "DynaDocs.Tests/coverage/csharp_identity.py", "DynaDocs.Tests/coverage/csharp_join.py", "DynaDocs.Tests/coverage/metrics/**", "DynaDocs.Tests/coverage/gate_versions.py"]
 area: reference
 type: reference
 ---
@@ -21,7 +21,7 @@ dotnet tool run altcover -- version    # AltCover version 9.0.102
 builds `DynaDocs.sln` and `GateMetrics.csproj` in Debug and the identity producer in Release, then
 runs exactly these two commands
 (`csharp_coverage.altcover_commands`, pinned by
-`DynaDocs.Tests/coverage/tests/test_csharp_coverage.py`):
+`DynaDocs.Tests/coverage/tests/test_csharp_campaign.py`):
 
 ```text
 dotnet tool run altcover --
@@ -41,6 +41,7 @@ dotnet tool run altcover -- runner
   --outputFile=<results>/coverage.opencover.xml
   --summary=N
   -- <root>/DynaDocs.Tests/coverage/csharp_coverage.py --_subject --root <root>
+     --verdict <results>/subject.json
 ```
 
 - `--inplace` instruments the three built output directories where they are. The originals are
@@ -57,9 +58,9 @@ dotnet tool run altcover -- runner
   generated code with a visit count of `-2` for the Visualizer, and `-2` is not a count the join may
   read.
 - The subject the recorder runs is the ordinary unfiltered suite,
-  `dotnet test DynaDocs.sln -c Debug --no-build ... RunConfiguration.TreatNoTestsAsError=true`
-  followed by `tests/test_csharp_metrics.py`. Supplying selected-test arguments to a coverage row is
-  exit 2.
+  `dotnet test DynaDocs.sln -c Debug --no-build ... RunConfiguration.TreatNoTestsAsError=true`. On
+  Windows the runner command also carries `--tests` and `--results`, and the suite runs only the
+  tests `dotnet-platforms.json` names. Supplying selected-test arguments to a coverage row is exit 2.
 
 Around those two commands the campaign proves identity: assembly and PDB SHA-256, MVID, the document
 table and every method's token, signature and points are captured before instrumentation, compared

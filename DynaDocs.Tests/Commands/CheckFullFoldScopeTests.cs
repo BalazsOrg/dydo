@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Commands;
 
-using DynaDocs.Tests.Docs;
 using DynaDocs.Utils;
 
 [Collection("Integration")]
@@ -10,31 +9,11 @@ public sealed class CheckFullFoldScopeTests
     [Trait("Job", "trap: DYD-1821 check drops a directory when the volume accepts STRASSE for Straße")]
     public void Check_ExplicitDirectory_FullFoldAliasSelectsOnlyTheStoredGuide()
     {
-        var root = Directory.CreateTempSubdirectory("dydo-full-fold-").FullName;
-        var docs = Path.Combine(root, "dydo");
-        var guides = Path.Combine(docs, "guides");
-        var stored = Path.Combine(guides, "Straße");
-        var alternate = Path.Combine(guides, "STRASSE");
-        Directory.CreateDirectory(stored);
-
-        try
-        {
-            Assert.Empty(Directory.GetFileSystemEntries(alternate));
-        }
-        catch (DirectoryNotFoundException)
-        {
-            Assert.Empty(Directory.GetFileSystemEntries(stored));
-            Skip.If(true, "This test volume did not resolve STRASSE to Straße. Full-fold proof is still missing.");
-        }
-
-        Assert.Equal("Straße", Path.GetFileName(Assert.Single(Directory.GetDirectories(guides))));
+        var (root, guides, stored, alternate) = FullFoldProject.CreateOrSkip();
         const string guide = "---\narea: guides\ntype: guide\n---\n\n# Selected\n\n[Missing](./missing-selected.md)\n";
         File.WriteAllText(Path.Combine(stored, "selected.md"), guide);
         Assert.Equal(guide, File.ReadAllText(Path.Combine(alternate, "selected.md")));
 
-        Directory.CreateDirectory(Path.Combine(docs, "_system"));
-        File.WriteAllText(Path.Combine(root, "dydo.json"), DocsCase.Config);
-        File.WriteAllText(Path.Combine(docs, "index.md"), DocsCase.Hub);
         File.WriteAllText(Path.Combine(guides, "control.md"),
             "---\narea: guides\ntype: guide\n---\n\n# Control\n\n[Missing](./missing-control.md)\n");
 

@@ -68,9 +68,14 @@ internal static class PrReadyCheck
 
         var name = upstream.Text.Trim();
         var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
-        return counts is ["0", "0", ..]
-            ? null
-            : $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); push or pull until they match";
+        if (counts is ["0", "0", ..])
+            return null;
+        // It holds no path, since the caller names the tree. A plain merge would replace an ignored file in
+        // its way, and one naming no upstream may take another target than the one compared here.
+        var remedy = counts is ["0", ..]
+            ? "if that tree is clean, run in it: git merge --ff-only --no-overwrite-ignore \"@{upstream}\""
+            : "push or pull until they match";
+        return $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); {remedy}";
     }
 
     private static readonly HashSet<string> OutputFolders = new(StringComparer.OrdinalIgnoreCase)
