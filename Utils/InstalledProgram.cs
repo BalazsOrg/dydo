@@ -23,7 +23,7 @@ internal static class InstalledProgram
         Path.GetFileName(name) != name
             ? null
             : (path ?? "").Split(Path.PathSeparator)
-                .Where(Path.IsPathFullyQualified)
+                .Where(entry => Path.IsPathRooted(entry))
                 .Select(folder => Path.Combine(folder, FileName(name)))
                 .FirstOrDefault(CanRun);
 
@@ -38,7 +38,7 @@ internal static class InstalledProgram
     }
 
     // Windows adds .exe, and only that, to a name without an extension.
-    private static string FileName(string name) => OperatingSystem.IsWindows() && !Path.HasExtension(name) ? name + ".exe" : name;
+    private static string FileName(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
 
     // The system's own answer for this user; a broken link or a loop is simply no.
     private static bool CanRun(string path)
