@@ -296,13 +296,15 @@ class DirectRunCapHitTests(unittest.TestCase):
 
 
 def alive(pid):
-    """Running, and not a zombie its parent has yet to reap."""
+    """Running: neither a zombie its parent has yet to reap (Z) nor one being removed at this instant (X)."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    status = Path(f"/proc/{pid}/stat")
-    return status.exists() and not status.read_text().split(") ")[-1].startswith("Z")
+    try:
+        return not Path(f"/proc/{pid}/stat").read_text().split(") ")[-1].startswith(("Z", "X"))
+    except OSError:
+        return False
 
 
 if __name__ == "__main__":
