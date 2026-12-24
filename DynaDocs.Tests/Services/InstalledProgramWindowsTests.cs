@@ -55,14 +55,14 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     [InlineData(".")]
     [InlineData("\"\"")]
     [InlineData("the current folder without its drive")]
-    [InlineData("the drive without its folder")]
+    [InlineData("the drive and a folder relative to it")]
     public void ADytestInTheCurrentFolderAlone_IsNotInstalled(string entry)
     {
         Plant("dytest");
         entry = entry switch
         {
             "the current folder without its drive" => _current[2..],
-            "the drive without its folder" => _current[..2],
+            "the drive and a folder relative to it" => _current[..2] + ".",
             _ => entry
         };
         Environment.SetEnvironmentVariable("PATH", $"{entry};{Environment.SystemDirectory};{entry}");
