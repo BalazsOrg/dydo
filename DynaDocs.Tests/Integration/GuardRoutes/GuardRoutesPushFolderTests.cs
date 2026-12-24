@@ -120,6 +120,8 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [InlineData("git -C \\$HOME/clone push")]
     [InlineData("git -C \"\\$HOME/clone\" push")]
     [InlineData("git -C \"$(dirname ~/clone/x)\" push")]
+    [InlineData("git -C ~/clone/`echo sub` push")]
+    [InlineData("git -C \"$HOME/clone/`echo sub`\" push origin HEAD")]
     public async Task AnEscapeOrASubstitution_NeverBlocksOnItsOwn(string line)
     {
         await Repositories("main");

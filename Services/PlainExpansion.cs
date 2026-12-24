@@ -19,10 +19,11 @@ internal static partial class PlainExpansion
     public static IReadOnlyList<string> Words(ShellReader.Command command, string directory) =>
         [.. command.Words.Select((word, i) => Word(command.RawWord(i), command.Source.Posix, directory) ?? word)];
 
-    /// <summary>The word written <paramref name="raw"/>, expanded, or null when nothing in it expands or it is no single word.</summary>
+    /// <summary>The word written <paramref name="raw"/>, expanded, or null when nothing in it expands, it holds a substitution or it is no single word.</summary>
     public static string? Word(string raw, bool posix, string directory)
     {
-        if (!TildeRegex().IsMatch(raw) && !VariableRegex().IsMatch(raw))
+        var tilde = posix ? PosixTildeRegex() : PowerShellTildeRegex();
+        if (!tilde.IsMatch(raw) && !VariableRegex().IsMatch(raw))
             return null;
 
         var quoted = ShellReader.Read(raw, posix).Source.SingleQuotes;
@@ -32,8 +33,9 @@ internal static partial class PlainExpansion
             || IsEscaped(raw, variable.Index, escape) || (posix && variable.Value.Any(char.IsAsciiLetterLower))
                 ? variable.Value
                 : MarkOf(variable.Value).ToString());
-        marked = TildeRegex().Replace(marked, HomeMark.ToString());
-        if (marked == raw || ShellReader.Read(marked, posix).Commands is not [{ Words: [var word] }])
+        marked = tilde.Replace(marked, HomeMark.ToString());
+        // The reader leaves a backtick substitution out of the word, so what is left is not the folder (DYD-4299).
+        if (marked == raw || ShellReader.Read(marked, posix) is not { Substitutions.Count: 0, Commands: [{ Words: [var word] }] })
             return null;
         return word.Replace(HomeMark.ToString(), Home(posix), StringComparison.Ordinal)
             .Replace(DirectoryMark.ToString(), directory, StringComparison.Ordinal);
@@ -55,8 +57,11 @@ internal static partial class PlainExpansion
             ? home
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
 
+    [GeneratedRegex(@"^~(?=/|\z)")]
+    private static partial Regex PosixTildeRegex();
+
     [GeneratedRegex(@"^~(?=[/\\]|\z)")]
-    private static partial Regex TildeRegex();
+    private static partial Regex PowerShellTildeRegex();
 
     // In any case, as PowerShell takes a variable's name; bash's are the upper-case ones only.
     [GeneratedRegex(@"\$(?:(?:HOME|PWD)(?![A-Za-z0-9_])|\{(?:HOME|PWD)\})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
