@@ -1,5 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using DynaDocs.Commands;
+using Dytest.TestTags;
+
 /// <summary>
 /// <c>dydo pr-ready</c> on a tree, as an agent runs it (dydo/reference/dydo-commands-delivery.md,
 /// <c>dydo pr-ready</c>; guard-routes R17-R19, R21). Every row has its own checkout pushed to a local
@@ -181,6 +184,39 @@ public sealed class GuardRoutesPrReadyTreeTests
         var run = asPath ? row.Run("pr-ready", plain) : row.RunIn(plain, "pr-ready");
 
         run.AssertNotReady(1);
+    }
+
+    // R18: a folder that is not there holds no work tree, and with no git nobody can tell. Each is the one problem, as a
+    // line of its own: both ended in a stack trace once a git that did not run counted as a tree with a problem.
+    [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("a folder that is not there, or a missing git, ended pr-ready in a stack trace")]
+    [Trait("Job", "trap: DYD-4236 pr-ready names a missing folder or a missing git as its one problem")]
+    [InlineData("no-such-folder", false, "no-such-folder is not inside a git work tree")]
+    [InlineData(".", true, "git could not start: no git on PATH; the tree was not checked")]
+    public void WhereGitGivesNoAnswer_IsOneProblem(string path, bool withoutGit, string problem)
+    {
+        using var row = new GuardRoutesPrReadyCase();
+
+        var run = withoutGit ? row.RunWithoutGit("pr-ready", path) : row.Run("pr-ready", path);
+
+        run.AssertNotReady(1);
+        Assert.EndsWith(problem, run.NotReady[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Unhandled exception", run.Output);
+    }
+
+    [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(TokenLimitCommand)), Trap("token-limit called a project no work tree when only git was missing")]
+    [Trait("Job", "trap: DYD-4236 token-limit tells a missing folder from a missing git")]
+    [InlineData("no-such-folder", false, "no-such-folder is not inside a git work tree")]
+    [InlineData(".", true, "git could not start: no git on PATH; the tree was not checked")]
+    public void TokenLimit_SaysWhichIsMissing(string path, bool withoutGit, string problem)
+    {
+        using var row = new GuardRoutesPrReadyCase();
+
+        var run = withoutGit ? row.RunWithoutGit("token-limit", path) : row.Run("token-limit", path);
+
+        Assert.True(run.Code == 2, run.Describe);
+        Assert.EndsWith(problem, run.Stderr.Trim(), StringComparison.Ordinal);
     }
 
     // R18, DYD-1743: committed and pushed, so only the config stands between the tree and ready. With
