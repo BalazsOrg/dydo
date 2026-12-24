@@ -24,8 +24,8 @@ dotnet tool install -g dydo   # to update: dotnet tool update -g dydo
 dydo version
 ```
 
-This needs the .NET 10 SDK, 10.0.403 or later: dydo runs on .NET 10.0.14, which older ones lack.
-Without the SDK, take the archive for your platform from the
+This needs the .NET 10 SDK and .NET runtime 10.0.14 or a later 10.x, which the SDK brings from 10.0.403 on;
+`dotnet --list-runtimes` shows yours. Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
