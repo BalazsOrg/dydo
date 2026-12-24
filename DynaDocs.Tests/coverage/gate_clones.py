@@ -35,7 +35,7 @@ def eligibility(standard, lower=None):
 def _native(runner, paths, label, minimum=15):
     output = runner.output / 'clones' / label
     maximum = max((runner.root / path).stat().st_size for path in paths) + 1
-    # Paths go in through jscpd's config file: a tree's worth passes the longest command line Windows starts.
+    # QUIRK(Windows): a process starts with at most 32,767 characters of command line, fewer than a tree's paths.
     config = output / 'paths.json'
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(json.dumps({'path': [str(runner.root / path) for path in paths]}), encoding='utf-8')

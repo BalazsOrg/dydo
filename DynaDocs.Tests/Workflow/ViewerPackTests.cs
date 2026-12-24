@@ -10,7 +10,8 @@ using DynaDocs.Tests.Integration.GuardHook;
 // `dotnet pack` of the tool from source, as the 3.6.0 changelog's Install from source runs it, on a copy of
 // DynaDocs.csproj with its real packaging and viewer items and a one-line app. The spawned SDK gets only the
 // environment named below, and the fixture holds its own MSBuild, NuGet and SDK settings, so nothing above
-// the temp folder or in the caller's environment decides a row.
+// the temp folder decides a row. Off Windows nothing in the caller's environment does either; on Windows the
+// SDK also gets the caller's program, profile and temp folders, while the package sources stay cleared.
 public sealed class ViewerPackTests : IDisposable
 {
     // The viewer build instructions, as the changelog's Install from source gives them.

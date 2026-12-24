@@ -65,7 +65,7 @@ test('statechart resume observes shim death even while caller stdin stays open',
   });
   await closed;
   const ready = JSON.stringify(['1', 'resume', '--request', request]);
-  // 'close' waits for the owner too, which holds the shim's stdout. Windows may end it before it reads EOF.
+  // QUIRK(Node on Windows): a child dies with its parent, so the owner may end before it reads EOF.
   const endings = [ready + '\nowner EOF', ...(process.platform === 'win32' ? [ready] : [])];
   assert.ok(endings.includes(output.trim()), `native output ${output}, stderr ${errors}`);
 });

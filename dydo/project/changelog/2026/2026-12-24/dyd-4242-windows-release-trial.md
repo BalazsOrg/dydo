@@ -13,11 +13,18 @@ was one check and a number of tests.
 
 - **The clones check could not start its tool.** It passed every path of the tree as an argument, more
   than Windows takes on one command line. It now passes them in a file, with the same findings.
+- **Two tests of the npm launcher expected too much of Windows.** When the launcher is killed, Windows
+  ends dydo with it, before dydo can say that it noticed; the test now accepts that there, and still
+  fails when dydo stays alive. Unpacking the Windows archive with PowerShell takes longer than the 15
+  seconds the test allowed; it now gets two minutes there.
 - **The archive tests now skip on Windows and say why.** Their stand-ins for `git`, `gh` and `ssh` are
   shell scripts, which Windows cannot start. Balázs decided on 16 December 2026 that `dydo archive` is
   not tested there.
 - **The other tests failed for reasons of their own:** paths written with backslashes in a bash command,
   a folder deleted while a process worked in it, line endings, and Windows folders hidden from NuGet.
+
+Two `CleanTargetTests` cases, about T3's worktrees, stay red on Windows until DYD-1261 lands, which
+changes how dydo finds T3's folder. The fault is in the test, which moves a home folder Windows does not.
 
 ## Files Changed
 

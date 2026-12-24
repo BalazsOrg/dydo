@@ -31,7 +31,6 @@ class ClonesBeyondTheCommandLineTests(unittest.TestCase):
         """Job: trap: DYD-4242, the first release trial on Windows could not measure clones because every path was an argument"""
         scratch = Scratch(self)
         root = scratch.folder('repository')
-        # The clone's two ends sit first and last, under names a shell or a glob would read apart.
         first, last = 'a [slug]/first é.py', 'z/last.py'
         filler = [f'm/{"n" * 90}_{index:03}.py' for index in range(360)]
         paths = [first, *filler, last]
@@ -43,7 +42,6 @@ class ClonesBeyondTheCommandLineTests(unittest.TestCase):
                                  inventory={'sources': [{'path': path, 'language': 'python'} for path in paths]},
                                  owns=lambda source: True)
 
-        # The per-source proof starts jscpd once a file with one path each, which the limit never meets.
         def proof(_, source):
             return {'path': source['path'], 'language': 'python', 'standard_included': source['path'] in (first, last)}
 
