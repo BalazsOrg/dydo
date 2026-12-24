@@ -16,7 +16,8 @@ findings are the same.
 reading the closed blockers. They are now found from their own side, by a read of the open, unassigned tickets
 that Linear counts as related. Linear's `hasBlockedByRelations` would miss them: it counts a link only while both
 ends are open. That read grows with the open tickets the key can see, whatever the Project's size, so a small
-Project can cost a few requests more than before.
+Project now costs more requests than before, though fewer of Linear's points. On 2026-12-24 dydo 4.0.0 went from
+333 requests and 66 seconds to 27 and 7, and Guard hardening, 60 tickets, from 6 and 1.4 to 17 and 5.
 
 ## Files Changed
 

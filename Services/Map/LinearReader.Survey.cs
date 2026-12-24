@@ -5,18 +5,18 @@ using DynaDocs.Services.Map.Contract;
 
 internal sealed partial class LinearReader
 {
-    // What blocks an issue. The blocker's Project says whether it is one of the surveyed Project's own.
+    // What blocks an issue. The blocker's Project says whether it is one of the surveyed Project's own. Linear counts
+    // about 3.5 points for each relation asked for (2026-12-24), so a page holds many issues or many relations.
     private const string BlockerFields = "id type issue { id project { id } }";
-    private const string BlockersOfIssue =
-        $$"""inverseRelations(first: 50) { nodes { {{BlockerFields}} } pageInfo { hasNextPage endCursor } }""";
+    private const string BlockersPage = $$"""{ nodes { {{BlockerFields}} } pageInfo { hasNextPage endCursor } }""";
 
     private const string ProjectIssuesQuery = $$"""
         query ProjectIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
             id name
-            issues(first: 55, after: $after, filter: {{OpenTickets}}) {
+            issues(first: 80, after: $after, filter: {{OpenTickets}}) {
               pageInfo { hasNextPage endCursor }
-              nodes { ...IssueFields {{BlockersOfIssue}} }
+              nodes { ...IssueFields inverseRelations(first: 25) {{BlockersPage}} }
             }
           }
         }
@@ -29,7 +29,7 @@ internal sealed partial class LinearReader
         query FreeLinkedIssues($after: String) {
           issues(first: 250, after: $after, filter: { and: [{{OpenTickets}}, { assignee: { null: true } }, { hasRelatedRelations: { eq: true } }] }) {
             pageInfo { hasNextPage endCursor }
-            nodes { id project { id } {{BlockersOfIssue}} }
+            nodes { id project { id } inverseRelations(first: 10) {{BlockersPage}} }
           }
         }
         """;
@@ -57,14 +57,9 @@ internal sealed partial class LinearReader
         foreach (var node in nodes)
             blocks.AddRange(await BlockersAsync(node, ct));
 
-        var surveyed = Text(project, "id");
-        var free = new List<JsonElement>();
-        await PageAsync(FreeLinkedIssuesQuery, [], data => data.GetProperty("issues"), free.Add, ct);
-        var fromProject = new List<Block>();
-        foreach (var node in free.Where(node => ProjectOf(node) != surveyed))
-            fromProject.AddRange((await BlockersAsync(node, ct)).Where(block => block.BlockerProject == surveyed));
-        var outside = fromProject.Select(block => block.Blocked).ToHashSet();
-        blocks.AddRange(fromProject);
+        var intoOthers = await BlocksIntoOthersAsync(Text(project, "id"), ct);
+        var outside = intoOthers.Select(block => block.Blocked).ToHashSet();
+        blocks.AddRange(intoOthers);
 
         var issues = open.ToDictionary(issue => issue.Id);
         var asked = blocks.Select(block => block.Blocker).Concat(outside).Where(id => !issues.ContainsKey(id)).ToHashSet();
@@ -77,6 +72,27 @@ internal sealed partial class LinearReader
             // Linear leaves an archived ticket out of the answer, and its link goes with it.
             blocks.Where(block => issues.ContainsKey(block.Blocker)).ToLookup(block => block.Blocked, block => issues[block.Blocker]),
             nodes.ToDictionary(node => Text(node, "id"), Priority));
+    }
+
+    // The Project's tickets that block a free ticket outside it. Few tickets have more than ten links into them; those
+    // are read again by id, many to a request.
+    private async Task<List<Block>> BlocksIntoOthersAsync(string projectId, CancellationToken ct)
+    {
+        var free = new List<JsonElement>();
+        await PageAsync(FreeLinkedIssuesQuery, [], data => data.GetProperty("issues"),
+            node =>
+            {
+                if (ProjectOf(node) != projectId)
+                    free.Add(node);
+            }, ct);
+        var byLength = free.ToLookup(node => PageState(node.GetProperty("inverseRelations")).More);
+        var longer = await IssuesByIdAsync("LongLinkedIssues", 25, [.. byLength[true].Select(node => Text(node, "id"))],
+            $"id inverseRelations(first: 100) {BlockersPage}", ct);
+
+        var blocks = new List<Block>();
+        foreach (var node in byLength[false].Concat(longer))
+            blocks.AddRange((await BlockersAsync(node, ct)).Where(block => block.BlockerProject == projectId));
+        return blocks;
     }
 
     private async Task<List<Block>> BlockersAsync(JsonElement issue, CancellationToken ct)

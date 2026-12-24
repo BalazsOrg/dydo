@@ -21,6 +21,9 @@ internal sealed class LinearBoard
     /// <summary>What the first read of a ticket's comments holds; the rest is a page of its own.</summary>
     public const int CommentsRead = 50;
 
+    /// <summary>How many of the links into a ticket the survey's read of free tickets holds.</summary>
+    public const int LinksRead = 10;
+
     /// <summary>The Project's documents, by title.</summary>
     public List<string> Documents { get; } = [];
 
@@ -114,23 +117,24 @@ internal sealed class LinearBoard
             return Linked(call.Query);
 
         var window = LinearQueries.AsksForTheMapWindow(call);
-        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "SurveyLinkedIssues")
+        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
 
         if (call.Operation == "FreeLinkedIssues")
-            return Whole(_issues.Values.Where(issue => !issue.Archived && IsOpen(issue) && issue.Assignee is null && HasRelated(issue)));
+            return Whole(_issues.Values.Where(issue => !issue.Archived && IsOpen(issue) && issue.Assignee is null && HasRelated(issue)), LinksRead);
 
         var board = call.Operation == "BoardIssues";
         var reviews = LinearQueries.AsksForCompletedReviews(call);
         var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
-            .OrderBy(issue => issue.Number).Select(NodeOf).ToList();
+            .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
         return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
     }
 
-    private string Whole(IEnumerable<Item> issues) => LinkedPage([.. issues.Select(issue => NodeOf(issue).Trim()[1..^1])]);
+    private string Whole(IEnumerable<Item> issues, int links = int.MaxValue) =>
+        LinkedPage([.. issues.Select(issue => NodeOf(issue, links).Trim()[1..^1])]);
 
     // Linear's hasRelatedRelations: a `related` link, or a `blocks` link with a closed end, in either direction.
     private bool HasRelated(Item issue) =>
@@ -180,13 +184,13 @@ internal sealed class LinearBoard
             """;
     }
 
-    private string NodeOf(Item issue) => Node(
+    private string NodeOf(Item issue, int links = int.MaxValue) => Node(
         Json(issue), activity: Activity(issue),
         relations: Connection(string.Join(",", _relations.Where(r => r.From == issue.Number)
             .Select(r => Outgoing(r.Id, r.Type, FarEnd(r.To))))),
-        inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number)
+        inverseRelations: Connection(string.Join(",", _relations.Where(r => r.To == issue.Number).Take(links)
             .Select(r => Incoming(r.Id, r.Type, FarEnd(r.From)))),
-            more: Overflowing.Contains(issue.Number), cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
+            more: Overflowing.Contains(issue.Number) || _relations.Count(r => r.To == issue.Number) > links, cursor: Overflowing.Contains(issue.Number) ? "i1" : null));
 
     private string FarEnd(int number) => $"\"id\":\"id-{number}\",\"project\":{_issues[number].Project}";
 

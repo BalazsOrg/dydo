@@ -223,6 +223,18 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4189 a ticket outside the Project with more links than one read holds loses the Project's blocker among them")]
+    public void ALinkedIssue_WithManyLinks_IsStillUnblocked()
+    {
+        _board.Add(1, "completed").Add(300, "backlog", project: InOther);
+        for (var n = 2; n <= LinearBoard.LinksRead + 1; n++)
+            _board.Add(n, "completed", project: InOther).Related(n, 300);
+        _board.Blocks(1, 300);
+
+        Assert.Equal(["unblocked DYD-300"], Survey().Keys);
+    }
+
+    [Fact]
     [Trait("Job", "contract: DR 063 §2 (the survey reads every page of the Project's open tickets, and every page of what blocks one)")]
     public void TheSurvey_ReadsEveryIssuePage_AndEveryRelationPage()
     {

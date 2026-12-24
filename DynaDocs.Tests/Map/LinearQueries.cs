@@ -71,6 +71,9 @@ internal static class LinearQueries
                 nodes { id project { id } {{Blockers}} } {{PageInfo}} }
             }
             """,
+        ["LongLinkedIssues"] = $$"""
+            query LongLinkedIssues($after: String) { issues(after: $after) { nodes { id {{Blockers}} } {{PageInfo}} } }
+            """,
         ["SurveyLinkedIssues"] = $$"""
             query SurveyLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
