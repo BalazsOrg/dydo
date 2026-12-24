@@ -55,7 +55,7 @@ public sealed class DytestGreenTests : DytestCase
 
         Assert.StartsWith((exit == 1 ? "refused: " : "error: ") + $"the PR changes source DYTEST covers ({Listed}), and DYTEST ", stderr, StringComparison.Ordinal);
         Assert.Equal(answer == "red", stderr.Contains("\n  selected native tests failed\nDYTEST does not name a test that failed: ", StringComparison.Ordinal));
-        Assert.Equal(answer is "missing" or "not installed", stderr.Contains("To get one, in a clean checkout", StringComparison.Ordinal));
+        Assert.Equal(answer is "missing" or "not installed", stderr.Contains("To get a green, in a clean checkout", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -96,6 +96,38 @@ public sealed class DytestGreenTests : DytestCase
         }, flaw == "an exit code that differs" ? 1 : null);
 
         AssertStops(exit, exit == 1 ? "leaves out app, which owns source the PR changes" : "DYTEST");
+    }
+
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a red says that DYTEST names no failing test only when a test failed")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (a red lists the failures, and where to look when it names none)")]
+    [InlineData("selected native tests failed", true)]
+    [InlineData("Tests/WidgetTests.cs::Widget: no level", false)]
+    [InlineData("Source/Widget.cs::Widget.Turn: cognitive complexity above 20", false)]
+    public void ARed_PointsToTheTestCommand_OnlyWhenATestFailed(string failure, bool points)
+    {
+        OnTarget(Profile());
+        OnTicket((Listed, "two\n"));
+        Dytest("red", answer => answer["gate"]!["failures"] = new JsonArray(failure));
+
+        var stderr = AssertStops(1, $"\n  {failure}\n");
+
+        Assert.Equal(points, stderr.Contains("DYTEST does not name a test that failed: ", StringComparison.Ordinal));
+    }
+
+    // Python writes a file name that is not UTF-8 as half a character, which .NET reads as no text at all.
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("an answer that holds half a character is still answered, not thrown over")]
+    [Trait("Job", "edge: DYD-4286 text in DYTEST's answer that is not Unicode ends in a named refusal")]
+    public void AnAnswerWithHalfACharacter_IsStillRead()
+    {
+        OnTarget(Profile());
+        OnTicket((Listed, "two\n"));
+        Dytest("missing");
+        var whole = _m.Scenario.Dytest!;
+        _m.Scenario.Dytest = arguments => whole(arguments) is { } reply ? reply with { Output = reply.Output.Replace("the reason DYTEST gives", "\\udcff", StringComparison.Ordinal) } : null;
+
+        AssertStops(1, "in this checkout: it gave no reason");
     }
 
     [Theory]

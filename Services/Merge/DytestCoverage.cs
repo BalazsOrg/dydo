@@ -19,6 +19,9 @@ internal sealed class DytestCoverage
     private static readonly HashSet<string> Measured =
         new([".py", ".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"], StringComparer.Ordinal);
 
+    // The kinds of source DYTEST lets a profile leave out; it refuses a profile that names another.
+    private static readonly HashSet<string> Excludable = new(["generated", "vendor", "minified"], StringComparer.Ordinal);
+
     private readonly Dictionary<string, string?> _parents = [];
     private readonly List<(string Pattern, IReadOnlyList<string> Owners)> _sources = [];
     private readonly List<string> _excluded = [];
@@ -35,10 +38,27 @@ internal sealed class DytestCoverage
     {
         if (text == null)
             return new DytestCoverage($"this project has no {ProfileName}");
-        var profile = Parse(text);
-        if (At(profile, "gate") is not JsonObject gate)
+        try
+        {
+            return Read(Parse(text));
+        }
+        catch (InvalidOperationException)
+        {
+            // .NET's word for half of a character that JSON writes as two.
+            throw new InvalidDataException("it holds text that is not Unicode");
+        }
+    }
+
+    // What DYTEST refuses to load is an error here too: read as "covers nothing", it would let listed source pass unasked.
+    private static DytestCoverage Read(JsonObject profile)
+    {
+        if (!profile.ContainsKey("gate"))
             return new DytestCoverage($"{ProfileName} has no gate");
-        if (!Flag(gate, "enabled"))
+        if (profile["gate"] is not JsonObject gate)
+            throw new InvalidDataException("gate is not an object");
+        if (gate["enabled"] is not JsonValue value || !value.TryGetValue<bool>(out var enabled))
+            throw new InvalidDataException("gate.enabled is not true or false");
+        if (!enabled)
             return new DytestCoverage($"the gate in {ProfileName} is turned off");
         var coverage = new DytestCoverage(null);
         foreach (var row in Rows(profile, "registry"))
@@ -46,7 +66,7 @@ internal sealed class DytestCoverage
         foreach (var row in Rows(gate, "sources"))
             coverage._sources.Add((Pattern(row), coverage.Owners(row)));
         if (gate.ContainsKey("exclusions"))
-            coverage._excluded.AddRange(Rows(gate, "exclusions").Select(Pattern));
+            coverage._excluded.AddRange(Rows(gate, "exclusions").Select(Excluded));
         coverage._testRoots.AddRange(Items(profile, "routes").SelectMany(route => Items(route, "test_roots")).Select(folder => Text(folder)).OfType<string>());
         return coverage._sources.Count > 0 ? coverage : new DytestCoverage($"the gate in {ProfileName} lists no source");
     }
@@ -84,7 +104,7 @@ internal sealed class DytestCoverage
     private IEnumerable<(string Pattern, IReadOnlyList<string> Owners)> Matching(string path) =>
         _sources.Where(source => PythonGlob.IsMatch(path, source.Pattern));
 
-    private static JsonNode Parse(string text)
+    private static JsonObject Parse(string text)
     {
         try
         {
@@ -102,12 +122,23 @@ internal sealed class DytestCoverage
             : throw new InvalidDataException($"{name} is not a list of objects");
 
     private static string Name(JsonNode row, string name) =>
-        Text(row, name) is { Length: > 0 } value ? value : throw new InvalidDataException($"an entry has no {name}");
+        Text(row, name) is { Length: > 0 } value ? value : throw new InvalidDataException($"an entry's {name} is missing or is no text");
 
     private static string Pattern(JsonNode row) =>
-        Name(row, "pattern") is var pattern && !pattern.Contains('\\')
+        Name(row, "pattern") is var pattern && !pattern.Contains('\\') && !pattern.Contains(':') && !pattern.Split('/').Any(part => part is "" or "." or "..")
             ? pattern
-            : throw new InvalidDataException($"the pattern '{pattern}' has a backslash, which DYTEST refuses: write folders with /");
+            : throw new InvalidDataException($"DYTEST refuses the pattern '{pattern}': write it from the project's root, with / between folders and without . or ..");
+
+    private static string Excluded(JsonNode row)
+    {
+        var pattern = Pattern(row);
+        if (Text(row, "kind") is not { } kind || !Excludable.Contains(kind))
+            throw new InvalidDataException($"the exclusion of '{pattern}' is not of the kind generated, vendor or minified");
+        _ = Name(row, "reason");
+        return row.AsObject().Count == 3
+            ? pattern
+            : throw new InvalidDataException($"the exclusion of '{pattern}' has a field DYTEST does not know");
+    }
 
     private List<string> Owners(JsonNode row)
     {

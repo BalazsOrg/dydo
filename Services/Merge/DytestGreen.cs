@@ -14,6 +14,7 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
 {
     private const string NotCovered = "not covered by DYTEST";
     private const int Named = 5;
+    private const string TestsFailed = "selected native tests failed";
 
     // dytest.gate-receipt/v1's answers, each with the one exit code DYTEST gives it.
     private static readonly Dictionary<string, int> Exits = new() { ["green"] = 0, ["red"] = 1, ["missing"] = 2, ["error"] = 4 };
@@ -80,7 +81,7 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
     {
         if (Text(answer, "gate", "status") != "passed" || Text(answer, "gate", "pinned", "target") != pin || Text(answer, "receipt", "run_id") is not { Length: > 0 } run
             || At(answer, "gate", "reused", "count") is not JsonValue count || !count.TryGetValue<int>(out var tests) || tests < 1)
-            throw MergeStop.ToolError($"DYTEST's green for the combined tree {Short(tree)} does not name a passed gate with tests on {Short(pin)}; nothing merged");
+            throw MergeStop.ToolError($"DYTEST's green for the combined tree {Short(tree)} does not name a passed gate with tests on {Short(pin)}; nothing merged. Check that tests name {string.Join(", ", features)}, and run the gate again");
         if (Items(answer, "gate", "exclusions").Select(row => Text(row, "path") ?? "").Intersect(scope.Covered).ToList() is { Count: > 0 } skipped)
             throw MergeStop.ToolError($"DYTEST's green for the combined tree {Short(tree)} leaves out {DytestScope.List(skipped)}, which dydo reads the profile to cover; nothing merged");
         var ran = Items(answer, "selection", "families").Select(family => Text(family)).ToHashSet();
@@ -92,7 +93,7 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
 
     private IEnumerable<string> Steps(IEnumerable<string> features) =>
     [
-        "To get one, in a clean checkout of this project, run these, and then dydo merge again in the same folder:",
+        "To get a green, in a clean checkout of this project, run these, and then dydo merge again in the same folder:",
         $"  git switch --detach {pin}",
         $"  git merge --no-ff --no-edit {sha}",
         "  (build the project, if its tests need a build)",
@@ -106,7 +107,8 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
         var lines = failures.Take(Named).Select(failure => $"  {failure}").ToList();
         if (failures.Count > Named)
             lines.Add($"  and {failures.Count - Named} more");
-        lines.Add("DYTEST does not name a test that failed: run the project's own test command in this checkout to see it.");
+        if (failures.Count == 0 || failures.Contains(TestsFailed))
+            lines.Add("DYTEST does not name a test that failed: run the project's own test command in this checkout to see it.");
         return lines;
     }
 

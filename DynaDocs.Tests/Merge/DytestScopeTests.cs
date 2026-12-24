@@ -14,7 +14,7 @@ public sealed class DytestScopeTests : DytestCase
 {
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a project without DYTEST, or without a gate, still merges and is told that nothing was covered")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (a project without DYTEST still merges, and is told so)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (a project without DYTEST still merges, and is told so)")]
     [InlineData("no profile", "this project has no dytest.profile.json")]
     [InlineData("no gate", "dytest.profile.json has no gate")]
     [InlineData("gate off", "the gate in dytest.profile.json is turned off")]
@@ -35,7 +35,7 @@ public sealed class DytestScopeTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a change outside the listed source merges and is told it was not covered")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (a change DYTEST does not cover is said to be not covered, never green)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (a change DYTEST does not cover is said to be not covered, never green)")]
     [InlineData("docs/widget.md")]
     [InlineData("Other/Widget.cs")]
     [InlineData("source/Widget.cs")]
@@ -89,16 +89,16 @@ public sealed class DytestScopeTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a profile that cannot be read is refused with what is wrong, since what it covers is unknown")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (an unreadable profile is never read as covering nothing)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (an unreadable profile is never read as covering nothing)")]
     [InlineData("{", "it is not JSON: ")]
     [InlineData("[]", "it is not a JSON object")]
     [InlineData("""{ "gate": { "enabled": true, "sources": [] } }""", "registry is not a list of objects")]
     [InlineData("""{ "registry": [], "gate": { "enabled": true } }""", "sources is not a list of objects")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{}] } }""", "an entry has no pattern")]
+    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{}] } }""", "an entry's pattern is missing or is no text")]
     [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs" }] } }""", "the source 'a.cs' has no owners")]
     [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs", "owners": ["b"] }] } }""", "the registry leads 'b' to no top feature")]
     [InlineData("""{ "registry": [{ "id": "b", "parent": "b" }], "gate": { "enabled": true, "sources": [{ "pattern": "a.cs", "owners": ["b"] }] } }""", "the registry leads 'b' to no top feature")]
-    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a\\b.cs", "owners": ["b"] }] } }""", "the pattern 'a\\b.cs' has a backslash")]
+    [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [{ "pattern": "a\\b.cs", "owners": ["b"] }] } }""", "DYTEST refuses the pattern 'a\\b.cs'")]
     [InlineData("""{ "registry": [], "gate": { "enabled": true }, "gate": {} }""", "it is not JSON: ")]
     [InlineData("""{ "registry": [], "gate": { "enabled": true, "sources": [], "exclusions": {} } }""", "exclusions is not a list of objects")]
     public void AProfileThatCannotBeRead_IsRefused(string profile, string why)
@@ -122,7 +122,7 @@ public sealed class DytestScopeTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a listed file of any type DYTEST measures needs its green")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (every type DYTEST 0.2.0 measures is covered)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (every type DYTEST 0.2.0 measures is covered)")]
     [InlineData(".py")]
     [InlineData(".cs")]
     [InlineData(".ts")]
@@ -221,7 +221,7 @@ public sealed class DytestScopeTests : DytestCase
     // Both ways through that the refusal names.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("source listed in the PR that adds it needs a green like any other, whatever the PR takes away")]
-    [Trait("Job", "contract: DYD-4244 (the refusal's first way through works)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (the refusal's first way through works)")]
     public void AddedSourceThatIsListed_NeedsAGreen()
     {
         OnTarget(Profile());
@@ -237,7 +237,7 @@ public sealed class DytestScopeTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR may take a listed file away while it changes other source, or adds a test or a file that is no source")]
-    [Trait("Job", "contract: DYD-4244 (only added source is held against a PR that takes a listed file away)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (only added source is held against a PR that takes a listed file away)")]
     [InlineData("caller.cs")]
     [InlineData("Tests/NewTests.cs")]
     [InlineData("Other/Widget.csx")]
@@ -281,7 +281,7 @@ public sealed class DytestScopeTests : DytestCase
 
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR may shorten the list for files it does not change")]
-    [Trait("Job", "contract: DYD-3496, decision of 24 December (only a PR's own change may not leave the list)")]
+    [Trait("Job", "contract: dydo-merge-dytest.md (only a PR's own change may not leave the list)")]
     public void APrThatTakesOtherFilesOffTheList_Merges()
     {
         OnTarget(Profile("""[{ "pattern": "Source/*.cs", "owners": ["app"] }, { "pattern": "Old/*.cs", "owners": ["app"] }]"""));
