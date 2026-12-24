@@ -3,7 +3,8 @@
   "project": {"id": "dydo", "repository": "BalazsOrg/dydo", "root": "."},
   "registry": [
     {"id": "dydo", "parent": null, "symbol": "Dydo"},
-    {"id": "dydo.test", "parent": "dydo", "symbol": "DydoTest"}
+    {"id": "dydo.test", "parent": "dydo", "symbol": "DydoTest"},
+    {"id": "dydo.merge", "parent": "dydo", "symbol": "DydoMerge"}
   ],
   "routes": [{
     "id": "dotnet", "adapter": "dotnet-xunit", "stack_group": "dotnet",
@@ -28,7 +29,9 @@
   "gate": {
     "enabled": true,
     "sources": [
-      {"pattern": "Commands/TestCommand.cs", "owners": ["dydo.test"]}
+      {"pattern": "Commands/TestCommand.cs", "owners": ["dydo.test"]},
+      {"pattern": "Commands/MergeCommand.cs", "owners": ["dydo.merge"]},
+      {"pattern": "Services/Merge/*.cs", "owners": ["dydo.merge"]}
     ],
     "producers": {
       "csharp": {"argv": ["dotnet", "{producers}/csharp/out/Dytest.GateProducer.dll", "{request}", "{response}"],
