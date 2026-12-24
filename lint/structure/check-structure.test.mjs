@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +39,18 @@ test('invalid arguments show the command for the entry point in use', () => {
     assert.match(guidance, /defaults to the Git worktree/);
     assert.match(guidance, /Use - for source-relative git ls-files -z input/);
   }
+});
+
+// Job: trap: DYD-4252, on Windows a git.exe the checked repository holds ran in place of the installed git.
+test('a git.exe in the checked repository is not taken for the installed git', {
+  skip: process.platform !== 'win32' && 'only Windows looks in the current folder before PATH',
+}, t => {
+  const repository = mkdtempSync(join(tmpdir(), 'dydo-structure-'));
+  t.after(() => rmSync(repository, { recursive: true, force: true }));
+  writeFileSync(join(repository, 'index.ts'), 'export {};\n');
+  for (const args of [['init', '-q'], ['add', 'index.ts']]) execFileSync('git', args, { cwd: repository });
+  copyFileSync(join(process.env.SystemRoot, 'System32', 'cmd.exe'), join(repository, 'git.exe'));
+  assert.deepEqual(run(['frontend', repository], 0), []);
 });
 
 // Job: contract: DYD-1610 via LC-1977 G5 and LC-1976 G2, at most 15 direct source files.
