@@ -27,4 +27,4 @@ A `testing.runner` that is a bare name of a file in the project's own root has t
   `Services/Statechart/StatechartPrerequisites.cs`
 - `DynaDocs.Tests/Services/InstalledProgramTests.cs`, `InstalledProgramWindowsTests.cs`, and the Windows tests CI runs in
   `DynaDocs.Tests/coverage/dotnet-platforms.json`
-- `dydo-commands-utilities.md` in `dydo/` and `Scaffold/`, and this entry
+- `dydo/reference/configuration.md` and this entry

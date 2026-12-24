@@ -85,7 +85,8 @@ fields. The 3.x runtime ignores those unknown properties safely. A fresh initial
 `structure.root` and no retired fields. A role is a plain skill folder, not a configuration entry.
 
 `testing` is optional. When present, it must be an object containing a nonempty `runner` array of
-strings, whose first item is a nonblank executable. The launcher starts that executable directly from
+strings, whose first item is a nonblank executable. A bare name is looked up on PATH only; name a file
+of the project's own by its path, such as `./run.sh`. The launcher starts that executable directly from
 the directory containing the nearest `dydo.json`, appends the caller's arguments without shell parsing,
 and inherits the terminal streams.
 
