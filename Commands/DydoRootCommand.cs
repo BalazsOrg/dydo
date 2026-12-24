@@ -24,7 +24,8 @@ public static class DydoRootCommand
         rootCommand.Subcommands.Add(CompletionsCommand.Create());
         rootCommand.Subcommands.Add(CompleteCommand.Create());
         rootCommand.Subcommands.Add(ValidateCommand.Create());
-        rootCommand.Subcommands.Add(GapCheckCommand.Create());
+        rootCommand.Subcommands.Add(CodeCheckCommand.Create());
+        rootCommand.Subcommands.Add(CodeCheckCommand.CreateAlias());
         rootCommand.Subcommands.Add(TestCommand.Create());
         rootCommand.Subcommands.Add(MapCommand.Create());
         rootCommand.Subcommands.Add(SurveyCommand.Create());

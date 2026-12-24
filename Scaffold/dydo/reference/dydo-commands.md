@@ -133,9 +133,9 @@ project. `dydo help` prints the one-screen summary;
 
 [Testing Command](./dydo-commands-utilities.md#testing-command)
 
-### dydo gap-check
+### dydo code-check
 
-[dydo gap-check](./dydo-commands-utilities.md#dydo-gap-check)
+[dydo code-check](./dydo-commands-utilities.md#dydo-code-check)
 
 ### dydo test
 

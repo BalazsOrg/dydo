@@ -7,7 +7,7 @@ public static class CompletionProvider
     private static readonly string[] TopLevelCommands =
     [
         "check", "fix", "index", "init", "adopt", "graph", "guard",
-        "completions", "validate", "gap-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
+        "completions", "validate", "code-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
         "archive", "mode", "statechart", "usage", "version", "help"
     ];
 
