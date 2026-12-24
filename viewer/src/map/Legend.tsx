@@ -12,6 +12,9 @@ export function Legend() {
       <div className="legend-row">
         <span className="legend-swatch external-swatch" /> ticket outside this Project
       </div>
+      <div className="legend-row">
+        <span className="legend-swatch chain-swatch">⛓</span> blocked from outside its group
+      </div>
     </div>
   );
 }

@@ -35,6 +35,18 @@ export interface Issue {
   /** ISO timestamps; `closedAt` is null while the issue is open. */
   createdAt: string;
   closedAt: string | null;
+  /** Null when there is none to show, and for an issue outside the Project. */
+  work: Work | null;
+}
+
+/** What Linear records of the work on an issue, computed as `dydo survey board` does. */
+export interface Work {
+  /** The started sub-issues and Reviews. */
+  now: { identifier: string; title: string }[];
+  /** The latest completed Review's, with its key: `PASS DYD-12`, `FAIL DYD-12` or `unknown …`. */
+  verdict: string | null;
+  /** In progress, and no sign of life for two hours. */
+  quiet: boolean;
 }
 
 export interface Relation {

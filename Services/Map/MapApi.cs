@@ -52,7 +52,7 @@ internal sealed class MapApi(LinearReader linear, MapSnapshotCache? cache = null
         await gate.WaitAsync(ct);
         try
         {
-            var graph = await linear.GetGraphAsync(project, ct);
+            var graph = await linear.GetGraphAsync(project, DateTimeOffset.UtcNow, ct);
             var graphId = Guid.TryParse(graph.Project.Id, out var parsed) ? parsed.ToString("D") : graph.Project.Id;
             if (graphId != key) throw new InvalidOperationException("Linear returned a different project.");
             if (cache is not null) await cache.WriteAsync(new(graph, DateTimeOffset.UtcNow), ct);

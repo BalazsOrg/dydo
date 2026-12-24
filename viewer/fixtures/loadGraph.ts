@@ -7,7 +7,7 @@ const CAPTURED = '2026-10-02T00:00:00.000Z';
 /**
  * A captured graph as the API answers it now. The captures predate an issue's times (DYD-3250), so both are
  * derived: Linear numbers a team's issues as they are opened, here one a minute, and a closed issue was closed
- * when it was captured.
+ * when it was captured. Nor do they say what runs on an issue (DYD-3252).
  */
 export function loadGraph(name: string): Graph {
   const graph = JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf-8')) as Graph;
@@ -20,5 +20,6 @@ function timed(issue: Issue): Issue {
     ...issue,
     createdAt: new Date(Date.parse('2026-09-01T00:00:00.000Z') + number * MINUTE).toISOString(),
     closedAt: ['completed', 'canceled', 'duplicate'].includes(issue.state.type) ? CAPTURED : null,
+    work: null,
   };
 }

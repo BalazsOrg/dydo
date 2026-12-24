@@ -22,15 +22,30 @@ internal static class LinearQueries
 
     private const string Incoming = $"nodes {{ id type issue {{ id }} }} {PageInfo}";
 
+    // What the survey reads of an issue's blockers.
+    private const string Blockers = $"inverseRelations {{ nodes {{ id type issue {{ id project {{ id }} }} }} {PageInfo} }}";
+
+    private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
+
     // The ids of the five tickets above an issue, and its relations with each far end's id alone.
     private const string Links = $$"""
         parent { id parent { id parent { id parent { id parent { id } } } } }
         relations { {{Outgoing}} } inverseRelations { {{Incoming}} }
         """;
 
+    // What the board and the map compute from besides: signs of life, thread links, verdicts and the parent's state.
+    private const string Work = $$"""
+        {{Issue}} {{Links}} updatedAt
+        parent { state { type } labels(first: 10) { nodes { name color } } }
+        attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
+        """;
+
     // Open tickets, and those closed in the last three days (dydo 4.0.0 S19).
     private const string MapWindow =
-        """or: [{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }]""";
+        """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }""";
+
+    private const string CompletedReviews =
+        """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
 
     public static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>
     {
@@ -45,19 +60,30 @@ internal static class LinearQueries
             """,
         ["ProjectIssues"] = $$"""
             query ProjectIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes {
-                {{Issue}}
-                relations { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
-                inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
+              project(id: $projectId) { id name issues(after: $after, filter: {{OpenTickets}}) { {{PageInfo}} nodes {
+                {{Issue}} {{Blockers}} } } }
             }
+            """,
+        // Linear's hasBlockedByRelations misses a ticket whose blockers are all closed (DYD-4189).
+        ["FreeLinkedIssues"] = $$"""
+            query FreeLinkedIssues($after: String) {
+              issues(after: $after, filter: { and: [{{OpenTickets}}, { assignee: { null: true } }, { hasRelatedRelations: { eq: true } }] }) {
+                nodes { id project { id } {{Blockers}} } {{PageInfo}} }
+            }
+            """,
+        ["LongLinkedIssues"] = $$"""
+            query LongLinkedIssues($after: String) { issues(after: $after) { nodes { id {{Blockers}} } {{PageInfo}} } }
+            """,
+        ["SurveyLinkedIssues"] = $$"""
+            query SurveyLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
         ["MapIssues"] = $$"""
             query MapIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes { {{Issue}} {{Links}} } } }
+              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes { {{Work}} } } }
             }
             """,
         ["MapAncestors"] = $$"""
-            query MapAncestors($after: String) { issues(after: $after) { nodes { {{Issue}} {{Links}} } {{PageInfo}} } }
+            query MapAncestors($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
             """,
         ["MapLinkedIssues"] = $$"""
             query MapLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
@@ -76,10 +102,7 @@ internal static class LinearQueries
               issues(after: $after, filter: { or: [
                 { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
                 { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
-              ] }) { {{PageInfo}} nodes {
-                {{Issue}} {{Links}} updatedAt
-                parent { state { type } labels(first: 10) { nodes { name color } } }
-                attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}} } } }
+              ] }) { {{PageInfo}} nodes { {{Work}} } } }
             }
             """,
         ["LinkedIssues"] = $$"""
@@ -88,19 +111,15 @@ internal static class LinearQueries
         ["IssueCommentsPage"] = $$"""
             query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
             """,
-        ["IssueRelationsPage"] = $$"""
-            query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {
-              issue(id: $id) {
-                relations(after: $after) { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
-                inverseRelations(after: $invAfter) { {{PageInfo}} nodes { id type issue { {{Issue}} } } }
-              }
-            }
-            """,
     };
 
-    /// <summary>Whether Linear would send <paramref name="call"/> only the tickets the map shows.</summary>
+    /// <summary>Whether <paramref name="call"/> filters its tickets to those the map shows.</summary>
     public static bool AsksForTheMapWindow(LinearCall call) =>
         Flat(call.Query).Contains(Flat(MapWindow), StringComparison.Ordinal);
+
+    /// <summary>Whether that filter lets completed Reviews through too, however old.</summary>
+    public static bool AsksForCompletedReviews(LinearCall call) =>
+        Flat(call.Query).Contains(Flat(CompletedReviews), StringComparison.Ordinal);
 
     /// <summary>Why Linear would not answer <paramref name="call"/> as the fake does, or null.</summary>
     public static string? Refusal(LinearCall call)

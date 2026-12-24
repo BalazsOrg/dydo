@@ -10,7 +10,7 @@ using DynaDocs.Services.Map;
 /// </summary>
 internal static partial class ClickRequests
 {
-    public static IEnumerable<string> Of(string key, LinearBoardRead.DetailsForIssue issue)
+    public static IEnumerable<string> Of(string key, LinearWork.DetailsForIssue issue)
     {
         var records = issue.Comments.Where(comment => !comment.IsReply)
             .Select(comment => (comment.Created, Match: Record().Match(comment.Body))).Where(record => record.Match.Success)

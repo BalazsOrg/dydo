@@ -189,14 +189,14 @@ def git(repo, *arguments, environment):
 
 
 def alive(pid):
-    """Running, and not a zombie its parent has yet to reap."""
+    """Running: neither a zombie its parent has yet to reap (Z) nor one being removed at this instant (X)."""
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, PermissionError):
         return False
     status = Path(f"/proc/{pid}/stat")
     try:
-        return not status.read_text().split(") ")[-1].startswith("Z")
+        return not status.read_text().split(") ")[-1].startswith(("Z", "X"))
     except OSError:
         return False
 

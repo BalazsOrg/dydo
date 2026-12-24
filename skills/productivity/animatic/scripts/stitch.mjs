@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { FPS, SR, pcm, withScratch, encodeArgs, comparisonArgs, volumeArgs } from "./media.mjs";
 import path from "node:path";
 import { outputs } from "./outputs.mjs";
+import { program } from "./programs.mjs";
 import { die, flags, ttsKey } from "./toolchain.mjs";
 import { voiceFile, toWav, saveRate, wordCount } from "./speech.mjs";
 
@@ -99,7 +100,7 @@ const stitch = async ({ movie: out, build, moments }) => {
     // Straight from the PNGs: each still converted to yuv420p once, then
     // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
     const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
-    return spawnSync("ffmpeg", encodeArgs(list, track, frames, keys, movie), { encoding: "utf8" });
+    return spawnSync(program("ffmpeg"), encodeArgs(list, track, frames, keys, movie), { encoding: "utf8" });
   }, path.dirname(out));
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr}`);
   fs.writeFileSync(outputs.stage(path.join(build, "timeline.json")), JSON.stringify(timeline, null, 2));
@@ -113,7 +114,7 @@ const stitch = async ({ movie: out, build, moments }) => {
 
 const ff = (args) =>
   new Promise((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-hide_banner", "-nostats", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(program("ffmpeg"), ["-hide_banner", "-nostats", ...args], { stdio: ["ignore", "pipe", "pipe"] });
     let text = "";
     p.stdout.on("data", (d) => (text += d));
     p.stderr.on("data", (d) => (text += d));
@@ -127,7 +128,7 @@ const ff = (args) =>
 // voice audible.
 const verify = async ({ movie: out, timeline, images, total, frames }) => {
   const problems = [];
-  const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,avg_frame_rate,nb_frames,pix_fmt", "-of", "json", out]).toString());
+  const info = JSON.parse(execFileSync(program("ffprobe"), ["-v", "error", "-show_entries", "format=duration:stream=codec_type,avg_frame_rate,nb_frames,pix_fmt", "-of", "json", out]).toString());
   const types = info.streams.map((s) => s.codec_type).sort().join(",");
   const video = info.streams.find((s) => s.codec_type === "video") ?? {};
   const len = Number(info.format.duration);

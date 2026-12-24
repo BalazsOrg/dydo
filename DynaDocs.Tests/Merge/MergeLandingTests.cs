@@ -1,7 +1,9 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
+using DynaDocs.Commands;
 using DynaDocs.Utils;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -22,6 +24,7 @@ public sealed class MergeLandingTests : IDisposable
     public void Dispose() => _s.Dispose();
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("POST merges names the validated base and the SHA, after re-reading the ref; the receipt names the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (POST merges names the validated base and the SHA, after re-reading the ref; the receipt names the pin)")]
     public void AReviewedGreenPr_LandsOnceOnItsFeatureBase()
     {
@@ -37,6 +40,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the commit message: title line, PR title, and the Dydo-Merge, Reviewed-Candidate, Target-Tip and Review trailers")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the commit message: title line, PR title, and the Dydo-Merge, Reviewed-Candidate, Target-Tip and Review trailers)")]
     public void TheMergeCommitMessage_CarriesTheTrailers()
     {
@@ -49,6 +53,7 @@ public sealed class MergeLandingTests : IDisposable
 
     // Two builds can share a version: the installed 3.6.0 and a later build of the branch both said "dydo 3.6.0".
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the Dydo-Merge trailer names the build that ran: version, the assembly's own id and its source commit")]
     [Trait("Job", "contract: DYD-903 (the Dydo-Merge trailer names the build that ran: version, the assembly's own id and its source commit)")]
     public void TheTrailer_NamesTheBuildThatRan()
     {
@@ -61,6 +66,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the ref read again just before the POST refuses when it left the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the ref read again just before the POST refuses when it left the pin); trap: DYD-523")]
     public void ATipThatMovedBeforeThePost_IsRefused_AndNothingMerges()
     {
@@ -74,6 +80,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a conflict, 409, is refused for the change's own captain; nothing merges")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a conflict, 409, is refused for the change's own captain; nothing merges)")]
     public void AConflict_IsRefusedForTheChangesCaptain()
     {
@@ -88,6 +95,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a base gone when the merge arrives, 404, is refused; nothing merges")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a base gone when the merge arrives, 404, is refused; nothing merges)")]
     public void ABaseGoneWhenTheMergeArrives_IsRefused()
     {
@@ -101,6 +109,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an unexpected GitHub answer such as a 403, 422 or ruleset rejection is a tool error with GitHub's message")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (an unexpected GitHub answer such as a 403, 422 or ruleset rejection is a tool error with GitHub's message)")]
     [InlineData(403, "Resource not accessible by integration")]
     [InlineData(422, "Validation Failed")]
@@ -117,6 +126,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a SHA already in the base is already integrated, exit 0")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a SHA already in the base is already integrated, exit 0)")]
     public void AShaAlreadyInTheBase_IsAlreadyIntegrated()
     {
@@ -130,6 +140,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a rerun after a lost answer is safe: exit 0, no second merge")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a rerun after a lost answer is safe: exit 0, no second merge)")]
     [InlineData("closed and integrated")]
     [InlineData("still shows open, GitHub answers 204")]
@@ -157,6 +168,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge that landed on another tip exits 2 naming the merge, its first parent and the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a merge that landed on another tip exits 2 naming the merge, its first parent and the pin)")]
     [InlineData("moved", "first parent is 777777777777, not the pinned 111111111111")]
     [InlineData("no parents", "first parent is unnamed, not the pinned 111111111111")]
@@ -179,6 +191,7 @@ public sealed class MergeLandingTests : IDisposable
 
     // GitHub marks a PR merged asynchronously (DYD-535): after a successful write the receipt never says no.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no); trap: DYD-535")]
     [InlineData("marked at once", "yes", 0)]
     [InlineData("marked on the third reread", "yes", 2)]
@@ -240,6 +253,7 @@ public sealed class MergeLandingTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a warning line follows when the default branch changed during the run")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a warning line follows when the default branch changed during the run)")]
     public void ADefaultBranchSwitchedDuringTheRun_IsWarned()
     {

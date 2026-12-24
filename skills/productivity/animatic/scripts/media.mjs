@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { program } from "./programs.mjs";
 
 export const FPS = 30;
 export const SR = 48000;
@@ -76,7 +77,7 @@ export async function checkConversion(recording = false) {
     const raw = path.join(dir, "source.wav");
     const wav = path.join(dir, "converted.wav");
     fs.writeFileSync(raw, source);
-    const result = spawnSync("ffmpeg", wavArgs(raw, wav));
+    const result = spawnSync(program("ffmpeg"), wavArgs(raw, wav));
     return result.status === 0 && fs.existsSync(wav) && pcm(wav)?.length === 2 * SR / 20;
   });
 }
@@ -100,7 +101,7 @@ export function volumeArgs(out) {
 }
 
 function hasStreams(input) {
-  const probe = spawnSync("ffprobe", [
+  const probe = spawnSync(program("ffprobe"), [
     "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", input,
   ], { encoding: "utf8" });
   if (probe.status !== 0) return false;
@@ -114,7 +115,7 @@ function hasStreams(input) {
 }
 
 function canVerify(args, expected) {
-  const result = spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...args], { encoding: "utf8" });
+  const result = spawnSync(program("ffmpeg"), ["-hide_banner", "-nostats", ...args], { encoding: "utf8" });
   return result.status === 0 && expected.test(result.stdout + result.stderr);
 }
 
@@ -125,7 +126,7 @@ export function checkMedia() {
   const wav = fileURLToPath(new URL("../probe/track.wav", import.meta.url));
   return withScratch(dir => {
     const movie = path.join(dir, "sample.mp4");
-    const encoded = spawnSync("ffmpeg", encodeArgs(list, wav, 3, "0.0000", movie));
+    const encoded = spawnSync(program("ffmpeg"), encodeArgs(list, wav, 3, "0.0000", movie));
     if (encoded.status !== 0 || !hasStreams(movie)) {
       return "Cannot verify PNG concat, WAV, libx264 and AAC in a faststart MP4";
     }

@@ -37,6 +37,10 @@ internal static class LinearJson
         "parent":{{parent}},"team":{"id":"t-dyd","key":"DYD"},"project":{{project}}{{(labels == null ? "" : $",\"labels\":{labels}")}}{{(priority == null ? "" : $",\"priority\":{priority}")}}
         """;
 
+    /// <summary>What an issue's <c>parent</c> says of the issue above it.</summary>
+    public static string Parent(int number) =>
+        $$"""{"id":"id-{{number}}","identifier":"DYD-{{number}}","state":{{State("started")}},"labels":{{Labels()}}}""";
+
     /// <summary>The same <see cref="Issue"/>, archived.</summary>
     public static string Archived(string issue) =>
         issue.Replace("\"archivedAt\":null", "\"archivedAt\":\"2026-09-01T00:00:00.000Z\"", StringComparison.Ordinal);
@@ -57,8 +61,11 @@ internal static class LinearJson
     public static string Incoming(string relationId, string type, string farEnd) =>
         $$"""{"id":"{{relationId}}","type":"{{type}}","issue":{{{farEnd}}} }""";
 
-    public static string Node(string issue, string? relations = null, string? inverseRelations = null) =>
-        $$"""{{{issue}},"relations":{{relations ?? Connection("")}},"inverseRelations":{{inverseRelations ?? Connection("")}}}""";
+    /// <param name="activity">Its <c>updatedAt</c>, attachments and comments; quiet since it was opened, with none, by default.</param>
+    public static string Node(string issue, string? relations = null, string? inverseRelations = null, string? activity = null) => $$"""
+        {{{issue}},{{activity ?? $"\"updatedAt\":\"2026-12-01T09:00:00.000Z\",\"attachments\":{Connection("")},\"comments\":{Connection("")}"}},
+         "relations":{{relations ?? Connection("")}},"inverseRelations":{{inverseRelations ?? Connection("")}}}
+        """;
 
     public static string IssuesPage(string nodes, bool more = false, string? cursor = null, string projectId = ProjectId) =>
         $$"""{"data":{"project":{"id":"{{projectId}}","name":"Map","url":"https://linear.app/x/project/map-25acbbb9a90b","issues":{{Connection(nodes, more, cursor)}} } } }""";
@@ -66,9 +73,6 @@ internal static class LinearJson
     /// <summary>The issues a query named by id.</summary>
     public static string LinkedPage(params string[] issues) =>
         $$"""{"data":{"issues":{{Connection(string.Join(",", issues.Select(issue => $"{{{issue}}}")))}} } }""";
-
-    public static string RelationsPage(string relations, string inverseRelations) =>
-        $$"""{"data":{"issue":{"relations":{{relations}},"inverseRelations":{{inverseRelations}} } } }""";
 
     /// <summary>A further page of one of an issue's lists, such as <c>relations</c>.</summary>
     public static string MorePage(string list, string connection) => $$"""{"data":{"issue":{"{{list}}":{{connection}} } } }""";

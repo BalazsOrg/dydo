@@ -45,7 +45,9 @@ Local changes:
   Native lifecycle tests retain real tool execution with absolute, relative, bare and
   unset `JAVA`, and controlled failure tests cover ownership and cleanup errors.
 - Windows tool launches and recurring test subprocesses request hidden consoles,
-  including Java discovery, real TLC and idle lifecycle fixtures.
+  including Java discovery, real TLC and idle lifecycle fixtures. The job guard starts
+  PowerShell by its full path, so no file in the caller's folder takes its place;
+  `kill.ts`, which names `taskkill` alone, is reached on POSIX only.
   Job ownership, handshakes, termination and cleanup remain intact.
 - Tests serialize files, normalize plain TLC line endings, and explicitly skip the
   upstream POSIX CLI/recording harness on Windows. All original cases remain for POSIX.

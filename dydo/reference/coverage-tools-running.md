@@ -205,7 +205,7 @@ holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and 
 lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
 tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
 `dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
-only the `dydo.test` feature's tests are owned. The rest of the suite still runs through
+only the tests of the features `dydo.test` and `dydo.merge` are owned. The rest of the suite still runs through
 `run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
 
 The gate checks every test file changed since the base, whatever feature you name. It refuses one

@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { MapNode } from '../graph/mapModel';
+import { NO_SIGNALS, type MapNode } from '../graph/mapModel';
 import { makeIssue } from '../graph/testIssues';
 import { ThemeContext } from '../theme/useTheme';
 import type { Theme } from '../theme/theme';
@@ -23,6 +23,7 @@ const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode 
   closed: false,
   collapsed: false,
   descendants: kind === 'plate' ? 2 : 0,
+  signals: NO_SIGNALS,
   ...overrides,
 });
 

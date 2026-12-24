@@ -50,7 +50,9 @@ public sealed class SurveyFindingsTests : IDisposable
     [InlineData(NoProject)]
     public void ALinkedIssue_WhoseBlockersInTheGraphAreClosed_IsUnblocked(string project)
     {
-        _board.Add(1, "completed").Add(9, "backlog", project: project).Blocks(1, 9);
+        _board.Add(1, "completed").Add(9, "backlog", project: project).Blocks(1, 9)
+            .Add(8, "started", "Ada", project: InOther).Blocks(8, 9)
+            .Add(2, "started", "Ada").Add(7, project: project).Blocks(1, 7).Blocks(2, 7);
 
         var run = Survey();
 
@@ -209,19 +211,44 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: DR 063 §2 (the survey reads the whole Project through the map's reader: every issue page, every relation page)")]
+    [Trait("Job", "contract: dydo 4.0.0 S21 (Linear filters on state, so a Project's closed tickets are never paged; a closed blocker is looked up by id)")]
+    public void ClosedTickets_CostNoPage()
+    {
+        _board.Add(1).Blocks(150, 1).Add(300, "backlog", project: InOther).Blocks(151, 300);
+        for (var n = 2; n <= 200; n++)
+            _board.Add(n, "completed");
+
+        Assert.Equal(["unblocked DYD-1", "unblocked DYD-300"], Survey().Keys);
+        Assert.Equal(["ProjectIssues", "FreeLinkedIssues", "SurveyLinkedIssues"], Linear.Calls.Select(call => call.Operation));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4189 a ticket outside the Project with more links than one read holds loses the Project's blocker among them")]
+    public void ALinkedIssue_WithManyLinks_IsStillUnblocked()
+    {
+        _board.Add(1, "completed").Add(300, "backlog", project: InOther);
+        for (var n = 2; n <= LinearBoard.LinksRead + 1; n++)
+            _board.Add(n, "completed", project: InOther).Related(n, 300);
+        _board.Blocks(1, 300);
+
+        Assert.Equal(["unblocked DYD-300"], Survey().Keys);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DR 063 §2 (the survey reads every page of the Project's open tickets, and every page of what blocks one)")]
     public void TheSurvey_ReadsEveryIssuePage_AndEveryRelationPage()
     {
         _board.PageSize = 2;
-        _board.Add(1).Add(2, "started", "Ada").Add(3, "started", "Ada").Add(4, "started", "Ada").Add(5).Overflowing.Add(1);
-        Linear.Serve(call => call.Operation == "IssueRelationsPage"
-            ? RelationsPage(Connection(""), Connection(Incoming("r-late", "blocks", Issue(8, "started", InOther, "Ada"))))
+        _board.Add(1).Add(2, "started", "Ada").Add(3, "started", "Ada").Add(4, "started", "Ada").Add(5)
+            .Add(8, "started", "Ada", project: InOther).Overflowing.Add(1);
+        Linear.Serve(call => call.Operation == "IssueIncomingPage"
+            ? MorePage("inverseRelations", Connection(Incoming("r-late", "blocks", $"\"id\":\"id-8\",\"project\":{InOther}")))
             : _board.Answer(call));
 
         var run = Survey();
 
         Assert.Equal(3, Linear.CallsTo("ProjectIssues"));
-        Assert.Equal("id-1", Assert.Single(Linear.Calls, call => call.Operation == "IssueRelationsPage").Var("id"));
+        Assert.Equal("id-1", Assert.Single(Linear.Calls, call => call.Operation == "IssueIncomingPage").Var("id"));
         Assert.Equal(["DYD-5"], run.KeysOf("pickable"));
     }
 }

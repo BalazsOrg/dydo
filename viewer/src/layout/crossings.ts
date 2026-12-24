@@ -2,9 +2,6 @@ import type { XYPosition } from '@xyflow/react';
 import type { EdgeEnd, MapModel } from '../graph/mapModel';
 import type { Box, PlateLine } from './arrange';
 
-/** Where an edge that belongs to an expanded plate itself meets it: beside its header, clear of the edges to its children. */
-const HEADER_MIDDLE = 48;
-
 /** One end of an edge on its way through a plate. No two share one, so a reader can tell which ticket blocks which. */
 export interface Line extends PlateLine {
   /** The card of the plate's level that the line comes from or goes to: the edge's own node, or the plate that holds it. */
@@ -23,6 +20,7 @@ interface Leg {
  */
 export class Crossings {
   private readonly boxes: ReadonlyMap<string, Box>;
+  private readonly middleHeights: ReadonlyMap<string, number>;
   private readonly expanded: ReadonlySet<string | null>;
   /** The plate each node is in, and the one whose level each edge is routed on. */
   private readonly plateOf = new Map<string, string | null>();
@@ -33,8 +31,10 @@ export class Crossings {
   private readonly middles = new Map<string, Leg>();
   private readonly legs = new Map<string, Leg>();
 
+  /** @param boxes Each node's box as it stands; at this point, every plate's is its header. */
   constructor({ nodes, levels, inside }: MapModel, boxes: ReadonlyMap<string, Box>) {
     this.boxes = boxes;
+    this.middleHeights = new Map([...boxes].map(([id, { height }]) => [id, height / 2]));
     this.expanded = new Set(levels.map(({ plate }) => plate));
     this.inside = new Set(inside);
     nodes.forEach((node) => this.plateOf.set(node.id, node.parentId));
@@ -65,9 +65,9 @@ export class Crossings {
     return this.legs.get(`${card} ${key}`)?.points.at(-1)?.y;
   }
 
-  /** The middle of a card, or of an expanded plate's header. */
+  /** The middle of a card, or of an expanded plate's header, clear of the edges to its children. */
   middleOf(card: string): number {
-    return this.expanded.has(card) ? HEADER_MIDDLE : (this.boxes.get(card)?.height ?? 0) / 2;
+    return this.middleHeights.get(card) ?? 0;
   }
 
   isExpanded(card: string): boolean {

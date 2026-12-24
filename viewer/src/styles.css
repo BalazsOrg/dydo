@@ -36,6 +36,8 @@
   --error-surface: #fef2f2;
   --error-border: #fecaca;
   --error-text: #991b1b;
+  --warn-surface: #ffedd5;
+  --warn-text: #9a3412;
   --edge-blocks: #334155;
   --edge-muted: #b4bcc8;
   --edge-related: #8b5cf6;
@@ -85,6 +87,8 @@
   --error-surface: #2a1417;
   --error-border: #5a2027;
   --error-text: #fca5a5;
+  --warn-surface: #33200f;
+  --warn-text: #fdba74;
   --edge-blocks: #a0a5ae;
   --edge-muted: #545962;
   --edge-related: #a78bfa;
@@ -515,6 +519,61 @@ body,
   margin-top: auto;
 }
 
+/* What runs on the ticket, and the chips that ask for a look: each row is there only when it says something. */
+.card-now,
+.card-chips {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  white-space: nowrap;
+}
+
+.card-now {
+  color: var(--text-secondary);
+}
+
+.card-now > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.work-chip,
+.more {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--label-border);
+  border-radius: 5px;
+  background: var(--label-surface);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* All four chips fit a card; a longer key or count shortens this one. */
+.work-chip.outside {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.work-chip.good {
+  background: var(--pickable-surface);
+  color: var(--pickable-text);
+}
+
+.work-chip.bad {
+  background: var(--error-surface);
+  color: var(--error-text);
+}
+
+.work-chip.warn {
+  background: var(--warn-surface);
+  color: var(--warn-text);
+}
+
 .state {
   display: inline-flex;
   align-items: center;
@@ -624,7 +683,7 @@ body,
 }
 
 .plate-header {
-  height: 96px;
+  height: var(--header);
   background: var(--card);
   border-bottom: 1px solid var(--border-subtle);
   border-left: 5px solid;
@@ -648,7 +707,7 @@ body,
 
 .plate-toggle {
   position: absolute;
-  top: 104px;
+  top: calc(var(--header) + 8px);
   left: 14px;
   padding: 2px 8px;
   border: 1px solid var(--border);
@@ -731,6 +790,11 @@ body,
 .external-swatch {
   border: 1.5px dashed var(--external-border);
   background: var(--external-surface);
+}
+
+.chain-swatch {
+  height: auto;
+  text-align: center;
 }
 
 /* React Flow chrome: its dark mode, retinted to the palette above */
@@ -837,7 +901,7 @@ body,
 
 .refresh-ring.refresh-header {
   inset: -4px -4px auto;
-  height: 107px;
+  height: calc(var(--header) + 11px);
 }
 
 @keyframes refresh-pulse {
