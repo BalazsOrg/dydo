@@ -79,15 +79,16 @@ first. Make the build pass in the same change that enables the check.
 
 ### dydo-check-structure
 
-- **Registry.** npm, `eslint-plugin-dydo`. The package requires Node.js 18.18.0 or later
-  and declares ESLint 9 or later as a peer. The command runs independently of ESLint.
-  Directory scans also need Git on `PATH`.
-- **Add it.** Use a local installation of the package that includes the command. If the
-  project already has that version, reuse it. Otherwise add this line to `devDependencies`
-  in `package.json`, substitute your project's dydo version and install locally.
+- **Registry.** None. It is a Node.js command in `eslint-plugin-dydo`, a file on each dydo
+  release on GitHub, from 4.0.0 on. The package requires Node.js 18.18.0 or later and declares
+  ESLint 9 or later as a peer. The command runs independently of ESLint. Directory scans also
+  need Git on `PATH`.
+- **Add it.** If the project already has the package at its dydo version, reuse it. Otherwise
+  add this line to `devDependencies` in `package.json`, where `<dydo version>`, both times, is
+  the dydo release the project runs (`dydoVersion` in `dydo.json`), and install.
 
   ```json
-  "eslint-plugin-dydo": "<dydo version>"
+  "eslint-plugin-dydo": "https://github.com/BalazsOrg/dydo/releases/download/v<dydo version>/eslint-plugin-dydo-<dydo version>.tgz"
   ```
 
 - **Rules.** `folder-size` and `catch-all` in `backend` mode.

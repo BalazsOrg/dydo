@@ -35,9 +35,9 @@ changes as outstanding. Limit "current" to files you proved current against that
      skipping pre-releases (a `-` after the version) and peeled `^{}` refs. Read this skill at new:
      when it differs from the text you follow, follow new's from step 1, plus any rule the
      project added.
-   - CLI = `dydo version`. Older than new: update it with the tool that installed it and tell the
-     user: `npm install -g dydo` when `npm ls -g dydo` lists it, `dotnet tool update -g dydo` when
-     `dotnet tool list -g` does. From here on `dydo` is the updated CLI.
+   - CLI = `dydo version`. Older than new: update it and tell the user: `dotnet tool update -g dydo`
+     when `dotnet tool list -g` lists it. When `npm ls -g dydo` does, `npm uninstall -g dydo`, then
+     `dotnet tool install -g dydo`: npm stops at 3.5.1. From here on `dydo` is the updated CLI.
 3. **Reference install.** Make an empty temp folder outside the project, with no `dydo.json` in
    any folder above it, and run `cd <temp> && dydo init all` as one command: init installs into
    its working directory and in the project refuses as already initialized; the guard passes a

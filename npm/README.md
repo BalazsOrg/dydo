@@ -23,9 +23,9 @@ only durable knowledge and reviewed proof in Git.
 
 ## Installation
 
+dydo is not published to npm after 3.5.1. Install it from NuGet.
+
 ```bash
-npm install -g dydo
-# or
 dotnet tool install -g dydo
 ```
 

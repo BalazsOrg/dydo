@@ -127,12 +127,12 @@ Linear's official MCP, UI, API, and integrations for live work.
 ## Installation
 
 ```bash
-# npm (recommended)
-npm install -g dydo
-
-# .NET global tool
 dotnet tool install -g dydo
 ```
+
+This needs the .NET 10 SDK. Without it, take the archive for your platform from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest) and put `dydo` on your `PATH`.
+npm has no dydo after 3.5.1. If you installed it there, run `npm uninstall -g dydo` first.
 
 ## Quick Start
 

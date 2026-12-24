@@ -357,6 +357,14 @@ jobs:
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
+      # Projects install the plugin from the GitHub release; the stack records give its address.
+      - name: Upload eslint-plugin-dydo
+        uses: actions/upload-artifact@v4
+        with:
+          name: dydo-eslint-plugin
+          path: ${{ runner.temp }}/lint-packages/eslint-plugin-dydo-*.tgz
+          if-no-files-found: error
+
   release:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     needs: [pins, ci, build, validation, lint-packages]
@@ -369,7 +377,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          # The binaries only; the viewer-dist bundle is already embedded in them.
+          # The binaries and the ESLint plugin; the viewer-dist bundle is already embedded in the binaries.
           pattern: dydo-*
           merge-multiple: true
 
