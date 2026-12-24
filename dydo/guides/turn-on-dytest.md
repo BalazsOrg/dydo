@@ -21,14 +21,18 @@ to it.
 ```bash
 pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'
 dytest --version                               # dytest 0.2.0
-dytest gate setup-producers --language csharp  # ends with: csharp: ready
+dytest gate setup-producers --language csharp  # prints: csharp: ready
 ```
 
 ## 2. Describe the project
 
-Save this as `dytest.profile.json` in the project's root. Replace `Tests/Tests.csproj` with your test project,
-`Tests` with its folder, `OWNER/REPO` with the repository, and `Source/Price.cs` with the file to start with.
-`shop.price` is a feature name you make up; its parent `shop` is the project.
+Work on a branch of its own; it becomes your first pull request. Save this as `dytest.profile.json` in the project's
+root, and replace:
+
+- `Tests/Tests.csproj` with your test project, and `Tests` with its folder;
+- `OWNER/REPO` with the repository, and `Source/Price.cs` with the file to start with;
+- `shop` with a short name for the project, and `shop.price` with a name you make up for the feature that file
+  belongs to. `symbol` is the same name written as one word.
 
 ```json
 {
@@ -77,7 +81,8 @@ Add `/.dytest/`, `bin/` and `obj/` to `.gitignore`.
 dytest template xunit-tags > Tests/DytestTags.cs
 ```
 
-Then tag each test of that file with its feature, its level and what it guards:
+The file needs `<ImplicitUsings>enable</ImplicitUsings>` in the test project, which `dotnet new xunit` sets. Then
+tag each test of that source file with its feature, one level and at least one job:
 
 ```csharp
 using Dytest.TestTags;
@@ -86,8 +91,17 @@ using Dytest.TestTags;
 public void ADiscount_StopsAtZero() { /* ... */ }
 ```
 
-DYTEST runs only tests that name a feature. When a PR changes listed source, every test in the test files it changes
-needs these tags, and a ticket id in a tag is refused.
+| Tag | Pick |
+| --- | --- |
+| Feature | the id from the profile's `registry` |
+| Level, exactly one | `EndToEndTest`, `IntegrationTest(typeof(...))` with the class the test calls, or `UnitTest(needs: "...", notBuilt: "...")` |
+| Job, at least one | `Contract("...")`, `Trap("...")`, `Edge("...")` or `Pin("...", until: "...")`, in words, without a ticket id |
+
+When a PR changes listed source, the gate refuses a test without a level or a job in the test files it changes.
+
+**It does not refuse a missing `Feature`.** DYTEST 0.2.0 never runs such a test and still says `Gate passed`, even when
+the test would fail. Check that the number after `Gate passed:` is the number of tests you expect, and keep running
+the whole suite in your CI.
 
 ## 4. Check it
 
@@ -95,7 +109,7 @@ Commit, then:
 
 ```bash
 dotnet build Tests/Tests.csproj
-dydo test --feature shop.price                 # exit 0, "status": "passed"
+dydo test --feature shop.price                 # exit 0, "passed: 2 passed, 0 failed, 0 unknown"
 ```
 
 Merge this first PR as usual. It is "not covered", because it changes no listed source.
@@ -115,13 +129,17 @@ dydo merge <PR> --match-head-commit <PR head> --match-base-commit <target tip>
 
 Run the last command in the same folder. A green counts for that folder, that tree and that target only.
 
+After `Gate passed` come lines such as `Coverage report: ...`, `missing module coverage` and `Statics gap ...`. They
+only inform, and no coverage package is needed.
+
 ## When it says no
 
 | You see | Do this |
 | --- | --- |
 | `Gate evidence-missing: ... no current changed maintained source modules` | The branch changes no listed source, so there is nothing to gate. Merge as usual. |
-| `Gate evidence-missing: ... exact-tree evidence missing` | Commit or remove your changes; DYTEST judges only a clean tree. |
-| `Gate test-failed` naming a test and a missing tag | Add the tag it names. |
+| `Gate evidence-missing: ... exact-tree evidence missing` | DYTEST judges only a clean tree. Remove your changes, or commit them on the PR's branch and start step 5 again. |
+| `Gate test-failed` with `no level` or `no job` | Add the tag to the test it names, on the PR's branch. Check its `Feature` too. |
+| `Gate test-failed` with `selected native tests failed` | A test failed. The gate does not say which: run `dotnet test Tests/Tests.csproj` to see it. |
 | `run dytest gate setup-producers` | Run it; it is needed again after each DYTEST install. |
 | `... the producer cannot measure` | Rewrite the member it names, usually a lambda in a property's initializer: name a method instead. |
 

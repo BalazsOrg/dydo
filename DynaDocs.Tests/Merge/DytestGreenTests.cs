@@ -50,7 +50,7 @@ public sealed class DytestGreenTests : IDisposable
               "receipt": { "run_id": "run1", "attempt": 1 }, "reason": {{(status is "green" or "red" ? "null" : "\"the reason DYTEST gives\"")}},
               "gate": {
                 "status": "{{(status == "green" ? "passed" : "test-failed")}}", "pinned": { "target": "{{After(arguments, "--base")}}" },
-                "failures": ["selected native tests failed"], "statics_gaps": [], "tagged_for_review": []
+                "failures": ["selected native tests failed"], "executed": { "run": 0, "passed": 0, "failed": 0, "rows": [] }, "reused": { "count": 2 }, "statics_gaps": [], "tagged_for_review": []
               }
             }
             """)!.AsObject();
@@ -148,7 +148,7 @@ public sealed class DytestGreenTests : IDisposable
         Assert.True(real.Exit == 0, real.Stderr);
         Assert.StartsWith("merged PR #7", real.Stdout, StringComparison.Ordinal);
         var tree = _m.AutomaticTree();
-        Assert.Equal($"note: DYTEST is green for the combined tree {tree[..12]} (run run1), covering Source/Deep/Down/Part.cs; not covered by DYTEST: the PR's other changed files (1)",
+        Assert.Equal($"note: DYTEST is green for the combined tree {tree[..12]} (run run1, 2 tests), covering Source/Deep/Down/Part.cs; not covered by DYTEST: the PR's other changed files (1)",
             _m.Scenario.DytestNote);
         Assert.Equal(2, _m.Scenario.DytestCalls.Count);
         Assert.All(_m.Scenario.DytestCalls, call => Assert.Equal(
@@ -172,7 +172,7 @@ public sealed class DytestGreenTests : IDisposable
         var stderr = AssertStops(exit, reason);
 
         Assert.StartsWith((exit == 1 ? "refused: " : "error: ") + $"the PR changes source DYTEST covers ({Listed}), and DYTEST ", stderr, StringComparison.Ordinal);
-        Assert.Equal(answer == "red", stderr.Contains("\n  selected native tests failed\n", StringComparison.Ordinal));
+        Assert.Equal(answer == "red", stderr.Contains("\n  selected native tests failed\nDYTEST does not name a test that failed: ", StringComparison.Ordinal));
         Assert.Equal(answer is "missing" or "not installed", stderr.Contains("To get one, in a clean checkout", StringComparison.Ordinal));
     }
 
@@ -186,6 +186,8 @@ public sealed class DytestGreenTests : IDisposable
     [InlineData("another target", 2)]
     [InlineData("a gate that did not pass", 2)]
     [InlineData("no run", 2)]
+    [InlineData("no tests", 2)]
+    [InlineData("tests it does not count", 2)]
     [InlineData("another feature", 1)]
     public void AGreenForSomethingElse_StopsACoveredChange(string flaw, int exit)
     {
@@ -201,6 +203,8 @@ public sealed class DytestGreenTests : IDisposable
                 case "another target": answer["gate"]!["pinned"]!["target"] = Stale; break;
                 case "a gate that did not pass": answer["gate"]!["status"] = "evidence-missing"; break;
                 case "no run": answer["receipt"] = null; break;
+                case "no tests": answer["gate"]!["reused"]!["count"] = 0; break;
+                case "tests it does not count": answer["gate"]!["reused"]!["count"] = "two"; break;
                 case "another feature": answer["selection"]!["families"] = new JsonArray("other"); break;
             }
         }, flaw == "an exit code that differs" ? 1 : null);

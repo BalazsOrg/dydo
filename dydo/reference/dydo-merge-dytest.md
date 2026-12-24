@@ -19,7 +19,7 @@ DYTEST. `dydo merge` compares the pinned target with the combined tree and reads
 
 | The PR | What happens |
 | --- | --- |
-| changes covered source, and DYTEST is green | It merges. `note: DYTEST is green for the combined tree ...` names the run, the covered files and how many others are not covered. |
+| changes covered source, and DYTEST is green | It merges. `note: DYTEST is green for the combined tree ...` names the run, how many tests it ran, the covered files and how many others are not covered. DYTEST 0.2.0 leaves out a changed test that names no feature, so compare the count with what you expect. |
 | changes no covered source, or the project has no profile or no gate | It merges, from any folder. `note: not covered by DYTEST: ...` says why. dydo does not run `dytest`. |
 | deletes covered source and changes none | It merges as not covered, and the note names the deleted files. DYTEST checks only files that remain. |
 | changes a file and takes it off the list | Refused. Change the list in a PR of its own first. |
