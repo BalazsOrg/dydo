@@ -74,9 +74,6 @@ internal static class LinearJson
     public static string LinkedPage(params string[] issues) =>
         $$"""{"data":{"issues":{{Connection(string.Join(",", issues.Select(issue => $"{{{issue}}}")))}} } }""";
 
-    public static string RelationsPage(string relations, string inverseRelations) =>
-        $$"""{"data":{"issue":{"relations":{{relations}},"inverseRelations":{{inverseRelations}} } } }""";
-
     /// <summary>A further page of one of an issue's lists, such as <c>relations</c>.</summary>
     public static string MorePage(string list, string connection) => $$"""{"data":{"issue":{"{{list}}":{{connection}} } } }""";
 

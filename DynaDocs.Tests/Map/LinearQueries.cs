@@ -22,6 +22,11 @@ internal static class LinearQueries
 
     private const string Incoming = $"nodes {{ id type issue {{ id }} }} {PageInfo}";
 
+    // What the survey reads of an issue's blockers.
+    private const string Blockers = $"inverseRelations {{ nodes {{ id type issue {{ id project {{ id }} }} }} {PageInfo} }}";
+
+    private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
+
     // The ids of the five tickets above an issue, and its relations with each far end's id alone.
     private const string Links = $$"""
         parent { id parent { id parent { id parent { id parent { id } } } } }
@@ -55,11 +60,19 @@ internal static class LinearQueries
             """,
         ["ProjectIssues"] = $$"""
             query ProjectIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { id name url issues(after: $after) { {{PageInfo}} nodes {
-                {{Issue}}
-                relations { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
-                inverseRelations { {{PageInfo}} nodes { id type issue { {{Issue}} } } } } } }
+              project(id: $projectId) { id name issues(after: $after, filter: {{OpenTickets}}) { {{PageInfo}} nodes {
+                {{Issue}} {{Blockers}} } } }
             }
+            """,
+        // Linear's hasBlockedByRelations misses a ticket whose blockers are all closed (DYD-4189).
+        ["FreeLinkedIssues"] = $$"""
+            query FreeLinkedIssues($after: String) {
+              issues(after: $after, filter: { and: [{{OpenTickets}}, { assignee: { null: true } }, { hasRelatedRelations: { eq: true } }] }) {
+                nodes { id project { id } {{Blockers}} } {{PageInfo}} }
+            }
+            """,
+        ["SurveyLinkedIssues"] = $$"""
+            query SurveyLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
         ["MapIssues"] = $$"""
             query MapIssues($projectId: String!, $after: String) {
@@ -94,14 +107,6 @@ internal static class LinearQueries
             """,
         ["IssueCommentsPage"] = $$"""
             query IssueCommentsPage($id: String!, $after: String) { issue(id: $id) { {{Comments.Replace("comments", "comments(after: $after)", StringComparison.Ordinal)}} } }
-            """,
-        ["IssueRelationsPage"] = $$"""
-            query IssueRelationsPage($id: String!, $after: String, $invAfter: String) {
-              issue(id: $id) {
-                relations(after: $after) { {{PageInfo}} nodes { id type relatedIssue { {{Issue}} } } }
-                inverseRelations(after: $invAfter) { {{PageInfo}} nodes { id type issue { {{Issue}} } } }
-              }
-            }
             """,
     };
 

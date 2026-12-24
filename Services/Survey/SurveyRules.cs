@@ -5,8 +5,8 @@ using DynaDocs.Services.Map.Contract;
 
 /// <summary>
 /// The survey's finding rules over one Project read. Closed means a <c>completed</c>, <c>canceled</c> or
-/// <c>duplicate</c> state; every other state type, backlog and triage included, is open. A blocker is a
-/// <c>blocks</c> relation in the graph, so a linked issue's blockers outside the Project are not seen.
+/// <c>duplicate</c> state; every other state type, backlog and triage included, is open. Of a ticket outside the
+/// Project, only the blockers in the Project are seen.
 /// </summary>
 internal static class SurveyRules
 {
@@ -15,26 +15,21 @@ internal static class SurveyRules
 
     public static List<SurveyFinding> Find(LinearProjectRead read)
     {
-        var graph = read.Graph;
-        var byId = graph.Issues.Concat(graph.External).ToDictionary(issue => issue.Id);
-        var blockers = graph.Relations.Where(relation => relation.Type == "blocks")
-            .ToLookup(relation => relation.To, relation => byId[relation.From]);
-
-        var unblocked = byId.Values
-            .Where(issue => issue.IsOpen() && issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
+        var blockers = read.Blockers;
+        var unblocked = read.Open.Concat(read.Outside)
+            .Where(issue => issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
-        var open = graph.Issues.Where(issue => issue.IsOpen()).ToList();
-        var offerable = open.Where(CanOffer).ToList();
+        var offerable = read.Open.Where(CanOffer).ToList();
 
         IEnumerable<SurveyFinding> findings =
         [
-            .. unblocked.Select(issue => Finding("unblocked", issue, UnblockedReason(issue, graph, blockers[issue.Id]))),
+            .. unblocked.Select(issue => Finding("unblocked", issue, UnblockedReason(read.Open.Contains(issue), blockers[issue.Id]))),
             .. offerable.Where(issue => issue.State.Type == "unstarted" && issue.Assignee is null
                     && blockers[issue.Id].All(IsClosed) && !unblocked.Contains(issue))
                 .Select(issue => Finding("pickable", issue, "unstarted, unassigned, no open blocker")),
             .. offerable.Where(issue => issue.State.Type == "backlog" && issue.Assignee is null && blockers[issue.Id].All(IsClosed))
                 .Select(issue => Finding("uncontracted", issue, "Backlog, unassigned, no open blocker")),
-            .. open.Where(issue => read.Priorities[issue.Id] == 0
+            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0
                     && issue.Labels.Any(label => label.Name.Equals("Question", StringComparison.OrdinalIgnoreCase)))
                 .Select(issue => Finding("question-no-priority", issue, "an open Question with no priority")),
         ];
@@ -45,9 +40,9 @@ internal static class SurveyRules
             .ThenBy(finding => KeyNumber(finding.Key))];
     }
 
-    // A linked issue's blockers outside the Project are not in the graph, so its reason says so.
-    private static string UnblockedReason(MapIssue issue, MapGraph graph, IEnumerable<MapIssue> blockers) =>
-        (graph.Issues.Contains(issue) ? "every blocker is closed: " : "every blocker in the Project's graph is closed: ")
+    // A ticket outside the Project may have blockers the survey does not see, so its reason says so.
+    private static string UnblockedReason(bool inProject, IEnumerable<MapIssue> blockers) =>
+        (inProject ? "every blocker is closed: " : "every blocker in the Project's graph is closed: ")
         + string.Join(", ", blockers.Select(blocker => blocker.Identifier).Distinct()
             .OrderBy(KeyPrefix, StringComparer.Ordinal).ThenBy(KeyNumber));
 
