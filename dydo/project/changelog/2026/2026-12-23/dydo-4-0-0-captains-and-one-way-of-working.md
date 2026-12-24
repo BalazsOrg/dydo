@@ -34,7 +34,8 @@ asks before it changes anything you wrote.
   it, and what waits on you. It opens with work that has gone quiet. `dydo survey <project>` no
   longer reports on the old lane ledger.
 - **Archive.** `dydo archive` deletes a branch or worktree only after it has saved a copy you can
-  restore for 30 days. GAP(DYD-1261): how it replaces `dydo clean`, what happens to the old 90-day
+  restore for 30 days. The guard now refuses an agent's `git branch -D`, `git worktree remove` and
+  `git update-ref -d`, and points to `dydo archive`. GAP(DYD-1261): how it replaces `dydo clean`, what happens to the old 90-day
   archive and the `clean` settings in `dydo.json`.
 - **Protected files.** `dydo guard lift <minutes> [path]` opens a protected file, such as
   `dydo.json`, for a limited time. Only you can run it, from your own terminal.
@@ -85,7 +86,8 @@ asks before it changes anything you wrote.
    `skills/productivity/update-dydo/SKILL.md` from the `v4.0.0` tag in a clone outside your
    project. Follow that copy from step 1 in your own top-level session. Leave your project's copy
    in place for the merge. If an older updater brought you to this step, stop before merging and
-   start with the 4.0.0 copy.
+   start with the 4.0.0 copy. A project on 3.4.1 or older has no updater and no `dydoVersion`. It
+   starts here too.
 
    The 4.0.0 updater doesn't copy the tests dydo keeps for its own skills. It removes and reports
    the unchanged copies an older update brought in. A copy your project changed stays until you
@@ -93,15 +95,33 @@ asks before it changes anything you wrote.
    dropped from the statechart scripts.
 2. **After the merge has removed dydo's tests,** take out any exception the project added for
    `skills/engineering/statechart/scripts/test` in its own test or lint settings. Ask first.
-3. **During the merge, follow these moves and renames.** Carry the project's edits to the new path.
+3. **During the merge, follow these moves, splits and rewrites.** Carry the project's edits to the
+   new place. Before you remove an old path, search every tracked file for it, code, tests and CI
+   included. A project's own test may read the page. Show the user each hit outside the docs and ask
+   before changing it. In historical records keep the words and point only the link at the new page.
    - `skills/roles/crew/research/` is now `skills/engineering/research/`. Move an edited copy too:
      two skills with one name stop `setup-skills.mjs`.
    - `dydo/guides/working-tree-contract.md` is now `dydo/guides/working-tree-standard.md`. The text
      is new and much shorter, so show the user each project rule from the old page and ask whether
      it goes into the new one.
+   - `dydo/reference/dydo-commands.md` is now a short list. Its text moved to
+     `dydo-commands-core.md`, `-delivery.md`, `-linear.md`, `-utilities.md` and `-worktrees.md`. Look
+     up each edit the project made in the old page, removals included, and make it in the page the
+     text moved to.
+   - `ticket-captain`, `wayfinder`, `chief-of-staff`, `retro`, `overnight-mode`,
+     `linear-workspace-standard.md` and `dydo-glossary.md` are largely rewritten. Where the project
+     edited one, take the new text, show the user their edits, and ask where each one goes.
+   - A `dydo/guides/testing-strategy.md` the project wrote itself stays as it is, even if an earlier
+     update recorded it as kept.
+   - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. If the project had cut parts
+     of the old file, ask whether those pages stay out.
+   - If `AGENTS.md` is the project's own text, the updater puts dydo's entry point above it. Check
+     that the heading is the project's name, and show the user each of their lines that contradicts
+     the new ones, such as one that names the admiral.
 4. **During the merge, retire these skills.** Remove a copy the project never edited. For an edited
    one, show the user the edits and ask whether they go into the replacement, stay as a skill of
-   the project's own, or go. Then change each live mention to the replacement.
+   the project's own, or go. Change each live mention of a removed skill to the replacement. Mentions
+   of a skill the user kept stay.
 
    | Retired | Use instead |
    | --- | --- |
@@ -123,6 +143,9 @@ asks before it changes anything you wrote.
 6. **After the merge, fix what `dydo check` newly reports.** Show the user the list before editing
    their pages.
    - A link whose upper or lower case differs from the file's name is now broken on Linux.
+   - Older versions skipped a link that follows inline code broken over two lines. It is checked now.
+     "Link missing .md extension" on a file that exists means the page links to something other than
+     a document or an image. Name such a file in inline code instead.
    - Logs, archives and other test output tracked under `dydo/project/changelog/` now fail the
      check. Only Markdown written by people belongs there. Ask before removing a file.
 7. **After the merge, let large files through.** Four files dydo ships are over the token limit.
@@ -133,7 +156,12 @@ asks before it changes anything you wrote.
    - `skills/engineering/verify-dydo/scripts/officer_transition.py`
    - `skills/productivity/animatic/kit/house.css`
 
-   To use another limit for the project, the user sets `tokenLimit.tokens` in `dydo.json`.
+   The check also names the project's own files over the limit, if the update changed as little as
+   one link in them. Show the user that list. For each, they shorten or split it, add it to
+   `token-limit.ignore`, or leave it. A file they leave doesn't hold up the update: the updater's
+   token-limit proof counts as met once each file still named is in the report with their answer.
+   `dydo pr-ready` goes on naming it. To use another limit for the project, the user sets
+   `tokenLimit.tokens` in `dydo.json`.
 8. **After the merge, move your feature specs.** dydo no longer ships
    `dydo/reference/working-specs/`. If the project has specs of its own there, show the user the
    list and ask, for each, whether to move it to a Linear document on its Project, keep it, or
@@ -141,27 +169,31 @@ asks before it changes anything you wrote.
 9. **After the merge, name your models.** Ask the user which models and effort levels their agents
    may use, and write them in `skills/roles/officers/ticket-captain/resources/roster.md`.
    Captains choose from that page. GAP(roster): the page still holds `{roster_placeholder}`.
-10. **After the merge, update coverage commands.** Skip this step if the project doesn't use
-    `dydo gap-check` or keep a copy of `gap_check.py`.
-    - Replace `gate coverage` with `report coverage` in `testing.runner` in `dydo.json`, in scripts
-     and in CI, keeping any `--stack` argument. The old form still works in 4.0.0 and prints a
-     notice.
-    - Replace an unedited copy of `gap_check.py` with the new
-     `dydo/reference/gap-check.example.py` from dydo's repository. In an edited copy, merge the
-     `report coverage` part by hand.
-    - A coverage run now fails only when its own tests fail or it writes no report. Remove a CI step
-     that relied on it to enforce a percentage, and run `gate static` where the complexity and
-     parameter limits must hold.
-11. **After activation, commit the new hooks.** `.claude/settings.json`, `.codex/hooks.json` and
-    `.codex/rules/dydo.rules` change. With Codex, the user reopens the project and trusts the
-    changed hooks. Until then Codex runs without the guard.
+10. **Keep your `gap_check.py` as it is, unless the user wants the new one.** This is only for a
+    project with its own copy of dydo's runner. The update doesn't touch it, and its commands,
+    `gate coverage` included, still work in 4.0.0. GAP(DYD-1373): the new runner, its name and how to
+    move to it.
+    - Change `gate coverage` to `report coverage` in scripts, CI or `dydo.json` only after the
+      runner itself knows `report coverage`. An older runner answers `invalid operation syntax`.
+    - With the new runner, a coverage run fails only when its own tests fail or it writes no report.
+      A CI step that relied on it to enforce a percentage no longer does.
+11. **After activation, commit the new hooks, and update every machine before you push them.**
+    `.claude/settings.json`, `.codex/hooks.json` and `.codex/rules/dydo.rules` change. With Codex, the
+    user reopens the project and trusts the changed hooks. Until then Codex runs without the guard.
+
+    Tell the user that everyone who works on the project needs the 4.0.0 CLI before they pull this
+    change. **A CLI of 3.4.1 or older can't run the new Claude hook, so a fresh clone there has no
+    guard, and nothing says so.** A CLI from 3.5.0 to 3.6.0 still guards, but shows an error after each
+    file an agent writes. A checkout last set up by 3.4.1 or older stays guarded, and shows an error
+    when an agent stops, until `dydo init <host> --join` runs there.
 12. **After activation, refresh two warnings in `dydo.json`.** `dydo adopt` doesn't change a warning
     that is already there, so a project from 3.6.0 keeps the old install warning, which misses
     `dotnet package add` and stops some harmless restores. For the install warning and the one about
     documents outside `dydo/`, compare `pattern` with the `dydo.json` of the updater's reference
-    install. Where the project still has the old default, show the user the new `pattern`. The user
-    pastes it in, or opens the file for the agent with `dydo guard lift 30 dydo.json`. Leave a
-    pattern the project changed.
+    install. The old defaults are `InstallNudge` and `DocsOutsideDydoNudge` in
+    `Services/ConfigFactory.cs` at the `v3.6.0` tag. Where the project still has the old default,
+    show the user the new `pattern`. The user pastes it in, or opens the file for the agent with
+    `dydo guard lift 30 dydo.json`. Leave a pattern the project changed.
 13. **Clean up the shell profile.** `dydo init` now adds its completion lines once, even
     when several run together. Older versions could add them many times, which slows every new
     shell. If the user's profile holds more than one `# dydo shell completions` block, show them the
@@ -169,7 +201,9 @@ asks before it changes anything you wrote.
 14. **Before the first `dydo merge`,** ask the user to set `LINEAR_API_KEY` where their agents run,
     if they use `dydo merge`. Without it every merge is refused. Check too that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
-    `; review <Review ticket>`.
+    `; review <Review ticket>`. If the project checks pull request bodies against the `pr` skill,
+    update that check's examples: the door line now comes first, `## Merge Danger` became
+    `## Blast Radius`, and `## Independent review` holds one line.
 15. **Decide whether agents may merge into the default branch.** Ask the user. Without a
     `guardPaths` list in `dydo.json` on that branch, nothing lands there without their click, as
     before. To turn it on, the user adds the list: the paths whose change must wait for them, such
