@@ -1,6 +1,7 @@
 namespace DynaDocs.Services.Statechart;
 
 using System.Text.RegularExpressions;
+using DynaDocs.Utils;
 
 internal static class StatechartPrerequisites
 {
@@ -18,16 +19,7 @@ internal static class StatechartPrerequisites
         };
     }
 
-    public static string? Find(string executable, string? path)
-    {
-        foreach (var directory in (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (!Path.IsPathFullyQualified(directory)) continue;
-            var candidate = Path.Combine(directory, executable + (OperatingSystem.IsWindows() ? ".exe" : ""));
-            if (File.Exists(candidate)) return candidate;
-        }
-        return null;
-    }
+    public static string? Find(string executable, string? path) => InstalledProgram.Find(executable, path);
 
     public static string? Java(string cwd, string? value, string? path)
     {

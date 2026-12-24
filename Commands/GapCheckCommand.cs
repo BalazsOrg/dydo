@@ -34,13 +34,8 @@ public static class GapCheckCommand
             if (runner == null)
                 return Error($"dydo.json testing.runner is required in {absoluteConfigPath}.");
             var configDirectory = Path.GetDirectoryName(absoluteConfigPath)!;
-            var executable = IsExplicitPath(runner[0])
-                ? Path.GetFullPath(runner[0], configDirectory)
-                : runner[0];
-            var runnerPath = IsExplicitPath(runner[0])
-                ? executable
-                : Path.GetFullPath(runner[0], configDirectory);
-            var start = new ProcessStartInfo(executable)
+            var runnerPath = Path.GetFullPath(runner[0], configDirectory);
+            var start = new ProcessStartInfo
             {
                 WorkingDirectory = configDirectory,
                 UseShellExecute = false
@@ -53,6 +48,7 @@ public static class GapCheckCommand
             Process? process;
             try
             {
+                start.FileName = IsExplicitPath(runner[0]) ? runnerPath : InstalledProgram.Require(runner[0]);
                 process = Process.Start(start);
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)

@@ -48,7 +48,8 @@ dydo gap-check --force-run
 ```
 
 The nearest `dydo.json` must contain `testing.runner`: a nonempty string array whose first item is
-the executable and whose remaining items are fixed arguments. `dydo gap-check` starts it directly in
+the executable and whose remaining items are fixed arguments. A bare name is looked up on PATH only; write a file
+of the project's own as a path, such as `./run.sh`. `dydo gap-check` starts it directly in
 the configuration directory and appends every caller argument exactly as supplied. `--force-run`
 above is such an argument: dydo's example runner defines it, and dydo itself has no such option. Its exit code is the
 runner's exit code; configuration, startup, and cancellation failures exit `2`.
