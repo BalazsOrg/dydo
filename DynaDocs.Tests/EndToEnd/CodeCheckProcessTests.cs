@@ -7,10 +7,11 @@ using DynaDocs.Tests.Integration.Setup;
 
 /// <summary>
 /// <c>dydo code-check</c> and its compatibility alias <c>dydo gap-check</c> through the built CLI, the way a
-/// user runs them (dydo-commands-utilities.md, dydo code-check). The project's <c>testing.runner</c> is a stand-in shell script that records its
-/// working directory, its arguments and its process id, then exits as the case says. The process gets
-/// scratch homes, and its project sits under <see cref="FixtureRoot"/>. The stand-in is a POSIX
-/// script, so every row is <see cref="PosixFactAttribute"/>: Windows is not tested (Balazs, 16 Dec).
+/// user runs them (dydo-commands-utilities.md, dydo code-check). The project's <c>testing.runner</c> is a
+/// stand-in shell script that records its working directory, its arguments and its process id, then exits
+/// as the case says. The process gets scratch homes, and its project sits under <see cref="FixtureRoot"/>.
+/// The stand-in is a POSIX script, so every row that starts it is <see cref="PosixFactAttribute"/>: Windows
+/// is not tested (Balazs, 16 Dec). The rows where no runner starts run on every platform.
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class CodeCheckProcessTests : IDisposable
