@@ -76,7 +76,7 @@ public sealed class InstalledProgramWindowsTests : IDisposable
 
     [SkippableFact]
     [IntegrationTest(typeof(InstalledProgram)), Contract("a name that has its extension is looked for as it is, on PATH and not in the current folder")]
-    [Trait("Job", "contract: DYD-4236 .exe is added only to a name without an extension")]
+    [Trait("Job", "contract: configuration.md a bare runner is looked up on PATH as it is named, its extension included")]
     public void ARunnerNamedWithItsExtension_IsTheOneOnPath()
     {
         Skip.IfNot(OperatingSystem.IsWindows(), "Windows alone runs a file by its extension.");

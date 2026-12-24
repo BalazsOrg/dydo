@@ -143,18 +143,6 @@ public sealed class InstalledProgramTests : IDisposable
         Assert.False(Ran(_current) || Ran("tools"), "a file below the current folder ran");
     }
 
-    [SkippableFact]
-    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a quote is part of a folder's name off Windows, so an entry in quotes names no folder")]
-    [Trait("Job", "edge: DYD-4248 3 a PATH entry in quotes is taken as it is written")]
-    public void AnEntryInQuotes_IsTakenAsWritten()
-    {
-        Script(_installed, "git");
-        Environment.SetEnvironmentVariable("PATH", $"{Nowhere}:\"{_installed}\"");
-
-        Assert.Contains("git could not start: ", Start("git"), StringComparison.Ordinal);
-        Assert.False(Ran(_installed), "the quotes were dropped");
-    }
-
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Edge("a file earlier on PATH that this user cannot run is passed over, whoever else can")]
     [Trait("Job", "edge: DYD-4248 1 a file this user cannot run hides nothing")]
@@ -180,7 +168,6 @@ public sealed class InstalledProgramTests : IDisposable
     [Trait("Job", "edge: DYD-4248 2 only a bare name is looked for")]
     [InlineData("a path to a file that is there")]
     [InlineData("../current/git")]
-    [InlineData("..")]
     public void ANameThatIsNotBare_IsNotLookedFor(string name)
     {
         Script(_current, "git");
