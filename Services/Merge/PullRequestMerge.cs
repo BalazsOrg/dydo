@@ -13,7 +13,8 @@ using static GitHubJson;
 /// default branch for a two-way PR that meets that route's own rules too; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
 /// PR's <c>base.sha</c>, is the pin; no work the target reverted is left out unsaid; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
 /// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
-/// git's automatic merge of them is the tree that lands; its checks are green. The merge
+/// git's automatic merge of them is the tree that lands; its checks are green; and DYTEST holds a green for that tree
+/// when the PR changes source its profile lists (<see cref="DytestGreen"/>). The merge
 /// names the validated base and the SHA, so a retarget or a push after the checks cannot change where or
 /// what lands. The pin only refuses: it never names the target, and it reaches a write only as the
 /// merge's first parent and as the value the ref must still hold for the move, equal to the tip just
@@ -31,6 +32,7 @@ internal sealed partial class PullRequestMerge
     private readonly IGitHubApi _github;
     private readonly ICommitGraph _commits;
     private readonly IReviewTickets _reviews;
+    private readonly Func<string, IReadOnlyList<string>, DytestReply?> _dytest;
     private readonly int _number;
     private readonly string _sha;
     private readonly string _pin;
@@ -43,6 +45,7 @@ internal sealed partial class PullRequestMerge
         _github = sources.GitHub(checkout.Origin.Host);
         _commits = sources.Commits(checkout.Root);
         _reviews = sources.Reviews();
+        _dytest = sources.Dytest;
         _wait = sources.Wait;
         _number = number;
         _sha = sha;
@@ -96,16 +99,16 @@ internal sealed partial class PullRequestMerge
         if (master)
             CheckMasterRoute(pull, branch);
         var review = ApprovedReview(pull);
-        // DYD-3496 asks DYTEST here for a green receipt keyed by this tree (4.0.0 spec R23); nothing checks one yet.
         var tree = CombinedTree.Of(_commits, pull.Base, _pin, _sha);
         if (CommitChecks.Refusal(_github, _repo, _sha, pull.Base, branch, out var ignored) is { } checks)
             throw MergeStop.Refused(checks);
         foreach (var suite in ignored)
             Console.WriteLine($"note: ignored {suite}");
+        Console.WriteLine($"note: {new DytestGreen(_commits, arguments => _dytest(_checkout.Root, arguments), _pin, _sha, tree).Check()}");
         if (master)
         {
             CheckUnchanged(pull);
-            SayWhatWasNotChecked(pull, tree);
+            SayWhatWasNotChecked(pull);
         }
 
         if (dryRun)

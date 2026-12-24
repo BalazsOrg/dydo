@@ -70,6 +70,14 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; nothing merged: {merge.Error}");
     }
 
+    public (IReadOnlyList<FileChange> Changes, string? File) Merged(string first, string second, string path)
+    {
+        var (changes, file, error) = AutomaticMerge.Contents(root, first, second, path);
+        return error == null
+            ? ([.. changes.Select(change => new FileChange(change.Status, change.Path))], file)
+            : throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(first)} and {CommitSha.Short(second)} changes; nothing merged: {error}");
+    }
+
     public IReadOnlyList<LoggedCommit> History(params string[] tips) => Log("read the history of the merge", ["--topo-order", .. tips]);
 
     // A commit's record starts with \x01 and its SHA; a status and a path follow for each file, every entry ended by NUL.

@@ -83,7 +83,7 @@ internal static class GitRunner
     }
 
     // A prefix, not a list, so variables a later git adds are covered too; case-insensitive, as Windows names are.
-    private static void RemoveGitVariables(IDictionary<string, string?> environment)
+    internal static void RemoveGitVariables(IDictionary<string, string?> environment)
     {
         foreach (var name in environment.Keys.Where(name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList())
             environment.Remove(name);

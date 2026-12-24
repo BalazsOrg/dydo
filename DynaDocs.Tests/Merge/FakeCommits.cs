@@ -31,6 +31,8 @@ internal sealed class FakeCommits : ICommitGraph
 
     public AutomaticMerge Merge(string first, string second) => new(MergeScenario.Tree, [], null);
 
+    public (IReadOnlyList<FileChange> Changes, string? File) Merged(string first, string second, string path) => ([], null);
+
     public IReadOnlyList<LoggedCommit> History(params string[] tips) =>
         [.. tips.Append(MergeScenario.ReviewBase).Distinct().Select(sha => new LoggedCommit(sha, sha == MergeScenario.ReviewBase ? [] : [MergeScenario.ReviewBase], MergeScenario.Tree, "work"))];
 

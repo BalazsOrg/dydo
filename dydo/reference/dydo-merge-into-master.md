@@ -50,7 +50,6 @@ GitHub's own merge call here, which cannot be tied to a tip.
 
 It prints one `note: not checked:` line, dry run or real, for each of these:
 
-- a green DYTEST receipt for the combined tree, which it cannot ask for yet;
 - when the PR's branch is a `feature/*` branch, the user's acceptance at the landing walkthrough. That
   comes before the merge, and its officer makes sure of it.
 
