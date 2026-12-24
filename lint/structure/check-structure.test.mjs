@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -51,6 +51,21 @@ test('a git.exe in the checked repository is not taken for the installed git', {
   for (const args of [['init', '-q'], ['add', 'index.ts']]) execFileSync('git', args, { cwd: repository });
   copyFileSync(join(process.env.SystemRoot, 'System32', 'cmd.exe'), join(repository, 'git.exe'));
   assert.deepEqual(run(['frontend', repository], 0), []);
+});
+
+// Job: trap: DYD-4282, git ran the program the checked repository's own config names in core.fsmonitor.
+test("a program the checked repository's git config names does not run", {
+  skip: process.platform === 'win32' && 'the configured program is a /bin/sh script',
+}, t => {
+  const repository = mkdtempSync(join(tmpdir(), 'dydo-structure-'));
+  t.after(() => rmSync(repository, { recursive: true, force: true }));
+  writeFileSync(join(repository, 'index.ts'), 'export {};\n');
+  writeFileSync(join(repository, 'monitor.sh'), '#!/bin/sh\ntouch "$(dirname "$0")/ran"\n', { mode: 0o755 });
+  for (const args of [['init', '-q'], ['add', 'index.ts'], ['config', 'core.fsmonitor', join(repository, 'monitor.sh')]]) {
+    execFileSync('git', args, { cwd: repository });
+  }
+  for (const root of [[], ['--source-root', repository]]) assert.deepEqual(run(['frontend', repository, ...root], 0), []);
+  assert.ok(!existsSync(join(repository, 'ran')));
 });
 
 // Job: contract: DYD-1610 via LC-1977 G5 and LC-1976 G2, at most 15 direct source files.
