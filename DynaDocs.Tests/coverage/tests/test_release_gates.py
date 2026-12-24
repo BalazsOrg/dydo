@@ -181,10 +181,10 @@ class StaticVerdictTests(unittest.TestCase):
 
 class ReleaseWorkflowTests(unittest.TestCase):
     def test_nothing_publishes_before_every_gate_passed(self):
-        """Job: contract: release.yml, release, nuget and npm need the pins, CI, build, validation and package checks."""
+        """Job: contract: release.yml, release and nuget need the pins, CI, build, validation and package checks."""
         workflow = jobs(ROOT / ".github/workflows/release.yml")
         publishing = {name for name, job in workflow.items() if "write" in job["permissions"].values()}
-        self.assertEqual({"release", "nuget", "npm"}, publishing)
+        self.assertEqual({"release", "nuget"}, publishing)
         for name in publishing:
             with self.subTest(job=name):
                 needs = {item.strip() for item in workflow[name]["needs"].strip("[]").split(",")}
