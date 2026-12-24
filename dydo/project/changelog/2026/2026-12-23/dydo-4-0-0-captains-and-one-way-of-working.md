@@ -15,9 +15,9 @@ Every agent on a ticket is now that ticket's captain. The separate crew roles, s
 and reviewer, are gone. Their work is now described in skills any captain can use, such as
 `implement` and `review`. The admiral is now the coordinator.
 
-You need to do four things yourself: start from the new updater, delete three Linear statuses,
-rename one Linear project, and list the models your agents may use. The updater does the rest, and
-asks before it changes anything you wrote.
+Some steps are yours: start from the new updater, update every machine, trust the changed Codex
+hooks, list the models your agents may use, and approve a few changes in Linear and `dydo.json`. The
+updater does the rest. It keeps what you wrote, and asks before it removes or replaces any of it.
 
 ## What changed for you
 
@@ -75,10 +75,12 @@ asks before it changes anything you wrote.
 ## What happens by itself
 
 - `dydo init <host> --join`, which the updater runs, adds a hook that runs after an agent writes a
-  file. It warns about a growing file and about credits in skill text. It never blocks.
+  file. It warns about a file past the token limit and about any comment in a skill file. It never
+  blocks.
 - `node setup-skills.mjs` links the new skills and removes the links of retired ones.
 - `dydo adopt 4.0.0` records the version. Coming from before 3.6.0, it also adds the warning
-  before an agent installs a package.
+  before an agent installs a package. Coming from before 3.5.0, it adds the one about documents
+  outside `dydo/` too.
 - `third-party-notices/` replaces `THIRD-PARTY-NOTICES.md`.
 
 ## Upgrade steps
@@ -136,7 +138,7 @@ asks before it changes anything you wrote.
    `implement`, `papercut`, `review`, `setup-animatic`, `tdd`, `tech-principles`, `to-spec` and the
    moved `research`. A project skill already at one of these paths stays untouched until the user
    decides.
-5. **Decide about `dydo/guides/coding-standards.md`.** dydo no longer ships it. Its general advice
+5. **During the merge, decide about `dydo/guides/coding-standards.md`.** dydo no longer ships it. Its general advice
    is now in the `tech-principles` skill, and rules a tool can check are listed in
    `dydo/reference/stacks/`. Remove a copy the project never edited. For an edited one, show the
    user the project's own rules and ask. They can keep the page as their own, or turn the rules
@@ -161,8 +163,9 @@ asks before it changes anything you wrote.
    one link in them. Show the user that list. For each, they shorten or split it, add it to
    `token-limit.ignore`, or leave it. A file they leave doesn't hold up the update: the updater's
    token-limit proof counts as met once each file still named is in the report with their answer.
-   `dydo pr-ready` goes on naming it. To use another limit for the project, the user sets
-   `tokenLimit.tokens` in `dydo.json`.
+   `dydo pr-ready` goes on refusing a branch that changes it, the update's own included. Report
+   that, and don't shorten the user's files to clear it. To use another limit for the project, the
+   user sets `tokenLimit.tokens` in `dydo.json`.
 8. **After the merge, move your feature specs.** dydo no longer ships
    `dydo/reference/working-specs/`. If the project has specs of its own there, show the user the
    list and ask, for each, whether to move it to a Linear document on its Project, keep it, or
@@ -178,12 +181,13 @@ asks before it changes anything you wrote.
       runner itself knows `report coverage`. An older runner answers `invalid operation syntax`.
     - With the new runner, a coverage run fails only when its own tests fail or it writes no report.
       A CI step that relied on it to enforce a percentage no longer does.
-11. **After activation, commit the new hooks, and update every machine before you push them.**
-    `.claude/settings.json`, `.codex/hooks.json` and `.codex/rules/dydo.rules` change. With Codex, the
-    user reopens the project and trusts the changed hooks. Until then Codex runs without the guard.
+11. **After activation, tell the user to update every machine before others pull the new hooks.**
+    `.claude/settings.json`, `.codex/hooks.json` and `.codex/rules/dydo.rules` change. They go into
+    the update's commit, which is the user's.
 
-    Tell the user that everyone who works on the project needs the 4.0.0 CLI before they pull this
-    change. **A CLI of 3.4.1 or older can't run the new Claude hook, so a fresh clone there has no
+    Everyone who works on the project needs the 4.0.0 CLI before that commit reaches a branch they
+    pull. Everyone who uses Codex, the user included, also reopens the project after the change and
+    trusts the changed hooks. **Until they do, their Codex runs without the guard.** **A CLI of 3.4.1 or older can't run the new Claude hook, so a fresh clone there has no
     guard, and nothing says so.** A CLI from 3.5.0 to 3.6.0 still guards, but shows an error after each
     file an agent writes. A checkout last set up by 3.4.1 or older stays guarded, and shows an error
     when an agent stops, until `dydo init <host> --join` runs there.
@@ -202,8 +206,8 @@ asks before it changes anything you wrote.
 14. **Before the first `dydo merge`,** ask the user to set `LINEAR_API_KEY` where their agents run,
     if they use `dydo merge`. Without it every merge is refused. Check too that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
-    `; review <Review ticket>`. If the project checks pull request bodies against the `pr` skill,
-    update that check's examples: the door line now comes first, `## Merge Danger` became
+    `; review <Review ticket>`. After the merge, if the project checks pull request bodies against
+    the `pr` skill, show the user and update that check's examples: the door line now comes first, `## Merge Danger` became
     `## Blast Radius`, and `## Independent review` holds one line.
 15. **Decide whether agents may merge into the default branch.** Ask the user. Without a
     `guardPaths` list in `dydo.json` on that branch, nothing lands there without their click, as
@@ -211,10 +215,12 @@ asks before it changes anything you wrote.
     as CI workflows, the files that wire the guard, the scripts their checks run, and database
     migrations. Every entry must match a file on that branch, or `dydo merge` lands nothing there.
     `dydo/reference/dydo-merge-into-master.md` has the rules.
-16. **In Linear, retire three statuses.** Ask the workspace owner to delete the ticket statuses
+16. **After the update has landed on the default branch, retire three statuses in Linear.** Until
+    then, list this step for the user as pending. Ask the workspace owner to delete the ticket statuses
     `Implementing`, `In Review` and `Ready to Merge`, after moving any open ticket in them to
     `In Progress`. The updater keeps and reports statuses only the project has, so it leaves this to
-    the owner. Keep only `FutureFeature`, `Backlog`, `Todo`, `In Progress`, `Done`, `Canceled` and
+    the owner. Delete only those three. A status the team added itself is the owner's to keep. dydo's
+    own seven are `FutureFeature`, `Backlog`, `Todo`, `In Progress`, `Done`, `Canceled` and
     `Duplicate`, in that order. Keep Sub-issue auto-close off.
 
     GAP(DYD-2862): the captain skill still sets `In Review` when a change is ready.
@@ -223,7 +229,8 @@ asks before it changes anything you wrote.
     `Type` group. Add a `Scope` group with `Leaf evidence check`, `Ticket review`,
     `Feature / Milestone` and `Inquisition`. Put `Merge` and the old `Inquisition` Type on no new
     ticket. Old tickets keep them. After the manual rename below, create whichever of the Linear
-    projects `Papercuts` and `CI findings` the team still lacks, also with the user's OK.
+    projects `Papercuts` and `CI findings` the team still lacks, also with the user's OK. Create no
+    `Papercuts` while an `Agent friction` project still waits for its rename.
 
 ### Manual renames
 
