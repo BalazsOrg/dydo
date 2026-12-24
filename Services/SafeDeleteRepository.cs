@@ -79,7 +79,7 @@ internal sealed class SafeDeleteRepository
 
     internal void Eligible(string? branch, WorktreeEntry? tree, SafeDeleteDependencies dependencies, bool dryRun, bool remoteChecked)
     {
-        EligibleBranch(branch, tree, remoteChecked);
+        EligibleBranch(branch, tree, dependencies.T3, remoteChecked);
         if (tree == null) return;
         if (tree.IsMain) throw new InvalidDataException("Main worktree is protected");
         if (PathContainment.Within(Directory, tree.Path)) throw new InvalidDataException("Current worktree is protected");
@@ -194,7 +194,7 @@ internal sealed class SafeDeleteRepository
 
     private const string Tell = "say which one is the default with git config --local init.defaultBranch <name>";
 
-    private void EligibleBranch(string? branch, WorktreeEntry? tree, bool remoteChecked)
+    private void EligibleBranch(string? branch, WorktreeEntry? tree, ISafeDeleteT3Policy t3, bool remoteChecked)
     {
         if (branch == null) return;
         var mainBranch = Trees.FirstOrDefault(t => t.IsMain)?.Branch;
@@ -210,8 +210,8 @@ internal sealed class SafeDeleteRepository
         // The remote's own answer protects its default when this branch goes there too.
         if (defaults.Count == 0 && !remoteChecked)
             throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {Tell}");
-        if (Trees.Any(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))))
-            throw new InvalidDataException("Branch is checked out elsewhere");
+        if (Trees.FirstOrDefault(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))) is { } holder)
+            throw new InvalidDataException(T3Worktrees.Owns(t3, holder, holder.Path) ? T3Worktrees.Holds(branch, holder.Path) : "Branch is checked out elsewhere");
     }
 
     private void CheckLocalBranchSpelling(string branch)

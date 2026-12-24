@@ -94,7 +94,8 @@ requires the original platform's metadata support.
 A T3 worktree is T3's to remove. It is recognized by the `/.t3/worktrees/` path form and under T3's default, configured and
 previous roots. `worktree` and `clean` change nothing there, answer that T3 cleans it up by itself, and exit `0`, whatever state it is in and
 with `--dry-run` too. So the output, not the exit code, says whether anything was archived. While T3's settings cannot be
-read, a worktree outside a `/.t3/worktrees/` folder is refused, since it may be T3's.
+read, a worktree outside a `/.t3/worktrees/` folder is refused, since it may be T3's. `branch` refuses a branch that a T3 worktree has
+checked out, exits `2` and says the same: leave that branch until T3 has removed the worktree.
 
 T3 does this only while its own cleanup is on: T3 **Settings → Worktrees → Cleanup**, which T3 ships switched off. By default that cleanup (T3 0.1.17) keeps the
 branch and a worktree with uncommitted changes, and deletes ignored files without a copy. It never removes a folder that no T3 thread uses.
