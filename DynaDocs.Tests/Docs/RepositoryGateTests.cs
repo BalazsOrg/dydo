@@ -157,6 +157,7 @@ public sealed class RepositoryGateTests : IDisposable
         repo.Write("skills/grill/WIDE-BE.md", "# " + new string('一', 64) + "\n<!-- Credit: Big upstream -->\n", new UnicodeEncoding(true, false));
         repo.Write("skills/grill/ASCII-BE.md", "# ASCII\n<!-- Credit: Plain big upstream -->\n", new UnicodeEncoding(true, false));
         repo.Write("skills/grill/node_modules/kept.md", "<!-- Credit: Kept upstream -->\n");
+        repo.Git("add", "-f", "--", "skills/grill/node_modules/kept.md");
         repo.Write("skills/grill/CR.md", "# Skill\r~~~\r<!-- example -->\r~~~\r<!-- `Adapted from upstream` -->\r");
         repo.Write("skills/grill/EXAMPLE.md", "# Example\n\n```html\n<!-- shown, not a comment -->\n```\n");
 

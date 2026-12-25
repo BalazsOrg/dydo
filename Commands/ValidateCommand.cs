@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Models;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -27,8 +28,16 @@ public static class ValidateCommand
         if (basePath == null)
             return ExitCodes.ToolError;
 
-        var service = new ValidationService();
-        var issues = service.ValidateSystem(basePath);
+        List<ValidationIssue> issues;
+        try
+        {
+            issues = new ValidationService().ValidateSystem(basePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"validate: {ex.Message}");
+            return ExitCodes.ToolError;
+        }
 
         if (issues.Count == 0)
         {

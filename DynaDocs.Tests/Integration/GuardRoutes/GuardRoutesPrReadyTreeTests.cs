@@ -242,21 +242,53 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains("dydo.json", run.NotReady[0]);
     }
 
-    // R18: the warning scan reads the dydo.json its walk up from the tree finds. Here that is the
-    // enclosing project's, which belongs to another repository, so the tree check reads no config and
-    // the scan alone meets the unparsable one.
-    [Fact]
-    [Trait("Job", "contract: delivery dydo pr-ready, a dydo.json the warning scan cannot parse is a problem")]
-    public void AnUnparsableDydoJsonOnlyTheWarningScanReads_IsAProblem()
+    [Theory]
+    [Trait("Job", "contract: DYD-4699 1 and 2 (pr-ready's token-limit gate takes a valid enclosing dydo.json, and passes over a broken one with a warning)")]
+    [InlineData("""{"structure": {"root": "dydo"}, "tokenLimit": {"tokens": 100}}""", 1, "over the 100-token limit")]
+    [InlineData("""{"structure": {"root": "dydo"},""", 0, "warning: ")]
+    public void AnEnclosingRepositorysDydoJson_CountsOnlyWhereItCanBeRead(string enclosing, int exit, string said)
     {
         using var row = new GuardRoutesPrReadyCase();
         var nested = row.NestedRepository("vendor/lib");
-        row.Write(row.Tree, "dydo.json", """{"structure": {"root": "dydo"},""");
+        PushedRepository.AddTarget(nested);
+        row.Write(nested, "docs/index.md", "# Index\n" + new string('x', 1200));
+        row.Commit(nested, "docs");
+        row.Git(nested, "push", "-q");
+        row.Write(row.Tree, "dydo.json", enclosing);
 
         var run = row.Run("pr-ready", nested);
 
-        run.AssertNotReady(1);
-        Assert.Contains("dydo.json", run.NotReady[0]);
+        Assert.True(run.Code == exit && run.Output.Contains(said), run.Describe);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-1791 a dydo.json pr-ready could not open ended the run in the CLI's error handler, without one not-ready line")]
+    [InlineData("held open by another program")]
+    [InlineData("without read permission")]
+    public void AnUnreadableDydoJson_LeavesEveryNotReadyLine(string how)
+    {
+        using var row = new GuardRoutesPrReadyCase();
+        row.Write(row.Tree, "wip.txt", "w\n");
+        var config = Path.Combine(row.Tree, "dydo.json");
+
+        PrReadyRun run;
+        if (how == "without read permission")
+        {
+            if (OperatingSystem.IsWindows()) return;
+            var mode = File.GetUnixFileMode(config);
+            File.SetUnixFileMode(config, UnixFileMode.None);
+            try { run = row.Run("pr-ready"); }
+            finally { File.SetUnixFileMode(config, mode); }
+        }
+        else
+        {
+            using var held = new FileStream(config, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            run = row.Run("pr-ready");
+        }
+
+        Assert.True(run.Code == 1, run.Describe);
+        Assert.Contains(run.NotReady, line => line.Contains("wip.txt"));
+        Assert.Contains(run.NotReady, line => line.Contains("dydo.json"));
     }
 
     // R19: every problem is listed, the tree's and the body's, on stderr; nothing claims ready.

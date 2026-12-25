@@ -7,10 +7,10 @@ using DynaDocs.Utils;
 
 internal static class CheckDocValidator
 {
-    public static ValidationResult Validate(string basePath, string? reportScope = null, string? baseRef = null)
+    public static ValidationResult Validate(string basePath, IConfigService config, string? reportScope = null, string? baseRef = null)
     {
         var parser = new MarkdownParser();
-        var scanner = new DocScanner(parser);
+        var scanner = new DocScanner(parser, config);
         var linkResolver = new LinkResolver();
         var typesService = new FrontmatterTypesService(basePath);
 
@@ -28,10 +28,10 @@ internal static class CheckDocValidator
             foldersToValidate = allFolders.Where(selection.Contains).ToList();
         }
 
-        var rules = CreateRules(linkResolver, typesService);
+        var rules = CreateRules(linkResolver, typesService, config);
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };
         result.AddRange(ExplainsCheck.Validate(docsToValidate, basePath));
-        result.AddRange(DecisionCitationCheck.Validate(docsToValidate, allDocs, basePath));
+        result.AddRange(DecisionCitationCheck.Validate(docsToValidate, allDocs, basePath, config));
         if (baseRef != null)
             result.AddRange(ExplainsCheck.Warnings(docsToValidate, basePath, baseRef)
                 .Select(message => new Violation("explains", "Explains", message, ViolationSeverity.Warning)));
@@ -57,7 +57,8 @@ internal static class CheckDocValidator
 
     private static List<IRule> CreateRules(
         ILinkResolver linkResolver,
-        IFrontmatterTypesService typesService)
+        IFrontmatterTypesService typesService,
+        IConfigService config)
     {
         return
         [
@@ -67,7 +68,7 @@ internal static class CheckDocValidator
             new FutureFeatureRule(),
             new TitleRule(),
             new BrokenLinksRule(linkResolver),
-            new OffLimitsRule(),
+            new OffLimitsRule(config: config),
             new UncustomizedDocsRule()
         ];
     }

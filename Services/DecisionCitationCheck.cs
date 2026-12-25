@@ -1,7 +1,6 @@
 namespace DynaDocs.Services;
 
 using DynaDocs.Models;
-using DynaDocs.Utils;
 
 internal sealed class DecisionCitationCheck(string projectRoot, ILookup<string, DocFile> allDocs)
 {
@@ -11,9 +10,9 @@ internal sealed class DecisionCitationCheck(string projectRoot, ILookup<string, 
     private readonly Dictionary<string, PrincipleList> _lists = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (Standing Standing, string Doubts)> _judged = new(StringComparer.Ordinal);
 
-    public static List<Violation> Validate(List<DocFile> selected, List<DocFile> allDocs, string docsRoot)
+    public static List<Violation> Validate(List<DocFile> selected, List<DocFile> allDocs, string docsRoot, IConfigService config)
     {
-        var check = new DecisionCitationCheck(PathUtils.FindProjectRoot(docsRoot) ?? docsRoot, PrincipleList.ByTitle(allDocs));
+        var check = new DecisionCitationCheck(config.GetProjectRoot(docsRoot) ?? docsRoot, PrincipleList.ByTitle(allDocs));
         return selected.Where(doc => doc.Frontmatter?.Type == "decision")
             .SelectMany(doc => DecisionCitation.Read(doc.Content).Select(citation => check.Finding(doc.RelativePath, citation)))
             .OfType<Violation>().ToList();

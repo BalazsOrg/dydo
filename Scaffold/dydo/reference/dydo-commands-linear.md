@@ -199,8 +199,9 @@ closed work costs nothing; a closed blocker is looked up by its id.
 
 The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
-`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches.
-Both checks ignore case. Neither finding authorizes dispatch.
+`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches, and so does
+having no parent for a ticket labelled both `Review` and `Inquisition`. `unblocked` still reports either.
+These checks ignore case. Neither finding authorizes dispatch.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:

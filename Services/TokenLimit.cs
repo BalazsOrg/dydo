@@ -32,6 +32,8 @@ internal sealed class TokenLimit
     /// <summary>Every reason the ignore file is wrong: an entry without a reason, of another shape, or matching no file.</summary>
     public List<string> Problems { get; } = [];
 
+    public List<string> Warnings { get; } = [];
+
     public static TokenLimit Load(string projectRoot, DydoConfig? config) => new(projectRoot, config?.TokenLimit);
 
     /// <summary>Bytes ÷ 4, rounded up, so a file one byte past the limit reads as past it.</summary>

@@ -13,16 +13,78 @@ public class ConfigService : IConfigService
     public const string DefaultRoot = ConfigFileLocator.DefaultRoot;
 
     private readonly Dictionary<string, string?> _configFileCache = new();
+    private readonly string? _repositoryStart;
+
+    public ConfigService()
+    {
+    }
+
+    private ConfigService(string repositoryStart) => _repositoryStart = repositoryStart;
+
+    public static ConfigService WithinRepositoryOf(string start) => new(start);
 
     public string? FindConfigFile(string? startPath = null)
     {
-        var cacheKey = startPath ?? Environment.CurrentDirectory;
+        var cacheKey = _repositoryStart ?? startPath ?? Environment.CurrentDirectory;
         if (_configFileCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var result = ConfigFileLocator.WalkUpForFile(cacheKey, ConfigFileName);
+        var result = _repositoryStart == null
+            ? ConfigFileLocator.WalkUpForFile(cacheKey, ConfigFileName)
+            : WalkUpToRepositoryRoot(cacheKey);
         _configFileCache[cacheKey] = result;
         return result;
+    }
+
+    private static string? WalkUpToRepositoryRoot(string start)
+    {
+        for (var folder = new DirectoryInfo(start); folder != null; folder = folder.Parent)
+        {
+            var config = Path.Combine(folder.FullName, ConfigFileName);
+            if (File.Exists(config))
+                return config;
+            if (IsIndependentRepository(folder.FullName))
+                break;
+        }
+        return null;
+    }
+
+    internal static bool IsIndependentRepository(string folder)
+    {
+        if (!Path.Exists(Path.Combine(folder, ".git")))
+            return false;
+        var superproject = GitRunner.Run(folder, "rev-parse", "--show-superproject-working-tree");
+        if (!superproject.Ok || superproject.Text.Trim().Length > 0)
+            return false;
+        var parent = new DirectoryInfo(folder).Parent?.FullName;
+        return parent == null || (!SameRepository(folder, parent) && !HoldsDocsOfAProjectAbove(folder, parent));
+    }
+
+    internal static bool SameRepository(string folder, string other)
+    {
+        var (mine, theirs) = (CommonGitDirectory(folder), CommonGitDirectory(other));
+        return mine != null && theirs != null && PathContainment.Same(mine, theirs);
+    }
+
+    private static string? CommonGitDirectory(string folder)
+    {
+        var common = GitRunner.Run(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        return common.Ok ? common.Text.Trim() : null;
+    }
+
+    private static bool HoldsDocsOfAProjectAbove(string folder, string parent)
+    {
+        var config = ConfigFileLocator.WalkUpForFile(parent, ConfigFileName);
+        if (config == null)
+            return false;
+        try
+        {
+            return PathContainment.Within(DocsFolder.RootOf(Path.GetDirectoryName(config)!), folder);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return File.Exists(Path.Combine(folder, "index.md"));
+        }
     }
 
     /// <summary>
@@ -58,7 +120,7 @@ public class ConfigService : IConfigService
 
     // JSON is UTF-8; a byte-order mark may name UTF-16 or UTF-32 instead. The mark is read here
     // rather than by a reader, which would swap in its own lenient decoder on finding one.
-    private static string Decode(byte[] bytes)
+    internal static string Decode(byte[] bytes)
     {
         (Encoding encoding, int mark) = bytes switch
         {
@@ -127,7 +189,7 @@ public class ConfigService : IConfigService
     private static string NamedParts(string root)
     {
         const string extendedUnc = @"\\?\UNC\";
-        if (root.StartsWith(extendedUnc, StringComparison.OrdinalIgnoreCase))
+        if (OperatingSystem.IsWindows() && root.StartsWith(extendedUnc, StringComparison.OrdinalIgnoreCase))
             return root[extendedUnc.Length..];
         var prefix = Path.GetPathRoot(root) ?? "";
         var unc = prefix.StartsWith(@"\\") && !prefix.StartsWith(@"\\?\") && !prefix.StartsWith(@"\\.\");

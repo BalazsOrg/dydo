@@ -23,7 +23,21 @@ name a folder (a character no path or file name can hold, a part longer than a f
 guard refuses every call until it is fixed, with
 `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
 stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
-reports the tree not ready.
+reports the tree not ready. A `dydo.json` that cannot be opened reads the same way.
+
+`dydo check`, `fix`, `graph`, `index` without a path and `dydo pr-ready`'s `explains:` warnings do not
+take the `dydo.json` of an enclosing project into a nested repository: without its own, that
+repository has its own `docs/`, or no docs folder. These are not nested repositories and belong to the
+project above them: an ordinary folder, a submodule, a linked worktree of the enclosing repository,
+a folder whose `.git` git cannot read, and the project's docs folder kept as a repository. Where the
+`dydo.json` above cannot be read, a repository with an `index.md` at its top counts as that docs
+folder. `--root` names the project at or above the directory given, across repositories.
+
+`dydo token-limit` and the token-limit gate of `dydo pr-ready` read the nearest `dydo.json` above,
+across repositories, for the limit and the ignore file. One that cannot be read and lies outside the
+repository they work in does not stop either command: it is named in a warning, the limit is taken as
+if it were not there, and `pr-ready`'s `explains:` warnings are skipped if they needed it. Inside the
+repository, it is an error. The guard and the other commands also read the nearest `dydo.json` above.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
 a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
