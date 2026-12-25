@@ -67,9 +67,9 @@ internal sealed partial class PullRequestMerge
             : listed;
     }
 
-    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config, under any name that is
-    // dydo.json but for its case and what is not ASCII.
-    private static bool IsConfig(string path) => string.Concat(Disguise.Undone(path[(path.LastIndexOf('/') + 1)..]).Where(char.IsAscii))
+    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config. A file system that
+    // folds case reads a long s (U+017F) as s, and some skip invisible characters, none of which is ASCII.
+    private static bool IsConfig(string path) => string.Concat(path[(path.LastIndexOf('/') + 1)..].Replace('\u017F', 's').Where(char.IsAscii))
         .Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase);
 
     // The entry itself, or anything below it. In a path from git a backslash is part of a name, and so is a line end.

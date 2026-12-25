@@ -26,9 +26,11 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
   the body holds more than once, with the text around it; it does not quote a single one in the wrong place. The command reads those words only: a doubt put in other
   words is the reviewer's to catch.
 - **What guards the branch.** The PR changes no path that `guardPaths` lists, and never a `dydo.json` in any
-  folder, whatever the case, since dydo reads the nearest one. A name that a file system may read as
-  a listed path or as `dydo.json` counts too, such as `dydo.jſon` or `.github` with an invisible character in it.
-  In a listed path, another letter makes another name, as in `.githubé`. The list
+  folder, whatever the case, since dydo reads the nearest one. A name counts as
+  a listed path when it differs from it only by case, by invisible characters, by the way an accent is written, or by
+  a letter that folds to ASCII: `ſ`, `ß`, the Kelvin sign and the ligatures from `ﬀ` to `ﬆ`. Any other name is another
+  path, such as `.githubé` or the Windows short name `GITHUB~1`. A name counts as `dydo.json` when only case, a long s
+  and characters outside ASCII set it apart. The list
   is read from `dydo.json` in the pinned commit of the default branch, so a PR cannot take itself off it. A moved file counts under both its names. Without a readable list, or with
   an entry that matches no file there, every PR is refused.
 - **The branch's rules.** The branch has no classic branch protection, and its rulesets ask for nothing but
