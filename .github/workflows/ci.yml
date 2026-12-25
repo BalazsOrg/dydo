@@ -200,7 +200,7 @@ jobs:
     runs-on: windows-latest
     # The guard-routes (DYD-3320) and guard-shell (DYD-3319) classes start git and dydo per row,
     # about 11x slower here than on Linux.
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # The one list of selected classes: the test step filters on it and the check step requires each.
       GUARD_CLASSES: >-
@@ -209,6 +209,8 @@ jobs:
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrTreeTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrOtherCheckoutTests
+        DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrOtherRepositoryTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyTreeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesPrReadyBodyTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardRoutesBodyFileTests

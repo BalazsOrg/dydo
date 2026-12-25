@@ -13,8 +13,9 @@ using DynaDocs.Utils;
 /// workdir, else the session's, else the project root), or for a named branch (<c>--head</c>,
 /// <c>gh pr ready BRANCH</c>, a REST <c>head</c> field) every worktree with that branch checked out;
 /// one git lists but cannot open is refused. A refusal names every tree it checked. A call acting on
-/// another repository (host, owner and name) is refused, since its trees are not here, and a call
-/// wrapped in a shell or eval is refused unread. It stops an accident, not a deliberate bypass. A
+/// another repository (host, owner and name) is checked in the checkout of it that <c>env -C DIR gh</c>
+/// names, and refused without one, since its trees are not here. A call wrapped in a shell or eval is
+/// refused unread. It stops an accident, not a deliberate bypass. A
 /// directory outside git is not this rule's business, wrapped or not.
 /// </summary>
 public static partial class GuardCommand
@@ -46,12 +47,24 @@ public static partial class GuardCommand
         // A placeholder api path names the checkout's own owner or name for the part it leaves out.
         var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
         var origin = RepositoryId(originUrl);
-        if (calls.Select(c => c.Repo).OfType<string>().Select(r => PrCallScanner.InRepository(r, originUrl))
-                .FirstOrDefault(r => RepositoryId(r) is not { } named || named != origin) is { } foreign)
-            return RefusePr($"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
-                "  Its branch is not in these trees, so run it from that repo's checkout.");
+        List<PrCall> own = [];
+        List<string> elsewhere = [];
+        foreach (var call in calls)
+        {
+            if (ForeignRepository(call, originUrl) is not { } foreign)
+            {
+                own.Add(call with { Directory = null });
+                continue;
+            }
+            var (problems, mismatch) = NamedCheckout(call);
+            if (problems == null)
+                return RefusePr([$"BLOCKED: This PR names another repository, {foreign}; {directory} is a checkout of {origin ?? "no origin"}.",
+                    .. mismatch == null ? (string[])[] : [$"  {call.Directory} {mismatch}."],
+                    $"  Run it in that repo's checkout: start the command with env -C and the full path of a checkout whose origin is {foreign}, as in env -C /full/path/to/checkout gh ..."]);
+            elsewhere.AddRange(TreeLines([call], call.Directory!, problems, hostSentNoCwd: false));
+        }
 
-        var lines = TreeLines(calls, directory, directoryProblems, cwd == null);
+        List<string> lines = [.. TreeLines([.. own.Distinct()], directory, directoryProblems, cwd == null), .. elsewhere.Distinct()];
         if (lines.Count == 0)
             return null;
 
@@ -59,6 +72,31 @@ public static partial class GuardCommand
         if (calls.Any(c => c.Branch == null))
             lines.Add("  If another worktree holds the PR's branch, name the branch to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH.");
         return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
+    }
+
+    // The repository a call names when it is not the one at originUrl, a placeholder part filled in.
+    private static string? ForeignRepository(PrCall call, string originUrl) =>
+        call.Repo != null && PrCallScanner.InRepository(call.Repo, originUrl) is var named
+            && (RepositoryId(named) is not { } id || id != RepositoryId(originUrl))
+            ? named
+            : null;
+
+    // The problems of the tree a call's own env -C runs it in, when that is certainly a checkout of the
+    // repository the call names: a full path, a work tree, and that repository as its origin (DYD-1089).
+    // Otherwise no problems, and what the folder is instead when the call names one.
+    private static (List<string>? Problems, string? Mismatch) NamedCheckout(PrCall call)
+    {
+        if (call.Directory is not { } directory)
+            return (null, null);
+        if (!Path.IsPathFullyQualified(directory))
+            return (null, "is not a full path, such as /home/me/repo or C:/repo");
+        if (!Directory.Exists(directory))
+            return (null, "does not exist");
+        // The origin comes first: a fault while reading a tree lets the call pass, so no other repository's tree is read (DYD-4096).
+        var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
+        if (ForeignRepository(call, originUrl) != null)
+            return (null, RepositoryId(originUrl) is { } other ? $"is a checkout of {other}" : "has no git origin that names a repository");
+        return PrReadyCheck.TreeProblems(directory) is { } problems ? (problems, null) : (null, "is not a git work tree");
     }
 
     // Each checked tree's problems and its Checked line, or nothing when every tree is ready.
@@ -78,7 +116,7 @@ public static partial class GuardCommand
             }
             var holders = worktrees.Where(w => w.Branch == call.Branch).Select(w => (w.Path, (string?)call.Branch)).ToList();
             if (holders.Count == 0)
-                lines.Add($"  {call.BranchForm} names branch {call.Branch}, which no worktree of this repository has checked out; check it out in a worktree and push it, then retry");
+                lines.Add($"  {call.BranchForm} names branch {call.Branch}, which no worktree of the repository in {directory} has checked out; check it out in a worktree and push it, then retry");
             trees.AddRange(holders);
         }
 
