@@ -66,23 +66,21 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     // Each row's reason names what the spec names: the main checkout, the current directory, the
-    // lock, T3, the running process, the dydo.json.
+    // lock, the running process, the dydo.json.
     [Theory]
     [InlineData("main checkout", "main checkout")]
     [InlineData("current directory", "current directory")]
     [InlineData("locked", "locked")]
     [InlineData("locked, detached", "locked")]
-    [InlineData("under T3", "T3")]
     [InlineData("busy", "running process")]
     [InlineData("dydo.json at HEAD", "dydo.json")]
     [InlineData("dydo.json in the tree", "dydo.json")]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one under T3's root, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included), DYD-407")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included)")]
     public void AWorktreeItNeverTouches_IsSkippedWithItsReason_AndKeepsItsBranch(string kind, string reason)
     {
         var tree = kind switch
         {
             "main checkout" => _case.Main,
-            "under T3" => _case.AddWorktree("feature", Path.Combine(_case.T3Root, "thread")),
             "locked, detached" => Path.Combine(_case.Main, ".claude", "worktrees", "detached"),
             _ => _case.AddWorktree("feature"),
         };
@@ -154,12 +152,13 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: DYD-407 T3's worktrees are T3's, DYD-362 locked trees")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: DYD-407 T3's worktrees are T3's, counted in one line however many there are, DYD-362 locked trees")]
     public void All_RemovesWhatItMay_SkipsTheRest_ExitZero()
     {
         var locked = _case.AddWorktree("locked");
         Git(_case.Main, "worktree", "lock", locked);
         var t3 = _case.AddWorktree("thread", Path.Combine(_case.T3Root, "thread"));
+        _case.AddWorktree("thread-2", Path.Combine(_case.T3Root, "thread-2"));
         var plain = _case.AddWorktree("plain");
         var other = _case.AddWorktree("other");
 
@@ -169,8 +168,27 @@ public sealed class CleanTargetTests : IDisposable
         Assert.True(Directory.Exists(_case.Main) && Directory.Exists(locked) && Directory.Exists(t3));
         Assert.False(Directory.Exists(plain) || Directory.Exists(other));
         Assert.Contains(stdout.Split('\n'), line => line.StartsWith($"skipped {_case.Main}: ", StringComparison.Ordinal));
-        Assert.StartsWith($"skipped {t3}: ", LineFor(stdout, t3));
+        Assert.Contains("2 T3 worktrees left as they are, nothing archived or removed.", stdout);
+        Assert.DoesNotContain(t3, stdout);
         Assert.StartsWith($"removed {plain}; ", LineFor(stdout, plain));
+    }
+
+    [Theory]
+    [InlineData("other", 0)]
+    [InlineData("no-such-tree", 2)]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, among several targets a T3 worktree is left to T3 and the others decide the exit code")]
+    public void AT3WorktreeAmongOthers_IsLeft_AndTheOthersDecideTheExit(string beside, int expected)
+    {
+        var t3 = _case.AddWorktree("thread", Path.Combine(_case.T3Root, "thread"));
+        var other = _case.AddWorktree("other");
+
+        var (code, stdout, _) = _case.Clean("thread", beside);
+
+        Assert.True(code == expected, $"exit {code}, expected {expected}\n{stdout}");
+        Assert.True(Directory.Exists(t3));
+        Assert.Equal(expected == 0, !Directory.Exists(other));
+        Assert.Equal($"{t3} is a T3 worktree: left as it is, nothing archived or removed.", LineFor(stdout, t3));
+        Assert.EndsWith("never ask the user to delete one.", stdout.TrimEnd());
     }
 
     // A process whose working directory is inside the tree, as a shell left standing there would be.

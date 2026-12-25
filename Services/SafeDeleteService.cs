@@ -15,6 +15,11 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
     internal int Archive(string kind, string target, string? requestedRemote, bool dryRun) => Execute(() =>
     {
         var repository = new SafeDeleteRepository(directory);
+        if (kind == "worktree" && T3Path(repository, Path.GetFullPath(target, directory)) is { } t3)
+        {
+            T3Worktrees.Answer(output, [t3]);
+            return;
+        }
         var store = new SafeDeleteStore(repository.Root, output);
         var uncommitted = ArchiveCleanup.Open(repository, directory, dependencies);
         var (manifest, tree, config) = Prepare(repository, kind, target, requestedRemote, dryRun);
@@ -56,6 +61,11 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, new HashSet<string>(), false, output);
     });
 
+    private string? T3Path(SafeDeleteRepository repository, string path)
+    {
+        var tree = repository.TreeAt(path).Tree;
+        return T3Worktrees.Owns(dependencies.T3, tree, path) ? tree?.Path ?? path : null;
+    }
 
     private (SafeDeleteManifest Manifest, WorktreeEntry? Tree, ArchiveConfig Config) Prepare(SafeDeleteRepository repository, string kind, string target, string? requestedRemote, bool dryRun)
     {

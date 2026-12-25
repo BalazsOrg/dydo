@@ -28,11 +28,13 @@ gets one line: removed, archived and removed (with the archive entry), skipped (
 failed (with the reason), followed by whether its local branch was deleted or kept; a skipped or
 failed worktree always keeps its branch, and its line says so.
 
-- **Never touched:** the main checkout, the worktree holding the current directory, a T3 worktree, a locked
+- **Never touched:** the main checkout, the worktree holding the current directory, a locked
   worktree, one a running process is using, one that contains another registered worktree or the repository itself, one
   with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, rebase or bisect, or a Git
   command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
+- **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
+  [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
   work its remotes lack, and the reason names it. That goes for submodules, untracked and ignored clones, in build output too, a repository
   begun in a tracked folder, and every one of these inside another. Work is a staged, unstaged, hidden or
@@ -102,7 +104,7 @@ failed worktree always keeps its branch, and its line says so.
 
 Exit `0` when nothing failed; exit `2` when a removal failed, when a named worktree was not
 removed (unknown or never touched), or when another run holds the archive. With `--all`, skips
-exit `0`.
+exit `0`. A T3 worktree never makes the exit `2`.
 
 ### dydo clean
 

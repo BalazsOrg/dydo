@@ -91,8 +91,7 @@ internal sealed class SafeDeleteRepository
         SafeDeletePaths.NoLinks(Path.Combine(tree.Path, ".git"));
         if (!PathContainment.Same(actualCommon, Common) || !PathContainment.Same(actualTop, tree.Path))
             throw new InvalidDataException("Registered worktree administrative identity differs");
-        var t3 = dependencies.T3.Refusal(tree.Path);
-        if (t3 != null) throw new InvalidDataException(tree.LeftOver(t3));
+        if (dependencies.T3.Claim(tree.Path) is { } t3) throw new InvalidDataException(tree.LeftOver(t3.Reason));
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) throw new InvalidDataException("No supported busy-worktree probe on this platform");
         if (!dryRun)
         {
