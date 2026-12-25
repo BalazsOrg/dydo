@@ -25,12 +25,18 @@ guard refuses every call until it is fixed, with
 stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
 reports the tree not ready. A `dydo.json` that cannot be opened reads the same way.
 
-`dydo check`, `fix`, `graph`, `index` without a path, `token-limit`, and `dydo pr-ready`'s `explains:`
-warnings and token-limit gate look for `dydo.json` no higher than the git repository they work in. A repository
-inside a project that is not one of its submodules is a project of its own: without a `dydo.json` it
-has its own `docs/`, or no docs folder, and the default token limit. A folder and a submodule belong
-to the project above them. The guard and the other commands still read the nearest `dydo.json`
-above, across repositories.
+`dydo check`, `fix`, `graph`, `index` without a path and `dydo pr-ready`'s `explains:` warnings do not
+take the `dydo.json` of an enclosing project into a nested repository: without its own, that
+repository has its own `docs/`, or no docs folder. These are not nested repositories and belong to the
+project above them: an ordinary folder, a submodule, a linked worktree of the enclosing repository,
+a folder whose `.git` git cannot read, and the project's docs folder kept as a repository. Where the
+`dydo.json` above cannot be read, a repository with an `index.md` at its top counts as that docs
+folder. `--root` names the project at or above the directory given, across repositories.
+
+`dydo token-limit` and the token-limit gate of `dydo pr-ready` read the nearest `dydo.json` above,
+across repositories, for the limit and the ignore file. One that cannot be read and lies outside the
+repository they work in is named in a warning and passed over; inside it, it is an error. The guard
+and the other commands also read the nearest `dydo.json` above.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
 a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`

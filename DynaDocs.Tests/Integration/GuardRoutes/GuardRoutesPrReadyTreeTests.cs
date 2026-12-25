@@ -242,21 +242,23 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains("dydo.json", run.NotReady[0]);
     }
 
-    [Fact]
-    [Trait("Job", "trap: DYD-1791 a broken dydo.json of an enclosing repository stopped a clean nested repository, in the warning scan and in the token-limit gate")]
-    public void AnEnclosingRepositorysDydoJson_IsNotRead()
+    [Theory]
+    [Trait("Job", "contract: DYD-4699 1 and 2 (pr-ready's token-limit gate takes a valid enclosing dydo.json, and passes over a broken one with a warning)")]
+    [InlineData("""{"structure": {"root": "dydo"}, "tokenLimit": {"tokens": 100}}""", 1, "over the 100-token limit")]
+    [InlineData("""{"structure": {"root": "dydo"},""", 0, "warning: ")]
+    public void AnEnclosingRepositorysDydoJson_CountsOnlyWhereItCanBeRead(string enclosing, int exit, string said)
     {
         using var row = new GuardRoutesPrReadyCase();
         var nested = row.NestedRepository("vendor/lib");
-        row.Write(nested, "docs/index.md", "# Index\n");
+        PushedRepository.AddTarget(nested);
+        row.Write(nested, "docs/index.md", "# Index\n" + new string('x', 1200));
         row.Commit(nested, "docs");
         row.Git(nested, "push", "-q");
-        PushedRepository.AddTarget(nested);
-        row.Write(row.Tree, "dydo.json", """{"structure": {"root": "dydo"},""");
+        row.Write(row.Tree, "dydo.json", enclosing);
 
         var run = row.Run("pr-ready", nested);
 
-        run.AssertReady();
+        Assert.True(run.Code == exit && run.Output.Contains(said), run.Describe);
     }
 
     [Theory]

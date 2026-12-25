@@ -11,8 +11,8 @@ Live work is managed in Linear through its official surfaces; no dydo command cr
 polls, or mirrors a Linear object; `dydo map` and `dydo survey` read Linear on demand, and only `dydo map` keeps disposable saved maps. FutureFeatures live in Linear and are promoted by the user; historical repository records remain
 durable evidence rather than a second work board.
 
-Commands find the project by walking up to the nearest `dydo.json`; the docs commands and the
-token-limit gate stop at the git repository they work in, a submodule aside. `dydo validate` is another exception
+Commands find the project by walking up to the nearest `dydo.json`; the docs commands stop at a
+nested repository of its own. `dydo validate` is another exception
 and reads it from the current directory. `dydo check`, `dydo graph` and `dydo validate` take
 `--root <dir>` to work on another project: `<dir>` is a directory, or a file inside the project (the
 walk starts at its folder). They walk up to the nearest `dydo.json`, read

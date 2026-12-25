@@ -1,7 +1,5 @@
 namespace DynaDocs.Services;
 
-using System.Text;
-
 /// <summary>
 /// What a worktree holds that removal would lose: tracked changes against HEAD (staged or not),
 /// untracked files git does not ignore, and dydo's ignored evidence under <c>&lt;dydo root&gt;/agents/</c>
@@ -138,7 +136,7 @@ internal sealed record ArchivePlan(
         try
         {
             if (atHead != null)
-                roots.Add(ConfigService.Parse(Utf8(atHead.Output).TrimStart('\uFEFF')).Structure.Root);
+                roots.Add(ConfigService.Parse(ConfigService.Decode(atHead.Output)).Structure.Root);
             source = $"the working tree's {name}";
             var path = Path.Combine(worktree, name);
             if (File.Exists(path))
@@ -154,18 +152,6 @@ internal sealed record ArchivePlan(
         }
 
         return roots;
-    }
-
-    private static string Utf8(byte[] bytes)
-    {
-        try
-        {
-            return new UTF8Encoding(false, true).GetString(bytes);
-        }
-        catch (DecoderFallbackException ex)
-        {
-            throw new InvalidDataException($"dydo.json is not valid utf-8: {ex.Message}", ex);
-        }
     }
 
     // The file at commit, or null when the commit has none. Both reads leave the index alone.

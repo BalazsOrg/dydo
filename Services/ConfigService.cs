@@ -54,7 +54,37 @@ public class ConfigService : IConfigService
         if (!Path.Exists(Path.Combine(folder, ".git")))
             return false;
         var superproject = GitRunner.Run(folder, "rev-parse", "--show-superproject-working-tree");
-        return !superproject.Ok || superproject.Text.Trim().Length == 0;
+        if (!superproject.Ok || superproject.Text.Trim().Length > 0)
+            return false;
+        var parent = new DirectoryInfo(folder).Parent?.FullName;
+        return parent == null || (!SameRepository(folder, parent) && !HoldsDocsOfAProjectAbove(folder, parent));
+    }
+
+    internal static bool SameRepository(string folder, string other)
+    {
+        var (mine, theirs) = (CommonGitDirectory(folder), CommonGitDirectory(other));
+        return mine != null && theirs != null && PathContainment.Same(mine, theirs);
+    }
+
+    private static string? CommonGitDirectory(string folder)
+    {
+        var common = GitRunner.Run(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        return common.Ok ? common.Text.Trim() : null;
+    }
+
+    private static bool HoldsDocsOfAProjectAbove(string folder, string parent)
+    {
+        var config = ConfigFileLocator.WalkUpForFile(parent, ConfigFileName);
+        if (config == null)
+            return false;
+        try
+        {
+            return PathContainment.Within(DocsFolder.RootOf(Path.GetDirectoryName(config)!), folder);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return File.Exists(Path.Combine(folder, "index.md"));
+        }
     }
 
     /// <summary>
@@ -90,7 +120,7 @@ public class ConfigService : IConfigService
 
     // JSON is UTF-8; a byte-order mark may name UTF-16 or UTF-32 instead. The mark is read here
     // rather than by a reader, which would swap in its own lenient decoder on finding one.
-    private static string Decode(byte[] bytes)
+    internal static string Decode(byte[] bytes)
     {
         (Encoding encoding, int mark) = bytes switch
         {

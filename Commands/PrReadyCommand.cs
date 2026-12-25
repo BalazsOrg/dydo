@@ -60,7 +60,12 @@ public static partial class PrReadyCommand
             foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
                 Console.Error.WriteLine($"warning: {warning}");
             if (tree != null)
-                problems = [.. problems, .. TokenLimitGate.Changed(directory, baseRef).Problems()];
+            {
+                var gate = TokenLimitGate.Changed(directory, baseRef);
+                foreach (var warning in gate.Limit.Warnings)
+                    Console.Error.WriteLine($"warning: {warning}");
+                problems = [.. problems, .. gate.Problems()];
+            }
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
