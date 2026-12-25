@@ -27,7 +27,7 @@ public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
         "the ref appears", "the repository gained a fork", "the repository became a fork",
         "an open PR now uses topic as its head", "an open PR is now based on topic", "GitHub's lookup fails");
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (after its own leased deletion, a recreated ref even at the old OID, changed metadata, a failed lookup, a new PR, or GitHub still showing the ref stops the remaining deletions and keeps the complete archive; the recreated ref is never deleted); trap: the old AfterOwnDeletion_ApiRefSurvivesWhileGitIsAbsent (the own-deletion receipt accepts only GitHub's absence of the ref)")]
     [MemberData(nameof(AfterOwnDeletion))]
     public async Task ChangeAfterItsOwnDeletion_StopsTheRest_AndKeepsTheArchive(string change, bool worktree)
@@ -58,7 +58,7 @@ public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
         AssertLocalKept(tip, tree);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref needs closed-world authority and own listings proving no PR uses the name at every check; a change at a later step keeps the local targets, and nothing is pushed)")]
     [MemberData(nameof(InitiallyAbsent))]
     public async Task InitiallyAbsentRef_ChangeAtALaterStep_KeepsTheLocalTargets(string change, bool worktree)
@@ -82,7 +82,7 @@ public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
         AssertLocalKept(tip, tree);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref proved unused at every check: the run completes with no push)")]
     [InlineData(false, "public")]
     [InlineData(true, "private")]

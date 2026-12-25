@@ -10,7 +10,8 @@ using DynaDocs.Tests.Integration.GuardHook;
 // `dotnet pack` of the tool from source, as the 3.6.0 changelog's Install from source runs it, on a copy of
 // DynaDocs.csproj with its real packaging and viewer items and a one-line app. The spawned SDK gets only the
 // environment named below, and the fixture holds its own MSBuild, NuGet and SDK settings, so nothing above
-// the temp folder or in the caller's environment decides a row.
+// the temp folder decides a row. Off Windows nothing in the caller's environment does either; on Windows the
+// SDK also gets the caller's program, profile and temp folders, while the package sources stay cleared.
 public sealed class ViewerPackTests : IDisposable
 {
     // The viewer build instructions, as the changelog's Install from source gives them.
@@ -228,6 +229,11 @@ public sealed class ViewerPackTests : IDisposable
         return Finish(start);
     }
 
+    // Where Windows keeps programs and settings: without them NuGet's own targets fail on a null path. None is
+    // set elsewhere.
+    private static readonly string[] WindowsFolders =
+        ["SystemRoot", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"];
+
     // Only these variables reach the SDK: MSBuild reads every environment variable as a property.
     private static ProcessStartInfo Start(string directory, IEnumerable<string> arguments)
     {
@@ -240,6 +246,9 @@ public sealed class ViewerPackTests : IDisposable
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         start.Environment.Clear();
+        foreach (var name in WindowsFolders)
+            if (Environment.GetEnvironmentVariable(name) is { } folder)
+                start.Environment[name] = folder;
         start.Environment["PATH"] = Path.GetDirectoryName(Dotnet.Value)!;
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";

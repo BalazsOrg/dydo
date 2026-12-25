@@ -53,6 +53,8 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 
     public Task DisposeAsync()
     {
+        // A case may work in a folder of its scratch, and Windows deletes no process's working directory.
+        Environment.CurrentDirectory = TestDir;
         foreach (var (name, value) in _saved)
             Environment.SetEnvironmentVariable(name, value);
         _host?.Dispose();

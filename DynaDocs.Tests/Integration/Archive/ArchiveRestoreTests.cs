@@ -13,7 +13,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRestoreTests : ArchiveCaseBase
 {
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (never overwrites a branch, a path or a conflicting recovery ref; the archive remains)")]
     [InlineData("branch")]
     [InlineData("path")]
@@ -50,7 +50,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Equal([id], ArchiveIds());
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (every captured tip under refs/dydo-restored/<id>/<tip-id>, listed; identical recovery refs accepted)")]
     public async Task EveryCapturedTip_IsRecoverable_AndARepeatRestoreAcceptsItsOwnRefs()
     {
@@ -81,7 +81,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Equal([id], ArchiveIds());
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-1133, the old ChangedRestoreInputs rows (a changed repository exclude refuses the restore before any ref, and is not rewritten)")]
     public async Task ChangedRepositoryExclude_RefusesTheRestore_BeforeAnyRef()
     {
@@ -102,7 +102,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --branch (renames only the primary branch)")]
     public async Task BranchOption_RenamesOnlyThePrimaryBranch()
     {
@@ -115,7 +115,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Null(Ref("refs/heads/topic"));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (a worktree at its saved HEAD, detached unless --branch attaches it)")]
     [InlineData(null)]
     [InlineData("attached")]
@@ -133,7 +133,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Equal(branch ?? "", attached.Ok ? attached.Text.Trim() : "");
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --path (reconstructs the worktree in a new location)")]
     public async Task PathOption_RebuildsTheWorktreeElsewhere()
     {
@@ -151,7 +151,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     // The rebuild fails after the branch, the recovery refs and the worktree exist: a full disk, or an unforeseen setting.
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: DYD-3407 (a restore refused part-way left its branch, recovery refs and worktree, so the retry collided)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -187,7 +187,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Equal(files, TreeState.Of(target));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (entries live in the git common dir, shared by linked worktrees)")]
     public async Task ArchiveMadeInALinkedWorktree_IsListedAndRestoredFromAnother()
     {
