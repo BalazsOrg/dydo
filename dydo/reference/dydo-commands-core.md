@@ -225,7 +225,8 @@ dydo fix <path>
 ```
 
 Repairs include filename normalization, wikilink conversion, and restoration of
-required scan exclusions. Review the Git diff afterward.
+required scan exclusions. Review the Git diff afterward. Fix and index name a file they cannot decode,
+leave it alone and fail.
 
 ### dydo index
 
