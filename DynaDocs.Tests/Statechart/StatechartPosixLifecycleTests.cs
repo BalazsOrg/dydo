@@ -249,6 +249,23 @@ public class StatechartPosixLifecycleTests
         Assert.False(Directory.Exists(session.Temp));
     }
 
+    [SkippableFact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    [Trait("Job", "trap: a denied stage directory must not be blamed on TMPDIR (DYD-897)")]
+    public async Task ADeniedStageDirectoryIsNamedWithoutTheTempDirRemedy()
+    {
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
+        Skip.If(Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
+        using var scope = new StatechartTestDirectory();
+        var denied = Directory.CreateDirectory(Path.Combine(scope.Path, "denied"), UnixFileMode.UserRead | UnixFileMode.UserExecute).FullName;
+        await using var session = await OwnerSession.StartAsync(scope.Path, stage: denied);
+        Assert.Null(await session.SendAsync("reserve:" + session.Nonce));
+        var (exit, errors) = await session.ExitAsync();
+        Assert.Equal(2, exit);
+        Assert.Contains($"{denied}: Permission denied", errors);
+        Assert.DoesNotContain("TMPDIR", errors);
+    }
+
     [SkippableTheory]
     [InlineData("__statechart-posix-owner")]
     [InlineData("__statechart-posix-anchor")]
@@ -318,12 +335,12 @@ public class StatechartPosixLifecycleTests
             _errors = owner.StandardError.ReadToEndAsync();
         }
 
-        public static async Task<OwnerSession> StartAsync(string root, bool npmLifetime = false)
+        public static async Task<OwnerSession> StartAsync(string root, bool npmLifetime = false, string? stage = null)
         {
             var name = "statechart-" + Guid.NewGuid().ToString("N");
             var nonce = Guid.NewGuid().ToString("N");
             var channel = PosixStatechartChannel.Listen(name);
-            var start = Binary(root, "__statechart-posix-owner", name, nonce, root, root, root);
+            var start = Binary(root, "__statechart-posix-owner", name, nonce, stage ?? root, root, root);
             if (npmLifetime) start.Environment["DYDO_STATECHART_NPM_LIFETIME"] = "1";
             var owner = Process.Start(start)!;
             await channel.AcceptAsync();

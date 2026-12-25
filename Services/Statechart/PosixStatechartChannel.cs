@@ -1,6 +1,7 @@
 namespace DynaDocs.Services.Statechart;
 
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text;
 
 internal sealed class PosixStatechartChannel : IDisposable
@@ -24,8 +25,16 @@ internal sealed class PosixStatechartChannel : IDisposable
     public static PosixStatechartChannel Listen(string name, string temp)
     {
         var socket = PosixStatechartSocket.For(name, temp);
-        return new(new NamedPipeServerStream(socket, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly), socket);
+        try
+        {
+            return new(new NamedPipeServerStream(socket, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly), socket);
+        }
+        // A socket outside the temp root is in the fallback directory, which another TMPDIR would not make writable.
+        catch (SocketException error) when (socket.StartsWith(temp, StringComparison.Ordinal))
+        {
+            throw PosixStatechartFiles.Unwritable(Path.TrimEndingDirectorySeparator(temp), temporary: true, error);
+        }
     }
 
     // The path only admits the first connection; a run that ends by exec never disposes the listener to remove it.

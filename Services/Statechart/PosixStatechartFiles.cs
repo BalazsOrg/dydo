@@ -18,6 +18,10 @@ internal static class PosixStatechartFiles
         PosixStatechartNative.Check(Mkdir(path, 0x1c0), Marshal.GetLastPInvokeError()); // 0700
     }
 
+    public static IOException Unwritable(string directory, bool temporary, Win32Exception cause) => new(temporary
+        ? $"Statechart cannot write to the temporary directory {directory}: {cause.Message}. Set TMPDIR to a directory you can write to."
+        : $"Statechart cannot write to the stage directory {directory}: {cause.Message}. Make that directory writable.", cause);
+
     public static SafeFileHandle Open(string path)
     {
         RequireLinux();

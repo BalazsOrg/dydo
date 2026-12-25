@@ -1,5 +1,6 @@
 namespace DynaDocs.Services.Statechart;
 
+using System.ComponentModel;
 using Microsoft.Win32.SafeHandles;
 
 internal sealed class StatechartScratch : IDisposable
@@ -16,7 +17,7 @@ internal sealed class StatechartScratch : IDisposable
         _identity = identity;
     }
 
-    public static StatechartScratch Reserve(string parent, string state)
+    public static StatechartScratch Reserve(string parent, string state, bool temporary)
     {
         StatechartPaths.RequirePlainDirectory(parent);
         StatechartPaths.RequirePlainDirectory(state);
@@ -26,7 +27,11 @@ internal sealed class StatechartScratch : IDisposable
         using (var stream = new FileStream(journal, FileMode.CreateNew, FileAccess.Write))
         using (var writer = new StreamWriter(stream)) writer.WriteLine("reserving\n" + path);
         if (OperatingSystem.IsWindows()) WindowsStatechartFiles.CreateExclusive(path);
-        else PosixStatechartFiles.CreateExclusive(path);
+        else
+        {
+            try { PosixStatechartFiles.CreateExclusive(path); }
+            catch (Win32Exception error) { throw PosixStatechartFiles.Unwritable(parent, temporary, error); }
+        }
         using var handle = Open(path);
         var identity = Identity(handle);
         File.AppendAllText(journal, "created-unregistered\n" + identity + "\n");
