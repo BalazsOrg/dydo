@@ -27,12 +27,12 @@ public static partial class GuardCommand
     /// statechart's install-skill and resume verbs pass with it: install-skill writes the project's
     /// statechart skill and its projections, and resume installs locked prerequisites after the host's own
     /// authorization. Archive preserves a branch or worktree before deletion, lists saved entries
-    /// and restores them without overwriting existing work.
+    /// and restores them without overwriting existing work. Usage reads the quota left at each provider.
     /// </summary>
     internal static readonly string[] WorkerAllowedDydoSubcommands =
     [
         "check", "fix", "code-check", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "token-limit", "merge",
-        "survey", "statechart", "archive", "help", "version"
+        "survey", "statechart", "archive", "usage", "help", "version"
     ];
 
     /// <summary>

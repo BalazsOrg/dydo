@@ -8,7 +8,7 @@ public static class CompletionProvider
     [
         "check", "fix", "index", "init", "adopt", "graph", "guard",
         "completions", "validate", "code-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
-        "archive", "mode", "statechart", "version", "help"
+        "archive", "mode", "statechart", "usage", "version", "help"
     ];
 
     private static readonly string[] GuardActions = ["edit", "write", "delete", "read"];

@@ -64,6 +64,7 @@ public static class HelpCommand
         Console.WriteLine("  statechart install-skill Install matching statechart skill into an explicit project");
         Console.WriteLine();
         Console.WriteLine("Utility:");
+        Console.WriteLine("  usage [--json]         Show which provider has quota left now and when the others come back");
         Console.WriteLine("  completions <shell>    Generate shell completions (bash, zsh, powershell)");
         Console.WriteLine("  version                Display version information");
         Console.WriteLine("  help                   Display this help");
