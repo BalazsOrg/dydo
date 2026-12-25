@@ -35,8 +35,8 @@ never reads it as a response file.
 In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty stdout allows the
 action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
 carries the `BLOCKED:` text, which still goes to stderr too. See [Guard System](../understand/guard-system.md)
-for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. That
-call never blocks, and neither does a PostToolUse payload the guard can parse. The hook exits `0`
+for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. As
+written there, that call never blocks, and neither does a PostToolUse payload the guard can parse. It then exits `0`
 and writes at most one JSON object to stdout. Its `additionalContext` field can carry the
 skill-comment nudge, the token-limit nudge, or both
 ([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`

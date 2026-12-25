@@ -53,6 +53,9 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
         // Program.cs hands these names' --help to the program they start, so the tree's help must not answer it.
         if (CodeCheckCommand.IsInvocation(words) || TestCommand.IsInvocation(words))
             ways.AddRange([["run", .. words, "--help"], ["run", .. words, "/?"]]);
+        // This one starts with the name, but Program.cs reads --help as the value of --out.
+        if (spelled == "statechart")
+            ways.Add(["statechart", "--out", "--help"]);
 
         Assert.All(ways, way =>
         {
@@ -61,7 +64,7 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
             var said = $"dydo {string.Join(' ', way)}: exit {code}\nstdout: {stdout}\nstderr: {stderr}";
             // A group with no action of its own is refused by the tree itself, which asks for a subcommand.
             if (command is ForwardedCommand)
-                Assert.True(code == 2 && stdout.Length == 0 && stderr.StartsWith($"dydo {spelled}: nothing ran.", StringComparison.Ordinal), said);
+                Assert.True(code == 2 && stdout.Length == 0 && stderr.Trim() == $"dydo {spelled}: nothing ran. dydo could not read the call.", said);
             else
                 Assert.True(code != 0 && stderr.Length > 0, said);
         });

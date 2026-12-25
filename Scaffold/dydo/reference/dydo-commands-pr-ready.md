@@ -39,7 +39,8 @@ form of these lines only. Unlike `dydo merge`, it does not read the Review ticke
 line, ask for a PASS that covers HEAD or check that the target holds the base.
 
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
-work tree is a problem too. When all hold, it prints one `ready:` line and exits `0`. The guard
+work tree is a problem too, and so is a doc the warning scan cannot read. So is a `dydo.json` that cannot be
+read or parsed, unless it lies outside the tree's repository. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms ([dydo guard](./dydo-commands-guard.md#dydo-guard)).
 
 `--opening` checks a PR to open before its review. It needs `--body <file>` and keeps every other

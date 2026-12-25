@@ -75,7 +75,7 @@ was shown. For a credit, the text says to move it to `third-party-notices/`. For
 it says comments don't belong in skill files: a provenance or maintenance note goes to a doc, a
 Decision Record or the check that relies on it, and what an agent needs becomes plain skill prose.
 
-The lane never blocks: every outcome is exit 0, and a fault (an unreadable file, a link loop) is
+The lane never blocks: for the hook as `dydo init` writes it, every outcome is exit 0, and a fault (an unreadable file, a link loop) is
 only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. The whole check,
 reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
 It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. Past the deadline,

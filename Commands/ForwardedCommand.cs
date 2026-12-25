@@ -30,7 +30,7 @@ internal sealed class ForwardedCommand : Command
             var spelled = command.Parents.OfType<ForwardedCommand>().SingleOrDefault() is { } above
                 ? $"{above.Name} {command.Name}"
                 : command.Name;
-            Console.Error.WriteLine($"dydo {spelled}: nothing ran. dydo could not read the call; it must start with dydo {spelled}.");
+            Console.Error.WriteLine($"dydo {spelled}: nothing ran. dydo could not read the call.");
             return ExitCodes.ToolError;
         }
     }
