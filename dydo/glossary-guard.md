@@ -47,9 +47,11 @@ both binding every agent.
 The **Path Tier** that every agent may read and none may write or delete. Its patterns sit under
 `## Protected Patterns` in `dydo/files-off-limits.md`, which a project may extend. dydo's own
 members are `dydo/index.md`, `dydo/files-off-limits.md` and `dydo.json`, the last always protected;
-dydo's own commands still rewrite what they manage.
+dydo's own commands still rewrite what they manage. `dydo guard lift` opens a protected path, or the
+whole tier, for writing until it expires; only the user runs it.
 
-**See also:** [Guard System: Path Tiers](./understand/guard-system-paths.md#layer-1-path-tiers)
+**See also:** [Guard System: Path Tiers](./understand/guard-system-paths.md#layer-1-path-tiers),
+[dydo guard lift](./reference/dydo-commands-core.md#dydo-guard-lift)
 
 ## Related
 

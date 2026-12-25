@@ -4,58 +4,42 @@ This example runs in the dydo repository, on its own suite and runner. In anothe
 
 ## The test
 
-The example is a recording: the suite was rebuilt since, and this trap now lives in `DynaDocs.Tests/Docs/CheckCommandTests.cs`. `DynaDocs.Tests/Rules/OffLimitsRuleTests.cs` guarded `dydo check` on the off-limits file. Its rows drive the product boundary, the `dydo check` command, through `DydoCli`, and assert the exit code and the finding a user sees. Abridged:
+`DynaDocs.Tests/Docs/CheckCommandTests.cs` guards `dydo check` on the off-limits file. Its tests drive the product boundary, the `dydo check` command, through `DocsCase`, and assert the exit code and the finding a user sees. Abridged:
 
 ```csharp
-[Collection("Integration")]
-[Trait("Job", "contract: dydo-commands-core.md dydo check (validates the off-limits file); trap: an unclosed fence silently drops off-limits patterns")]
-public sealed class OffLimitsRuleTests
+public sealed class CheckCommandTests
 {
     [Theory]
-    [InlineData(Head + "```\n.env*\n", 1, "Unclosed code block")]
-    // ... four more rows ...
-    public void Check_ReportsTheOffLimitsFinding(string? offLimits, int expectedExit, string? expectedFinding)
+    [Trait("Job", "contract: files-off-limits.md and dydo-commands-core.md dydo check (validates the off-limits file; literal paths must exist; a finding there is a warning)")]
+    [InlineData(OffLimitsHead + "```\n.env*\n```\n", null)]
+    // ... three more rows ...
+    public void TheOffLimitsFile_IsValidated(string? offLimits, string? shown)
     {
-        using var project = new DocsProject();
-        project.Write("files-off-limits.md", offLimits);
+        using var docs = new DocsCase();
+        // writes offLimits, or deletes the file when it is null
 
-        var (code, output) = DydoCli.RunCombined("check");
+        var (_, output) = docs.Expect(0, "check");
 
-        Assert.True(expectedExit == code, $"exit {code}, expected {expectedExit}:\n{output}");
-        Assert.Contains(expectedFinding, output);
+        // asserts that `shown` is reported, or that nothing is
     }
-}
-```
-
-The unclosed-fence row guards a trap: `dydo check` must report an unclosed fence as an error and exit 1, not as a warning with exit 0. The red check below measures exactly that, the severity and the exit code.
-
-**Its tag is false twice.** It sits on the class, so it covers every case, and the class's other rows (a missing file, a duplicate pattern, a missing literal path, a clean file) do not guard the trap. And its wording, "an unclosed fence silently drops off-limits patterns", names a failure the test never shows: the red check shows `dydo check` warning and exiting 0, not patterns going missing. A tag must be true of every case it covers and name the failure its test catches. xUnit adds a class's traits to every test in it, so the true shape puts each tag on the test it describes:
-
-```csharp
-[Collection("Integration")]
-public sealed class OffLimitsRuleTests
-{
-    [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo check (validates the off-limits file)")]
-    // ... the other four rows, unchanged ...
-    public void Check_ReportsTheOffLimitsFinding(string? offLimits, int expectedExit, string? expectedFinding) { /* as above */ }
 
     [Fact]
-    [Trait("Job", "trap: dydo check reported an unclosed fence as a warning and exited 0")]
-    public void Check_UnclosedFence_FailsWithExit1()
+    [Trait("Job", "trap: DYD-1580 an unclosed fence in the off-limits file silently dropped the patterns after it; check must fail with exit 1")]
+    public void AnUnclosedFenceInTheOffLimitsFile_IsAnError()
     {
-        using var project = new DocsProject();
-        project.Write("files-off-limits.md", Head + "```\n.env*\n");
+        using var docs = new DocsCase();
+        docs.Write("files-off-limits.md", OffLimitsHead + "```\n.env*\n");
 
-        var (code, output) = DydoCli.RunCombined("check");
+        var (_, output) = docs.Expect(1, "check");
 
-        Assert.True(code == 1, $"exit {code}, expected 1:\n{output}");
-        Assert.Contains("Unclosed code block", output);
+        Assert.Contains("files-off-limits.md", output);
     }
 }
 ```
 
-The three runs below were recorded on the test as it stands, with the trap as a theory row. A scratch copy of the split test, run the same way on 2026-11-28, passed 1 of 1, then failed under the same plant with `exit 0, expected 1`.
+`AnUnclosedFenceInTheOffLimitsFile_IsAnError` guards a trap: `dydo check` must report an unclosed fence as an error and exit 1, not as a warning with exit 0. The red check below measures exactly that, the severity and the exit code.
+
+**Each tag sits on the test it describes.** xUnit adds a class's traits to every test in it. This trap was once a theory row under a class tagged `trap:`, and the tag was false for every other row. A tag must be true of every case it covers and name the failure its test catches.
 
 ## The runner
 
@@ -63,19 +47,19 @@ dydo's runner is the testing facade `DynaDocs.Tests/coverage/code_check.py`. `te
 
 ```bash
 python3.14 DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- \
-  --filter "FullyQualifiedName~DynaDocs.Tests.Rules.OffLimitsRuleTests"
+  --filter "FullyQualifiedName~DynaDocs.Tests.Docs.CheckCommandTests&FullyQualifiedName~OffLimitsFile"
 ```
 
 Each run writes a `result.json` under `DynaDocs.Tests/coverage/results/` and prints its path. Exit 0 is a pass and exit 1 a measured failure.
 
 ## The three runs
 
-Recorded on 2026-11-28, at `352b1e579ec10c1180dbb859f0c40bc12cdbf0b2`, with .NET SDK 10.0.303 and CPython 3.14.4.
+Recorded on 2026-12-25, on the code of `9053f769bf34f523a4a8c5630f83cbf338e1a3d5`, with .NET SDK 10.0.303 and CPython 3.14.4.
 
 **1. Green on the code as it is.**
 
 ```text
-Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 103 ms - DynaDocs.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 578 ms - DynaDocs.Tests.dll (net10.0)
 dotnet test: PASSED (child exit 0)
 Aggregate: 0
 ```
@@ -87,27 +71,27 @@ Aggregate: 0
 +                ViolationSeverity.Warning
 ```
 
-The same command fails on the trap row, for the reason the trap names: exit 0 where 1 was due.
+The same command fails on the trap, for the reason it names: exit 0 where 1 was due.
 
 ```text
-Failed DynaDocs.Tests.Rules.OffLimitsRuleTests.Check_ReportsTheOffLimitsFinding(offLimits: "---\ntype: config\n---\n\n# Files Off-Limits\n\n``"···, expectedExit: 1, expectedFinding: "Unclosed code block") [2 ms]
+Failed DynaDocs.Tests.Docs.CheckCommandTests.AnUnclosedFenceInTheOffLimitsFile_IsAnError [18 ms]
   Error Message:
-   exit 0, expected 1:
+   dydo check: exit 0, expected 1
 WARNINGS:
   dydo/files-off-limits.md
     - Unclosed code block (``` without closing ```)
 Found 0 errors, 1 warnings in 2 files.
-Failed!  - Failed:     1, Passed:     5, Skipped:     0, Total:     6, Duration: 95 ms - DynaDocs.Tests.dll (net10.0)
+Failed!  - Failed:     1, Passed:     5, Skipped:     0, Total:     6, Duration: 840 ms - DynaDocs.Tests.dll (net10.0)
 dotnet test: FAILED (child exit 1)
 Aggregate: 1
 ```
 
-The other five rows stay green: they guard other findings. A row that stays green under every plausible break of its code can never fail, and that is a finding.
+The other five stay green: they guard other things. A test that stays green under every plausible break of its code can never fail, and that is a finding.
 
 **3. Green again** after undoing the planted line by hand. Undo only your own plant: a `git checkout --` of the file would also throw away any other uncommitted edit in it.
 
 ```text
-Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 97 ms - DynaDocs.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6, Duration: 183 ms - DynaDocs.Tests.dll (net10.0)
 Aggregate: 0
 ```
 
@@ -119,7 +103,7 @@ When a rebuild red-checks many tests, script the check. A plant is one exact sou
 
 ## As a bug
 
-Had the severity bug shipped, the same row is the reproduction: red as in run 2 before any fix. Fix the code and watch it go green. Then revert the fix once, watch the row fail again, and restore the fix.
+Had the severity bug shipped, the same test is the reproduction: red as in run 2 before any fix. Fix the code and watch it go green. Then revert the fix once, watch the test fail again, and restore the fix.
 
 ## dydo's job tags
 
@@ -132,5 +116,5 @@ Had the severity bug shipped, the same row is the reproduction: red as in run 2 
 
 ## dydo's boundaries
 
-- **In process**: `DydoCli.Run` and `DydoCli.RunCombined` run a command line through the registered command tree, the way `Program.cs` does, and capture the exit code and output. `DocsProject` gives the test a disposable docs project. Most boundary tests start here.
+- **In process**: `DydoCli.Run` and `DydoCli.RunCombined` run a command line through the registered command tree, the way `Program.cs` does, and capture the exit code and output. `DocsCase` gives the test a disposable docs project. Most boundary tests start here.
 - **Out of process**: `DynaDocs.Tests/EndToEnd/` runs the built `dydo.dll` as a subprocess, for what in-process parsing cannot reach: startup, real exit codes, the guard hook.
