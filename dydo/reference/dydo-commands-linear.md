@@ -69,11 +69,14 @@ Reviews that judge it, for the verdict. A blocker or related ticket in another P
 3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
 
 One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
-between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
-blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
-as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
-neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
-opened, on every drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
+between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a blocking
+loop, such as two cards that block each other: one of its links has to go back to the left. Of two related tickets
+the older sits left, unless blocking links put it right. The group with the longest blocking chain is the top row.
+In every group the longest chain is the top row: its cards share one top edge, and no other card of the group rises
+above it. The other groups go below the first, oldest left: a group is as old as the Project's first ticket in it,
+and never stands right of a newer one. When the row grows too wide, neighbours in that order share a column, the
+older on top. The order comes from the links and from when each ticket was opened, on every drawing; nothing stores
+a position. Tickets opened at the same moment go by their Linear id.
 
 A card also says what Linear records of the work on its ticket, by the same rules as the
 [board](#board), so the two agree:
