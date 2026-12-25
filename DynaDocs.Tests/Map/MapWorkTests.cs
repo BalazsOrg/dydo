@@ -72,6 +72,38 @@ public sealed class MapWorkTests : IDisposable
         Assert.All(_case.Linear.Calls.Where(call => call.Operation == "MapOlderReviews"), call => Assert.Contains("""{ id: { in: ["id-3"] } }""", call.Query, StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("Job", "trap: the older Reviews are asked for 100 tickets at a time, and a ticket past the first 100 would lose its verdict unseen (DYD-4604)")]
+    public async Task EveryShownTicket_KeepsItsOldVerdict_PastTheFirstHundred()
+    {
+        for (var n = 1; n <= 250; n++)
+            _board.Add(n);
+        foreach (var n in new[] { 1, 150, 250 })
+            _board.Review(1000 + n, $"Review DYD-{n}").Closed(1000 + n, hours: 800).Comment(1000 + n, "PASS");
+
+        var judged = (await Work()).Where(ticket => ticket.Value.Length > 0).OrderBy(ticket => ticket.Value, StringComparer.Ordinal).Select(ticket => $"{ticket.Key} {ticket.Value}");
+
+        Assert.Equal(["DYD-1 review: PASS DYD-1001", "DYD-150 review: PASS DYD-1150", "DYD-250 review: PASS DYD-1250"], judged);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: a Project without links, or of Reviews alone, sent Linear an empty id list, which Linear may refuse (DYD-4604)")]
+    [InlineData("tickets without links", "MapIssues MapReviewsOf")]
+    [InlineData("Reviews alone", "MapIssues MapReviewsOf")]
+    [InlineData("nothing", "MapIssues")]
+    public async Task AnEmptyList_IsNeverSent(string shown, string expected)
+    {
+        if (shown == "tickets without links")
+            _board.Add(1).Add(2);
+        else if (shown == "Reviews alone")
+            _board.Review(1, "Review the release", "unstarted");
+
+        // The fake Linear refuses a query that filters on an empty list.
+        await Work();
+
+        Assert.Equal(expected, string.Join(' ', _case.Linear.Calls.Select(call => call.Operation)));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S19, dydo-commands-linear.md Board, Which ticket a Review judged (a card's verdict is that of its newest completed Review however old, whether its title, its parent or its one link names the ticket)")]
     [InlineData("named beside another", "FAIL DYD-9")]

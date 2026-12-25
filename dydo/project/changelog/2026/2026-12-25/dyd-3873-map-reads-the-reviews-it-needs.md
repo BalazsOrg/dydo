@@ -15,8 +15,7 @@ name one in the title, sit under one or are linked to one, as
 that Review is. The [command reference](../../../../reference/dydo-commands-linear.md#dydo-map) states what is read.
 
 Tickets are asked about 100 at a time, so a Project with many tickets shown and few old Reviews can take more
-requests than before, though fewer of Linear's points. On 2026-12-25 dydo 4.0.0, with 894 tickets shown, went from
-232,792 points in 66 requests to 147,572 in 74, with the same verdict on every ticket.
+requests than before.
 
 `dydo survey board` still reads every completed Review.
 

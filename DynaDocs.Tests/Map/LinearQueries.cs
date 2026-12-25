@@ -142,7 +142,7 @@ internal static partial class LinearQueries
     {
         var query = Flat(call.Query);
         return query.Contains(Flat($$$"""{ project: { id: { eq: "{{{LinearJson.ProjectId}}}" } } }, {{{CompletedReviews}}}, { completedAt: { lt: "-P3D" } }"""), StringComparison.Ordinal)
-            && (Ids(query, "{id:{in:[").Contains($"\"id-{number}\"", StringComparison.Ordinal)
+            && (Ids(query.Replace("{parent:{id:", "{parent:{", StringComparison.Ordinal), "{id:{in:[").Contains($"\"id-{number}\"", StringComparison.Ordinal)
                 || (parent is { } above && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{above}\"", StringComparison.Ordinal))
                 || TitlePiece().Matches(call.Query).Any(piece => title.Contains(piece.Groups[1].Value, StringComparison.Ordinal)));
     }
@@ -160,6 +160,9 @@ internal static partial class LinearQueries
             return $"unknown operation '{call.Operation}'";
         if (GraphQLShape.Missing(call.Query, required) is { } missing)
             return $"{call.Operation} lacks {missing}";
+        // Whether Linear takes one is unknown, so dydo never sends it (DYD-4604).
+        if (Flat(call.Query).Contains("in:[]", StringComparison.Ordinal))
+            return $"{call.Operation} filters on an empty list";
         return GraphQLShape.RequiredVariables(call.Query).FirstOrDefault(name => call.Var(name) is null) is { } unbound
             ? $"{call.Operation} sent no ${unbound}"
             : null;

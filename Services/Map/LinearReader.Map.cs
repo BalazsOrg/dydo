@@ -85,10 +85,14 @@ internal sealed partial class LinearReader
             var work = asked.Where(issue => !issue.HasLabel("Review")).Select(issue => issue.Id).ToHashSet();
             var linked = relations.Where(relation => work.Contains(relation.From) || work.Contains(relation.To))
                 .SelectMany(relation => new[] { relation.From, relation.To }).ToHashSet();
-            var titles = asked.Select(issue => $$"""{ title: { contains: "{{issue.Identifier}}" } }""");
+            var places = asked.Select(issue => $$"""{ title: { contains: "{{issue.Identifier}}" } }""").ToList();
+            if (work.Count > 0)
+                places.Add($$"""{ parent: { id: { in: [{{Quoted(work)}}] } } }""");
+            if (linked.Count > 0)
+                places.Add($$"""{ id: { in: [{{Quoted(linked)}}] } }""");
             var found = await IssuesAsync("MapReviewsOf", 250, $$"""
                 { project: { id: { eq: "{{projectId}}" } } }, {{CompletedReviews}}, { completedAt: { lt: "-P3D" } },
-                { or: [{ id: { in: [{{Quoted(linked)}}] } }, { parent: { id: { in: [{{Quoted(work)}}] } } }, {{string.Join(", ", titles)}}] }
+                { or: [{{string.Join(", ", places)}}] }
                 """, "id identifier title parent { id }", ct);
             judging.UnionWith(found.Where(review =>
             {
