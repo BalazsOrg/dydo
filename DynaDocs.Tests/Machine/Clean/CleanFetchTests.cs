@@ -75,8 +75,9 @@ public sealed class CleanFetchTests : IDisposable
         var real = _case.Clean(tree);
 
         Assert.True(dry.Code == 0 && real.Code == 0, dry.Stdout + real.Stdout);
-        Assert.Contains("branch feature would be kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", dry.Stdout);
-        Assert.Contains("branch feature kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", real.Stdout);
+        const string reason = "(origin's fetch setting keeps no copy of its branches in refs/remotes/origin/; delete the branch yourself once origin has its commits)";
+        Assert.Contains("branch feature would be kept " + reason, dry.Stdout);
+        Assert.Contains("branch feature kept " + reason, real.Stdout);
     }
 
     // origin rewound master after the last fetch that took it, so the copy here still holds what origin dropped.
@@ -86,7 +87,7 @@ public sealed class CleanFetchTests : IDisposable
     [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/master", null, true)]
     [InlineData("+refs/heads/mas*:refs/remotes/origin/mas*", null, true)]
-    [Trait("Job", "trap: DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]
+    [Trait("Job", "trap: DYD-4092 and DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]
     public void ADefaultThatIsNoLongerFetched_ProvesNothing(string setting, string? except, bool taken)
     {
         var tree = _case.AddWorktree("feature");

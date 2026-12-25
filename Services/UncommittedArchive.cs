@@ -343,7 +343,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     private static IEnumerable<FileInfo> FilesIn(string folder) => new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories);
 
-    private static string Megabytes(long bytes) =>
+    internal static string Megabytes(long bytes) =>
         (bytes / (1024.0 * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
 
     [GeneratedRegex(@"^(?<stamp>\d{8}T\d{6}Z)-")]

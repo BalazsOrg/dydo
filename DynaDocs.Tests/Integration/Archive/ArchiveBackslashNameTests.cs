@@ -53,7 +53,6 @@ public sealed class ArchiveBackslashNameTests : ArchiveCaseBase
         return output;
     }
 
-    // The names as they are on disk: TreeState writes a backslash as a slash, the very mix-up under test.
     private static (string Name, string? Bytes)[] Snapshot(string root) =>
         Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)

@@ -4,12 +4,11 @@ namespace DynaDocs.Services;
 /// Decides whether a removed worktree's local branch may go: when its tip is reachable from
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
 /// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches once, before the first verdict, and
-/// keeps every branch when the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
+/// keeps every branch when origin does not answer or the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
 /// replace the user's branches, and others their tags or notes, with what origin has. It prunes nothing, since a copy can be the last thing that names a commit; a dry run fetches nothing and judges the last fetch.
-/// Where origin's fetch setting does not take its default branch, the copy here may be out of date: it holds nothing, and every branch stays. The
+/// Where origin's fetch setting keeps no such copies, or none of its default branch, nothing shows what origin has: a copy here holds no commit, and every branch stays, in a dry run too. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
-/// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
-/// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
+/// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does it stand in.
 /// </summary>
 internal sealed class MergedBranchJudge(string repository, bool dryRun)
 {
@@ -94,13 +93,22 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             .Where(setting => setting.StartsWith('^') || setting.Contains(":refs/remotes/origin/", StringComparison.Ordinal)).ToArray();
         if (copies.All(setting => setting.StartsWith('^')))
         {
-            _unavailable = "origin's fetch setting keeps no copy of its branches in refs/remotes/origin/";
+            _unavailable = $"origin's fetch setting keeps no copy of its branches in refs/remotes/origin/{NextStep}";
             return;
         }
 
+        // Asked first: a remote that is away holds a question for a shorter time than a fetch.
+        var advertised = RemoteGit.Ask(repository, isolated: false, "ls-remote", "--symref", "origin", "HEAD");
+        OriginAnswered = advertised.Ok;
         if (!dryRun)
         {
-            var fetch = GitRunner.Run(repository, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--no-prune", "--no-tags",
+            if (advertised.TimedOut)
+            {
+                _unavailable = $"origin did not answer ({advertised.ErrorLine})";
+                return;
+            }
+
+            var fetch = RemoteGit.Fetch(repository, isolated: false, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--no-prune", "--no-tags",
                 "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules", "origin", .. copies]);
             if (!fetch.Ok)
             {
@@ -109,15 +117,17 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             }
         }
 
-        _target = DefaultBranch();
-        if (_target == null)
-            _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";
-        else if (!Taken(copies, _target))
-        {
-            _unavailable = $"origin's fetch setting does not take its default branch, so {_target} here may be out of date";
-            _target = null;
-        }
+        var target = DefaultBranch(advertised);
+        if (target == null)
+            _unavailable = advertised.Ok ? "origin has no default branch that has a copy here"
+                : $"origin did not answer ({advertised.ErrorLine}), and no origin/HEAD here says which branch is its default";
+        else if (!Taken(copies, target))
+            _unavailable = $"origin's fetch setting does not take its default branch, so {target} here may be out of date{NextStep}";
+        else
+            _target = target;
     }
+
+    private const string NextStep = "; delete the branch yourself once origin has its commits";
 
     // Whether a fetch by these settings brings the copy up to date with the branch of that name on origin.
     private static bool Taken(string[] settings, string target)
@@ -137,17 +147,12 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             ? name[before.Length..^after.Length] : null;
     }
 
-    private string? DefaultBranch()
+    private string? DefaultBranch(GitResult advertised)
     {
-        var advertised = GitRunner.Run(repository, "ls-remote", "--symref", "origin", "HEAD");
-        OriginAnswered = advertised.Ok;
         if (advertised.Ok)
             return AdvertisedHead(advertised.Text);
         var head = GitRunner.Run(repository, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
-        if (head.Ok)
-            return head.Text.Trim();
-        return new[] { "origin/main", "origin/master" }
-            .FirstOrDefault(Exists);
+        return head.Ok ? head.Text.Trim() : null;
     }
 
     // "ref: refs/heads/main<TAB>HEAD" names the default; origin answering without it has none.

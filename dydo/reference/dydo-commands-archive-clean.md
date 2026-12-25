@@ -43,7 +43,7 @@ failed worktree always keeps its branch, and its line says so.
   So is a linked worktree that such a repository has outside this one, which would lose its repository.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
-  one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
+  one that does not answer [in time](./dydo-commands-worktrees.md#dydo-archive) keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
   hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`, in every folder;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
@@ -57,7 +57,7 @@ failed worktree always keeps its branch, and its line says so.
   `bin`, `obj`, `node_modules` or `.vs`, in any case, git ignores it as a folder, and nothing in it is tracked. In any other folder of that name files are archived or named like everywhere else.
   Nothing says that these go: empty folders, pipes and sockets, a file's times and extended attributes, a deleted branch's other settings, and the worktree's own Git settings (`config.worktree`, sparse checkout, what `git checkout --merge` needs).
 - **Room:** the entries together may hold `clean.archiveSizeCapMb` (default 1024). A worktree whose work would pass that stays, and its line says how much it takes, what is large and how to go on; the rest of
-  the run goes on. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
+  the run goes on. So does one whose work is larger than what the disk has free. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
 - **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the archive path and the restore command.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
   `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
@@ -74,7 +74,7 @@ failed worktree always keeps its branch, and its line says so.
   not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
   prints `archive not pruned` with the reason and exits `2`.
 - **The default branch stays:** the one origin names now, and every branch [dydo archive](./dydo-commands-worktrees.md#dydo-archive) protects as a possible
-  default, as they were known before this run's fetch. When origin fails after the fetch, its default is unknown and any branch it has stays. So does a branch another worktree has checked out.
+  default, as they were known before this run's fetch. While origin does not say which one that is, any branch that may be it stays. So does a branch another worktree has checked out.
 - **Branches:** a real run first fetches the copies of origin's branches in `refs/remotes/origin/`, and nothing else, whatever
   `remote.origin.fetch`, `fetch.prune` or `fetch.pruneTags` say. It prunes nothing, since a copy can be the last thing that names a commit. In a repository that keeps no such copies, as a mirror, every branch is kept, and so it is
   when that setting does not take origin's default branch, since the copy of it may be out of date; that copy holds no commit then either. Then the local branch is deleted when its tip is
@@ -84,9 +84,9 @@ failed worktree always keeps its branch, and its line says so.
   repository that borrows the real object store and reads no config, no
   inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
   to the repository. Otherwise the branch is kept and the line says why (not merged,
-  no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
-  so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
+  no origin, no answer, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
+  so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer does the local
+  `origin/HEAD` stand in, and without one every branch is kept. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
   still points at the tip found on origin. Remote branches are never
   touched.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
