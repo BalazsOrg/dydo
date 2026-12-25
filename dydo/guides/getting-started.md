@@ -20,12 +20,17 @@ half set up.
 ## 1. Install or update dydo
 
 ```bash
+dotnet --list-runtimes        # must show Microsoft.NETCore.App 10.0.16 or a later 10.x
 dotnet tool install -g dydo   # to update: dotnet tool update -g dydo
 dydo version
 ```
 
-This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x; `dotnet --list-runtimes` shows yours.
-SDK 10.0.405 and 10.0.116 are the first to bring it. Without the SDK, take the archive for your platform from the
+This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x. SDK 10.0.405 and 10.0.116 are the first to
+bring it; the runtime alone is on [Microsoft's download page](https://dotnet.microsoft.com/download/dotnet/10.0).
+**Check it before an update too.** Without that runtime the update still succeeds, but then dydo can't start, and
+the guard is off in every running session.
+
+Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
