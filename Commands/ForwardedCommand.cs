@@ -15,7 +15,6 @@ internal sealed class ForwardedCommand : Command
     /// which exits 0, must not answer it.</param>
     public ForwardedCommand(string name, string description, bool programTakesHelp = true) : base(name, description)
     {
-        TreatUnmatchedTokensAsErrors = false;
         if (programTakesHelp)
             Options.Add(new Option<bool>("--help", "-h", "-?") { Hidden = true });
         Action = new Refusal(this);
@@ -23,7 +22,7 @@ internal sealed class ForwardedCommand : Command
 
     private sealed class Refusal(ForwardedCommand command) : SynchronousCommandLineAction
     {
-        // A required option left out would otherwise be a parse error, whose exit 1 a caller can read as a verdict.
+        // A missing required option or an extra word would otherwise be a parse error, whose exit 1 reads as a verdict.
         public override bool ClearsParseErrors => true;
 
         public override int Invoke(ParseResult parseResult)

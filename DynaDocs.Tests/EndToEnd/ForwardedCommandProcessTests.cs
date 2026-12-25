@@ -7,8 +7,9 @@ using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// A command line that starts with a second <c>dydo</c>, or with a path to it, reaches the command tree instead of
-/// the handling Program.cs gives it. Every name the tree only registers is tried that way through the built CLI, and
-/// the names are read from the tree, so one added later is tried too.
+/// the handling Program.cs gives it. Every name the tree does not run is tried that way through the built CLI: each
+/// <see cref="ForwardedCommand"/>, and any name left without an action. They are read from the tree, so one added
+/// later is tried too.
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDisposable
@@ -28,7 +29,7 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
     private static IEnumerable<string> Below(Command command, string above) => command.Subcommands.SelectMany(sub =>
     {
         var spelled = $"{above} {sub.Name}".TrimStart();
-        IEnumerable<string> own = sub is ForwardedCommand ? [spelled] : [];
+        IEnumerable<string> own = sub is ForwardedCommand || sub.Action == null ? [spelled] : [];
         return own.Concat(Below(sub, spelled));
     });
 
@@ -37,11 +38,12 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
 
     [Theory]
     [MemberData(nameof(Names))]
-    [Trait("Job", "trap: DYD-4609 dydo dydo code-check reached the command tree and exited 0 with nothing run")]
-    public void ANameReachedThroughTheTree_SaysNothingRan_AndExitsTwo(string spelled)
+    [Trait("Job", "trap: DYD-4609 and DYD-4616, dydo dydo code-check and dydo dydo statechart resume reached the command tree and exited 0 with nothing run")]
+    public void ANameTheTreeDoesNotRun_IsNeverASuccess(string spelled)
     {
         var words = spelled.Split(' ');
-        string[] required = [.. Find(spelled).Options.Where(option => option.Required).SelectMany(option => new[] { option.Name, "x" })];
+        var command = Find(spelled);
+        string[] required = [.. command.Options.Where(option => option.Required).SelectMany(option => new[] { option.Name, "x" })];
         List<string[]> ways =
         [
             ["dydo", .. words, .. required],
@@ -57,8 +59,12 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
         {
             var (code, stdout, stderr) = Run(way);
 
-            var said = $"dydo {string.Join(' ', way)}: exit {code}, expected 2\nstdout: {stdout}\nstderr: {stderr}";
-            Assert.True(code == 2 && stdout.Length == 0 && stderr.StartsWith($"dydo {spelled}: nothing ran.", StringComparison.Ordinal), said);
+            var said = $"dydo {string.Join(' ', way)}: exit {code}\nstdout: {stdout}\nstderr: {stderr}";
+            // A group with no action of its own is refused by the tree itself, which asks for a subcommand.
+            if (command is ForwardedCommand)
+                Assert.True(code == 2 && stdout.Length == 0 && stderr.StartsWith($"dydo {spelled}: nothing ran.", StringComparison.Ordinal), said);
+            else
+                Assert.True(code != 0 && stderr.Length > 0, said);
         });
     }
 

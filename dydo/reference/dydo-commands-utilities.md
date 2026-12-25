@@ -98,6 +98,8 @@ launchers remain available there. Captures the caller and original model inputs.
 Missing prerequisites produce a locked JSON plan and saved request with exit `3`;
 the initial invocation starts no installer. A verified ready invocation checks the
 model without installing. Only complete checker verdicts `0` and `1` publish output.
+`dydo statechart`, `resume` and `install-skill` run only when `statechart` is the first word after
+`dydo`. After a second `dydo`, or a path to it, they print an error and exit `2`, never a verdict.
 
 ### dydo statechart resume
 
