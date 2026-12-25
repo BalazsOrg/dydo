@@ -15,7 +15,8 @@ Two faults of `dydo init` and `--join` that exited 0. 3.6.0 has both.
   Init now puts them after the value. Where it finds no safe place, it stops and leaves the file as it was.
 - **Linked settings files (DYD-4522).** Where `.claude/settings.local.json` and `.claude/settings.json` are one file,
   every second `--join` took the guard hook out. The guard now stays on every run. Where `.codex/hooks.json` is the
-  same file as Claude's settings, `dydo init all` stops and names both: each host needs its own guard command.
+  same file as Claude's settings, wiring one host replaced the other's guard. Init now stops, names both files and
+  leaves the file as it was: each host needs its own guard command.
 
 ## Upgrade steps
 

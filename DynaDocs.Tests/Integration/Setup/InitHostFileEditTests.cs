@@ -43,19 +43,26 @@ public sealed class InitHostFileEditTests : SetupCaseBase
         Assert.Contains("Bash(dydo:*)", Json(real)["permissions"]?["allow"]?.AsArray().Select(entry => (string?)entry) ?? []);
     }
 
-    [Fact]
-    [Trait("Job", "trap: DYD-4522: where .codex/hooks.json links to Claude's settings, init all left Codex's guard command in the Claude file and reported success")]
-    public async Task OneFileForBothHosts_StopsInit_NamingBoth()
+    [Theory]
+    [InlineData("claude", "codex")]
+    [InlineData("codex", "claude")]
+    [InlineData("none", "all")]
+    [Trait("Job", "trap: DYD-4522: where .codex/hooks.json is Claude's settings file, wiring one host replaced the other host's guard command and reported success")]
+    public async Task OneFileForBothHosts_StopsInit_NamingBoth_AndStaysAsItWas(string wired, string joining)
     {
-        WriteText(".claude/settings.json", "{ \"mine\": \"x\" }\n");
-        Directory.CreateDirectory(PathOf(".codex"));
-        File.CreateSymbolicLink(PathOf(".codex/hooks.json"), Path.Combine("..", ".claude", "settings.json"));
+        await InitAsync(wired);
+        var (real, link) = wired == "codex" ? (".codex/hooks.json", ".claude/settings.json") : (".claude/settings.json", ".codex/hooks.json");
+        if (wired == "none")
+            WriteText(real, "{ \"mine\": \"x\" }\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(PathOf(link))!);
+        File.CreateSymbolicLink(PathOf(link), Path.Combine("..", real.Replace('/', Path.DirectorySeparatorChar)));
+        var before = ReadFile(real);
 
-        var result = await DydoAsync("init", "all");
+        var result = await DydoAsync("init", joining, "--join");
 
         Assert.True(result.ExitCode != 0, $"exit 0, expected a refusal:\n{result.Stdout}");
         Assert.Contains(".codex/hooks.json", result.Stderr);
         Assert.Contains(".claude/settings.json", result.Stderr);
-        Assert.Equal("x", (string?)Json(".claude/settings.json")["mine"]);
+        Assert.Equal(before, ReadFile(real));
     }
 }

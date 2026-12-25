@@ -250,22 +250,48 @@ public static partial class InitCommand
     {
         foreach (var edit in edits)
         {
-            if (edit() is not var (path, content, notice))
+            if (edit() is not { } setting)
                 continue;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, content);
-            if (notice != null)
-                Console.WriteLine(notice);
+            WriteHostSetting(setting, projectRoot);
+            if (setting.Notice != null)
+                Console.WriteLine(setting.Notice);
         }
-        // Each host's guard has its own command, so one file cannot serve both: Codex's edit has replaced Claude's.
-        if (integrations.Contains("claude") && PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings) != null)
-            throw new InvalidDataException($"{ClaudeSettings} and {CodexHooks} are one file, which cannot hold each host's own guard hook. Make them two files, then run 'dydo init all --join'.");
         if (integrations.Contains("claude"))
             Console.WriteLine("  ✓ Claude Code hooks configured");
         if (integrations.Contains("codex"))
         {
             WriteCodexRules(projectRoot);
             Console.WriteLine("  - Codex hooks configured");
+        }
+    }
+
+    // Each host's guard has its own command, so one file cannot serve both. Links and hard links hide that two
+    // paths are one file; a write to one host's file that changes the other's shows it, and is taken back.
+    private static void WriteHostSetting(HostSetting setting, string projectRoot)
+    {
+        string[] others = setting.Path == Path.Combine(projectRoot, CodexHooks) ? [ClaudeSettings, ClaudeSettingsEntry] : [CodexHooks];
+        var before = others.Select(other => (Name: other, Content: ContentOf(Path.Combine(projectRoot, other)))).ToList();
+        var original = ContentOf(setting.Path);
+        Directory.CreateDirectory(Path.GetDirectoryName(setting.Path)!);
+        File.WriteAllBytes(setting.Path, setting.Content);
+
+        var shared = before.FirstOrDefault(other => ContentOf(Path.Combine(projectRoot, other.Name)) != other.Content).Name;
+        if (original == null || shared == null)
+            return;
+        File.WriteAllBytes(setting.Path, Convert.FromBase64String(original));
+        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then run 'dydo init' again with --join.");
+    }
+
+    // A file's bytes in a form that compares by value; null for one that is missing or cannot be read.
+    private static string? ContentOf(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? Convert.ToBase64String(File.ReadAllBytes(path)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
