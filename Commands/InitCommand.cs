@@ -1,7 +1,9 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using System.Text;
 using DynaDocs.Models;
+using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -74,7 +76,7 @@ public static partial class InitCommand
             Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
 
             ScaffoldProject(config, projectRoot, integrations);
-            WriteHostSettings(hostSettings);
+            WriteHostSettings(hostSettings, projectRoot, integrations);
             PrintInitSummary(integrations);
 
             return ExitCodes.Success;
@@ -110,17 +112,6 @@ public static partial class InitCommand
 
         UpdateGitignore(projectRoot, config.Structure.Root, integrations);
         Console.WriteLine($"  ✓ Updated .gitignore (agents/, local state)");
-
-        if (integrations.Contains("claude"))
-        {
-            ConfigureClaudeHooks(projectRoot);
-            Console.WriteLine("  ✓ Claude Code hooks configured");
-        }
-        if (integrations.Contains("codex"))
-        {
-            ConfigureCodexHooks(projectRoot);
-            Console.WriteLine("  - Codex hooks configured");
-        }
     }
 
     private static void PrintInitSummary(string[] integrations)
@@ -171,17 +162,7 @@ public static partial class InitCommand
                 WriteEntryPoint(projectRoot);
 
             if (integrations.Contains("claude"))
-            {
                 ReconcileClaudeEntryFiles(projectRoot);
-                ConfigureClaudeHooks(projectRoot);
-                Console.WriteLine("  ✓ Claude Code hooks configured");
-            }
-
-            if (integrations.Contains("codex"))
-            {
-                ConfigureCodexHooks(projectRoot);
-                Console.WriteLine("  - Codex hooks configured");
-            }
 
             UpdateGitignore(projectRoot, ConfigFileLocator.RootFolder(config?.Structure.Root ?? ""), integrations);
 
@@ -210,7 +191,7 @@ public static partial class InitCommand
                 configService.SaveConfig(pendingConfig, configPath);
             }
 
-            WriteHostSettings(hostSettings);
+            WriteHostSettings(hostSettings, projectRoot, integrations);
 
             return ExitCodes.Success;
         }
@@ -243,25 +224,26 @@ public static partial class InitCommand
     // when a setting overrode the user's value.
     private sealed record HostSetting(string Path, byte[] Content, string? Notice);
 
+    // Every settings file is read and edited here, before init writes anything, so one it must refuse
+    // leaves the project as it was. The committed Claude file comes after the local one: where one is a
+    // link to the other, the guard is what stays.
     private static List<HostSetting> PrepareHostSettings(string projectRoot, string[] integrations)
     {
-        var prepared = new List<HostSetting>();
+        var prepared = new List<HostSetting?>();
         if (integrations.Contains("claude"))
         {
-            var setting = PrepareClaudeSettings(projectRoot);
-            if (setting != null)
-                prepared.Add(setting);
+            prepared.Add(PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
+            prepared.Add(PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
         }
         if (integrations.Contains("codex"))
         {
-            var setting = PrepareCodexSettings(projectRoot);
-            if (setting != null)
-                prepared.Add(setting);
+            prepared.Add(PrepareJsonSettings(projectRoot, ".codex/hooks.json", EditCodexHooks));
+            prepared.Add(PrepareCodexSettings(projectRoot));
         }
-        return prepared;
+        return prepared.OfType<HostSetting>().ToList();
     }
 
-    private static void WriteHostSettings(List<HostSetting> prepared)
+    private static void WriteHostSettings(List<HostSetting> prepared, string projectRoot, string[] integrations)
     {
         foreach (var (path, content, notice) in prepared)
         {
@@ -270,13 +252,20 @@ public static partial class InitCommand
             if (notice != null)
                 Console.WriteLine(notice);
         }
+        if (integrations.Contains("claude"))
+            Console.WriteLine("  ✓ Claude Code hooks configured");
+        if (integrations.Contains("codex"))
+        {
+            WriteCodexRules(projectRoot);
+            Console.WriteLine("  - Codex hooks configured");
+        }
     }
 
     private static string MemoryOffNotice(string relativePath, string found) =>
         $"  ✓ Turned native memory off: {relativePath} had {found}, now false (DR 055)";
 
-    private static ArgumentException HostSettingError(string path, string required, string found) =>
-        new($"Invalid {path}: required {required}; found {found}.");
+    private static InvalidDataException HostSettingError(string path, string required, string found) =>
+        new($"Invalid {path}: required {required}; found {found}. The file is as it was, and dydo wrote nothing.");
 
     // The guard, in both hosts, is committed wiring that works from a fresh clone: Claude's in
     // .claude/settings.json, Codex's in .codex/hooks.json. settings.local.json stays machine-local
@@ -302,8 +291,9 @@ public static partial class InitCommand
         if (integrations.Contains("claude"))
             sections.Add(("# Claude Code personal settings (machine-local, wired by 'dydo init claude --join')", ClaudeSettingsEntry));
 
-        var content = File.Exists(gitignorePath) ? File.ReadAllText(gitignorePath) : "";
-        var modified = !File.Exists(gitignorePath);
+        var original = StoredText.Read(gitignorePath);
+        var stored = original?.Text ?? "";
+        var content = stored;
 
         foreach (var (comment, entry) in sections)
         {
@@ -316,11 +306,16 @@ public static partial class InitCommand
                 content += '\n';
 
             content += $"{comment}\n{entry}\n";
-            modified = true;
         }
 
-        if (modified)
-            File.WriteAllText(gitignorePath, content);
+        if (content == stored)
+            return;
+        // Git reads .gitignore as UTF-8, so a UTF-16 file becomes that. Otherwise the user's bytes stay and
+        // dydo's lines are added after them: bytes that are not UTF-8 would not survive a rewrite.
+        if (original is { Exact: true, Encoding: not UTF8Encoding })
+            File.WriteAllText(gitignorePath, content.TrimStart('\uFEFF'));
+        else
+            File.AppendAllText(gitignorePath, content[stored.Length..]);
     }
 
     private static void WriteIfNotExists(string path, Func<string> contentFactory, string label)

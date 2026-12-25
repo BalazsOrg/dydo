@@ -6,10 +6,51 @@ using DynaDocs.Serialization;
 using DynaDocs.Services;
 
 /// <summary>
-/// The guard hook entries both hosts' JSON settings carry.
+/// How init and --join edit a host's JSON settings, and the guard hook entries both hosts' files carry.
 /// </summary>
 public static partial class InitCommand
 {
+    /// <summary>
+    /// A host's JSON settings with <paramref name="edit"/> applied, or null when nothing changes. The
+    /// edit returns the notice to print. Only a missing or blank file starts fresh: one init cannot
+    /// read stops it, since writing over it would lose what the user keeps there (DYD-4346).
+    /// </summary>
+    private static HostSetting? PrepareJsonSettings(string projectRoot, string relativePath, Func<JsonObject, string?> edit)
+    {
+        var path = Path.Combine(projectRoot, relativePath);
+        var original = StoredText.Read(path);
+        var root = ParseSettings(original, relativePath);
+        try
+        {
+            var notice = edit(root);
+            var content = JsonText.Render(original?.Text, root);
+            return content == original?.Text ? null : new HostSetting(path, JsonText.Encode(original, content), notice);
+        }
+        // JsonNode refuses a member of another type, or a repeated one, only when it is read.
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            throw HostSettingError(relativePath, "each key once, with the type the host gives it", ex.Message);
+        }
+    }
+
+    private static JsonObject ParseSettings(StoredText? original, string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(original?.Text.TrimStart('\uFEFF')))
+            return new JsonObject();
+        if (!original.Exact)
+            throw HostSettingError(relativePath, $"{original.Encoding.WebName} text", "bytes that are not");
+        try
+        {
+            return JsonText.Parse(original.Text) as JsonObject
+                ?? throw HostSettingError(relativePath, "JSON object root", "non-object root");
+        }
+        catch (JsonException ex)
+        {
+            throw HostSettingError(relativePath, "valid JSON object root, without comments or trailing commas",
+                $"malformed JSON ({ex.Message})");
+        }
+    }
+
     // The PostToolUse entry runs the same guard after a file write lands, for the skill-comment
     // nudge (DYD-1885, DYD-1909): Claude's file-writing tools, and Codex's apply_patch under its three names.
     private const string PostWriteMatcher = "Write|Edit|MultiEdit";
@@ -78,21 +119,6 @@ public static partial class InitCommand
         hooks.Remove(eventName);
         if (hooks.Count == 0)
             settings.Remove("hooks");
-    }
-
-    // A missing, malformed or non-object file starts fresh.
-    private static JsonObject LoadJsonSettings(string? original)
-    {
-        if (original == null)
-            return new JsonObject();
-        try
-        {
-            return JsonText.Parse(original) as JsonObject ?? new JsonObject();
-        }
-        catch (JsonException)
-        {
-            return new JsonObject();
-        }
     }
 
     // Removes only exact dydo-managed hook commands, leaving custom hooks in mixed entries intact.

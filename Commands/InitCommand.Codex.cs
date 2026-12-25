@@ -1,6 +1,9 @@
 namespace DynaDocs.Commands;
 
-using DynaDocs.Serialization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using DynaDocs.Utils;
 
 /// <summary>
 /// What init and --join write for Codex beside its config: the committed hooks and the exec-policy rules.
@@ -9,26 +12,48 @@ public static partial class InitCommand
 {
     // Written as an edit of the committed text: Codex trusts its hooks by hash, so a rewrite that
     // reflowed or re-escaped the project's own hooks would ask every machine to trust them again.
-    internal static void ConfigureCodexHooks(string projectRoot)
+    private static string? EditCodexHooks(JsonObject settings)
     {
-        var codexDir = Path.Combine(projectRoot, ".codex");
-        Directory.CreateDirectory(codexDir);
-
-        var hooksPath = Path.Combine(codexDir, "hooks.json");
-        var original = JsonText.Read(hooksPath);
-        var settings = LoadJsonSettings(original?.Text);
-
         ConfigureGuardHook(settings, CodexGuardMatcher);
         ConfigureGuardHook(settings, CodexPostWriteMatcher, PostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(settings, "Stop", DydoStopHookCommand);
+        return null;
+    }
 
-        JsonText.Write(hooksPath, original, settings);
+    private static void WriteCodexRules(string projectRoot)
+    {
+        const string relativePath = ".codex/rules/dydo.rules";
+        var path = Path.Combine(projectRoot, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var existing = File.Exists(path) ? File.ReadAllText(path) : "";
+        var text = existing.ReplaceLineEndings("\n");
+        if (text == CodexRules)
+            return;
 
-        var rulesPath = Path.Combine(codexDir, "rules", "dydo.rules");
-        Directory.CreateDirectory(Path.GetDirectoryName(rulesPath)!);
-        var existing = File.Exists(rulesPath) ? File.ReadAllText(rulesPath) : "";
-        if (existing.ReplaceLineEndings("\n") != CodexRules)
-            File.WriteAllText(rulesPath, existing.Contains("\r\n", StringComparison.Ordinal) ? CodexRules.ReplaceLineEndings("\r\n") : CodexRules);
+        if (!string.IsNullOrWhiteSpace(text) && !ReleasedRulesHashes.Contains(Sha256(text)))
+            ConsoleOutput.WriteWarning($"  ! {relativePath} held rules dydo did not write. dydo rewrites that file, so they are kept in .codex/rules/{KeepCopy(path)}. Move them to another .rules file there.");
+        File.WriteAllText(path, existing.Contains("\r\n", StringComparison.Ordinal) ? CodexRules.ReplaceLineEndings("\r\n") : CodexRules);
+    }
+
+    // The rules earlier releases wrote, LF endings: replaced without a copy, since no user wrote them.
+    private static readonly string[] ReleasedRulesHashes =
+    [
+        "17130f67ea6268952390eba42a88707f83bbef5591f0f559b7a3c9cd857c9793", // v3.5.0 .. v3.5.1
+        "b852506f49ac71c494d0f9ba1f4cc2aaebedf13edc425289dc71e059dd1aa3db", // v3.6.0
+    ];
+
+    private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    // Copies the file beside itself under the first free .bak name and returns that name. An earlier copy
+    // of the same bytes will do; one that differs is never overwritten.
+    private static string KeepCopy(string path)
+    {
+        var copy = path + ".bak";
+        for (var next = 2; File.Exists(copy) && !File.ReadAllBytes(copy).AsSpan().SequenceEqual(File.ReadAllBytes(path)); next++)
+            copy = $"{path}.bak{next}";
+        if (!File.Exists(copy))
+            File.Copy(path, copy);
+        return Path.GetFileName(copy);
     }
 
     // Codex emits shell execution under several tool names depending on mode (shell_command
@@ -45,7 +70,8 @@ public static partial class InitCommand
 
     // Codex's exec-policy allow rules for dydo clean and dydo merge, committed beside .codex/hooks.json.
     // Codex loads project rules only when the project's .codex/ layer is trusted, as it does the hooks.
-    // dydo owns the file, preserves matching bytes and restores stale content in the checkout's line endings.
+    // dydo owns the file, preserves matching bytes and restores stale content in the checkout's line endings;
+    // text no dydo wrote is copied beside it first.
     // The merge rule also names dydo.exe: Codex matches the argv's first word as written,
     // and Windows sessions write either.
     internal const string CodexRules =

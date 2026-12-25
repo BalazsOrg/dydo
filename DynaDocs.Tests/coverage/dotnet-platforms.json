@@ -13,6 +13,9 @@
       "DynaDocs.Tests.Docs.CheckCommandTests.AScopeSpelledInAnotherCase_ChecksTheStoredFolder",
       "DynaDocs.Tests.Docs.FixCommandTests.AFileScopeSpelledInAnotherCase_SelectsTheStoredFile",
       "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatAgentsMdLinksTo_IsKept",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatLinksToAgentsMd_IsRemoved",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatLinksToNothing_DoesNotStopInit",
       "DynaDocs.Tests.Services.InstalledProgramWindowsTests.TheInstalledGitRuns_NotOneInTheCurrentFolder",
       "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ADytestInTheCurrentFolderAlone_IsNotInstalled",
       "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ARunnerNamedWithItsExtension_IsTheOneOnPath"
