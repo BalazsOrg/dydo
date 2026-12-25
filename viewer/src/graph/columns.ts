@@ -23,7 +23,7 @@ export function columnsOf(ids: string[], chain: string[], links: SiblingLink[]):
 
   const columns = new Map<string, number>();
   for (const id of agreed.leftToRight()) columns.set(id, Math.max(0, ...agreed.before(id).map((from) => (columns.get(from) ?? 0) + 1)));
-  shorten(ids, new Set(chain), agreed, columns);
+  shorten(new Set(chain), agreed, columns);
   return columns;
 }
 
@@ -40,30 +40,39 @@ function outwards(links: SiblingLink[]): SiblingLink[] {
 }
 
 /**
- * Moves tickets right as long as that makes the lines shorter; the chain keeps its place. The first ticket that can move
- * does, with all that stand right behind it. That changes the chances only of those and of the tickets they stand right
- * behind, so no other is tried again.
+ * Moves tickets right where that makes the lines shorter; the chain keeps its place. It goes over the tickets a fixed
+ * number of times and looks only so far behind each, so the work stays in line with tickets and links: a line it could
+ * still shorten stays long rather than stop the page.
  */
-function shorten(ids: string[], chain: ReadonlySet<string>, links: AgreedLinks, columns: Map<string, number>): void {
+function shorten(chain: ReadonlySet<string>, links: AgreedLinks, columns: Map<string, number>): void {
   const columnOf = (id: string) => columns.get(id) ?? 0;
-  const rightBehind = (id: string) => links.after(id).filter((to) => columnOf(to) === columnOf(id) + 1);
-  const rightBefore = (id: string) => links.before(id).filter((from) => columnOf(from) === columnOf(id) - 1);
-  const places = new Map(ids.map((id, place) => [id, place]));
-  const untried = new Set(ids);
-  for (let place = 0; place < ids.length; place += 1) {
-    const first = ids[place] ?? '';
-    if (!untried.delete(first)) continue;
-    const together = reached([first], rightBehind);
+  const rightToLeft = links.leftToRight().reverse();
+  for (const first of Array.from({ length: SWEEPS }, () => rightToLeft).flat()) {
+    const together = movingWith(first, chain, links, columnOf);
     // The links among them cancel out, so what is left is how many more go on to the right than come from the left.
-    const gain = [...together].reduce((sum, id) => sum + links.after(id).length - links.before(id).length, 0);
-    if (gain <= 0 || [...together].some((id) => chain.has(id))) continue;
-    const onwards = [...together].flatMap((id) => links.after(id).filter((to) => !together.has(to)).map((to) => columnOf(to) - columnOf(id) - 1));
-    const again = reached(together, rightBefore);
+    const gain = together.reduce((sum, id) => sum + links.after(id).length - links.before(id).length, 0);
+    if (gain <= 0) continue;
+    const moving = new Set(together);
+    const onwards = together.flatMap((id) => links.after(id).filter((to) => !moving.has(to)).map((to) => columnOf(to) - columnOf(id) - 1));
     const by = Math.min(...onwards);
     together.forEach((id) => columns.set(id, columnOf(id) + by));
-    again.forEach((id) => untried.add(id));
-    place = Math.min(...[...again].map((id) => places.get(id) ?? 0)) - 1;
   }
+}
+
+const SWEEPS = 2;
+/** The most links on to the right that the tickets behind the first may have. */
+const REACH = 64;
+
+/** A ticket and those that stand right behind it, one after another, so have to move with it; none where they cannot move or are too many. */
+function movingWith(first: string, chain: ReadonlySet<string>, links: AgreedLinks, columnOf: (id: string) => number): string[] {
+  const together = new Set([first]);
+  let seen = 0;
+  for (const id of together) {
+    if (id !== first) seen += links.after(id).length;
+    if (chain.has(id) || seen > REACH) return [];
+    links.after(id).filter((to) => columnOf(to) === columnOf(id) + 1).forEach((to) => together.add(to));
+  }
+  return [...together];
 }
 
 /** Links that can all go right at once, and an order of the tickets in which they do. */
