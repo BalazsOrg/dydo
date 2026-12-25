@@ -18,6 +18,8 @@ internal static class SafeDeleteHistory
         Add(manifest.LocalOid, "local"); Add(manifest.RemoteOid, "same-name remote");
         if (manifest.Worktree != null) Add(SafeDeleteGit.Require(cwd, "rev-parse", "HEAD"), "worktree HEAD");
         foreach (var (oid, source) in manifest.Copies) Add(oid, source);
+        if (manifest.Worktree != null)
+            foreach (var oid in RefLog.BeforeLastMove(cwd)) Add(oid, "ORIG_HEAD");
         CaptureLogs(cwd, manifest, Add);
         if (manifest.Worktree != null) CaptureWorktreeRefs(cwd, manifest, Add);
         manifest.Tips = tips.Select((pair, index) => new SafeDeleteTip($"tip-{index:D4}", pair.Key, string.Join(", ", pair.Value.Distinct()))

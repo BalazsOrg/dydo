@@ -27,7 +27,9 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
         var snapshot = folder ? UncommittedSnapshot.Take(directory, tree.Head!) : UncommittedSnapshot.Staged(directory, tree.Head!);
         try
         {
-            var plan = folder ? ArchivePlan.Collect(directory, snapshot.Tracked, evidenceRoots) : new ArchivePlan(snapshot.Tracked, [], [], [], [], [], 0);
+            var plan = folder ? ArchivePlan.Collect(directory, snapshot.Tracked, evidenceRoots) : new ArchivePlan(snapshot.Tracked, [], [], [], [], [], 0, []);
+            plan = plan with { LeftOut = [.. plan.LeftOut, .. NestedRepositories.OnlyLogged(folder ? tree.Path : null, SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir")),
+                .. branchGoes ? Description(directory, tree.Branch!) : []] };
             return new WorktreeWork(tree, directory, snapshot, plan, holders.Unheld(Own(tree, directory, branchGoes)));
         }
         catch
@@ -66,10 +68,22 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
     private static IEnumerable<string> Own(WorktreeEntry tree, string directory, bool branchGoes)
     {
         var named = RefLog.Commits(directory, "HEAD").Append(SafeDeleteGit.Require(directory, "rev-parse", "--verify", "HEAD")).Append(tree.Head!)
-            .Concat(RefLog.OwnedBy(directory).SelectMany(owned => RefLog.Commits(directory, owned.Name).Append(owned.Object)));
+            .Concat(RefLog.OwnedBy(directory).SelectMany(owned => RefLog.Commits(directory, owned.Name).Append(CommitOf(directory, owned))))
+            .Concat(RefLog.BeforeLastMove(directory));
         if (tree.Branch == null)
             return named;
         var branch = RefLog.Commits(directory, "refs/heads/" + tree.Branch);
         return branchGoes ? named.Concat(branch) : named.Except(branch);
+    }
+
+    // git branch -d drops a branch's settings with it, and this one is text somebody wrote.
+    private static string[] Description(string directory, string branch) =>
+        SafeDeleteGit.Read(directory, "config", "--get", $"branch.{branch}.description") is { Ok: true } text ? [$"the description of branch {branch}: {text.Text.Trim()}"] : [];
+
+    private static string CommitOf(string directory, (string Name, string Object) owned)
+    {
+        var type = SafeDeleteGit.Require(directory, "cat-file", "-t", owned.Object);
+        return type == "commit" ? owned.Object
+            : throw new InvalidDataException($"its private ref {owned.Name} names a {type}, which an entry cannot hold; name it by a tag, or delete that ref, first");
     }
 }

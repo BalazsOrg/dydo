@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
+explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/BuildOutput.cs", "Services/CleanWarning.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
 area: reference
 type: reference
 ---
@@ -30,7 +30,7 @@ failed worktree always keeps its branch, and its line says so.
 
 - **Never touched:** the main checkout, the worktree holding the current directory, a locked
   worktree, one a running process is using, one that contains another registered worktree or the repository itself, one
-  with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, rebase or bisect, or a Git
+  with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, also of notes, rebase or bisect, or a Git
   command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
@@ -41,22 +41,24 @@ failed worktree always keeps its branch, and its line says so.
   untracked change, or a commit that a HEAD or any ref names, except `refs/remotes/` and `refs/prefetch/`, which only copy what a remote held.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
   So is a linked worktree that such a repository has outside this one, which would lose its repository.
-  Files in the folder of a submodule that is not set up keep the worktree too; Git lists none of them.
+  Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
-  hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`;
+  hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`, in every folder;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
   `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits nothing else will hold.
   Those are the commits that the worktree's HEAD, its `refs/worktree/` and their logs name, and a branch this run deletes with its log, unless a branch the run leaves, a tag
-  or origin's default branch reaches them when the whole run is over. The copy of any other branch of `origin` holds nothing, because it goes once origin drops the branch, as after a merged pull request.
+  or origin's default branch reaches them when the whole run is over. So is the commit `ORIG_HEAD` names there. The copy of any other branch of `origin` holds nothing, because it goes once origin drops the branch, as after a merged pull request.
   So a squash-merged branch comes back with every commit. A link among those paths is never followed or copied: its
   path, whether it links a directory or a file, and its target are recorded.
-- **What is not:** folders ignored as a whole, ignored links, clones of repositories their remotes hold in full, and whatever a submodule ignores, its `.env` included. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
-  when they matter, or copy them out first when a repository is inside, which `dydo archive worktree` does not take. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
-  not archived and not named; under `<root>/agents/` the worktree's line counts it.
-- **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the entries this one will push
-  out over the size cap, the archive path and the restore command.
+- **What is not:** folders ignored as a whole, ignored links, clones of repositories their remotes hold in full, and whatever a submodule ignores, its `.env` included. So are commits that only the log of a submodule or clone inside names, and the description of a branch the run deletes. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
+  when they matter, or copy them out first when a repository is inside, which `dydo archive worktree` does not take. Build output is not archived; the worktree's line names its folders, up to three and the number of the rest, and counts an agent's files in it. A folder is build output when it is named
+  `bin`, `obj`, `node_modules` or `.vs`, in any case, git ignores it as a folder, and nothing in it is tracked. In any other folder of that name files are archived or named like everywhere else.
+  Nothing says that these go: empty folders, pipes and sockets, a file's times and extended attributes, a deleted branch's other settings, and the worktree's own Git settings (`config.worktree`, sparse checkout, what `git checkout --merge` needs).
+- **Room:** the entries together may hold `clean.archiveSizeCapMb` (default 1024). A worktree whose work would pass that stays, and its line says how much it takes, what is large and how to go on; the rest of
+  the run goes on. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
+- **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the archive path and the restore command.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
   `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
   `evidence/`, `ignored/` and `manifest.json`

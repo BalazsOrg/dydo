@@ -21,9 +21,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     public const string FolderName = ".uncommitted";
 
-    /// <summary>How long the size cap leaves an entry alone, so a copy outlives the day it was made.</summary>
-    public static readonly TimeSpan CapGrace = TimeSpan.FromHours(24);
-
     private const string StampFormat = "yyyyMMdd'T'HHmmss'Z'";
     private readonly string _root = Path.Combine(gitCommonDirectory, "dydo", "safe-delete-archive", FolderName);
     private readonly string _former = Path.Combine(gitCommonDirectory, "dydo", "clean-archive");
@@ -82,6 +79,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             };
             SafeDeletePaths.Write(Path.Combine(staging, "manifest.json"),
                 JsonSerializer.SerializeToUtf8Bytes(manifest, SafeDeleteJsonContext.Default.UncommittedManifest));
+            if (Full(FilesIn(staging).Where(file => file.Name != "manifest.json").Sum(file => file.Length), 0, utcNow) is { } full)
+                throw new IOException(full);
             checkpoint("before-proof");
             var written = Read(staging);
             Prove(staging, work.Directory, written).Dispose();
@@ -160,38 +159,13 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     public static string StagedPatch(string entry) => Path.Combine(entry, "staged.patch");
 
     /// <summary>
-    /// Removes what <see cref="Due"/> names and returns each entry with why; <paramref name="planned"/> is what a dry run
-    /// would have added. Throws, pruning nothing, when the archive sits behind a link.
+    /// Removes the entries past their retention and returns each with why. Throws, pruning nothing, when the archive sits behind a link.
     /// </summary>
-    public List<string> Prune(DateTime utcNow, IReadOnlySet<string> keep, bool dryRun, long planned = 0)
+    public List<string> Prune(DateTime utcNow, bool dryRun)
     {
         if (!dryRun)
             KeepFormerCommits();
-        return [.. Due(utcNow, keep, planned).Select(entry => Remove(entry.Path, entry.Reason, dryRun))];
-    }
-
-    /// <summary>The entries the size cap would push out if <paramref name="added"/> bytes came in now, by name.</summary>
-    public IEnumerable<string> PushedOutBy(long added, DateTime utcNow, IReadOnlySet<string> keep) =>
-        Due(utcNow, keep, added).Where(entry => entry.ForSpace).Select(entry => Path.GetFileName(entry.Path));
-
-    // Entries past their retention go, then the oldest until both folders fit the cap. This run's entries and those
-    // younger than a day count towards the cap and stay.
-    private List<(string Path, string Reason, bool ForSpace)> Due(DateTime utcNow, IReadOnlySet<string> keep, long added)
-    {
-        var entries = Entries().ToList();
-        var due = entries.Where(entry => !keep.Contains(entry.Path) && utcNow - entry.Stamp > Retention)
-            .Select(entry => (entry.Path, "older than 90 days", false)).ToList();
-        var remaining = entries.Where(entry => due.All(gone => gone.Path != entry.Path)).Select(entry => (entry.Path, entry.Stamp, Bytes: SizeOf(entry.Path))).ToList();
-        var total = remaining.Sum(entry => entry.Bytes) + added;
-        foreach (var (path, _, bytes) in remaining.Where(entry => !keep.Contains(entry.Path) && utcNow - entry.Stamp > CapGrace))
-        {
-            if (total <= capBytes)
-                break;
-            due.Add((path, $"archive over its {capBytes / (1024 * 1024)} MB cap", true));
-            total -= bytes;
-        }
-
-        return due;
+        return [.. Entries().Where(entry => utcNow - entry.Stamp > Retention).ToList().Select(entry => Remove(entry.Path, "older than 90 days", dryRun))];
     }
 
     // The former dydo clean did not keep an entry's commit, so a garbage collection could take it before the entry expired.
@@ -210,7 +184,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     {
         var entries = Entries().Reverse().ToList();
         foreach (var (path, stamp) in entries)
-            output.WriteLine($"{Path.GetFileName(path)}: {WorktreeEntry.OneLine(Describe(path))}; expires {stamp + Retention:O}, or sooner past clean.archiveSizeCapMb; {Megabytes(SizeOf(path))} in {path}");
+            output.WriteLine($"{Path.GetFileName(path)}: {WorktreeEntry.OneLine(Describe(path))}; expires {stamp + Retention:O}; {Megabytes(SizeOf(path))} in {path}");
         var stopped = Directory.Exists(_root) ? Directory.GetDirectories(_root, ".incomplete-*") : [];
         foreach (var path in stopped)
             output.WriteLine($"{Path.GetFileName(path)}: copy of a run that was stopped before it removed anything; retained in {path}");
@@ -329,8 +303,33 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     }
 
     /// <summary>About how many bytes archiving <paramref name="plan"/> takes: its files, without the patches.</summary>
-    public static long SizeOf(string worktree, ArchivePlan plan) =>
-        new[] { plan.Tracked, plan.Untracked, plan.Evidence, plan.Ignored }.SelectMany(paths => paths).Sum(path => SizeOf(Path.Combine(worktree, path)));
+    public static long SizeOf(string worktree, ArchivePlan plan) => Sizes(worktree, plan).Sum(file => file.Bytes);
+
+    private static List<(string Path, long Bytes)> Sizes(string worktree, ArchivePlan plan) =>
+        [.. new[] { plan.Tracked, plan.Untracked, plan.Evidence, plan.Ignored }.SelectMany(paths => paths).Select(path => (path, SizeOf(Path.Combine(worktree, path))))];
+
+    /// <summary>
+    /// Why the archive has no room for <paramref name="plan"/>, with what is large and the ways on, or null.
+    /// <paramref name="planned"/> is what a dry run would have added. An entry never goes to make room: it may be the only copy.
+    /// </summary>
+    public string? NoRoomFor(string worktree, ArchivePlan plan, long planned, DateTime utcNow)
+    {
+        var sizes = Sizes(worktree, plan);
+        if (Full(sizes.Sum(file => file.Bytes), planned, utcNow) is not { } full)
+            return null;
+        var large = string.Join(", ", sizes.OrderByDescending(file => file.Bytes).Take(3).Select(file => $"{file.Path} {Megabytes(file.Bytes)}"));
+        return $"{full}. Its largest files: {large}. Commit or move those, raise clean.archiveSizeCapMb in dydo.json"
+            + (NestedRepositories.Any(worktree) ? "" : $", or run dydo archive worktree {worktree}, which has no such limit");
+    }
+
+    private string? Full(long added, long planned, DateTime utcNow)
+    {
+        if (added == 0)
+            return null;
+        var held = planned + Entries().Where(entry => utcNow - entry.Stamp <= Retention).Sum(entry => SizeOf(entry.Path));
+        return held + added <= capBytes ? null
+            : $"its uncommitted work takes {Megabytes(added)}, and the archive already holds {Megabytes(held)} of the {Megabytes(capBytes)} that clean.archiveSizeCapMb allows";
+    }
 
     private static long SizeOf(string path)
     {
@@ -339,8 +338,10 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             return new FileInfo(extended).Length;
         if (!Directory.Exists(extended))
             return 0;
-        return new DirectoryInfo(extended).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
+        return FilesIn(extended).Sum(file => file.Length);
     }
+
+    private static IEnumerable<FileInfo> FilesIn(string folder) => new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories);
 
     private static string Megabytes(long bytes) =>
         (bytes / (1024.0 * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";

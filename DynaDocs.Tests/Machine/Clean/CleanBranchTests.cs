@@ -73,9 +73,10 @@ public sealed class CleanBranchTests : IDisposable
         var tree = _case.AddWorktree("feature");
         Git(_case.Main, "config", "branch.feature.description", "old work");
 
-        var (code, stdout, _) = _case.Clean("feature");
+        var (code, stdout, stderr) = _case.Clean("feature");
 
         Assert.Equal(0, code);
+        Assert.Contains("NOT KEPT   the description of branch feature: old work", stderr);
         Assert.Contains("; branch feature deleted (merged into origin/master)", LineFor(stdout, tree));
         Assert.False(_case.HasBranch("feature"));
         Assert.False(GitRunner.Run(_case.Main, "config", "--get", "branch.feature.description").Ok);

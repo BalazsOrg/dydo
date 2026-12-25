@@ -56,7 +56,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             problem |= outcome.Failed || (!run.All && !outcome.Removed);
         }
 
-        problem |= !ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.Written, run.DryRun, output, run.Planned);
+        problem |= !ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.DryRun, output);
         return problem ? ExitCodes.ToolError : ExitCodes.Success;
     }
 
@@ -189,10 +189,13 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, holders, verdict.Delete);
         var plan = work.Plan;
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
-        Warn(work, entry, run);
+        if (entry != null && run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) is { } full)
+            return new Outcome($"skipped {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(full)}{Kept(tree)}", Removed: false, Failed: false);
+        new CleanWarning(warnings).Print(work, entry, run.DryRun);
+        run.Planned += run.DryRun ? UncommittedArchive.SizeOf(tree.Path, plan) : 0;
 
         if (run.DryRun)
-            return new Outcome(Describe(tree, entry, "would remove", "would archive and remove") + BuildOutputNote(plan)
+            return new Outcome(Describe(tree, entry, "would remove", "would archive and remove") + CleanWarning.BuildOutputNote(plan)
                 + BranchNote(tree, verdict, verdict.Delete ? "would be deleted" : "would be kept") + "; busy check not run in a dry run",
                 Removed: true, Failed: false);
 
@@ -206,8 +209,6 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             {
                 return Failure(tree, $"archiving its work failed, so nothing was removed: {ex.Message}");
             }
-
-            run.Written.Add(entry);
         }
 
         dependencies.Checkpoint("before-clean-delete");
@@ -219,7 +220,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return new Outcome($"failed {WorktreeEntry.OneLine(tree.Path)}: it could not be removed completely: {WorktreeEntry.OneLine(problem)}"
                 + (entry == null ? "" : $"; all its work is archived in {entry}") + BranchNote(tree, (false, "worktree not removed, or only in part"), "kept"), Removed: false, Failed: true);
         var deleted = verdict.Delete && DeleteMergedBranch(currentDirectory, tree.Branch!, tree.Head!);
-        return new Outcome(Describe(tree, entry, "removed", "archived and removed") + BuildOutputNote(plan)
+        return new Outcome(Describe(tree, entry, "removed", "archived and removed") + CleanWarning.BuildOutputNote(plan)
             + BranchNote(tree, verdict, deleted ? "deleted" : "kept"), Removed: true, Failed: false);
     }
 
@@ -265,52 +266,8 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     private static string Describe(WorktreeEntry tree, string? entry, string plain, string archived) =>
         entry == null ? $"{plain} {WorktreeEntry.OneLine(tree.Path)}" : $"{archived} {WorktreeEntry.OneLine(tree.Path)} -> {entry}";
 
-    private static string BuildOutputNote(ArchivePlan plan) =>
-        plan.SkippedBuildOutput == 0 ? "" : $"; {BuildOutputSkipped(plan)}";
-
-    private static string BuildOutputSkipped(ArchivePlan plan) =>
-        $"{plan.SkippedBuildOutput} build-output file(s) under agents/ not archived (bin, obj, node_modules, .vs)";
-
     private static string BranchNote(WorktreeEntry tree, (bool Delete, string Reason) verdict, string outcome) =>
         tree.Branch == null ? "; no branch (detached HEAD)" : $"; branch {WorktreeEntry.OneLine(tree.Branch)} {outcome} ({WorktreeEntry.OneLine(verdict.Reason)})";
-
-    private void Warn(WorktreeWork work, string? entry, Run run)
-    {
-        var (path, plan) = (WorktreeEntry.OneLine(work.Tree.Path), work.Plan);
-        if (entry == null && plan.LeftOut.Count == 0)
-            return;
-        var kept = run.DryRun ? "would archive" : "archives";
-        var held = plan.IsEmpty ? "commits that nothing else would keep; dydo archive clean {0} them" : "uncommitted work; dydo archive clean {0} it";
-        warnings.WriteLine(entry == null
-            ? $"WARNING: {path} holds ignored files that dydo archive clean does not archive; they go with the worktree:"
-            : $"WARNING: {path} holds {held.Replace("{0}", kept, StringComparison.Ordinal)} before removing the worktree:");
-        Name("commit     ", work.Commits, " and its history");
-        Name("tracked    ", plan.Tracked);
-        Name("untracked  ", plan.Untracked);
-        Name("evidence   ", plan.Evidence);
-        Name("ignored    ", plan.Ignored);
-        Name("link       ", plan.Links.Select(link => $"{link.Path} -> {link.Target}"), " (recorded, not followed)");
-        Name("NOT KEPT   ", plan.LeftOut);
-        if (plan.SkippedBuildOutput > 0)
-            warnings.WriteLine($"  {BuildOutputSkipped(plan)}");
-        if (plan.LeftOut.Count > 0)
-            warnings.WriteLine(NestedRepositories.Any(work.Tree.Path)
-                ? "  To keep any of these, copy it out first; dydo archive worktree does not take a worktree with a repository inside"
-                : $"  To keep every file: dydo archive worktree {path}");
-        if (entry == null)
-            return;
-        var bytes = UncommittedArchive.SizeOf(work.Tree.Path, plan);
-        Name("PUSHES OUT ", run.Archive.PushedOutBy(run.Planned + bytes, run.Now, run.Written), " (clean.archiveSizeCapMb is reached; raise it to keep this entry)");
-        run.Planned += run.DryRun ? bytes : 0;
-        warnings.WriteLine($"  Archive: {entry}");
-        warnings.WriteLine($"  Restore: dydo archive restore {Path.GetFileName(entry)}");
-    }
-
-    private void Name(string kind, IEnumerable<string> items, string note = "")
-    {
-        foreach (var item in items)
-            warnings.WriteLine($"  {kind}{WorktreeEntry.OneLine(item)}{note}");
-    }
 
     private string FullPath(Choice choice) => Path.GetFullPath(choice.Tree?.Path ?? choice.Target, currentDirectory);
 
@@ -338,8 +295,6 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, IReadOnlyList<WorktreeEntry> Chosen, bool All, bool DryRun, DateTime Now)
     {
-        public HashSet<string> Written { get; } = [];
-
         /// <summary>Read before this run's fetch, which can make Git name a default, so a dry run and a real one protect the same branches.</summary>
         public IReadOnlyList<(string Branch, string Said)> Defaults { get; } = Repository.DefaultBranches();
 

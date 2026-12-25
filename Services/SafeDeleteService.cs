@@ -58,7 +58,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             else if (fetched != null) output.WriteLine($"Temporary fetch ref {fetchedRef} changed; retained for inspection");
         }
         // Last, so a run that refuses has removed nothing from the archive.
-        ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, new HashSet<string>(), false, output);
+        ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, false, output);
     });
 
     private string? T3Path(SafeDeleteRepository repository, string path)
