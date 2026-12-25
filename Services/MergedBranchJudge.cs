@@ -99,9 +99,9 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return;
         _prepared = true;
 
-        if (!GitRunner.Run(repository, "remote", "get-url", "origin").Ok)
+        if (GitRunner.Run(repository, "remote", "get-url", "origin") is { Ok: false } address)
         {
-            _unavailable = "no origin remote";
+            _unavailable = GitRunner.Run(repository, "config", "--get-regexp", @"^remote\.origin\.").Ok ? $"git cannot read origin's settings: {address.ErrorLine}" : "no origin remote";
             return;
         }
 
@@ -147,11 +147,12 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private const string NextStep = "; delete the branch yourself once origin has its commits";
 
     // Whether a fetch by these settings brings the copy up to date with the branch of that name on origin. A line that does not
-    // spell out both full names, as Git reads them, counts as one that does not, and a ^ line of another form as one that may leave it out.
+    // spell out both full names, as Git reads them, counts as one that does not. A ^ line leaves out what it matches by its full name,
+    // and one that Git cannot read ends every question to origin and every fetch.
     private static bool Taken(string[] settings, string target)
     {
         var branch = "refs/heads/" + target[(target.IndexOf('/') + 1)..];
-        return settings.Where(setting => setting.StartsWith('^')).All(setting => setting.StartsWith("^refs/", StringComparison.Ordinal) && !setting.Contains(':') && Matched(setting[1..], branch) == null)
+        return !settings.Any(setting => setting.StartsWith('^') && Matched(setting[1..], branch) != null)
             && settings.Any(setting => Brings(setting, branch, "refs/remotes/" + target));
     }
 

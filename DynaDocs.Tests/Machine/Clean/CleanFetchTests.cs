@@ -86,10 +86,10 @@ public sealed class CleanFetchTests : IDisposable
     [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
     [InlineData("++refs/heads/*:refs/remotes/origin/*", null, false)]
-    [InlineData("+refs/heads/*:refs/remotes/origin/*", "^master", false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/master", null, true)]
+    [InlineData("+refs/heads/*:refs/remotes/origin/*", "^master", true)]
     [InlineData("+refs/heads/mas*:refs/remotes/origin/mas*", null, true)]
-    [Trait("Job", "trap: DYD-4092 and DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]
+    [Trait("Job", "trap: DYD-4092 and DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes the default still tells, also beside a ^ line that Git matches with no full name and so ignores (DYD-4713)")]
     public void ADefaultThatIsNoLongerFetched_ProvesNothing(string setting, string? except, bool taken)
     {
         var tree = _case.AddWorktree("feature");
@@ -116,6 +116,24 @@ public sealed class CleanFetchTests : IDisposable
         var last = _case.Clean(detached);
         Assert.True(last.Code == 0 && _case.ArchiveEntries().Count == 1, last.Stdout);
         Assert.NotEmpty(Git(_case.Main, "for-each-ref", "--contains", dropped, "refs/dydo-archive/").Text);
+    }
+
+    [Theory]
+    [InlineData("^refs/heads/master:refs/remotes/origin/master")]
+    [InlineData("^refs/heads/no..name")]
+    [Trait("Job", "edge: DYD-4713, a ^ line that Git refuses keeps the branch, and the reason is Git's own")]
+    public void ALineThatGitRefuses_KeepsTheBranch(string except)
+    {
+        var tree = _case.AddWorktree("feature");
+        Git(_case.Main, "config", "--add", "remote.origin.fetch", except);
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.True(dry.Code == 0 && real.Code == 0, dry.Stdout + real.Stdout);
+        Assert.Matches("branch feature would be kept \\(git cannot read origin's settings: .*invalid refspec", dry.Stdout);
+        Assert.Matches("branch feature kept \\(git cannot read origin's settings: .*invalid refspec", real.Stdout);
+        Assert.True(_case.HasBranch("feature"));
     }
 
     // Lost is what no ref, and no log of a branch that is there, names once the user fetches everything again.
