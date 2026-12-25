@@ -111,36 +111,35 @@ the base pin only adds a refusal. In order, it checks:
   `HOST/OWNER/REPO`; the checkout's git top level must be the `dydo.json` folder. git runs without
   inherited `GIT_*` variables, and gh runs as `gh api` with `--hostname` set to origin's host and
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
-- **A SHA already in the base first:** when its base (as below) holds the SHA, for a closed PR and
-  for one GitHub still shows as open, in a dry run too, the run prints `already integrated` and exits `0`
-  only if the SHA came in through a merge this command made: the tip its `Target-Tip` trailer names and
-  the SHA as its only parents, and git's automatic tree. A merge made with GitHub's button has no such
-  trailer and does not count. So a rerun after a landing or a lost answer is safe. A SHA
+- **The PR:** an open one is not a draft, and from the same repository, not a fork.
+- **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
+  `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
+  segments, each starting with a letter or digit (`[A-Za-z0-9][A-Za-z0-9._-]*`), and pass
+  `git check-ref-format --branch`. An unreadable default branch is refused.
+- **A SHA already in the base:** checked before all that follows, for a closed PR and in a dry run too. When the
+  base holds the SHA, the run prints `already integrated` and exits `0` only if the SHA came in through a merge this command made: the tip its
+  `Target-Tip` trailer names and the SHA as its only parents, and git's automatic tree. A merge made with
+  GitHub's button has no such trailer and does not count. A commit that names this PR but does not bring in
+  the SHA stops nothing. A SHA
   that came in any other way exits `2`: the `error:` line names the merge it came in through, how that
   differs and what to do. After a later head of this PR, rerun with that head. When another PR built on this
   one was meant to bring it in, close this PR by hand; otherwise compare what landed with the reviewed head
   and get a Review of any difference. When GitHub says the PR landed and no read of the branch shows its SHA
   within about four seconds, the run exits `2` too. Any other closed PR is refused.
-- **The PR:** not a draft, and from the same repository, not a fork.
-- **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
-  `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
-  segments, each starting with a letter or digit (`[A-Za-z0-9][A-Za-z0-9._-]*`), and pass
-  `git check-ref-format --branch`. An unreadable default branch is refused.
 - **Head:** the PR head must equal the SHA.
 - **Target tip:** the base's tip, read from `GET repos/<owner>/<repo>/branches/<base>`, must equal
   the pin, dry run or real; otherwise
   `refused: <base> is at <tip12>, not the pinned <pin12>; nothing merged - re-pin the target and re-contract`.
-  A closed PR's reconcile does not compare this pin, since the run's own merge moved the tip.
-- **Reverted work:** when the target reverted commits this branch builds on, git still counts them as
-  merged, and a clean merge would leave them out without a word. The command looks at every such commit:
+- **Reverted work:** when the target reverted commits this branch builds on, a clean merge leaves them
+  out. The command looks at every such commit:
   the branch's own, whichever merge landed them, those of a branch it is stacked on, and those an earlier
   merge of a branch of this name landed. It refuses when a commit on the target says `reverts commit <SHA>`
   of such a commit or of a merge that carried it, or does exactly what `git revert` of the merge that
   landed it would. The refusal names the commits left out and the reverts, and prints the commands below.
   It ends once a commit exactly undoes each revert and no such commit is itself reverted, alone or with the
   merge that carried it; a message that claims so does not count.
-  - **Not refused:** work only the branch itself reverted, and work whose revert landed in the same merge,
-    since the target never held it. Work that the target reverted too is refused like any other; if the
+  - **Not refused:** work only the branch itself reverted, and work whose revert landed in the same merge.
+    Work that the target reverted too is refused like any other; if the
     branch had synced that revert, the commands bring back what it had dropped, so drop it again after them.
   - **Unseen:** a revert reworked by hand whose message names nothing; work that landed by fast-forward;
     and work landed by a merge without the `Merge pull request #<n> from <owner>/<branch>` subject once
@@ -183,12 +182,12 @@ the base pin only adds a refusal. In order, it checks:
   `note:` line then names the reviewed commit. A commit of its own, a hand-shaped sync, a merge of
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
-  (`git merge-tree --write-tree <tip> <sha>`), run in the checkout. A commit the checkout lacks is fetched
+  (`git merge-tree --write-tree <tip> <sha>`), run in a scratch repository that borrows the checkout's objects. A commit the checkout lacks is fetched
   from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
-  the repository's config or attributes, so no merge driver decides. A conflict is refused, naming the
+  the repository's config or attributes. A conflict is refused, naming the
   files and the fix: merge the target into the ticket branch, resolve it there, and get the resolution a
-  new Review. A merge resolved by hand among the PR's own commits is the ticket's work, which the PASS on
-  the head covers; the merge into the target itself is never shaped by hand, since only this tree lands.
+  new Review. A merge resolved by hand among the PR's own commits is covered by the PASS on the
+  head; the merge into the target itself is never shaped by hand ([DR 065](../project/decisions/065-review-placement-and-the-merge-review-cut.md) §11).
 - **Checks:** every check suite, latest check run and legacy commit status on the SHA is read to
   the last page. The fixed in-code inert-app list, matched by GitHub App slug, contains only
   `blacksmith-sh`. A listed app's suite is ignored only when its status is `queued`, `in_progress`,
@@ -220,9 +219,9 @@ is no squash or rebase. Either way it then reads the merge that landed and check
 the pin and the SHA, in that order, and its tree the combined tree. The commit message is `Merge pull request #<n> from <owner>/<head-ref>`, the
 PR title, and the trailers `Dydo-Merge: dydo <version>; build <id>; commit <sha>`, `Reviewed-Candidate: <sha>`,
 `Target-Tip: <pin>` and, for each PASS, `Review: <key> <URL of the verdict's comment>`.
-`Reviewed-Candidate` is the commit the PASS names. `Dydo-Merge` names the build that ran, since two
-builds can share a version: its id is the module version id the compiler derives from the assembly's
-content, and its commit the one it was built from. A conflict (`409`) is
+`Reviewed-Candidate` is the commit the PASS names. `Dydo-Merge` names the build that ran: its id is
+the module version id the compiler derives from the assembly's content, and its commit is HEAD at the build,
+which says nothing of uncommitted changes, or `unknown` without a git checkout. A conflict (`409`) is
 refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md#tickets)).
 
 Output on stdout, the captain's merge receipt:
