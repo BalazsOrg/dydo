@@ -1,8 +1,8 @@
 // Where each {out} and {text} of a voice command stands for sh, so that its value arrives there as one argument. This
 // reads quotes, backslashes, $( ), backquotes and ( ), and steps over a few more. {x} in a reason is the placeholder.
 
-const ESCAPED = "the $ or \\ before it changes what sh reads. Quote that, as in speak '$'{x}";
-const BRACKETED = 'sh may read the [ before it as a subscript or a pattern. Quote the word, as in speak "[{x}]"';
+const ESCAPED = "the $ or \\ before it changes what sh reads. Take it out, or quote it, as in speak '$'{x}";
+const BRACKETED = "this check cannot tell whether a [ before it opens a subscript. Quote that [, as in speak '['{x}";
 const unread = what => `this check does not read ${what}, nor what follows it. Put {x} before it, or the command in a script, as in sh speak.sh {x}`;
 
 // The frames a value may not stand in, each by the token that closes it.
@@ -18,7 +18,9 @@ const EXPANSIONS = { "$(": [")"], "`": ["`"], "${": ["}"], "$((": ["))", "))"] }
 const OPENERS = { "(": [")"], "((": ["))", "))"], "[[": ["]]"], "'": ["'"], '"': ['"'] };
 
 // A \ or ${ right before a placeholder stays apart. case, [[ and ]] count only where a word of their own.
-const TOKENS = /\{(?:out|text)\}|\\(?!\{(?:out|text)\})[^]|\$\$(?:['([]|\{(?!(?:out|text)\}))?|\$\(\(?|\$\{(?!(?:out|text)\})|\$['[]|<<<?|\(\(|\w\[|\[\s|(?<=^|[\s;|&(`])(?:case|\[\[)(?=\s)|(?<=\s)\]\]|[^]/g;
+const TOKENS = /\{(?:out|text)\}|\\(?!\{(?:out|text)\})[^]|\$\$(?:['([]|\{(?!(?:out|text)\}))?|\$\(\(?|\$\{(?!(?:out|text)\})|\$['[]|<<<?|\(\(|\w\[|\[[ \t\n]|(?<=^|[\s;|&(`])(?:case|\[\[)(?=\s)|(?<=\s)\]\]|[^]/g;
+// What stands before a word: nothing, a joined line, or a blank or an operator that no \ escapes.
+const EDGE = /^(?:\\\n|[^\\]*[ \t\n;|&(<>])?$/;
 const PLACEHOLDER = /^\{(?:out|text)\}$/;
 
 const push = (stack, ends) => ends.forEach(end => stack.push({ end, brackets: 0 }));
@@ -26,7 +28,7 @@ const push = (stack, ends) => ends.forEach(end => stack.push({ end, brackets: 0 
 // Reads a token that stands outside quotes. Like read, gives the name of what it cannot read.
 function readBare(stack, token, previous) {
   const top = stack.at(-1), arithmetic = top.end === "))";
-  const comment = token === "#" && (/^$|[\s;|&(<>]$/.test(previous) || (previous === "`" && top.end === "`"));
+  const comment = token === "#" && (EDGE.test(previous) || (previous === "`" && top.end === "`"));
   if (token === "#" && previous === ")") return "a # after )";
   if (arithmetic && (comment || /["'\n]/.test(token))) return "quotes, a comment or a line break in (( ))";
   if (token === "$'" || token === "$[") return token;
@@ -46,7 +48,7 @@ function readTicks(stack, token) {
 }
 
 function readInDefault(stack, token) {
-  if (!/["']/.test(token)) return;
+  if (!/^\$?["']$/.test(token)) return;
   if (token === "$'" || stack.findLast(frame => frame.end !== "}").end === '"') return "quotes in ${ }";
   push(stack, [token]);
 }
@@ -58,7 +60,7 @@ function read(stack, token, previous) {
   const { end } = stack.at(-1);
   if (end === "'" || end === "\n") {
     if (token.endsWith(end)) stack.pop();
-  } else if (token === "\\\n" && /\S$/.test(previous)) return "a line that ends in \\ without a blank before it";
+  } else if (token === "\\\n" && /\S$|^\\[^\n]/.test(previous)) return "a line that ends in \\ without a blank before it";
   // bash reads $$( as $( too, and dash does not.
   else if (/^\$\$./.test(token)) return token;
   else if (token === end || (end === "))" && token === ")")) stack.pop();

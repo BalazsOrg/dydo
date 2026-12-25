@@ -12,11 +12,14 @@ date: 2026-12-25
 
 - **`{text}` and `{out}` in a `--tts-command` reach a program as one argument, whole, or the command is refused.** On
   Linux and macOS `sh` now gets them in variables that are not exported, never in the command's text, so a placeholder
-  works bare, in double quotes, and inside `$( … )`, backquotes and `( … )`. Anywhere else, such as single quotes, a
-  comment, a here-document, arithmetic, `${ … }` or `[[ … ]]`, the command is refused before anything is voiced, and the message names a form that
-  works. On Windows `{text}` between `\"` is refused. What the command does with the argument is not checked: one that
-  treats it as code, such as `eval`, `sh -c` or `python -c`, still runs a line of narration as code, and so can
-  `node -e` or `perl -e` with a line that starts with `-`, unless `--` stands before it. (DYD-4284, DYD-4663, DYD-4661)
+  works bare, in double quotes, and inside `$( … )`, backquotes and `( … )`. In single quotes, a comment, a
+  here-document, arithmetic, `${ … }` or `[[ … ]]`, right after a `$` or `\`, after an open `[` that is part of a word, as
+  in `V[{text}]`, or after syntax the check does not read, the command is refused before anything is voiced, and the
+  message names a form that works. On Windows `{text}` between `\"` is refused. (DYD-4284, DYD-4663, DYD-4674)
+- **What a `--tts-command` does with that argument is not checked.** One that treats it as code, such as `eval`, `sh -c` or
+  `python -c`, still runs a line of narration as code, and `ssh host speak {text}` runs it on the other machine: give
+  ssh the line on stdin. A placeholder where a program's name stands runs the line as a program. `node -e` and
+  `perl -e` can run a line that starts with `-`, unless `--` stands before it. (DYD-4661, DYD-4675)
 - **On Windows, a build folder that a voice cannot be given safely** is refused at once, without retries, for espeak as
   well as a voice command, and `say` is told to use `-o`. (DYD-4294)
 - **A voice command that ends before it reads the line** ended the run with a bare `write EPIPE`. It is now judged by
