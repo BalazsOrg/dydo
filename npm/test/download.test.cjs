@@ -28,6 +28,8 @@ for (const [system, cpu, asset] of [
         throw new Error('Choose a temporary path without quotes or wildcard brackets for Expand-Archive');
       }
       fs.writeFileSync(path.join(app.root, 'asset'), windowsArchive);
+      // QUIRK(Windows PowerShell): Expand-Archive can take over half a minute on a hosted runner.
+      if (process.platform === 'win32') app.options.timeout = 120_000;
     } else {
       fs.writeFileSync(path.join(app.root, 'dydo'), 'binary fixture');
       execFileSync('tar', ['-czf', 'asset', 'dydo'], app.options);

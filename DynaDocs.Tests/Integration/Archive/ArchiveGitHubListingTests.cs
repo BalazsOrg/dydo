@@ -34,7 +34,7 @@ public sealed class ArchiveGitHubListingTests : GitHubCaseBase
         "an open PR's deleted head was topic", "an open PR is based on topic",
     ];
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (complete listings are required; incomplete responses refuse)")]
     [MemberData(nameof(BrokenPaging))]
     public async Task BrokenPaging_KeepsTheTarget(string row)
@@ -73,7 +73,7 @@ public sealed class ArchiveGitHubListingTests : GitHubCaseBase
         await AssertRefusedAsync(row, "archive", "branch", "topic");
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (GitHub's answer must be about the exact same-name remote ref at its OID)")]
     [MemberData(nameof(DifferentRef))]
     public async Task RefIdentity_ThatDiffersFromTheRemote_KeepsTheTarget(string row)
@@ -98,7 +98,7 @@ public sealed class ArchiveGitHubListingTests : GitHubCaseBase
         await AssertRefusedAsync(row, "archive", "branch", "topic");
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent same-name ref needs a public or private closed-world repository and complete own listings proving no PR uses the name; other absence refuses)")]
     [MemberData(nameof(UnprovedAbsence))]
     public async Task InitiallyAbsentRef_Unproved_KeepsTheTarget(string row)
@@ -116,7 +116,7 @@ public sealed class ArchiveGitHubListingTests : GitHubCaseBase
         await AssertRefusedAsync(row, "archive", "branch", "topic");
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent same-name ref proved unused: no push, archived and removed locally)")]
     [InlineData("public", false)]
     [InlineData("private", false)]

@@ -18,7 +18,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
     private const string WorktreeStep = "before-worktree-delete";
     private const string LocalStep = "before-local-delete";
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (after its own remote deletion, a worktree file or the local ref changed alone stops the remaining steps and keeps the complete archive; trap: the old AfterOwnDeletion file and local ref changes)")]
     [InlineData("a worktree file changed", WorktreeStep, true)]
     [InlineData("topic moved", WorktreeStep, true)]
@@ -49,7 +49,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
             Assert.Equal(step == WorktreeStep, Directory.Exists(tree));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref: GitHub alone showing the ref while git still lacks it refuses at a later step; nothing is pushed; trap: the old InitiallyAbsent API ref row)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -70,7 +70,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
         AssertLocalKept(tip, tree);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref: a fork seen only on a later check's second metadata read refuses; trap: the old InitiallyAbsent_FinalMetadataRead row)")]
     [InlineData(false, true, 0)]
     [InlineData(false, false, 1)]

@@ -24,7 +24,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         "reserve the volume cannot keep", "negative reserve percent", "negative reserve bytes",
     ];
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (unsupported state refuses before deletion; configuration.md archive reserve)")]
     [MemberData(nameof(Unsupported))]
     public async Task UnsupportedState_IsRefusedBeforeDeletion(string state)
@@ -42,7 +42,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         Assert.Empty(PublishedIn(repository));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (compare-and-swap local delete; a later failure keeps the verified archive and exits 2)")]
     public async Task BranchMovedAfterItWasArchived_IsKept_AndTheArchiveStays()
     {
@@ -62,7 +62,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         Assert.Contains(id, list.Stdout);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (final snapshot rechecks: work written during the archive stops the removal and is kept)")]
     [InlineData("before-proof")]
     [InlineData("before-worktree-delete")]
