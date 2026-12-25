@@ -61,7 +61,26 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [InlineData("git -C \"\\\\$HOME/../${HOME}/clone\" -C ~/clone push")]
     [InlineData("bash -c 'git -C ~/clone push'")]
     [InlineData("bash -c \"git -C '$HOME/clone' push\"")]
+    [InlineData("git -C ~\\\n/clone push")]
     public async Task APushFromAFolderUnderHome_IsJudgedThere_HoweverBashQuotesIt(string line)
+    {
+        await Repositories("main");
+        await AssertAnswers(line, refused: true, [ClaudeBash, Codex]);
+
+        Git(Clone, "checkout", "-q", "feature");
+        await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
+    }
+
+    // Only the outer shell can fill these in, and it also runs the substitution.
+    [Theory]
+    [Trait("Job", "trap: DYD-4313 a substitution anywhere in a command string switched the filling-in off, so the push in it was judged nowhere")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push `true`\"")]
+    [InlineData("bash -c \"echo `true`; git -C '$HOME/clone' push\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push && echo pushed at $(date +%H)\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' `true` push\"")]
+    [InlineData("eval \"git -C '$HOME/clone' push; echo $((1+1))\"")]
+    [InlineData("env -S \"git -C '$HOME/clone' push `true`\"")]
+    public async Task APushInACommandStringWithASubstitution_IsJudgedInItsFolder(string line)
     {
         await Repositories("main");
         await AssertAnswers(line, refused: true, [ClaudeBash, Codex]);
@@ -117,11 +136,15 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md an escaped ~ or $ is a plain character to bash, and a substitution is not run")]
     [InlineData("git -C \\~/clone push")]
+    [InlineData("git -C ~\\/clone push")]
     [InlineData("git -C \\$HOME/clone push")]
     [InlineData("git -C \"\\$HOME/clone\" push")]
     [InlineData("git -C \"$(dirname ~/clone/x)\" push")]
     [InlineData("git -C ~/clone/`echo sub` push")]
     [InlineData("git -C \"$HOME/clone/`echo sub`\" push origin HEAD")]
+    [InlineData("bash -c \"git -C '$HOME/clone/`echo sub`' push\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone/$(echo sub)' push; echo $(true)\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push origin `echo feature`\"")]
     public async Task AnEscapeOrASubstitution_NeverBlocksOnItsOwn(string line)
     {
         await Repositories("main");

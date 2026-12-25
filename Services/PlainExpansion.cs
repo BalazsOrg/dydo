@@ -5,9 +5,10 @@ using System.Text.RegularExpressions;
 /// <summary>
 /// A command's words with the home and the current folder filled in as its shell fills them (DYD-4265): an unquoted
 /// <c>~</c> that opens a word, alone or before a slash, and <c>$HOME</c>, <c>${HOME}</c>, <c>$PWD</c> and
-/// <c>${PWD}</c> outside single quotes and unescaped, their names in any case in PowerShell. Any other variable, a <c>~user</c> and a substitution stay as
-/// written. <see cref="ShellReader"/> still reads the quotes: each place that expands is marked in the word as
-/// written, the marked word is read, and the marks give way to the folders.
+/// <c>${PWD}</c> outside single quotes and unescaped, their names in any case in PowerShell. Any other variable and a <c>~user</c> stay as written.
+/// <see cref="ShellReader"/> still reads the quotes: each place that expands is marked in the word as written, the
+/// marked word is read, and the marks give way to the folders. A substitution keeps its mark, <see cref="Substituted"/>:
+/// what it prints is unknown, so a folder that holds one names none, and the rest of a command string still counts (DYD-4313).
 /// </summary>
 internal static partial class PlainExpansion
 {
@@ -15,31 +16,42 @@ internal static partial class PlainExpansion
     private const char HomeMark = '\uE000';
     private const char DirectoryMark = '\uE001';
 
+    /// <summary>What stands in a filled-in word for a substitution's output.</summary>
+    public const char Substituted = '\uE002';
+
     /// <summary><paramref name="command"/>'s words when it runs in <paramref name="directory"/>.</summary>
     public static IReadOnlyList<string> Words(ShellReader.Command command, string directory) =>
         [.. command.Words.Select((word, i) => Word(command.RawWord(i), command.Source.Posix, directory) ?? word)];
 
-    /// <summary>The word written <paramref name="raw"/>, expanded, or null when nothing in it expands, it holds a substitution or it is no single word.</summary>
+    /// <summary>The word written <paramref name="raw"/>, expanded, or null when nothing outside its substitutions expands or it is no single word.</summary>
     public static string? Word(string raw, bool posix, string directory)
     {
         var tilde = posix ? PosixTildeRegex() : PowerShellTildeRegex();
         if (!tilde.IsMatch(raw) && !VariableRegex().IsMatch(raw))
             return null;
 
-        var quoted = ShellReader.Read(raw, posix).Source.SingleQuotes;
+        var known = WithSubstitutionsMarked(raw, posix);
+        var quoted = ShellReader.Read(known, posix).Source.SingleQuotes;
         var escape = posix ? '\\' : '`';
-        var marked = VariableRegex().Replace(raw, variable =>
+        var marked = VariableRegex().Replace(known, variable =>
             quoted.Any(range => range.Start.Value <= variable.Index && variable.Index < range.End.Value)
-            || IsEscaped(raw, variable.Index, escape) || (posix && variable.Value.Any(char.IsAsciiLetterLower))
+            || IsEscaped(known, variable.Index, escape) || (posix && variable.Value.Any(char.IsAsciiLetterLower))
                 ? variable.Value
                 : MarkOf(variable.Value).ToString());
         marked = tilde.Replace(marked, HomeMark.ToString());
-        // The reader leaves a backtick substitution out of the word, so what is left is not the folder (DYD-4299).
-        if (marked == raw || ShellReader.Read(marked, posix) is not { Substitutions.Count: 0, Commands: [{ Words: [var word] }] })
+        if (marked == known || ShellReader.Read(marked, posix).Commands is not [{ Words: [var word] }])
             return null;
         return word.Replace(HomeMark.ToString(), Home(posix), StringComparison.Ordinal)
             .Replace(DirectoryMark.ToString(), directory, StringComparison.Ordinal);
     }
+
+    // Last to first, so the places before one stay where they are.
+    private static string WithSubstitutionsMarked(string raw, bool posix) =>
+        ShellReader.Read(raw, posix).Source.Executions
+            .Where(execution => execution.Kind != ShellReader.ExecutionKind.Group)
+            .Select(execution => execution.Token)
+            .OrderByDescending(token => token.Start.Value)
+            .Aggregate(raw, (text, token) => $"{text[..token.Start.Value]}{Substituted}{text[token.End.Value..]}");
 
     private static char MarkOf(string variable) => variable.Contains("HOME", StringComparison.OrdinalIgnoreCase) ? HomeMark : DirectoryMark;
 
@@ -57,7 +69,8 @@ internal static partial class PlainExpansion
             ? home
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
 
-    [GeneratedRegex(@"^~(?=/|\z)")]
+    // The slash may stand on the next line, after a continuation (DYD-4342).
+    [GeneratedRegex(@"^~(?=(?:\\\n)*(?:/|\z))")]
     private static partial Regex PosixTildeRegex();
 
     [GeneratedRegex(@"^~(?=[/\\]|\z)")]

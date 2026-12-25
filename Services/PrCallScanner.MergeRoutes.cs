@@ -46,7 +46,7 @@ internal static partial class PrCallScanner
 
     private static List<MergeRoute> ScanRoutes(string text, string directory, ShellDialect dialect, int depth)
     {
-        var line = GhPlaceholderRegex().Replace(text, ":$1");
+        var line = EmptyWordRegex().Replace(GhPlaceholderRegex().Replace(text, ":$1"), "");
         return [.. Readings(dialect, line)
             .Select(posix => ShellReader.Read(line, posix))
             .SelectMany(reading => reading.Commands
@@ -139,7 +139,7 @@ internal static partial class PrCallScanner
             return [];
 
         var (operands, flags) = PushWords(rest[(at + 1)..]);
-        var form = string.Join(' ', rest[at..].Prepend("git"));
+        var form = string.Join(' ', rest[at..].Prepend("git")).Replace(PlainExpansion.Substituted.ToString(), "$(...)", StringComparison.Ordinal);
         List<string> destinations = operands.Count > 1 ? [.. operands.Skip(1).Select(Destination)] : [MergeRoute.Upstream];
         if (flags.Overlaps(PushEveryBranch))
             destinations = ["*"];
@@ -179,6 +179,10 @@ internal static partial class PrCallScanner
             return MergeRoute.CurrentBranch;
         return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
     }
+
+    // A substitution that stands alone before push, not as -C's folder: it may print nothing, and then it is no word (DYD-4313).
+    [GeneratedRegex(@"(?<![^\s;&|(]|-C\s+)\uE002(?=\s[^;&|\n]*\bpush\b)")]
+    private static partial Regex EmptyWordRegex();
 
     [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlMergeMutationRegex();
