@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { loadGraph } from '../../fixtures/loadGraph';
 import type { Graph, Relation } from '../api/types';
 import { blocks, makeGraph, related } from '../graph/testIssues';
+import { cardSize } from './cardSize';
 import { drawn, opened, type Corner, type Point } from './testMap';
 
 type Drawn = Awaited<ReturnType<typeof drawn>>;
 
+const large = loadGraph('graph-large.json');
 
 /** These tickets, oldest first, this many cards down. */
 const nested = (depth: number, ids: string, relations: string): Graph => {
@@ -40,6 +43,17 @@ function wrongWayRound({ flow, at }: Drawn): string[] {
 }
 
 const routeOf = ({ flow }: Drawn, id: string): Point[] => flow.edges.find((edge) => edge.id === id)?.data?.points ?? [];
+
+/** The links drawn through the pill of an expanded card, which the stylesheet puts 8 below its header and 14 in, 21 tall. */
+function throughPills({ flow, at }: Drawn): string[] {
+  const pills = flow.nodes.filter(({ type, data }) => type === 'plate' && !data.node.collapsed).map(({ id, data }) => {
+    const [x, y] = [at(id).x + 14, at(id).y + cardSize(data.node).height + 8];
+    return { x, right: x + 100, y, bottom: y + 21 };
+  });
+  return flow.edges
+    .filter(({ data }) => runsOf(data?.points ?? []).some((run) => pills.some((pill) => run.x < pill.right && run.right > pill.x && run.y < pill.bottom && run.bottom > pill.y)))
+    .map(({ id }) => id);
+}
 
 /** The straight runs of a route, each as the box it covers. */
 const runsOf = (points: Point[]): Corner[] =>
@@ -92,6 +106,12 @@ describe('the longest chain is the top row (dydo 4.0.0 S20)', () => {
 });
 
 describe('lines', () => {
+  // Job: trap: DYD-3932, the lane above the first row in a card ran through its pill
+  it('run through no sub-tickets pill', async () => {
+    const pairs = makeGraph([opened('P', 1), opened('a', 2, 'P'), opened('b', 3, 'P'), opened('Q', 4), opened('c', 5, 'Q'), opened('d', 6, 'Q')], links('a>c b>d'));
+    expect([throughPills(await drawn(pairs)), throughPills(await drawn(large))]).toEqual([[], []]);
+  });
+
   // Job: trap: DYD-4007, the blocker on the lowest row had the topmost place at the card, so every two lines crossed
   it('from six blockers below into one card of the chain do not cross each other', async () => {
     const blockers = ['c', 'd', 'e', 'f', 'g', 'h'];
