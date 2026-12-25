@@ -16,13 +16,18 @@ from run_folder import ROOT, allocate, exclusive, owned, require_settled
 
 FIXTURE_FILES = ("dydo.json", "dydo/index.md", ".claude/settings.json", "AGENTS.md", "dydo/files-off-limits.md")
 # All that a child gets of the caller's environment: any other variable may name a folder or file of the user's.
-PASSED = {"PATH", "LD_LIBRARY_PATH", "DOTNET_ROOT", "TMPDIR", "TEMP", "TMP", "SHELL", "USER", "LOGNAME", "TZ", "LANG",
-          "LC_ALL", "LC_CTYPE", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR",
+PASSED = {"PATH", "LD_LIBRARY_PATH", "TMPDIR", "TEMP", "TMP", "SHELL", "USER", "LOGNAME", "TZ", "LANG", "LC_ALL",
+          "LC_CTYPE", "LC_MESSAGES", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR",
+          # Without these .NET does not start on some hosts: where it is, which version may run, no libicu, a kernel or a
+          # container that refuses its memory
+          "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_ARM64", "DOTNET_ROLL_FORWARD", "DOTNET_ROLL_FORWARD_TO_PRERELEASE",
+          "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU", "CLR_ICU_VERSION_OVERRIDE",
+          "DOTNET_ENABLEWRITEXOREXECUTE", "DOTNET_GCHEAPHARDLIMIT",
           # Windows
           "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES",
           "PROGRAMFILES(X86)", "PROGRAMW6432", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS"}
-# These read the checkout as the user's own Git does, with their settings, and write nothing into a home.
-IDENTITY_READS = (["git", "rev-parse", "HEAD"], ["git", "diff", "--binary", "HEAD"],
+# These read the checkout with the user's own Git settings. The diff is Git's own: another program could hide an edit.
+IDENTITY_READS = (["git", "rev-parse", "HEAD"], ["git", "diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD"],
                   ["git", "ls-files", "--others", "--exclude-standard", "-z"])
 
 

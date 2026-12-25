@@ -128,13 +128,32 @@ class VerifyDydoDriverTests(DriverCheckout, unittest.TestCase):
 
         self.assertEqual(0, outcome.returncode, outcome.stderr)
 
-    def launch(self, **extra):
+    def test_an_external_diff_does_not_hide_an_edit_of_the_candidate(self):
+        """Job: trap: DYD-4617, a diff program named in the caller's global Git settings stood in for the edit, so doctor passed a changed candidate"""
+        silent = self.fixture.scratch / "silent-diff"
+        silent.write_text("#!/bin/sh\n")
+        silent.chmod(0o755)
+        (Path(self.env["HOME"]) / ".gitconfig").write_text(f"[diff]\n\texternal = {silent}\n")
+        self.ready()
+        with open(self.repo / "DynaDocs.Tests/coverage/windows_job.py", "a") as tracked:
+            tracked.write("# edited\n")
+
+        outcome = self.driver("doctor", self.run_path)
+
+        self.assertNotEqual(0, outcome.returncode)
+        self.assertIn("Candidate changed", outcome.stderr)
+
+    def launch(self, no_icu=False, **extra):
         """`launch` with a stand-in for dotnet: its build writes `dydo.dll`, its `init` writes the files
         launch checks, and every call appends to `.bashrc` in each folder of the caller's home that a
-        variable names, then logs the package folder it was given. Returns the outcome and those folders."""
+        variable names, then logs the package folder it was given. With `no_icu` it starts only under
+        .NET's invariant switch, as on a host without libicu. Returns the outcome and those folders."""
         log = self.fixture.scratch / "packages.log"
-        self.dotnet(f"LOG, HOME = {str(log)!r}, {self.env['HOME']!r}\n" + """import json, os, sys
+        self.dotnet(f"LOG, HOME, NEEDS_INVARIANT = {str(log)!r}, {self.env['HOME']!r}, {no_icu}\n" + """import json, os, sys
 from pathlib import Path
+if NEEDS_INVARIANT and os.environ.get("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT") != "1":
+    sys.exit("Couldn't find a valid ICU package")
+os.environ.setdefault("HOME", HOME)  # .NET asks the system then, which names the user's own
 for name, value in os.environ.items():
     if value.startswith(HOME) and name != "NUGET_PACKAGES":
         Path(value).mkdir(parents=True, exist_ok=True)
@@ -153,7 +172,7 @@ elif sys.argv[2] == "init":
         Path(name).write_text(json.dumps(hook))
 """)
         outcome = self.driver("launch", **extra)
-        return outcome, log.read_text().splitlines()
+        return outcome, log.read_text().splitlines() if log.exists() else []
 
     def test_launch_leaves_the_callers_home_as_it_was(self):
         """Job: trap: DYD-4428, launch's `dydo init` ran against the caller's real home and edited their shell profile"""
@@ -171,6 +190,12 @@ elif sys.argv[2] == "init":
         self.assertEqual(3, len(calls), "build, init and --version each ran once")
         self.assertEqual({".bashrc": "# my own\n"},
                          {str(path.relative_to(home)): path.read_text() for path in home.rglob("*") if path.is_file()})
+
+    def test_launch_starts_dotnet_on_a_host_without_libicu(self):
+        """Job: trap: DYD-4617, the driver dropped .NET's invariant switch, without which .NET does not start on a host that has no libicu"""
+        outcome, _ = self.launch(no_icu=True, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="1")
+
+        self.assertEqual(0, outcome.returncode, outcome.stderr)
 
     def test_launch_builds_from_the_callers_package_folder(self):
         """Job: contract: verify-dydo SKILL.md Launch, a throwaway home still builds from the caller's NuGet packages, so launch downloads none it has"""
