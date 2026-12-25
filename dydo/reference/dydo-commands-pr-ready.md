@@ -58,7 +58,8 @@ The command reads these lines with the parser `dydo merge` uses, but checks thei
 HEAD or check that the target holds the base.
 
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
-work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. When all hold, it prints one `ready:` line and exits `0`. The guard
+work tree is a problem too, and so is a doc the warning scan cannot read. So is a
+`dydo.json` that cannot be read or parsed, unless it [lies outside the tree's repository](./configuration.md#dydojson). When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms
 ([Guard System](../understand/guard-system.md)).
 
