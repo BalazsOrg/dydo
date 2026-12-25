@@ -184,8 +184,8 @@ runs it once an update is proven. The value is a release like `3.5.0` or `3.5.0-
 ### dydo check
 
 Validate documentation naming, frontmatter, titles, links, and project-specific rules. It also validates
-the off-limits file, legacy FutureFeature shape under `project/future-features/`, retired v2 work records,
-uncustomized foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`.
+the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
+foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`.
 
 ```bash
 dydo check
