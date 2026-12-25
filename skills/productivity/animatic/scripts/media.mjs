@@ -50,13 +50,20 @@ export async function launchForThisRun(launch) {
     if (!fs.existsSync(dir)) return;
     sockets.push(...fs.readdirSync(dir).flatMap(name => socketFolder(path.join(dir, name), temporary)));
   };
-  // While the browser starts, this runs before Playwright's exit listener takes the profile away. Once it has
-  // started, that listener runs first, so the socket folder is noted here.
   const remove = () => {
     note();
     [...sockets, dir].forEach(discard);
   };
-  process.once("exit", remove);
+  // Playwright adds an exit listener as it starts Chromium: it kills Chromium and takes the profile away. The
+  // removal registered before it still finds the profile's link. It must run again after it, since Chromium can
+  // write on until it is killed.
+  process.on("exit", remove);
+  const listeners = process.listenerCount("exit");
+  const watch = setInterval(() => {
+    if (process.listenerCount("exit") === listeners) return;
+    clearInterval(watch);
+    process.on("exit", remove);
+  }, 1);
   const env = { ...process.env };
   const names = process.platform === "win32" ? ["TEMP", "TMP"] : ["TMPDIR"];
   for (const name of names) process.env[name] = dir;
@@ -69,9 +76,11 @@ export async function launchForThisRun(launch) {
       if (env[name] === undefined) delete process.env[name];
       else process.env[name] = env[name];
     }
-    // Registered again, it runs after the exit listener the launch added, which is the one that kills Chromium.
+    clearInterval(watch);
+    // Once it has started, one removal is enough, after Playwright's listener.
     process.off("exit", remove);
-    process.once("exit", remove);
+    process.off("exit", remove);
+    process.on("exit", remove);
   }
 }
 
