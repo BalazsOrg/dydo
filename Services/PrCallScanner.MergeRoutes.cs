@@ -34,7 +34,7 @@ internal static partial class PrCallScanner
 
     /// <summary>The merge routes <paramref name="command"/> takes when <paramref name="dialect"/> runs it in <paramref name="directory"/>.</summary>
     public static List<MergeRoute> FindMergeRoutes(string command, string directory, ShellDialect dialect = ShellDialect.Unknown) =>
-        BothReadings(ScanRoutes(command, null, dialect, 0), ScanRoutes(command, directory, dialect, 0));
+        BothReadings(command, ScanRoutes(command, null, dialect, 0), ScanRoutes(command, directory, dialect, 0));
 
     /// <summary>
     /// The merge routes an argv array takes: Codex's shell envelope runs its script as a direct line,
@@ -44,14 +44,15 @@ internal static partial class PrCallScanner
     public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv, string directory) =>
         CommandPosition.Envelope(argv) is { } envelope
             ? FindMergeRoutes(envelope.Text, directory, envelope.Dialect)
-            : BothReadings(RoutesOf(argv, null, 0), RoutesOf(argv, directory, 0));
+            : BothReadings(string.Join(' ', argv), RoutesOf(argv, null, 0), RoutesOf(argv, directory, 0));
 
     // The first reading takes a push for one from the call's own folder. That is wrong only where env surely moves every
-    // push of the line elsewhere and each of its words is known: then the first keeps just the branches a push names.
-    private static List<MergeRoute> BothReadings(List<MergeRoute> asWritten, List<MergeRoute> filled)
+    // push of the line elsewhere, each of its words is known and no cd moves it again: then the first keeps just the
+    // branches a push names.
+    private static List<MergeRoute> BothReadings(string line, List<MergeRoute> asWritten, List<MergeRoute> filled)
     {
         var pushes = filled.Where(route => route.Kind == MergeRouteKind.Push).ToList();
-        var elsewhere = pushes.Count > 0 && pushes.All(push => push is { Moved: true, Unknown: false });
+        var elsewhere = pushes.Count > 0 && pushes.All(push => push is { Moved: true, Unknown: false }) && !ChangesFolderRegex().IsMatch(line);
         return [.. asWritten
             .Where(route => !elsewhere || route.Destination is not (MergeRoute.CurrentBranch or MergeRoute.Upstream))
             .Concat(filled).Distinct()];
@@ -125,18 +126,18 @@ internal static partial class PrCallScanner
         return move;
     }
 
-    // Each env names its folder from the one before. One that another variable or a substitution names is not known
-    // here, and a push behind it is judged in the call's own folder.
+    // Each env names its folder from the one before.
     private static EnvMove MovedTo(EnvMove move, string folder, string? written, int start)
     {
-        if (folder.Contains('$') || folder.Contains(PlainExpansion.Substituted))
-            return move with { Folder = null, AsWritten = null };
         var asWritten = written?.Length > start ? written[start..] : folder;
         return move with { Folder = Under(move.Folder, folder), AsWritten = Under(move.AsWritten, asWritten) };
     }
 
-    private static MergeRoute InFolder(MergeRoute route, string folder) =>
-        route.Kind == MergeRouteKind.Push ? route with { Directory = Under(folder, route.Directory ?? ""), Moved = true } : route;
+    // A folder that another variable or a substitution names is not there as written, so it settles nothing, and the
+    // first reading keeps its say.
+    private static MergeRoute InFolder(MergeRoute route, string folder) => route.Kind == MergeRouteKind.Push
+        ? route with { Directory = Under(folder, route.Directory ?? ""), Moved = !folder.Contains('$') && !folder.Contains(PlainExpansion.Substituted) }
+        : route;
 
     private static List<MergeRoute> ProgramRoutes(IReadOnlyList<string> words, int at, string? directory, int depth, Func<int, string?> written)
     {
@@ -252,6 +253,9 @@ internal static partial class PrCallScanner
             return MergeRoute.CurrentBranch;
         return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
     }
+
+    [GeneratedRegex(@"(?<![-\w./])(?:cd|chdir|pushd|popd|Push-Location|Pop-Location|Set-Location|sl)(?![-\w./=])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChangesFolderRegex();
 
     [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlMergeMutationRegex();

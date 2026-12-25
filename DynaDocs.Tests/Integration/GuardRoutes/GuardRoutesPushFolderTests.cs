@@ -165,6 +165,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await Repositories("main");
 
         await AssertAnswers($"env -C '{TestDir}' git push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+        await AssertAnswers($"env --chdir '{TestDir}' git push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
         await AssertAnswers("env FOO=1 git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
     }
 
