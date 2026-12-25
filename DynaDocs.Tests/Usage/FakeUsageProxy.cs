@@ -4,7 +4,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using DynaDocs.Tests.Map;
 
 /// <summary>
 /// A fake CLIProxyAPI on loopback HTTP, answering the two management calls <c>dydo usage</c> may make:
@@ -13,22 +12,15 @@ using DynaDocs.Tests.Map;
 /// </summary>
 internal sealed class FakeUsageProxy : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly LoopbackServer _server;
     private readonly ConcurrentQueue<ProxyCall> _calls = new();
     private readonly CancellationTokenSource _closing = new();
     private readonly List<object> _accounts = [];
     private readonly Dictionary<string, (int Status, string Body, TimeSpan Delay)> _usage = [];
-    private readonly Task _serving;
 
-    public FakeUsageProxy()
-    {
-        Port = FakeLinear.FreePort();
-        _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-        _listener.Start();
-        _serving = ServeAsync();
-    }
+    public FakeUsageProxy() => _server = new LoopbackServer(RespondAsync);
 
-    public int Port { get; }
+    public int Port => _server.Port;
 
     public ProxyCall[] Calls => [.. _calls];
 
@@ -64,26 +56,6 @@ internal sealed class FakeUsageProxy : IDisposable
     {
         _accounts.Add(entry);
         return this;
-    }
-
-    private async Task ServeAsync()
-    {
-        var pending = new List<Task>();
-        while (await NextAsync() is { } context)
-            pending.Add(RespondAsync(context));
-        await Task.WhenAll(pending);
-    }
-
-    private async Task<HttpListenerContext?> NextAsync()
-    {
-        try
-        {
-            return await _listener.GetContextAsync();
-        }
-        catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
-        {
-            return null; // Closing the listener faults the pending accept; that is the way out.
-        }
     }
 
     private async Task RespondAsync(HttpListenerContext context)
@@ -126,8 +98,7 @@ internal sealed class FakeUsageProxy : IDisposable
     public void Dispose()
     {
         _closing.Cancel();
-        _listener.Close();
-        _serving.GetAwaiter().GetResult();
+        _server.Dispose();
         _closing.Dispose();
     }
 }

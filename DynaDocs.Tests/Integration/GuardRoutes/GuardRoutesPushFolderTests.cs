@@ -12,7 +12,7 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// scratch, and the guard is only asked, so nothing is pushed anywhere else.
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
+public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
 {
     private const string DefaultIsTheUsers = "the default branch is the user's";
 
@@ -61,7 +61,26 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [InlineData("git -C \"\\\\$HOME/../${HOME}/clone\" -C ~/clone push")]
     [InlineData("bash -c 'git -C ~/clone push'")]
     [InlineData("bash -c \"git -C '$HOME/clone' push\"")]
+    [InlineData("git -C ~\\\n/clone push")]
     public async Task APushFromAFolderUnderHome_IsJudgedThere_HoweverBashQuotesIt(string line)
+    {
+        await Repositories("main");
+        await AssertAnswers(line, refused: true, [ClaudeBash, Codex]);
+
+        Git(Clone, "checkout", "-q", "feature");
+        await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
+    }
+
+    // Only the outer shell can fill these in, and it also runs the substitution.
+    [Theory]
+    [Trait("Job", "trap: DYD-4313 a substitution anywhere in a command string switched the filling-in off, so the push in it was judged nowhere")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push `true`\"")]
+    [InlineData("bash -c \"echo `true`; git -C '$HOME/clone' push\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push && echo pushed at $(date +%H)\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' `true` push\"")]
+    [InlineData("eval \"git -C '$HOME/clone' push; echo $((1+1))\"")]
+    [InlineData("env -S \"git -C '$HOME/clone' push `true`\"")]
+    public async Task APushInACommandStringWithASubstitution_IsJudgedInItsFolder(string line)
     {
         await Repositories("main");
         await AssertAnswers(line, refused: true, [ClaudeBash, Codex]);
@@ -98,6 +117,105 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
     }
 
+    // env runs the call in the folder it names. {clone} stands in single quotes, for a Windows path's backslashes.
+    [Theory]
+    [Trait("Job", "trap: DYD-4338 a push behind env -C was judged in the call's folder, so it could update another checkout's default branch unrefused")]
+    [InlineData("env -C '{clone}' git push")]
+    [InlineData("env -C '{clone}' git push origin HEAD")]
+    [InlineData("env --chdir='{clone}' git push")]
+    [InlineData("env --chdir '{clone}' git push")]
+    [InlineData("env -C '{clone}' -- git push")]
+    [InlineData("env -i -u BAR -C '{clone}' BAZ=2 git push")]
+    [InlineData("env -iC '{clone}' git push")]
+    [InlineData("nohup env -C '{clone}/..' env FOO=1 env -C clone git push")]
+    [InlineData("env -C '{clone}/..' git -C clone push")]
+    public async Task APushBehindEnvsFolder_IsJudgedThere(string line)
+    {
+        await Repositories("main");
+        var call = line.Replace("{clone}", Clone, StringComparison.Ordinal);
+        await AssertAnswers(call, refused: true, [ClaudeBash, Codex, Pwsh]);
+
+        Git(Clone, "checkout", "-q", "feature");
+        await AssertAnswers(call, refused: false, [ClaudeBash, Codex, Pwsh]);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-4338 env's folder named through the home, or handed on to a command string, was not the one the push was judged in")]
+    [InlineData("env -C ~/clone git push")]
+    [InlineData("env -C$HOME/clone git push")]
+    [InlineData("env --chdir=\"$HOME/clone\" git push")]
+    [InlineData("FOO=1 env -C ~/clone git push")]
+    [InlineData("env -C ~/clone bash -c 'git push'")]
+    [InlineData("env -C ~ bash -c 'git -C \"$PWD/clone\" push'")]
+    [InlineData("env -C ~/clone -S 'git push'")]
+    [InlineData("env -S \"-C $HOME/clone git push\"")]
+    public async Task APushBehindEnvsFolderUnderHome_IsJudgedThere(string line)
+    {
+        await Repositories("main");
+        await AssertAnswers(line, refused: true, [ClaudeBash, Codex]);
+
+        Git(Clone, "checkout", "-q", "feature");
+        await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: guard-system-enforcement.md from a folder on the default branch only git -C names another folder for a push; behind env -C the old refusal stays")]
+    public async Task FromAFolderOnMain_GitsOwnOptionNamesTheOther()
+    {
+        await Repositories("main");
+
+        await AssertAnswers($"git -C '{TestDir}' push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+        await AssertAnswers($"env -C '{TestDir}' git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+        await AssertAnswers("env FOO=1 git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+    }
+
+    // Clone is on main throughout. The folders with a substitution lie below it, where only the shell can say what they are.
+    [Theory]
+    [Trait("Job", "contract: guard-system-enforcement.md a folder env names through another variable, a quoted ~ or a substitution resolves nothing and never blocks on its own")]
+    [InlineData("env -C $CLONES/clone git push")]
+    [InlineData("env -C '~/clone' git push")]
+    [InlineData("env --chdir=~/clone git push")]
+    [InlineData("env -C '{clone}'/`echo sub` git push")]
+    [InlineData("env -C \"{clone}/$(echo sub)\" git push")]
+    public async Task AFolderEnvDoesNotNamePlainly_NeverBlocksOnItsOwn(string line)
+    {
+        await Repositories("main");
+
+        await AssertAnswers(line.Replace("{clone}", Clone.Replace('\\', '/'), StringComparison.Ordinal), refused: false, [ClaudeBash, Codex]);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: guard-system-enforcement.md a raw merge is refused wherever env runs it, and a named default destination blocks everywhere")]
+    [InlineData("env -C ~/clone gh pr merge 5")]
+    [InlineData("env -iC ~/clone gh pr merge 5")]
+    [InlineData("env --chdir ~/clone gh api -X PUT repos/o/r/pulls/5/merge")]
+    [InlineData("env -C $CLONES/clone gh pr merge 5")]
+    [InlineData("env -C $CLONES/clone git push origin main")]
+    public async Task ARouteThatNeedsNoFolder_IsRefusedBehindEnvToo(string line)
+    {
+        await Repositories("feature");
+
+        foreach (var command in new object[] { line, new[] { "bash", "-lc", line } })
+        {
+            var result = await GuardWithStdinAsync(Payload(command is string ? ClaudeBash : Codex, command, TestDir));
+            Assert.Contains("dydo merge", result.AssertPreToolUseDenied());
+        }
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4338 a Codex argv array that starts env was judged in the call's folder")]
+    public async Task AnArgvArrayBehindEnvsFolder_IsJudgedThere()
+    {
+        await Repositories("main");
+
+        var refused = await GuardWithStdinAsync(Payload(Codex, new[] { "env", "-C", Clone, "git", "push" }, TestDir));
+        Assert.Contains(DefaultIsTheUsers, refused.AssertPreToolUseDenied());
+
+        Git(Clone, "checkout", "-q", "feature");
+        var passed = await GuardWithStdinAsync(Payload(Codex, new[] { "env", "-C", Clone, "git", "push" }, TestDir));
+        Assert.True(passed.IsPreToolUseAllowed, passed.Stderr);
+    }
+
     // The shell leaves these as written, or gives them a value the guard does not know. Clone is on main
     // throughout, so a guard that expanded too much would refuse.
     [Theory]
@@ -117,11 +235,15 @@ public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md an escaped ~ or $ is a plain character to bash, and a substitution is not run")]
     [InlineData("git -C \\~/clone push")]
+    [InlineData("git -C ~\\/clone push")]
     [InlineData("git -C \\$HOME/clone push")]
     [InlineData("git -C \"\\$HOME/clone\" push")]
     [InlineData("git -C \"$(dirname ~/clone/x)\" push")]
     [InlineData("git -C ~/clone/`echo sub` push")]
     [InlineData("git -C \"$HOME/clone/`echo sub`\" push origin HEAD")]
+    [InlineData("bash -c \"git -C '$HOME/clone/`echo sub`' push\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone/$(echo sub)' push; echo $(true)\"")]
+    [InlineData("bash -c \"git -C '$HOME/clone' push origin `echo feature`\"")]
     public async Task AnEscapeOrASubstitution_NeverBlocksOnItsOwn(string line)
     {
         await Repositories("main");

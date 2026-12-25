@@ -141,11 +141,11 @@ public sealed class MapCommandTests : IDisposable
     [Trait("Job", "trap: a failed bind disposed the listener, so the retry on the next free port failed too (MapServer bind retry)")]
     public void APortTakenBetweenProbeAndBind_IsRetriedOnAnother()
     {
-        var taken = FakeLinear.FreePort();
+        var taken = LoopbackServer.FreePort();
         using var holder = new HttpListener();
         holder.Prefixes.Add($"http://localhost:{taken}/");
         holder.Start();
-        var free = FakeLinear.FreePort();
+        var free = LoopbackServer.FreePort();
         var ports = new Queue<int>([taken, free]);
 
         using var server = new MapServer(new MapApi(new LinearReader(new LinearGraphQL(

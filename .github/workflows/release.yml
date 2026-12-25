@@ -15,7 +15,8 @@
 #   4. Run this workflow with `workflow_dispatch` on master. It runs every job but the
 #      two that publish: release and nuget run only on a pushed `v*` tag.
 #      `lint-packages` packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks
-#      their contents. Read the full Windows .NET suite's result in `validation`: it
+#      their contents, and that dydo's package and the five archives carry the licence
+#      and the third-party notices. Read the full Windows .NET suite's result in `validation`: it
 #      never blocks, and a product bug it shows gets a ticket.
 #   5. Once, before the first tag that carries Dydo.Analyzers, the maintainer readies
 #      NuGet; the package does not exist there yet. nuget.org > Trusted Publishing, the
@@ -311,7 +312,7 @@ jobs:
           if-no-files-found: warn
 
   lint-packages:
-    needs: viewer
+    needs: [viewer, build]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -350,12 +351,27 @@ jobs:
         run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
         working-directory: lint/eslint-plugin-dydo
 
+      # dydo's licence and the third-party notices are part of what it checks.
       - name: Check package contents
         run: >-
           bash lint/check-packages.sh
           '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
+      # Each archive is named, so a missing one fails the check too.
+      - name: Download the release archives
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/archives
+          pattern: dydo-*-*64.*
+          merge-multiple: true
+
+      - name: Check the release archives carry the licence and notices
+        run: >-
+          bash lint/check-packages.sh
+          '${{ runner.temp }}'/archives/dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz
+          '${{ runner.temp }}'/archives/dydo-win-x64.zip
 
       # Projects install the plugin from the GitHub release; the stack records give its address.
       - name: Upload eslint-plugin-dydo

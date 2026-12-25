@@ -152,7 +152,7 @@ public class ConfigService : IConfigService
 
     internal void SaveConfig(DydoConfig config, string path, ConfigSaveOperations operations)
     {
-        var original = JsonText.Read(path);
+        var original = StoredText.Read(path);
         var json = JsonText.Render(original?.Text, Patch(original?.Text, config));
         if (json == original?.Text)
             return;

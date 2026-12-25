@@ -2,8 +2,8 @@
 
 The `dydo map` viewer, built from `viewer/package.json` with the versions pinned in
 `viewer/pnpm-lock.yaml`, bundles [elkjs](https://github.com/kieler/elkjs) 0.12.0 into the browser code it
-serves. The build minifies elkjs's interface, `elk-api.js`, which drops the comments in it, and serves
-`elk-worker.min.js` byte for byte as elkjs publishes it.
+serves. The build minifies elkjs's interface, `elk-api.js`, and keeps its copyright headers at the top of the
+script. It serves `elk-worker.min.js` byte for byte as elkjs publishes it.
 
 Copyright (c) 2017, 2021 Kiel University and others.
 
@@ -20,7 +20,7 @@ The worker is Java compiled to JavaScript by GWT, and carries no notices of its 
 | Part | Copyright | Licence | Source code |
 |---|---|---|---|
 | Eclipse Layout Kernel 0.12.0 | 2008-2026 Kiel University and others; 2016-2020 TypeFox GmbH and others; 2016 Christoph Daniel Schulze and others; 2020-2022 sdo and others | [EPL-2.0](epl-2.0.md) OR GPL-3.0-or-later | https://github.com/eclipse-elk/elk, tag v0.12.0 |
-| Eclipse Modeling Framework, GWT port 2.12.4 (`com.genmymodel.emf.gwt`, `emf-common` and `emf-ecore`) | 2002-2014 IBM Corporation and others; 2002-2011 Ed Merks and others; 2009-2010 Kenn Hussey and others; 2008-2010 Zeligsoft Inc. and others; 2009 TIBCO Software Inc. and others | EPL-1.0, https://www.eclipse.org/legal/epl-v10.html | the `-sources.jar` files under https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/ |
+| Eclipse Modeling Framework, GWT port 2.12.4 (`com.genmymodel.emf.gwt`, `emf-common` and `emf-ecore`) | 2002-2012 IBM Corporation and others; 2002-2014 IBM Corporation, itemis AG, CEA, and others; 2002-2011 Ed Merks and others; 2009-2010 Kenn Hussey and others; 2008-2010 Zeligsoft Inc. and others; 2009 TIBCO Software Inc. and others | EPL-1.0, https://www.eclipse.org/legal/epl-v10.html | the `-sources.jar` files under https://repo1.maven.org/maven2/com/genmymodel/emf/gwt/ |
 | Xerces regular expressions, in EMF | 1999-2004 The Apache Software Foundation | the Apache Software License 1.1, below | with EMF |
 | Xtext `org.eclipse.xtext.xbase.lib` 2.36.0 | 2010-2023 itemis AG and others; 2017 Universite de Technologie de Belfort-Montbeliard and others; 2024 Lorenzo Bettini and others | [EPL-2.0](epl-2.0.md) | https://github.com/eclipse-xtext/xtext, tag v2.36.0 |
 | Guava 31.1 | 2006-2021 The Guava Authors | [Apache License 2.0](apache-2.0.md) | https://github.com/google/guava, tag v31.1 |

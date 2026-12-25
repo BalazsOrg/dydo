@@ -132,8 +132,8 @@ and here's the Linear setup dydo and the agents expect: [Linear Workspace Standa
 dotnet tool install -g dydo
 ```
 
-This needs the .NET 10 SDK and .NET runtime 10.0.14 or a later 10.x; `dotnet --list-runtimes` shows yours.
-SDK 10.0.403 and 10.0.114 are the first to bring it. Without the SDK, take the archive for your platform from the
+This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x; `dotnet --list-runtimes` shows yours.
+SDK 10.0.405 and 10.0.116 are the first to bring it. Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one

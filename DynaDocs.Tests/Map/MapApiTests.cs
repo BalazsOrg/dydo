@@ -234,7 +234,7 @@ public sealed class MapApiTests : IDisposable
     [Trait("Job", "contract: plan API contract (b995a19) linear_error 502 when Linear cannot be reached")]
     public async Task AnUnreachableLinear_IsALinearError()
     {
-        _case.Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql");
+        _case.Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{LoopbackServer.FreePort()}/graphql");
 
         var answer = await Browse("/api/teams");
 

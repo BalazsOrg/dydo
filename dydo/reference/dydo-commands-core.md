@@ -53,7 +53,7 @@ The runtime modes add, per selected host:
 | `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
 | `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
-| `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
+| `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join`, and first copies text it did not write to `dydo.rules.bak` |
 | `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
 
@@ -64,9 +64,9 @@ Init keeps one dydo guard entry where dydo's earlier one stood, removes other dy
 a Stop entry running `dydo guard --stop` and any dydo hook in `settings.local.json`, and leaves
 hooks it did not write alone. A JSON file init or `adopt` edits keeps its text: unchanged values
 keep their bytes, key order and unknown keys, the file keeps its BOM, line endings and trailing
-newline, and a file with nothing to change is not written. When
-`.claude/settings.json` or `.codex/config.toml` already holds a conflicting value for a key init
-manages, init stops with an error before it writes anything. Init and `--join` also append a
+newline, and a file with nothing to change is not written. When a host's JSON or TOML file holds a
+conflicting value for a key init manages, or init cannot read it (JSON with a comment or a trailing
+comma included), init stops with an error before it writes anything. Init and `--join` also append a
 `dydo completions` line to the shell profile they detect, when they detect one.
 
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
@@ -77,7 +77,7 @@ records it.
 
 Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way. With `claude` or
 `all`, init and `--join` therefore remove a `CLAUDE.md` that is dydo's own generated copy (equal to
-`AGENTS.md` or the template). A `CLAUDE.md` you wrote is kept, with a warning that it hides
+`AGENTS.md` or the template), unless `AGENTS.md` is a link, which may lead back to it. A `CLAUDE.md` you wrote is kept, with a warning that it hides
 `AGENTS.md`; move its content into `AGENTS.md`, or put `@AGENTS.md` at its top. `CLAUDE.local.md` and `.claude/CLAUDE.md` are never removed, and each gets its own warning:
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
@@ -225,7 +225,8 @@ dydo fix <path>
 ```
 
 Repairs include filename normalization, wikilink conversion, and restoration of
-required scan exclusions. Review the Git diff afterward.
+required scan exclusions. Review the Git diff afterward. Fix and index name a file they cannot decode,
+leave it alone and fail.
 
 ### dydo index
 

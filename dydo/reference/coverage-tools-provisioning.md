@@ -64,15 +64,16 @@ CPython 3.14.4 from the same `requirements.lock`:
 mkdir -p .static-gates && ln -s /absolute/path/to/prepared/.static-gates/python .static-gates/python
 ```
 
-The SDK pin is 10.0.303. `DynaDocs.csproj` separately requires runtime 10.0.14 or
-later and resolves its AOT compiler at 10.0.14, the first patch fixing CVE-2026-111497.
+The SDK pin is 10.0.303. `DynaDocs.csproj` separately requires runtime 10.0.16 or
+later and resolves its AOT compiler at 10.0.16, .NET 10's newest security release on 25 December 2026.
+It is the first with the fix for CVE-2026-133284: before it, TLS certificate checks could be bypassed on Linux.
 An SDK 10.0.303 installation with only shared runtime 10.0.11 can build but cannot
 launch framework-dependent dydo or the dydo children used by tests. Check
 `dotnet --list-runtimes` before these gates; package restore does not install the
 shared runtime. Provisioning a newer runtime requires the host owner's authorization.
 CI installs SDK 10.0.303 into a job-local directory, then runs
 `.github/workflows/provision-dotnet-runtime.ps1` to add only Microsoft.NETCore.App
-10.0.14 with Microsoft's installer. It preserves the SDK/host files and verifies
+10.0.16 with Microsoft's installer. It preserves the SDK/host files and verifies
 both the selected SDK and the installed shared runtime before any .NET consumer.
 The script selects the Windows or Unix installer for the runner's host architecture;
 the release matrix's cross-compilation RID does not select the host runtime.
@@ -81,9 +82,9 @@ the release matrix's cross-compilation RID does not select the host runtime.
 
 `PackAsTool` packages a framework-dependent CLI. The NuGet/.NET tool and direct
 `dotnet dydo.dll` launches (including CLI children of tests) require
-Microsoft.NETCore.App 10.0.14 or later in a compatible 10.x version. The generated
+Microsoft.NETCore.App 10.0.16 or later in a compatible 10.x version. The generated
 runtimeconfig retains `LatestMinor` roll-forward; it does not permit an earlier
-patch or a different major version. A host with only 10.0.0–10.0.13 cannot launch it.
+patch or a different major version. A host with only 10.0.0–10.0.15 cannot launch it.
 The SDK version alone does not establish this runtime prerequisite.
 
 The release workflow publishes self-contained NativeAOT archives for win-x64,
