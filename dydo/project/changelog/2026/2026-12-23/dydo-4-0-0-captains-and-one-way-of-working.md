@@ -36,8 +36,9 @@ on it.
      because a `global.json` there can stop them.
    - Without the SDK, take the archive for your platform from the GitHub release and put `dydo` on
      `PATH`. It needs no .NET, so the check above doesn't apply.
-   - If dydo came from npm (`npm ls -g dydo` lists it), run `npm uninstall -g dydo`. npm stays at 3.5.1.
-   - Open a new shell, and check that `dydo version` prints 4.0.0.
+   - Open a new shell. `which -a dydo` (Windows: `where.exe dydo`) must list the new copy. Only then, if
+     `npm ls -g dydo` lists an old one, run `npm uninstall -g dydo`: without any copy there is no guard.
+   - Check that `dydo version` prints 4.0.0.
 
    Change any script or CI job that installs dydo from npm the same way.
 
