@@ -189,7 +189,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, holders, verdict.Delete);
         var plan = work.Plan;
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
-        if (entry != null && run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) is { } full)
+        if (entry != null && (run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) ?? NoSpaceFor(tree.Path, plan, run.Repository.Common)) is { } full)
             return new Outcome($"skipped {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(full)}{Kept(tree)}", Removed: false, Failed: false);
         new CleanWarning(warnings).Print(work, entry, run.DryRun);
         run.Planned += run.DryRun ? UncommittedArchive.SizeOf(tree.Path, plan) : 0;
@@ -222,6 +222,23 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         var deleted = verdict.Delete && DeleteMergedBranch(currentDirectory, tree.Branch!, tree.Head!);
         return new Outcome(Describe(tree, entry, "removed", "archived and removed") + CleanWarning.BuildOutputNote(plan)
             + BranchNote(tree, verdict, deleted ? "deleted" : "kept"), Removed: true, Failed: false);
+    }
+
+    // Said before the copy starts, and in a dry run too.
+    private string? NoSpaceFor(string path, ArchivePlan plan, string volume)
+    {
+        var size = UncommittedArchive.SizeOf(path, plan);
+        try
+        {
+            var free = dependencies.Space(volume).Available;
+            return size <= free ? null
+                : $"its uncommitted work takes {UncommittedArchive.Megabytes(size)}, and the disk that holds the archive has {UncommittedArchive.Megabytes(free)} free; free some, or commit or move large files, and run this again";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not every volume can be told, such as a network path. A copy that does not fit there fails, and nothing is removed.
+            return null;
+        }
     }
 
     private static Outcome Failure(WorktreeEntry tree, string reason) =>

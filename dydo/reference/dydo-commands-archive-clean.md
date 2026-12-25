@@ -57,7 +57,7 @@ failed worktree always keeps its branch, and its line says so.
   `bin`, `obj`, `node_modules` or `.vs`, in any case, git ignores it as a folder, and nothing in it is tracked. In any other folder of that name files are archived or named like everywhere else.
   Nothing says that these go: empty folders, pipes and sockets, a file's times and extended attributes, a deleted branch's other settings, and the worktree's own Git settings (`config.worktree`, sparse checkout, what `git checkout --merge` needs).
 - **Room:** the entries together may hold `clean.archiveSizeCapMb` (default 1024). A worktree whose work would pass that stays, and its line says how much it takes, what is large and how to go on; the rest of
-  the run goes on. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
+  the run goes on. So does one whose work is larger than what the disk has free. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
 - **The warning:** a `WARNING:` on stderr, in a dry run too, lists everything archived and not kept, the archive path and the restore command.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
   `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
