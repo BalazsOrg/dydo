@@ -152,6 +152,17 @@ only inform, and no coverage package is needed.
 To cover more, add patterns to `gate.sources` and tag their tests. To stop covering a file, remove its pattern in a
 PR of its own.
 
+## Before you try mutation testing
+
+DYTEST can also change your code on purpose and see whether a test notices (`dydo test --mutate`). `dydo merge` never asks
+for it. **Such a run executes your code with faults in it, as you,** and DYTEST 0.2.0 keeps it from the network alone. One
+of dydo's own runs opened a text editor on the desktop: a fault made .NET open a file instead of running it. A fault in
+code that deletes files or ends processes can do just that. So:
+
+- try it on code that is harmless when it goes wrong;
+- put stand-ins for `xdg-open`, `gnome-open`, `gio` and `kfmclient` that only fail first on `PATH`, and unset `DISPLAY`,
+  `WAYLAND_DISPLAY` and `DBUS_SESSION_BUS_ADDRESS`. That keeps such a file closed. It does not protect your files.
+
 ---
 
 ## Related
