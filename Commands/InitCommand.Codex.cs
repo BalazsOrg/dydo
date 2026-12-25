@@ -10,6 +10,8 @@ using DynaDocs.Utils;
 /// </summary>
 public static partial class InitCommand
 {
+    private const string CodexHooks = ".codex/hooks.json";
+
     // Written as an edit of the committed text: Codex trusts its hooks by hash, so a rewrite that
     // reflowed or re-escaped the project's own hooks would ask every machine to trust them again.
     private static string? EditCodexHooks(JsonObject settings)
