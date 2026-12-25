@@ -1,5 +1,6 @@
 namespace DynaDocs.Services;
 
+using System.Text;
 using System.Text.RegularExpressions;
 
 /// <summary>
@@ -45,13 +46,18 @@ internal static partial class PlainExpansion
             .Replace(DirectoryMark.ToString(), directory, StringComparison.Ordinal);
     }
 
-    // Last to first, so the places before one stay where they are.
-    private static string WithSubstitutionsMarked(string raw, bool posix) =>
-        ShellReader.Read(raw, posix).Source.Executions
-            .Where(execution => execution.Kind != ShellReader.ExecutionKind.Group)
-            .Select(execution => execution.Token)
-            .OrderByDescending(token => token.Start.Value)
-            .Aggregate(raw, (text, token) => $"{text[..token.Start.Value]}{Substituted}{text[token.End.Value..]}");
+    // The reader lists the substitutions in the order they stand, none inside another.
+    private static string WithSubstitutionsMarked(string raw, bool posix)
+    {
+        var marked = new StringBuilder();
+        var from = 0;
+        foreach (var execution in ShellReader.Read(raw, posix).Source.Executions.Where(e => e.Kind != ShellReader.ExecutionKind.Group))
+        {
+            marked.Append(raw, from, execution.Token.Start.Value - from).Append(Substituted);
+            from = execution.Token.End.Value;
+        }
+        return marked.Append(raw, from, raw.Length - from).ToString();
+    }
 
     private static char MarkOf(string variable) => variable.Contains("HOME", StringComparison.OrdinalIgnoreCase) ? HomeMark : DirectoryMark;
 

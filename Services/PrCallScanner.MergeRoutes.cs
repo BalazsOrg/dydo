@@ -47,7 +47,7 @@ internal static partial class PrCallScanner
 
     private static List<MergeRoute> ScanRoutes(string text, string directory, ShellDialect dialect, int depth)
     {
-        var line = EmptyWordRegex().Replace(GhPlaceholderRegex().Replace(text, ":$1"), "");
+        var line = CommandTextRegex().Replace(GhPlaceholderRegex().Replace(text, ":$1"), command => WithoutEmptyWords(command.Value));
         return [.. Readings(dialect, line)
             .Select(posix => ShellReader.Read(line, posix))
             .SelectMany(reading => reading.Commands
@@ -55,6 +55,12 @@ internal static partial class PrCallScanner
                 .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, directory, ShellDialect.Posix, depth + 1))))
             .Distinct()];
     }
+
+    // A substitution that stands alone before push, not as -C's folder: it may print nothing, and then it is no word (DYD-4313).
+    private static string WithoutEmptyWords(string command) =>
+        command.Contains(PlainExpansion.Substituted) && command.LastIndexOf("push", StringComparison.Ordinal) is > 0 and var push
+            ? LoneSubstitutionRegex().Replace(command[..push], "") + command[push..]
+            : command;
 
     // Bash drops an unquoted backslash, so its word for git -C C:\Users\wt is C:Userswt, a tree that
     // does not exist; the word as written names the tree the agent meant (DYD-739). Only a -C word of
@@ -78,7 +84,8 @@ internal static partial class PrCallScanner
             if (env.Folder is { } named)
             {
                 var plain = SubstitutedWord(command, named.Word) ?? words[named.Word][named.Start..];
-                asWritten = Under(asWritten ?? folder, WrittenWord(command, named.Word, directory)?[named.Start..] ?? plain);
+                var written = WrittenWord(command, named.Word, directory);
+                asWritten = Under(asWritten ?? folder, written?.Length > named.Start ? written[named.Start..] : plain);
                 folder = Under(folder, plain);
             }
             script = env.Script;
@@ -216,9 +223,12 @@ internal static partial class PrCallScanner
         return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
     }
 
-    // A substitution that stands alone before push, not as -C's folder: it may print nothing, and then it is no word (DYD-4313).
-    [GeneratedRegex(@"(?<![^\s;&|(]|(?:-C|--chdir)\s+)\uE002(?=\s[^;&|\n]*\bpush\b)")]
-    private static partial Regex EmptyWordRegex();
+    // The text between separators: near enough to one command to look for the push after a substitution.
+    [GeneratedRegex(@"[^;&|\n]+")]
+    private static partial Regex CommandTextRegex();
+
+    [GeneratedRegex(@"(?<![^\s(]|(?:-C|--chdir)[ \t])\uE002(?=\s)")]
+    private static partial Regex LoneSubstitutionRegex();
 
     [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlMergeMutationRegex();
