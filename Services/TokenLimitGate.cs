@@ -42,7 +42,7 @@ internal static class TokenLimitGate
     {
         var git = GitRunner.Run(directory, "rev-parse", "--show-toplevel");
         if (!git.Ok)
-            throw new InvalidOperationException($"{directory} is not inside a git work tree");
+            throw new InvalidOperationException(git.Started ? $"{directory} is not inside a git work tree" : git.Unchecked);
         var gitRoot = git.Text.Trim();
         var projectRoot = PathUtils.FindProjectRoot(directory) ?? gitRoot;
         return (gitRoot, TokenLimit.Load(projectRoot, new ConfigService().LoadConfig(directory)));

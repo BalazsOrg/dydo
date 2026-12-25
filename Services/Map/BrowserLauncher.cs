@@ -2,6 +2,7 @@ namespace DynaDocs.Services.Map;
 
 using System.ComponentModel;
 using System.Diagnostics;
+using DynaDocs.Utils;
 
 /// <summary>Opens a URL in the default browser: the shell on Windows, `open` on macOS, `xdg-open` elsewhere.</summary>
 internal static class BrowserLauncher
@@ -26,7 +27,7 @@ internal static class BrowserLauncher
         if (windows)
             return new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true };
 
-        var startInfo = new ProcessStartInfo(macOS ? "open" : "xdg-open");
+        var startInfo = new ProcessStartInfo(InstalledProgram.Require(macOS ? "open" : "xdg-open"));
         startInfo.ArgumentList.Add(url.AbsoluteUri);
         return startInfo;
     }
