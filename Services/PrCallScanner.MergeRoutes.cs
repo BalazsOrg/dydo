@@ -6,9 +6,10 @@ using System.Text.RegularExpressions;
 /// The routes around <c>dydo merge</c> a command line takes (DYD-425, DR 061 decision 7), read with
 /// the PR calls' rules: the same shell readings, command position, substitutions and data a command
 /// only reads; a bash push's git -C tree is also taken as written, so a Windows path names its tree
-/// (DYD-739), and the home and the current folder a word names are filled in as its shell does
-/// (<see cref="PlainExpansion"/>). A push env runs in another folder names its tree from there
-/// (<see cref="EnvCall"/>). A route is <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>,
+/// (DYD-739). A line is read twice (DYD-4377): once as written, with every substitution left out, and once with the
+/// home and the current folder filled in as its shell does and every substitution kept as an unknown
+/// (<see cref="PlainExpansion"/>), a push env runs in another folder named from there (<see cref="EnvCall"/>). The
+/// second only adds routes, so nothing it cannot read hides one from the first. A route is <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>,
 /// <c>pulls/N/merge-async</c> or <c>merges</c>, as path or URL, whatever the method; <c>gh api
 /// graphql</c> with a field naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch;
 /// <c>gh repo edit --default-branch</c>, or a <c>gh api</c> PATCH of <c>repos/OWNER/REPO</c> with a
@@ -33,7 +34,7 @@ internal static partial class PrCallScanner
 
     /// <summary>The merge routes <paramref name="command"/> takes when <paramref name="dialect"/> runs it in <paramref name="directory"/>.</summary>
     public static List<MergeRoute> FindMergeRoutes(string command, string directory, ShellDialect dialect = ShellDialect.Unknown) =>
-        ScanRoutes(command, directory, dialect, 0);
+        [.. ScanRoutes(command, null, dialect, 0).Concat(ScanRoutes(command, directory, dialect, 0)).Distinct()];
 
     /// <summary>
     /// The merge routes an argv array takes: Codex's shell envelope runs its script as a direct line,
@@ -43,73 +44,89 @@ internal static partial class PrCallScanner
     public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv, string directory) =>
         CommandPosition.Envelope(argv) is { } envelope
             ? FindMergeRoutes(envelope.Text, directory, envelope.Dialect)
-            : RoutesOf(argv, directory, 0);
+            : [.. RoutesOf(argv, null, 0).Concat(RoutesOf(argv, directory, 0)).Distinct()];
 
-    private static List<MergeRoute> ScanRoutes(string text, string directory, ShellDialect dialect, int depth)
+    // The routes of text run in directory, filled in; with no directory, as written.
+    private static List<MergeRoute> ScanRoutes(string text, string? directory, ShellDialect dialect, int depth)
     {
-        var line = CommandTextRegex().Replace(GhPlaceholderRegex().Replace(text, ":$1"), command => WithoutEmptyWords(command.Value));
+        var line = GhPlaceholderRegex().Replace(text, ":$1");
         return [.. Readings(dialect, line)
             .Select(posix => ShellReader.Read(line, posix))
             .SelectMany(reading => reading.Commands
-                .SelectMany(command => RoutesOf(PlainExpansion.Words(command, directory), directory, depth, command))
+                .SelectMany(command => directory == null ? RoutesOf(command.Words, null, depth, command) : FilledRoutes(command, directory, depth))
                 .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, directory, ShellDialect.Posix, depth + 1))))
             .Distinct()];
     }
 
-    // A substitution that stands alone before push, not as -C's folder: it may print nothing, and then it is no word (DYD-4313).
-    private static string WithoutEmptyWords(string command) =>
-        command.Contains(PlainExpansion.Substituted) && command.LastIndexOf("push", StringComparison.Ordinal) is > 0 and var push
-            ? LoneSubstitutionRegex().Replace(command[..push], "") + command[push..]
-            : command;
+    // A substitution that is a word of its own before push may print nothing, and then it is no word: both ways count.
+    private static IEnumerable<MergeRoute> FilledRoutes(ShellReader.Command command, string directory, int depth)
+    {
+        var words = PlainExpansion.Words(command, directory);
+        var routes = RoutesOf(words, directory, depth, command);
+        var push = words.TakeWhile(word => word != "push").Count();
+        return push == words.Count || !words.Take(push).Contains(PlainExpansion.SubstitutedWord)
+            ? routes
+            : routes.Concat(RoutesOf([.. words.Where((word, i) => i > push || word != PlainExpansion.SubstitutedWord)], directory, depth));
+    }
 
     // Bash drops an unquoted backslash, so its word for git -C C:\Users\wt is C:Userswt, a tree that
     // does not exist; the word as written names the tree the agent meant (DYD-739). Only a -C word of
     // a push bash runs is taken as written, so an escaped quote or a continued line stays bash's.
-    private static string? WrittenWord(ShellReader.Command? command, int index, string directory)
+    private static string? WrittenWord(ShellReader.Command? command, int index, string? directory)
     {
         var raw = command is { Source.Posix: true } ? command.RawWord(index) : "";
-        return raw.Contains('\\') && ShellReader.Read(raw, posix: false).Commands is [{ Words: [var word] }]
-            ? PlainExpansion.Word(raw, posix: false, directory) ?? word
-            : null;
+        if (!raw.Contains('\\') || ShellReader.Read(raw, posix: false).Commands is not [{ Words: [var word] }])
+            return null;
+        return directory == null ? word : PlainExpansion.Word(raw, posix: false, directory) ?? word;
     }
 
-    // Past each env, whose folder is named from the one before, to the program and its routes from there.
-    private static List<MergeRoute> RoutesOf(IReadOnlyList<string> words, string directory, int depth, ShellReader.Command? command = null)
-    {
-        string? folder = null, asWritten = null, script = null;
-        var at = CommandPosition.Skip(words, stopAtEnv: true);
-        while (script == null && at < words.Count && CommandPosition.ProgramName(words[at]) == "env")
-        {
-            var env = EnvCall.Read(words, at + 1);
-            if (env.Folder is { } named)
-            {
-                var plain = SubstitutedWord(command, named.Word) ?? words[named.Word][named.Start..];
-                var written = WrittenWord(command, named.Word, directory);
-                asWritten = Under(asWritten ?? folder, written?.Length > named.Start ? written[named.Start..] : plain);
-                folder = Under(folder, plain);
-            }
-            script = env.Script;
-            at = CommandPosition.Skip(words, from: env.Next, stopAtEnv: true);
-        }
+    // Where the envs in front of a program leave it: at which word, in which folder (as read and as written, null for the
+    // call's own), whether any named one, and the string the last one splits.
+    private readonly record struct EnvMove(int At, string? Folder, string? AsWritten, bool Named, string? Script);
 
-        var here = folder == null ? directory : Path.Combine(directory, folder);
+    private static EnvMove PastEnv(IReadOnlyList<string> words, string? directory, ShellReader.Command? command)
+    {
+        var move = new EnvMove(CommandPosition.Skip(words, stopAtEnv: true), null, null, Named: false, null);
+        while (move.Script == null && move.At < words.Count && CommandPosition.ProgramName(words[move.At]) == "env")
+        {
+            var env = EnvCall.Read(words, move.At + 1);
+            if (env.Folder is { } folder)
+                move = MovedTo(move, words[folder.Word][folder.Start..], WrittenWord(command, folder.Word, directory), folder.Start);
+            move = move with { At = CommandPosition.Skip(words, from: env.Next, stopAtEnv: true), Script = env.Script };
+        }
+        return move;
+    }
+
+    // Each env names its folder from the one before. One that another variable or a substitution names is not known
+    // here, and a push behind it is judged in the call's own folder.
+    private static EnvMove MovedTo(EnvMove move, string folder, string? written, int start)
+    {
+        if (folder.Contains('$') || folder.Contains(PlainExpansion.Substituted))
+            return move with { Folder = null, AsWritten = null, Named = true };
+        var asWritten = written?.Length > start ? written[start..] : folder;
+        return move with { Folder = Under(move.Folder, folder), AsWritten = Under(move.AsWritten, asWritten), Named = true };
+    }
+
+    // Read as written, a push that env moves keeps only the branches it names: the filled-in reading knows its folder.
+    private static List<MergeRoute> RoutesOf(IReadOnlyList<string> words, string? directory, int depth, ShellReader.Command? command = null)
+    {
+        var move = PastEnv(words, directory, command);
+        var here = directory == null || move.Folder == null ? directory : Path.Combine(directory, move.Folder);
         // env reads what -S splits as its own words, options first.
-        var routes = script == null
-            ? ProgramRoutes(words, at, here, depth, index => WrittenWord(command, index, directory))
-            : ScriptRoutes(new ShellScript("env " + script, ShellDialect.Posix), here, depth);
-        return folder == null
-            ? routes
-            : [.. new[] { folder, asWritten }.Distinct().SelectMany(start => routes.Select(route => InFolder(route, start!))).Distinct()];
+        var routes = move.Script == null
+            ? ProgramRoutes(words, move.At, here, depth, index => WrittenWord(command, index, directory))
+            : ScriptRoutes(new ShellScript("env " + move.Script, ShellDialect.Posix), here, depth);
+        if (directory == null && move.Named)
+            return [.. routes.Where(route => route.Destination is not (MergeRoute.CurrentBranch or MergeRoute.Upstream))];
+        if (directory == null || move.Folder == null)
+            return routes;
+        return [.. new[] { move.Folder, move.AsWritten }.Distinct().SelectMany(start => routes.Select(route => InFolder(route, start!))).Distinct()];
     }
 
     private static MergeRoute InFolder(MergeRoute route, string folder) =>
         route.Kind == MergeRouteKind.Push ? route with { Directory = Under(folder, route.Directory ?? "") } : route;
 
-    // A word that holds a substitution, as written: the reader leaves the substitution out, and what is left is another folder.
-    private static string? SubstitutedWord(ShellReader.Command? command, int index) =>
-        command?.RawWord(index) is { } raw && ShellReader.Read(raw, command.Source.Posix).Source.Executions.Count > 0 ? raw : null;
-
-    private static List<MergeRoute> ProgramRoutes(IReadOnlyList<string> words, int at, string directory, int depth, Func<int, string?> written)
+    private static List<MergeRoute> ProgramRoutes(IReadOnlyList<string> words, int at, string? directory, int depth, Func<int, string?> written)
     {
         if (at >= words.Count)
             return [];
@@ -123,7 +140,7 @@ internal static partial class PrCallScanner
             : ScriptRoutes(CommandPosition.ScriptOf(program, rest), directory, depth);
     }
 
-    private static List<MergeRoute> ScriptRoutes(ShellScript? script, string directory, int depth) =>
+    private static List<MergeRoute> ScriptRoutes(ShellScript? script, string? directory, int depth) =>
         script is { Encoded: false } && depth < MaxDepth ? ScanRoutes(script.Text, directory, script.Dialect, depth + 1) : [];
 
     private static MergeRoute? GhRoute(List<string> rest)
@@ -182,7 +199,7 @@ internal static partial class PrCallScanner
             return [];
 
         var (operands, flags) = PushWords(rest[(at + 1)..]);
-        var form = string.Join(' ', rest[at..].Prepend("git")).Replace(PlainExpansion.Substituted.ToString(), "$(...)", StringComparison.Ordinal);
+        var form = string.Join(' ', rest[at..].Prepend("git")).Replace(PlainExpansion.SubstitutedWord, "$(...)", StringComparison.Ordinal);
         List<string> destinations = operands.Count > 1 ? [.. operands.Skip(1).Select(Destination)] : [MergeRoute.Upstream];
         if (flags.Overlaps(PushEveryBranch))
             destinations = ["*"];
@@ -222,13 +239,6 @@ internal static partial class PrCallScanner
             return MergeRoute.CurrentBranch;
         return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
     }
-
-    // The text between separators: near enough to one command to look for the push after a substitution.
-    [GeneratedRegex(@"[^;&|\n]+")]
-    private static partial Regex CommandTextRegex();
-
-    [GeneratedRegex(@"(?<![^\s(]|(?:-C|--chdir)[ \t])\uE002(?=\s)")]
-    private static partial Regex LoneSubstitutionRegex();
 
     [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlMergeMutationRegex();

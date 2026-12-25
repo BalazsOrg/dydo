@@ -12,7 +12,7 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// scratch, and the guard is only asked, so nothing is pushed anywhere else.
 /// </summary>
 [Collection("Integration")]
-public sealed class GuardRoutesPushFolderTests : GuardHookCaseBase
+public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
 {
     private const string DefaultIsTheUsers = "the default branch is the user's";
 
