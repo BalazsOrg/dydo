@@ -3,10 +3,10 @@ namespace DynaDocs.Services.Usage;
 /// <summary>
 /// One enabled account's usage. The account is known only as its provider and a number, never by the
 /// name or e-mail address the proxy lists. <see cref="LimitReached"/> is the provider's own word, and
-/// <see cref="CoolingUntil"/> is null when the proxy gives no time for the cooldown.
+/// <see cref="Cooldown"/> is null when the proxy is not cooling the account down.
 /// </summary>
 internal sealed record AccountUsage(
-    string Provider, int Number, IReadOnlyList<UsageWindow> Windows, string? Problem, bool LimitReached, bool Cooling, DateTimeOffset? CoolingUntil)
+    string Provider, int Number, IReadOnlyList<UsageWindow> Windows, string? Problem, bool LimitReached, Cooldown? Cooldown)
 {
     private const double LowPercent = 20;
     private static readonly TimeSpan Soon = TimeSpan.FromHours(24);
@@ -17,7 +17,7 @@ internal sealed record AccountUsage(
     {
         get
         {
-            if (LimitReached || Cooling || Spent.Any())
+            if (LimitReached || Cooldown != null || Spent.Any())
                 return UsageState.Out;
             if (Week?.LeftPercent == null)
                 return UsageState.Unknown;
@@ -37,7 +37,7 @@ internal sealed record AccountUsage(
             var latestReset = Spent.Max(window => window.ResetsAt); // Passes over a reset that is not reported.
             if (!EveryEndIsReported)
                 return latestReset is { } reset ? new ReturnTime(reset, Proven: false) : null;
-            var lastEnd = Cooling && !(latestReset > CoolingUntil) ? CoolingUntil : latestReset;
+            var lastEnd = Cooldown != null && !(latestReset > Cooldown.End) ? Cooldown.End : latestReset;
             return lastEnd is { } end ? new ReturnTime(end, Proven: true) : null;
         }
     }
@@ -45,7 +45,7 @@ internal sealed record AccountUsage(
     // A limit the provider reports has no known end unless a spent window explains it.
     private bool EveryEndIsReported =>
         Windows.Count > 0 && Windows.All(window => window.LeftPercent != null) && Spent.All(window => window.ResetsAt != null)
-        && !(Cooling && CoolingUntil == null) && (!LimitReached || Spent.Any());
+        && Cooldown is not { End: null } && (!LimitReached || Spent.Any());
 
     // UsageWindow.Read lists the week first, reported or not; there is no window at all when the usage could not be read.
     private UsageWindow? Week => Windows.Count > 0 ? Windows[0] : null;

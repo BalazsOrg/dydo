@@ -60,8 +60,8 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         json.WriteString("account", account.Name);
         WriteState(json, account.State, account.Return);
         json.WriteBoolean("expiringSoon", account.ExpiringSoon(now));
-        json.WriteBoolean("cooling", account.Cooling);
-        WriteTime(json, "coolingUntil", account.CoolingUntil);
+        json.WriteBoolean("cooling", account.Cooldown != null);
+        WriteTime(json, "coolingUntil", account.Cooldown?.ReportedEnd);
         json.WriteString("problem", account.Problem);
         json.WriteStartArray("windows");
         foreach (var window in account.Windows)
@@ -103,12 +103,19 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         List<string> parts = [State(account.State, account.Return), .. account.Windows.Select(Window)];
         if (account.ExpiringSoon(now))
             parts[1] += ", expiring soon";
-        if (account.Cooling)
-            parts.Add(account.CoolingUntil is { } until ? $"cooling down until {When(until)}" : "cooling down, no end reported");
+        if (account.Cooldown is { } cooldown)
+            parts.Add(Line(cooldown));
         if (account.Problem != null)
             parts.Add(account.Problem);
         return $"{account.Name}: {string.Join("; ", parts)}";
     }
+
+    private string Line(Cooldown cooldown) => cooldown.ReportedEnd switch
+    {
+        null => "cooling down, no end reported",
+        { } end when cooldown.Passed => $"cooling down past its reported end {Stamp(end)}",
+        { } end => $"cooling down until {When(end)}",
+    };
 
     private string State(UsageState state, ReturnTime? returns) => state switch
     {

@@ -109,6 +109,7 @@ public sealed class UsageCommandTests : IDisposable
     [InlineData("spent", "2026-12-23T16:00:00Z", "claude: no room, back 2026-12-23 16:00 UTC (in 4h)")]
     [InlineData("spent", "", "claude: no room, not before 2026-12-23 15:00 UTC (in 3h)")]
     [InlineData("open", "", "claude: no room, return time not known")]
+    [InlineData("open", "2026-12-23T11:00:00Z", "claude: no room, return time not known")] // A passed end is no return time.
     public void ACooldown_EndsTheReturnTimeWithTheLastBlock(string fiveHours, string until, string expected)
     {
         Proxy.Account("c1", "claude", UsageCase.Windows("claude", "open", fiveHours), coolingUntil: until);
@@ -194,6 +195,7 @@ public sealed class UsageCommandTests : IDisposable
     [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
     [InlineData("", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
     [InlineData("15:00:00Z", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
+    [InlineData("2026-12-23T11:00:00Z", "claude 1: no room, return time not known; cooling down past its reported end 2026-12-23 11:00 UTC; the usage request answered HTTP 429 (rate limited)")] // trap: DYD-3794 it read as no end reported.
     public void ACoolingAccount_HasNoRoomUntilTheProxysTime(string until, string expected)
     {
         Proxy.Account("c1", "claude", "{}", status: 429, coolingUntil: until);
@@ -205,6 +207,7 @@ public sealed class UsageCommandTests : IDisposable
     [Trait("Job", "contract: DYD-3795 --json says of a cooldown what the text says: whether the account is cooling down, and the proxy's time only when it is")]
     [InlineData(true, "2026-12-23T14:30:00Z", "2026-12-23T14:30:00Z")]
     [InlineData(true, "", null)]
+    [InlineData(true, "2026-12-23T11:00:00Z", "2026-12-23T11:00:00Z")] // A passed end stays, as the text shows it.
     [InlineData(false, "2026-12-23T14:30:00Z", null)] // The proxy gives a retry time for an account it is not cooling down.
     public void Json_SaysOfACooldownWhatTheTextSays(bool cooling, string retryAfter, string? coolingUntil)
     {

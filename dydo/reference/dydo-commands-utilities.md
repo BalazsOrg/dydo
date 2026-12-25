@@ -170,6 +170,8 @@ is named by its provider and a number, never by its name or e-mail address, and 
   - `not before <time>`: something is not reported. This is the latest reset among the spent windows;
     the account cannot be back earlier, and may be back later.
   - `return time not known`: no spent window reports a reset.
+- A cooldown whose reported end has passed is said to be past it. That time counts as no end of the
+  block, so no `back` follows from it.
 - A provider's line gives the earliest of its accounts' times, in that account's words. When the
   return of one of them is not known, only a `back` counts, because that account may be back first.
 - `expiring soon` marks weekly quota that is left and resets within 24 hours: use it or lose it.
@@ -185,8 +187,8 @@ is named by its provider and a number, never by its name or e-mail address, and 
 `notBefore` and `accounts`; an account has `account`, `state`, `backAt`, `notBefore`, `expiringSoon`,
 `cooling`, `coolingUntil`, `problem` and `windows`, each
 with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`. `cooling` says the proxy
-is cooling the account down, and `coolingUntil` is the time it gives for that: `null` when it gives
-none, and for an account it is not cooling down.
+is cooling the account down, and `coolingUntil` is the end it gives for that, passed or not: `null`
+when it gives none, and for an account it is not cooling down.
 
 It exits `0` once the accounts are listed, even when all are `unknown`, and `2` when the proxy is
 not running, refuses the key or sends an unreadable account list, or when the key file cannot be used.
