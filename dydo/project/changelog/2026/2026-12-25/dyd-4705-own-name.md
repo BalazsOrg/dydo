@@ -21,6 +21,6 @@ still an ordinary argument, as in `dydo check dydo`.
 
 ## Files Changed
 
-- `Commands/CliParsing.cs`
-- `DynaDocs.Tests/EndToEnd/OwnNameProcessTests.cs`, new
-- `dydo/reference/dydo-commands.md` with its `Scaffold/` copy, and this entry
+- `Commands/CliParsing.cs`, and `Commands/GuardCommand.SkillComments.cs`, where the post-write hook gets a command of its own
+- `DynaDocs.Tests/EndToEnd/OwnNameProcessTests.cs`, new, and `GuardPostWriteProcessTests.cs` beside it
+- `dydo/reference/dydo-commands.md` with its `Scaffold/` copy, `dydo/understand/guard-system-hook.md` and this entry
