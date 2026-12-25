@@ -6,8 +6,8 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 /// The guard beside <c>dydo merge</c>'s route into the default branch (dydo/understand/guard-system-enforcement.md,
 /// Merge-route blocks; DR 061 decision 7): the allowed command in front of a raw merge or push does not carry it
 /// through. <see cref="GuardRoutesMergeTests"/> holds the raw routes on their own, and that <c>dydo merge</c> passes.
-/// The guard cannot read a PR, so <c>dydo merge</c> itself refuses a one-way one. Two routes are still open: a push after
-/// a checkout on the same line (DYD-887) and five raw API writes to a branch (DYD-4024).
+/// The guard cannot read a PR, so <c>dydo merge</c> itself refuses a one-way one. Open among others, which the page lists
+/// or a ticket holds: a push after a checkout on the same line (DYD-887) and five raw API writes to a branch (DYD-4024).
 /// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
