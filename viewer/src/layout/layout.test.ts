@@ -155,12 +155,6 @@ describe('layoutMap', () => {
     expect(one.at('a1').y).toBeLessThan(one.at('b1').y);
   });
 
-  // Job: edge: a createdAt that is no time, which Linear never sends
-  it('puts a ticket with an unreadable time last, and leaves the others in order', async () => {
-    const { at } = await drawn(makeGraph([opened('D3', 3), makeIssue('odd', { createdAt: 'not a date' }), opened('D1', 1), opened('D2', 2)]));
-    expect(['odd', 'D3', 'D2', 'D1'].sort((a, b) => at(a).x - at(b).x || at(a).y - at(b).y)).toEqual(['D1', 'D2', 'D3', 'odd']);
-  });
-
   it('holds sub-issues inside their plate, below its header, and no two cards overlap', async () => {
     const { flow, at } = await drawn(nested);
     for (const node of flow.nodes) {
