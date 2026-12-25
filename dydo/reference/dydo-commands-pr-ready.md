@@ -75,7 +75,8 @@ Pending independent review.
 One `🤖 Generated with ...` line may follow. The check compares text and does not interpret Markdown:
 a second such heading counts even in a code block, and `rubric/type:` anywhere in the body is refused
 as a verdict. On success it prints one `ready to open:` line. Plain `--body` and `dydo merge` refuse
-a pending body until the reviewer's PASS line replaces the pending one.
+a body that holds no PASS, a pending one included. On PASS the reviewer replaces the pending line with their
+PASS line; neither command looks for a pending line left over.
 
 ### dydo token-limit
 
