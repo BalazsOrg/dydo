@@ -2,12 +2,13 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
 using System.Text.Json;
+using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// The post-write hook as a host spawns it (dydo/understand/guard-system-hook.md, After a Write Lands):
 /// <c>dotnet dydo.dll guard --host claude --post-write</c> on Claude, <c>guard --post-write</c> on
-/// Codex. Program.cs starts it on the guard command alone, so only a spawned process shows its own
+/// Codex. Program.cs starts it on a command of its own, so only a spawned process shows its own
 /// startup, its payload wait, its deadline and what it does with a FIFO or a deleted working
 /// directory. The in-process lane is the guard-hook area's (<c>GuardHookSkillCommentTests</c>).
 /// Every process gets scratch homes (<see cref="HostIsolation"/>) and runs in folders under
@@ -36,6 +37,31 @@ public sealed class GuardPostWriteProcessTests : IDisposable
             catch (IOException) { /* a folder another process still holds is left for the OS */ }
         }
         _host.Dispose();
+    }
+
+    // A skill file with a credit and another comment, past the token limit, earns all three notices.
+    [Theory]
+    [Trait("Job", "trap: DYD-4705 the post-write hook was parsed with the whole guard command, subcommands included; on Claude's and Codex's argv it needs none to give its notices, and is silent otherwise")]
+    [InlineData("claude")]
+    [InlineData("codex")]
+    public void ThePostWriteHook_HasNoSubcommand_AndGivesItsNotices(string host)
+    {
+        Assert.Empty(GuardCommand.CreatePostWrite().Subcommands);
+
+        var project = Project();
+        var skill = Write(project, "skills/grill/SKILL.md", $"# Grill\n{Credit}\n<!-- a note -->\n{new string('x', 20_000)}\n");
+        var plain = Write(project, "skills/tdd/SKILL.md", "# TDD\n");
+        var arguments = Dydo(host == "claude" ? Claude : Codex);
+
+        var noticed = RunIn(project, PostWrite("Write", skill, project), TimeSpan.Zero, "dotnet", arguments);
+        var silent = RunIn(project, PostWrite("Write", plain, project), TimeSpan.Zero, "dotnet", arguments);
+
+        Assert.True(noticed.ExitCode == 0, $"exit {noticed.ExitCode}\n{noticed.Stderr}");
+        var context = Context(noticed);
+        Assert.Contains("A skill file carries a credit comment.", context);
+        Assert.Contains("A skill file carries a comment.", context);
+        Assert.Contains("A file you wrote is past the token limit", context);
+        Assert.True(silent is { ExitCode: 0, Stdout: "", Stderr: "" }, $"exit {silent.ExitCode}\n{silent.Stdout}{silent.Stderr}");
     }
 
     // sh enters the folder, deletes it, and execs the hook with the host's own argv.

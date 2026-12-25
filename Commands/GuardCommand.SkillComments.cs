@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.Collections.Concurrent;
+using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -54,20 +55,31 @@ public static partial class GuardCommand
         args.Length > 0 && args[0] == "guard" && args.Contains("--post-write");
 
     /// <summary>
-    /// The post-write hook, built on the guard command alone, outside the full command tree: it
+    /// The post-write hook, built on a command of its own, outside the full command tree: it
     /// reports on a landed write and exits 0 whatever happens, startup faults included.
     /// </summary>
     public static async Task<int> RunPostWriteAsync(string[] args)
     {
         try
         {
-            return await CliParsing.Parse(Create(), args[1..]).InvokeAsync();
+            return await CliParsing.Parse(CreatePostWrite(), args[1..]).InvokeAsync();
         }
         catch (Exception error)
         {
             Console.Error.WriteLine($"WARNING: dydo guard skipped the skill-comment check: {error.Message}");
             return ExitCodes.Success;
         }
+    }
+
+    /// <summary>What the post-write hook is parsed with: the two options its hosts pass, and no subcommand.</summary>
+    internal static Command CreatePostWrite()
+    {
+        var host = new Option<string?>("--host");
+        var command = new Command("guard");
+        command.Options.Add(host);
+        command.Options.Add(new Option<bool>("--post-write"));
+        command.SetAction(parsed => AfterWrite(() => ParseInput(null, null, null, parsed.GetValue(host), PostWriteStdinWait)));
+        return command;
     }
 
     private static int AfterWrite(Func<GuardContext> parse)

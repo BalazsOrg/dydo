@@ -18,7 +18,8 @@ and reads it from the current directory. `dydo check`, `dydo graph` and `dydo va
 walk starts at its folder). They walk up to the nearest `dydo.json`, read
 config and docs from there, print `Root: <project root>`, and exit `2` when `<dir>` does not exist or is in no dydo
 project. `dydo help` prints the one-screen summary;
-`dydo <command> --help` is the authoritative option list.
+`dydo <command> --help` is the authoritative option list. Write `dydo` once: a call whose first word repeats the name,
+or is a path to it, runs nothing and exits `2`.
 
 ---
 
