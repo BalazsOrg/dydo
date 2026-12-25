@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { handOn, standIns } from "./animatic-windows.mjs";
+import { fillCommand } from "../../../skills/productivity/animatic/scripts/programs.mjs";
 
 const windows = process.platform === "win32";
 const onWindows = { skip: !windows && "cmd.exe runs the voice command on Windows only" };
@@ -34,7 +36,7 @@ const heardOnWindows = line.replace(/["\u301d]/g, "'") + " ";
 for (const [form, command, skip] of [
   ["bare", `${node} {out} {text}`, false],
   ["piped", `echo x| ${node} {out} {text}`, false], // cmd.exe reads each side of a pipe twice
-  ["quoted", `${node} "{out}" "{text}"`, onWindows.skip],
+  ["quoted", `${node} "{out}" "{text}"`, !windows && "sh runs what a value holds inside double quotes, so there the form is refused, below"],
 ]) {
   test(`${form} {out} and {text} each reach the voice program as one argument`, { skip }, t => {
     const f = voiced(t);
@@ -49,13 +51,56 @@ for (const [form, command, skip] of [
   });
 }
 
-// Job: trap: DYD-4283, Windows turns some characters of a path into a double quote for the voice program.
-test("a folder whose name cannot be given safely is refused with a way out", onWindows, t => {
+// Job: trap: DYD-4284, inside the user's own double quotes sh ran what the narration held.
+test("sh is refused a placeholder inside the user's quotes before the command runs",
+  { skip: windows && "cmd.exe holds a value inside double quotes: the quoted case above" }, t => {
+    const f = voiced(t);
+    f.put("story.json", JSON.stringify([{ say: "Hello $(echo x> second) world", frame: { type: "title", headline: "Test" } }]));
+    stopped(speak(f, `${node} {out} "{text}"`), /\{text\} in --tts-command would not reach the voice program as one argument/);
+    assert.ok(!fs.existsSync(f.file("second")), "a second command ran");
+    assert.ok(!fs.existsSync(f.file("heard.json")));
+  });
+
+// Job: trap: DYD-4284, refusing a placeholder must not refuse a recipe VOICE.md gives.
+test("every recipe in VOICE.md is accepted by sh", { skip: windows && "the recipes are written for sh" }, () => {
+  const guide = fs.readFileSync(new URL("../../../skills/productivity/setup-animatic/VOICE.md", import.meta.url), "utf8");
+  const recipes = [...guide.matchAll(/^--tts-command '(.*)'$/gm)];
+  assert.equal(recipes.length, 4);
+  for (const [, recipe] of recipes) fillCommand(recipe, { out: "o", text: "t" });
+});
+
+// Elsewhere the scripts are told they run on Windows. What these refuse, they refuse before a Windows program is needed.
+function asWindows(t) {
   const f = voiced(t);
-  f.put("a\u02ba b/story.json", f.read("story.json"));
-  stopped(speak(f, `${node} {out} {text}`, { STORY: "a\u02ba b/story.json" }), /cannot safely be given the path.*--to <folder>/);
+  if (windows) return { f, env: {} };
+  const env = standIns(t, true);
+  f.put("tools.mjs", 'Object.defineProperty(process, "platform", { value: "win32" });\n' + handOn + f.read("tools.mjs"));
+  return { f, env: { ...env, PATH: "/" + env.STAND_INS } };
+}
+
+// Job: trap: DYD-4284, after \" cmd.exe and the program disagree about the quotes, so the program split the narration.
+test("cmd.exe is refused a placeholder between \\\" before the command runs", t => {
+  const { f, env } = asWindows(t);
+  stopped(speak(f, `${node} {out} "{\\"input\\":\\"{text}\\"}"`, env), /\{text\} in --tts-command would not reach.*between plain double quotes/);
   assert.ok(!fs.existsSync(f.file("heard.json")));
 });
+
+// Job: trap: DYD-4283 and DYD-4294, Windows turns some characters of a path into a double quote for a program that
+// is given it as an argument.
+for (const [voice, verb, args, wayOut] of [
+  ["a voice command", "speak", ["--tts-command", `${node} {out} {text}`], "--to <folder>"],
+  ["espeak", "speak", ["--engine", "espeak"], "--to <folder>"],
+  ["espeak saying one line", "say", ["--engine", "espeak", "-o", "a\u02ba b/sample.wav"], "-o <file>"],
+]) {
+  test(`${voice} is refused a path it cannot be given safely, at once and with a way out`, t => {
+    const { f, env } = asWindows(t);
+    f.put("a\u02ba b/story.json", f.read("story.json"));
+    const result = f.run(verb, args, { ...env, STORY: "a\u02ba b/story.json" });
+    stopped(result, new RegExp("cannot safely be given the path.*" + wayOut));
+    assert.doesNotMatch(result.output, /retry/);
+    assert.ok(!fs.existsSync(f.file("heard.json")));
+  });
+}
 
 // The project holds a voice.cmd and a cmd.exe of its own, PATH names the current folder first, and no ComSpec is set.
 function hostile(t) {

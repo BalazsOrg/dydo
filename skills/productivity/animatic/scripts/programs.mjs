@@ -35,14 +35,54 @@ export function onPath(bin) {
   return spawnSync(program("where"), [`$PATH:${bin}`], { stdio: "ignore", env: shellEnvironment() }).status === 0;
 }
 
-// Whether cmd.exe is inside double quotes at the end of text. Outside them a caret takes the next character as it is.
-function endsQuoted(text) {
-  let quoted = false;
-  for (const [match] of text.matchAll(/\^.|"/gs)) {
-    if (match === '"') quoted = !quoted;
-    else if (quoted && match === '^"') quoted = false;
+// What cmd.exe hands a program for text, and whether cmd.exe is inside double quotes after it. Outside its
+// quotes it takes a caret away and the next character as it is.
+function afterCmd(text) {
+  let quoted = false, handed = "";
+  for (const [token] of text.matchAll(/\^.|./gs)) {
+    if (!quoted && token.length === 2) handed += token[1];
+    else {
+      handed += token;
+      if (token.endsWith('"')) quoted = !quoted;
+    }
+  }
+  return { handed, quoted };
+}
+
+// Whether the program is inside quotes after text. To it \" is a character, and "" inside quotes is one too,
+// which also ends the quotes in an older C runtime.
+function programQuoted(text, older) {
+  let quoted = false, slashes = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '"' && slashes % 2 === 0) {
+      if (quoted && text[i + 1] === '"') {
+        i++;
+        quoted = !older;
+      } else quoted = !quoted;
+    }
+    slashes = text[i] === "\\" ? slashes + 1 : 0;
   }
   return quoted;
+}
+
+// What sh has open after text, innermost last: quotes, brackets, backquotes, a comment. Null after a
+// here-document or $'…', which are read by rules of their own.
+function openInShell(text) {
+  const open = [];
+  const toggle = mark => open.at(-1) === mark ? open.pop() : open.push(mark);
+  for (const { 0: token, index } of text.matchAll(/\\.|\$\(|\$'|<<<|<<|./gs)) {
+    const inside = open.at(-1);
+    if (inside === "'" || inside === "#") {
+      if (token.endsWith(inside === "'" ? "'" : "\n")) open.pop();
+    } else if (token === '"' || token === "`") toggle(token);
+    else if (token === "$(") open.push("(");
+    else if (inside === '"') continue;
+    else if (token === "<<" || token === "$'") return null;
+    else if (token === "'" || token === "(") open.push(token);
+    else if (token === ")" && inside === "(") open.pop();
+    else if (token === "#" && /^$|[\s;&|()<>]/.test(text.charAt(index - 1))) open.push("#");
+  }
+  return open;
 }
 
 // What a program that reads its arguments in Windows' ANSI code page gets as a double quote, and as a backslash
@@ -53,21 +93,49 @@ const ESCAPE = /[\\\u00a5\u20a9\u2216\uff3c]*[\u00a5\u20a9\u2216\uff3c]\\*(?=%|$
 // The narration without them, or line breaks: an apostrophe and a space sound the same.
 const spoken = text => text.replace(/[\r\n]+/g, " ").replace(QUOTE, "'").replace(ESCAPE, "$& ");
 
+// A path is given to a Windows program as it is or not at all.
+export function checkPathArgument(value, wayOut) {
+  if (!windows || (value.search(QUOTE) < 0 && value.search(ESCAPE) < 0)) return;
+  throw Error(`a voice on Windows cannot safely be given the path ${value}. ${wayOut}`);
+}
+
 // One argument for cmd.exe, which reads each side of a pipe twice, so carets alone do not hold. Double quotes do.
 // A percent sign stands outside them, where it names no variable, and backslashes before a quote are doubled for
-// the program. A path is given as it is or not at all.
+// the program.
 function cmdWord(value, quoted) {
-  if (value.search(QUOTE) >= 0 || value.search(ESCAPE) >= 0) {
-    throw Error(`a voice command on Windows cannot safely be given the path ${value}. Put this animatic elsewhere with --to <folder>`);
-  }
   const word = value.replace(/(\\*)%/g, '$1$1"^%"').replace(/\\+$/, "$&$&");
   return quoted ? word : `"${word}"`;
 }
 
 const shWord = value => `'${value.replace(/'/g, "'\\''")}'`;
 
-// The voice command with each {name} filled in as one argument, whatever characters the value holds.
-export const fillCommand = (command, values) => command.replace(/\{(?:out|text)\}/g, (name, at) => {
-  const value = values[name.slice(1, -1)];
-  return windows ? cmdWord(name === "{text}" ? spoken(value) : value, endsQuoted(command.slice(0, at))) : shWord(value);
-});
+function misplaced(name) {
+  const example = name === "{out}" ? "-o {out}.wav" : "--text {text}";
+  const form = windows
+    ? `write it on its own, as in ${example}, or between plain double quotes, as in "${name}": not between \\" or ^", not against a quote or another placeholder, and with no \\ or ^ right before it`
+    : `write it outside quotes, comments and here-documents, as in ${example}, with no \\ or $ right before it`;
+  return Error(`${name} in --tts-command would not reach the voice program as one argument where it stands. It is quoted for the shell already: ${form}`);
+}
+
+// Whether what stands before and after a placeholder leaves it to be read as one argument.
+function held(before, after) {
+  if (!windows) return openInShell(before)?.every(mark => mark === "(") && !/[\\$]$/.test(before);
+  const { handed, quoted } = afterCmd(before);
+  // The value, in quotes of its own where the command gives none, must stand inside quotes for the program too.
+  const line = handed + (quoted ? "x" : '"x');
+  // A quote right after those, the next placeholder's own included, would make "" and change how the rest is read.
+  if (!quoted && /^(?:\^?"|\{(?:out|text)\})/.test(after)) return false;
+  return [false, true].every(older => programQuoted(line, older)) && !/[\\^]$/.test(before);
+}
+
+// One placeholder of a voice command: filled in where it stands, or refused.
+function fill(name, value, before, after) {
+  if (!held(before, after)) throw misplaced(name);
+  if (!windows) return shWord(value);
+  if (name === "{out}") checkPathArgument(value, "Put this animatic elsewhere with --to <folder>");
+  return cmdWord(name === "{text}" ? spoken(value) : value, afterCmd(before).quoted);
+}
+
+// The voice command with each {name} filled in as one argument, whatever characters the narration holds.
+export const fillCommand = (command, values) => command.replace(/\{(?:out|text)\}/g,
+  (name, at) => fill(name, values[name.slice(1, -1)], command.slice(0, at), command.slice(at + name.length)));

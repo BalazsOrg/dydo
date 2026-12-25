@@ -7,7 +7,7 @@ import path from "node:path";
 import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion } from "./media.mjs";
-import { onPath, program } from "./programs.mjs";
+import { fillCommand, onPath, program } from "./programs.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
 // same physical path for module resolution, approval and the installer cwd.
@@ -130,6 +130,12 @@ function checkCommand(command) {
   const words = typeof command === "string" ? shellWords(command) : [];
   const bin = words.find(word => !word.assignment)?.value;
   if (!bin) die("missing --tts-command");
+  // Filled with nothing, a placeholder that would not be held is refused before anything is voiced.
+  try {
+    fillCommand(command, { out: "", text: "" });
+  } catch (error) {
+    die(error.message);
+  }
   const name = path.basename(bin).toLowerCase().replace(/\.(exe|cmd)$/, "");
   if (["npx", "npm", "pnpm", "yarn", "bunx", "uvx", "pipx"].includes(name)) {
     die("use an installed voice executable instead of an on-demand installer");

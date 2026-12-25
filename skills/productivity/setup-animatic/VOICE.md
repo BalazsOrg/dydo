@@ -23,7 +23,8 @@ The built-in voices are free and instant, and sound robotic. Kokoro-82M is a loc
 The script runs the command once per line through the shell:
 
 - The line arrives on **stdin**, and as `{text}`, already quoted for the shell. A command uses one or the other.
-- On Windows the shell is cmd.exe: put the command's own arguments in double quotes, and name a program in the current folder by its path, such as `.\voice.exe`. There `{text}` arrives with `'` for each double quote and a space for each line break; stdin holds the line unchanged.
+- Write `{text}` and `{out}` outside quotes, as an argument of their own or part of one (`{out}.mp3`). On Windows one may also stand between plain double quotes (`"{text}"`), but not between `\"`. A placeholder that would not be read as one argument where it stands is refused before the command runs.
+- On Windows the shell is cmd.exe: put the command's own arguments in double quotes, and name a program in the current folder by its path, such as `.\voice.exe`. There `{text}` arrives with `'` for each double quote and for U+02BA, U+030E, U+301D, U+301E and U+FF02, with a space for each line break, and with a space after a yen sign, won sign, U+2216 or U+FF3C that ends the line or stands before `%`; stdin holds the line unchanged.
 - `{out}` is a path **with no extension**. The command writes `{out}.wav`, `{out}.mp3`, `{out}.aiff` or whatever its tool produces; the script converts it.
 - Speech is cached per line and per command string, so changing the command re-voices everything.
 - A line whose command fails, writes nothing or writes an empty file (edge-tts's "No audio received") is retried 3 times with a short backoff, then the run stops and names the line. An empty file is never cached. The same holds for every engine.
@@ -33,6 +34,8 @@ Use an installed executable. For Piper, pass the path to a downloaded model. Che
 For an engine with flags not shown below, read its `--help` and build the command the same way: text in, one audio file at `{out}.<ext>` out.
 
 ## Recipes
+
+These are written for `sh`.
 
 Free and online, Microsoft's neural voices with no key (`edge-tts --list-voices` lists them; `en-GB-RyanNeural`, `en-US-AriaNeural`, `en-US-AndrewNeural` are good narrators):
 

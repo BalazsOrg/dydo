@@ -2,8 +2,8 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
-import { fillCommand, program, shellOptions } from "./programs.mjs";
-import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
+import { checkPathArgument, fillCommand, program, shellOptions } from "./programs.mjs";
+import { die, verb, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
 
 // Older writers could cache a playable fragment after a failed command.
 // Leave those files intact and share only takes from the checked writer.
@@ -140,8 +140,21 @@ const RETRIES = 3;
 // parallel (SAPI in one batch), Kokoro in turn. Online voices drop lines now
 // and then (edge-tts: "No audio received"), so a line that fails or comes back
 // empty is retried, with a short backoff, before the run stops.
+// The voices that get the takes' folder as an argument. The project chooses that path, so it is looked at once,
+// before any of them runs.
+const checkTakesFolder = dir => {
+  const command = flags["tts-command"];
+  if (command ? !command.includes("{out}") : !engineName().startsWith("espeak")) return;
+  try {
+    checkPathArgument(dir, verb === "say" ? "Write the sample elsewhere with -o <file>" : "Put this animatic elsewhere with --to <folder>");
+  } catch (error) {
+    die(error.message);
+  }
+};
+
 const synthAll = async (jobs) => {
   if (!jobs.length) return;
+  checkTakesFolder(path.dirname(jobs[0].wav));
   const errors = new Map();
   let todo = jobs;
   for (let n = 0; n <= RETRIES && todo.length; n++) {

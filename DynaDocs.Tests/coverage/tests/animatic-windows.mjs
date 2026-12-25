@@ -1,5 +1,6 @@
 // On Windows animatic starts a program by the full path it finds on PATH, so the fixture puts empty
-// stand-ins there and hands the preloaded fakes the bare name they answer to. Elsewhere it changes nothing.
+// stand-ins there and hands the preloaded fakes the bare name they answer to. Elsewhere it changes nothing,
+// unless a test tells the scripts they run on Windows.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,8 +9,8 @@ const windows = process.platform === "win32";
 const names = ["ffmpeg", "ffprobe", "espeak", "powershell", "say", "where", "wslpath"];
 
 // The variables to run the scripts with. The folder is outside the project, whose files the tests list.
-export function standIns(t) {
-  if (!windows) return {};
+export function standIns(t, needed = windows) {
+  if (!needed) return {};
   const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "animatic programs ")));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of names) fs.writeFileSync(path.join(folder, `${name}.exe`), "");
@@ -18,7 +19,7 @@ export function standIns(t) {
 
 // Goes into the preload before any fake is set: each start a script makes is handed on by its bare name, and one
 // the script itself made by a bare name fails. A fake may call another fake, which gets the bare name.
-export const bareNames = !windows ? "" : `
+export const handOn = `
   let faking = 0;
   for (const start of ["spawn", "spawnSync", "execFileSync"]) {
     let current = child[start];
@@ -39,3 +40,5 @@ export const bareNames = !windows ? "" : `
     });
   }
 `;
+
+export const bareNames = windows ? handOn : "";
