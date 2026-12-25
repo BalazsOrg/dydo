@@ -268,7 +268,7 @@ Linear's official MCP, UI, API, and integrations for live work.
 dotnet tool install -g dydo
 ```
 
-This needs the .NET 10 SDK, 10.0.403 or later: dydo runs on .NET 10.0.14, which older ones lack.
+This needs the .NET 10 SDK, 10.0.405 or later: dydo runs on .NET 10.0.16, which older ones lack.
 Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
