@@ -66,7 +66,7 @@ public sealed class CombinedMergeTests : IDisposable
     // PR #531 started its ticket branch at the feature tip and merged older ticket work into it; PR #529 started at another
     // ticket's commit that had landed since. Both resolved by hand, on the ticket branch, under a PASS on the head.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from"), Trap("a conflict resolved from the other side was refused for good")]
     [Trait("Job", "contract: 4.0.0 spec R19 (a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from); trap: PRs 529 and 531 refused")]
     [InlineData("the target merged into the ticket")]
     [InlineData("the ticket merged into a new branch from the target's tip")]

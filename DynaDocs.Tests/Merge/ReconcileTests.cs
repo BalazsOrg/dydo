@@ -57,7 +57,7 @@ public sealed class ReconcileTests : IDisposable
     public void Dispose() => _m.Dispose();
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a head the target holds is success only by the exact merge, exit 2 by anything else")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a head the target holds is success only by the exact merge, exit 2 by anything else"), Trap("a head that reached the target another way was reported as merged by this command")]
     [Trait("Job", "contract: DYD-903 (a head the target holds is success only by the exact merge, exit 2 by anything else); trap: DYD-3720 B1, DYD-3731, DYD-3749, DYD-3763, DYD-3782, DYD-3791 B1")]
     [MemberData(nameof(EveryState))]
     public void AHeadTheTargetHolds_IsSuccessOnlyByTheExactMerge(string landing, string state, bool dryRun, bool newPin)
@@ -174,7 +174,7 @@ public sealed class ReconcileTests : IDisposable
 
     // Where GitHub would fast-forward, a refused ref move is the first sign that something landed.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing that shows only after a refused ref move is judged there, never nothing merged")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing that shows only after a refused ref move is judged there, never nothing merged"), Trap("a landing that showed late was reported as nothing merged")]
     [Trait("Job", "contract: DYD-903 (a landing that shows only after a refused ref move is judged there, never nothing merged); trap: DYD-3763 B2")]
     [InlineData(null, 0)]
     [InlineData("one\ntwo\nslipped in\n", 2)]
@@ -197,7 +197,7 @@ public sealed class ReconcileTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge no branch read shows is unverified, exit 2, after about four seconds of rereads")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge no branch read shows is unverified, exit 2, after about four seconds of rereads"), Trap("a merge no branch showed was reported as done")]
     [Trait("Job", "contract: DYD-903 (a merge no branch read shows is unverified, exit 2, after about four seconds of rereads); trap: DYD-3731 2, DYD-3749 B3")]
     [InlineData(ClosedLagging)]
     [InlineData(ShownAfterThe204)]
@@ -249,7 +249,7 @@ public sealed class ReconcileTests : IDisposable
     // PR numbers are a repository's own, and any text can be in a commit. The separators are named, not written: in a
     // test's name they break the line in dotnet test's own list, so nothing that reads the list can find the test.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("no commit text on the target stops a PR that has not landed")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("no commit text on the target stops a PR that has not landed"), Trap("a commit message that named the PR passed for its landing")]
     [Trait("Job", "contract: DYD-903 (no commit text on the target stops a PR that has not landed); trap: DYD-3763 B3 and B4")]
     [InlineData("Merge pull request #7 from upstream/topic")]
     [InlineData("Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nDydo-Merge: dydo 4.0.0")]

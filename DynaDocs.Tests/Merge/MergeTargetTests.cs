@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
-using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
@@ -48,7 +48,7 @@ public sealed class MergeTargetTests : IDisposable
 
     // A rerun after a lost answer: the run's own merge moved the tip, so no pin is compared.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a closed PR whose SHA is in its feature base is already integrated, exit 0, whatever the pin")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a closed PR whose SHA is in its feature base is already integrated, exit 0, whatever the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a closed PR whose SHA is in its feature base is already integrated, exit 0, whatever the pin)")]
     [InlineData("ahead", Tip)]
     [InlineData("ahead", Stale)]
@@ -65,7 +65,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("any other closed PR, one GitHub does not say merged into its feature base, is refused")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("any other closed PR, one GitHub does not say merged into its feature base, is refused")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (any other closed PR, one GitHub does not say merged into its feature base, is refused)")]
     [InlineData("not integrated")]
     [InlineData("base deleted")]
@@ -97,7 +97,7 @@ public sealed class MergeTargetTests : IDisposable
     #region The PR
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the PR is not a draft and not from a fork")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the PR is not a draft and not from a fork")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the PR is not a draft and not from a fork)")]
     [InlineData("draft", "refused: PR #7 is a draft")]
     [InlineData("fork", "refused: PR #7 comes from mallory/widgets; dydo merge merges same-repository PRs only")]
@@ -126,7 +126,7 @@ public sealed class MergeTargetTests : IDisposable
     #region Base
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("feature/ and one or more segments that pass git's branch-name rule merge")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("feature/ and one or more segments that pass git's branch-name rule merge")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (feature/ and one or more segments that pass git's branch-name rule merge)")]
     [InlineData("feature/x")]
     [InlineData("feature/a/b")]
@@ -143,7 +143,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("anything but feature/<segments> passing git check-ref-format is refused")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("anything but feature/<segments> passing git check-ref-format is refused")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (anything but feature/<segments> passing git check-ref-format is refused)")]
     [InlineData("develop")]
     [InlineData("feature")]
@@ -168,7 +168,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("any default branch but the one route's, and master or main where it is not the default, are refused, whatever the case")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("any default branch but the one route's, and master or main where it is not the default, are refused, whatever the case")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (any default branch but the one route's, and master or main where it is not the default, are refused, whatever the case)")]
     [InlineData("feature/x", "feature/x", "refused: feature/x is this repository's default branch (feature/x)")]
     [InlineData("feature/x", "Feature/X", "refused: feature/x is this repository's default branch (Feature/X)")]
@@ -184,7 +184,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the local origin/HEAD name is refused, whatever the case")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the local origin/HEAD name is refused, whatever the case")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (the local origin/HEAD name is refused, whatever the case)")]
     [InlineData("feature/x")]
     [InlineData("FEATURE/X")]
@@ -196,7 +196,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an unreadable default branch is refused")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an unreadable default branch is refused")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Base (an unreadable default branch is refused)")]
     [InlineData(403, """{ "message": "Forbidden" }""")]
     [InlineData(200, """{ "full_name": "acme/widgets" }""")]
@@ -214,7 +214,7 @@ public sealed class MergeTargetTests : IDisposable
     #region Head and the target tip
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the PR head must equal the SHA")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the PR head must equal the SHA")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Head (the PR head must equal the SHA)")]
     public void AHeadThatMovedPastTheReview_IsRefused()
     {
@@ -224,7 +224,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the branch ref's tip must equal the pin, dry run or real")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the branch ref's tip must equal the pin, dry run or real"), Trap("GitHub's stale base commit was taken for the branch's tip")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Target tip (the branch ref's tip must equal the pin, dry run or real); trap: DYD-523")]
     [InlineData(Stale, false, Tip)]
     [InlineData(Stale, true, Tip)]
@@ -240,7 +240,7 @@ public sealed class MergeTargetTests : IDisposable
 
     // DYD-523: the PR's base.sha kept a tip the branch had left; only the ref decides.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a stale PR base.sha with the pin on the actual ref lands onto the ref")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a stale PR base.sha with the pin on the actual ref lands onto the ref")]
     [Trait("Job", "trap: DYD-523 (a stale PR base.sha with the pin on the actual ref lands onto the ref)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -260,7 +260,7 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a base gone before the checks is refused, nothing merged")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a base gone before the checks is refused, nothing merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Target tip (a base gone before the checks is refused, nothing merged)")]
     public void ABaseGoneBeforeTheChecks_IsRefused()
     {

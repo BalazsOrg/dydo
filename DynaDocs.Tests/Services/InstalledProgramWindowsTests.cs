@@ -8,6 +8,7 @@ using Dytest.TestTags;
 /// <summary>
 /// <see cref="InstalledProgramTests"/> on Windows, which itself looks in the current folder before PATH and runs a file by
 /// its extension (DYD-4236). The planted programs are copies of one of Windows' own, or scripts that leave a file behind.
+/// They name no DYTEST feature: DYTEST runs on Linux, where their skip would keep its gate from ever turning green.
 /// </summary>
 [Collection("Integration")]
 public sealed class InstalledProgramWindowsTests : IDisposable
@@ -35,7 +36,7 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     }
 
     [SkippableFact]
-    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("Windows ran a git.exe in the current folder in place of the installed one")]
+    [IntegrationTest(typeof(InstalledProgram)), Trap("Windows ran a git.exe in the current folder in place of the installed one")]
     [Trait("Job", "trap: DYD-4236 Windows ran a file in the current folder in place of the installed program")]
     public void TheInstalledGitRuns_NotOneInTheCurrentFolder()
     {
@@ -48,7 +49,7 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     }
 
     [SkippableTheory]
-    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a program in the current folder alone ran, PATH entries that lead back there included")]
+    [IntegrationTest(typeof(InstalledProgram)), Trap("a program in the current folder alone ran, PATH entries that lead back there included")]
     [Trait("Job", "trap: DYD-4236 a program that is not on PATH is reported, whatever the current folder holds")]
     [InlineData("")]
     [InlineData(".")]
@@ -74,8 +75,8 @@ public sealed class InstalledProgramWindowsTests : IDisposable
     }
 
     [SkippableFact]
-    [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Contract("a name that has its extension is looked for as it is, on PATH and not in the current folder")]
-    [Trait("Job", "contract: DYD-4236 .exe is added only to a name without an extension")]
+    [IntegrationTest(typeof(InstalledProgram)), Contract("a name that has its extension is looked for as it is, on PATH and not in the current folder")]
+    [Trait("Job", "contract: configuration.md a bare runner is looked up on PATH as it is named, its extension included")]
     public void ARunnerNamedWithItsExtension_IsTheOneOnPath()
     {
         Skip.IfNot(OperatingSystem.IsWindows(), "Windows alone runs a file by its extension.");

@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
 using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
@@ -13,20 +14,35 @@ using static MergeScenario;
 [Collection("Integration")]
 public sealed class MasterRouteTests : MasterMerge
 {
-    private const string NoReceipt = "note: not checked: a green DYTEST receipt for the combined tree";
-
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a two-way PR into master with whole evidence merges, dry run and real, and the missing receipt check is said")]
-    [Trait("Job", "contract: 4.0.0 spec R26 (a two-way PR into master with whole evidence merges, dry run and real, and the missing receipt check is said)")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a two-way PR into master with whole evidence merges, dry run and real, and what DYTEST covers is said")]
+    [Trait("Job", "contract: 4.0.0 spec R26 (a two-way PR into master with whole evidence merges, dry run and real, and what DYTEST covers is said)")]
     public void ATwoWayPrWithWholeEvidence_LandsOnMaster()
     {
         var dry = _m.Merge(dryRun: true);
         Assert.True(dry.Exit == 0, dry.Stderr);
-        Assert.Equal([NoReceipt, $"would merge {_m.Head[..12]} into master at {_m.Tip[..12]} (PR #7)"],
-            Lines(dry.Stdout).Select(line => line.StartsWith(NoReceipt, StringComparison.Ordinal) ? NoReceipt : line));
+        Assert.StartsWith("note: not covered by DYTEST: ", _m.Scenario.DytestNote, StringComparison.Ordinal);
+        Assert.Equal([$"would merge {_m.Head[..12]} into master at {_m.Tip[..12]} (PR #7)"], Lines(dry.Stdout));
         Assert.Empty(_m.GitHub.Writes);
 
-        Assert.StartsWith(NoReceipt, AssertLands()[0], StringComparison.Ordinal);
+        AssertLands();
+        Assert.StartsWith("note: not covered by DYTEST: ", _m.Scenario.DytestNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a change to covered source lands on master only on a DYTEST green, as on a feature branch")]
+    [Trait("Job", "contract: 4.0.0 spec R23, R26 (covered source needs a DYTEST green for master too)")]
+    public void ACoveredChangeWithoutAGreen_IsRefusedForMasterToo()
+    {
+        _m.CommitOn(Master, "the profile", ("dytest.profile.json", """{ "registry": [{ "id": "app" }], "gate": { "enabled": true, "sources": [{ "pattern": "*.cs", "owners": ["app"] }] } }"""));
+        _m.MergeInto("ticket", Master);
+        _m.CommitOn("ticket", "covered work", ("Widget.cs", "one\n"));
+        _m.Scenario.Dytest = arguments => new DytestReply(2,
+            $$"""{ "schema": "dytest.gate-receipt/v1", "status": "missing", "tree": "{{arguments[3]}}", "reason": "no evidence" }""", "");
+
+        var refusal = AssertRefused("refused: the PR changes source DYTEST covers (Widget.cs), and DYTEST holds no green for the combined tree ");
+
+        Assert.Contains($"dydo test gate --base {_m.Tip} --feature app", refusal, StringComparison.Ordinal);
     }
 
     [Theory]
