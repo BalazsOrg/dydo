@@ -9,7 +9,7 @@ date: 2026-12-25
 ## Summary
 
 A doc nested too deep to parse used to stop `dydo check`, `dydo fix`, `dydo graph` and `dydo index`
-with exit `2`, and the error named no file (DYD-4509). Now:
+with exit `2`, and `dydo pr-ready` with a stack trace. The error named no file (DYD-4509). Now:
 
 - `dydo check` reports an error on that doc and checks every other one. A link to a heading in that
   doc is not called broken, and a principle it may declare is a warning, never an error.
