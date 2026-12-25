@@ -22,18 +22,34 @@ on it.
 
 ## Upgrade steps
 
-1. **Before the update, install the new dydo.** `dydo version` shows yours. If it came from npm
+1. **Before the update, install the new dydo.** Until you have it, don't run `dydo clean`: it can lose
+   commits, as the end of this step explains. `dydo version` shows your version. If it came from npm
    (`npm ls -g dydo` lists it), it stays at 3.5.1 for good, so move it first:
    - Run `dotnet tool install -g dydo`. If `dotnet tool list -g` already lists dydo, run
-     `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK and .NET runtime 10.0.14 or a later
-     10.x. `dotnet --list-runtimes` shows yours. Run these outside your project, because a `global.json`
-     there can stop them.
+     `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK and .NET runtime 10.0.16 or a later
+     10.x. SDK 10.0.405 brings it. `dotnet --list-runtimes` shows yours. Run these outside your project,
+     because a `global.json` there can stop them.
    - Without the SDK, take the archive for your platform from the GitHub release and put `dydo` on
      `PATH`. It needs no .NET.
    - Then run `npm uninstall -g dydo` if npm had it, open a new shell, and check that `dydo version`
      prints 4.0.0.
 
    Change any script or CI job that installs dydo from npm the same way.
+
+   The new dydo is stricter at once, in every project on the machine. So before agents work again, run
+   these two in each project:
+   - `dydo validate`. The new guard refuses every call an agent makes, even reading a file, while
+     `dydo.json` isn't valid JSON or UTF-8, or holds `null` where dydo expects a value. Older versions
+     let that pass. Agents can't repair the file, so correct the errors it names yourself.
+   - `git ls-files dydo/project/changelog`. While it lists a file that isn't a Markdown page, such as a
+     picture or a log, the guard refuses every `gh pr create`, saying "This PR would not match the
+     branch in your tree". Move such files elsewhere and commit that, now or in step 6.
+
+   **Don't run `dydo clean` until `dydo version` prints 4.0.0, and tell your agents the same.** The old
+   rules tell them to run it after a merge. In 3.5 and 3.6 it can delete a branch whose commits exist
+   nowhere else, such as an experiment you committed and then reverted, or the single commits of a
+   branch that was squash-merged. If that has happened, `git fsck --lost-found` may still find them,
+   until Git cleans up.
 2. **Before the update, start from the 4.0.0 updater.** Open
    `skills/productivity/update-dydo/SKILL.md` from the `v4.0.0` tag, in a clone of dydo's repository
    outside your project. Follow that copy from its step 1, in your own top-level session. Leave your
@@ -102,8 +118,8 @@ on it.
      extension" on a file that exists means the page links to something other than a document or an
      image. Name such a file in inline code instead.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
-     logs and archives, and pictures too. So does a page with the executable bit. Ask before removing or
-     moving a file.
+     logs and archives, and pictures too. So does a page with the executable bit. Until they are gone
+     the guard refuses every `gh pr create`. Ask before removing or moving a file.
 7. **After the merge, let large files through.** Four files dydo ships are over the token limit. With
    the user's OK, list those the project gained or changed in `token-limit.ignore` at the project root,
    each under its own `#` line with the reason:
@@ -112,8 +128,9 @@ on it.
    - `skills/engineering/verify-dydo/scripts/officer_transition.py`
    - `skills/productivity/animatic/kit/house.css`
 
-   The check also names the project's own files over the limit, if the update changed as little as one
-   link in them or carried the project's rules into them. `dydo pr-ready` refuses the update's pull
+   `dydo token-limit --base <branch>` shows what is left. It also names the project's own files over
+   the limit, if the update changed as little as one link in them or carried the project's rules into
+   them. `dydo pr-ready` refuses the update's pull
    request while one is left. Show the user that list and suggest the shortest way through: add each file
    to `token-limit.ignore`, with the reason "over the limit before 4.0.0" or "holds the project's own
    rules", and shorten it another day. They can also shorten or split a file now, or set another limit with
@@ -135,8 +152,12 @@ on it.
     `dydo.json`, so give the user the line to change. Without a `testing.runner`, skip this step.
 12. **After the merge, move scripts from `dydo clean` to `dydo archive clean`,** with the user's OK. The
     arguments stay the same, and `dydo clean --archive` becomes `dydo archive list`. The old name still
-    works, so this can wait. One answer changed: for a worktree in T3's folder both now exit 0 and remove
-    nothing, where `dydo clean` exited 2. If the user works in T3 Code, tell them that T3 removes its own
+    works, so this can wait. Two answers changed:
+    - For a worktree in T3's folder both now exit 0 and remove nothing, where `dydo clean` exited 2.
+    - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
+      has unresolved conflicts.
+
+    If the user works in T3 Code, tell them that T3 removes its own
     worktrees only when they turn that on, and that it deletes ignored files such as `.env` without a copy.
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
     `pr` skill, show the user and update the check and its examples. The door line now comes first,
@@ -147,10 +168,15 @@ on it.
     update's commit, which is the user's.
     - Everyone who works on the project installs 4.0.0, as in step 1, before that commit reaches a branch
       they pull. **A dydo of 3.4.1 or older can't run the new Claude hook. A fresh clone there has no
-      guard, and nothing says so.** One from 3.5.0 to 3.6.0 still guards, but shows an error after each
-      file an agent writes.
+      guard. Claude Code shows only a "hook failed" notice.** One from 3.5.0 to 3.6.0 still guards, but
+      shows an error after each file an agent writes.
     - Everyone who uses Codex, the user included, reopens the project after the change and trusts the
       changed hooks. **Until they do, their Codex runs without the guard.**
+    - `dydo init <host> --join` now stops at a `.claude/settings.local.json` or `.codex/hooks.json` with a
+      slip in its JSON, such as a comma too many or a `//` comment. Show the user the message. Once the
+      slip is corrected, run it again.
+    - `dydo init codex` also stops, naming an "ambiguous table header", when `.codex/config.toml` has tables
+      such as `[agents.reviewer]` but no `[agents]` line. Add an empty `[agents]` line above them.
     - A checkout last set up by 3.4.1 or older stays guarded. It shows an error when an agent stops, until
       `dydo init <host> --join` runs there.
 15. **After activation, refresh two warnings in `dydo.json`.** `dydo adopt` doesn't change a warning that
@@ -160,10 +186,14 @@ on it.
     are `InstallNudge` and `DocsOutsideDydoNudge` in `Services/ConfigFactory.cs` at the `v3.6.0` tag.
     Where the project still has the old default, show the user the new `pattern`. The user pastes it in,
     or opens the file for the agent with `dydo guard lift 30 dydo.json`. Leave a pattern the project
-    changed.
+    changed. The new install warning also speaks up for a restore with extra options, such as
+    `npm ci --no-audit`.
 16. **After activation, look at the shell profile.** Older versions could add dydo's completion lines many
     times, which slows every new shell. If the user's profile holds more than one
     `# dydo shell completions` block, show them the count and ask before removing the extra ones.
+    If `~/.bash_profile` holds nothing but dydo's lines and the user has a `~/.profile` or
+    `~/.bash_login`, an older dydo made it, and bash skips the user's own file at login. Ask before
+    deleting it.
 17. **After activation, prepare `dydo merge`,** if the user's agents use it. Ask the user to set
     `LINEAR_API_KEY` where the agents run. Without it every merge is refused. Check that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
@@ -208,7 +238,8 @@ on it.
    - A runner over the token limit counts as changed when you rename it, so it must be split as well.
    - `gate coverage` is now `report coverage`. Change it in scripts and CI only once the runner itself
      knows the new name. An older one answers `invalid operation syntax`. With the new runner, coverage
-     below a percentage no longer fails the run.
+     below a percentage no longer fails the run. If yours also held the limits on complexity and
+     parameters, run `gate static` for those.
 
 ### Merge normalisations
 
