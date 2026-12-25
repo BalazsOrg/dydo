@@ -50,6 +50,9 @@ public sealed class FutureFeatureRule : RuleBase
         foreach (var field in fields.Keys.Where(DeliveryFields.Contains))
             yield return CreateError(doc, $"FutureFeatures must not have delivery field: {field}");
 
+        if (doc.ParseError != null)
+            yield break;
+
         if (!HasContentSection(doc.Content, "Rationale"))
             yield return CreateError(doc, "FutureFeatures require a non-empty ## Rationale section");
 
@@ -87,12 +90,16 @@ public sealed class FutureFeatureRule : RuleBase
         if (yaml == null)
             return [];
 
-        return yaml.Split('\n')
-            .Select(line => line.Split(':', 2))
-            .Where(parts => parts.Length == 2 && parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-            .Select(parts => parts[1].Trim())
+        var lines = yaml.Split('\n');
+        return lines.Index()
+            .Select(line => (line.Index, Parts: line.Item.Split(':', 2)))
+            .Where(field => field.Parts.Length == 2 && field.Parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            .Where(field => HasText(field.Parts[1]) || lines.Skip(field.Index + 1).FirstOrDefault(HasText) is [' ' or '\t' or '-', ..])
+            .Select(field => FrontmatterParser.Scalar(field.Parts[1]))
             .ToList();
     }
+
+    private static bool HasText(string line) => !string.IsNullOrWhiteSpace(FrontmatterParser.WithoutComment(line));
 
     private static bool HasContentSection(string content, string title)
     {

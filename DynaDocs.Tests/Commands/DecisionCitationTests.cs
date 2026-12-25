@@ -29,6 +29,12 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("applies: [acme-time,\n  acme-design-simple\n]")]
     [InlineData("weighed: ['acme-time over acme-design-simple, because \"a, b\", and acme-no over acme-never']")]
     [InlineData("weighed:\n  - \"acme-time over acme-design-simple, because: \\\"it's\\\" scarce\"\n  - acme-design-simple over acme-time, because it's\n    a longer - story")]
+    [InlineData("weighed: \"acme-time over acme-design-simple, because PR #541 said so\"")]
+    [InlineData("weighed: 'acme-time over acme-design-simple, because PR #541 said so' # why")]
+    [InlineData("weighed:\n  - \"acme-time over acme-design-simple, because PR\n    #541\"\n  # why\n  - acme-time over acme-design-simple")]
+    [InlineData("applies: >-\n  acme-time\n# why")]
+    [InlineData("weighed: >-\n  acme-time over acme-design-simple\n# why")]
+    [InlineData("weighed: >-\n  acme-time over acme-design-simple, because we want\n  long-term over short-term gains, and\n  speed over size")]
     [InlineData("notes:\n  applies: [acme-no]\nother: |\n  weighed: acme-no over acme-never")]
     public void KnownSuppliedCitationsPass(string fields) => Check(Decide(fields), errors: 0, warnings: 0);
 
@@ -43,6 +49,13 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: acme-no over acme-time, because now", "Line 6: weighed winner cites 'acme-no'")]
     [InlineData("weighed: ['acme-time over acme-no, because a, b']", "Line 6: weighed loser cites 'acme-no'")]
     [InlineData("weighed:\n  - acme-time over acme-design-simple, because now\n  - acme-time over acme-no, because later", "Line 8: weighed loser cites 'acme-no'")]
+    [InlineData("weighed: \"acme-time over acme-no, because #1\"", "Line 6: weighed loser cites 'acme-no'")]
+    [InlineData("applies:\n  acme-no", "Line 7: applies cites 'acme-no'")]
+    [InlineData("applies: [acme-time, # why\n  acme-no # why\n]", "Line 7: applies cites 'acme-no'")]
+    [InlineData("applies:\n  # why\n  [acme-no]", "Line 8: applies cites 'acme-no'")]
+    [InlineData("applies:\n  -\n    acme-no", "Line 7: applies cites 'acme-no'")]
+    [InlineData("weighed: >-\n  acme-time over acme-no,\n  because PR\n  #541 said so", "Line 6: weighed loser cites 'acme-no'")]
+    [InlineData("weighed:\n  - |-\n    acme-time over acme-no, because now", "Line 7: weighed loser cites 'acme-no'")]
     public void AnUnknownSlugIsAnErrorWhenTheListIsComplete(string fields, string finding)
     {
         var output = Check(Decide(fields), errors: 1, warnings: 0);
@@ -89,6 +102,33 @@ public sealed class DecisionCitationTests : IDisposable
             Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1));
     }
 
+    [Theory]
+    [InlineData("  - [acme-more](resources/acme-more.md) - Nested.\n")]
+    [InlineData("\n> - [acme-more](resources/acme-more.md) - Quoted.\n")]
+    [InlineData("- [acme-more](./resources/acme-more.md) - Dotted.\n")]
+    [InlineData("- [acme-other](resources/acme-other.md), [acme-more](resources/acme-more.md) - Two links.\n")]
+    [Trait("Job", "trap: DYD-3906 an index entry dydo does not read was reported as absent")]
+    public void AnEntryInAFormDydoDoesNotReadIsNotCalledAbsent(string entry)
+    {
+        File.AppendAllText(Source("SKILL.md"), entry);
+        Write("skills/engineering/acme-principles/resources/acme-more.md", "# More\n");
+        var output = Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1);
+        Assert.Contains("acme-more.md has no entry dydo reads in the index", output);
+        Assert.Contains("'- [acme-more](resources/acme-more.md)'", output);
+        Assert.DoesNotContain("not as an entry", output);
+    }
+
+    [Theory]
+    [InlineData(">", 1_000)]
+    [InlineData("\n", 2_000_000)]
+    [Trait("Job", "trap: DYD-3909 an index nested too deep to parse, or without end, stopped the check with exit 2")]
+    public void AnIndexDydoCannotReadToItsEndIsAWarning(string part, int count)
+    {
+        File.AppendAllText(Source("SKILL.md"), "\n" + string.Concat(Enumerable.Repeat(part, count)));
+        var output = Check(Decide("applies: [acme-no]"), errors: 0, warnings: 1);
+        Assert.Contains("skills/engineering/acme-principles/SKILL.md has a part dydo does not read", output);
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
     public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()
@@ -101,8 +141,8 @@ public sealed class DecisionCitationTests : IDisposable
 
     [Theory]
     [InlineData("acme-time , ", 40, "")]
-    [InlineData("acme-time , ", 40, "# why\n  acme-time]")]
-    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n]")]
+    [InlineData("acme-time , ", 40, "# why\n  acme-time")]
+    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n")]
     [InlineData(" ", 100_000, "#")]
     [Trait("Job", "trap: DYD-3852 a list dydo cannot read doubled the check's time with each entry")]
     public void AListDydoCannotReadIsGivenUpAtOnce(string part, int count, string end)
@@ -146,6 +186,18 @@ public sealed class DecisionCitationTests : IDisposable
         Check(Decide("applies: [acme-time]"), errors: 0, warnings: 0);
     }
 
+    [Theory]
+    [InlineData("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n## Design\n\n- [acme-simple](resources/acme-simple.md) - Now.\n", "acme-simple")]
+    [InlineData("manual/law/axioms.md", Reference + "# Acme Axioms\n\n## acme-time\n", "acme-time")]
+    [Trait("Job", "trap: DYD-4642 a list kept only in its skill folder, or only in a document with a capitalised title, was not looked up, so its declared slugs warned")]
+    public void ADeclaredSlugPassesWhicheverPlaceAloneHoldsTheList(string source, string content, string slug)
+    {
+        Directory.Delete(Path.Combine(_root, "skills"), recursive: true);
+        Directory.Delete(Path.Combine(_root, "manual", "law"), recursive: true);
+        Write(source, content);
+        Check(Decide($"applies: [{slug}]"), errors: 0, warnings: 0);
+    }
+
     [Fact]
     public void ASlugOfNoListInTheProjectIsAWarning() =>
         Assert.Contains("applies cites 'tech-simple'", Check(Decide("applies: [tech-simple, acme-time]"), errors: 0, warnings: 1));
@@ -186,6 +238,11 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: acme-time beats acme-design-simple")]
     [InlineData("weighed: acme-time over acme-design-simple. Because now")]
     [InlineData("weighed: [acme-time over acme-design-simple, because now]")]
+    [InlineData("weighed: acme-time over acme-design-simple and acme-no, because x")]
+    [InlineData("weighed: acme-time over acme-design-simple, acme-no, because x")]
+    [InlineData("weighed: acme-time over acme-design-simple over acme-no, because x")]
+    [InlineData("weighed:\n  acme-time over acme-design-simple, because a\n  acme-time over acme-no, because b")]
+    [InlineData("weighed: |\n  acme-time over acme-design-simple, because a\n  acme-time over acme-no")]
     public void AnUnreadableEntryIsAWarning(string fields) => Check(Decide(fields), errors: 0, warnings: 1);
 
     [Fact]

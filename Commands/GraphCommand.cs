@@ -185,6 +185,8 @@ public static class GraphCommand
 
         // The scanner already applies the project's agent workspace exclusion.
         var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath);
+        foreach (var doc in docs.Where(doc => doc.ParseError != null))
+            Console.Error.WriteLine($"warning: {doc.RelativePath}: {doc.ParseError}");
         var graph = new DocGraph(new LinkResolver());
         graph.Build(docs, basePath);
         return graph;

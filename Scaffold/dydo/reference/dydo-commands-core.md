@@ -106,8 +106,7 @@ node setup-skills.mjs
 ```
 
 **Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
-and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
-and the installed files.
+and writes the receipt, and verifies both when you use the skill to check a model.
 
 - Leave an unchanged installation in place. The CLI verifies the current version or updates
   an older one whose files still match its receipt.
@@ -117,9 +116,8 @@ and the installed files.
 From the project root, pass its absolute path to the dydo CLI that matches the copied release.
 The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
 
-**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
-converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
-keep the whole path together as one argument to `--root`.
+**Windows x64 (Git Bash).** `cygpath -am` converts the physical path, such as
+`/c/Work/My Project`, to the drive-qualified `C:/Work/My Project`. Keep the quotes.
 
 ```bash
 project_root=$(pwd -P) &&
@@ -161,8 +159,9 @@ runs it once an update is proven. The value is a release like `3.5.0` or `3.5.0-
 ### dydo check
 
 Validate documentation naming, frontmatter, titles, links, and project-specific rules. It also validates
-the off-limits file, legacy FutureFeature shape under `project/future-features/`, retired v2 work records,
-uncustomized foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`.
+the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
+foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
+cannot parse, such as one nested too deep, is an error, and every other doc is still checked.
 
 ```bash
 dydo check
@@ -179,18 +178,18 @@ For each decision record it checks, `check` looks up the slugs in `applies:` and
 - the second-level headings of the document titled `<name> Axioms`
 - the table in the document titled `<name> Retired Principles`
 
-An unknown slug is an error only when all three are there, dydo reads every part of them and none
-mentions the slug. Otherwise it is a warning that says what dydo could not read. In the index, dydo
-reads `## ` groups that hold nothing but `- [<slug>](resources/<slug>.md)` entries. A retired slug
-passes in `applies:` and warns in `weighed:`. The shipped `dydo Principles` reference confirms a
-`dydo-` slug but never rules one out.
+An unknown slug is an error only when all three are there, dydo reads every part of them, none
+mentions the slug and no `resources/<slug>.md` sits beside the index. Otherwise it is a warning that
+says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold nothing but
+`- [<slug>](resources/<slug>.md)` entries. A retired slug passes in `applies:` and warns in
+`weighed:`. The shipped `dydo Principles` reference confirms a `dydo-` slug but never rules one out.
 
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
 
-Exit `0` means no errors. Exit `1` means validation errors were found. Exit `2` means a tool error,
-such as a `<path>` outside the docs tree or a `--root` in no dydo project.
+Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
+the docs tree or a `--root` in no dydo project.
 
 ### dydo fix
 
@@ -201,8 +200,9 @@ dydo fix
 dydo fix <path>
 ```
 
-Repairs include filename normalization, wikilink conversion, and restoration of
-required scan exclusions. Review the Git diff afterward.
+Repairs include filename normalization, wikilink conversion, and restoration of required scan
+exclusions. A doc dydo cannot parse is listed and left alone. Fix and index name a file they cannot
+decode, leave it alone and fail. Review the Git diff afterward.
 
 ### dydo index
 
