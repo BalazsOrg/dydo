@@ -310,6 +310,7 @@ def archive_journey(run):
     git("archive-user", "config", "user.name", "Dydo Verification")
     git("archive-email", "config", "user.email", "verification@example.invalid")
     git("archive-signing", "config", "commit.gpgsign", "false")
+    git("archive-default", "config", "--local", "init.defaultBranch", "primary")
     (project / "file.txt").write_bytes(b"base\n")
     (project / ".gitignore").write_bytes(b"ignored/\n")
     write_json(project / "dydo.json", {"archive": {"reserveBytes": 0, "reservePercent": 0}})

@@ -16,6 +16,9 @@ folder, which `cleanup` deletes. Only NuGet's package folder is still shared, so
 If you ran the driver on Linux or macOS before, look in those files for the line `# dydo shell completions` and the
 `eval` line below it. Remove both if you did not want them, and a `.bash_profile` that holds nothing else.
 
+The driver's `archive` journey now works whatever your own Git settings say. It used to fail unless they named
+`primary` as the default branch (DYD-4469).
+
 On Windows and macOS this is not yet proved.
 
 ## Files Changed
