@@ -189,7 +189,7 @@ public sealed class DecisionCitationTests : IDisposable
     [Theory]
     [InlineData("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n## Design\n\n- [acme-simple](resources/acme-simple.md) - Now.\n", "acme-simple")]
     [InlineData("manual/law/axioms.md", Reference + "# Acme Axioms\n\n## acme-time\n", "acme-time")]
-    [Trait("Job", "trap: DYD-4642 a list kept only in its skill folder, or only in a document with a capitalised title, was not looked up, so its declared slugs warned")]
+    [Trait("Job", "trap: DYD-4642 a list kept only in its skill folder, or only in a document with a capitalised title, must still be looked up, or its declared slugs warn")]
     public void ADeclaredSlugPassesWhicheverPlaceAloneHoldsTheList(string source, string content, string slug)
     {
         Directory.Delete(Path.Combine(_root, "skills"), recursive: true);
