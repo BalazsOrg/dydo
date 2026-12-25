@@ -158,7 +158,7 @@ test("a helper the voice command leaves running keeps its stderr, and the line d
     + "sleep 1.5\n[ -e returned ] && echo late >&2 && echo alive > wrote\n");
   const result = speak(f, `echo warming up >&2; sh helper.sh & ${node} {out} {text}`);
   succeeds(result, /voiced 1 line/);
-  assert.match(result.output, /warming up/);
+  assert.equal(result.output.match(/warming up/g)?.length, 1, result.output);
   f.put("returned", "");
   for (let n = 0; n < 100 && !fs.existsSync(f.file("wrote")); n++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   assert.ok(fs.existsSync(f.file("wrote")), "the helper could not write after the run");

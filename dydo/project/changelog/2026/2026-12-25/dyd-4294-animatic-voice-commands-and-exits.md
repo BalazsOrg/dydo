@@ -32,7 +32,8 @@ date: 2026-12-25
 - **A failed or stopped build left browser folders** in the temporary directory. It now removes them, also when it is
   stopped while the browser starts. A voice command started meanwhile keeps your own `TMPDIR`. (DYD-3926, DYD-4576)
 - **A program a voice command leaves running**, such as a local speech server, can go on writing to stderr. What it
-  writes after the run has ended is not shown. (DYD-4575)
+  writes after the run has ended is not shown, and fills the disk until the program ends: send its output to a file of
+  your own or to `/dev/null`. (DYD-4575, DYD-4648)
 
 The fixture's Windows stand-ins also catch a start of `powershell.exe`, or any stand-in's name with `.exe`, without a
 folder. (DYD-4285)

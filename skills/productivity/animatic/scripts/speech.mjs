@@ -24,7 +24,18 @@ const voiceFile = (build, m, key) => {
 // A voice command writes its stderr to a file, not a pipe: a program it leaves running can go on writing there, and
 // the line does not wait for that program. What comes into these files is shown as it comes.
 const logs = new Map();
-const written = (file, from) => fs.existsSync(file) ? fs.readFileSync(file).subarray(from) : Buffer.alloc(0);
+const written = (file, from, most = Infinity) => {
+  if (!fs.existsSync(file)) return Buffer.alloc(0);
+  const log = fs.openSync(file);
+  try {
+    const { size } = fs.fstatSync(log);
+    const start = Math.max(from, size - most);
+    const part = Buffer.alloc(Math.max(0, size - start));
+    return part.subarray(0, fs.readSync(log, part, 0, part.length, start));
+  } finally {
+    fs.closeSync(log);
+  }
+};
 const show = () => {
   for (const [file, shown] of logs) {
     const more = written(file, shown);
@@ -60,7 +71,7 @@ const run = (cmd, args, { input, shell = false, log, name = cmd } = {}) =>
       show();
       if (code === 0) return resolve();
       // A shell pipeline's own error comes last.
-      reject(new Error(`${name} exited ${code}: ${log ? written(log, from).toString().trim().slice(-400) : err.slice(0, 400)}`));
+      reject(new Error(`${name} exited ${code}: ${log ? written(log, from, 2000).toString().trim().slice(-400) : err.slice(0, 400)}`));
     });
   });
 
