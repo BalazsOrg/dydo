@@ -10,36 +10,13 @@ using System.Text.Json.Nodes;
 /// every value the edit left alone keeps its bytes (spacing, escapes, key order, unknown keys),
 /// and the BOM, line endings and trailing newline stay the file's own. Only new or changed values
 /// are serialized, with relaxed escaping and the file's indent. The encoding stays the file's own
-/// too: <see cref="Read"/> detects it from the BOM and <see cref="Encode"/> writes in it.
+/// too: <see cref="StoredText.Read"/> detects it from the BOM and <see cref="Encode"/> writes in it.
 /// </summary>
 internal static class JsonText
 {
     private const char Bom = '﻿';
 
     private static readonly Encoding Utf8 = new UTF8Encoding(false);
-
-    // Detected by BOM, as File.ReadAllText does; UTF-32LE first, since its BOM begins with UTF-16LE's.
-    private static readonly Encoding[] BomEncodings =
-    [
-        new UTF32Encoding(bigEndian: false, byteOrderMark: true),
-        new UTF32Encoding(bigEndian: true, byteOrderMark: true),
-        new UTF8Encoding(true),
-        new UnicodeEncoding(bigEndian: false, byteOrderMark: true),
-        new UnicodeEncoding(bigEndian: true, byteOrderMark: true),
-    ];
-
-    /// <summary>
-    /// The file's text exactly as stored (a BOM stays as U+FEFF) in the encoding its BOM names,
-    /// UTF-8 without one; null when absent.
-    /// </summary>
-    public static StoredText? Read(string path)
-    {
-        if (!File.Exists(path))
-            return null;
-        var bytes = File.ReadAllBytes(path);
-        var encoding = BomEncodings.FirstOrDefault(candidate => bytes.AsSpan().StartsWith(candidate.Preamble)) ?? Utf8;
-        return new StoredText(encoding.GetString(bytes), encoding);
-    }
 
     /// <summary>
     /// The bytes of <paramref name="text"/> in the encoding of <paramref name="original"/>, UTF-8
@@ -53,38 +30,22 @@ internal static class JsonText
         return encoding.GetBytes(text);
     }
 
-    /// <summary>Parses text <see cref="Read"/> returned; throws <see cref="JsonException"/> when malformed.</summary>
+    /// <summary>Parses text <see cref="StoredText.Read"/> returned; throws <see cref="JsonException"/> when malformed.</summary>
     public static JsonNode? Parse(string text) => JsonNode.Parse(text.TrimStart(Bom));
 
-    /// <summary>Writes <paramref name="target"/> over <paramref name="original"/> only when the text changes.</summary>
-    public static void Write(string path, StoredText? original, JsonNode target)
-    {
-        var text = Render(original?.Text, target);
-        if (text != original?.Text)
-            File.WriteAllBytes(path, Encode(original, text));
-    }
-
     /// <summary>
-    /// The text of <paramref name="target"/> as an edit of <paramref name="original"/>. Without a
-    /// parseable original it is a fresh, LF, newline-terminated document.
+    /// The text of <paramref name="target"/> as an edit of <paramref name="original"/>. Without an
+    /// original, or with a blank one, it is a fresh, LF, newline-terminated document. An original that does not
+    /// parse throws <see cref="JsonException"/>: a fresh document would drop what the file holds.
     /// </summary>
     public static string Render(string? original, JsonNode target)
     {
-        if (original == null)
+        if (string.IsNullOrWhiteSpace(original?.TrimStart(Bom)))
             return Fresh(target, "", new Style("\n", ' ', 2)) + "\n";
 
         var bom = original.StartsWith(Bom) ? Bom.ToString() : "";
         var source = new Source(Encoding.UTF8.GetBytes(original[bom.Length..]));
-        Span root;
-        try
-        {
-            root = source.ReadRoot();
-        }
-        catch (JsonException)
-        {
-            return Fresh(target, "", new Style("\n", ' ', 2)) + "\n";
-        }
-
+        var root = source.ReadRoot();
         return bom + source.Slice(0, root.Start) + new Renderer(source).Render(root, target)
             + source.Slice(root.End, source.Bytes.Length);
     }
