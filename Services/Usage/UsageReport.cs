@@ -60,6 +60,7 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         json.WriteString("account", account.Name);
         WriteState(json, account.State, account.Return);
         json.WriteBoolean("expiringSoon", account.ExpiringSoon(now));
+        json.WriteBoolean("cooling", account.Cooling);
         WriteTime(json, "coolingUntil", account.CoolingUntil);
         json.WriteString("problem", account.Problem);
         json.WriteStartArray("windows");

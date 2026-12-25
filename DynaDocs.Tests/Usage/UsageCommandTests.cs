@@ -202,6 +202,21 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Trait("Job", "contract: DYD-3795 --json says of a cooldown what the text says: whether the account is cooling down, and the proxy's time only when it is")]
+    [InlineData(true, "2026-12-23T14:30:00Z", "2026-12-23T14:30:00Z")]
+    [InlineData(true, "", null)]
+    [InlineData(false, "2026-12-23T14:30:00Z", null)] // The proxy gives a retry time for an account it is not cooling down.
+    public void Json_SaysOfACooldownWhatTheTextSays(bool cooling, string retryAfter, string? coolingUntil)
+    {
+        Proxy.Account("c1", "claude", UsageCase.Claude(40, InThreeDaysIso), coolingUntil: retryAfter, unavailable: cooling);
+
+        var account = FirstAccount();
+
+        Assert.Equal((cooling, coolingUntil), (account.GetProperty("cooling").GetBoolean(), account.GetProperty("coolingUntil").GetString()));
+        Assert.Equal(cooling, _case.Line("claude 1:").Contains("cooling down", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [Trait("Job", "trap: DYD-3766 Codex said its limit was reached while the window that caused it was not reported, and the account read as having room")]
     [InlineData(""" "allowed":false,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]
     [InlineData(""" "allowed":true,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]

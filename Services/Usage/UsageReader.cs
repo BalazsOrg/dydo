@@ -45,7 +45,7 @@ internal static class UsageReader
 
         var cooling = entry.Field("unavailable") is { ValueKind: JsonValueKind.True };
         var until = entry.Field("next_retry_after").AsTime();
-        return new AccountUsage(provider, number, windows, problem, limitReached, cooling, until > now ? until : null);
+        return new AccountUsage(provider, number, windows, problem, limitReached, cooling, cooling && until > now ? until : null);
     }
 
     private static async Task<JsonDocument> ReadUsageAsync(

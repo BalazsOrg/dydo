@@ -183,8 +183,10 @@ is named by its provider and a number, never by its name or e-mail address, and 
 
 `--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt`,
 `notBefore` and `accounts`; an account has `account`, `state`, `backAt`, `notBefore`, `expiringSoon`,
-`coolingUntil`, `problem` and `windows`, each
-with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`.
+`cooling`, `coolingUntil`, `problem` and `windows`, each
+with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`. `cooling` says the proxy
+is cooling the account down, and `coolingUntil` is the time it gives for that: `null` when it gives
+none, and for an account it is not cooling down.
 
 It exits `0` once the accounts are listed, even when all are `unknown`, and `2` when the proxy is
 not running, refuses the key or sends an unreadable account list, or when the key file cannot be used.

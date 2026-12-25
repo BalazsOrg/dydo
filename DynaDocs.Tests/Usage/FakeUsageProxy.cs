@@ -38,7 +38,7 @@ internal sealed class FakeUsageProxy : IDisposable
     /// <summary>Lists an account the way the proxy does, private fields included, and sets its usage answer.</summary>
     public FakeUsageProxy Account(
         string index, string provider, string usage, int status = 200, bool disabled = false,
-        string? coolingUntil = null, TimeSpan delay = default)
+        string? coolingUntil = null, TimeSpan delay = default, bool? unavailable = null)
     {
         var entry = new Dictionary<string, object?>
         {
@@ -51,7 +51,7 @@ internal sealed class FakeUsageProxy : IDisposable
             ["account"] = $"{index}@private.example",
             ["status_message"] = $"private message for {index}@private.example",
             ["disabled"] = disabled,
-            ["unavailable"] = coolingUntil != null,
+            ["unavailable"] = unavailable ?? coolingUntil != null,
         };
         if (!string.IsNullOrEmpty(coolingUntil))
             entry["next_retry_after"] = coolingUntil;

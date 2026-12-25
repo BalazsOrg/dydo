@@ -130,7 +130,7 @@ public sealed class UsageKeyTests : IDisposable
         Proxy.Account("x1", "codex", UsageCase.Codex(40, "1798286400"));
 
         Assert.Equal(
-            """{"checkedAt":"2026-12-23T12:00:00Z","error":null,"providers":[{"provider":"codex","state":"room","backAt":null,"notBefore":null,"accounts":[{"account":"codex 1","state":"room","backAt":null,"notBefore":null,"expiringSoon":false,"coolingUntil":null,"problem":null,"windows":[{"window":"weekly","leftPercent":60,"resetsAt":"2026-12-26T12:00:00Z"},{"window":"5h","leftPercent":null,"resetsAt":null}]}]}]}""",
+            """{"checkedAt":"2026-12-23T12:00:00Z","error":null,"providers":[{"provider":"codex","state":"room","backAt":null,"notBefore":null,"accounts":[{"account":"codex 1","state":"room","backAt":null,"notBefore":null,"expiringSoon":false,"cooling":false,"coolingUntil":null,"problem":null,"windows":[{"window":"weekly","leftPercent":60,"resetsAt":"2026-12-26T12:00:00Z"},{"window":"5h","leftPercent":null,"resetsAt":null}]}]}]}""",
             JsonSerializer.Serialize(_case.Json()));
     }
 
