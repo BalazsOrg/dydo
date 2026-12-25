@@ -69,7 +69,7 @@ public static partial class InitCommand
             foreach (var name in integrations)
                 config.Integrations[name] = true;
 
-            var hostSettings = PrepareHostSettings(projectRoot, integrations);
+            var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
             var configPath = Path.Combine(projectRoot, ConfigService.ConfigFileName);
             configService.SaveConfig(config, configPath);
@@ -156,7 +156,7 @@ public static partial class InitCommand
             var projectRoot = Path.GetDirectoryName(configPath)!;
             var integrations = ExpandIntegrations(integration);
             var config = configService.LoadConfig(projectRoot);
-            var hostSettings = PrepareHostSettings(projectRoot, integrations);
+            var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
             if (integrations.Contains("claude") || integrations.Contains("codex"))
                 WriteEntryPoint(projectRoot);
@@ -224,33 +224,37 @@ public static partial class InitCommand
     // when a setting overrode the user's value.
     private sealed record HostSetting(string Path, byte[] Content, string? Notice);
 
-    // Every settings file is read and edited here, before init writes anything, so one it must refuse
-    // leaves the project as it was. The committed Claude file comes after the local one: where one is a
-    // link to the other, the guard is what stays.
-    private static List<HostSetting> PrepareHostSettings(string projectRoot, string[] integrations)
+    // The edit of each settings file, every one tried here before init writes anything, so a file it must
+    // refuse leaves the project as it was. Each edit reads its file again when it is written: two of the paths
+    // may be one file, and the second edit then builds on the first (DYD-4522). The committed Claude file
+    // comes after the local one, whose edit takes the guard out.
+    private static List<Func<HostSetting?>> CheckedHostSettings(string projectRoot, string[] integrations)
     {
-        var prepared = new List<HostSetting?>();
+        var edits = new List<Func<HostSetting?>>();
         if (integrations.Contains("claude"))
         {
-            prepared.Add(PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
-            prepared.Add(PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
+            edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
+            edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
         }
         if (integrations.Contains("codex"))
         {
-            prepared.Add(PrepareJsonSettings(projectRoot, ".codex/hooks.json", EditCodexHooks));
-            prepared.Add(PrepareCodexSettings(projectRoot));
+            edits.Add(() => PrepareJsonSettings(projectRoot, CodexHooks, EditCodexHooks));
+            edits.Add(() => PrepareCodexSettings(projectRoot));
         }
-        return prepared.OfType<HostSetting>().ToList();
+        foreach (var edit in edits)
+            edit();
+        return edits;
     }
 
-    private static void WriteHostSettings(List<HostSetting> prepared, string projectRoot, string[] integrations)
+    private static void WriteHostSettings(List<Func<HostSetting?>> edits, string projectRoot, string[] integrations)
     {
-        foreach (var (path, content, notice) in prepared)
+        foreach (var edit in edits)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, content);
-            if (notice != null)
-                Console.WriteLine(notice);
+            if (edit() is not { } setting)
+                continue;
+            WriteHostSetting(setting, projectRoot);
+            if (setting.Notice != null)
+                Console.WriteLine(setting.Notice);
         }
         if (integrations.Contains("claude"))
             Console.WriteLine("  ✓ Claude Code hooks configured");
@@ -258,6 +262,36 @@ public static partial class InitCommand
         {
             WriteCodexRules(projectRoot);
             Console.WriteLine("  - Codex hooks configured");
+        }
+    }
+
+    // Each host's guard has its own command, so one file cannot serve both. Links and hard links hide that two
+    // paths are one file; a write to one host's file that changes the other's shows it, and is taken back.
+    private static void WriteHostSetting(HostSetting setting, string projectRoot)
+    {
+        string[] others = setting.Path == Path.Combine(projectRoot, CodexHooks) ? [ClaudeSettings, ClaudeSettingsEntry] : [CodexHooks];
+        var before = others.Select(other => (Name: other, Content: ContentOf(Path.Combine(projectRoot, other)))).ToList();
+        var original = ContentOf(setting.Path);
+        Directory.CreateDirectory(Path.GetDirectoryName(setting.Path)!);
+        File.WriteAllBytes(setting.Path, setting.Content);
+
+        var shared = before.FirstOrDefault(other => ContentOf(Path.Combine(projectRoot, other.Name)) != other.Content).Name;
+        if (original == null || shared == null)
+            return;
+        File.WriteAllBytes(setting.Path, Convert.FromBase64String(original));
+        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then run 'dydo init' again with --join.");
+    }
+
+    // A file's bytes in a form that compares by value; null for one that is missing or cannot be read.
+    private static string? ContentOf(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? Convert.ToBase64String(File.ReadAllBytes(path)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

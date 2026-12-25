@@ -29,6 +29,8 @@ public static partial class InitCommand
             ? original
             : InsertTableSettings(original, "agents", agentsStart, agentsEnd, additions);
         var (content, notice) = TurnCodexMemoriesOff(document, updated, relativePath);
+        if (MissingAgentSettings(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath).RootNode["agents"u8], true).Count > 0)
+            throw HostSettingError(relativePath, "a place in [agents] for dydo's keys", "none that is safe");
         return content == original ? null : new HostSetting(path, Encoding.UTF8.GetBytes(content), notice);
     }
 
@@ -108,6 +110,21 @@ public static partial class InitCommand
         return hasAgentsTable;
     }
 
+    // Whether the text may be cut here with no value left open. A multi-line string or array can hold a line that
+    // looks like a table header (DYD-4521); the text before such a line does not parse on its own.
+    private static bool IsBetweenValues(string text, int position)
+    {
+        try
+        {
+            CsTomlSerializer.Deserialize<TomlDocument>(Encoding.UTF8.GetBytes(text[..position]));
+            return true;
+        }
+        catch (CsTomlSerializeException)
+        {
+            return false;
+        }
+    }
+
     private static (int Start, int End) FindTable(string original, string name, string relativePath)
     {
         var lines = Regex.Matches(original, @"[^\r\n]*(?:\r\n|\r|\n|$)");
@@ -121,7 +138,7 @@ public static partial class InitCommand
             // A BOM is not whitespace to Trim, yet TOML readers skip it: the first header follows it.
             var line = lineMatch.Value.TrimEnd('\r', '\n').TrimStart('﻿');
             var trimmed = line.Trim();
-            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            if (!trimmed.StartsWith('[') || !IsBetweenValues(original, lineMatch.Index))
                 continue;
 
             if (header.IsMatch(trimmed))
@@ -131,7 +148,7 @@ public static partial class InitCommand
                 tableStart = lineMatch.Index;
                 continue;
             }
-            if (tableStart >= 0 && tableEnd == original.Length && trimmed.StartsWith('['))
+            if (tableStart >= 0 && tableEnd == original.Length)
                 tableEnd = lineMatch.Index;
         }
         return (tableStart, tableEnd);
