@@ -271,4 +271,22 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     #endregion
+
+    // The tip goes to git as an argument, where a value of another shape could read as an option.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Edge("a branch tip that is no full SHA is a tool error, and goes no further")]
+    [Trait("Job", "edge: DYD-3858 (a branch tip that is no full SHA is a tool error, and goes no further)")]
+    [InlineData("--upload-pack=other")]
+    [InlineData("1111111")]
+    public void ATipThatIsNoFullSha_IsAToolError(string tip)
+    {
+        _s.GitHub.On("GET", Branch, Reply(200, BranchAt(tip)));
+        _s.GitHub.On("GET", Compare(Sha, tip), Reply(200, """{ "status": "ahead" }"""));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.True(exit == 2, $"exit {exit}, expected 2: {stdout}{stderr}");
+        Assert.Equal(["error: GitHub named no tip for feature/x"], Lines(stderr));
+        Assert.Empty(_s.GitHub.Writes);
+    }
 }
