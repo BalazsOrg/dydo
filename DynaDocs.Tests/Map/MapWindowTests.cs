@@ -55,7 +55,7 @@ public sealed class MapWindowTests : IDisposable
             _board.Add(n, "completed").Closed(n, hours: 96);
 
         Assert.Equal(["DYD-1"], Keys(await Graph()));
-        Assert.Single(_case.Linear.Calls);
+        Assert.Equal(["MapIssues", "MapReviewsOf"], _case.Linear.Calls.Select(call => call.Operation));
     }
 
     [Fact]

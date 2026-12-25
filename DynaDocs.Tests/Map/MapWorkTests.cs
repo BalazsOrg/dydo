@@ -53,6 +53,52 @@ public sealed class MapWorkTests : IDisposable
         }, await Work());
     }
 
+    [Fact]
+    [Trait("Job", "trap: dydo map read every completed Review a Project ever had, so its cost grew with the Project's history (DYD-3873; DR 070 §12)")]
+    public async Task OldReviewsOfOtherTickets_CostNothing()
+    {
+        _board.Add(1).Add(2, "completed").Closed(2, hours: 900)
+            .Review(3, "Review DYD-1").Closed(3, hours: 800).Comment(3, "PASS").Review(4, "Review DYD-2").Closed(4, hours: 800);
+        Assert.Equal("review: PASS DYD-3", (await Work())["DYD-1"]);
+        var few = _case.Linear.Calls.Count;
+
+        // DYD-1000 to DYD-1299 judge DYD-2. DYD-1300 to DYD-1599 judge those, whose keys hold DYD-1's; DYD-5 is a seat that names it.
+        _board.Review(5, "Seat A of DYD-1").Under(4, 5).Closed(5, hours: 800);
+        for (var n = 1000; n < 1300; n++)
+            _board.Review(n, "Review DYD-2").Closed(n, hours: 700).Review(n + 300, $"Review DYD-{n}").Closed(n + 300, hours: 700).Comment(n + 300, "FAIL");
+        Assert.Equal("review: PASS DYD-3", (await Work())["DYD-1"]);
+
+        Assert.Equal(["MapIssues", "MapReviewsOf", "MapOlderReviews"], _case.Linear.Calls.Skip(few).Select(call => call.Operation));
+        Assert.All(_case.Linear.Calls.Where(call => call.Operation == "MapOlderReviews"), call => Assert.Contains("""{ id: { in: ["id-3"] } }""", call.Query, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: dydo 4.0.0 S19, dydo-commands-linear.md Board, Which ticket a Review judged (a card's verdict is that of its newest completed Review however old, whether its title, its parent or its one link names the ticket)")]
+    [InlineData("named beside another", "FAIL DYD-9")]
+    [InlineData("under it", "FAIL DYD-9")]
+    [InlineData("under it, naming another", "PASS DYD-8")]
+    [InlineData("linked to it", "FAIL DYD-9")]
+    [InlineData("linked from it", "FAIL DYD-9")]
+    [InlineData("linked to two", "unknown (which round judged it is unclear)")]
+    [InlineData("linked to it and to an older Review", "FAIL DYD-9")]
+    public async Task TheLatestVerdict_Stands_HoweverOldItsReviewIs(string placed, string expected)
+    {
+        _board.Add(1).Add(2, "completed").Closed(2, hours: 900)
+            .Review(8, "Review DYD-1").Closed(8, hours: 800).Comment(8, "PASS")
+            .Review(9, placed switch { "named beside another" => "Review r2: DYD-2 and DYD-1", "under it, naming another" => "Review DYD-2", _ => "Second look" })
+            .Closed(9, hours: 700).Comment(9, "FAIL");
+        switch (placed)
+        {
+            case "under it" or "under it, naming another": _board.Under(1, 9); break;
+            case "linked to it": _board.Related(9, 1); break;
+            case "linked from it": _board.Related(1, 9); break;
+            case "linked to two": _board.Related(9, 1).Related(9, 2); break;
+            case "linked to it and to an older Review": _board.Related(9, 1).Related(9, 8); break;
+        }
+
+        Assert.Equal($"review: {expected}", (await Work())["DYD-1"]);
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S24 (a sub-ticket in progress is quiet after two hours, and a later liveness comment silences it; a plain comment or a reply does not)")]
     [InlineData(119, null, "")]

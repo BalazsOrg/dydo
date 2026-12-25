@@ -47,7 +47,7 @@ public sealed class MapGraphTests : IDisposable
         var graph = await Graph();
 
         Assert.Equal(Enumerable.Range(1, 43).Select(n => $"id-{n}").Order(), Ids(graph, "issues"));
-        Assert.All(Linear.Calls, call => Assert.Equal(ProjectId, call.Var("projectId")));
+        Assert.All(Linear.Calls.Where(call => call.Operation == "MapIssues"), call => Assert.Equal(ProjectId, call.Var("projectId")));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class MapGraphTests : IDisposable
         var expected = Enumerable.Range(101, 28).Select(n => $"r-o{n}").Concat(Enumerable.Range(201, 28).Select(n => $"r-i{n}"));
         Assert.Equal(expected.Order(), graph.GetProperty("relations").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).Order());
         Assert.Equal(Enumerable.Range(101, 28).Concat(Enumerable.Range(201, 28)).Select(n => $"id-{n}").Order(), Ids(graph, "external"));
-        Assert.Equal(5, Linear.Calls.Count);
+        Assert.Equal(6, Linear.Calls.Count);
         Assert.All(Linear.Calls.Where(call => call.Operation.EndsWith("Page", StringComparison.Ordinal)), call => Assert.Equal("id-1", call.Var("id")));
     }
 

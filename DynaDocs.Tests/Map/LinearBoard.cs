@@ -106,7 +106,11 @@ internal sealed class LinearBoard
         return this;
     }
 
-    public void ServeOn(FakeLinear linear) => linear.Serve(Answer);
+    public void ServeOn(FakeLinear linear)
+    {
+        linear.Serve(Answer);
+        linear.OlderReviews = Answer;
+    }
 
     public string Answer(LinearCall call)
     {
@@ -117,7 +121,11 @@ internal sealed class LinearBoard
             return Linked(call.Query);
 
         var window = LinearQueries.AsksForTheMapWindow(call);
-        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
+        if (call.Operation == "MapReviewsOf")
+            return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && LinearQueries.AsksForTheReview(call, issue.Number, issue.Title ?? "", issue.Parent)
+                && OnBoard(issue) && !OnMap(issue)));
+
+        if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
 
         if (call.Operation == "FreeLinkedIssues")

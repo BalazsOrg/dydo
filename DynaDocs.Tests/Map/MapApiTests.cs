@@ -168,7 +168,7 @@ public sealed class MapApiTests : IDisposable
             await browser.Graph();
         }, "--no-browser");
 
-        Assert.Equal(3, Linear.Calls.Count);
+        Assert.Equal(4, Linear.Calls.Count);
         Assert.All(Linear.Calls, call =>
         {
             Assert.Equal(FakeLinear.Key, call.Authorization);
