@@ -290,8 +290,8 @@ and writes at most one JSON object to stdout. Its `additionalContext` field can 
 skill-comment nudge, the token-limit nudge, or both
 ([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
-a file tool or known shell command that names them, reads too; others pass. **Protected** paths are readable by any tool and writable by none,
-Bash included, until the user opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
+a file tool or known shell command that names them, reads too; others pass. **Protected** paths they may read, but not write until the user
+opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
 with `"match": "new-file"` matches the project-relative path of a file that Write, Edit, NotebookEdit

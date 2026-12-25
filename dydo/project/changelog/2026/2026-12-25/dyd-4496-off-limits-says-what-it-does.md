@@ -13,7 +13,8 @@ command it knows, that names the file. A search of the folder around it, such as
 can print what is in it, and so does a command the guard has no rule for, such as `sort .env`. That is so in
 3.6.0 as well. The pages and the shipped `files-off-limits.md` now say so, and that off-limits does not keep
 a secret safe. They also say that a pattern with a folder holds only for a path written from the project root
-or in full, and which inline interpreter spellings are refused.
+or in full, and which inline interpreter spellings are refused. For protected paths they now say the same: a
+command the guard has no rule for, such as `git rm` or `sort -o`, passes even when it changes the file (DYD-4781).
 
 The guard itself is unchanged.
 

@@ -263,8 +263,8 @@ carries the `BLOCKED:` text, which still goes to stderr too. A block is not exit
 Windows runs hooks through PowerShell, which turns exit `2` into exit `1`, and Codex then lets the tool
 run. In diagnostic mode (the examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
-a file tool or known shell command that names them, reads too; others pass. **Protected** paths are readable by any tool and writable by none,
-Bash included. Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
+a file tool or known shell command that names them, reads too; others pass. **Protected** paths they may read, but not write.
+Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
 with `"match": "new-file"` matches the project-relative path of a file that Write, Edit, NotebookEdit

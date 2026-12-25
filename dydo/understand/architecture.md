@@ -73,7 +73,7 @@ states how one ticket moves through it.
 ## Guard system
 
 Three universal layers, applied to every caller: path tiers (off-limits paths that file tools and
-known shell commands may not even read, and protected paths that every tool may read and none may write, except while a user-only,
+known shell commands may not even read, and protected paths that they may read but not write, except while a user-only,
 time-limited `dydo guard lift` is open; a lift covers every worktree of the repository and never
 opens off-limits paths), dangerous-command detection for
 destructive shell patterns, and configurable nudges that notice, warn, or block.

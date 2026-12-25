@@ -45,7 +45,8 @@ both binding every agent.
 
 ## Protected
 
-The **Path Tier** that every agent may read and none may write or delete. Its patterns sit under
+The **Path Tier** that every agent may read, and that no file tool or known shell command may write or
+delete. Its patterns sit under
 `## Protected Patterns` in `dydo/files-off-limits.md`, which a project may extend. dydo's own
 members are `dydo/index.md`, `dydo/files-off-limits.md` and `dydo.json`, the last always protected;
 dydo's own commands still rewrite what they manage.

@@ -6,7 +6,7 @@ type: config
 
 This file defines two global path tiers for all AI agents, regardless of role: **off-limits**
 paths, which an agent's file tools and the usual shell commands may not open, and **protected** paths,
-which every agent may read but none may write or delete. Both bind on every caller, Claude and Codex alike.
+which they may read but not write or delete. Both bind on every caller, Claude and Codex alike.
 
 **Off-limits does not keep a secret safe.** The guard refuses a file tool or a shell command it knows,
 such as `cat`, `grep` or `cp`, when the call names the file. Two kinds of call pass and can print or
@@ -131,10 +131,12 @@ stop accidents. Keep a secret no agent may see out of every folder an agent can 
 
 ## Protected Patterns
 
-Paths listed here are **readable by every agent and writable by none**. `Edit`, `Write`,
-`NotebookEdit` and every shell operation a command names that changes them - write, delete,
-move, copy, permission change - is blocked when the call writes the path from the project
-root or in full; read them with `Read`, `cat` or `head`. Two
+Every agent may read the paths listed here, and none should write them. `Edit`, `Write`,
+`NotebookEdit` and a shell command the guard knows as a write, such as `rm`, `mv`, `cp`,
+`sed -i`, `chmod` or a redirect, are blocked when the call writes the path from the project
+root or in full. **A command the guard has no rule for passes, even when it names the file:**
+`git rm`, `git checkout --`, `sort -o`, `dd of=`, `curl -o`. Read these paths with `Read`,
+`cat` or `head`. Two
 kinds of code whose file operations the command does not show are refused whatever they
 touch: inline interpreter code in these spellings only (`python -c`, `node -e`, `ruby -e`,
 `perl -e`, `php -r`; `python3.12 -c` and `node --eval` pass) and
