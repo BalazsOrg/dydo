@@ -76,14 +76,15 @@ public sealed class MapWorkTests : IDisposable
     [Trait("Job", "trap: the older Reviews are asked for 100 tickets at a time, and a ticket past the first 100 would lose its verdict unseen (DYD-4604)")]
     public async Task EveryShownTicket_KeepsItsOldVerdict_PastTheFirstHundred()
     {
-        for (var n = 1; n <= 250; n++)
+        // Keys of one length: the first hundred would find a later ticket's Review by a shorter key that its key opens with.
+        for (var n = 100; n < 350; n++)
             _board.Add(n);
-        foreach (var n in new[] { 1, 150, 250 })
+        foreach (var n in new[] { 100, 249, 349 })
             _board.Review(1000 + n, $"Review DYD-{n}").Closed(1000 + n, hours: 800).Comment(1000 + n, "PASS");
 
         var judged = (await Work()).Where(ticket => ticket.Value.Length > 0).OrderBy(ticket => ticket.Value, StringComparer.Ordinal).Select(ticket => $"{ticket.Key} {ticket.Value}");
 
-        Assert.Equal(["DYD-1 review: PASS DYD-1001", "DYD-150 review: PASS DYD-1150", "DYD-250 review: PASS DYD-1250"], judged);
+        Assert.Equal(["DYD-100 review: PASS DYD-1100", "DYD-249 review: PASS DYD-1249", "DYD-349 review: PASS DYD-1349"], judged);
     }
 
     [Theory]
