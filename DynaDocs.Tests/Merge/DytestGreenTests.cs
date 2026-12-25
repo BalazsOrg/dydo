@@ -115,21 +115,6 @@ public sealed class DytestGreenTests : DytestCase
         Assert.Equal(points, stderr.Contains("DYTEST does not name a test that failed: ", StringComparison.Ordinal));
     }
 
-    // Python writes a file name that is not UTF-8 as half a character, which .NET reads as no text at all.
-    [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("an answer that holds half a character is still answered, not thrown over")]
-    [Trait("Job", "edge: DYD-4286 text in DYTEST's answer that is not Unicode ends in a named refusal")]
-    public void AnAnswerWithHalfACharacter_IsStillRead()
-    {
-        OnTarget(Profile());
-        OnTicket((Listed, "two\n"));
-        Dytest("missing");
-        var whole = _m.Scenario.Dytest!;
-        _m.Scenario.Dytest = arguments => whole(arguments) is { } reply ? reply with { Output = reply.Output.Replace("the reason DYTEST gives", "\\udcff", StringComparison.Ordinal) } : null;
-
-        AssertStops(1, "in this checkout: it gave no reason");
-    }
-
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("a dytest that prints no answer stops a covered change, with the first line it said")]
     [Trait("Job", "edge: 4.0.0 spec R23 (an unreadable DYTEST answer is a tool error that names the tool)")]

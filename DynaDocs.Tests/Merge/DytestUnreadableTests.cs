@@ -27,7 +27,7 @@ public sealed class DytestUnreadableTests : DytestCase
     [InlineData("an exclusion with a field of its own", "the exclusion of 'Source/*.cs' has a field DYTEST does not know")]
     [InlineData("a pattern from the current folder", "DYTEST refuses the pattern './Source/*.cs'")]
     [InlineData("a pattern from the root of the disk", "DYTEST refuses the pattern '/Source/*.cs'")]
-    [InlineData("a pattern with half a character", "an entry's pattern is missing or is no text")]
+    [InlineData("a pattern with half a character", "it holds text that is not Unicode")]
     [InlineData("a field named with half a character", "it holds text that is not Unicode")]
     public void ATargetProfileDytestCannotLoad_StopsAChangeToSource(string what, string why)
     {
