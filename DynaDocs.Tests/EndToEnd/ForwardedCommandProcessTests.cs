@@ -1,0 +1,87 @@
+namespace DynaDocs.Tests.EndToEnd;
+
+using System.CommandLine;
+using System.Diagnostics;
+using DynaDocs.Commands;
+using DynaDocs.Tests.Integration.GuardHook;
+
+/// <summary>
+/// A command line that starts with a second <c>dydo</c>, or with a path to it, reaches the command tree instead of
+/// the handling Program.cs gives it. Every name the tree only registers is tried that way through the built CLI, and
+/// the names are read from the tree, so one added later is tried too.
+/// </summary>
+[Collection("EndToEnd")]
+public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDisposable
+{
+    private readonly HostIsolation _host = new(FixtureRoot.Path);
+    private readonly string _folder = FixtureRoot.CreateFolder("dydo-e2e-forwarded-");
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_folder, true); }
+        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        _host.Dispose();
+    }
+
+    public static TheoryData<string> Names => [.. Below(DydoRootCommand.Create(), "")];
+
+    private static IEnumerable<string> Below(Command command, string above) => command.Subcommands.SelectMany(sub =>
+    {
+        var spelled = $"{above} {sub.Name}".TrimStart();
+        IEnumerable<string> own = sub is ForwardedCommand ? [spelled] : [];
+        return own.Concat(Below(sub, spelled));
+    });
+
+    private static Command Find(string spelled) =>
+        spelled.Split(' ').Aggregate((Command)DydoRootCommand.Create(), (above, name) => above.Subcommands.Single(sub => sub.Name == name));
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    [Trait("Job", "trap: DYD-4609 dydo dydo code-check reached the command tree and exited 0 with nothing run")]
+    public void ANameReachedThroughTheTree_SaysNothingRan_AndExitsTwo(string spelled)
+    {
+        var words = spelled.Split(' ');
+        string[] required = [.. Find(spelled).Options.Where(option => option.Required).SelectMany(option => new[] { option.Name, "x" })];
+        List<string[]> ways =
+        [
+            ["dydo", .. words, .. required],
+            [Path.Combine(_folder, "dydo"), .. words, .. required],
+            ["dydo", .. words, .. required, "extra"],
+            ["dydo", .. words],
+        ];
+        // Program.cs hands these names' --help to the program they start, so the tree's help must not answer it.
+        if (CodeCheckCommand.IsInvocation(words) || TestCommand.IsInvocation(words))
+            ways.Add(["dydo", .. words, "--help"]);
+
+        Assert.All(ways, way =>
+        {
+            var (code, stdout, stderr) = Run(way);
+
+            var said = $"dydo {string.Join(' ', way)}: exit {code}, expected 2\nstdout: {stdout}\nstderr: {stderr}";
+            Assert.True(code == 2 && stdout.Length == 0 && stderr.StartsWith($"dydo {spelled}: nothing ran.", StringComparison.Ordinal), said);
+        });
+    }
+
+    private (int Code, string Stdout, string Stderr) Run(string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = _folder,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var (name, value) in _host.Variables)
+            if (value == null) start.Environment.Remove(name);
+            else start.Environment[name] = value;
+        start.ArgumentList.Add(fixture.DllPath);
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        Assert.True(process.WaitForExit(120_000), $"dydo {string.Join(' ', arguments)} did not exit within 120 s");
+        return (process.ExitCode, stdout.Result, stderr.Result);
+    }
+}

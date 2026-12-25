@@ -38,6 +38,9 @@ This validates dydo's local configuration. It does not validate or provision Lin
 
 ## Testing Command
 
+`dydo code-check` and `dydo test` run only when their name is the first word after `dydo`. A command
+line that names them after a second `dydo`, or after a path to it, prints an error and exits `2`.
+
 ### dydo code-check
 
 Run the project's own check runner, the one its `dydo.json` names.
