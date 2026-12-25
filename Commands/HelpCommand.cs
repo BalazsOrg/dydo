@@ -38,6 +38,8 @@ public static class HelpCommand
         Console.WriteLine();
         Console.WriteLine("Workspace Commands:");
         Console.WriteLine("  guard                  Check if action is allowed (for hooks)");
+        Console.WriteLine("  guard lift <minutes> [path]");
+        Console.WriteLine("                         Open one protected path, or the protected tier, for writing until it expires (user only)");
         Console.WriteLine("  mode show              List this machine's mode flags (overnight)");
         Console.WriteLine("  mode set <flag> <val>  Set a mode flag, e.g. mode set overnight on");
         Console.WriteLine("  archive clean <w>...  Remove linked worktrees; archives uncommitted work, keeps unmerged branches");
