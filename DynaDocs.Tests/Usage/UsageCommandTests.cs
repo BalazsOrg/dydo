@@ -88,18 +88,20 @@ public sealed class UsageCommandTests : IDisposable
     private const string NotKnown = """{"seven_day":{"utilization":40,"resets_at":"2026-12-24T12:00:00Z"},"five_hour":{"utilization":100,"resets_at":null}}""";
 
     [Theory]
-    [Trait("Job", "contract: DYD-1146 the provider line gives the earliest of its accounts' times in that account's words; trap: DYD-3793 it said not known while one of its accounts proved a return")]
-    [InlineData(NotBefore28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)")]
-    [InlineData(Back28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)")]
-    [InlineData(NotBefore28, Back26, "back 2026-12-26 12:00 UTC (in 3d)")]
-    [InlineData(NotBefore26, Back26, "back 2026-12-26 12:00 UTC (in 3d)")]
-    [InlineData(NotKnown, Back28, "back 2026-12-28 12:00 UTC (in 5d)")]
-    [InlineData(NotKnown, NotBefore26, "return time not known")] // The first account may be back before the 26th.
-    public void TheProviderLine_GivesTheEarliestTimeItsAccountsProve(string first, string second, string expected)
+    [Trait("Job", "contract: DYD-1146 the provider line, and --json's backAt and notBefore for the provider, give the earliest of its accounts' times in that account's words; trap: DYD-3793 it said not known while one of its accounts proved a return")]
+    [InlineData(NotBefore28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)", null, "2026-12-26T12:00:00Z")]
+    [InlineData(Back28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)", null, "2026-12-26T12:00:00Z")]
+    [InlineData(NotBefore28, Back26, "back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z", null)]
+    [InlineData(NotBefore26, Back26, "back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z", null)]
+    [InlineData(NotKnown, Back28, "back 2026-12-28 12:00 UTC (in 5d)", "2026-12-28T12:00:00Z", null)]
+    [InlineData(NotKnown, NotBefore26, "return time not known", null, null)] // The first account may be back before the 26th.
+    public void TheProviderLine_GivesTheEarliestTimeItsAccountsProve(string first, string second, string expected, string? backAt, string? notBefore)
     {
         Proxy.Account("c1", "claude", first).Account("c2", "claude", second);
 
         Assert.Equal($"claude: no room, {expected}", _case.Line("claude:"));
+        var provider = _case.Json().GetProperty("providers")[0];
+        Assert.Equal((backAt, notBefore), (provider.GetProperty("backAt").GetString(), provider.GetProperty("notBefore").GetString()));
     }
 
     [Theory]
