@@ -14,7 +14,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **No npm.** npm stays at 3.5.1. Install dydo with `dotnet tool install -g dydo`, or take the archive
   for your platform from the GitHub release, which needs no .NET. Both now carry dydo's licence and the
   notices for all third-party code in them.
-- **.NET 10.0.16.** dydo now runs on it, because it fixes a hole in how .NET checks certificates on Linux.
+- **.NET 10.0.16.** dydo now needs it, because it fixes a hole in how .NET checks certificates on Linux.
+  [Check yours before you update](./dydo-4-0-0-captains-and-one-way-of-working.md#upgrade-steps).
   The archives have it built in. For later .NET fixes there, install a newer dydo.
 - `eslint-plugin-dydo` is a file on the GitHub release too. `dydo/reference/stacks/typescript.md` has
   the line that installs it.
@@ -93,10 +94,12 @@ What is different once you run 4.0.0. The steps to get there are in the
   calls a ticket `pickable` only when the ticket has the Type Feature, Bug, Review, Enablement or
   Prototype and no `nit` label.
 - **`dydo map`** shows open tickets and those closed in the last 3 days. A card says what runs on its
-  ticket and how its latest review ended.
+  ticket and how its latest review ended. On a very large Project, "Show related" can take half a
+  minute, and with everything expanded the map may not draw. Turn "Show related" off to get it back.
 - **`dydo mode show`** says `unknown` and exits 2 when it can't read its file. It used to say `off`.
 - **`dydo guard lift <minutes> [path]`** opens a protected file, such as `dydo.json`, for a limited
   time. Only you can run it, from your own terminal.
+- **`dydo` written twice,** as in `dydo dydo check`, now runs nothing and exits 2. It used to run.
 - **Programs come from `PATH` only.** dydo no longer starts a `git`, `gh` or check runner that merely
   lies in the current folder, or on Windows in a system folder that `PATH` doesn't name.
 - **Animatics, only if your project made some with a 4.0.0 preview or its own copy of the skill.** The
@@ -127,9 +130,12 @@ Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn'
   second `dydo init claude --join` took the guard out. It now stays.
 - **`dydo clean` and a branch with nothing left to merge.** It deleted the branch and kept none of its
   commits, even when nothing else held them. `dydo archive clean` now saves them in the archive first.
-- **`dydo clean` and files Git ignores.** It dropped every one of them without a word, such as a `.env` or
-  a local config beside your own source. `dydo archive clean` saves them. It leaves out only a folder
-  that Git ignores as a whole, and names it.
+- **`dydo clean` and a default branch you no longer fetch.** If Git was set to fetch only other branches, and
+  origin's default branch was rewritten, it could take a branch for merged and lose its commits.
+  `dydo archive clean` keeps every branch under such a setting, really merged ones too, and says why.
+- **`dydo clean` and files Git ignores.** It dropped them without a word, such as a `.env` or a local
+  config beside your own source. Only those under `dydo/agents/` were kept. `dydo archive clean` saves
+  them all, except a folder that Git ignores as a whole, which it names.
 
 ## The guard refuses more
 

@@ -8,6 +8,10 @@ date: 2026-12-23
 
 ## Summary
 
+**Check .NET before you update dydo with `dotnet tool`.** `dotnet --list-runtimes` must list
+`Microsoft.NETCore.App` 10.0.16 or a later 10.x. Without it the update reports success, but dydo can't
+start, and Claude Code then lets every call through: no running session has a guard. See step 1.
+
 In 4.0.0 every agent that holds a ticket is that ticket's captain. The separate crew skills, such as
 `code-writer` and `reviewer`, are gone, and their work is described in skills any captain can use. One
 command, `dydo archive`, removes branches and worktrees and keeps a copy. dydo no longer comes from npm.
@@ -22,34 +26,34 @@ on it.
 
 ## Upgrade steps
 
-1. **Before the update, install the new dydo.** Until you have it, don't run `dydo clean`: it can lose
-   commits, as the end of this step explains. `dydo version` shows your version. If it came from npm
-   (`npm ls -g dydo` lists it), it stays at 3.5.1 for good, so move it first:
+1. **Before the update, check .NET, then install the new dydo.** Until you have it, don't run
+   `dydo clean`: it can lose commits, as the end of this step explains.
+   - **First run `dotnet --list-runtimes`.** If `Microsoft.NETCore.App` 10.0.16 or a later 10.x isn't
+     there, install it before anything else. SDK 10.0.405 brings it. If you updated without it, every
+     `dydo` command ends with exit code 150 and Claude Code runs without the guard until you install it.
    - Run `dotnet tool install -g dydo`. If `dotnet tool list -g` already lists dydo, run
-     `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK and .NET runtime 10.0.16 or a later
-     10.x. SDK 10.0.405 brings it. `dotnet --list-runtimes` shows yours. Run these outside your project,
+     `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK. Run them outside your project,
      because a `global.json` there can stop them.
    - Without the SDK, take the archive for your platform from the GitHub release and put `dydo` on
-     `PATH`. It needs no .NET.
-   - Then run `npm uninstall -g dydo` if npm had it, open a new shell, and check that `dydo version`
-     prints 4.0.0.
+     `PATH`. It needs no .NET, so the check above doesn't apply.
+   - If dydo came from npm (`npm ls -g dydo` lists it), run `npm uninstall -g dydo`. npm stays at 3.5.1.
+   - Open a new shell, and check that `dydo version` prints 4.0.0.
 
    Change any script or CI job that installs dydo from npm the same way.
 
    The new dydo is stricter at once, in every project on the machine. So before agents work again, run
    these two in each project:
    - `dydo validate`. The new guard refuses every call an agent makes, even reading a file, while
-     `dydo.json` isn't valid JSON or UTF-8, or holds `null` where dydo expects a value. Older versions
-     let that pass. Agents can't repair the file, so correct the errors it names yourself.
+     `dydo.json` isn't valid JSON or UTF-8, or holds `null` where dydo expects a value. Agents can't
+     repair the file, so correct the errors it names yourself.
    - `git ls-files dydo/project/changelog`. While it lists a file that isn't a Markdown page, such as a
      picture or a log, the guard refuses every `gh pr create`, saying "This PR would not match the
      branch in your tree". Move such files elsewhere and commit that, now or in step 6.
 
-   **Don't run `dydo clean` until `dydo version` prints 4.0.0, and tell your agents the same.** The old
-   rules tell them to run it after a merge. In 3.5 and 3.6 it can delete a branch whose commits exist
-   nowhere else, such as an experiment you committed and then reverted, or the single commits of a
-   branch that was squash-merged. If that has happened, `git fsck --lost-found` may still find them,
-   until Git cleans up.
+   **Why no `dydo clean` before 4.0.0:** in 3.5 and 3.6 it can delete a branch whose commits exist nowhere
+   else, such as a reverted experiment or the single commits of a squash-merged branch. Tell your agents
+   too, because the old rules have them run it after a merge. Until Git cleans up,
+   `git fsck --lost-found` may still find lost commits.
 2. **Before the update, start from the 4.0.0 updater.** Open
    `skills/productivity/update-dydo/SKILL.md` from the `v4.0.0` tag, in a clone of dydo's repository
    outside your project. Follow that copy from its step 1, in your own top-level session. Leave your
@@ -62,8 +66,8 @@ on it.
    tests your project wrote stay.
 
    One rule of the updater to narrow: if `dydo.json` records a `dydoVersion`, use only the upgrade steps
-   and merge normalisations of the releases after it, however old a page's base is. Otherwise years-old
-   rules run again and change the project's own wording and punctuation.
+   and merge normalisations of the releases after it, however old a page's base is. Older ones would
+   change the project's own wording.
 3. **During the merge, follow these moves, splits and rewrites.** Carry the project's edits to the new
    place. Before you remove an old path, search every tracked file for it, code, tests and CI included.
    A project's own test may read the page. Show the user each hit outside the docs and ask before
@@ -118,8 +122,8 @@ on it.
      extension" on a file that exists means the page links to something other than a document or an
      image. Name such a file in inline code instead.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
-     logs and archives, and pictures too. So does a page with the executable bit. Until they are gone
-     the guard refuses every `gh pr create`. Ask before removing or moving a file.
+     logs and archives, and pictures too. So does a page with the executable bit. Each stops
+     `gh pr create`, as in step 1. Ask before removing or moving a file.
 7. **After the merge, let large files through.** Four files dydo ships are over the token limit. With
    the user's OK, list those the project gained or changed in `token-limit.ignore` at the project root,
    each under its own `#` line with the reason:
@@ -152,13 +156,13 @@ on it.
     `dydo.json`, so give the user the line to change. Without a `testing.runner`, skip this step.
 12. **After the merge, move scripts from `dydo clean` to `dydo archive clean`,** with the user's OK. The
     arguments stay the same, and `dydo clean --archive` becomes `dydo archive list`. The old name still
-    works, so this can wait. Two answers changed:
+    works, so this can wait. A script that writes `dydo` twice, as in `dydo dydo check`, can't: that now
+    runs nothing and exits 2. Two answers of `clean` changed:
     - For a worktree in T3's folder both now exit 0 and remove nothing, where `dydo clean` exited 2.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
       has unresolved conflicts.
 
-    If the user works in T3 Code, tell them that T3 removes its own
-    worktrees only when they turn that on, and that it deletes ignored files such as `.env` without a copy.
+    For T3 Code users, see [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
     `pr` skill, show the user and update the check and its examples. The door line now comes first,
     `## Merge Danger` became `## Blast Radius`, and `## Independent review` holds one line. A check that
