@@ -115,6 +115,17 @@ public sealed class DecisionCitationTests : IDisposable
         Assert.DoesNotContain("not as an entry", output);
     }
 
+    [Theory]
+    [InlineData(">", 1_000)]
+    [InlineData("\n", 2_000_000)]
+    [Trait("Job", "trap: DYD-3909 an index nested too deep to parse, or without end, stopped the check with exit 2")]
+    public void AnIndexDydoCannotReadToItsEndIsAWarning(string part, int count)
+    {
+        File.AppendAllText(Source("SKILL.md"), "\n" + string.Concat(Enumerable.Repeat(part, count)));
+        var output = Check(Decide("applies: [acme-no]"), errors: 0, warnings: 1);
+        Assert.Contains("skills/engineering/acme-principles/SKILL.md has a part dydo does not read", output);
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
     public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()

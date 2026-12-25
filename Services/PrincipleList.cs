@@ -8,6 +8,8 @@ using Markdig.Syntax.Inlines;
 
 internal sealed class PrincipleList
 {
+    private const int IndexLimit = 1 << 20;
+
     private readonly string _name;
     private readonly string _projectRoot;
     private readonly HashSet<string> _active = new(StringComparer.Ordinal);
@@ -62,9 +64,11 @@ internal sealed class PrincipleList
         }
         try
         {
-            var content = File.ReadAllText(file);
+            using var reader = new StreamReader(file);
+            var buffer = new char[IndexLimit];
+            var content = new string(buffer, 0, reader.ReadBlock(buffer));
             _sources.Add((path, content));
-            if (!ReadGroups(content)) _gaps.Add($"{path} has a part dydo does not read");
+            if (!ReadGroups(content) || reader.Read() >= 0) _gaps.Add($"{path} has a part dydo does not read");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -74,7 +78,15 @@ internal sealed class PrincipleList
 
     private bool ReadGroups(string content)
     {
-        var body = Body(content);
+        MarkdownDocument body;
+        try
+        {
+            body = Body(content);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
         _active.UnionWith(body.OfType<ListBlock>().SelectMany(block => block.OfType<ListItemBlock>()).Select(IndexSlug).OfType<string>());
         var groups = body.SkipWhile(block => block is not HeadingBlock { Level: 2 }).ToList();
         return groups.Count > 0 && body.Take(body.Count - groups.Count).All(block => block is HeadingBlock or ParagraphBlock or CodeBlock)
