@@ -1,24 +1,34 @@
 #!/usr/bin/env python3
 """Bounded real-CLI verification. Run inside the host's shared test FIFO."""
 import argparse
-from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import sys
-import tempfile
 import uuid
 
 import owned_process
-from posix_owner import digest, posix_owned, require, write_json
+from posix_owner import digest, interrupts, posix_owned, require, write_json
+from run_folder import ROOT, allocate, exclusive, owned, require_settled
 
-ROOT = Path(__file__).resolve().parents[4]
-RUNS = Path(tempfile.gettempdir()) / "dydo-verification"
 FIXTURE_FILES = ("dydo.json", "dydo/index.md", ".claude/settings.json", "AGENTS.md", "dydo/files-off-limits.md")
+# All that a child gets of the caller's environment: any other variable may name a folder or file of the user's.
+PASSED = {"PATH", "LD_LIBRARY_PATH", "TMPDIR", "TEMP", "TMP", "SHELL", "USER", "LOGNAME", "TZ", "LANG", "LC_ALL",
+          "LC_CTYPE", "LC_MESSAGES", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR",
+          # Without these .NET does not start on some hosts: where it is, which version may run, no libicu, a kernel or a
+          # container that refuses its memory
+          "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_ARM64", "DOTNET_ROLL_FORWARD", "DOTNET_ROLL_FORWARD_TO_PRERELEASE",
+          "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "DOTNET_SYSTEM_GLOBALIZATION_APPLOCALICU", "CLR_ICU_VERSION_OVERRIDE",
+          "DOTNET_ENABLEWRITEXOREXECUTE", "DOTNET_GCHEAPHARDLIMIT",
+          # Windows
+          "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES",
+          "PROGRAMFILES(X86)", "PROGRAMW6432", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS"}
+# These read the checkout with the user's own Git settings. The diff is Git's own: another program could hide an edit.
+IDENTITY_READS = (["git", "rev-parse", "HEAD"], ["git", "diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD"],
+                  ["git", "ls-files", "--others", "--exclude-standard", "-z"])
 
 
 def run_owned(argv, *, cwd, env, input, output, timeout):
@@ -26,30 +36,10 @@ def run_owned(argv, *, cwd, env, input, output, timeout):
     return adapter(argv, cwd=cwd, env=env, input=input, output=output, timeout=timeout)
 
 
-def no_links(path):
-    """Reject reparse points as well as symlinks, including every existing ancestor."""
-    for part in (path, *path.parents):
-        try:
-            attributes = part.lstat()
-        except FileNotFoundError:
-            continue
-        require(not stat.S_ISLNK(attributes.st_mode), f"Linked path: {part}")
-        require(not getattr(attributes, "st_file_attributes", 0) & 0x400,
-                f"Reparse path: {part}")
-
-
-def inspect_tree(path):
-    no_links(path)
-    for directory, folders, files in os.walk(path, followlinks=False):
-        for name in folders + files:
-            no_links(Path(directory) / name)
-
-
 def candidate(run):
     values = []
-    for arguments in (("rev-parse", "HEAD"), ("diff", "--binary", "HEAD"),
-                      ("ls-files", "--others", "--exclude-standard", "-z")):
-        result = execute(run, "source", ["git", *arguments], ROOT, timeout=30, env=dict(os.environ))
+    for argv in IDENTITY_READS:
+        result = execute(run, "source", argv, ROOT, timeout=30)
         success(result)
         values.append(result.stdout)
     untracked = {name: digest(ROOT / name) for name in values[2].split("\0") if name}
@@ -57,44 +47,26 @@ def candidate(run):
             "diff_sha256": hashlib.sha256(values[1].encode("utf-8", errors="surrogateescape")).hexdigest(), "untracked": untracked}
 
 
-def allocate():
-    no_links(RUNS)
-    RUNS.mkdir(exist_ok=True)
-    run = RUNS / uuid.uuid4().hex
-    run.mkdir()
-    (run / "evidence").mkdir()
-    (run / "scratch").mkdir()
-    write_json(run / "owner.json", {"schema": 1, "run": str(run), "checkout": str(ROOT)})
-    write_json(run / "state.json", {"phase": "starting"})
-    return run
+def child_environment(run):
+    """What a child needs of the caller's environment, with a throwaway home, so that none writes into the user's own."""
+    home = run / "scratch/home"
+    home.mkdir(exist_ok=True)
+    env = {name: value for name, value in os.environ.items() if name.upper() in PASSED}
+    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData/Roaming"),
+               LOCALAPPDATA=str(home / "AppData/Local"), CODEX_HOME=str(run / "scratch/codex-home"),
+               NUGET_PACKAGES=os.environ.get("NUGET_PACKAGES") or str(Path.home() / ".nuget/packages"),
+               UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0",
+               # In a new home the .NET CLI runs its first-time setup, and these parts of it reach past that home.
+               DOTNET_ADD_GLOBAL_TOOLS_TO_PATH="false", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
+               DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="true", DOTNET_CLI_TELEMETRY_OPTOUT="true")
+    if os.name == "nt":
+        # Unproved whether USERPROFILE moves the profile folder; for a shell it does not know, init edits no profile.
+        env["SHELL"] = "dydo-verification-no-shell"
+    return env
 
 
-def owned(value):
-    run = Path(value).absolute()
-    require(run.parent == RUNS.absolute() and re.fullmatch(r"[0-9a-f]{32}", run.name),
-            "Foreign run path")
-    inspect_tree(run)
-    owner = json.loads((run / "owner.json").read_text(encoding="utf-8"))
-    require(owner == {"schema": 1, "run": str(run), "checkout": str(ROOT)},
-            "Foreign run owner")
-    return run
-
-
-@contextmanager
-def exclusive(run):
-    lock = run / "busy"
-    with lock.open("x", encoding="utf-8") as handle:
-        handle.write(str(os.getpid()))
-    try:
-        yield
-    finally:
-        lock.unlink()
-
-
-def execute(run, label, argv, cwd, payload=None, timeout=120, env=None):
-    env = env if env is not None else {**os.environ, "UseSharedCompilation": "false", "MSBUILDDISABLENODEREUSE": "1",
-           "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
-           "CODEX_HOME": str(run / "scratch/codex-home")}
+def execute(run, label, argv, cwd, payload=None, timeout=120):
+    env = dict(os.environ) if argv in IDENTITY_READS and cwd == ROOT else child_environment(run)
     receipt = run / "evidence" / f"{label}-{uuid.uuid4().hex}.json"
     output = receipt.with_suffix("")
     row = {"argv": argv, "cwd": str(cwd), "stdin": payload, "exit": None,
@@ -143,9 +115,11 @@ def launch(run):
     write_json(run / "evidence/candidate.json", source)
     project = run / "scratch/project"
     project.mkdir()
+    # NuGet's audit downloads its data into the home, so in a new one it would need the network each time.
     success(execute(run, "build", ["dotnet", "build", str(ROOT / "DynaDocs.csproj"),
                                   "--configuration", "Release", "--output", str(run / "scratch/bin"),
-                                  "-p:PublishAot=false", "-p:UseSharedCompilation=false", "-nodeReuse:false"], ROOT, timeout=600))
+                                  "-p:NuGetAudit=false", "-p:PublishAot=false",
+                                  "-p:UseSharedCompilation=false", "-nodeReuse:false"], ROOT, timeout=600))
     success(execute(run, "git-init", ["git", "init", "--quiet"], project))
     success(cli(run, "init", ["init", "claude"]))
     installed_hook(run)
@@ -290,6 +264,7 @@ def archive_journey(run):
     git("archive-user", "config", "user.name", "Dydo Verification")
     git("archive-email", "config", "user.email", "verification@example.invalid")
     git("archive-signing", "config", "commit.gpgsign", "false")
+    git("archive-default", "config", "--local", "init.defaultBranch", "primary")
     (project / "file.txt").write_bytes(b"base\n")
     (project / ".gitignore").write_bytes(b"ignored/\n")
     write_json(project / "dydo.json", {"archive": {"reserveBytes": 0, "reservePercent": 0}})
@@ -329,9 +304,7 @@ def archive_journey(run):
 def cleanup(run):
     # Recheck the entire tree immediately before removal; evidence stays outside scratch.
     owned(run)
-    for receipt in (run / "evidence").glob("*/result.json"):
-        result = json.loads(receipt.read_text(encoding="utf-8"))
-        require(result["cleanup_confirmed"], "Process cleanup unconfirmed; retain scratch and evidence")
+    require_settled(run)
     scratch = run / "scratch"
     if scratch.exists():
         shutil.rmtree(scratch)
@@ -352,6 +325,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     require((args.verb == "launch") == (args.run is None), "Only launch allocates a run")
     require((args.verb == "drive") == (args.journey is not None), "Only drive takes a journey")
+    interrupts.catch()
     run = allocate() if args.verb == "launch" else owned(args.run)
     print(json.dumps({"run": str(run), "evidence": str(run / "evidence")}), flush=True)
     with exclusive(run):
