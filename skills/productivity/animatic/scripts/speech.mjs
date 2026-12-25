@@ -136,10 +136,6 @@ async function synthBatch(todo, errors) {
 
 const RETRIES = 3;
 
-// Lines -> WAVs, through whichever voice is in force: built-in voices in
-// parallel (SAPI in one batch), Kokoro in turn. Online voices drop lines now
-// and then (edge-tts: "No audio received"), so a line that fails or comes back
-// empty is retried, with a short backoff, before the run stops.
 // The voices that get the takes' folder as an argument. The project chooses that path, so it is looked at once,
 // before any of them runs.
 const checkTakesFolder = dir => {
@@ -152,6 +148,10 @@ const checkTakesFolder = dir => {
   }
 };
 
+// Lines -> WAVs, through whichever voice is in force: built-in voices in
+// parallel (SAPI in one batch), Kokoro in turn. Online voices drop lines now
+// and then (edge-tts: "No audio received"), so a line that fails or comes back
+// empty is retried, with a short backoff, before the run stops.
 const synthAll = async (jobs) => {
   if (!jobs.length) return;
   checkTakesFolder(path.dirname(jobs[0].wav));
