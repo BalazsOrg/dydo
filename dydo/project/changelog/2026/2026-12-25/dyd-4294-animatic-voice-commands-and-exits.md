@@ -10,17 +10,13 @@ date: 2026-12-25
 
 `/animatic`:
 
-- **`sh` no longer runs a narration line that a `--tts-command` puts in its command** on Linux and macOS. It now gets
-  `{text}` and `{out}` in variables, so a placeholder works bare, in double quotes, inside `"$( … )"` and as the file of a
-  redirect. Where `sh` would lose or run the value, such as in single quotes, a here-document, arithmetic, `[[ ]]` or
-  `eval`, the command is refused before anything is voiced, and the message names a form that works. (DYD-4284,
-  DYD-4649)
-- **Shells, `python`, `node`, `perl`, `flock` and `ssh` in a `--tts-command`** are checked by a coarse rule that errs
-  towards refusing: name the script or the whole code first, and the value after it. One that is given nothing to run
-  is refused, because the line is on its stdin. `ssh` gets the line on stdin only. A command that did otherwise has to
-  change. Nothing is promised of any other program, `awk`, `sed`, `script` and `osascript` among them, of a program
-  named through a variable, or of what a script or code does with the value. On Windows `{text}` between `\"` is
-  refused; a program that reads an argument as code still runs it there. (DYD-4650)
+- **`{text}` and `{out}` in a `--tts-command` reach a program as one argument, whole, or the command is refused.** On
+  Linux and macOS `sh` now gets them in variables that are not exported, never in the command's text, so a placeholder
+  works bare, in double quotes, and inside `$( … )`, backquotes and `( … )`. Anywhere else, such as single quotes, a
+  comment, a here-document, arithmetic, `${ … }` or `[[ … ]]`, the command is refused before anything is voiced, and the message names a form that
+  works. On Windows `{text}` between `\"` is refused. What the command does with the argument is not checked: one that
+  treats it as code, such as `eval`, `sh -c` or `python -c`, still runs a line of narration as code, and so can
+  `node -e` or `perl -e` with a line that starts with `-`, unless `--` stands before it. (DYD-4284, DYD-4663, DYD-4661)
 - **On Windows, a build folder that a voice cannot be given safely** is refused at once, without retries, for espeak as
   well as a voice command, and `say` is told to use `-o`. (DYD-4294)
 - **A voice command that ends before it reads the line** ended the run with a bare `write EPIPE`. It is now judged by

@@ -68,49 +68,33 @@ function underSh(t, command, check) {
   }
 }
 
-// Job: trap: DYD-4578 and DYD-4284, narration inside quotes, a default or a case ran as a command, and a bare
-// placeholder inside "$( … )" was refused.
+// Job: contract: DYD-4663 and DYD-4284, an accepted placeholder arrives as one argument, whole, in any nesting.
 for (const [form, command, heard = HOSTILE] of [
   ["bare", "printf %s {text} > heard"],
   ["inside double quotes", 'printf %s "a {text} b" > heard', `a ${HOSTILE} b`],
   ["in a JSON body built inside \"$( )\"", 'printf %s "$(printf \'{"input":"%s"}\' {text})" > heard', `{"input":"${HOSTILE}"}`],
-  ["quoted inside a quoted default", 'printf %s "${U:-"{text}"}" > heard'],
-  ["bare inside a default", "printf %s ${U:-\"{text}\"} > heard"],
-  ["in a case inside \"$( )\"", 'printf %s "$(case a in a) printf %s "{text}";; esac)" > heard'],
+  ["in a ( ) in quotes in a $( ) in quotes", 'printf %s "$( (printf %s "$(printf %s "{text}")") )" > heard'],
   ["in backquotes", 'printf %s "`printf %s {text}`" > heard'],
   ["in a function", "f() { printf %s {text} > heard; }; f"],
   ["as an argument of sh -c", "sh -c 'printf %s \"$1\" > heard' sh {text}"],
-  ["after a comment and a line continuation", "# say it\nprintf %s \\\n {text} > heard"],
-  ["piped into a script of its own", "printf %s {text} | sh -c 'cat > heard'"],
-  ["before a clobbering redirect", "printf %s {text} >| heard"],
-  ["after a listed program's name that is only looked up", "command -v python3 > /dev/null; printf %s {text} > heard"],
-  ["after a script's own -c", "printf 'printf %%s \"$2\" > heard' > speak.sh; sh speak.sh -c {text}"],
+  ["after a comment and a line continuation", "# it's a note\nprintf %s \\\n {text} > heard"],
+  ["after arithmetic, a default and $$", "printf '%.0s%.0s%.0s%s' $(( (1 + 2) * 3 )) \"${U:-a b}\" \"$$\" {text} > heard"],
+  ["on the line that begins a here-document", "cat > drop <<'E' && printf %s {text} > heard\nit's\nE"],
 ]) {
   test(`a placeholder ${form} reaches sh as one value and runs nothing`, onSh, t => {
     underSh(t, command, (f, why) => assert.equal(fs.existsSync(f.file("heard")) && f.read("heard"), heard, why));
   });
 }
 
-// Job: trap: DYD-4578 and DYD-4284, where sh or a program evaluates what an expansion gives, the narration ran.
-for (const command of [
-  ": $(( {text} ))", "echo ${x:{text}}", "x[{text}]=1", 'sh -c "echo {text}"', "sh -c {text}", "bash -lc 'echo {text}'",
-  "python3 -c \"print('{text}')\"", "node -e {text}", 'eval printf %s "{text}"',
-  "ssh voice.example say {text}", 'trap "echo {text}" EXIT', "bash <<< {text}",
-  "cat <<EOF\n{text}\nEOF", "echo '{text}'", "{text} | cat", "env A=1 {text}", "printf -v {text} x", "echo ${text}",
-  // What a substitution gives, a pipe brings or a variable is read as.
-  "trap \"$(printf %s {text})\" EXIT", "sh -c \"$(printf %s {text})\"", "bash <(printf %s {text})", "$(printf %s {text})",
-  "printf %s {text} | sh", "echo {text} | xargs -0 sh -c", "BASH_ENV={text} bash speak.sh", "declare -i n; n={text}",
-  ": \"$\\\n(( {text} ))\"", "time -p {text}", "echo {text} | xargs -I{} sh -c 'echo {}'", 
-  "$SHELL -c {text}", "\\eval {text}", ". /dev/stdin <<< {text}", "echo {text} | (cd .; sh)", "echo {text} |& sh",
-  "printf -v{text} x", "r={text}; echo ${!r}",
-  // DYD-4650: the code or the pipe in another spelling, and sh's own.
-  "flock lock -c \"echo {text}\"", "flock -w 5 lock -c \"echo {text}\"", "sh -ce \"echo {text}\"", "bash +x -c \"echo {text}\"",
-  "bash -co pipefail {text}", "bash -c -o pipefail {text}", "\"${SHELL:-sh}\" -c {text}", "\"$(command -v sh)\" -c {text}",
-  "python3 -c\"print('{text}')\"", "node --eval=\"f('{text}')\"", "node -e 1 -e {text}", "perl -e\"print '{text}'\"",
-  "echo {text} | sh -s x", "echo {text} | bash -o pipefail", "echo {text} | python3 - {out}", "echo {text} | node -r fs",
-  "echo {text} | bash -c sh", "echo {text} | python3 -ic pass", "echo {text} | if true; then sh; fi", "f() { sh; }; echo {text} | f", "echo {text} | tee >(sh)",
-  "echo {text} | ssh -p 22 voicebox", "echo {text} | ssh voicebox 'bash -s'",
-  "[[ -n x && -v {text} ]]", "a=(x [{text}]=1)", "alias a={text}", "$(:)eval {text}", "declare -a a={text}", "exec -a x {text}",
+// Job: contract: DYD-4663 and DYD-4284, where a value would not arrive as one argument, or this check cannot tell, the
+// command is refused with a reason and a way out that is accepted.
+for (const [command, reason] of [
+  ["echo '{text}'", "single quotes"], ["speak # {text}", "comment"], ["echo $(( {text} ))", "arithmetic"], ["(( {text} ))", "arithmetic"],
+  ["echo ${x:-{text}}", "in ${ }"], ["[[ -n {text} ]]", "[[ ]]"], ["V[{text}]=1", "subscript"], ["echo ${text}", "$ or \\"], ["echo \\{text}", "$ or \\"],
+  ["cat <<E\n{text}\nE", "here-document"], ["cat <<E\nit's\nE\nspeak {text}", "here-document"], ["cat << {text}", "here-document"],
+  ['echo "$(case a in a) echo {text};; esac)"', "case in ( )"], ["echo $'a\\'b' {text}", "$'"], ["echo `echo \\$x` {text}", "in backquotes"],
+  ['echo "${x:-"a"}" {text}', "quotes in ${ }"], ["echo $\\\n(( {text} ))", "ends in \\"], ["echo $(( 'a' )) {text}", "in (( ))"],
+  ['echo "$$(" {text}', "$$("],
 ]) {
   test(`sh is refused a placeholder in ${JSON.stringify(command)}, and the way out it is told is accepted`, onSh, () => {
     const fill = item => fillCommand(item, { out: "o", text: "t" });
@@ -121,17 +105,15 @@ for (const command of [
       why = error.message;
     }
     assert.match(why ?? "accepted", /^\{text\} in --tts-command cannot stand there: /);
-    // Joining two lines needs no example.
-    if (!why.endsWith("Join the lines")) fill(/, as in (.*)$/.exec(why)[1]);
+    assert.ok(why.includes(reason), why);
+    fill(/, as in (.*)$/.exec(why)[1]);
   });
 }
 
-// Job: trap: DYD-4650, the file of a redirection never reaches the program, and the check refused it after ssh. DYD-4649's
-// eval is an argument.
+// Job: trap: DYD-4663, safe commands were refused for a program's name among their words.
 for (const command of [
-  "ssh voicebox speak > {out}.mp3", "tr a b | ssh -p 22 voicebox speak > {out}.mp3", "sh -c speak >{out}.wav", "python3 -c 'f()' 2> {out}.log",
-  "node -e 'f()' > {out}.wav", "perl -ne 'print' > {out}.txt", "flock lock speak > {out}.wav", "read -r T < {out}.txt", "speak --mode eval {text}",
-  "python3 - {text} {out}.wav <<'PY'\nimport sys\nPY",
+  "ssh voicebox speak > {out}.mp3", "speak -v ash {text}", "node --require dotenv/config speak.mjs {text}", "flock {out}.lock speak {text}",
+  "case $LANG in en*) speak {text};; esac",
 ]) {
   test(`sh accepts ${JSON.stringify(command)}`, onSh, () => {
     fillCommand(command, { out: "o", text: "t" });
