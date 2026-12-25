@@ -60,11 +60,11 @@ class DriverCheckout:
         return subprocess.run(self.command(verb, run), cwd=self.repo, env={**self.env, **extra},
                               capture_output=True, text=True, timeout=120)
 
-    def ready(self, candidate=None, hook="dydo guard --host claude"):
+    def ready(self, candidate=None, hook="dydo guard --host claude", version_exit=0):
         """A launched run that passes every Doctor check: the candidate as committed, a built
         `dydo.dll` whose hash state records, the mock Git folder, the hook init installs and the
         generated files' hashes. The `dotnet` on the case's PATH is a stand-in that prints a version
-        and exits with $STANDIN_DOTNET_EXIT."""
+        and exits with `version_exit`."""
         project = self.run_path / "scratch/project"
         (project / ".git").mkdir()
         (project / ".claude").mkdir()
@@ -81,7 +81,7 @@ class DriverCheckout:
         build = {"dydo.dll": hashlib.sha256(b"built candidate").hexdigest()}
         (self.run_path / "state.json").write_text(json.dumps(
             {"phase": "ready", "candidate": candidate or self.current_candidate(), "build": build, "fixture": fixture}))
-        self.dotnet("import os, sys\nprint('4.0.0-standin')\nsys.exit(int(os.environ.get('STANDIN_DOTNET_EXIT', '0')))\n")
+        self.dotnet(f"print('4.0.0-standin')\nraise SystemExit({version_exit})\n")
 
     def dotnet(self, code):
         """Put a stand-in for dotnet, the Python `code`, on the case's PATH."""

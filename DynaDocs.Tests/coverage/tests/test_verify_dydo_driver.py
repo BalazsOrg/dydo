@@ -108,26 +108,37 @@ class VerifyDydoDriverTests(DriverCheckout, unittest.TestCase):
 
         outcome = self.driver("doctor", self.run_path)
         self.fresh_run()
-        self.ready()
-        failing = self.driver("doctor", self.run_path, STANDIN_DOTNET_EXIT="1")
+        self.ready(version_exit=1)
+        failing = self.driver("doctor", self.run_path)
 
         self.assertEqual(0, outcome.returncode, outcome.stderr)
         self.assertNotEqual(0, failing.returncode)
         self.assertEqual(1, len(self.receipts("dotnet")))
         self.assertTrue(list((self.run_path / "evidence").glob("failure-*.json")))
 
+    def test_the_candidate_is_read_as_the_callers_own_git_reads_it(self):
+        """Job: trap: DYD-4567, without the caller's global Git settings a globally ignored file voided a run, and a checkout that needs safe.directory failed at launch"""
+        ignore = Path(self.env["HOME"]) / ".config/git/ignore"
+        ignore.parent.mkdir(parents=True)
+        ignore.write_text("*.swp\n")
+        self.ready()
+        (self.repo / ".notes.swp").write_text("editor")
+
+        outcome = self.driver("doctor", self.run_path)
+
+        self.assertEqual(0, outcome.returncode, outcome.stderr)
+
     def launch(self, **extra):
         """`launch` with a stand-in for dotnet: its build writes `dydo.dll`, its `init` writes the files
-        launch checks, and every call appends to `.bashrc` in each folder a real one takes for the
-        user's own, then logs the package folder it was given. Returns the outcome and those folders."""
+        launch checks, and every call appends to `.bashrc` in each folder of the caller's home that a
+        variable names, then logs the package folder it was given. Returns the outcome and those folders."""
         log = self.fixture.scratch / "packages.log"
-        self.dotnet(f"LOG = {str(log)!r}\n" + """import json, os, sys
+        self.dotnet(f"LOG, HOME = {str(log)!r}, {self.env['HOME']!r}\n" + """import json, os, sys
 from pathlib import Path
-for name in ("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
-             "CLAUDE_CONFIG_DIR", "CODEX_HOME", "DOTNET_CLI_HOME"):
-    if os.environ.get(name):
-        Path(os.environ[name]).mkdir(parents=True, exist_ok=True)
-        with open(Path(os.environ[name]) / ".bashrc", "a") as profile:
+for name, value in os.environ.items():
+    if value.startswith(HOME) and name != "NUGET_PACKAGES":
+        Path(value).mkdir(parents=True, exist_ok=True)
+        with open(Path(value) / ".bashrc", "a") as profile:
             profile.write("# dydo shell completions\\n")
 with open(LOG, "a") as log:
     log.write(os.environ.get("NUGET_PACKAGES", "") + "\\n")
@@ -148,9 +159,11 @@ elif sys.argv[2] == "init":
         """Job: trap: DYD-4428, launch's `dydo init` ran against the caller's real home and edited their shell profile"""
         home = Path(self.env["HOME"])
         (home / ".bashrc").write_text("# my own\n")
+        # The last one stands for every variable that no one thought of.
         folders = {name: str(home / name.lower()) for name in (
             "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
-            "DOTNET_CLI_HOME")}
+            "DOTNET_CLI_HOME", "NUGET_HTTP_CACHE_PATH", "NUGET_SCRATCH", "GIT_CONFIG_GLOBAL", "APPDATA", "LOCALAPPDATA",
+            "SOME_TOOL_HOME")}
 
         outcome, calls = self.launch(USERPROFILE=str(home), **folders)
 

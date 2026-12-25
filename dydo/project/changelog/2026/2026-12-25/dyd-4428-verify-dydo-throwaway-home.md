@@ -12,6 +12,8 @@ On Linux, the first step of `/verify-dydo` ran `dydo init` in your own home, and
 to your `.bashrc` or `.zshrc`, or made a `.bash_profile` that hid your `.profile`. The skill's page said it changed
 nothing. Every program its driver, `control_dydo.py`, starts now gets a throwaway home inside the run's scratch
 folder, which `cleanup` deletes. Only NuGet's package folder is still shared, so a launch downloads no package you have.
+The programs also get only the variables they need. Git alone, where it reads which candidate is tested, still runs
+with your own settings.
 
 If you ran the driver on Linux or macOS before, look in those files for the line `# dydo shell completions` and the
 `eval` line below it. Remove both if you did not want them, and a `.bash_profile` that holds nothing else.

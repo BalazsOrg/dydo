@@ -15,17 +15,23 @@ From the candidate checkout, use the CPython pin in
 server, port or global installation is needed. Launch builds this checkout once in Release with
 compiler servers disabled, creates an ordinary mock Git repository, and runs real `init claude`.
 
-Every child, that `init` included, gets a throwaway home inside the run's scratch folder. `HOME`,
-`USERPROFILE` and `CODEX_HOME` point into it, and variables that name another folder of the user's,
-such as `XDG_DATA_HOME`, are dropped, so the user's global Git and NuGet settings do not apply. Children
-share one folder with the user: NuGet's packages, `NUGET_PACKAGES` or else `~/.nuget/packages`. The
+Every child, that `init` included, gets a throwaway home inside the run's scratch folder; the Git reads
+that identify the candidate are the one exception. `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` and
+`CODEX_HOME` point into the scratch folder. Of the caller's other variables a child gets only those
+listed as `PASSED` in `control_dydo.py`: programs, temporary folder, shell, language and network. So the
+user's global Git and NuGet settings do not apply. The three identity reads (`IDENTITY_READS`) get the
+caller's environment whole: they see the checkout as the user's own Git does, and write to no home.
+
+Children share NuGet's package folder with the user: `NUGET_PACKAGES` or else `~/.nuget/packages`. The
 build takes packages from there without a download and, like any `dotnet build`, adds a missing one.
 It skips NuGet's vulnerability audit, which would need the network on every launch.
 
 On Windows no variable moves the profile folder. There `init` gets a `SHELL` it does not know, so it
-edits no profile; what else a child writes to that folder is unproved. Machine-mode storage lies in
-the throwaway home on Linux and macOS, and in the real one on Windows; the driver never executes a
-mode setter.
+edits no profile; what else a child writes to that folder is unproved.
+
+Machine-mode storage lies in the throwaway home on Linux only. On Windows and, by .NET's source, on macOS
+no variable that the driver sets moves it, so a mode setter would change the user's **real** mode, for
+every agent on the machine. The driver never executes one.
 
 On a systemd host, run each drive and probe capped too: `[env MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false] systemd-run --user --scope --slice=<agent slice> -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=continue timeout 120 <cmd>`, with `timeout 900` for `launch`, which builds. A cap hit is a finding; never raise the cap.
 Use your session's agent slice: the nearest `.slice` in `/proc/self/cgroup` within the user manager

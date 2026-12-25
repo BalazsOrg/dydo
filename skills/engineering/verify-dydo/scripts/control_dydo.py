@@ -15,9 +15,15 @@ from posix_owner import digest, interrupts, posix_owned, require, write_json
 from run_folder import ROOT, allocate, exclusive, owned, require_settled
 
 FIXTURE_FILES = ("dydo.json", "dydo/index.md", ".claude/settings.json", "AGENTS.md", "dydo/files-off-limits.md")
-# Each names a folder of the user's own; unset, it falls under HOME.
-HOME_FOLDERS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR",
-                "DOTNET_CLI_HOME", "NUGET_HTTP_CACHE_PATH")
+# All that a child gets of the caller's environment: any other variable may name a folder or file of the user's.
+PASSED = {"PATH", "LD_LIBRARY_PATH", "DOTNET_ROOT", "TMPDIR", "TEMP", "TMP", "SHELL", "USER", "LOGNAME", "TZ", "LANG",
+          "LC_ALL", "LC_CTYPE", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR",
+          # Windows
+          "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES",
+          "PROGRAMFILES(X86)", "PROGRAMW6432", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS"}
+# These read the checkout as the user's own Git does, with their settings, and write nothing into a home.
+IDENTITY_READS = (["git", "rev-parse", "HEAD"], ["git", "diff", "--binary", "HEAD"],
+                  ["git", "ls-files", "--others", "--exclude-standard", "-z"])
 
 
 def run_owned(argv, *, cwd, env, input, output, timeout):
@@ -27,9 +33,8 @@ def run_owned(argv, *, cwd, env, input, output, timeout):
 
 def candidate(run):
     values = []
-    for arguments in (("rev-parse", "HEAD"), ("diff", "--binary", "HEAD"),
-                      ("ls-files", "--others", "--exclude-standard", "-z")):
-        result = execute(run, "source", ["git", *arguments], ROOT, timeout=30)
+    for argv in IDENTITY_READS:
+        result = execute(run, "source", argv, ROOT, timeout=30)
         success(result)
         values.append(result.stdout)
     untracked = {name: digest(ROOT / name) for name in values[2].split("\0") if name}
@@ -38,16 +43,17 @@ def candidate(run):
 
 
 def child_environment(run):
-    """The caller's environment with a throwaway home, so that no child writes into the user's own."""
+    """What a child needs of the caller's environment, with a throwaway home, so that none writes into the user's own."""
     home = run / "scratch/home"
     home.mkdir(exist_ok=True)
-    env = {name: value for name, value in os.environ.items() if name not in HOME_FOLDERS}
-    env.update(HOME=str(home), USERPROFILE=str(home), CODEX_HOME=str(run / "scratch/codex-home"),
+    env = {name: value for name, value in os.environ.items() if name.upper() in PASSED}
+    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData/Roaming"),
+               LOCALAPPDATA=str(home / "AppData/Local"), CODEX_HOME=str(run / "scratch/codex-home"),
                NUGET_PACKAGES=os.environ.get("NUGET_PACKAGES") or str(Path.home() / ".nuget/packages"),
                UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0",
                # In a new home the .NET CLI runs its first-time setup, and these parts of it reach past that home.
                DOTNET_ADD_GLOBAL_TOOLS_TO_PATH="false", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
-               DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="true")
+               DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="true", DOTNET_CLI_TELEMETRY_OPTOUT="true")
     if os.name == "nt":
         # No variable moves a Windows profile folder; for a shell it does not know, init edits no profile.
         env["SHELL"] = "dydo-verification-no-shell"
@@ -55,7 +61,7 @@ def child_environment(run):
 
 
 def execute(run, label, argv, cwd, payload=None, timeout=120):
-    env = child_environment(run)
+    env = dict(os.environ) if argv in IDENTITY_READS and cwd == ROOT else child_environment(run)
     receipt = run / "evidence" / f"{label}-{uuid.uuid4().hex}.json"
     output = receipt.with_suffix("")
     row = {"argv": argv, "cwd": str(cwd), "stdin": payload, "exit": None,
