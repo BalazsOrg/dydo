@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """Bounded real-CLI verification. Run inside the host's shared test FIFO."""
 import argparse
-from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import sys
-import tempfile
 import uuid
 
 import owned_process
-from posix_owner import digest, posix_owned, require, write_json
+from posix_owner import digest, interrupts, posix_owned, require, write_json
+from run_folder import ROOT, allocate, exclusive, owned, require_settled
 
-ROOT = Path(__file__).resolve().parents[4]
-RUNS = Path(tempfile.gettempdir()) / "dydo-verification"
 FIXTURE_FILES = ("dydo.json", "dydo/index.md", ".claude/settings.json", "AGENTS.md", "dydo/files-off-limits.md")
 # Each names a folder of the user's own; unset, it falls under HOME.
 HOME_FOLDERS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR",
@@ -27,25 +23,6 @@ HOME_FOLDERS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE
 def run_owned(argv, *, cwd, env, input, output, timeout):
     adapter = posix_owned if sys.platform in ("linux", "darwin") else owned_process.run_owned
     return adapter(argv, cwd=cwd, env=env, input=input, output=output, timeout=timeout)
-
-
-def no_links(path):
-    """Reject reparse points as well as symlinks, including every existing ancestor."""
-    for part in (path, *path.parents):
-        try:
-            attributes = part.lstat()
-        except FileNotFoundError:
-            continue
-        require(not stat.S_ISLNK(attributes.st_mode), f"Linked path: {part}")
-        require(not getattr(attributes, "st_file_attributes", 0) & 0x400,
-                f"Reparse path: {part}")
-
-
-def inspect_tree(path):
-    no_links(path)
-    for directory, folders, files in os.walk(path, followlinks=False):
-        for name in folders + files:
-            no_links(Path(directory) / name)
 
 
 def candidate(run):
@@ -58,40 +35,6 @@ def candidate(run):
     untracked = {name: digest(ROOT / name) for name in values[2].split("\0") if name}
     return {"head": values[0].strip(),
             "diff_sha256": hashlib.sha256(values[1].encode("utf-8", errors="surrogateescape")).hexdigest(), "untracked": untracked}
-
-
-def allocate():
-    no_links(RUNS)
-    RUNS.mkdir(exist_ok=True)
-    run = RUNS / uuid.uuid4().hex
-    run.mkdir()
-    (run / "evidence").mkdir()
-    (run / "scratch").mkdir()
-    write_json(run / "owner.json", {"schema": 1, "run": str(run), "checkout": str(ROOT)})
-    write_json(run / "state.json", {"phase": "starting"})
-    return run
-
-
-def owned(value):
-    run = Path(value).absolute()
-    require(run.parent == RUNS.absolute() and re.fullmatch(r"[0-9a-f]{32}", run.name),
-            "Foreign run path")
-    inspect_tree(run)
-    owner = json.loads((run / "owner.json").read_text(encoding="utf-8"))
-    require(owner == {"schema": 1, "run": str(run), "checkout": str(ROOT)},
-            "Foreign run owner")
-    return run
-
-
-@contextmanager
-def exclusive(run):
-    lock = run / "busy"
-    with lock.open("x", encoding="utf-8") as handle:
-        handle.write(str(os.getpid()))
-    try:
-        yield
-    finally:
-        lock.unlink()
 
 
 def child_environment(run):
@@ -350,9 +293,7 @@ def archive_journey(run):
 def cleanup(run):
     # Recheck the entire tree immediately before removal; evidence stays outside scratch.
     owned(run)
-    for receipt in (run / "evidence").glob("*/result.json"):
-        result = json.loads(receipt.read_text(encoding="utf-8"))
-        require(result["cleanup_confirmed"], "Process cleanup unconfirmed; retain scratch and evidence")
+    require_settled(run)
     scratch = run / "scratch"
     if scratch.exists():
         shutil.rmtree(scratch)
@@ -373,6 +314,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     require((args.verb == "launch") == (args.run is None), "Only launch allocates a run")
     require((args.verb == "drive") == (args.journey is not None), "Only drive takes a journey")
+    interrupts.catch()
     run = allocate() if args.verb == "launch" else owned(args.run)
     print(json.dumps({"run": str(run), "evidence": str(run / "evidence")}), flush=True)
     with exclusive(run):

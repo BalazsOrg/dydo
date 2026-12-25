@@ -1,5 +1,5 @@
 """The POSIX owner of one verification subprocess: its session, process group and streams."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
@@ -27,6 +27,38 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+class Interrupts:
+    """SIGINT, SIGTERM and SIGHUP: the first raises KeyboardInterrupt, or waits for the owner to read `requested` while
+    it holds a child; later ones change nothing, so the cleanup that the first one starts runs to its end."""
+    held = requested = False
+
+    def catch(self):
+        if os.name == "nt":
+            return
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            if signal.getsignal(number) != signal.SIG_IGN:  # as under nohup
+                # A caught signal is back to its default in a child, unlike an ignored or blocked one.
+                signal.signal(number, self.receive)
+
+    def receive(self, _number, _frame):
+        first, self.requested = not self.requested, True
+        if first and not self.held:
+            raise KeyboardInterrupt
+
+    @contextmanager
+    def hold(self):
+        self.held = True
+        try:
+            yield
+        finally:
+            self.held = False
+        if self.requested:
+            raise KeyboardInterrupt
+
+
+interrupts = Interrupts()
+
+
 def posix_members(pgid):
     """Keep the unreaped leader's PID reserved until its group has stopped."""
     if sys.platform == "darwin":
@@ -46,6 +78,16 @@ def posix_members(pgid):
     return members
 
 
+def settled(result):
+    """Refuse a receipt whose processes may still run. A driver that was killed left its last one unfinished: there
+    the child's group tells."""
+    if result.get("finished", True):
+        require(result["cleanup_confirmed"], "Process cleanup unconfirmed; retain scratch and evidence")
+        return
+    running = [pid for pid, state in posix_members(result["root_identity"]["pgid"]).items() if not state.startswith("Z")]
+    require(not running, f"A killed driver's child still runs, as {running}; end it, then clean up")
+
+
 def posix_drain(selector, seconds):
     for key, _ in selector.select(max(0, min(seconds, 0.05))):
         data = os.read(key.fileobj.fileno(), 65536)
@@ -55,8 +97,10 @@ def posix_drain(selector, seconds):
             selector.unregister(key.fileobj)
 
 
-def posix_observe(process, selector, result, deadline):
+def posix_observe(process, selector, result, deadline, interruptible=False):
     while True:
+        if interruptible and interrupts.requested:
+            raise KeyboardInterrupt
         members = posix_members(process.pid)
         result["members_observed"].update({str(pid): state for pid, state in members.items()})
         # Zombies cannot execute or hold streams. Adopted descendants are reaped by the OS,
@@ -94,43 +138,30 @@ def posix_finish(process, selector, result):
 
 
 def posix_native(request, env, output, result):
-    with ExitStack() as stack:
+    with ExitStack() as stack, interrupts.hold():
         selector = stack.enter_context(selectors.DefaultSelector())
         stdin = stack.enter_context((output / "stdin.txt").open("rb"))
         stdout = stack.enter_context((output / "stdout.log").open("wb", buffering=0))
         stderr = stack.enter_context((output / "stderr.log").open("wb", buffering=0))
-        # Defer SIGINT across Popen's handle handoff. A caught handler resets on exec,
-        # unlike an ignored signal or a blocked mask, so the child keeps normal signals.
-        interrupted = []
-        defer = lambda number, _frame: interrupted.append(number)
-        previous = signal.signal(signal.SIGINT, defer)
-        process = None
+        process = subprocess.Popen(request["argv"], cwd=request["cwd"], env=env,
+                                   stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   start_new_session=True)
         try:
-            process = subprocess.Popen(request["argv"], cwd=request["cwd"], env=env,
-                                       stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                       start_new_session=True)
+            result["cleanup_confirmed"] = False
             result["root_identity"] = {"pid": process.pid, "pgid": process.pid,
                                        "sid": process.pid, "executable": request["argv"][0]}
+            write_json(output / "result.json", result)
             for stream, target in ((process.stdout, stdout), (process.stderr, stderr)):
                 stack.callback(stream.close)
                 selector.register(stream, selectors.EVENT_READ, target)
-            signal.signal(signal.SIGINT, previous)
-            if interrupted:
-                raise KeyboardInterrupt()
-            posix_observe(process, selector, result, time.monotonic() + request["execution_seconds"])
+            posix_observe(process, selector, result, time.monotonic() + request["execution_seconds"],
+                          interruptible=True)
         except subprocess.TimeoutExpired:
             result["failure_category"] = "timeout"
         except (Exception, KeyboardInterrupt) as error:
             result.update(failure_category=type(error).__name__, error=str(error))
         finally:
-            signal.signal(signal.SIGINT, defer)
-            try:
-                if process is not None:
-                    posix_finish(process, selector, result)
-                if interrupted and result["failure_category"] is None:
-                    result["failure_category"] = "KeyboardInterrupt"
-            finally:
-                signal.signal(signal.SIGINT, previous)
+            posix_finish(process, selector, result)
 
 
 def posix_owned(argv, *, cwd, env, input, output, timeout):
@@ -148,7 +179,8 @@ def posix_owned(argv, *, cwd, env, input, output, timeout):
               "containment": "POSIX session/process group",
               "containment_limits": "escaped sessions or process groups and abrupt owner death are not contained; "
                                     "zombie descendants await OS reaping; no Windows Job guarantees",
-              "members_observed": {}, "cleanup_confirmed": False, "root_reaped": False,
+              # Confirmed until a process starts: with none there is nothing to clean up.
+              "members_observed": {}, "cleanup_confirmed": True, "root_reaped": False, "finished": False,
               "group_quiescent": False, "streams_complete": False, "failure_category": None}
     try:
         (output / "stdin.txt").write_bytes(input.encode("utf-8"))
@@ -157,13 +189,12 @@ def posix_owned(argv, *, cwd, env, input, output, timeout):
         result.update(failure_category=type(error).__name__, error=str(error))
         raise
     finally:
+        result["finished"] = True
         write_json(output / "result.json", result)
     stdout = (output / "stdout.log").read_bytes().decode("utf-8", errors="surrogateescape")
     stderr = (output / "stderr.log").read_bytes().decode("utf-8", errors="surrogateescape")
     if not result["cleanup_confirmed"]:
         raise RuntimeError("Owned process cleanup unconfirmed; retain scratch and inspect evidence")
-    if result["failure_category"] == "KeyboardInterrupt":
-        raise KeyboardInterrupt()
     if result["failure_category"] == "timeout":
         raise subprocess.TimeoutExpired(argv, timeout, output=stdout, stderr=stderr)
     if result["failure_category"]:

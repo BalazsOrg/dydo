@@ -69,5 +69,5 @@ the commands as text. Even `dydo merge` with both `--match-head-commit` and
    as unverified if the summary or guard receipts are missing, incomplete or inconsistent,
    or if any guard receipt or verdict is unexpected.
 
-Follow the skill's Windows launch instructions. Synthetic events cannot prove that a live host
+Follow the skill's launch instructions. Synthetic events cannot prove that a live host
 sends `agent_id` for every sub-agent.
