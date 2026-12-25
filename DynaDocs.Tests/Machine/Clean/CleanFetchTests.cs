@@ -85,6 +85,8 @@ public sealed class CleanFetchTests : IDisposable
     [InlineData("+refs/heads/topic:refs/remotes/origin/topic", null, false)]
     [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
+    [InlineData("++refs/heads/*:refs/remotes/origin/*", null, false)]
+    [InlineData("+refs/heads/*:refs/remotes/origin/*", "^master", false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/master", null, true)]
     [InlineData("+refs/heads/mas*:refs/remotes/origin/mas*", null, true)]
     [Trait("Job", "trap: DYD-4092 and DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]

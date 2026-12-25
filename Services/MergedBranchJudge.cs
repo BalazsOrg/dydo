@@ -17,8 +17,9 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private bool _prepared;
 
     /// <summary>
-    /// The copy of origin's default branch, which holds a commit as long as origin does; null when origin did not say in a real
-    /// run which one that is, since a stand-in may be a branch it has dropped. A dry run goes by what it finds.
+    /// The copy of origin's default branch, which holds a commit as long as origin does; null when the fetch setting does not take
+    /// that branch, and when origin did not say in a real run which one it is, since a stand-in may be a branch it has dropped.
+    /// A dry run goes by what it finds.
     /// </summary>
     public string? DefaultCopy
     {
@@ -29,7 +30,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         }
     }
 
-    /// <summary>The branch origin's default is, as this run judges by it, or null when origin has none it could name.</summary>
+    /// <summary>The branch origin's default is, as this run judges by it, or null when it judges by none.</summary>
     public string? DefaultBranchName
     {
         get
@@ -129,14 +130,20 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
 
     private const string NextStep = "; delete the branch yourself once origin has its commits";
 
-    // Whether a fetch by these settings brings the copy up to date with the branch of that name on origin.
+    // Whether a fetch by these settings brings the copy up to date with the branch of that name on origin. A line that does not
+    // spell out both full names, as Git reads them, counts as one that does not, and a ^ line of another form as one that may leave it out.
     private static bool Taken(string[] settings, string target)
     {
         var branch = "refs/heads/" + target[(target.IndexOf('/') + 1)..];
-        return !settings.Any(setting => setting.StartsWith('^') && Matched(setting[1..], branch) != null)
-            && settings.Where(setting => !setting.StartsWith('^')).Select(setting => setting.TrimStart('+').Split(':', 2))
-                .Any(sides => Matched(sides[0], branch) is { } part && sides[1].Replace("*", part, StringComparison.Ordinal) == "refs/remotes/" + target);
+        return settings.Where(setting => setting.StartsWith('^')).All(setting => setting.StartsWith("^refs/", StringComparison.Ordinal) && !setting.Contains(':') && Matched(setting[1..], branch) == null)
+            && settings.Any(setting => Brings(setting, branch, "refs/remotes/" + target));
     }
+
+    // Git takes one leading +; a second one belongs to the name, which then matches nothing.
+    private static bool Brings(string setting, string branch, string copy) =>
+        (setting.StartsWith('+') ? setting[1..] : setting).Split(':') is [var source, var destination]
+        && source.Contains('*') == destination.Contains('*')
+        && Matched(source, branch) is { } part && destination.Replace("*", part, StringComparison.Ordinal) == copy;
 
     // What the star of a refspec's side stands for in the name, or null when the side does not match it.
     private static string? Matched(string side, string name)
