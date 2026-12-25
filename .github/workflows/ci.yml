@@ -85,7 +85,7 @@ jobs:
           TLA2TOOLS: ${{ steps.statechart.outputs.tla2tools }}
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
-        run: ${{ matrix.python }} DynaDocs.Tests/coverage/gap_check.py test --stack statechart
+        run: ${{ matrix.python }} DynaDocs.Tests/coverage/code_check.py test --stack statechart
 
       # Windows runs the selection statechart-platforms.json names, the tests that reach the
       # statechart's Windows-native code; Linux runs the whole suite. Each selected name must run once

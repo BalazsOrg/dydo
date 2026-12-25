@@ -48,7 +48,7 @@ gives no project off-limits patterns.
   ],
   "nudges": [],
   "testing": {
-    "runner": ["python", "scripts/gap_check.py"]
+    "runner": ["python", "scripts/code_check.py"]
   },
   "clean": {
     "archiveSizeCapMb": 1024

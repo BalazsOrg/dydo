@@ -18,7 +18,7 @@ parameter limits belong to `gate static`. See
 [DR 048's platform measurement amendment](../project/decisions/048-one-level-static-gates-certainly-wrong-no-escape-hatch.md)
 for the measurement rules and its 2026-12-09 amendment for what they now decide.
 
-Run the ordinary `gap_check.py report coverage --stack python` on Linux and Windows against the
+Run the ordinary `code_check.py report coverage --stack python` on Linux and Windows against the
 same candidate. Each invocation still runs the entire native unittest suite. The collector keeps
 the full coverage.py report and counters, then `python_platform.py` partitions the denominator
 and emits `platform_selection` beside the measured modules in `adapters/python-coverage.json`.
@@ -40,7 +40,7 @@ python DynaDocs.Tests/coverage/python_platform.py --linux DynaDocs.Tests/coverag
 Every platform union, Python, .NET and statechart alike, follows `coverage_union.py`. It refuses,
 with exit 2 and no `union.json`, reports that name no candidate, measured a dirty commit or
 different commits, or a checkout that is not that commit's clean root. Whether tests passed is each
-leg's own question: a leg first runs its stack's tests uninstrumented through `gap_check.py test`, as
+leg's own question: a leg first runs its stack's tests uninstrumented through `code_check.py test`, as
 `ci.yml` does, and that step alone decides the leg's job, while its `report coverage` step continues
 on error. Everything else is a note in `union.json`'s `notes` and leaves the union at 0: failed tests
 a report records, a missing or unreadable report, the gaps and notes
@@ -92,11 +92,10 @@ report that does not, a missing report and a denominator that cannot be rebuilt 
 writes `union.json` in the output directory. Run it
 from a clean checkout with no earlier in-place AltCover output (`__Saved`) in `bin/`.
 
-`DynaDocs.Tests/coverage/gap_check.py` is the canonical project testing facade. Its adjacent
-`gap_check.json` is the schema 1 manifest that declares each stack's test, static, coverage and
-mutation adapters. `dydo/reference/gap-check.example.py` is a mechanically derived byte copy of that
-runner for other projects; the [Testing Strategy](../guides/testing-strategy.md) holds the copy rule
-and the adopted policy.
+`DynaDocs.Tests/coverage/code_check.py` is the canonical project testing facade. Its adjacent
+`code_check.json` is the schema 1 manifest that declares each stack's test, static, coverage and
+mutation adapters. `dydo/reference/code-check-example/` holds the copy for other projects;
+[Manifest and adaptation](../guides/testing-facade.md#manifest-and-adaptation) says how to adopt it.
 
 ---
 

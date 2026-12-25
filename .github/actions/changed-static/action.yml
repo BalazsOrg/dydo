@@ -5,7 +5,7 @@ inputs:
     description: Path to the pinned Python interpreter
     required: true
   stack:
-    description: The stack in gap_check.json to measure
+    description: The stack in code_check.json to measure
     required: true
 runs:
   using: composite
@@ -16,7 +16,7 @@ runs:
       env:
         PYTHONDONTWRITEBYTECODE: '1'
       run: >-
-        '${{ inputs.python }}' DynaDocs.Tests/coverage/gap_check.py gate static --stack '${{ inputs.stack }}'
+        '${{ inputs.python }}' DynaDocs.Tests/coverage/code_check.py gate static --stack '${{ inputs.stack }}'
         || echo "::notice::The whole-tree static run exited $?. The next step gates the changed files."
 
     # The same comparison as token-limit.yml: a pull request against its target, a push against what it replaced,

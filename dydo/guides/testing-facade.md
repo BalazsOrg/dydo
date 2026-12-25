@@ -2,8 +2,10 @@
 area: guides
 type: guide
 explains:
+  - DynaDocs.Tests/coverage/code_check.py
+  - DynaDocs.Tests/coverage/code_check_*.py
+  - DynaDocs.Tests/coverage/code_check.json
   - DynaDocs.Tests/coverage/gap_check.py
-  - DynaDocs.Tests/coverage/gap_check.json
   - DynaDocs.Tests/coverage/run_tests.py
   - DynaDocs.Tests/coverage/gate_versions.py
   - DynaDocs.Tests/coverage/requirements.lock
@@ -11,8 +13,7 @@ explains:
   - DynaDocs.Tests/coverage/sync_testing_example.py
   - DynaDocs.Tests/coverage/gate_inventory.py
   - DynaDocs.csproj
-  - dydo/reference/gap-check.example.py
-  - dydo/reference/gap-check.example.json
+  - dydo/reference/code-check-example/*
 ---
 
 # Testing Facade
@@ -44,11 +45,11 @@ instead of PowerShell's `& $py` below:
 
 ```powershell
 $py = ".static-gates/python/Scripts/python.exe"
-& $py DynaDocs.Tests/coverage/gap_check.py all
-& $py DynaDocs.Tests/coverage/gap_check.py gate static
-& $py DynaDocs.Tests/coverage/gap_check.py report coverage
-& $py DynaDocs.Tests/coverage/gap_check.py --force-run
-& $py DynaDocs.Tests/coverage/gap_check.py gate mutation --since BASE
+& $py DynaDocs.Tests/coverage/code_check.py all
+& $py DynaDocs.Tests/coverage/code_check.py gate static
+& $py DynaDocs.Tests/coverage/code_check.py report coverage
+& $py DynaDocs.Tests/coverage/code_check.py --force-run
+& $py DynaDocs.Tests/coverage/code_check.py gate mutation --since BASE
 ```
 
 ## Stable grammar
@@ -131,16 +132,26 @@ Mutation is separate: DynaDocs requires
 no surviving or uncovered changed-code mutants. A stack
 without a reviewed mechanism reports that gate as unavailable until adoption.
 
-`DynaDocs.Tests/coverage/gap_check.py` is the canonical runner and
-`dydo/reference/gap-check.example.py` is its derived copy, not a second maintained source:
-`DynaDocs.Tests/coverage/sync_testing_example.py` writes the example from the canonical bytes, and
-`sync_testing_example.py --check` exits 2 when the two differ. Regenerate the example if they
-diverge. The static gate excludes the example only if the runner and the copy script both appear
-in the source inventory, both exist on disk and the example matches the runner byte for byte.
-Adopt it with its adjacent `dydo/reference/gap-check.example.json`: rename both together to
-`gap_check.py` and `gap_check.json` at the chosen project location. The runner discovers the
-enclosing Git root; paths in the manifest resolve from that root. Outside Git, they resolve from
-the runner's folder.
+The canonical runner is `DynaDocs.Tests/coverage/code_check.py` with the `code_check_*.py` modules
+beside it. **To adopt it, copy every file of `dydo/reference/code-check-example/` into one folder of
+your project, names unchanged,** then name that folder's `code_check.py` in
+[`testing.runner`](../reference/configuration.md#fields). `code_check.json` there is the manifest to
+adapt; the four Python files run as they are. A project that already has a `code_check.json` keeps its own.
+The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records.
+
+The runner discovers the enclosing Git root; paths in the manifest resolve from that root. Outside
+Git, they resolve from the runner's folder.
+
+The example's Python files are derived copies, not a second maintained source:
+`DynaDocs.Tests/coverage/sync_testing_example.py` writes them from the canonical bytes, and
+`sync_testing_example.py --check` exits 2 when any differs. Regenerate them if they diverge. The
+static gate excludes each copy only if its canonical file and the copy script both appear in the
+source inventory, both exist on disk and the copy matches byte for byte.
+
+`DynaDocs.Tests/coverage/gap_check.py` is the runner's old name, kept through 4.0.0. It runs
+`code_check.py` in the same process, so arguments, output, exit status and interrupts are the same.
+`run_tests.py` and the `Coverage` workflow still use it, until
+[DYD-4146](https://linear.app/bodnar-balazs/issue/DYD-4146) moves them over and removes it.
 
 Replace each project's cwd and artifact placeholders, supply the real isolation adapter, then enable
 its capability with faithful argv. The ASP.NET example shows `dotnet test` but leaves execution

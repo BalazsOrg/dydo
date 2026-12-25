@@ -5,7 +5,7 @@ explains:
 - DynaDocs.sln
 - "**/*.csproj"
 - Directory.Build.props
-- DynaDocs.Tests/coverage/gap_check.*
+- DynaDocs.Tests/coverage/code_check*
 - DynaDocs.Tests/coverage/run_tests.py
 - DynaDocs.Tests/coverage/gate_*.py
 - DynaDocs.Tests/coverage/inventory.py
@@ -122,7 +122,7 @@ configs `vite.config.ts`, `eslint.config.ts` and `playwright.config.ts`. The sou
 each in `excluded` with the reason `typescript-outside-viewer-src`. They stay under the typecheck,
 whose tsconfig includes them, and under the lint, whose `eslint .` enforces cognitive complexity,
 nested ternaries and parameters. knip's viewer graph judges them too, since its plugins load the
-whole package and an unused verdict needs that graph. What they lack is the gap_check walker, the
+whole package and an unused verdict needs that graph. What they lack is the code_check walker, the
 clone and cycle gates. TypeScript under `viewer/dist`, `viewer/coverage`
 or `viewer/node_modules` would fall outside `viewer/src/` the same way, and Git ignores all three.
 
