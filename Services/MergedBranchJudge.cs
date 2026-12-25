@@ -3,9 +3,9 @@ namespace DynaDocs.Services;
 /// <summary>
 /// Decides whether a removed worktree's local branch may go: when its tip is reachable from
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
-/// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches with <c>--prune</c> once, before the first verdict, and
-/// keeps every branch when the fetch fails. That fetch writes and prunes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
-/// replace the user's branches, and others their tags or notes, with what origin has; a dry run fetches nothing and judges the last fetch. The
+/// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches once, before the first verdict, and
+/// keeps every branch when the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
+/// replace the user's branches, and others their tags or notes, with what origin has. It prunes nothing, since a copy can be the last thing that names a commit; a dry run fetches nothing and judges the last fetch. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
 /// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
 /// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
@@ -15,18 +15,17 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? _target;
     private string? _unavailable;
     private bool _prepared;
-    private bool _fresh;
 
     /// <summary>
-    /// Whether origin's remote-tracking refs say what origin holds: this run fetched and pruned them, or it is a dry run,
-    /// which goes by the last fetch. A stale one could be the only thing holding a commit, until the next prune.
+    /// The copy of origin's default branch, which holds a commit as long as origin does; null when origin did not say in a real
+    /// run which one that is, since a stand-in may be a branch it has dropped. A dry run goes by what it finds.
     /// </summary>
-    public bool OriginIsFresh
+    public string? DefaultCopy
     {
         get
         {
             Prepare();
-            return _fresh;
+            return _target != null && (dryRun || OriginAnswered) ? "refs/remotes/" + _target : null;
         }
     }
 
@@ -100,16 +99,15 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
 
         if (!dryRun)
         {
-            var fetch = GitRunner.Run(repository, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--prune", "--no-prune-tags", "--no-tags",
+            var fetch = GitRunner.Run(repository, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--no-prune", "--no-tags",
                 "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules", "origin", .. copies]);
             if (!fetch.Ok)
             {
-                _unavailable = $"git fetch --prune origin failed: {fetch.ErrorLine}";
+                _unavailable = $"git fetch origin failed: {fetch.ErrorLine}";
                 return;
             }
         }
 
-        _fresh = true;
         _target = DefaultBranch();
         if (_target == null)
             _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";

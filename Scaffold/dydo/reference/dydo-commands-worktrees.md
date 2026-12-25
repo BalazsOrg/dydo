@@ -58,7 +58,8 @@ fetches nothing and labels missing remote-object estimates unknown/lower-bound.
 
 Entries live in `<absolute git common dir>/dydo/safe-delete-archive/<id>/`, shared by linked
 worktrees. A versioned manifest, nonempty self-contained history bundle, all captured tip IDs/OIDs,
-reflog/per-worktree metadata and payload hashes remain on this machine. Worktree entries additionally
+reflog/per-worktree metadata and payload hashes remain on this machine. When the remote branch goes, git
+deletes the copy of it here too, so what that copy and its log name is captured as well. Worktree entries additionally
 contain every file (ignored and untracked included), empty directories, link/permission metadata,
 the original index and a separate pack containing its referenced objects. No commit is made.
 Partially staged and working versions remain distinct. The command imports into a fresh object

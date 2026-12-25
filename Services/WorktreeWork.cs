@@ -12,11 +12,10 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
     public bool IsEmpty => Plan.IsEmpty && Commits.Count == 0;
 
     /// <summary>
-    /// Reads the tree. <paramref name="originIsFresh"/> says this run fetched origin, or is a dry run: only then does a
-    /// remote-tracking ref hold a commit, since a stale one goes with the next prune. A branch this run will delete
-    /// (<paramref name="branchGoes"/>) takes its log with it, so what only that log names is read as the tree's.
+    /// Reads the tree. A branch this run will delete (<paramref name="branchGoes"/>) is read as the tree's, with its log;
+    /// <paramref name="holders"/> then no longer counts it.
     /// </summary>
-    public static WorktreeWork Read(WorktreeEntry tree, IReadOnlyList<string> evidenceRoots, string gitCommonDirectory, bool originIsFresh, bool branchGoes)
+    public static WorktreeWork Read(WorktreeEntry tree, IReadOnlyList<string> evidenceRoots, string gitCommonDirectory, CommitHolders holders, bool branchGoes)
     {
         var folder = System.IO.Directory.Exists(tree.Path);
         var directory = folder ? tree.Path : Record(tree, gitCommonDirectory);
@@ -29,8 +28,7 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
         try
         {
             var plan = folder ? ArchivePlan.Collect(directory, snapshot.Tracked, evidenceRoots) : new ArchivePlan(snapshot.Tracked, [], [], [], [], [], 0);
-            string[] holders = originIsFresh ? ["--branches", "--tags", "--remotes=origin"] : ["--branches", "--tags"];
-            return new WorktreeWork(tree, directory, snapshot, plan, Unheld(directory, Own(tree, directory, branchGoes), holders));
+            return new WorktreeWork(tree, directory, snapshot, plan, holders.Unheld(Own(tree, directory, branchGoes)));
         }
         catch
         {
@@ -63,27 +61,15 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
 
     public void Dispose() => Snapshot.Dispose();
 
-    // The commits git's record of this worktree names: a detached HEAD, its HEAD's log and its private refs. What the
-    // branch's own log names too, such as an amended commit, belongs to the branch while the branch stays.
+    // The commits git's record of this worktree names: its HEAD, its private refs and their logs. What the branch's
+    // own log names too, such as an amended commit, belongs to the branch while the branch stays.
     private static IEnumerable<string> Own(WorktreeEntry tree, string directory, bool branchGoes)
     {
-        var named = Lines(directory, "reflog", "show", "--format=%H", "HEAD")
-            .Concat(Lines(directory, "for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"));
+        var named = RefLog.Commits(directory, "HEAD").Append(SafeDeleteGit.Require(directory, "rev-parse", "--verify", "HEAD")).Append(tree.Head!)
+            .Concat(RefLog.OwnedBy(directory).SelectMany(owned => RefLog.Commits(directory, owned.Name).Append(owned.Object)));
         if (tree.Branch == null)
-            return named.Prepend(tree.Head!);
-        var branch = Lines(directory, "reflog", "show", "--format=%H", "refs/heads/" + tree.Branch);
+            return named;
+        var branch = RefLog.Commits(directory, "refs/heads/" + tree.Branch);
         return branchGoes ? named.Concat(branch) : named.Except(branch);
     }
-
-    private static List<string> Unheld(string directory, IEnumerable<string> commits, string[] holders)
-    {
-        var asked = commits.Distinct().ToList();
-        if (asked.Count == 0)
-            return [];
-        var unheld = Lines(directory, ["rev-list", "--ignore-missing", .. asked, "--not", .. holders]).ToHashSet();
-        return [.. asked.Where(unheld.Contains)];
-    }
-
-    private static string[] Lines(string directory, params string[] args) =>
-        SafeDeleteGit.Require(directory, args).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

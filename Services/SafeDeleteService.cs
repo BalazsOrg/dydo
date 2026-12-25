@@ -144,6 +144,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
     private void WriteArchive(SafeDeleteRepository repository, SafeDeleteStore store, SafeDeleteManifest manifest, WorktreeEntry? tree)
     {
         var cwd = tree?.Path ?? directory;
+        if (manifest.RemoteOid != null) manifest.Copies = SafeDeleteHistory.Copies(directory, manifest.Remote!, manifest.Branch!);
         SafeDeleteHistory.Capture(cwd, manifest);
         var entry = Path.Combine(repository.Root, ".incomplete-" + manifest.Id);
         SafeDeletePaths.NoLinks(entry);
@@ -184,6 +185,8 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 dependencies.Checkpoint("before-remote-delete");
                 RecheckRemote(repository, manifest);
                 Recheck(repository, manifest, tree, dependencies);
+                if (!SafeDeleteHistory.Copies(directory, manifest.Remote!, manifest.Branch!).SequenceEqual(manifest.Copies))
+                    throw new InvalidDataException("The copy of the remote branch changed; target retained");
                 SafeDeleteGit.Require(directory, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:{manifest.RemoteOid}", "--", manifest.Remote!, $":refs/heads/{manifest.Branch}");
                 _gitHubTarget!.DeletedByInvocation = true;
                 manifest.DeleteOutcome = "remote deleted; worktree/local branch retained"; store.Save(entry, manifest);
@@ -244,7 +247,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         if (manifest.Branch != null && SafeDeleteGit.Ref(repository.Directory, "refs/heads/" + manifest.Branch) != manifest.LocalOid)
             throw new InvalidDataException("Local ref changed; target retained");
         SafeDeleteRepository.SupportedState(tree?.Path ?? repository.Directory);
-        var history = new SafeDeleteManifest { Id = manifest.Id, LocalOid = manifest.LocalOid, RemoteOid = manifest.RemoteOid, Branch = manifest.Branch, Worktree = manifest.Worktree };
+        var history = new SafeDeleteManifest { Id = manifest.Id, LocalOid = manifest.LocalOid, RemoteOid = manifest.RemoteOid, Branch = manifest.Branch, Worktree = manifest.Worktree, Copies = manifest.Copies };
         SafeDeleteHistory.Capture(tree?.Path ?? repository.Directory, history);
         if (!history.Tips.SequenceEqual(manifest.Tips) || !history.GitMetadata.OrderBy(p => p.Key).SequenceEqual(manifest.GitMetadata.OrderBy(p => p.Key)))
             throw new InvalidDataException("Source reflog/per-worktree history changed; target retained");

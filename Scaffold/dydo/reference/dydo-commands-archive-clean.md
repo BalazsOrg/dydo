@@ -46,9 +46,10 @@ failed worktree always keeps its branch, and its line says so.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
   hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
-  `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits nothing else holds: a detached
-  HEAD, and commits only the worktree's own log, its `refs/worktree/`, or the log of a branch this run deletes names. A branch or a tag holds a commit; a remote-tracking ref of `origin` does
-  only after this run has fetched. A link among those paths is never followed or copied: its
+  `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits nothing else will hold.
+  Those are the commits that the worktree's HEAD, its `refs/worktree/` and their logs name, and a branch this run deletes with its log, unless a branch the run leaves, a tag
+  or origin's default branch reaches them when the whole run is over. The copy of any other branch of `origin` holds nothing, because it goes once origin drops the branch, as after a merged pull request.
+  So a squash-merged branch comes back with every commit. A link among those paths is never followed or copied: its
   path, whether it links a directory or a file, and its target are recorded.
 - **What is not:** folders ignored as a whole, ignored links, clones of repositories their remotes hold in full, and whatever a submodule ignores, its `.env` included. The `WARNING:` names each as `NOT KEPT`; use `dydo archive worktree`
   when they matter, or copy them out first when a repository is inside, which `dydo archive worktree` does not take. Build output, anything in a `bin`, `obj`, `node_modules` or `.vs` folder, in any case, is
@@ -71,11 +72,11 @@ failed worktree always keeps its branch, and its line says so.
   prints `archive not pruned` with the reason and exits `2`.
 - **The default branch stays:** the one origin names now, and every branch [dydo archive](./dydo-commands-worktrees.md#dydo-archive) protects as a possible
   default, as they were known before this run's fetch. When origin fails after the fetch, its default is unknown and any branch it has stays. So does a branch another worktree has checked out.
-- **Branches:** a real run first fetches and prunes the copies of origin's branches in `refs/remotes/origin/`, and nothing else, whatever
-  `remote.origin.fetch` or `fetch.pruneTags` say. In a repository that keeps no such copies, as a mirror, every branch is kept. Then the local branch is deleted when its tip is
+- **Branches:** a real run first fetches the copies of origin's branches in `refs/remotes/origin/`, and nothing else, whatever
+  `remote.origin.fetch`, `fetch.prune` or `fetch.pruneTags` say. It prunes nothing, since a copy can be the last thing that names a commit. In a repository that keeps no such copies, as a mirror, every branch is kept. Then the local branch is deleted when its tip is
   reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
   rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly
-  `origin/<default>`'s tree, so the branch holds nothing origin lacks. That merge runs in a scratch bare
+  `origin/<default>`'s tree, so the branch changes nothing origin lacks. That merge runs in a scratch bare
   repository that borrows the real object store and reads no config, no
   inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
   to the repository. Otherwise the branch is kept and the line says why (not merged,

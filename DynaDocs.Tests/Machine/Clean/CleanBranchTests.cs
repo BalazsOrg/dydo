@@ -84,7 +84,7 @@ public sealed class CleanBranchTests : IDisposable
     [Theory]
     [InlineData("pushed, not merged", "not merged into origin/master")]
     [InlineData("no origin", "no origin remote")]
-    [InlineData("fetch fails", "git fetch --prune origin failed")]
+    [InlineData("fetch fails", "git fetch origin failed")]
     [InlineData("origin has no default", "origin has no default branch")]
     [InlineData("unpushed commits", "not merged into origin/master")]
     [InlineData("squash merged, then a commit", "not merged into origin/master")]

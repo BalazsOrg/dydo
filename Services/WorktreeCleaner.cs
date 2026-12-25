@@ -5,7 +5,7 @@ using DynaDocs.Utils;
 
 /// <summary>
 /// <c>dydo archive clean</c>: removes linked worktrees of the repository around <paramref name="currentDirectory"/>
-/// without losing work. Uncommitted work, and commits only the worktree knows (<see cref="WorktreeWork"/>), are archived first
+/// without losing work. Uncommitted work, and commits that nothing holds once the run is over (<see cref="WorktreeWork"/>, <see cref="CommitHolders"/>), are archived first
 /// (<see cref="UncommittedArchive"/>) and read again just before the removal; links inside a
 /// tree are unlinked before anything recursive runs (<see cref="LinkSafeDelete"/>), and a local branch
 /// is deleted only when <see cref="MergedBranchJudge"/> finds its tip merged into origin's default branch. The main
@@ -44,7 +44,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         var archive = ArchiveCleanup.Open(repository, currentDirectory, dependencies);
         var store = new SafeDeleteStore(repository.Root, output);
         using var held = dryRun ? null : Hold(store);
-        var run = new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), all, dryRun, dependencies.Now().UtcDateTime);
+        var run = new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), [.. chosen.Select(choice => choice.Tree).OfType<WorktreeEntry>()], all, dryRun, dependencies.Now().UtcDateTime);
         var problem = false;
         foreach (var (target, tree, refusal) in chosen)
         {
@@ -132,7 +132,29 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             ?? (run.DryRun || !folder ? null : dependencies.FindUse(tree.Path));
     }
 
+    // Judged once: what the whole run deletes is known before the first tree goes.
     private static (bool Delete, string Reason) Verdict(WorktreeEntry tree, Run run)
+    {
+        var path = Path.GetFullPath(tree.Path);
+        return run.Verdicts.TryGetValue(path, out var known) ? known : run.Verdicts[path] = JudgeBranch(tree, run);
+    }
+
+    // A tree that is skipped later keeps its branch, and one that cannot be judged may lose it: counting either only archives more.
+    private static HashSet<string> Leaving(Run run) => run.Leaving ??= [.. run.Chosen.Where(tree => tree is { Branch: not null, IsMain: false, Locked: false } && MayGo(tree, run)).Select(tree => tree.Branch!)];
+
+    private static bool MayGo(WorktreeEntry tree, Run run)
+    {
+        try
+        {
+            return Verdict(tree, run).Delete;
+        }
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
+        {
+            return true;
+        }
+    }
+
+    private static (bool Delete, string Reason) JudgeBranch(WorktreeEntry tree, Run run)
     {
         if (tree.Branch == null)
             return (false, "detached HEAD");
@@ -163,8 +185,8 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     private Outcome Remove(WorktreeEntry tree, Run run, IReadOnlyList<string> evidenceRoots)
     {
         var verdict = Verdict(tree, run);
-        var fresh = run.Judge.OriginIsFresh;
-        using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete);
+        var holders = new CommitHolders(currentDirectory, Leaving(run), run.Judge.DefaultCopy);
+        using var work = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, holders, verdict.Delete);
         var plan = work.Plan;
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
         Warn(work, entry, run);
@@ -190,7 +212,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
         dependencies.Checkpoint("before-clean-delete");
         var archived = entry == null ? "" : $"; its work so far is archived in {entry}";
-        using (var now = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, fresh, verdict.Delete))
+        using (var now = WorktreeWork.Read(tree, evidenceRoots, run.Repository.Common, holders, verdict.Delete))
             if (!now.Matches(work, entry))
                 return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
         if (DeletionProblem(tree.Path) is { } problem)
@@ -258,10 +280,11 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (entry == null && plan.LeftOut.Count == 0)
             return;
         var kept = run.DryRun ? "would archive" : "archives";
+        var held = plan.IsEmpty ? "commits that nothing else would keep; dydo archive clean {0} them" : "uncommitted work; dydo archive clean {0} it";
         warnings.WriteLine(entry == null
             ? $"WARNING: {path} holds ignored files that dydo archive clean does not archive; they go with the worktree:"
-            : $"WARNING: {path} holds uncommitted work; dydo archive clean {kept} it before removing the worktree:");
-        Name("commit     ", work.Commits, " and its history, on no branch or tag");
+            : $"WARNING: {path} holds {held.Replace("{0}", kept, StringComparison.Ordinal)} before removing the worktree:");
+        Name("commit     ", work.Commits, " and its history");
         Name("tracked    ", plan.Tracked);
         Name("untracked  ", plan.Untracked);
         Name("evidence   ", plan.Evidence);
@@ -313,12 +336,17 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private sealed record Outcome(string Line, bool Removed, bool Failed);
 
-    private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, bool All, bool DryRun, DateTime Now)
+    private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, IReadOnlyList<WorktreeEntry> Chosen, bool All, bool DryRun, DateTime Now)
     {
         public HashSet<string> Written { get; } = [];
 
         /// <summary>Read before this run's fetch, which can make Git name a default, so a dry run and a real one protect the same branches.</summary>
         public IReadOnlyList<(string Branch, string Said)> Defaults { get; } = Repository.DefaultBranches();
+
+        public Dictionary<string, (bool Delete, string Reason)> Verdicts { get; } = [];
+
+        /// <summary>The branches this run deletes, once <see cref="Leaving(Run)"/> has judged every tree.</summary>
+        public HashSet<string>? Leaving { get; set; }
 
         /// <summary>What a dry run would have archived so far, in bytes.</summary>
         public long Planned { get; set; }
