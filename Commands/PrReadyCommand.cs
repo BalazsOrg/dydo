@@ -21,7 +21,7 @@ public static partial class PrReadyCommand
         };
         var bodyOption = new Option<string?>("--body")
         {
-            Description = "PR body file that must name its ticket and hold the reviewer's PASS block"
+            Description = "PR body file that must name its ticket and hold the reviewer's PASS block (with --opening, the pending line instead)"
         };
         var openingOption = new Option<bool>("--opening")
         {
