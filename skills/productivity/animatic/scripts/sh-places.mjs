@@ -71,7 +71,9 @@ const PROGRAM_WORD = [[/^[gmn]?awk$/, /^-[Fvf]$/], [/^g?sed$/, /^-[ef]$/]];
 function isScript(after, option, word) {
   if (option.test(plain(word))) return true;
   const at = after.findIndex(item => option.test(plain(item)));
-  if (at >= 0) return after.slice(at + 1).every(item => item.startsWith("-"));
+  // A word that no option can have as its value names a script, and the options after it are the script's.
+  const script = after.findIndex((item, i) => !item.startsWith("-") && !after[i - 1]?.startsWith("-"));
+  if (at >= 0 && (script < 0 || at < script)) return after.slice(at + 1).every(item => item.startsWith("-"));
   // Nothing but options before a substituted file or the input it is given: that is its code.
   const input = word.startsWith("<(") ? after.length : after.indexOf("<<<");
   return input >= 0 && after.slice(0, input).every(item => /^[-<]/.test(item));
@@ -100,6 +102,9 @@ function runsItsInput(words) {
   const given = rest.filter((item, at) => !REDIRECTION.test(item) && !/^\d*[<>&|]+$/.test(rest[at - 1] ?? "") && !/^(?:-|\/dev\/stdin$)/.test(item));
   if (base(name) === "ssh") return given.length < 2;
   if (/^(?:source|\.)$/.test(name)) return rest.includes("/dev/stdin");
+  // xargs puts what the pipe brings into the command it starts, and parallel reads it as commands.
+  const names = words.map(base);
+  if (names.includes("parallel") || (names.includes("xargs") && names.some(item => CODE_OPTIONS.some(([known]) => known.test(item))))) return true;
   return !given.length && CODE_OPTIONS.some(([known]) => known.test(base(name)));
 }
 

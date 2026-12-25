@@ -82,6 +82,7 @@ for (const [form, command, heard = HOSTILE] of [
   ["as an argument of sh -c", "sh -c 'printf %s \"$1\" > heard' sh {text}"],
   ["after a comment and a line continuation", "# say it\nprintf %s \\\n {text} > heard"],
   ["piped into a script of its own", "printf %s {text} | sh -c 'cat > heard' || sh"],
+  ["after a script's own -c", "printf 'printf %%s \"$2\" > heard' > speak.sh; sh speak.sh -c {text}"],
 ]) {
   test(`a placeholder ${form} reaches sh as one value and runs nothing`, onSh, t => {
     underSh(t, command, (f, why) => assert.equal(fs.existsSync(f.file("heard")) && f.read("heard"), heard, why));
@@ -97,7 +98,7 @@ for (const command of [
   // What a substitution gives, a pipe brings or a variable is read as.
   "trap \"$(printf %s {text})\" EXIT", "sh -c \"$(printf %s {text})\"", "bash <(printf %s {text})", "$(printf %s {text})",
   "printf %s {text} | sh", "echo {text} | xargs -0 sh -c", "BASH_ENV={text} bash speak.sh", "declare -i n; n={text}",
-  ": \"$\\\n(( {text} ))\"", "time -p {text}",
+  ": \"$\\\n(( {text} ))\"", "time -p {text}", "echo {text} | xargs -I{} sh -c 'echo {}'", "echo {text} | parallel",
 ]) {
   test(`sh is refused a placeholder in ${JSON.stringify(command)}`, onSh, () => {
     assert.throws(() => fillCommand(command, { out: "o", text: "t" }), /\{text\} in --tts-command cannot stand there/);
