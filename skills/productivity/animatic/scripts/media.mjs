@@ -33,7 +33,7 @@ export async function withScratch(work, parent = os.tmpdir()) {
 function socketFolder(profile, temporary) {
   try {
     const folder = path.dirname(fs.readlinkSync(path.join(profile, "SingletonSocket")));
-    return path.resolve(folder, "..") === temporary ? [folder] : [];
+    return fs.realpathSync.native(path.dirname(folder)) === temporary ? [folder] : [];
   } catch {
     return [];
   }
@@ -43,7 +43,7 @@ function socketFolder(profile, temporary) {
 // directory. Playwright makes its folders in one folder of this run. Chromium keeps the caller's environment, as a
 // socket's path has a short limit, and the profile there tells which folder it put the socket in.
 export async function launchForThisRun(launch) {
-  const temporary = path.resolve(os.tmpdir());
+  const temporary = fs.realpathSync.native(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(temporary, "animatic-"));
   const made = [dir];
   const remove = () => made.forEach(discard);
