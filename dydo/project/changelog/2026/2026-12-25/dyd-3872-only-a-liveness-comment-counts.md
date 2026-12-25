@@ -14,8 +14,11 @@ used to silence that for two more hours, so asking "where are you?" on a dead ti
 [DR 070](../../../decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md) decision 14 says. The
 [command reference](../../../../reference/dydo-commands-linear.md#board) says the same.
 
+Linear moves a ticket's `updatedAt` with every comment, so the last change now comes from the ticket's history, in one
+more small read of the tickets in progress.
+
 ## Files Changed
 
-- `Services/Map/LinearWork.cs`
-- `DynaDocs.Tests/Survey/BoardFindingsTests.cs` and `DynaDocs.Tests/Map/MapWorkTests.cs`
+- `Services/Map/LinearWork.cs` and `Services/Map/LinearReader.Board.cs`
+- `DynaDocs.Tests/Survey/BoardFindingsTests.cs`, `DynaDocs.Tests/Map/MapWorkTests.cs` and the fake Linears
 - `dydo/reference/dydo-commands-linear.md`, its scaffold copy and this entry

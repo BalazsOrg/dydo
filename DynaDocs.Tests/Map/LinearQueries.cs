@@ -37,7 +37,7 @@ internal static partial class LinearQueries
 
     // What the board and the map compute from besides: signs of life, thread links, verdicts and the parent's state.
     private const string Work = $$"""
-        {{Issue}} {{Links}} updatedAt
+        {{Issue}} {{Links}}
         parent { state { type } labels(first: 10) { nodes { name color } } }
         attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
         """;
@@ -90,6 +90,10 @@ internal static partial class LinearQueries
         // The Reviews closed before the window that may judge a drawn ticket (DYD-3873).
         ["MapReviewsOf"] = $$"""
             query MapReviewsOf($after: String) { issues(after: $after) { nodes { id identifier title parent { id } } {{PageInfo}} } }
+            """,
+        // An entry takes in later changes, so its updatedAt is the last change and its createdAt is not (DYD-3872).
+        ["LastChanges"] = $$"""
+            query LastChanges($after: String) { issues(after: $after) { nodes { id history(first: 1, orderBy: updatedAt) { nodes { updatedAt } } } {{PageInfo}} } }
             """,
         ["MapOlderReviews"] = $$"""
             query MapOlderReviews($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }

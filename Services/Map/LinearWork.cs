@@ -14,10 +14,11 @@ internal sealed partial record LinearWork(
     IReadOnlyDictionary<string, LinearWork.DetailsForIssue> Details,
     IReadOnlySet<string> OtherReviews)
 {
+    /// <param name="Changed">When a started ticket last changed, comments aside; for any other, when it was opened.</param>
     /// <param name="Ancestors">The ids of its parent, that one's parent and so on, closed ones included, five deep.</param>
     internal sealed record DetailsForIssue(
         DateTimeOffset Created,
-        DateTimeOffset Updated,
+        DateTimeOffset Changed,
         IReadOnlyList<Attachment> Attachments,
         IReadOnlyList<Comment> Comments,
         ParentOfIssue? Parent,
@@ -25,8 +26,8 @@ internal sealed partial record LinearWork(
     {
         public int AgeInDays(DateTimeOffset now) => Math.Max(0, (now - Created).Days);
 
-        /// <summary>When its quiet time starts: its last update, or its newest <c>liveness</c> comment when that is later (DR 070 §14).</summary>
-        public DateTimeOffset LastSign => Comments.Where(comment => comment.IsLiveness).Select(comment => comment.Created).Append(Updated).Max();
+        /// <summary>When its quiet time starts: its last change, or its newest <c>liveness</c> comment when that is later (DR 070 §14).</summary>
+        public DateTimeOffset LastSign => Comments.Where(comment => comment.IsLiveness).Select(comment => comment.Created).Append(Changed).Max();
     }
 
     internal sealed record ParentOfIssue(string StateType, IReadOnlyList<MapLabel> Labels);

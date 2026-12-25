@@ -44,8 +44,8 @@ internal sealed partial class FakeLinear : IDisposable
     public Func<LinearCall, Task<(int Status, string Body)>> Answer { get; set; } =
         call => throw new InvalidOperationException($"the fake has no answer for {call.Operation}");
 
-    /// <summary>The answer to the map's search for older Reviews of its tickets; it finds none by default.</summary>
-    public Func<LinearCall, string> OlderReviews { get; set; } = _ => LinearJson.LinkedPage();
+    /// <summary>The answer when dydo looks up its tickets' older Reviews or their last changes; there are none by default.</summary>
+    public Func<LinearCall, string> Lookup { get; set; } = _ => LinearJson.LinkedPage();
 
     /// <summary>Answers each call with HTTP 200 and the body for it.</summary>
     public void Serve(Func<LinearCall, string> body) => Answer = call => Task.FromResult((200, body(call)));
@@ -131,7 +131,7 @@ internal sealed partial class FakeLinear : IDisposable
     }
 
     private Task<(int Status, string Body)> Answered(LinearCall call) =>
-        call.Operation == "MapReviewsOf" ? Task.FromResult((200, OlderReviews(call))) : Answer(call);
+        call.Operation is "MapReviewsOf" or "LastChanges" ? Task.FromResult((200, Lookup(call))) : Answer(call);
 
     private static LinearCall Parse(string text, HttpListenerRequest request)
     {

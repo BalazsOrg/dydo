@@ -79,6 +79,7 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
     case 'MapReviewsOf':
     case 'MapOlderReviews':
     case 'MapLinkedIssues':
+    case 'LastChanges':
       return { issues: connection(workspace.issues.filter((issue) => asksFor(query, issue)).map((issue) => projectIssue(workspace, issue))) };
     default:
       throw new Error(`the fake Linear does not answer ${String(operation)}`);
@@ -88,7 +89,7 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
 function projectIssue(workspace: Workspace, issue: FakeIssue) {
   return {
     ...issueFields(workspace, issue),
-    updatedAt: issue.updatedAt,
+    history: { nodes: [{ updatedAt: issue.updatedAt }] },
     attachments: connection([]),
     comments: connection(issue.comments.map((body) => ({ createdAt: issue.createdAt, body, parent: null }))),
     relations: connection(workspace.relations
