@@ -1,6 +1,6 @@
 {
   "name": "eslint-plugin-dydo",
-  "version": "3.6.0",
+  "version": "4.0.0",
   "description": "dydo's own ESLint rules: rules no existing plugin can express, on at error.",
   "keywords": [
     "eslint",

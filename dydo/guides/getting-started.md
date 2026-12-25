@@ -107,8 +107,9 @@ names and order for statuses and names and colours for labels, and walk the user
 
 1. **Ticket statuses.** Use the standard's
    [seven statuses](../reference/linear-workspace-standard.md#setting-up) in the order listed.
-   If the team still has any of the three statuses marked for removal, leave them in place until
-   the Enablement at ship. Keep Sub-issue auto-close off.
+   dydo 4.0.0 retires `Implementing`, `In Review` and `Ready to Merge`. If the team still has one,
+   its workspace owner deletes it once no ticket is in it and no skill the team uses names it. Keep
+   Sub-issue auto-close off.
 2. **Project statuses.** `Backlog`, `Planning`, `Planned`, `In Progress`, `Completed`, `Canceled`.
 3. **Labels.** The `Type` group with its ten labels, the `Mode` group with `AFK` and `HITL`,
    and the `Severity` group with `blocker` `#E5484D`, `should` `#FFB224` and `nit` `#8B8D98`;
@@ -120,9 +121,8 @@ Done when the MCP read-back shows the standard's seven ticket statuses in order 
 standard for labels and templates. The workspace's project settings must also list the six Project
 statuses, which no MCP tool reads.
 
-Until the Enablement at ship, an existing team can complete setup while keeping whichever of
-`Implementing`, `In Review` and `Ready to Merge` it already has. No other extra ticket statuses
-are allowed.
+An existing team can complete setup while it still keeps whichever of `Implementing`, `In Review` and
+`Ready to Merge` it already has. No other extra ticket statuses are allowed.
 
 ## 6. Fill in the project's context
 

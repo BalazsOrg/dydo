@@ -2,7 +2,7 @@
   "schema": 1,
   "protocol": 1,
   "sourceBase": "7ba426604d7870f6596b2946c3255d1604618bfe",
-  "release": "3.6.0",
+  "release": "4.0.0",
   "upstream": "eb55343ae3a4756eb49fee9367d1e870992414b4",
   "dependencyLockSha256": "3ad231072bddc04588d0f2cf1b61a3e62fc38b4ff400ccea5c3b5d41409575ab",
   "supportedLegacyAdaptersRetained": true,
