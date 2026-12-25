@@ -43,7 +43,7 @@ failed worktree always keeps its branch, and its line says so.
   So is a linked worktree that such a repository has outside this one, which would lose its repository.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
-  one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
+  one that does not answer [in time](./dydo-commands-worktrees.md#dydo-archive) keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
   hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`, in every folder;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
@@ -74,18 +74,19 @@ failed worktree always keeps its branch, and its line says so.
   not follow it: no work is archived (so those worktrees fail), nothing is pruned or listed, the run
   prints `archive not pruned` with the reason and exits `2`.
 - **The default branch stays:** the one origin names now, and every branch [dydo archive](./dydo-commands-worktrees.md#dydo-archive) protects as a possible
-  default, as they were known before this run's fetch. When origin fails after the fetch, its default is unknown and any branch it has stays. So does a branch another worktree has checked out.
+  default, as they were known before this run's fetch. While origin does not say which one that is, any branch that may be it stays. So does a branch another worktree has checked out.
 - **Branches:** a real run first fetches the copies of origin's branches in `refs/remotes/origin/`, and nothing else, whatever
-  `remote.origin.fetch`, `fetch.prune` or `fetch.pruneTags` say. It prunes nothing, since a copy can be the last thing that names a commit. In a repository that keeps no such copies, as a mirror, every branch is kept. Then the local branch is deleted when its tip is
+  `remote.origin.fetch`, `fetch.prune` or `fetch.pruneTags` say. It prunes nothing, since a copy can be the last thing that names a commit. In a repository that keeps no such copies, as a mirror, every branch is kept, and so it is
+  when that setting does not take origin's default branch, since the copy of it may be out of date. Then the local branch is deleted when its tip is
   reachable from `origin/<default>`, or when no changes are left to merge into it, as after a squash or
   rebase merge: `git merge-tree --write-tree origin/<default> <tip>` merges cleanly to exactly
   `origin/<default>`'s tree, so the branch changes nothing origin lacks. That merge runs in a scratch bare
   repository that borrows the real object store and reads no config, no
   inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
   to the repository. Otherwise the branch is kept and the line says why (not merged,
-  no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
-  so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
+  no origin, no answer, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
+  so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer does the local
+  `origin/HEAD` stand in, and without one every branch is kept. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
   still points at the tip found on origin. Remote branches are never
   touched.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can

@@ -81,10 +81,16 @@ cannot promise rollback of an earlier remote deletion.
 Main/current/locked/missing/in-use worktrees, checked-out branches and the default branch are
 protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs as last fetched each name a default. When none of them does, the user's
 `init.defaultBranch`, `main` and `master` are all protected. Besides, every remote is asked which branch is its default now, whichever one the run goes to, and
-that branch is protected. A remote that does not answer protects what it was known to have: the branch when it had it at the last fetch, and every branch when it was never fetched or
-its fetch setting takes only some. One that names no default protects the branch when it
+that branch is protected. A remote that does not answer protects what it was known to have: the branch when it had it at the last fetch, and every branch when its default was never known here
+(`refs/remotes/<remote>/HEAD` is unset, as before the first fetch or after a fetch of single branches) or its fetch setting takes only some. A default it has changed to since then is not known. One that names no default protects the branch when it
 had it and the repository's own `init.defaultBranch` does not settle it. When nothing at all tells, `branch` and `worktree` refuse every branch.
-Each refusal says what names the branch and how to change that. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
+Each refusal says what names the branch and how to change that.
+
+No call to a remote waits for a person: Git's prompt is off, and OpenSSH runs with `BatchMode=yes` added to your own ssh command, so load a key that has a passphrase into an agent first.
+A command of your own that is not named `ssh` runs as it is, unless `ssh.variant` is `ssh`. A question to a remote ends after 30 seconds and a fetch after 10 minutes. What it was to
+check then stays, with that reason. A push has no limit, since one stopped half way would leave open what the remote did.
+
+In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
 ownership refuse. SELinux's label is no such metadata: it is not recorded, and the system labels a restored file by its own policy. Unsupported Windows reparse points, alternate streams, hard links and filesystem

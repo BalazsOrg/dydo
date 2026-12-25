@@ -24,11 +24,16 @@ internal static class GitRunner
     public static GitResult RunIsolatedWithInput(string workingDirectory, IReadOnlyDictionary<string, string> environment, string input, string[] arguments) =>
         Finish(() => StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments), input);
 
+    /// <summary>Runs git for a call that goes to a remote, and stops it, with every process it started, at <paramref name="limit"/>.</summary>
+    internal static GitResult RunRemote(string workingDirectory, IReadOnlyDictionary<string, string> environment, bool inheritGitVariables,
+        TimeSpan? limit, string[] arguments) =>
+        Finish(() => StartInfo(workingDirectory, environment, inheritGitVariables, arguments), "", limit);
+
     internal static ProcessStartInfo IsolatedStartInfo(string workingDirectory, IReadOnlyDictionary<string, string> environment,
         params string[] arguments) =>
         StartInfo(workingDirectory, environment, inheritGitVariables: false, arguments);
 
-    internal static GitResult Finish(Func<ProcessStartInfo> start, string input)
+    internal static GitResult Finish(Func<ProcessStartInfo> start, string input, TimeSpan? limit = null)
     {
         ProcessStartInfo ready;
         try
@@ -48,7 +53,14 @@ internal static class GitRunner
             var error = process.StandardError.ReadToEndAsync();
             var fed = Feed(process.StandardInput, input);
             using var output = new MemoryStream();
-            process.StandardOutput.BaseStream.CopyTo(output);
+            var copied = process.StandardOutput.BaseStream.CopyToAsync(output);
+            if (limit is { } most && Task.WaitAny([Task.WhenAll(copied, error)], most) < 0)
+            {
+                Stop(process);
+                return GitResult.NoAnswer(most);
+            }
+
+            copied.GetAwaiter().GetResult();
             process.WaitForExit();
             fed.Wait();
             return new GitResult(process.ExitCode, output.ToArray(), error.Result.Trim());
@@ -57,6 +69,19 @@ internal static class GitRunner
         {
             // The system reports a missing folder and a missing program alike.
             return Directory.Exists(ready.WorkingDirectory) ? GitResult.CouldNotStart(ex.Message) : GitResult.NoFolder(ready.WorkingDirectory);
+        }
+    }
+
+    // What git started, such as ssh, holds the same pipes, so it ends too.
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is AggregateException or Win32Exception or InvalidOperationException)
+        {
+            // One that ended by itself, or that another user runs; the answer is late either way.
         }
     }
 

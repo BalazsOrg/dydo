@@ -75,7 +75,44 @@ public sealed class CleanFetchTests : IDisposable
         var real = _case.Clean(tree);
 
         Assert.True(dry.Code == 0 && real.Code == 0, dry.Stdout + real.Stdout);
-        Assert.Contains("branch feature would be kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", dry.Stdout);
-        Assert.Contains("branch feature kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", real.Stdout);
+        const string reason = "(origin's fetch setting keeps no copy of its branches in refs/remotes/origin/; delete the branch yourself once origin has its commits)";
+        Assert.Contains("branch feature would be kept " + reason, dry.Stdout);
+        Assert.Contains("branch feature kept " + reason, real.Stdout);
+    }
+
+    // origin rewound master after the last fetch that took it, so the copy here still holds what origin dropped.
+    [Theory]
+    [InlineData("+refs/heads/topic:refs/remotes/origin/topic", null, false)]
+    [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
+    [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
+    [InlineData("+refs/heads/master:refs/remotes/origin/master", null, true)]
+    [InlineData("+refs/heads/mas*:refs/remotes/origin/mas*", null, true)]
+    [Trait("Job", "trap: DYD-4092, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]
+    public void ADefaultThatIsNoLongerFetched_ProvesNothing(string setting, string? except, bool taken)
+    {
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "one.txt", "first\n");
+        var detached = Path.Combine(_case.Root, "detached");
+        Git(_case.Main, "worktree", "add", "-q", "--detach", detached, "feature");
+        Git(tree, "push", "-q", "origin", "feature:master", "master:topic");
+        var dropped = _case.Tip("feature");
+        Git(_case.Main, "config", "remote.origin.fetch", setting);
+        if (except != null)
+            Git(_case.Main, "config", "--add", "remote.origin.fetch", except);
+        if (!taken)
+            Git(_case.Origin, "update-ref", "refs/heads/master", "refs/heads/topic");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout);
+        Assert.Equal(!taken, _case.HasBranch("feature"));
+        Assert.Contains($"branch feature {(taken ? "would be deleted (merged into origin/master" : "would be kept (origin's fetch setting does not take its default branch, so origin/master here may be out of date")}", dry.Stdout);
+        if (taken)
+            return;
+        Git(_case.Main, "branch", "-D", "feature");
+        var last = _case.Clean(detached);
+        Assert.True(last.Code == 0 && _case.ArchiveEntries().Count == 1, last.Stdout);
+        Assert.NotEmpty(Git(_case.Main, "for-each-ref", "--contains", dropped, "refs/dydo-archive/").Text);
     }
 }

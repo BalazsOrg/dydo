@@ -71,7 +71,7 @@ internal sealed class SafeDeleteRepository
 
     internal string? RemoteOid(string remote, string branch)
     {
-        var listing = SafeDeleteGit.Require(Directory, "ls-remote", "--symref", "--", remote, "HEAD", $"refs/heads/{branch}");
+        var listing = RemoteGit.Require(RemoteGit.Ask(Directory, isolated: true, "ls-remote", "--symref", "--", remote, "HEAD", $"refs/heads/{branch}"), $"{remote} did not answer");
         var named = NamedHead(listing) ?? throw new InvalidDataException("Remote default branch is unknown; target retained");
         if (named == branch) throw new InvalidDataException(WorktreeEntry.OneLine($"Remote default branch is protected: {branch} can go once {remote} names another"));
         return listing.Split('\n').FirstOrDefault(line => line.EndsWith("\trefs/heads/" + branch, StringComparison.Ordinal))?.Split('\t')[0];
@@ -166,7 +166,7 @@ internal sealed class SafeDeleteRepository
         foreach (var remote in Remotes().Where(remote => remote != asked))
         {
             if (!_heads.TryGetValue(remote, out var head))
-                _heads[remote] = head = SafeDeleteGit.Read(Directory, "ls-remote", "--symref", "--", remote, "HEAD");
+                _heads[remote] = head = RemoteGit.Ask(Directory, isolated: true, "ls-remote", "--symref", "--", remote, "HEAD");
             var (named, of) = (NamedHead(head.Text), $"it may be the default branch of {remote}, which");
             if (string.Equals(named, branch, PathContainment.Comparison))
                 return ($"it is the default branch of {remote}", $"it can go once {remote} names another");
@@ -184,9 +184,15 @@ internal sealed class SafeDeleteRepository
 
     private readonly Dictionary<string, GitResult> _heads = [];
 
-    // Without a copy of any of its branches, or when a fetch takes only some, nothing here says which ones it has.
-    private bool KnownInFull(string remote) => SafeDeleteGit.Require(Directory, "for-each-ref", "--count=1", $"refs/remotes/{remote}/").Length > 0
-        && SafeDeleteGit.Read(Directory, "config", "--get-all", $"remote.{remote}.fetch").Text.Split('\n').Any(spec => spec.TrimStart('+').StartsWith("refs/heads/*:", StringComparison.Ordinal));
+    // Git names a remote's HEAD here once it has fetched the branch that is its default. Until then, or when a fetch takes only
+    // some branches, its default may be one that has no copy.
+    private bool KnownInFull(string remote)
+    {
+        var settings = SafeDeleteGit.Read(Directory, "config", "--get-all", $"remote.{remote}.fetch").Text.Split('\n');
+        return SafeDeleteGit.Read(Directory, "rev-parse", "--verify", "--quiet", $"refs/remotes/{remote}/HEAD").Ok
+            && settings.Any(spec => spec.TrimStart('+').StartsWith("refs/heads/*:", StringComparison.Ordinal))
+            && !settings.Any(spec => spec.StartsWith('^'));
+    }
 
     // "ref: refs/heads/main<TAB>HEAD" names the default; a remote answering without it names none.
     private static string? NamedHead(string listing) =>

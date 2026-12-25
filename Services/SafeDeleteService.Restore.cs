@@ -84,7 +84,7 @@ internal sealed partial class SafeDeleteService
             if (remote)
             {
                 CheckRemoteRestore(manifest);
-                SafeDeleteGit.Require(directory, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:", "--", manifest.Remote!, $"{manifest.RemoteOid}:refs/heads/{manifest.Branch}");
+                RemoteGit.Require(RemoteGit.Push(directory, isolated: true, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:", "--", manifest.Remote!, $"{manifest.RemoteOid}:refs/heads/{manifest.Branch}"), $"git push {manifest.Remote} failed");
             }
         });
         output.WriteLine(WorktreeEntry.OneLine($"Restored primary {manifest.PrimaryOid} to {branch ?? "detached HEAD"}{(path == null ? "" : " at " + path)}; archive retained"));
@@ -148,7 +148,7 @@ internal sealed partial class SafeDeleteService
         if (manifest.RemoteOid == null || manifest.Remote == null || manifest.Branch == null) throw new InvalidDataException("Archive has no original same-name remote tip");
         var url = SafeDeleteGit.Require(directory, "remote", "get-url", "--push", manifest.Remote);
         if (SafeDeleteGit.Redact(url) != manifest.RemoteUrl || SafeDeleteGit.Require(directory, "remote", "get-url", manifest.Remote) != url) throw new InvalidDataException("Remote identity changed");
-        var result = SafeDeleteGit.Require(directory, "ls-remote", "--", manifest.Remote, "refs/heads/" + manifest.Branch);
+        var result = RemoteGit.Require(RemoteGit.Ask(directory, isolated: true, "ls-remote", "--", manifest.Remote, "refs/heads/" + manifest.Branch), $"{manifest.Remote} did not answer");
         if (result.Length != 0) throw new InvalidDataException("Remote restore collision: original same-name ref exists");
     }
 }

@@ -114,7 +114,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         {
             if (tips.Count == 0)
                 break;
-            var refs = Git("ls-remote", "--", remote);
+            var refs = RemoteGit.Ask(folder, isolated: false, [.. _at, "ls-remote", "--", remote]);
             if (!refs.Ok)
                 return Unanswered(remote, refs);
             tips.ExceptWith(refs.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t'))
@@ -128,8 +128,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         try
         {
             for (var i = 0; i < remotes.Length; i++)
-                if (Git("-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--refmap=", "--no-tags", "--no-write-fetch-head",
-                        "--no-recurse-submodules", "--", remotes[i], $"+refs/heads/*:{Fetched}{i}/heads/*", $"+refs/tags/*:{Fetched}{i}/tags/*") is { Ok: false } failed)
+                if (RemoteGit.Fetch(folder, isolated: false, [.. _at, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--refmap=", "--no-tags", "--no-write-fetch-head",
+                        "--no-recurse-submodules", "--", remotes[i], $"+refs/heads/*:{Fetched}{i}/heads/*", $"+refs/tags/*:{Fetched}{i}/tags/*"]) is { Ok: false } failed)
                     return Unanswered(remotes[i], failed);
             return (Lines(["rev-list", "-n", "1", .. tips, "--not", $"--glob={Fetched}*"]).Length > 0 ? "has commits its remotes no longer hold" : null, null);
         }

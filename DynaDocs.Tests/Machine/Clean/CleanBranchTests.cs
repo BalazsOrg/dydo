@@ -144,14 +144,13 @@ public sealed class CleanBranchTests : IDisposable
             Assert.Equal("origin/master", Git(_case.Main, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Text.Trim());
     }
 
-    // origin cannot answer, so the dry run judges by the stand-ins in order: the local origin/HEAD,
-    // then origin/main, then origin/master. origin/main lacks the branch; origin/master holds it.
+    // origin/master holds the branch and origin/main lacks it, but only origin/HEAD says which one is the default.
     [Theory]
     [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted")]
     [InlineData("no origin/HEAD, origin/main and origin/master", "would be kept")]
-    [InlineData("no origin/HEAD, origin/master only", "would be deleted")]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer do the local origin/HEAD, then origin/main or origin/master, stand in")]
-    public void WhenOriginCannotAnswer_TheLocalStandInsDecideInOrder(string refs, string verdict)
+    [InlineData("no origin/HEAD, origin/master only", "would be kept")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer does the local origin/HEAD stand in, and without one the branch stays")]
+    public void WhenOriginCannotAnswer_OnlyOriginHeadStandsIn(string refs, string verdict)
     {
         var tree = _case.AddWorktree("feature");
         CommitFile(tree, "one.txt", "first\n");
