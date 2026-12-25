@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { asksFor } from './filter';
 import { createWorkspace, type FakeIssue, type Workspace } from './workspace';
 
 export interface FakeLinear {
@@ -64,7 +65,7 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
       };
     case 'MapIssues': {
       const project = find(workspace.projects, variables['projectId']);
-      const issues = workspace.issues.filter((issue) => issue.projectId === project.id && (inWindow(issue) || isCompletedReview(issue)));
+      const issues = workspace.issues.filter((issue) => issue.projectId === project.id && asksFor(query, issue));
       return {
         project: {
           id: project.id,
@@ -75,23 +76,13 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
       };
     }
     case 'MapAncestors':
-    case 'MapLinkedIssues': {
-      const named = workspace.issues.filter((issue) => query.includes(`"${issue.id}"`));
-      return { issues: connection(named.filter((issue) => operation === 'MapAncestors' || inWindow(issue)).map((issue) => projectIssue(workspace, issue))) };
-    }
+    case 'MapReviewsOf':
+    case 'MapOlderReviews':
+    case 'MapLinkedIssues':
+      return { issues: connection(workspace.issues.filter((issue) => asksFor(query, issue)).map((issue) => projectIssue(workspace, issue))) };
     default:
       throw new Error(`the fake Linear does not answer ${String(operation)}`);
   }
-}
-
-/** What the map's filter lets through: open issues, and those closed in the last three days. */
-function inWindow(issue: FakeIssue): boolean {
-  return issue.closedAt === null || Date.now() - Date.parse(issue.closedAt) <= 3 * 24 * 60 * 60 * 1000;
-}
-
-/** The Project's read asks for these too, however old. */
-function isCompletedReview(issue: FakeIssue): boolean {
-  return issue.state.type === 'completed' && issue.labels.some((label) => label.name === 'Review');
 }
 
 function projectIssue(workspace: Workspace, issue: FakeIssue) {
