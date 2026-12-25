@@ -28,7 +28,7 @@ public sealed class ArchiveBackslashNameTests : ArchiveCaseBase
         Assert.DoesNotContain("Would archive", output);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-1816 refusing literal backslashes must still allow ordinary nested directories")]
     public async Task DryRun_AllowsOrdinaryNestedDirectory()
     {

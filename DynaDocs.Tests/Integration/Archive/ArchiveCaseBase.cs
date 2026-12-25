@@ -31,6 +31,8 @@ public abstract class ArchiveCaseBase : IntegrationTestBase, IAsyncLifetime
 
     public Task InitializeAsync()
     {
+        Skip.If(OperatingSystem.IsWindows(), "The case's git, gh and ssh are scripts /bin/sh starts, which Windows cannot; "
+            + "dydo archive is not tested on Windows (Balázs, 16 December 2026)");
         var foreign = FixtureRoot.ConfigsDeciding(TestDir).Union(FixtureRoot.ConfigsDeciding(Environment.CurrentDirectory)).ToList();
         Assert.True(foreign.Count == 0, $"A dydo.json above the case's checkout would decide it: {string.Join(", ", foreign)}");
 

@@ -32,7 +32,7 @@ fetch. Before, that made the check fail, and a check that fails lets the call th
 ## Files Changed
 
 - `Utils/InstalledProgram.cs`, and its callers `Services/GitRunner.cs`, `Services/Merge/GhApi.cs`,
-  `Services/SafeDeleteGitHub.cs`, `Commands/TestCommand.cs`, `Commands/GapCheckCommand.cs`,
+  `Services/SafeDeleteGitHub.cs`, `Commands/TestCommand.cs`, `Commands/CodeCheckCommand.cs`,
   `Services/Map/BrowserLauncher.cs` and `Services/Statechart/StatechartPrerequisites.cs`
 - the guard: `Services/GitResult.cs`, `Services/PrReadyCheck.cs`, `Commands/GuardCommand.MergeRoutes.cs`,
   `Commands/GuardCommand.PrReady.cs`, `Commands/PrReadyCommand.cs`, `Services/TokenLimitGate.cs`,
