@@ -56,8 +56,8 @@ The [dydo glossary](../reference/dydo-glossary.md) names every member of each ca
 [Scaffold and Customization](./scaffold-and-customization.md).
 
 A captain's ticket is a Project one level down: the same Types, statuses and chain, with a different
-map holder. The statechart, `claims/statechart/README.md` from the repository root, draws every
-state and arrow (K1). The board is the inbox; the coordinator wakes on a captain's return, on the
+map holder. The captain's chart, `statechart/captain/chart.mmd` from the repository root, draws a
+ticket captain's part (K1). The board is the inbox; the coordinator wakes on a captain's return, on the
 word of the user or the chief of staff, or on its survey loop (DYD-1082 555a8300).
 
 ## Canonical ownership

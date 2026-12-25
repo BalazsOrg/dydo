@@ -13,7 +13,7 @@ EXTENSIONS = {'.js', '.mjs', '.cjs'}
 ISSUES = ('files', 'exports', 'nsExports', 'duplicates', 'unresolved')
 # `dydo statechart --view FILE` loads a view by path, so a view is a root of the graph. It reads these exports
 # and refuses any other (VIEW_EXPORTS in the statechart package's frontends/view.ts).
-VIEW = re.compile(r'(claims/statechart/[^/]+|statechart/captain'
+VIEW = re.compile(r'(statechart/captain'
                   r'|skills/engineering/statechart/scripts/test/corpus/[^/]+)/view\.mjs')
 VIEW_EXPORTS = {'state', 'step', 'group', 'colors', 'title'}
 # The driver in tests/coverage_metric_fixtures.py requires this one by path.
