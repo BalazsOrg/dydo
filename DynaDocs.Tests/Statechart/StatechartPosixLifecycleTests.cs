@@ -262,8 +262,7 @@ public class StatechartPosixLifecycleTests
         Assert.Null(await session.SendAsync("reserve:" + session.Nonce));
         var (exit, errors) = await session.ExitAsync();
         Assert.Equal(2, exit);
-        Assert.Contains($"{denied}: Permission denied", errors);
-        Assert.DoesNotContain("TMPDIR", errors);
+        Assert.Equal($"Cannot write to {denied}: Permission denied. Make that directory writable.\n", errors);
     }
 
     [SkippableTheory]

@@ -33,7 +33,7 @@ internal sealed class PosixStatechartChannel : IDisposable
         // A socket outside the temp root is in the fallback directory, which another TMPDIR would not make writable.
         catch (SocketException error) when (socket.StartsWith(temp, StringComparison.Ordinal))
         {
-            throw PosixStatechartFiles.Unwritable(Path.TrimEndingDirectorySeparator(temp), temporary: true, error);
+            throw PosixStatechartFiles.UnusableTemp(Path.TrimEndingDirectorySeparator(temp), error.Message);
         }
     }
 

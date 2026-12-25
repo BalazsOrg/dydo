@@ -19,7 +19,12 @@ internal sealed class StatechartScratch : IDisposable
 
     public static StatechartScratch Reserve(string parent, string state, bool temporary)
     {
-        StatechartPaths.RequirePlainDirectory(parent);
+        try { StatechartPaths.RequirePlainDirectory(parent); }
+        catch (IOException) when (temporary && !OperatingSystem.IsWindows())
+        {
+            throw PosixStatechartFiles.UnusableTemp(parent,
+                System.IO.Path.IsPathFullyQualified(parent) ? "there is a link in its path" : "it is not an absolute path");
+        }
         StatechartPaths.RequirePlainDirectory(state);
         var nonce = Guid.NewGuid().ToString("N");
         var path = System.IO.Path.Combine(parent, ".statechart-" + nonce);
@@ -30,7 +35,11 @@ internal sealed class StatechartScratch : IDisposable
         else
         {
             try { PosixStatechartFiles.CreateExclusive(path); }
-            catch (Win32Exception error) { throw PosixStatechartFiles.Unwritable(parent, temporary, error); }
+            catch (Win32Exception error)
+            {
+                throw temporary ? PosixStatechartFiles.UnusableTemp(parent, error.Message)
+                    : new IOException($"Cannot write to {parent}: {error.Message}. Make that directory writable.", error);
+            }
         }
         using var handle = Open(path);
         var identity = Identity(handle);

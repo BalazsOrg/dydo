@@ -3,27 +3,41 @@ namespace DynaDocs.Tests.Statechart;
 using System.Runtime.Versioning;
 
 [SupportedOSPlatform("linux")]
-[Trait("Job", "trap: a TMPDIR the user cannot write failed without naming the directory or a remedy (DYD-897)")]
+[Trait("Job", "trap: a TMPDIR statechart cannot use failed without a true cause or a remedy (DYD-897, DYD-4633)")]
 public class StatechartTemporaryStorageTests
 {
     // A short TMPDIR also holds the owner's socket; a long one sends the socket to /tmp and fails only at the scratch.
     [SkippableTheory]
-    [InlineData(6)]
-    [InlineData(80)]
-    public async Task ADeniedTempDir_IsNamedWithItsRemedy(int length)
+    [InlineData("denied", 6, "Permission denied")]
+    [InlineData("denied", 80, "Permission denied")]
+    [InlineData("missing", 6, "No such file or directory")]
+    [InlineData("missing", 80, "No such file or directory")]
+    [InlineData("a file", 6, "Not a directory")]
+    [InlineData("a file", 80, "Not a directory")]
+    [InlineData("a link", 6, "there is a link in its path")]
+    [InlineData("a link", 80, "there is a link in its path")]
+    public async Task AnUnusableTempDir_IsNamedWithItsCauseAndRemedy(string kind, int length, string cause)
     {
         Skip.IfNot(OperatingSystem.IsLinux(), "POSIX ownership runs on Linux.");
-        Skip.If(Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
+        Skip.If(kind == "denied" && Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
         using var scope = new StatechartTestDirectory();
         File.WriteAllText(Path.Combine(scope.Path, "model.tla"), "---- MODULE model ----\n====\n");
         File.WriteAllText(Path.Combine(scope.Path, "model.cfg"), "\n");
-        var denied = Directory.CreateDirectory(Path.Combine(scope.Path, new string('d', length))).FullName;
-        File.SetUnixFileMode(denied, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var target = Directory.CreateDirectory(Path.Combine(scope.Path, "target")).FullName;
+        var temp = Path.Combine(scope.Path, new string('d', length));
+        switch (kind)
+        {
+            case "denied": Directory.CreateDirectory(temp, UnixFileMode.UserRead | UnixFileMode.UserExecute); break;
+            case "a file": File.WriteAllText(temp, ""); break;
+            case "a link": Directory.CreateSymbolicLink(temp, target); break;
+        }
         var start = StatechartOfflineProcess.Start(scope.Path, "", ["statechart", "model.tla"]);
-        start.Environment["TMPDIR"] = denied;
+        start.Environment["TMPDIR"] = temp;
         var (exit, output, error) = await StatechartOfflineProcess.Run(start);
         Assert.True(exit == 2, $"exit {exit}, expected 2: {error}");
         Assert.Equal("", output);
-        Assert.Contains($"temporary directory {denied}: Permission denied. Set TMPDIR to a directory you can write to.", error);
+        Assert.Contains($"Cannot use the temporary directory {temp}: {cause}. " +
+            "Set TMPDIR to an existing directory you can write to, with no link in its path.", error);
+        Assert.Empty(Directory.GetDirectories(target));
     }
 }

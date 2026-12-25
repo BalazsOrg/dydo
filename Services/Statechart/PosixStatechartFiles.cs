@@ -18,9 +18,20 @@ internal static class PosixStatechartFiles
         PosixStatechartNative.Check(Mkdir(path, 0x1c0), Marshal.GetLastPInvokeError()); // 0700
     }
 
-    public static IOException Unwritable(string directory, bool temporary, Win32Exception cause) => new(temporary
-        ? $"Statechart cannot write to the temporary directory {directory}: {cause.Message}. Set TMPDIR to a directory you can write to."
-        : $"Statechart cannot write to the stage directory {directory}: {cause.Message}. Make that directory writable.", cause);
+    // Creating a folder there gives the true cause, which a failed socket does not: .NET has no text for a read-only or
+    // file TMPDIR, and a wrong one for a missing TMPDIR. The given cause stands when the folder can be created.
+    public static IOException UnusableTemp(string directory, string cause)
+    {
+        var probe = Path.Combine(directory, ".statechart-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            CreateExclusive(probe);
+            Directory.Delete(probe);
+        }
+        catch (Win32Exception error) { cause = error.Message; }
+        return new IOException($"Cannot use the temporary directory {directory}: {cause}. " +
+            "Set TMPDIR to an existing directory you can write to, with no link in its path.");
+    }
 
     public static SafeFileHandle Open(string path)
     {
