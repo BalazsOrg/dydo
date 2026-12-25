@@ -122,9 +122,9 @@ Both also get narrow allow rules for `dydo clean` and `dydo merge`:
 `.claude/settings.local.json`, and one `prefix_rule` each in `.codex/rules/dydo.rules` for Codex,
 the merge rule matching `[["dydo", "dydo.exe"], "merge"]` because a Windows session may write
 either. Each command refuses in code what it must not do, so the narrow rule is safe, and both hosts
-must reach the same allow or block outcome. The Claude bash/Codex PowerShell parity gate is planned,
-pending in DYD-426; writing allow rules or shipping guard blocks does not establish parity. The
-merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
+must reach the same allow or block outcome. The parity gate, both hosts in bash on Linux, passed in the
+dydo repository on 2026-11-05 (DYD-426); writing allow rules or shipping guard blocks does not establish
+parity. The merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
 for the blocked routes and accepted residuals
 ([DR 061](../project/decisions/061-agents-merge-only-into-feature-branches.md)).
 

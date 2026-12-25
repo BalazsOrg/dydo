@@ -91,7 +91,7 @@ flowchart TD
 
   H0([user: an idea]):::human --> CT[co-thinker]:::session
   CT -->|ripe| TP([user: to-project, Project in Backlog]):::human
-  TP --> AD[map holder: the coordinator, with a captain on a Wayfinding ticket]:::officer
+  TP --> AD[map holder: the captain on the governing Wayfinding ticket]:::officer
   AD -->|Project Planning| PP[the Wayfinding captain charts with wayfinder: the map, first tickets]:::officer
   PP -->|route charted| H1([user approves, Project Planned]):::human
   H1 --> OP[map holder commissions first captain to open feature; wires merge order]:::officer
