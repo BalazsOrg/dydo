@@ -18,20 +18,24 @@ compiler servers disabled, creates an ordinary mock Git repository, and runs rea
 Every child, that `init` included, gets a throwaway home inside the run's scratch folder; the Git reads
 that identify the candidate are the one exception. `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` and
 `CODEX_HOME` point into the scratch folder. Of the caller's other variables a child gets only those
-listed as `PASSED` in `control_dydo.py`: programs, temporary folder, shell, language and network. So the
-user's global Git and NuGet settings do not apply. The three identity reads (`IDENTITY_READS`) get the
-caller's environment whole: they see the checkout as the user's own Git does, and write to no home.
+listed as `PASSED` in `control_dydo.py`: programs, temporary folder, shell, user name, language, network
+and what .NET needs to start. So the user's global Git and NuGet settings do not apply.
+
+The three identity reads (`IDENTITY_READS`) get the caller's environment whole, to see the checkout as the
+user's own Git does; only the diff is always Git's own. Git itself writes to no home there. A hook or a
+trace file that the user's Git settings or `GIT_*` variables name still runs, and may write there.
 
 Children share NuGet's package folder with the user: `NUGET_PACKAGES` or else `~/.nuget/packages`. The
 build takes packages from there without a download and, like any `dotnet build`, adds a missing one.
 It skips NuGet's vulnerability audit, which would need the network on every launch.
 
-On Windows no variable moves the profile folder. There `init` gets a `SHELL` it does not know, so it
-edits no profile; what else a child writes to that folder is unproved.
+All of this is proved on Linux only. On Windows it is unproved whether the throwaway home moves the profile
+folder. So `init` gets there a `SHELL` it does not know, for which it edits no profile; other children may
+write to the real folder.
 
-Machine-mode storage lies in the throwaway home on Linux only. On Windows and, by .NET's source, on macOS
-no variable that the driver sets moves it, so a mode setter would change the user's **real** mode, for
-every agent on the machine. The driver never executes one.
+Machine-mode storage lies in the throwaway home on Linux. On macOS, by .NET's source, no variable that the
+driver sets moves it; on Windows that is unproved. On both, treat a mode setter as changing the user's
+**real** mode, for every agent on the machine. The driver never executes one.
 
 On a systemd host, run each drive and probe capped too: `[env MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false] systemd-run --user --scope --slice=<agent slice> -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=continue timeout 120 <cmd>`, with `timeout 900` for `launch`, which builds. A cap hit is a finding; never raise the cap.
 Use your session's agent slice: the nearest `.slice` in `/proc/self/cgroup` within the user manager
@@ -59,8 +63,15 @@ scratch for inspection. What the owner holds depends on the platform:
 
 - **Linux and macOS**: the child's session and process group. A descendant that moves to another
   session or group is not contained. SIGTERM and SIGHUP end a run as Ctrl-C does; a second signal
-  changes nothing. After a SIGKILL of the driver its child runs on. macOS has no runtime proof.
+  changes nothing. After a SIGKILL of the driver its child runs on.
 - **Windows**: a Job Object with all descendants, which closes with the driver.
+
+Known limits, by reading; nothing ran there:
+
+- **macOS**: `launch` refuses the default temporary folder, since a link leads to it. Set `TMPDIR` to a
+  folder's real path.
+- **Windows**: a child that cannot start, or a driver killed outright, locks its run for good, `cleanup`
+  included. Launch a fresh run, and leave the locked one.
 
 A linked path causes refusal, not recursive deletion.
 
@@ -122,9 +133,10 @@ python skills/engineering/verify-dydo/scripts/control_dydo.py cleanup --run RUN
 ```
 
 Cleanup validates the exact run and its tree, deletes only RUN/scratch, and records that scratch
-is absent. It is repeatable and works after a failed launch. Confirm RUN/evidence still contains
+is absent. It is repeatable and works after a failed launch, but for the Windows limits above. Confirm RUN/evidence still contains
 the command logs and cleanup receipt. The driver makes no schedule or global installation. On Linux
-a run leaves the user's home as it was, except for packages NuGet had to add to its folder.
+the driver leaves the user's home as it was, except for packages NuGet had to add to its folder and what
+the user's own Git settings write during the identity reads.
 
 A busy run belongs to its live driver; leave its `busy` file and other runs alone. On Linux and macOS
 a dead driver's `busy` file blocks nothing: the next command takes the run over, unless the dead

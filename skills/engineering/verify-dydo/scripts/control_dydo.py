@@ -60,7 +60,7 @@ def child_environment(run):
                DOTNET_ADD_GLOBAL_TOOLS_TO_PATH="false", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
                DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="true", DOTNET_CLI_TELEMETRY_OPTOUT="true")
     if os.name == "nt":
-        # No variable moves a Windows profile folder; for a shell it does not know, init edits no profile.
+        # Unproved whether USERPROFILE moves the profile folder; for a shell it does not know, init edits no profile.
         env["SHELL"] = "dydo-verification-no-shell"
     return env
 
