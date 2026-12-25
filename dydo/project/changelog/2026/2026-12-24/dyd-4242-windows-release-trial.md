@@ -23,8 +23,9 @@ was one check and a number of tests.
 - **The other tests failed for reasons of their own:** paths written with backslashes in a bash command,
   a folder deleted while a process worked in it, line endings, and Windows folders hidden from NuGet.
 
-Two `CleanTargetTests` cases, about T3's worktrees, stay red on Windows until DYD-1261 lands, which
-changes how dydo finds T3's folder. The fault is in the test, which moves a home folder Windows does not.
+Two `CleanTargetTests` cases, about T3's worktrees, failed because the test moves a home folder that
+Windows does not. DYD-1261 should cure them, as dydo now also knows T3's folder by its path; no run on
+Windows has shown it yet.
 
 ## Files Changed
 
