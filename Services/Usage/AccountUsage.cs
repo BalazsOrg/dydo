@@ -56,8 +56,9 @@ internal sealed record AccountUsage(
     public bool ExpiringSoon(DateTimeOffset now) => Week is { LeftPercent: > 0, ResetsAt: { } reset } && reset - now <= Soon;
 
     /// <summary>
-    /// Spec R14's order: room first, then the soonest reset (or return, for an account that is out),
-    /// then the most quota left.
+    /// Spec R14's order: room first, then the soonest weekly reset, then the most quota left. An account
+    /// that is out is ordered by its return time, proven or a "not before", in place of the reset; one
+    /// whose return is not known comes last.
     /// </summary>
     public static IEnumerable<AccountUsage> InOrder(IEnumerable<AccountUsage> accounts) => accounts
         .OrderBy(account => account.State)

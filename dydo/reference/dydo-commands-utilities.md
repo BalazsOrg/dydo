@@ -162,8 +162,12 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `unknown` | `unknown` | The quota could not be read; the line says why |
 | `no room, …` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down |
 
-- A provider's state is its best account's. Within a state, the soonest reset comes first, then the
-  most quota left.
+- A provider's state is its best account's. Within a state, the soonest weekly reset comes first,
+  then the most quota left.
+- Accounts with no room are ordered by their return time instead, `back` or `not before`, the soonest
+  first. Those whose return is not known come last, the most weekly quota left first.
+- Providers are listed in the order of their first accounts. Among providers with no room, that can
+  differ from the order of the times on their own lines.
 - `no room` is followed by what is known of the return:
   - `back <time>`: every window is reported, and so is the end of each block. The account is back when
     the last one ends.
