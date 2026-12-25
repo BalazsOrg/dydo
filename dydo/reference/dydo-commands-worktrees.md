@@ -59,7 +59,8 @@ fetches nothing and labels missing remote-object estimates unknown/lower-bound.
 
 Entries live in `<absolute git common dir>/dydo/safe-delete-archive/<id>/`, shared by linked
 worktrees. A versioned manifest, nonempty self-contained history bundle, all captured tip IDs/OIDs,
-reflog/per-worktree metadata and payload hashes remain on this machine. Worktree entries additionally
+reflog/per-worktree metadata and payload hashes remain on this machine. When the remote branch goes, git
+deletes the copy of it here too, so what that copy and its log name is captured as well. Worktree entries additionally
 contain every file (ignored and untracked included), empty directories, link/permission metadata,
 the original index and a separate pack containing its referenced objects. No commit is made.
 Partially staged and working versions remain distinct. The command imports into a fresh object
@@ -111,8 +112,8 @@ A refused restore leaves nothing behind: whatever it had created, a branch, reco
 
 Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation/expiry timestamps, and 90 days for
 uncommitted-work entries. There is one cleanup: every actual `archive branch`, `archive worktree` or `archive clean` run removes
-complete entries strictly past expiry, then the oldest uncommitted-work entries until those fit `clean.archiveSizeCapMb` in
-`dydo.json` (default 1024). The cap never takes an entry younger than a day, and a run never removes one it wrote. The cleanup runs last: a `branch` or `worktree` run that
+complete entries strictly past expiry, and nothing else. Uncommitted-work entries together hold at most `clean.archiveSizeCapMb` of `dydo.json` (default 1024):
+work that would pass it is not taken, and its worktree stays. The cleanup runs last: a `branch` or `worktree` run that
 refuses has cleaned nothing, and a `clean` run cleans whatever became of its worktrees.
 List, restore, help, dry-run, a refused `branch` or `worktree` run, a run that meets only T3 worktrees and inactivity never purge. `branch` and `worktree` entries have no size cap, and no background job exists.
 One run holds the archive at a time; a second one changes nothing, says so and exits 2.

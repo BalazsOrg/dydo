@@ -38,44 +38,45 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, then the oldest entries until the archive fits clean.archiveSizeCapMb from the nearest dydo.json")]
-    public void ARun_PrunesTheOldestEntriesPastTheSizeCap()
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, no entry goes for its size, however far the archive is past clean.archiveSizeCapMb; DYD-3831")]
+    public void ARun_RemovesNoEntryForItsSize()
     {
-        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
-        var oldest = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-3), "a", 400_000);
-        var middle = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "b", 400_000);
-        var newest = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "c", 400_000);
+        Cap(1);
+        var entries = Enumerable.Range(1, 3).Select(days => _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-days), "e", 600_000)).Order(StringComparer.Ordinal).ToList();
 
-        var (code, _, _) = _case.Clean("--all");
+        var (code, stdout, _) = _case.Clean("--all");
 
         Assert.Equal(0, code);
-        Assert.Equal([middle, newest], _case.ArchiveEntries());
-        Assert.False(Directory.Exists(oldest));
+        Assert.Equal(entries, _case.ArchiveEntries());
+        Assert.DoesNotContain("pruned", stdout);
     }
 
     [Theory]
-    [InlineData(1023, 0)]
-    [InlineData(null, 1)]
-    [InlineData(1025, 2)]
-    [Trait("Job", "contract: dydo-commands-worktrees.md and configuration.md dydo archive clean, prune oldest first until the archive fits clean.archiveSizeCapMb, default 1024 MB")]
-    public void TheDefaultArchiveCap_IsExactly1024MiB(int? capMb, int entriesKept)
+    [InlineData(1023, 0, false)]
+    [InlineData(null, 0, true)]
+    [InlineData(null, 1, false)]
+    [InlineData(1025, 1, true)]
+    [Trait("Job", "contract: configuration.md clean, the archive takes work until it holds clean.archiveSizeCapMb, default 1024 MB, to the byte")]
+    public void TheDefaultArchiveCap_IsExactly1024MiB(int? capMb, int over, bool fits)
     {
         if (capMb.HasValue)
-            File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), $$"""{ "clean": { "archiveSizeCapMb": {{capMb}} } }""");
-        var older = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "older", 1);
-        var newer = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "newer", 0);
-        using (var file = File.OpenWrite(Path.Combine(newer, "tracked.patch")))
+            Cap(capMb.Value);
+        var entry = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "large", 0);
+        using (var file = File.OpenWrite(Path.Combine(entry, "tracked.patch")))
         {
             const uint fsctlSetSparse = 0x900C4;
             if (OperatingSystem.IsWindows() && !DeviceIoControl(file.SafeFileHandle, fsctlSetSparse, 0, 0, 0, 0, out _, 0))
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
-            file.SetLength(1024L * 1024 * 1024);
+            file.SetLength(1024L * 1024 * 1024 - 1 + over);
         }
+        var tree = _case.AddWorktree("feature");
+        Write(tree, "one-byte.txt", "x");
 
-        var (code, _, _) = _case.Clean("--all");
+        var (code, stdout, _) = _case.Clean(tree);
 
-        Assert.Equal(0, code);
-        Assert.Equal(new[] { older, newer }.TakeLast(entriesKept), _case.ArchiveEntries());
+        Assert.True(code == (fits ? 0 : 2), stdout);
+        Assert.Equal(!fits, Directory.Exists(tree));
+        Assert.True(Directory.Exists(entry));
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -83,44 +84,98 @@ public sealed class CleanRetentionTests : IDisposable
     private static extern bool DeviceIoControl(SafeFileHandle file, uint code, nint input, uint inputSize,
         nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
+    // The archive holds one old entry; the first worktree does not fit, the second does, and the third has nothing to copy.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, entries written by the same run are never pruned, even past the cap")]
-    public void TheEntryARunWrites_IsNeverPrunedByThatRun()
+    [Trait("Job", "trap: DYD-3831 one entry past the size cap pushed out every other copy and then went itself; the worktree stays instead, and its line says what is large and how to go on")]
+    public void AWorktreeWhoseWorkWouldPassTheCap_Stays_AndTheRestOfTheRunGoesOn()
     {
-        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
-        var older = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-1), "older", 10);
-        var tree = _case.AddWorktree("feature");
-        WriteBytes(tree, "big.bin", new byte[2 * 1024 * 1024]);
+        Cap(1);
+        var old = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-3), "old", 10);
+        var big = _case.AddWorktree("big");
+        WriteBytes(big, "weights.bin", new byte[2 * 1024 * 1024]);
+        Write(big, "notes.txt", "only here\n");
+        var small = _case.AddWorktree("small");
+        Write(small, "notes.txt", "only here\n");
+        var clean = _case.AddWorktree("clean");
 
-        var (code, _, _) = _case.Clean("feature");
+        var dry = _case.Clean("--dry-run", big, small, clean);
+        var real = _case.Clean(big, small, clean);
 
-        Assert.Equal(0, code);
-        var written = Assert.Single(_case.ArchiveEntries());
-        Assert.NotEqual(older, written);
-        Assert.Equal(2 * 1024 * 1024, new FileInfo(Path.Combine(written, "untracked", "big.bin")).Length);
+        Assert.Equal((2, 2), (dry.Code, real.Code));
+        Assert.All(new[] { dry.Stdout, real.Stdout }, stdout =>
+        {
+            var line = LineFor(stdout, big);
+            Assert.StartsWith($"skipped {big}: its uncommitted work takes 2.0 MB, and the archive already holds 0.0 MB of the 1.0 MB that clean.archiveSizeCapMb allows", line);
+            Assert.Contains("weights.bin 2.0 MB", line);
+            Assert.Contains("raise clean.archiveSizeCapMb in dydo.json", line);
+            Assert.Contains($"dydo archive worktree {big}", line);
+            Assert.EndsWith("branch big kept (worktree not removed)", line);
+        });
+        Assert.Equal((true, false, false), (Directory.Exists(big), Directory.Exists(small), Directory.Exists(clean)));
+        Assert.True(Directory.Exists(old));
+        Assert.Equal(2, _case.ArchiveEntries().Count);
+
+        Cap(4);
+        Assert.Equal(0, _case.Clean(big).Code);
+        Assert.Equal(3, _case.ArchiveEntries().Count);
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-3831 the size cap deleted copies made seconds earlier; an entry younger than a day stays, and what a new entry will push out is named before it does")]
-    public void TheSizeCap_LeavesEntriesOfTheLastDay_AndNamesWhatANewEntryPushesOut()
+    [Trait("Job", "contract: DYD-3831 a dry run counts what the worktrees before this one would add, so it skips the same one as the real run")]
+    public void ADryRun_CountsWhatItWouldHaveArchived()
     {
-        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), """{ "clean": { "archiveSizeCapMb": 1 } }""");
-        var old = _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-2), "old", 10);
-        var fresh = _case.MakeArchiveEntry(DateTime.UtcNow.AddHours(-1), "fresh", 10);
+        Cap(1);
+        var trees = new[] { "one", "two" }.Select(name => _case.AddWorktree(name)).ToList();
+        foreach (var tree in trees)
+            WriteBytes(tree, "half.bin", new byte[600 * 1024]);
+
+        var dry = _case.Clean(["--dry-run", .. trees]);
+        var real = _case.Clean([.. trees]);
+
+        Assert.All(new[] { dry.Stdout, real.Stdout }, stdout => Assert.StartsWith("skipped", LineFor(stdout, trees[1])));
+        Assert.Equal((false, true), (Directory.Exists(trees[0]), Directory.Exists(trees[1])));
+    }
+
+    // A deleted file has no size, but the patch that brings it back does.
+    [Fact]
+    [Trait("Job", "contract: DYD-3831 the finished copy is measured too, before it becomes an entry; past the cap nothing is archived and nothing is removed")]
+    public void ACopyThatTurnsOutLarger_IsNotKept_AndTheWorktreeStays()
+    {
+        Cap(1);
         var tree = _case.AddWorktree("feature");
-        WriteBytes(tree, "big.bin", new byte[2 * 1024 * 1024]);
+        var bytes = new byte[2 * 1024 * 1024];
+        new Random(1).NextBytes(bytes);
+        WriteBytes(tree, "large.bin", bytes);
+        Commit(tree, "large");
+        File.Delete(Path.Combine(tree, "large.bin"));
 
-        var dry = _case.Clean("--dry-run", "feature");
-        var real = _case.Clean("feature");
-        var after = _case.Clean("--all");
+        var (code, stdout, _) = _case.Clean(tree);
 
-        Assert.Equal((0, 0, 0), (dry.Code, real.Code, after.Code));
-        Assert.All(new[] { dry.Stderr, real.Stderr }, warning => Assert.Contains($"PUSHES OUT {Path.GetFileName(old)} ", warning));
-        Assert.Contains($"would prune archive entry {Path.GetFileName(old)} ", dry.Stdout);
-        Assert.False(Directory.Exists(old));
-        Assert.True(Directory.Exists(fresh));
+        Assert.Equal(2, code);
+        Assert.StartsWith($"failed {tree}: archiving its work failed, so nothing was removed: its uncommitted work takes 2.", LineFor(stdout, tree));
+        Assert.True(Directory.Exists(tree));
+        Assert.Empty(Directory.Exists(_case.ArchiveRoot) ? Directory.GetFileSystemEntries(_case.ArchiveRoot) : []);
+        Assert.Empty(Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-3831 commits take no room in the archive's folder, so a full archive does not keep a worktree that has nothing but commits to archive")]
+    public void AFullArchive_StillTakesCommits()
+    {
+        Cap(1);
+        _case.MakeArchiveEntry(DateTime.UtcNow.AddDays(-3), "full", 2 * 1024 * 1024);
+        var tree = Path.Combine(_case.Root, "loose");
+        Git(_case.Main, "worktree", "add", "-q", "--detach", tree);
+        CommitFile(tree, "only.txt", "only here\n");
+
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout);
         Assert.Equal(2, _case.ArchiveEntries().Count);
     }
+
+    private void Cap(int megabytes) =>
+        File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), $$"""{ "clean": { "archiveSizeCapMb": {{megabytes}} } }""");
 
     [Theory]
     [InlineData(false)]

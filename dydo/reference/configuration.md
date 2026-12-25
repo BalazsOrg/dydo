@@ -75,7 +75,7 @@ gives no project off-limits patterns.
 | `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo code-check`. The executable is the first item; later empty arguments are preserved. |
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
 | `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
-| `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries; past it the oldest are pruned, never one younger than a day. Defaults to 1024. |
+| `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries: a worktree whose work would pass it is not cleaned. No entry is removed for its size. Defaults to 1024. |
 | `survey.shouldDays` | positive integer | Days an open should may stand under a Done parent before `dydo survey board` lists it as `old-should`. Defaults to 7. |
 | `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
 | `archive.reservePercent` | finite number, 0–100 | Minimum remaining percentage of the allocation volume; defaults to 10. The larger byte/percentage reserve wins. |
@@ -99,7 +99,7 @@ is not promised before transfer. Space checks cannot reserve space against unrel
 
 `clean` is optional. Every `dydo archive` subcommand that removes something reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
 run, exit `2`, when it is not a positive whole number; without the field the cap is 1024 MB. It covers only the
-uncommitted-work entries of [dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean); those older than 90 days are pruned whatever the cap.
+uncommitted-work entries of [dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean). Once they are full, a worktree with uncommitted work stays until the setting is raised or entries reach their 90 days.
 
 `survey` is optional. `dydo survey board` reads `survey.shouldDays` from the nearest `dydo.json` and refuses to
 run, exit `2`, when it is not a positive whole number. See [CLI Commands](./dydo-commands-linear.md#board).
