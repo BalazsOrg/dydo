@@ -5,9 +5,9 @@ using Dytest.TestTags;
 using static MergeScenario;
 
 /// <summary>
-/// A FAIL refuses as a person reads it (DYD-3840): a line that opens with the word, whatever Markdown is around it, for the
-/// commit it names, on the Review ticket and in the PR's review section. A PASS for the same commit stands beside it in every
-/// case. A line that only mentions a FAIL refuses nothing.
+/// A FAIL is read coarsely, so that none is overlooked (DYD-3840, DYD-4673): a line that opens with the word, behind any markup,
+/// refuses every commit it names, on the Review ticket and in the PR's review section, and so does a whole Review comment that
+/// opens so. A PASS for the same commit stands beside it in every case. A line that opens with other words refuses nothing.
 /// </summary>
 [Collection("Integration")]
 public sealed class RejectionTests : ReviewTicketCase
@@ -39,6 +39,11 @@ public sealed class RejectionTests : ReviewTicketCase
     [InlineData("**FAIL, 1 blocker.** Candidate `" + Sha + "`, base `" + ReviewBase + "`. Scope: Leaf evidence check.")]
     [InlineData("**FAIL: 4 blockers.** Rulings on the sixteen findings of DYD-8, on candidate `" + Sha + "` (base `" + ReviewBase + "`).")]
     [InlineData("### Verdict: FAIL on `" + Sha + "`")]
+    [InlineData("**FAIL** `" + Sha + "`: 1 blocker")]
+    [InlineData("FAIL candidate " + Sha + ": the receipt is missing")]
+    [InlineData("**FAIL with 2 blockers.** Candidate `" + Sha + "`")]
+    [InlineData("FAIL on `" + Sha + "`, 2 blockers. Candidate " + Moved + " closes both.")]
+    [InlineData("FAIL on `" + Moved + "`, 2 blockers. Candidate " + Sha + " closes both.")]
     public void AFailInAnySpelling_Refuses(string line)
     {
         Put(inThePr: false, line);
@@ -50,11 +55,13 @@ public sealed class RejectionTests : ReviewTicketCase
 
     // The openings of the FAILs on DYD-4644, DYD-4543 and DYD-4510.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Review comment that opens with a FAIL rejects the candidate it names below"), Trap("the FAILs reviewers write as a heading over the candidate were not seen")]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge The Review ticket (a Review comment that opens with a FAIL rejects the candidate it names below); trap: DYD-3840")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Review comment whose first line opens with FAIL rejects every commit it names outside its PASS lines"), Trap("the FAILs reviewers write as a heading over the candidate were not seen")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge The Review ticket (a Review comment whose first line opens with FAIL rejects every commit it names outside its PASS lines); trap: DYD-3840, DYD-4673")]
     [InlineData("**FAIL, 2 blockers.** Both are in `places.mjs`.\n\nCandidate `" + Sha + "`, base `" + ReviewBase + "`.")]
     [InlineData("## FAIL: 1 blocker\n\n**Scope:** Leaf evidence check.\n**Candidate** `" + Sha + "`, **base** `" + ReviewBase + "`.")]
     [InlineData("## Verdict: FAIL, 1 blocker\n\nScope `Ticket review`, code rubric. Candidate `" + Sha + "`, the guard before `" + ReviewBase + "`.")]
+    [InlineData("## Verdict: FAIL, 1 blocker\n\nCandidate `" + Sha + "`.\n\n## Round 1\n\n- FAIL on `" + Moved + "`, closed.")]
+    [InlineData("## Verdict: FAIL, 1 blocker\n\nCandidate `" + Sha + "`. Round 1 was:\n\nPASS - rubric/type: code; candidate " + Moved + "; base " + ReviewBase)]
     public void ACommentThatOpensWithAFail_Refuses(string comment)
     {
         Put(inThePr: false, comment);
@@ -63,18 +70,13 @@ public sealed class RejectionTests : ReviewTicketCase
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("text that only mentions a FAIL, or tells of one an earlier commit got, would refuse the commit that answers it")]
-    [Trait("Job", "trap: DYD-3840 (text that only mentions a FAIL, or tells of one an earlier commit got, would refuse the commit that answers it)")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("text that mentions a FAIL in a line opening with other words, or a PASS below one, would refuse the commit that answers it")]
+    [Trait("Job", "trap: DYD-3840 (text that mentions a FAIL in a line opening with other words, or a PASS below one, would refuse the commit that answers it)")]
     [InlineData("- Round 1 (DYD-8): **FAIL** at `" + Moved + "`, fixed in `" + Sha + "`.")]
     [InlineData("Round 1 (DYD-8) FAILed `" + Moved + "`; its blocker is fixed in candidate " + Sha + ".")]
     [InlineData("| 1 | `" + Moved + "` | FAIL, 3 blockers | fix `" + Sha + "` |")]
-    [InlineData("FAIL on `" + Moved + "`, 2 blockers, both fixed in `" + Sha + "`.")]
-    [InlineData("- FAIL, 1 blocker, fixed in candidate " + Sha + ".")]
-    [InlineData("FAIL rounds DYD-7 and DYD-8 are closed; candidate " + Sha + " answers them.")]
-    [InlineData("FAIL - rubric/type: code; candidate " + Moved + "; base " + ReviewBase + ". Closed since, on candidate " + Sha + ".")]
     [InlineData("Candidate `" + Sha + "`, ruled by another seat. No PASS or FAIL on the candidate.")]
-    [InlineData("> FAIL, 2 blockers.\n\nBoth are closed. Candidate " + Sha + " holds the fix.")]
-    [InlineData("**FAIL, 1 blocker.** Judged below.\n\nCandidate `" + Moved + "`, base `" + ReviewBase + "`.\n\nCandidate `" + Sha + "` came later.")]
+    [InlineData("Candidate `" + Sha + "`, judged again.\n\n- FAIL, 1 blocker: round 1's verdict, closed.")]
     [InlineData("## FAIL, 1 blocker, in round 1\n\nClosed since.\n\nPASS - rubric/type: code; candidate " + Sha + "; base " + ReviewBase)]
     public void AFailThatIsOnlyMentioned_RefusesNothing(string text)
     {

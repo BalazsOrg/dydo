@@ -8,14 +8,15 @@ date: 2026-12-25
 
 ## Summary
 
-`dydo merge` refuses three things it used to merge:
+`dydo merge` refuses four things it used to merge:
 
-- **A FAIL in any spelling.** A line that opens with `FAIL` and names the commit refuses, on the Review ticket and in the
-  PR body: with a capital `Candidate`, in a list, a quote, bold or backticks, or written as `**FAIL, 1 blocker.** Candidate
-  <SHA>`. So does a Review comment that opens with a FAIL and names the candidate further down, a FAIL on the Review for a
-  sync after the PASS, and a FAIL in a second `## Independent review` section. A line that only mentions a FAIL, or tells of
-  one an earlier commit got, refuses nothing. A PASS counts as before, except that a second commit or base in a field with
-  a capital, such as `Base`, now makes it count for none, as a second lower-case one did.
+- **A FAIL, read coarsely.** A line that opens with `FAIL` or `Verdict: FAIL`, behind any markup, rejects every commit it
+  names, on the Review ticket and in each `## Independent review` section of the PR body. A Review comment whose first line
+  opens so rejects every commit it names outside its PASS lines. A FAIL on the Review for a sync after the PASS refuses too.
+  This can refuse too much: `FAIL on <old>, fixed in <new>` rejects both commits. A fresh Review and a body without that line
+  are the way out. A line that opens with other words, such as `Round 1: FAIL on <old>, fixed in <new>`, refuses nothing.
+- **A PASS that contradicts itself with a capital.** A second commit or base in a field such as `Base` makes the PASS count for
+  none, as a second lower-case one did.
 - **A commit status in place of an app's check.** A check that classic branch protection ties to an app now counts only when
   that app ran it, as a ruleset's already did (DYD-4064). An app that answers with a commit status and no check run no
   longer meets it.
