@@ -1,5 +1,6 @@
 namespace DynaDocs.Services.Statechart;
 
+using System.ComponentModel;
 using Microsoft.Win32.SafeHandles;
 
 internal sealed class StatechartScratch : IDisposable
@@ -16,9 +17,25 @@ internal sealed class StatechartScratch : IDisposable
         _identity = identity;
     }
 
-    public static StatechartScratch Reserve(string parent, string state)
+    // Without the temp the stage is never used, so the failed run takes its own stage back.
+    public static (StatechartScratch Stage, StatechartScratch Temp) ReservePair(string parent, string temp, string state)
     {
-        StatechartPaths.RequirePlainDirectory(parent);
+        var stage = Reserve(parent, state, temporary: false);
+        try { return (stage, Reserve(temp, state, temporary: true)); }
+        catch
+        {
+            stage.DeleteUnused();
+            throw;
+        }
+    }
+
+    private static StatechartScratch Reserve(string parent, string state, bool temporary)
+    {
+        try { StatechartPaths.RequirePlainDirectory(parent); }
+        catch (IOException) when (temporary && !OperatingSystem.IsWindows())
+        {
+            throw PosixStatechartFiles.UnusableTemp(parent, "there is a link in its path");
+        }
         StatechartPaths.RequirePlainDirectory(state);
         var nonce = Guid.NewGuid().ToString("N");
         var path = System.IO.Path.Combine(parent, ".statechart-" + nonce);
@@ -26,11 +43,36 @@ internal sealed class StatechartScratch : IDisposable
         using (var stream = new FileStream(journal, FileMode.CreateNew, FileAccess.Write))
         using (var writer = new StreamWriter(stream)) writer.WriteLine("reserving\n" + path);
         if (OperatingSystem.IsWindows()) WindowsStatechartFiles.CreateExclusive(path);
-        else PosixStatechartFiles.CreateExclusive(path);
+        else
+        {
+            try { PosixStatechartFiles.CreateExclusive(path); }
+            catch (Win32Exception error)
+            {
+                throw temporary ? PosixStatechartFiles.UnusableTemp(parent, error.Message)
+                    : new IOException($"Cannot write to {parent}: {error.Message}. Make that directory writable.", error);
+            }
+        }
         using var handle = Open(path);
         var identity = Identity(handle);
         File.AppendAllText(journal, "created-unregistered\n" + identity + "\n");
         return new StatechartScratch(path, journal, identity);
+    }
+
+    // Only the directory this run made, and only while empty: neither delete takes a directory that holds anything.
+    private void DeleteUnused()
+    {
+        try
+        {
+            using var handle = Open(Path);
+            if (Identity(handle) != _identity) throw new IOException("identity mismatch");
+            if (OperatingSystem.IsWindows()) WindowsStatechartFiles.DeleteOnClose(handle);
+            else Directory.Delete(Path, recursive: false);
+            File.AppendAllText(Journal, "deleted-unused\n");
+        }
+        catch (Exception error) when (error is IOException or Win32Exception or UnauthorizedAccessException)
+        {
+            Retain("unused, but not deleted: " + error.Message);
+        }
     }
 
     public void Register()

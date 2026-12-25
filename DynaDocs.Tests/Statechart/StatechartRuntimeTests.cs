@@ -2,15 +2,18 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using DynaDocs.Services.Statechart;
 
-[Trait("Job", "regression: DYD-2237 dydo statechart refused the .NET that Ubuntu packages")]
 public class StatechartRuntimeTests
 {
     [SkippableTheory]
-    [InlineData("ubuntu.24.04")]
+    [Trait("Job", "trap: dydo statechart refused the .NET a glibc distribution builds itself (DYD-2237, DYD-3874)")]
     [InlineData("ubuntu.26.04")]
-    [InlineData("ubuntu.30.10")]
-    public async Task ADotnetBuiltByUbuntu_PlansThePortableLinuxComponents(string release)
+    [InlineData("fedora.43")]
+    [InlineData("rhel.9")]
+    [InlineData("arch")]
+    [InlineData("opensuse-leap.15.6")]
+    public async Task ADotnetBuiltByAGlibcDistribution_PlansThePortableLinuxComponents(string release)
     {
         var architecture = RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
         using var scope = new StatechartTestDirectory();
@@ -24,6 +27,7 @@ public class StatechartRuntimeTests
     }
 
     [SkippableTheory]
+    [Trait("Job", "trap: reading every runtime name as glibc's would plan downloads that cannot run there (DYD-3874)")]
     [InlineData("linux-musl-x64")]
     [InlineData("alpine.3.24-x64")]
     [InlineData("ubuntu.26.04-riscv64")]
@@ -35,6 +39,14 @@ public class StatechartRuntimeTests
         Assert.Contains("Unsupported statechart runtime", result.Error);
         Assert.False(Directory.Exists(Path.Combine(scope.Path, "state", "requests")));
     }
+
+    // No musl host runs this suite, so the libc's answer is given: a distribution name alone is no evidence of glibc.
+    [Theory]
+    [Trait("Job", "edge: a musl distribution dydo does not know by name (DYD-3874)")]
+    [InlineData("chimera-x64")]
+    [InlineData("postmarketos.25.12-arm64")]
+    public void AnUnknownDistributionOnMusl_KeepsItsOwnName(string runtime) =>
+        Assert.Equal(runtime, StatechartRuntime.Portable(runtime, glibc: false));
 
     private static Task<(int Exit, string Output, string Error)> CheckOn(string root, string runtime)
     {
