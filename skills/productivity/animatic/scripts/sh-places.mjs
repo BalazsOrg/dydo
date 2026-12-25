@@ -133,7 +133,7 @@ function endWord(frame) {
   frame.word = "";
 }
 
-function endCommand(stack, frame) {
+function endCommand(frame, stack) {
   endWord(frame);
   if (frame.piped && runsItsInput(frame.words)) stack[0].fed = true;
   frame.piped = false;
@@ -141,13 +141,13 @@ function endCommand(stack, frame) {
 }
 
 // A ) ends the bracket that is open, unless it ends a pattern of a case.
-function close(stack, frame) {
+function close(frame, stack) {
   endWord(frame);
-  if (frame.cases > 0 || frame.end !== ")") return endCommand(stack, frame);
+  if (frame.cases > 0 || frame.end !== ")") return endCommand(frame, stack);
   stack.pop();
   // f() begins a function, so what follows is a command of its own.
-  if (frame.subshell && !frame.words.length) return endCommand(stack, stack.at(-1));
-  endCommand(stack, frame);
+  if (frame.subshell && !frame.words.length) return endCommand(stack.at(-1), stack);
+  endCommand(frame, stack);
 }
 
 function redirect(frame, token) {
@@ -156,32 +156,32 @@ function redirect(frame, token) {
 }
 
 const OPERATORS = {
-  " ": (stack, frame) => endWord(frame),
-  "\t": (stack, frame) => endWord(frame),
+  " ": frame => endWord(frame),
+  "\t": frame => endWord(frame),
   "\n": endCommand,
   ";": endCommand,
   ";;": endCommand,
   "||": endCommand,
-  "|": (stack, frame) => {
-    endCommand(stack, frame);
+  "|": (frame, stack) => {
+    endCommand(frame, stack);
     frame.piped = true;
   },
-  "&": (stack, frame) => /[<>]$/.test(frame.word) ? redirect(frame, "&") : endCommand(stack, frame),
-  "<": (stack, frame) => redirect(frame, "<"),
-  ">": (stack, frame) => redirect(frame, ">"),
-  "<<<": (stack, frame) => {
+  "&": (frame, stack) => /[<>]$/.test(frame.word) ? redirect(frame, "&") : endCommand(frame, stack),
+  "<": frame => redirect(frame, "<"),
+  ">": frame => redirect(frame, ">"),
+  "<<<": frame => {
     endWord(frame);
     frame.words.push("<<<");
   },
-  "<<": stack => (stack[0].heredoc = true),
-  "(": (stack, frame) => {
+  "<<": (frame, stack) => (stack[0].heredoc = true),
+  "(": (frame, stack) => {
     // <( ) and >( ) put a file in the command's word, as $( ) puts text there. A bare ( only groups.
     const substitutes = /[<>]$/.test(frame.word);
     if (substitutes) frame.word += "(";
     else endWord(frame);
     stack.push(shell(")", !substitutes));
   },
-  "((": stack => stack.push({ mode: "arithmetic", depth: 2 }),
+  "((": (frame, stack) => stack.push({ mode: "arithmetic", depth: 2 }),
   ")": close,
 };
 
@@ -191,7 +191,7 @@ const READ = {
   sh(stack, token, frame) {
     if (token === "\\\n") return;
     if (token === "`" && frame.end === "`") return stack.pop();
-    if (Object.hasOwn(OPERATORS, token)) return OPERATORS[token](stack, frame);
+    if (Object.hasOwn(OPERATORS, token)) return OPERATORS[token](frame, stack);
     if (token === "#" && !frame.word) return stack.push({ mode: "comment" });
     frame.word += token;
     if (Object.hasOwn(QUOTES, token)) stack.push({ mode: QUOTES[token] });
@@ -200,7 +200,7 @@ const READ = {
   comment(stack, token) {
     if (token.endsWith("\n")) {
       stack.pop();
-      endCommand(stack, stack.at(-1));
+      endCommand(stack.at(-1), stack);
     } else if (token === "`" && stack.at(-2).end === "`") stack.splice(-2);
   },
   double(stack, token) {
@@ -283,7 +283,7 @@ export function shPlaces(voiceCommand) {
     }
     if (token !== "\\\n") previous = token;
   }
-  for (const frame of stack) if (frame.mode === "sh") endCommand(stack, frame);
+  for (const frame of stack) if (frame.mode === "sh") endCommand(frame, stack);
   const why = stack[0].fed ? "a pipe in the command runs its input as code" : UNFIT.find(([shape]) => shape.test(voiceCommand))?.[1];
   return why ? places.map(() => ({ why })) : places;
 }
