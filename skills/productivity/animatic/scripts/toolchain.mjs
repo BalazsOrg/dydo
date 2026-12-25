@@ -7,7 +7,7 @@ import path from "node:path";
 import v8 from "node:v8";
 import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
-import { checkMedia, checkConversion } from "./media.mjs";
+import { checkMedia, checkConversion, launchForThisRun } from "./media.mjs";
 import { fillCommand, onPath, program } from "./programs.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
@@ -312,7 +312,7 @@ async function launchBrowser() {
   const launcher = chromium();
   const executablePath = launcher.executablePath();
   try {
-    return await launcher.launch({ executablePath });
+    return await launchForThisRun(env => launcher.launch({ executablePath, env }));
   } catch (error) {
     die(`Chromium failed to start at ${executablePath}: ${error.message}`);
   }

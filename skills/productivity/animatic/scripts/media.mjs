@@ -29,6 +29,43 @@ export async function withScratch(work, parent = os.tmpdir()) {
   }
 }
 
+// The folder directly in `temporary` that holds a profile's socket. Chromium makes it and links to it.
+function socketFolder(profile, temporary) {
+  try {
+    const folder = path.dirname(fs.readlinkSync(path.join(profile, "SingletonSocket")));
+    return path.resolve(folder, "..") === temporary ? [folder] : [];
+  } catch {
+    return [];
+  }
+}
+
+// A failed or stopped run kills Chromium outright, which leaves what it and Playwright made in the temporary
+// directory. Playwright makes its folders in one folder of this run. Chromium keeps the caller's environment, as a
+// socket's path has a short limit, and the profile there tells which folder it put the socket in.
+export async function launchForThisRun(launch) {
+  const temporary = path.resolve(os.tmpdir());
+  const dir = fs.mkdtempSync(path.join(temporary, "animatic-"));
+  const made = [dir];
+  const remove = () => made.forEach(discard);
+  process.once("exit", remove);
+  const env = { ...process.env };
+  const names = process.platform === "win32" ? ["TEMP", "TMP"] : ["TMPDIR"];
+  for (const name of names) process.env[name] = dir;
+  try {
+    const browser = await launch(env);
+    made.push(...fs.readdirSync(dir).flatMap(name => socketFolder(path.join(dir, name), temporary)));
+    return browser;
+  } finally {
+    for (const name of names) {
+      if (env[name] === undefined) delete process.env[name];
+      else process.env[name] = env[name];
+    }
+    // Registered again, it runs after the exit listener the launch added, which is the one that kills Chromium.
+    process.off("exit", remove);
+    process.once("exit", remove);
+  }
+}
+
 export function wavArgs(raw, wav) {
   return ["-y", "-v", "error", "-xerror", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav];
 }
