@@ -46,3 +46,19 @@ export const handOn = `
 `;
 
 export const bareNames = windows ? handOn : "";
+
+// The fake voice commands are matched as they are written, "synthesize {out}", but sh is given each value in a
+// variable. This hands a fake the line with the value in it.
+export const asWritten = windows ? "" : `
+  {
+    let current = child.spawn;
+    const written = command => String(command).replace(/^unset _animatic_out; _animatic_out=('.*')\\nsynthesize "\\$\\{_animatic_out\\}"$/s, "synthesize $1");
+    Object.defineProperty(child, "spawn", {
+      configurable: true, enumerable: true, set: fake => { current = fake; },
+      get: () => {
+        const fake = current;
+        return (command, ...rest) => fake(written(command), ...rest);
+      },
+    });
+  }
+`;

@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { shPlaces } from "./sh-places.mjs";
 
 const windows = process.platform === "win32";
 
@@ -65,29 +66,6 @@ function programQuoted(text, older) {
   return quoted;
 }
 
-// What sh has open after text, innermost last: quotes, brackets, backquotes, a comment. Null after a
-// here-document or $'…', which are read by rules of their own.
-function openInShell(text) {
-  const open = [];
-  const toggle = mark => open.at(-1) === mark ? open.pop() : open.push(mark);
-  // The token before, past any line continuation: only after a blank or an operator does # open a comment.
-  let before = "";
-  for (const [token] of text.matchAll(/\\.|\$\(|\$'|<<<|<<|./gs)) {
-    const inside = open.at(-1), previous = before;
-    if (token !== "\\\n") before = token;
-    if (inside === "'" || inside === "#") {
-      if (token.endsWith(inside === "'" ? "'" : "\n")) open.pop();
-    } else if (token === '"' || token === "`") toggle(token);
-    else if (token === "$(") open.push("(");
-    else if (inside === '"') continue;
-    else if (token === "<<" || token === "$'") return null;
-    else if (token === "'" || token === "(") open.push(token);
-    else if (token === ")" && inside === "(") open.pop();
-    else if (token === "#" && /^(?:\$\(|[\s;&|()<>])?$/.test(previous)) open.push("#");
-  }
-  return open;
-}
-
 // What a program that reads its arguments in Windows' ANSI code page gets as a double quote, and as a backslash
 // right before one: the characters Microsoft's best-fit tables turn into them, on any code page.
 const QUOTE = /["\u02ba\u030e\u301d\u301e\uff02]/g;
@@ -112,19 +90,11 @@ function cmdWord(value, quoted) {
 
 const shWord = value => `'${value.replace(/'/g, "'\\''")}'`;
 
-function misplaced(name) {
-  const example = name === "{out}" ? "-o {out}.wav" : "--text {text}";
-  const form = windows
-    ? `write it on its own, as in ${example}, or between plain double quotes, as in "${name}": not between \\" or ^", not against a quote or another placeholder, and with no \\ or ^ right before it`
-    : `write it outside quotes, comments and here-documents, as in ${example}, with no \\ or $ right before it`;
-  return Error(`${name} in --tts-command would not reach the voice program as one argument where it stands. It is quoted for the shell already: ${form}`);
-}
+const misplaced = (name, problem) => Error(`${name} in --tts-command ${problem}`);
+const example = name => name === "{out}" ? "-o {out}.wav" : "--text {text}";
 
-// Whether what stands before and after a placeholder leaves it to be read as one argument.
+// Whether what stands before and after a placeholder leaves it to be read as one argument on Windows.
 function held(before, after) {
-  // sh takes a line continuation out before it reads the words, so one that follows no blank could join a $ to the
-  // value's quote, or two < into a here-document.
-  if (!windows) return openInShell(before)?.every(mark => mark === "(") && !/[\\$]$|[^ \t]\\\n/.test(before);
   const { handed, quoted } = afterCmd(before);
   // The value, in quotes of its own where the command gives none, must stand inside quotes for the program too.
   const line = handed + (quoted ? "x" : '"x');
@@ -133,14 +103,36 @@ function held(before, after) {
   return [false, true].every(older => programQuoted(line, older)) && !/[\\^]$/.test(before);
 }
 
-// One placeholder of a voice command: filled in where it stands, or refused.
+// One placeholder for cmd.exe: filled in where it stands, or refused.
 function fill(name, value, before, after) {
-  if (!held(before, after)) throw misplaced(name);
-  if (!windows) return shWord(value);
+  if (!held(before, after)) {
+    throw misplaced(name, `would not reach the voice program as one argument where it stands. It is quoted for the shell already: write it on its own, as in ${example(name)}, or between plain double quotes, as in "${name}": not between \\" or ^", not against a quote or another placeholder, and with no \\ or ^ right before it`);
+  }
   if (name === "{out}") checkPathArgument(value, "Put this animatic elsewhere with --to <folder>");
   return cmdWord(name === "{text}" ? spoken(value) : value, afterCmd(before).quoted);
 }
 
-// The voice command with each {name} filled in as one argument, whatever characters the narration holds.
-export const fillCommand = (command, values) => command.replace(/\{(?:out|text)\}/g,
-  (name, at) => fill(name, values[name.slice(1, -1)], command.slice(0, at), command.slice(at + name.length)));
+const variable = name => `_animatic_${name.slice(1, -1)}`;
+
+// For sh the values never stand in the command. Variables that no program it starts is given hold them, and an
+// expansion stands where each placeholder did.
+function fillForSh(command, values) {
+  const places = shPlaces(command);
+  const used = new Set();
+  const body = command.replace(/\{(?:out|text)\}/g, name => {
+    const { why, quoted } = places.shift();
+    if (why) {
+      throw misplaced(name, `cannot stand there: ${why}. Give it as an argument of its own, as in ${example(name)}; the line is on stdin too`);
+    }
+    used.add(name);
+    return quoted ? `\${${variable(name)}}` : `"\${${variable(name)}}"`;
+  });
+  if (!used.size) return command;
+  const set = [...used].map(name => `${variable(name)}=${shWord(values[name.slice(1, -1)])}`);
+  // unset first: a variable the environment already held would be handed on.
+  return `unset ${[...used].map(variable).join(" ")}; ${set.join(" ")}\n${body}`;
+}
+
+// The voice command with each {name} standing for one argument, whatever characters the narration holds.
+export const fillCommand = (command, values) => !windows ? fillForSh(command, values)
+  : command.replace(/\{(?:out|text)\}/g, (name, at) => fill(name, values[name.slice(1, -1)], command.slice(0, at), command.slice(at + name.length)));

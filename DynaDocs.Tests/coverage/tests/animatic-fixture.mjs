@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bareNames, standIns } from "./animatic-windows.mjs";
+import { asWritten, bareNames, standIns } from "./animatic-windows.mjs";
 
 const script = fileURLToPath(new URL("../../../skills/productivity/animatic/scripts/animatic.mjs", import.meta.url));
 const model = "models/onnx-community/Kokoro-82M-v1.0-ONNX";
@@ -108,7 +108,7 @@ function fixture(t) {
     import { syncBuiltinESMExports } from "node:module";
     import { EventEmitter } from "node:events";
     import path from "node:path";
-    ${bareNames}
+    ${bareNames}${asWritten}
     if (process.env.SENTINELS) {
       for (const name of [".verify-" + process.pid + ".ffconcat", ".sapi-" + process.pid + ".json"]) {
         fs.writeFileSync(name, "existing");
