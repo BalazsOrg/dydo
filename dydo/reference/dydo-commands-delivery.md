@@ -71,7 +71,7 @@ to `master` or a `feature/*` branch against what the push changed.
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
-and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) outside its review section, and hold a
+and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field, and hold a
 `## Independent review` section with a parsable reviewer block, fenced, set as code or neither:
 `PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>`. The rubric must be `code`, `docs` or
 `merge`; the candidate SHA must contain 7–40 hexadecimal digits and may be backticked. Fields start

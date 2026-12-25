@@ -147,7 +147,8 @@ public sealed class GuardRoutesPrReadyBodyTests
 
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready --body requires a ticket key and an Independent review section")]
-    [InlineData("Closes the ticket.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n", "names no ticket key, such as DYD-123; a key in the '## Independent review' section does not count")]
+    [InlineData("Closes the ticket.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n", "names no ticket key, such as DYD-123; one in a review line's 'review' field names the Review")]
+    [InlineData("Adds a frame.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; review round 2 of DYD-7\n\nPASS - rubric/type: code; candidate 1234567; review DYD-9\n\nFAIL - rubric/type: code; candidate 1234568; review DYD-8\n", "names the Review")]
     [InlineData("Closes DYD-1.\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n", "Independent review")]
     [InlineData("Closes DYD-1.\n\n### Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n", "Independent review")]
     public void ABodyMissingItsKeyOrSection_IsOneProblem(string body, string named)
@@ -156,6 +157,19 @@ public sealed class GuardRoutesPrReadyBodyTests
 
         run.AssertNotReady(1);
         Assert.Contains(named, run.NotReady[0]);
+    }
+
+    // The section runs to the next level-one or level-two heading, so what people write below it stands in it.
+    [Theory]
+    [Trait("Job", "trap: DYD-4651 pr-ready refused a body that names its ticket below the review line")]
+    [InlineData("Adds a frame.", "</details>\n\nCloses DYD-1")]
+    [InlineData("Adds a frame.", "Linear: [DYD-1](https://linear.app/acme/issue/DYD-1/frame)")]
+    [InlineData("Adds a frame.", "### Ticket\n\nDYD-1")]
+    [InlineData("Adds a frame.", "PASS - rubric/type: docs; contract DYD-1 description; candidate abcdef0; review DYD-9")]
+    [InlineData("Closes DYD-9, which its own review line names too.", "")]
+    public void ABodyThatNamesItsTicketAnywhere_IsReady(string top, string below)
+    {
+        PrReady($"{top}\n\n## Independent review\n\n{Reviewed}; review https://linear.app/acme/issue/DYD-9/review-dyd-1-frame\n\n{below}\n").AssertReady();
     }
 
     [Fact]
