@@ -4,7 +4,7 @@ using System.Globalization;
 using DynaDocs.Services;
 
 /// <summary>
-/// A repository for <c>dydo clean</c> on a scratch machine: a bare <c>origin</c>, a main checkout
+/// A repository for <c>dydo archive clean</c> on a scratch machine: a bare <c>origin</c>, a main checkout
 /// pushed to it, and linked worktrees under <c>main/.claude/worktrees/</c>, the layout agents use.
 /// The working directory is the main checkout, and every command runs through the registered
 /// command line. T3's worktree root is <c>~/.t3/worktrees</c> under the scratch <c>HOME</c>.
@@ -41,7 +41,10 @@ internal sealed class CleanCase : IDisposable
 
     public string T3Root => Path.Combine(Machine.Home, ".t3", "worktrees");
 
-    public string ArchiveRoot => Path.Combine(Main, ".git", "dydo", "clean-archive");
+    public string ArchiveRoot => Path.Combine(Main, ".git", "dydo", "safe-delete-archive", ".uncommitted");
+
+    /// <summary>Where the former <c>dydo clean</c> kept its entries; they stay there and stay restorable.</summary>
+    public string FormerRoot => Path.Combine(Main, ".git", "dydo", "clean-archive");
 
     public static bool CanUseSha256()
     {
@@ -56,7 +59,7 @@ internal sealed class CleanCase : IDisposable
         }
     }
 
-    public (int Code, string Stdout, string Stderr) Clean(params string[] args) => DydoCli.Run(["clean", .. args]);
+    public (int Code, string Stdout, string Stderr) Clean(params string[] args) => DydoCli.Run(["archive", "clean", .. args]);
 
     public string AddWorktree(string branch, string? path = null)
     {
@@ -111,9 +114,9 @@ internal sealed class CleanCase : IDisposable
     public List<string> ArchiveEntries() =>
         Directory.Exists(ArchiveRoot) ? [.. Directory.GetDirectories(ArchiveRoot).Order(StringComparer.Ordinal)] : [];
 
-    public string MakeArchiveEntry(DateTime utc, string label, int bytes)
+    public string MakeArchiveEntry(DateTime utc, string label, int bytes, bool former = false)
     {
-        var path = Path.Combine(ArchiveRoot, utc.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + label);
+        var path = Path.Combine(former ? FormerRoot : ArchiveRoot, utc.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + label);
         Directory.CreateDirectory(path);
         File.WriteAllBytes(Path.Combine(path, "tracked.patch"), new byte[bytes]);
         return path;
@@ -144,7 +147,7 @@ internal sealed class CleanCase : IDisposable
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Order(StringComparer.Ordinal)];
 
-    /// <summary>The line dydo clean printed for <paramref name="tree"/>.</summary>
+    /// <summary>The line dydo archive clean printed for <paramref name="tree"/>.</summary>
     public static string LineFor(string stdout, string tree) =>
         Assert.Single(stdout.Split('\n', StringSplitOptions.TrimEntries), line => line.Contains(tree, StringComparison.Ordinal));
 

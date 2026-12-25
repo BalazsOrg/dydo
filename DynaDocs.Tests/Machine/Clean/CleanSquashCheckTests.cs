@@ -3,9 +3,9 @@ namespace DynaDocs.Tests.Machine.Clean;
 using static CleanCase;
 
 /// <summary>
-/// The squash check <c>dydo clean</c> runs when a branch's tip is not on origin's default: a merge in a
+/// The squash check <c>dydo archive clean</c> runs when a branch's tip is not on origin's default: a merge in a
 /// scratch bare repository that borrows the object store, in its object format, reading no config,
-/// no inherited <c>GIT_*</c> and no attributes (dydo-commands-worktrees.md, Branches).
+/// no inherited <c>GIT_*</c> and no attributes (dydo-commands-archive-clean.md, Branches).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSquashCheckTests : IDisposable
@@ -17,7 +17,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     [SkippableTheory]
     [InlineData(false, "deleted (no changes left to merge into origin/master)")]
     [InlineData(true, "kept (not merged into origin/master)")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, the squash check runs in the repository's object format, SHA-256 included; trap: DYD-363 a commit after the squash was deleted")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, the squash check runs in the repository's object format, SHA-256 included; trap: DYD-363 a commit after the squash was deleted")]
     public void InASha256Repository_TheSquashCheckDecides(bool commitAfterTheSquash, string outcome)
     {
         Skip.IfNot(CanUseSha256(), "this git cannot create SHA-256 repositories");
@@ -103,7 +103,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     // The builtin union driver needs no config: an XDG attributes file naming it would keep master's
     // changed line beside the branch's deletion of it, and the merge would equal origin's tree.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, the squash check reads no attributes, so no builtin merge driver can resolve a change away; the user's XDG attributes included")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, the squash check reads no attributes, so no builtin merge driver can resolve a change away; the user's XDG attributes included")]
     public void AUnionAttributeInTheUsersGitFolder_DoesNotHideADeletion()
     {
         Write(_case.Main, "F", "a\nb\nc\n");
@@ -125,7 +125,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, when the squash check fails the branch is kept and the line says the squash check failed, even for a branch that would otherwise go")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, when the squash check fails the branch is kept and the line says the squash check failed, even for a branch that would otherwise go")]
     public void ASquashCheckThatFails_KeepsTheBranch_AndSaysSo()
     {
         var tree = _case.AddWorktree("feature");

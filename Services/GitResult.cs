@@ -9,5 +9,8 @@ internal sealed record GitResult(int ExitCode, byte[] Output, string Error)
 
     public string Text => Encoding.UTF8.GetString(Output);
 
+    /// <summary>What git said went wrong, in one line.</summary>
+    public string ErrorLine => string.Join(' ', Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
     public string[] Entries => Text.Split('\0', StringSplitOptions.RemoveEmptyEntries);
 }

@@ -36,12 +36,12 @@ internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDel
             var normalized = Path.GetFullPath(path).Replace('\\', '/');
             foreach (var root in roots) SafeDeletePaths.NoLinks(root);
             if (normalized.Contains("/.t3/worktrees/", PathContainment.Comparison) || roots.Any(root => PathContainment.Within(path, root)))
-                return "T3 ownership/activity unavailable: no supported release route with all sharing threads, provider sessions, terminals and workspace lease has passed native disposable-host proof; target retained";
+                return "it is in T3's worktree folder, and T3 has no supported way to release one worktree; T3's own cleanup or its user removes it";
             return null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
         {
-            return $"T3 authoritative settings unavailable: {ex.Message}; worktree retained";
+            return $"T3's settings cannot be read, so whether T3 manages it is unknown ({ex.Message})";
         }
     }
 

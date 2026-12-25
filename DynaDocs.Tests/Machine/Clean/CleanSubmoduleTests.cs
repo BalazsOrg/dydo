@@ -4,7 +4,7 @@ using static CleanCase;
 
 /// <summary>
 /// A worktree with an initialized submodule: the archive reads only the worktree itself, so
-/// submodule work keeps the tree (dydo-commands-worktrees.md, Submodules).
+/// submodule work keeps the tree (dydo-commands-archive-clean.md, Submodules and clones).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanSubmoduleTests : IDisposable
@@ -67,7 +67,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a worktree whose submodules are clean and pushed is removed as usual")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
     public void ATreeWithACleanPushedSubmodule_IsRemoved()
     {
         var tree = _case.AddWorktree("feature");
@@ -77,6 +77,31 @@ public sealed class CleanSubmoduleTests : IDisposable
 
         Assert.True(code == 0, stdout + stderr);
         Assert.False(Directory.Exists(tree));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-3807 blocker 4 and DYD-3913, a worktree whose pushed submodule stands at another commit than the index says, as after a pull, was removed with an entry no restore accepted, then refused; it goes, and restore says where the submodule stood")]
+    public void ASubmoduleAtAnotherPushedCommit_DoesNotStopTheClean_AndRestoreNamesTheCommit(bool staged)
+    {
+        var tree = _case.AddWorktree("feature");
+        var submodule = _case.AddSubmodule(tree);
+        CommitFile(submodule, "second.txt", "second\n");
+        Git(submodule, "push", "-q", "origin", "HEAD:refs/heads/second");
+        Git(submodule, "fetch", "-q", "origin");
+        if (staged)
+            Git(tree, "add", "lib");
+        var moved = Git(submodule, "rev-parse", "HEAD").Text.Trim();
+
+        var (code, stdout, _) = _case.Clean("feature");
+
+        Assert.True(code == 0, stdout);
+        Assert.False(Directory.Exists(submodule));
+        var (restored, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(Assert.Single(_case.ArchiveEntries())));
+        Assert.True(restored == 0, output);
+        Assert.Equal(staged, Git(tree, "ls-files", "--stage", "lib").Text.Contains(moved, StringComparison.Ordinal));
+        Assert.Equal(!staged, output.Contains($"submodule lib stood at {moved}", StringComparison.Ordinal));
     }
 
     // The stat cache is stale (a tracked file touched, content unchanged) in the tree and its
