@@ -24,6 +24,8 @@ internal sealed class PosixStatechartChannel : IDisposable
     // The connector derives the same socket from the temp root it inherits.
     public static PosixStatechartChannel Listen(string name, string temp)
     {
+        if (!Path.IsPathFullyQualified(temp))
+            throw PosixStatechartFiles.UnusableTemp(Path.TrimEndingDirectorySeparator(temp), "it is not an absolute path");
         var socket = PosixStatechartSocket.For(name, temp);
         try
         {

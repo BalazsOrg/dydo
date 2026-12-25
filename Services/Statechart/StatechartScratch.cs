@@ -34,8 +34,7 @@ internal sealed class StatechartScratch : IDisposable
         try { StatechartPaths.RequirePlainDirectory(parent); }
         catch (IOException) when (temporary && !OperatingSystem.IsWindows())
         {
-            throw PosixStatechartFiles.UnusableTemp(parent,
-                System.IO.Path.IsPathFullyQualified(parent) ? "there is a link in its path" : "it is not an absolute path");
+            throw PosixStatechartFiles.UnusableTemp(parent, "there is a link in its path");
         }
         StatechartPaths.RequirePlainDirectory(state);
         var nonce = Guid.NewGuid().ToString("N");
