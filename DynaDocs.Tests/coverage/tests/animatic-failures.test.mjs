@@ -140,17 +140,20 @@ const KILLED_BROWSER = `
     fs.symlinkSync(path.join(socket, "SingletonSocket"), path.join(profile, "SingletonSocket"));
   }`;
 
-// Job: trap: DYD-3926, a build that failed or was stopped while frames were drawn left the browser's folders in the
-// temporary directory. Windows ends a process that signals itself without running it further.
-for (const [how, draw, code, skip] of [
-  ["fails", 'setImmediate(() => { throw Error("page crashed"); });', 1, false],
-  ["is stopped", 'process.kill(process.pid, "SIGTERM");', 143, process.platform === "win32" && "Windows runs no signal handler"],
+// Job: trap: DYD-3926 and DYD-4576, a build that failed or was stopped left the browser's folders in the temporary
+// directory. Windows ends a process that signals itself without running it further.
+const HANGS = "await new Promise(() => setInterval(() => {}, 1000));";
+const signals = process.platform === "win32" && "Windows runs no signal handler";
+for (const [when, at, act, code, skip] of [
+  ["fails while frames are drawn", "async screenshot({path}) {", 'setImmediate(() => { throw Error("page crashed"); });', 1, false],
+  ["is stopped while frames are drawn", "async screenshot({path}) {", 'process.kill(process.pid, "SIGTERM");', 143, signals],
+  ["is stopped while the browser starts", KILLED_BROWSER, 'process.kill(process.pid, "SIGTERM");', 143, signals],
 ]) {
-  test(`a build that ${how} while frames are drawn leaves no browser folder`, { skip }, t => {
+  test(`a build that ${when} leaves no browser folder`, { skip }, t => {
     const f = scene(t);
     const pw = "node_modules/playwright/index.js";
     f.put(pw, f.read(pw).replace("async launch({executablePath}) {", "async launch({executablePath, env = process.env}) {" + KILLED_BROWSER)
-      .replace("async screenshot({path}) {", `$& ${draw} await new Promise(() => setInterval(() => {}, 1000));`));
+      .replace(at, `$& ${act} ${HANGS}`));
     const scratch = f.file("scratch");
     fs.mkdirSync(scratch);
     const result = f.run("build", ["--target", "0"], { ...long, TMPDIR: scratch, TMP: scratch, TEMP: scratch });

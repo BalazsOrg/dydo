@@ -45,15 +45,24 @@ function socketFolder(profile, temporary) {
 export async function launchForThisRun(launch) {
   const temporary = fs.realpathSync.native(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(temporary, "animatic-"));
-  const made = [dir];
-  const remove = () => made.forEach(discard);
+  const sockets = [];
+  const note = () => {
+    if (!fs.existsSync(dir)) return;
+    sockets.push(...fs.readdirSync(dir).flatMap(name => socketFolder(path.join(dir, name), temporary)));
+  };
+  // While the browser starts, this runs before Playwright's exit listener takes the profile away. Once it has
+  // started, that listener runs first, so the socket folder is noted here.
+  const remove = () => {
+    note();
+    [...sockets, dir].forEach(discard);
+  };
   process.once("exit", remove);
   const env = { ...process.env };
   const names = process.platform === "win32" ? ["TEMP", "TMP"] : ["TMPDIR"];
   for (const name of names) process.env[name] = dir;
   try {
     const browser = await launch(env);
-    made.push(...fs.readdirSync(dir).flatMap(name => socketFolder(path.join(dir, name), temporary)));
+    note();
     return browser;
   } finally {
     for (const name of names) {

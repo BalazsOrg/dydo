@@ -7,6 +7,8 @@ import path from "node:path";
 import { shPlaces } from "./sh-places.mjs";
 
 const windows = process.platform === "win32";
+// A voice command gets the environment the run was started with: a launching browser is given another TMPDIR.
+const started = { ...process.env };
 
 // An empty or relative PATH entry means the current folder or one below it, so it is passed over.
 const FULL_PATH = /^(?:[a-z]:[\\/]|[\\/]{2})/i;
@@ -21,11 +23,11 @@ export function program(name) {
 
 // cmd.exe runs the user's own voice command and takes the same look, unless this variable is set.
 function shellEnvironment() {
-  const env = Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH");
+  const env = Object.entries(started).filter(([name]) => name.toUpperCase() !== "PATH");
   return { ...Object.fromEntries(env), PATH: folders().join(";"), NoDefaultCurrentDirectoryInExePath: "1" };
 }
 
-export const shellOptions = () => !windows ? { shell: true } : {
+export const shellOptions = () => !windows ? { shell: true, env: started } : {
   shell: path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"), env: shellEnvironment(),
 };
 
