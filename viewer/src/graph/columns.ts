@@ -61,8 +61,9 @@ function shorten(chain: ReadonlySet<string>, links: AgreedLinks, columns: Map<st
       let seen = 0;
       for (const id of together) {
         seen += sizeOf(id);
-        if (chain.has(id) || seen > limit) break;
-        joined(id).forEach((next) => together.add(next));
+        if (seen > limit) break;
+        // On past a card of the chain, though it holds them all: a piece seen whole is not tried again from its other tickets.
+        if (!chain.has(id)) joined(id).forEach((next) => together.add(next));
       }
       allowance -= seen;
       const ids = [...together];
