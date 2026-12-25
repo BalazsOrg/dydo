@@ -26,12 +26,18 @@ fetched. Warnings name the doc and paths and do not affect readiness.
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
-and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field, and hold a
-`## Independent review` section with the reviewer's line, fenced, set as code or neither:
+and the guard can read it from inside the tree.
+
+With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field. Without
+`--opening` it must also hold a `## Independent review` section with the reviewer's line, fenced, set as
+code or neither:
 `PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>`. The base is optional,
-and the dash after `PASS` may be a hyphen, an en dash or an em dash. A PASS line for HEAD must name one
-Review ticket; a line for another commit, such as an earlier round's, may lack it while some commit's lines
-are complete.
+and the dash after `PASS` may be a hyphen, an en dash or an em dash. A PASS line for HEAD that does not
+name one Review ticket is refused. A PASS line for another commit, such as an earlier round's, may lack
+one, as long as for at least one commit every PASS line names one Review ticket. The command checks the
+form of these lines only. Unlike `dydo merge`, it does not read the Review ticket, resolve the SHAs on a
+line, ask for a PASS that covers HEAD or check that the target holds the base.
+
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
 work tree is a problem too. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms ([dydo guard](./dydo-commands-guard.md#dydo-guard)).

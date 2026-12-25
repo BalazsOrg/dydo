@@ -40,17 +40,23 @@ shares no history with HEAD. Each says what to pass instead.
 The tree must have no staged, unstaged or untracked files git does not ignore, and HEAD must have
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
-and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field, and hold a
-`## Independent review` section with a parsable reviewer block, fenced, set as code or neither:
+and the guard can read it from inside the tree.
+
+With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field. Without
+`--opening` it must also hold a `## Independent review` section with a parsable reviewer block, fenced,
+set as code or neither:
 `PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>`. The rubric must be `code`, `docs` or
 `merge`; the candidate SHA must contain 7–40 hexadecimal digits and may be backticked. Fields start
 after semicolons. `candidate: <SHA>` and `base: <SHA>` are also accepted, independently;
 the canonical forms without colons remain valid. The dash after `PASS` may be a hyphen,
 an en dash or an em dash. Prose-only PASS lines and missing or invalid candidate fields are refused
-with the expected form. So is a PASS line for HEAD that does not name one Review ticket. A line for another
-commit, such as an earlier round's, may lack it while some commit's lines are complete. Base is optional: an
-absent or unparsed one does not invalidate the PASS. This uses the merge parser but checks grammar only: it
-does not read the ticket, resolve review SHAs, ask for a PASS on HEAD or check base ancestry, as merge does.
+with the expected form. So is a PASS line for HEAD that does not name one Review ticket. A PASS line for
+another commit, such as an earlier round's, may lack one, as long as for at least one commit every PASS
+line names one Review ticket. Base is optional: an absent or unparsed one does not invalidate the PASS.
+The command reads these lines with the parser `dydo merge` uses, but checks their form only. Unlike
+`dydo merge`, it does not read the Review ticket, resolve the SHAs on a line, ask for a PASS that covers
+HEAD or check that the target holds the base.
+
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
 work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms

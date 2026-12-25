@@ -32,7 +32,7 @@ the base pin only adds a refusal. In order, it checks:
   `HOST/OWNER/REPO`; the checkout's git top level must be the `dydo.json` folder. git runs without
   inherited `GIT_*` variables, and gh runs as `gh api` with `--hostname` set to origin's host and
   `GH_REPO` and `GH_HOST` removed. The PR must be in that repository.
-- **The PR:** an open one is not a draft, and from the same repository, not a fork.
+- **The PR:** an open one must not be a draft, and must come from the same repository, not from a fork.
 - **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
   `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
   segments, each starting with a letter or digit (`[A-Za-z0-9][A-Za-z0-9._-]*`), and pass
@@ -43,7 +43,8 @@ the base pin only adds a refusal. In order, it checks:
   GitHub's button has no such trailer and does not count. A commit that names this PR but does not bring in
   the SHA stops nothing. A SHA
   that came in any other way exits `2`: the `error:` line names the merge it came in through, how that
-  differs and what to do. After a later head of this PR, rerun with that head. When another PR built on this
+  differs and what to do. When that merge is of a later head of this PR, rerun with that head as
+  `--match-head-commit`, which says how it landed. When another PR built on this
   one was meant to bring it in, close this PR by hand; otherwise compare what landed with the reviewed head
   and get a Review of any difference. When GitHub says the PR landed and no read of the branch shows its SHA
   within about four seconds, the run exits `2` too. Any other closed PR is refused.
@@ -85,17 +86,23 @@ the base pin only adds a refusal. In order, it checks:
   ancestor as below: fenced, set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. An
   optional colon may follow `candidate` and `base`. An abbreviated
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly that commit. The
-  rubric must be `code`, `docs` or `merge`. A FAIL for that commit or one after it refuses. A line that opens with `FAIL` or
-  `Verdict: FAIL`, in any markup, in any such section or Review comment, rejects every commit it names, a fix too. When the
-  PASS names a `base`, the target's tip must contain it; when it names none, a `note:` says the
-  base check was skipped, and a merge into the default branch is refused.
+  rubric must be `code`, `docs` or `merge`. When the PASS names a `base`, the target's tip must contain it;
+  when it names none, a `note:` says the base check was skipped, and a merge into the default branch is
+  refused.
+
+  A FAIL for that commit or one after it refuses. Two separate rules read one:
+  - **A line that opens with the word:** a line opening with `FAIL` or `Verdict: FAIL`, in any markup, in
+    any `## Independent review` section of the PR body or any comment on the Review ticket, rejects every
+    commit it names, even one it names as the fix.
+  - **A comment whose first line holds the word:** when the first line of a comment on the Review ticket
+    holds FAIL, the comment rejects every commit it names outside its PASS lines.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
   PASS line for the commit must hold one `; review <Review ticket>` field after the rubric: its key, its
   Linear link, or a Markdown link of either, and nothing else. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
   label `Review` of the group `Type`, not be deleted, and hold in its comments, set as code or not, a PASS line for the same
-  commit, rubric and base, naming no other Review, and no FAIL for it or a commit after it. A comment whose first line holds
-  the word FAIL rejects every commit named outside its PASS lines. A missing key, an unreachable or refusing Linear, a
+  commit, rubric and base, naming no other Review, and no FAIL, by either rule above, for it or a commit
+  after it. A missing key, an unreachable or refusing Linear, a
   ticket it does not know and an incomplete answer all refuse with the reason, and
   `DYDO_LINEAR_ENDPOINT` has no effect here. Agents share one Linear user, so
   independence is the officer's to arrange.
@@ -106,8 +113,9 @@ the base pin only adds a refusal. In order, it checks:
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in a scratch repository that borrows the checkout's objects. A commit the checkout lacks is fetched
-  from origin by its SHA, which moves no ref; a shallow checkout is refused. It needs git 2.38, and the files a partial
-  clone may lack: the `error:` line says what to run. The merge runs without
+  from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge needs git 2.38 or newer. In a partial clone
+  it can also fail for lack of files the clone left out. In either case the `error:` line says what to do.
+  The merge runs without
   the repository's config or attributes. A conflict is refused, naming the
   files and the fix: merge the target into the ticket branch, resolve it there, and get the resolution a
   new Review. A merge resolved by hand among the PR's own commits is covered by the PASS on the
@@ -119,7 +127,8 @@ the base pin only adds a refusal. In order, it checks:
   zero. Any other suite is judged normally: an unfinished or unknown state refuses.
   Suites and runs must finish with `success`,
   `neutral` or `skipped`; legacy statuses must be `success`. Every check the target's branch
-  protection or rulesets require must be present, and one either ties to an app must be that app's run. A suite refusal names the app slug and status,
+  protection or rulesets require must be present. When branch protection or a ruleset ties a required check
+  to an app, only that app's own check run meets it; a commit status of the same name does not. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
   No ignored suite is hidden: a merge or dry run prints one
