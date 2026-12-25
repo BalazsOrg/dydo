@@ -129,7 +129,6 @@ public class OffLimitsService : IOffLimitsService
     /// </summary>
     private string RelativizeToProjectRoot(string path)
     {
-        path = PathUtils.FromGitBash(path);
         if (!Path.IsPathRooted(path))
             return path;
 

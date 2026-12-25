@@ -29,8 +29,8 @@ For the 4.0.0 release entry.
 
 1. **Before running `update-dydo`: move a dydo that came from npm** (`npm ls -g dydo` lists it). npm has
    no version after 3.5.1, and the project's own older `update-dydo` would keep it there. Run
-   `dotnet tool install -g dydo`. It needs the .NET 10 SDK and .NET runtime 10.0.14 or a later 10.x;
-   `dotnet --list-runtimes` shows yours. SDK 10.0.403 and 10.0.114 are the first to bring it. Without the
+   `dotnet tool install -g dydo`. It needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x;
+   `dotnet --list-runtimes` shows yours. SDK 10.0.405 and 10.0.116 are the first to bring it. Without the
    SDK, put `dydo` from the release's archive for your platform on `PATH`; it needs no .NET. Then run
    `npm uninstall -g dydo`, open a new shell and check that `dydo version` prints the new release. Each
    teammate does this on their own machine. Change a script or CI job that installs dydo from npm the

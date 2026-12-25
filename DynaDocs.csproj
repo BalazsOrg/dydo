@@ -26,10 +26,12 @@
         <ToolCommandName>dydo</ToolCommandName>
         <PackageId>dydo</PackageId>
 
-        <!-- Keep the AOT compiler and runtime at the first patch fixing CVE-2026-111497.
+        <!-- Keep the AOT compiler and runtime at .NET 10's newest security release: the release archives have
+             this runtime compiled in. 10.0.16 is the first with the fix for CVE-2026-133284, by which TLS
+             certificate checks could be bypassed on Linux; dydo's calls to Linear rely on them.
              Framework-dependent tools also require this runtime minimum. -->
         <RollForward>LatestMinor</RollForward>
-        <RuntimeFrameworkVersion>10.0.14</RuntimeFrameworkVersion>
+        <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
 
         <!-- Native AOT publishing -->
         <PublishAot>true</PublishAot>
@@ -103,9 +105,10 @@
     </ItemGroup>
 
     <Import Project="ViewerPackaging.targets" />
+    <Import Project="Notices.targets" />
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="" />
+        <None Include="README.md;LICENSE" Pack="true" PackagePath="" />
         <None Include="third-party-notices/*.md" Pack="true" PackagePath="third-party-notices/" />
     </ItemGroup>
 

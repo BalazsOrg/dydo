@@ -43,13 +43,6 @@ jobs:
           python: ${{ matrix.python }}
           platform: ${{ matrix.platform }}
 
-      - name: Canonical Python static gate
-        if: ${{ !cancelled() && matrix.platform == 'linux' }}
-        uses: ./.github/actions/changed-static
-        with:
-          python: ${{ matrix.python }}
-          stack: python
-
   statechart-tests:
     strategy:
       fail-fast: false
@@ -98,13 +91,6 @@ jobs:
           JAVA: ${{ steps.statechart.outputs.java }}
           STATECHART_PELE: ${{ steps.statechart.outputs.pele }}
         run: ${{ matrix.python }} DynaDocs.Tests/coverage/statechart_windows_tests.py '${{ runner.temp }}/statechart-tests-windows.tap'
-
-      - name: Canonical statechart static gate
-        if: ${{ !cancelled() && matrix.platform == 'linux' }}
-        uses: ./.github/actions/changed-static
-        with:
-          python: ${{ matrix.python }}
-          stack: statechart
 
   # Linux runs the full suite; Windows runs only the selected tests dotnet-platforms.json names, the
   # ones that reach the Windows-native members. Both test the candidate commit (the merge ref on a
@@ -156,13 +142,6 @@ jobs:
           print(f'{len(ran)} results, all passed, for the {len(declared)} selected Windows tests')
           PY
 
-      - name: Canonical .NET static gate
-        if: ${{ !cancelled() && matrix.platform == 'linux' }}
-        uses: ./.github/actions/changed-static
-        with:
-          python: ${{ matrix.python }}
-          stack: dotnet
-
   # The guard serves Windows hosts, and its culture and path behaviour is platform-specific. This job
   # runs the guard's analyzer and hook tests natively on Windows, uninstrumented and outside
   # dotnet-tests' Windows selection, and fails on any result that is not a pass.
@@ -205,7 +184,6 @@ jobs:
       # The one list of selected classes: the test step filters on it and the check step requires each.
       GUARD_CLASSES: >-
         DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
-        DynaDocs.Tests.Integration.GuardHook.GuardHookGitBashPathTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests

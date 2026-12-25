@@ -11,7 +11,7 @@ using DynaDocs.Services;
 /// <c>master</c>, <c>main</c> (any case) or the name the local <c>origin/HEAD</c> points at. A push
 /// names its branch, or HEAD (the current branch), or none (the current branch's upstream, else the
 /// current branch); git state is read offline in the call's directory, the PR check's, or the
-/// directory git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
+/// directory env -C or git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
 /// resolves nothing, so it never blocks on its own; a call directory where no git answers does
 /// (<see cref="NoGitAnswer"/>).
 /// </summary>

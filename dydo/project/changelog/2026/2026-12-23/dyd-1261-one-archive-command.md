@@ -43,8 +43,7 @@ Nothing has to change for scripts to keep working. To move to the new name:
    `archive branch` and `archive worktree` refuse a branch that is or may be the default of this repository or any of its remotes, and every branch while nothing tells
    which one is. The refusal says what names the branch and how to change that; where nothing does, settle it once with
    `git config --local init.defaultBranch <name>`. `archive clean` keeps such a branch. All three ask every remote which branch is its default, so remove remotes that are gone.
-4. Every `dydo archive clean`, and every `branch` or `worktree` run that succeeds, now applies `clean.archiveSizeCapMb` to uncommitted-work entries, not only `dydo clean`, and never to one
-   younger than a day.
+4. The size cap `clean.archiveSizeCapMb` no longer removes entries; see [DYD-4376](../2026-12-25/dyd-4376-archive-keeps-every-commit.md).
 5. A folder ignored as a whole is still not archived by `clean`. The `WARNING:` names it as `NOT KEPT`; use
    `dydo archive worktree <path>` when it matters.
 6. A path that differs from the registered worktree's only in letter case is refused where the file system tells the two apart (DYD-1821).

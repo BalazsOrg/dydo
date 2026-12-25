@@ -8,7 +8,7 @@ finds the new one.
 
    | The machine | Do |
    | -- | -- |
-   | has the .NET 10 SDK, and `dotnet --list-runtimes` shows Microsoft.NETCore.App 10.0.14 or a later 10.x | `dotnet tool update -g dydo` when `dotnet tool list -g` lists dydo, else `dotnet tool install -g dydo` |
+   | has the .NET 10 SDK, and `dotnet --list-runtimes` shows Microsoft.NETCore.App 10.0.16 or a later 10.x | `dotnet tool update -g dydo` when `dotnet tool list -g` lists dydo, else `dotnet tool install -g dydo` |
    | any other | unpack the archive for its platform from new's GitHub release, over an older archive's copy or into a folder of its own; it needs no .NET |
 
 2. **Prove that copy by its path**, not by its name: `<its folder>/dydo version` prints new. A dotnet tool

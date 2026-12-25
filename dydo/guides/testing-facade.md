@@ -31,7 +31,7 @@ does not construct a shell command, infer an omitted gate, or turn missing assur
 Run this repository's facade with the pinned local interpreter, because the `dotnet` static row
 measures the caller's own package identities. The assurance environment uses CPython 3.14.4,
 Node 26.13.0 and .NET SDK 10.0.303. Framework-dependent dydo and its test children
-also require shared runtime Microsoft.NETCore.App 10.0.14 or later, matching the
+also require shared runtime Microsoft.NETCore.App 10.0.16 or later, matching the
 patched AOT/runtime minimum in `DynaDocs.csproj`. Package restore alone does not
 provision that shared runtime. The pinned interpreter lives in the repo-root, gitignored
 `.static-gates/python`, which an agent provisions without user action: on Linux,
@@ -71,8 +71,10 @@ execution and the test row is derived from it instead of launching the suite a s
 `release_static.py`'s verdict on that run, by
 [DR 068 rule 5](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#decision).
 It fails on a finding in a changed file, a type error in any file and a finding that names no tracked file,
-and reports the rest. It exits 2 on a stack that was not completely measured at this commit. CI runs it with
-`--since` for Python, statechart and .NET; the release runs it with `--released` for every stack.
+and reports the rest. It exits 2 on a stack that was not completely measured at this commit. The release
+runs it with `--released` for every stack, so by the files changed since the last published release.
+`.github/workflows/static-gate.yml` runs the same two commands on every pull request and push. To judge
+only your own change, run it with `--since <base>`, and with `--stack <name>` for one stack.
 
 Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
 `result.json` under the manifest's repository-contained `artifactRoot`. It records schema,
