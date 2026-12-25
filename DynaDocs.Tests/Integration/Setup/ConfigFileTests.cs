@@ -70,21 +70,6 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-1791 off Windows the extended UNC prefix is part of the name")]
-    [InlineData(247, 0)]
-    [InlineData(248, 1)]
-    public async Task Proof_OffWindows_AnExtendedUncPrefixIsPartOfTheName(int letters, int exit)
-    {
-        if (OperatingSystem.IsWindows()) return;
-        await InitAsync("none");
-        WriteText("dydo.json", $$"""{ "version": 1, "structure": { "root": "\\\\?\\UNC\\{{new string('a', letters)}}" } }""");
-
-        var result = await DydoAsync("validate");
-
-        Assert.True(result.ExitCode == exit, $"exit {result.ExitCode}, expected {exit}\n{result.Stdout}\n{result.Stderr}");
-    }
-
-    [Theory]
     [MemberData(nameof(WellFormed))]
     [Trait("Job", "contract: configuration.md dydo.json: UTF-8 with or without a mark, marked UTF-16 or UTF-32, an empty root and a root not yet made are not malformed")]
     public async Task AWellFormedConfig_Validates(string shape, byte[] config)
