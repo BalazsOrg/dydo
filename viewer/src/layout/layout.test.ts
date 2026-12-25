@@ -139,6 +139,28 @@ describe('layoutMap', () => {
     expect(second.flow).toEqual(first.flow);
   });
 
+  // Job: contract: dydo 4.0.0 C11 (the order comes from relations and createdAt only, never from the order Linear answers in)
+  it('draws the same graph alike in whatever order its tickets and relations come, ties included', async () => {
+    // All opened at one moment. R starts two chains of the same length, on the top level and inside P, and X1 and X2 block across.
+    const chains = (at: string, parentId: string | null) => ({
+      issues: ['R', 'a1', 'a2', 'b1', 'b2', 'lone'].map((id) => makeIssue(at + id, { parentId })),
+      links: [['R', 'a1'], ['a1', 'a2'], ['R', 'b1'], ['b1', 'b2']].map(([from, to]) => blocks(`${at}${String(from)}`, `${at}${String(to)}`)),
+    });
+    const [top, inner] = [chains('', null), chains('P-', 'P')];
+    const links = [...top.links, ...inner.links, blocks('X1', 'P-a1'), blocks('X2', 'P-b1'), blocks('P-lone', 'a1')];
+    const graph = makeGraph([makeIssue('P'), ...top.issues, ...inner.issues], links, [makeIssue('X1'), makeIssue('X2')]);
+    const one = await drawn(graph);
+    const other = await drawn(makeGraph(graph.issues.toReversed(), graph.relations.toReversed(), graph.external.toReversed()));
+    expect(other.flow).toEqual(one.flow);
+    expect(one.at('a1').y).toBeLessThan(one.at('b1').y);
+  });
+
+  // Job: edge: a createdAt that is no time, which Linear never sends
+  it('puts a ticket with an unreadable time last, and leaves the others in order', async () => {
+    const { at } = await drawn(makeGraph([opened('D3', 3), makeIssue('odd', { createdAt: 'not a date' }), opened('D1', 1), opened('D2', 2)]));
+    expect(['odd', 'D3', 'D2', 'D1'].sort((a, b) => at(a).x - at(b).x || at(a).y - at(b).y)).toEqual(['D1', 'D2', 'D3', 'odd']);
+  });
+
   it('holds sub-issues inside their plate, below its header, and no two cards overlap', async () => {
     const { flow, at } = await drawn(nested);
     for (const node of flow.nodes) {

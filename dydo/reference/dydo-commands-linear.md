@@ -71,7 +71,7 @@ between them form a group, and in a group a blocker sits left of what it blocks.
 blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
 as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
 neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
-opened, on every drawing; nothing stores a position.
+opened, on every drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
 
 A card also says what Linear records of the work on its ticket, by the same rules as the
 [board](#board), so the two agree:
