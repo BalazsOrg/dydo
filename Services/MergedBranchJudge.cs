@@ -69,10 +69,26 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         if (new[] { target, targetTree }.FirstOrDefault(result => !result.Ok) is { } failed)
             return failed.ErrorLine;
 
+        string? mergeBase = null;
+        if (GitRunner.Run(repository, "rev-parse", "--is-shallow-repository").Text.Trim() != "false" && (mergeBase = SureBase(target.Text.Trim(), tip)) == null)
+            return "this shallow clone lacks history it needs, which git fetch --unshallow origin brings";
+
         // A conflicted merge has no tree: the tip holds changes origin does not.
-        var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip);
+        var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip, mergeBase);
         unchanged = merge.Tree == targetTree.Text.Trim();
-        return merge.Error;
+        return merge.Error == null ? null : string.Join(' ', merge.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    // The one merge base of two commits in a shallow clone, or null when a better one may lie past the end of the history: from an
+    // older base, a change that the branch takes back looks like no change at all. None does when no commit after the base ends it.
+    private string? SureBase(string target, string tip)
+    {
+        string[] Lines(params string[] args) => GitRunner.Run(repository, ["--no-replace-objects", .. args]) is { Ok: true } found
+            ? found.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+
+        if (Lines("merge-base", "--all", target, tip) is not [var only] || Lines("rev-parse", "--path-format=absolute", "--git-path", "shallow") is not [var ends])
+            return null;
+        return Lines("rev-list", target, tip, "--not", only) is { Length: > 0 } since && !since.Intersect(File.ReadAllLines(ends)).Any() ? only : null;
     }
 
     private string Staleness => dryRun ? " as of the last fetch" : "";

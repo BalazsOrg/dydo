@@ -15,8 +15,9 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
 
     /// <param name="first">The first parent, a full commit hash.</param>
     /// <param name="second">The second parent, a full commit hash.</param>
-    public static AutomaticMerge Of(string repository, string first, string second) =>
-        Read(InScratch(repository, git => git("", ["merge-tree", "--write-tree", "--no-messages", "--name-only", first, second])));
+    /// <param name="mergeBase">Their merge base, for a repository whose history the scratch cannot walk; else git finds it.</param>
+    public static AutomaticMerge Of(string repository, string first, string second, string? mergeBase = null) =>
+        Read(InScratch(repository, git => git("", ["merge-tree", "--write-tree", "--no-messages", "--name-only", .. mergeBase == null ? Array.Empty<string>() : [$"--merge-base={mergeBase}"], first, second])));
 
     /// <summary>
     /// What a clean merge changes on <paramref name="first"/>, each path with git's status letter and a renamed file under both its

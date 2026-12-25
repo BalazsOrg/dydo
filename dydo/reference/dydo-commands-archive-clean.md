@@ -84,7 +84,8 @@ failed worktree always keeps its branch, and its line says so.
   repository that borrows the real object store and reads no config, no
   inherited `GIT_*` variable and no attributes, so no merge driver can resolve a change away and nothing is added
   to the repository. Otherwise the branch is kept and the line says why (not merged,
-  no origin, no answer, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
+  no origin, no answer, fetch failed, or the squash check failed, as with a git older than 2.38, or in a shallow clone
+  that lacks history the check needs). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
   so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer does the local
   `origin/HEAD` stand in, and without one every branch is kept. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
   still points at the tip found on origin. Remote branches are never

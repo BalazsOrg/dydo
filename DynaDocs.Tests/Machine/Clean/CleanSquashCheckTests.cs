@@ -39,6 +39,74 @@ public sealed class CleanSquashCheckTests : IDisposable
             Assert.Equal(tip, sha256.Tip("refs/heads/feature"));
     }
 
+    [Theory]
+    [InlineData("squash", "deleted (no changes left to merge into origin/master)")]
+    [InlineData("rebase", "deleted (no changes left to merge into origin/master)")]
+    [InlineData("squash, then a commit", "kept (not merged into origin/master)")]
+    [Trait("Job", "trap: DYD-4670, in a shallow clone the squash check walked past the end of the history and kept every squash-merged branch; twin: work after the squash stays")]
+    public void InAShallowClone_TheSquashCheckDecides(string landing, string outcome)
+    {
+        CommitFile(_case.Main, "older.txt", "older\n");
+        Git(_case.Main, "push", "-q", "origin", "master");
+        var shallow = Path.Combine(_case.Root, "shallow");
+        Git(_case.Root, "clone", "-q", "--depth=1", "file://" + _case.Origin, shallow);
+        foreach (var (key, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false") })
+            Git(shallow, "config", key, value);
+        var tree = Path.Combine(_case.Root, "on-feature");
+        Git(shallow, "worktree", "add", "-q", "-b", "feature", tree);
+        CommitFile(tree, "one.txt", "first\n");
+        CommitFile(tree, "two.txt", "second\n");
+        Git(_case.Main, "fetch", "-q", tree, "feature:feature");
+        CommitFile(_case.Main, "other.txt", "master moved on\n");
+        if (landing == "rebase")
+        {
+            Git(_case.Main, "cherry-pick", "feature~1", "feature");
+            Git(_case.Main, "push", "-q", "origin", "master");
+        }
+        else
+        {
+            _case.SquashIntoOriginMaster("feature");
+        }
+        if (landing.EndsWith("a commit", StringComparison.Ordinal))
+            CommitFile(tree, "after.txt", "not on origin\n");
+        Environment.CurrentDirectory = shallow;
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
+    }
+
+    // The branch takes back a change that origin still has. The commit that made it is their merge base, but the history is cut on
+    // origin's way to it, so only an older one shows, and beside that the branch changed nothing.
+    [Theory]
+    [InlineData(false, "kept (not merged into origin/master)")]
+    [InlineData(true, "kept (not merged into origin/master; the squash check failed: this shallow clone lacks history it needs, which git fetch --unshallow origin brings)")]
+    [Trait("Job", "trap: DYD-4670, a merge base that is older than the real one, since a shallow clone hides that, makes a branch that takes a change back look merged")]
+    public void ARevertInAShallowClone_IsNotTakenForMerged(bool cut, string outcome)
+    {
+        var main = _case.Main;
+        Git(main, "branch", "old");
+        CommitFile(main, "readme.md", "changed\n");
+        var tree = _case.AddWorktree("feature");
+        Git(tree, "revert", "--no-edit", "HEAD");
+        CommitFile(main, "end.txt", "where the history ends\n");
+        var end = _case.Tip("master");
+        Git(main, "switch", "-q", "old");
+        CommitFile(main, "side.txt", "side\n");
+        Git(main, "switch", "-q", "master");
+        Git(main, "merge", "-q", "--no-ff", "--no-edit", "old");
+        Git(main, "push", "-q", "origin", "master");
+        if (cut)
+            File.WriteAllText(Path.Combine(main, ".git", "shallow"), end + "\n");
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
+        Assert.True(_case.HasBranch("feature"));
+    }
+
     // Each source sets a "keep mine" driver that would resolve the branch's edit away and make the
     // merge look empty. The scratch merge reads none of them.
     [Theory]
