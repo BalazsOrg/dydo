@@ -8,12 +8,12 @@ date: 2026-12-23
 
 ## Summary
 
-The guard refuses every `git worktree remove`. The plain form was refused with the hint for deleted branches; it now
+The guard refuses every `git worktree remove`. The plain form was refused with the destructive-Git hint; it now
 gets the same text as the forced forms, the one [the guard's shell rules](../../../../understand/guard-system-bash.md)
 promise: run `dydo archive worktree <path>` from outside the tree, `--dry-run` first. Only the text changed. What the guard
 allows and refuses is the same.
 
-The text naming a `dydo worktree cleanup` command, which never existed, was already gone (DYD-1261): the guard keeps those words
+The text naming `dydo worktree cleanup`, a command dydo no longer has, was already gone: the guard keeps those words
 only to recognise and drop them from an older project's `dydo.json`. A test now holds that.
 
 ## Upgrade steps

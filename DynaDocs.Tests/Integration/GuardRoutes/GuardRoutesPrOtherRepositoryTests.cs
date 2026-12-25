@@ -60,7 +60,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     [InlineData("gh pr ready 12 --repo other/x", null)]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/y", "is a checkout of github.com/other/x.")]
     [InlineData("env -C other gh pr ready 12 --repo other/x", "is not a full path")]
-    [InlineData("env -C '{other}/missing' gh pr ready 12 --repo other/x", "does not exist.")]
+    [InlineData("env -C '{other}/missing' gh pr ready 12 --repo other/x", "is not a folder the guard can find.")]
     [InlineData("env -C '{other}/.git' gh pr ready 12 --repo other/x", "is not a git work tree.")]
     [InlineData("env -C '{other}' env -C '{project}' gh pr ready 12 --repo other/x", null)]
     [InlineData("env -C '{other}' GIT_DIR='{project}/.git' gh pr ready 12 --repo other/x", null)]
@@ -89,6 +89,20 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
 
         Assert.True(Decision(refused) == "deny", $"{Other} is a checkout of other/x, but the call on other/y was allowed\n{refused.Stderr}");
         Assert.Contains("is a checkout of github.com/other/x.", refused.Stderr);
+    }
+
+    // git opens no clone of a format it does not know, as it opens none it refuses for its owner; the clone keeps its origin.
+    [Fact]
+    [Trait("Job", "trap: DYD-4103 a clone of the named repository that git could not open was said to have no origin")]
+    public async Task ACloneGitCannotOpen_IsNotSaidToHaveNoOrigin()
+    {
+        await Repositories();
+        Git(Other, "config", "core.repositoryformatversion", "99");
+
+        var refused = await Call($"env -C '{Other}' gh pr ready 12 --repo other/x");
+
+        Assert.True(Decision(refused) == "deny", refused.Stderr);
+        Assert.Contains($"{Other} is a folder where git reads no origin that names a repository.", refused.Stderr);
     }
 
     // The bash line is read both ways for its $env:, and only bash drops the folder's backslash.
