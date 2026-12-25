@@ -4,11 +4,12 @@ using System.Text.RegularExpressions;
 
 /// <summary>
 /// The reviewer verdicts in a PR body's <c>## Independent review</c> section, where doctrine puts them
-/// verbatim: every line starting <c>PASS</c> or <c>FAIL</c>, a hyphen, en dash or em dash, then
-/// <c>rubric/type:</c>, fenced, set as code or neither. Of the fields after the rubric only <c>candidate</c>,
+/// verbatim, and in a Review ticket's comments. A PASS is read strictly: a line starting <c>PASS</c>, a hyphen, en dash
+/// or em dash, then <c>rubric/type:</c>, fenced, set as code or neither. Of the fields after the rubric only <c>candidate</c>,
 /// <c>base</c> and <c>review</c> are read, with an optional colon; any may be missing. The SHAs may be
 /// backticked. Every field counts, so a line can contradict itself. A review field is a ticket key or a link to the ticket.
-/// A Review ticket's comments hold the same lines, without a section.
+/// A FAIL is read as a person sees it (DYD-3840): a line that opens with the word, whatever Markdown is around it, rejects
+/// the commit it names. A line that only mentions a FAIL, as a history of earlier rounds does, opens with something else.
 /// </summary>
 internal static partial class IndependentReview
 {
@@ -20,15 +21,26 @@ internal static partial class IndependentReview
     /// <summary>The body less every verdict line's review fields, whose keys name Reviews and not the PR's ticket.</summary>
     public static string WithoutReviewFields(string body) => VerdictRegex().Replace(body, line => ReviewRegex().Replace(line.Value, ""));
 
+    /// <summary>The PASS lines of the body's first review section, and the FAIL lines of every one.</summary>
     public static List<ReviewVerdict> Parse(string body)
     {
-        var section = SectionRegex().Match(body);
-        return section.Success ? Verdicts(section.Groups["section"].Value) : [];
+        var sections = SectionRegex().Matches(body).Select(section => section.Groups["section"].Value).ToList();
+        return [.. sections.Take(1).SelectMany(Passes), .. sections.SelectMany(section => FailRegex().Matches(section)).SelectMany(Rejected).Select(Fail)];
     }
 
-    /// <summary>Every verdict line in the text.</summary>
-    public static List<ReviewVerdict> Verdicts(string text) =>
-        [.. VerdictRegex().Matches(text).SelectMany(Verdicts)];
+    /// <summary>
+    /// The verdicts in a Review ticket's comment. Reviewers head a FAIL with the word and name the candidate below, so a comment that
+    /// opens with a FAIL naming no commit, holds no PASS and quotes nobody rejects the first candidate it names.
+    /// </summary>
+    public static List<ReviewVerdict> OfComment(string comment)
+    {
+        var (passes, fails) = (Passes(comment).ToList(), FailRegex().Matches(comment));
+        var rejected = fails.SelectMany(Rejected).ToList();
+        if (passes.Count == 0 && rejected.Count == 0 && fails is [var first, ..]
+            && string.IsNullOrWhiteSpace(comment[..first.Index]) && !first.Groups["marks"].Value.Contains('>'))
+            rejected.AddRange(Shas(NamedCandidateRegex().Matches(comment)).Take(1));
+        return [.. passes, .. rejected.Select(Fail)];
+    }
 
     /// <summary>
     /// Why <paramref name="body"/> is not one whose review is still pending, or null when it is. Lines are
@@ -59,15 +71,25 @@ internal static partial class IndependentReview
                     + "each on its own line; only a '🤖 Generated with' line may follow";
     }
 
-    // A line that names two commits or two bases contradicts itself: a PASS then counts for neither commit, and a FAIL for each.
-    private static IEnumerable<ReviewVerdict> Verdicts(Match verdict)
+    // A PASS that names two commits or two bases, whatever the case of the field's name, contradicts itself and counts for no commit.
+    private static IEnumerable<ReviewVerdict> Passes(string text) =>
+        VerdictRegex().Matches(text).Where(line => line.Groups["verdict"].Value == "PASS").Select(line =>
+        {
+            var fields = line.Groups["fields"].Value;
+            var clear = Shas(AnyCandidateRegex().Matches(fields)).Count <= 1 && Shas(AnyBaseRegex().Matches(fields)).Count <= 1;
+            return new ReviewVerdict(true, line.Groups["rubric"].Value.Trim().ToLowerInvariant(), clear ? Shas(CandidateRegex().Matches(fields)).FirstOrDefault() : null,
+                Shas(BaseRegex().Matches(fields)).FirstOrDefault(), Tickets(ReviewRegex().Matches(fields)));
+        });
+
+    private static ReviewVerdict Fail(string candidate) => new(false, "", candidate, null, null);
+
+    // The commits a FAIL line names: every candidate field, else the first candidate a clause starts with, else the SHA right after
+    // the word. A commit named later in a sentence, such as the one that fixed it, is not the one that failed.
+    private static List<string> Rejected(Match fail)
     {
-        var fields = verdict.Groups["fields"].Value;
-        var (candidates, bases) = (Shas(CandidateRegex().Matches(fields)), Shas(BaseRegex().Matches(fields)));
-        var pass = verdict.Groups["verdict"].Value == "PASS";
-        string?[] judged = pass && (candidates.Count > 1 || bases.Count > 1) ? [null] : [.. candidates.DefaultIfEmpty()];
-        return judged.Select(candidate => new ReviewVerdict(pass, verdict.Groups["rubric"].Value.Trim().ToLowerInvariant(),
-            candidate, bases.FirstOrDefault(), Tickets(ReviewRegex().Matches(fields))));
+        var line = fail.Groups["rest"].Value;
+        return Shas(AnyCandidateRegex().Matches(line)) is [_, ..] fields ? fields
+            : [.. Shas(NamedCandidateRegex().Matches(line)).Concat(Shas(NextShaRegex().Matches(line))).Take(1)];
     }
 
     private static List<string> Shas(MatchCollection fields) => [.. fields.Select(field => field.Groups["sha"].Value.ToLowerInvariant()).Distinct()];
@@ -88,6 +110,18 @@ internal static partial class IndependentReview
         RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SectionRegex();
 
+    // Quote, heading, list, emphasis and code marks may stand before the word, and "Verdict:"; prose such as "FAIL rounds" goes on without a stop.
+    [GeneratedRegex(@"^(?<marks>[ \t]*(?:(?:[>#*_`+-]|\d+[.)])[ \t]*)*)(?:(?i:verdict)[ \t*_`:–—-]*)?FAIL"
+        + @"(?=[*_`]*[ \t]*(?:[-–—:;,.(\d]|(?:on|at|for)\b|\r?$))(?<rest>[^\r\n]*)", RegexOptions.Multiline)]
+    private static partial Regex FailRegex();
+
+    [GeneratedRegex(@"(?:^|[-–—.;,:(>#])[ \t*_`]*(?:(?:on|at|for)[ \t]+(?:the[ \t]+)?)?candidate[ \t*_`:]+(?<sha>[0-9A-F]{7,40})\b",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    private static partial Regex NamedCandidateRegex();
+
+    [GeneratedRegex(@"\A[\W_]*(?:(?:on|at|for)[\W_]+)?(?<sha>[0-9A-Fa-f]{7,40})\b")]
+    private static partial Regex NextShaRegex();
+
     // The whole line may be set as code.
     [GeneratedRegex(@"^[ \t]*`?(?<verdict>PASS|FAIL)[ \t]*[-–—][ \t]*rubric/type:(?<rubric>[^;\r\n]*)(?<fields>;[^\r\n]*?)`?[ \t]*\r?$",
         RegexOptions.Multiline)]
@@ -99,6 +133,12 @@ internal static partial class IndependentReview
 
     [GeneratedRegex(@";[ \t]*base:?[ \t]+`?(?<sha>[0-9A-Fa-f]{7,40})\b")]
     private static partial Regex BaseRegex();
+
+    [GeneratedRegex(@";[ \t]*candidate:?[ \t]+`?(?<sha>[0-9A-F]{7,40})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AnyCandidateRegex();
+
+    [GeneratedRegex(@";[ \t]*base:?[ \t]+`?(?<sha>[0-9A-F]{7,40})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AnyBaseRegex();
 
     [GeneratedRegex(@";[ \t]*review(?![\w/-])[ \t]*:?(?<review>[^;\r\n]*)", RegexOptions.IgnoreCase)]
     private static partial Regex ReviewRegex();
