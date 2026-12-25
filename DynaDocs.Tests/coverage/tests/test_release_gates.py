@@ -3,11 +3,14 @@ import contextlib
 import fnmatch
 import io
 import json
+import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -151,21 +154,21 @@ class StaticVerdictTests(unittest.TestCase):
         (self.root / release_static.RESULTS / "node-static.json").unlink()
         self.assertEqual(2, self.verdict()[0])
 
-    def test_a_ci_job_judges_only_the_stack_it_measured(self):
-        """Job: contract: DR 068 G5, a CI job measures one stack and judges that stack's changed files, never an
-        unmeasured stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
+    def test_a_run_of_one_stack_judges_only_that_stack(self):
+        """Job: contract: DR 068 G5, a run of one stack judges that stack's changed files, never an unmeasured
+        stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
         static = {"static": {"state": "configured"}}
         self.write(f"{TOOLS}/code_check.json", json.dumps({"stacks": [
             {"name": "node", "capabilities": static}, {"name": "python", "capabilities": static}]}))
         self.commit("three")
         self.judge([{"gate": "cognitive", "path": "new.js"}])
 
-        def ci(since, stack):
+        def one(since, stack):
             return quiet(lambda: release_static.main(["--since", since, "--stack", stack], self.root))[0]
-        self.assertEqual(1, ci("v1.0.0", "node"))
-        self.assertEqual(0, ci("HEAD^", "node"), "new.js did not change since")
-        self.assertEqual(2, ci("v1.0.0", "python"), "python was not measured")
-        self.assertEqual(2, ci("v1.0.0", "pyton"))
+        self.assertEqual(1, one("v1.0.0", "node"))
+        self.assertEqual(0, one("HEAD^", "node"), "new.js did not change since")
+        self.assertEqual(2, one("v1.0.0", "python"), "python was not measured")
+        self.assertEqual(2, one("v1.0.0", "pyton"))
 
     def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
         """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
@@ -199,6 +202,23 @@ class ReleaseWorkflowTests(unittest.TestCase):
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
 
+    def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
+        """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
+        clone merged green that would have stopped the release."""
+        release = jobs(ROOT / ".github/workflows/release.yml")["validation"]["steps"]
+        path = ROOT / ".github/workflows/static-gate.yml"
+        [gate] = jobs(path).values()
+        self.assertIn("\n  pull_request:\n", path.read_text(encoding="utf-8"))
+        self.assertNotIn("if", gate)
+        measure, judge = [step for step in gate["steps"] if "static" in step.get("run", "") and "code_check" in step["run"]
+                          or "release_static" in step.get("run", "")]
+        for step, same in ((measure, "code_check.py gate static"), (judge, "release_static.py")):
+            with self.subTest(step=step["name"]):
+                [released] = [step["run"] for step in release if same in step.get("run", "")]
+                self.assertEqual(released.replace("Scripts/python.exe", "bin/python"), step["run"])
+                self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", judge)
+
     def test_the_stack_records_give_the_address_of_the_plugin_the_release_carries(self):
         """Job: contract: DYD-4214, a project installs eslint-plugin-dydo from the GitHub release at its dydo version."""
         package = json.loads((ROOT / "lint/eslint-plugin-dydo/package.json").read_text(encoding="utf-8"))["name"]
@@ -217,6 +237,74 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertTrue(fnmatch.fnmatch(upload["name"], steps[0]["with"]["pattern"]), upload["name"])
         self.assertIn("sha256sum * > checksums.txt", steps[1]["run"])
         self.assertEqual("artifacts/*", steps[2]["with"]["files"])
+
+    def test_the_release_archives_are_checked_before_anything_publishes(self):
+        """Job: contract: DYD-4571, release and nuget wait for a job that checks all five archives for their notices."""
+        job = jobs(ROOT / ".github/workflows/release.yml")["lint-packages"]
+        self.assertIn("build", {item.strip() for item in job["needs"].strip("[]").split(",")})
+        check = next(step["run"] for step in job["steps"] if "archives" in step.get("run", ""))
+        self.assertIn("lint/check-packages.sh", check)
+        self.assertIn("dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz", check)
+        self.assertIn("dydo-win-x64.zip", check)
+
+
+@unittest.skipIf(os.name == "nt", "the check runs in bash on Linux")
+class ArchiveNoticesTests(unittest.TestCase):
+    DOTNET = "third-party-notices/dotnet-third-party-notices.txt"
+    PARTS = ("zlib-ng", "libunwind based code", "xxHash")
+
+    # Each shape the release ships, with the file that makes it one.
+    SHAPES = {"dydo-linux-x64.tar.gz": "dydo", "dydo-win-x64.zip": "dydo.exe", "dydo.4.0.0.nupkg": "dydo.nuspec"}
+
+    def check(self, name, change=lambda files: None):
+        files = {self.SHAPES[name]: b"program", "LICENSE": (ROOT / "LICENSE").read_bytes(),
+                 self.DOTNET: "".join(f"License notice for {part}\r\n" for part in self.PARTS).encode()}
+        files.update({f"third-party-notices/{path.name}": path.read_bytes() for path in (ROOT / "third-party-notices").glob("*.md")})
+        change(files)
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / name
+            if name.endswith(".tar.gz"):
+                with tarfile.open(archive, "w:gz") as opened:
+                    for path, content in files.items():
+                        entry = tarfile.TarInfo(f"./{path}")
+                        entry.size = len(content)
+                        opened.addfile(entry, io.BytesIO(content))
+            else:
+                with zipfile.ZipFile(archive, "w") as opened:
+                    for path, content in files.items():
+                        opened.writestr(path, content)
+            return subprocess.run(["bash", str(ROOT / "lint/check-packages.sh"), str(archive)], capture_output=True, text=True, check=False)
+
+    def test_an_archive_with_the_licence_and_every_notice_passes(self):
+        """Job: contract: DYD-4571, a complete release archive or package passes."""
+        for name in self.SHAPES:
+            with self.subTest(name=name):
+                done = self.check(name)
+                self.assertEqual(0, done.returncode, done.stderr)
+
+    def test_an_archive_that_lacks_a_notice_fails_and_names_it(self):
+        """Job: trap: DYD-4571, the 3.6.0 archives held the program alone, and nothing noticed."""
+        cases = {f"lacks {path}": lambda files, path=path: files.pop(path) for path in ("LICENSE", self.DOTNET, "third-party-notices/elkjs.md")}
+        cases["holds another third-party-notices/elkjs.md"] = lambda files: files.update({"third-party-notices/elkjs.md": b"# elkjs\n"})
+        cases["holds another LICENSE"] = lambda files: files.update({"LICENSE": b""})
+        # ASP.NET Core's pack has notices too, for other code: the first draft of the packing took those.
+        for part in self.PARTS:
+            cases[f"holds no notice for {part}"] = lambda files, part=part: files.update(
+                {self.DOTNET: files[self.DOTNET].replace(f"License notice for {part}\r\n".encode(), b"")})
+        for name in self.SHAPES:
+            for words, change in cases.items():
+                with self.subTest(name=name, case=words):
+                    done = self.check(name, change)
+                    self.assertEqual(1, done.returncode, done.stdout)
+                    self.assertIn(words, done.stderr)
+
+    def test_an_archive_without_the_program_fails(self):
+        """Job: trap: DYD-4595, notices alone are no release."""
+        for name in ("dydo-linux-x64.tar.gz", "dydo-win-x64.zip"):
+            with self.subTest(name=name):
+                done = self.check(name, lambda files, name=name: files.pop(self.SHAPES[name]))
+                self.assertEqual(1, done.returncode, done.stdout)
+                self.assertIn("holds no dydo program", done.stderr)
 
 
 if __name__ == "__main__":

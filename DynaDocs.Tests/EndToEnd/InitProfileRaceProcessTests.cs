@@ -28,7 +28,7 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
     {
         if (OperatingSystem.IsWindows())
             return; // there the profile is under the real UserProfile known folder, which no HOME moves
-        var profile = Path.Combine(_host.Home, profileExists ? ".bashrc" : ".bash_profile");
+        var profile = Path.Combine(_host.Home, ".bashrc");
         var original = profileExists ? new string('#', 20_000_000) + "\n" : "";
         if (profileExists)
             File.WriteAllText(profile, original);

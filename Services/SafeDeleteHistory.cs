@@ -17,19 +17,10 @@ internal static class SafeDeleteHistory
         }
         Add(manifest.LocalOid, "local"); Add(manifest.RemoteOid, "same-name remote");
         if (manifest.Worktree != null) Add(SafeDeleteGit.Require(cwd, "rev-parse", "HEAD"), "worktree HEAD");
-        var names = new List<string>();
-        if (manifest.Branch != null) names.Add("logs/refs/heads/" + manifest.Branch);
-        if (manifest.Worktree != null) names.AddRange(["HEAD", "logs/HEAD"]);
-        foreach (var name in names)
-        {
-            var path = SafeDeleteGit.Require(cwd, "rev-parse", "--path-format=absolute", "--git-path", name);
-            SafeDeletePaths.NoLinks(path);
-            if (!File.Exists(path)) continue;
-            var bytes = File.ReadAllBytes(path);
-            manifest.GitMetadata[name] = Convert.ToBase64String(bytes);
-            if (!name.StartsWith("logs/", StringComparison.Ordinal)) continue;
-            ReadReflog(bytes, name, Add);
-        }
+        foreach (var (oid, source) in manifest.Copies) Add(oid, source);
+        if (manifest.Worktree != null)
+            foreach (var oid in RefLog.BeforeLastMove(cwd)) Add(oid, "ORIG_HEAD");
+        CaptureLogs(cwd, manifest, Add);
         if (manifest.Worktree != null) CaptureWorktreeRefs(cwd, manifest, Add);
         manifest.Tips = tips.Select((pair, index) => new SafeDeleteTip($"tip-{index:D4}", pair.Key, string.Join(", ", pair.Value.Distinct()))
         {
@@ -40,13 +31,60 @@ internal static class SafeDeleteHistory
             if (SafeDeleteGit.Require(cwd, "cat-file", "-t", tip.Oid) != "commit") throw new InvalidDataException("Captured tip is not a commit");
     }
 
+    private static void CaptureLogs(string cwd, SafeDeleteManifest manifest, Action<string?, string> add)
+    {
+        var names = new List<string>();
+        if (manifest.Branch != null) names.Add("logs/refs/heads/" + manifest.Branch);
+        if (manifest.Worktree != null) names.AddRange(["HEAD", "logs/HEAD"]);
+        foreach (var name in names)
+        {
+            var path = SafeDeleteGit.Require(cwd, "rev-parse", "--path-format=absolute", "--git-path", name);
+            SafeDeletePaths.NoLinks(path);
+            if (!File.Exists(path))
+            {
+                // Reftables keep logs in no file of their own.
+                if (name.StartsWith("logs/", StringComparison.Ordinal))
+                    foreach (var oid in RefLog.Commits(cwd, name["logs/".Length..])) add(oid, name);
+                continue;
+            }
+            var bytes = File.ReadAllBytes(path);
+            manifest.GitMetadata[name] = Convert.ToBase64String(bytes);
+            if (!name.StartsWith("logs/", StringComparison.Ordinal)) continue;
+            ReadReflog(bytes, name, add);
+        }
+    }
+
     private static void CaptureWorktreeRefs(string cwd, SafeDeleteManifest manifest, Action<string?, string> add)
     {
-        foreach (var line in SafeDeleteGit.Require(cwd, "for-each-ref", "--format=%(objectname) %(refname)", "refs/worktree", "refs/bisect", "refs/rewritten").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var (name, oid) in RefLog.OwnedBy(cwd))
         {
-            var words = line.Split(' ', 2);
-            add(words[0], words[1]); manifest.GitMetadata[words[1]] = words[0];
+            add(oid, name); manifest.GitMetadata[name] = oid;
+            foreach (var logged in RefLog.Commits(cwd, name)) add(logged, "logs/" + name);
         }
+    }
+
+    /// <summary>
+    /// The commits named by the copies of <paramref name="branch"/> that git deletes here, log and all, when it deletes the branch
+    /// on <paramref name="remote"/>. A copy can be older than the branch, and then nothing else may name its commit.
+    /// </summary>
+    internal static List<(string Oid, string Source)> Copies(string cwd, string remote, string branch)
+    {
+        var name = "refs/heads/" + branch;
+        return [.. SafeDeleteGit.Read(cwd, "config", "--get-all", $"remote.{remote}.fetch").Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(setting => Mapped(setting, name)).OfType<string>().Distinct().Where(copy => copy != name && SafeDeleteGit.Ref(cwd, copy) != null)
+            .SelectMany(copy => RefLog.Commits(cwd, copy).Append(SafeDeleteGit.Ref(cwd, copy)!).Distinct().Select(oid => (oid, copy)))
+            .Where(copy => SafeDeleteGit.Read(cwd, "cat-file", "-t", copy.oid).Text.Trim() == "commit")];
+    }
+
+    // Where a fetch setting such as +refs/heads/*:refs/remotes/origin/* puts name, or null.
+    private static string? Mapped(string setting, string name)
+    {
+        if (setting.TrimStart('+').Split(':') is not [var source, { Length: > 0 } copy]) return null;
+        var star = source.IndexOf('*');
+        if (star < 0) return source == name ? copy : null;
+        var (before, after) = (source[..star], source[(star + 1)..]);
+        return name.Length >= before.Length + after.Length && name.StartsWith(before, StringComparison.Ordinal) && name.EndsWith(after, StringComparison.Ordinal)
+            ? copy.Replace("*", name[before.Length..^after.Length], StringComparison.Ordinal) : null;
     }
 
     private static void ReadReflog(byte[] bytes, string name, Action<string?, string> add)

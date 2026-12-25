@@ -63,7 +63,7 @@ public static class FixCommand
             if (docs == null)
                 return ExitCodes.ToolError;
 
-            var (linksConverted, manualFixes) = FixFileHandler.FixWikilinks(docs, resolutionCorpus);
+            var (linksConverted, manualFixes, undecodable) = FixFileHandler.FixWikilinks(docs, resolutionCorpus);
             if (linksConverted > 0)
             {
                 ConsoleOutput.WriteSuccess($"  ✓ Converted {linksConverted} wikilinks to relative paths");
@@ -76,6 +76,7 @@ public static class FixCommand
                 return ExitCodes.ToolError;
 
             var manualFixNeeded = manualFixes;
+            manualFixNeeded.AddRange(undecodable);
             manualFixNeeded.AddRange(nameConflicts);
             manualFixNeeded.AddRange(FixFileHandler.FindManualFixes(docs));
 
@@ -101,7 +102,7 @@ public static class FixCommand
                 beforeConfigCommit?.Invoke();
                 configService.SaveConfig(config, configPath);
             }
-            return ExitCodes.Success;
+            return undecodable.Count > 0 ? ExitCodes.ValidationErrors : ExitCodes.Success;
         }
         catch (Exception ex)
         {

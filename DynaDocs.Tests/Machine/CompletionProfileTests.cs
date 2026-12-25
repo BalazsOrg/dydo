@@ -24,7 +24,7 @@ public sealed class CompletionProfileTests : IDisposable
 
     [Theory]
     [InlineData("init", "/bin/bash", ".bashrc", "# my bashrc\n", "eval \"$(dydo completions bash)\"")]
-    [InlineData("--join", "/usr/local/bin/bash", ".bash_profile", null, "eval \"$(dydo completions bash)\"")]
+    [InlineData("--join", "/usr/local/bin/bash", ".bashrc", null, "eval \"$(dydo completions bash)\"")]
     [InlineData("--join", "/usr/bin/zsh", ".zshrc", "# my zshrc ű\n", "eval \"$(dydo completions zsh)\"")]
     [InlineData("init", "/bin/zsh", ".zshrc", null, "eval \"$(dydo completions zsh)\"")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init, init and --join append a dydo completions line to the shell profile they detect, after the profile's own bytes, once")]
@@ -48,6 +48,27 @@ public sealed class CompletionProfileTests : IDisposable
         Assert.Equal(original.Concat(Encoding.UTF8.GetBytes($"\n{Marker}\n{line}\n")), appended);
         Assert.Equal(appended, File.ReadAllBytes(path));
         Assert.Equal([profile], Directory.GetFileSystemEntries(_machine.Home).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData(".profile", ".bashrc")]
+    [InlineData(".bash_login", ".bash_login")]
+    [InlineData(".bash_profile", ".bash_profile")]
+    [Trait("Job", "trap: DYD-4365: with no .bashrc, init created a .bash_profile, and bash login shells then stopped reading the user's .profile or .bash_login")]
+    public void Init_WritesNoBashProfile_ThatHidesAnExistingLoginFile(string existing, string written)
+    {
+        if (OperatingSystem.IsWindows())
+            return; // there the profile is under the real UserProfile known folder, which no HOME moves
+        const string Own = "export PATH=\"$HOME/bin:$PATH\"\n";
+        File.WriteAllText(Path.Combine(_machine.Home, existing), Own);
+        _machine.Set("SHELL", "/bin/bash");
+
+        Expect("init", "none");
+
+        Assert.Equal(new[] { existing, written }.Distinct().Order(StringComparer.Ordinal),
+            Directory.GetFileSystemEntries(_machine.Home).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal));
+        Assert.StartsWith(Own, File.ReadAllText(Path.Combine(_machine.Home, existing)));
+        Assert.EndsWith($"\n{Marker}\neval \"$(dydo completions bash)\"\n", File.ReadAllText(Path.Combine(_machine.Home, written)));
     }
 
     [Theory]

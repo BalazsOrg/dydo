@@ -16,16 +16,45 @@ internal static class NestedRepositories
     /// </summary>
     public static string? Holding(string? worktree, string record, bool askRemotes)
     {
+        var (found, stored, going) = All(worktree, record);
+        return found.Select(inner => Held(inner, going, askRemotes)).FirstOrDefault(held => held != null)
+            ?? stored.Select(folder => Told($"git still keeps a submodule that is not checked out, in {folder}, which",
+                new InnerRepository(folder, stored: true, going).Work(askRemotes), "save that from there first")).FirstOrDefault(held => held != null)
+            ?? (worktree != null && Unlisted(new DirectoryInfo(worktree), "").FirstOrDefault() is { } unlisted
+                ? $"it contains {unlisted}, which is no repository that Git accepts, and Git lists nothing in it; move or delete it first" : null);
+    }
+
+    /// <summary>
+    /// The commits that only a log of a repository inside names, such as an amended one. Those are no work that must
+    /// be pushed first, so they do not keep the worktree, but they go with it.
+    /// </summary>
+    public static IEnumerable<string> OnlyLogged(string? worktree, string record)
+    {
+        var (found, stored, going) = All(worktree, record);
+        return found.Where(inner => inner.IsRepository).Select(inner => (inner.Path, Repository: new InnerRepository(inner.Folder, stored: false, going)))
+            .Concat(stored.Select(folder => (Path: folder, Repository: new InnerRepository(folder, stored: true, going))))
+            .SelectMany(inner => inner.Repository.OnlyLogged().Select(commit => $"{inner.Path}: commit {commit}, which only its log names"));
+    }
+
+    private static (List<Inner> Found, List<string> Stored, string[] Going) All(string? worktree, string record)
+    {
         var found = worktree == null ? [] : In(worktree, "").ToList();
         // Git answers with real paths, so the worktree's real path counts beside the one it is registered at.
         string[] going = worktree == null ? [record] : [worktree, SafeDeleteGit.Require(worktree, "rev-parse", "--show-toplevel"), record];
-        if (found.Select(inner => Held(inner, going, askRemotes)).FirstOrDefault(held => held != null) is { } reason)
-            return reason;
-        var checkedOut = found.Select(inner => Path.GetFullPath(SafeDeleteGit.Require(inner.Folder, "rev-parse", "--absolute-git-dir"))).ToList();
-        return checkedOut.Where(directory => going.Any(root => PathContainment.Within(directory, root))).Append(record)
-            .SelectMany(directory => Stored(Path.Combine(directory, "modules"))).Distinct().Except(checkedOut)
-            .Select(stored => Told($"git still keeps a submodule that is not checked out, in {stored}, which",
-                new InnerRepository(stored, stored: true, going).Work(askRemotes), "save that from there first")).FirstOrDefault(held => held != null);
+        var checkedOut = found.Where(inner => inner.IsRepository).Select(inner => Path.GetFullPath(SafeDeleteGit.Require(inner.Folder, "rev-parse", "--absolute-git-dir"))).ToList();
+        var stored = checkedOut.Where(directory => going.Any(root => PathContainment.Within(directory, root))).Append(record)
+            .SelectMany(directory => Stored(Path.Combine(directory, "modules"))).Distinct().Except(checkedOut).ToList();
+        return (found, stored, going);
+    }
+
+    // Git passes over everything named .git, also where no repository is.
+    private static IEnumerable<string> Unlisted(DirectoryInfo folder, string path)
+    {
+        if (path.Length > 0 && Path.Exists(Path.Combine(folder.FullName, ".git")) && !IsRepository(folder.FullName))
+            yield return path + ".git";
+        foreach (var child in folder.EnumerateDirectories().Where(child => !LinkSafeDelete.IsLink(child) && !child.Name.Equals(".git", PathContainment.Comparison)))
+            foreach (var found in Unlisted(child, $"{path}{child.Name}/"))
+                yield return found;
     }
 
     private static string? Held(Inner inner, string[] going, bool askRemotes)
@@ -48,7 +77,8 @@ internal static class NestedRepositories
         Submodules(worktree).Where(path => IsRepository(Path.Combine(worktree, path))).SelectMany(path =>
         {
             var folder = Path.Combine(worktree, path);
-            return Listed(ArchivePlan.IgnoredTops(folder)).Where(entry => !ArchivePlan.InBuildFolder(entry)).Concat(IgnoredInSubmodules(folder))
+            var build = new BuildOutput(folder);
+            return ArchivePlan.IgnoredIn(folder).Where(entry => !build.Is(entry)).Concat(IgnoredInSubmodules(folder))
                 .Select(entry => $"{path}/{entry}");
         });
 

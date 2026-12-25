@@ -87,7 +87,7 @@ public static class ShellCompletionInstaller
     }
 
     // Written whole beside its place, then given its name only if nothing has it. A failure leaves neither an empty
-    // profile, which for bash would hide ~/.profile, nor a lost one that another program saved meanwhile. File.Move
+    // profile nor a lost one that another program saved meanwhile. File.Move
     // promises that on Windows; elsewhere it looks first and then renames, so the link does it.
     private static void CreateWith(string profilePath, string block)
     {
@@ -215,6 +215,11 @@ public static class ShellCompletionInstaller
     public static (string? Shell, string? ProfilePath) DetectShell() => SelectProfile(
         Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows(), Environment.GetFolderPath, File.Exists);
 
+    // A login bash reads the first of .bash_profile, .bash_login and .profile and stops, so a new one of these would
+    // hide the user's next one (DYD-4365). A new .bashrc hides nothing. An existing .profile is not written to:
+    // sh reads it too, and cannot run bash's completions.
+    private static readonly string[] BashProfiles = [".bashrc", ".bash_profile", ".bash_login"];
+
     /// <summary>
     /// The profile the user's shell reads, or nulls when no known shell is named or the folder that
     /// holds its profile is missing or not a full path: a path built on that would land in the working
@@ -229,7 +234,7 @@ public static class ShellCompletionInstaller
 
         if (Names(shell, "bash"))
             return Under(Environment.SpecialFolder.UserProfile, "bash", home =>
-                exists(Path.Combine(home, ".bashrc")) ? Path.Combine(home, ".bashrc") : Path.Combine(home, ".bash_profile"));
+                BashProfiles.Select(name => Path.Combine(home, name)).FirstOrDefault(exists) ?? Path.Combine(home, ".bashrc"));
 
         if (string.IsNullOrEmpty(shell) && windows)
             return Under(Environment.SpecialFolder.MyDocuments, "powershell",

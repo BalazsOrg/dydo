@@ -1,0 +1,86 @@
+name: Static gate
+
+# The release refuses a static finding in any file changed since the last published release (DR 068 G5). This
+# runs the same two commands over the same stacks and files on every pull request and push, so nothing merges
+# green that the release then refuses (DYD-4390). A pull request's own files are not enough: a change can leave
+# an unused export or half a clone in a file it does not touch. Its own workflow, because ci.yml is at the token
+# limit; test_release_gates.py keeps the commands equal to release.yml's.
+on:
+  push:
+    branches: [master, main, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a feature branch cancels its superseded run, as in ci.yml.
+concurrency:
+  group: static-gate-${{ startsWith(github.ref, 'refs/heads/feature/') && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  static-gate:
+    # CPython 3.14.4 has a hosted build for Ubuntu 24.04, not 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: DynaDocs.Tests/coverage/.python-version
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+          cache: pnpm
+          cache-dependency-path: |
+            DynaDocs.Tests/coverage/pnpm-lock.yaml
+            viewer/pnpm-lock.yaml
+            skills/engineering/statechart/scripts/pnpm-lock.yaml
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+        with:
+          dotnet-version: '10.0.303'
+
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Install the locked tools of every stack
+        run: |
+          python -m venv .static-gates/python
+          .static-gates/python/bin/python -m pip install -r DynaDocs.Tests/coverage/requirements.lock
+          dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
+          for package in DynaDocs.Tests/coverage viewer skills/engineering/statechart/scripts; do
+            pnpm -C "$package" install --frozen-lockfile
+          done
+
+      - name: Measure the static rules over the whole tree
+        continue-on-error: true
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: .static-gates/python/bin/python DynaDocs.Tests/coverage/code_check.py gate static
+
+      - name: Gate the static findings in the files the next release changes
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          released=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')
+          .static-gates/python/bin/python DynaDocs.Tests/coverage/release_static.py --released $released

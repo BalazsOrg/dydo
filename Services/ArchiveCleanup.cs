@@ -4,7 +4,7 @@ using DynaDocs.Models;
 
 /// <summary>
 /// The archive's one cleanup, run by every real <c>dydo archive branch</c>, <c>worktree</c> and <c>clean</c>:
-/// verified branch and worktree entries go past their 30 days, uncommitted-work entries past their 90 days, or a day old and past the size cap.
+/// verified branch and worktree entries go past their 30 days, uncommitted-work entries past their 90 days, and none for its size.
 /// </summary>
 internal static class ArchiveCleanup
 {
@@ -21,12 +21,12 @@ internal static class ArchiveCleanup
     }
 
     /// <summary>Cleans both folders, printing each entry that goes; false, with the reason printed, when one could not be read.</summary>
-    public static bool Run(SafeDeleteStore store, UncommittedArchive uncommitted, DateTime utcNow, IReadOnlySet<string> keep, bool dryRun, TextWriter output, long planned = 0)
+    public static bool Run(SafeDeleteStore store, UncommittedArchive uncommitted, DateTime utcNow, bool dryRun, TextWriter output)
     {
         try
         {
             // Read first: it refuses a linked folder before anything is purged.
-            foreach (var pruned in uncommitted.Prune(utcNow, keep, dryRun, planned))
+            foreach (var pruned in uncommitted.Prune(utcNow, dryRun))
                 output.WriteLine($"{(dryRun ? "would prune" : "pruned")} archive entry {pruned}");
             if (!dryRun)
                 store.Purge(new DateTimeOffset(utcNow, TimeSpan.Zero));

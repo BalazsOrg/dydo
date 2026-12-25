@@ -14,6 +14,13 @@ entries() {
       listing="$(unzip -Z1 "$1")" || fail "$1 is not a readable zip archive"
       { grep -v -E '^(_rels/|\[Content_Types\]\.xml$|package/services/metadata/)' <<<"$listing" || true; } | sort
       ;;
+    *.zip)
+      unzip -Z1 "$1" | tr '\\' '/' || fail "$1 is not a readable zip archive"
+      ;;
+    *.tar.gz)
+      listing="$(tar -tzf "$1")" || fail "$1 is not a readable gzip tarball"
+      sed 's|^\./||' <<<"$listing"
+      ;;
     *.tgz)
       listing="$(tar -tzf "$1")" || fail "$1 is not a readable gzip tarball"
       grep -v -x -E 'package/rules/[^/]+\.mjs' <<<"$listing" | sort || fail "$1 lacks required plugin files"
@@ -22,7 +29,28 @@ entries() {
 }
 
 manifest() {
-  unzip -p "$1" "$2" || fail "$1 has no readable $2"
+  case "$1" in
+    *.tar.gz) tar -xzOf "$1" "./$2" || fail "$1 has no readable $2" ;;
+    *) unzip -p "$1" "$2" || fail "$1 has no readable $2" ;;
+  esac
+}
+
+# dydo's licence and every third-party notice, word for word as in this checkout, and .NET's own notices. Those name
+# the code dydo takes along through .NET: zlib-ng and libunwind in the runtime, xxHash in System.IO.Hashing.
+expect_notices() {
+  local package="$1" held="$2" root path part text
+  root="$(cd "$(dirname "$0")/.." && pwd)"
+  for path in LICENSE $(cd "$root" && echo third-party-notices/*.md) third-party-notices/dotnet-third-party-notices.txt; do
+    grep -q -x -F -- "$path" <<<"$held" || fail "$package lacks $path"
+    if [ -f "$root/$path" ]; then
+      cmp -s <(tr -d '\r' < "$root/$path") <(manifest "$package" "$path" | tr -d '\r') || fail "$package holds another $path"
+    else
+      text="$(manifest "$package" "$path" | tr -d '\r')"
+      for part in zlib-ng 'libunwind based code' xxHash; do
+        grep -q -x -F "License notice for $part" <<<"$text" || fail "$package holds no notice for $part in $path"
+      done
+    fi
+  done
 }
 
 expect_entries() {
@@ -50,6 +78,14 @@ check_tool() {
   actual="$(entries "$1")" || exit 1
   if grep -q -i 'Dydo.Analyzers' <<<"$nuspec"; then fail "$1 names Dydo.Analyzers"; fi
   if grep -q -i 'Dydo.Analyzers' <<<"$actual"; then fail "$1 carries Dydo.Analyzers"; fi
+  expect_notices "$1" "$actual"
+}
+
+check_archive() {
+  local actual
+  actual="$(entries "$1")" || exit 1
+  grep -q -x -E 'dydo(\.exe)?' <<<"$actual" || fail "$1 holds no dydo program"
+  expect_notices "$1" "$actual"
 }
 
 check_plugin() {
@@ -63,13 +99,14 @@ package/package.json
 package/plugin.mjs"
 }
 
-[ "$#" -gt 0 ] || fail "usage: check-packages.sh <package file>..."
+[ "$#" -gt 0 ] || fail "usage: check-packages.sh <package or release archive>..."
 for package in "$@"; do
   [ -f "$package" ] || fail "$package does not exist"
   case "$(basename "$package")" in
     Dydo.Analyzers.*.nupkg) check_analyzers "$package" ;;
     dydo.*.nupkg) check_tool "$package" ;;
     eslint-plugin-dydo-*.tgz) check_plugin "$package" ;;
+    dydo-*.tar.gz | dydo-*.zip) check_archive "$package" ;;
     *) fail "$package is not a dydo package" ;;
   esac
   echo "check-packages: $package passed"

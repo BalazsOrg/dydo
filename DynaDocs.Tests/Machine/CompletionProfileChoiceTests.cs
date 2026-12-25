@@ -41,7 +41,7 @@ public sealed class CompletionProfileChoiceTests : IDisposable
     [Theory]
     [InlineData(null, Usable, "powershell", "PowerShell/Microsoft.PowerShell_profile.ps1")]
     [InlineData(null, "", null, null)]
-    [InlineData(@"C:\Program Files\Git\usr\bin\bash", Usable, "bash", ".bash_profile")]
+    [InlineData(@"C:\Program Files\Git\usr\bin\bash", Usable, "bash", ".bashrc")]
     [InlineData(@"C:\Program Files\Git\usr\bin\bash", "", null, null)]
     [Trait("Job", "edge: DYD-2852 on Windows an unset SHELL means PowerShell's profile under Documents and Git Bash its own under the home folder; a folder Windows cannot find is an empty path, and init then picks no profile and looks at no file")]
     public void OnWindows_TheProfileIsPickedOnlyUnderAUsableFolder(string? shell, string folder, string? name, string? file)
