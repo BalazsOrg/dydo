@@ -66,6 +66,7 @@ For other upgrade steps, the ticket's author writes them under `## Upgrade steps
 ticket's entry. The release author carries them into the release entry. `update-dydo` reads
 only release entries.
 
+- [dydo 4.0.0 - One captain per ticket, new skills and a checked updater](./2026/2026-12-23/dydo-4-0-0-captains-and-one-way-of-working.md)
 - [dydo 3.6.0 - Review severities, safe feature merges, statecharts and guard fixes](./2026/2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md)
 - [dydo 3.5.1 - Downstream update fixes](./2026/2026-10-27/dydo-3-5-1-downstream-update-fixes.md)
 - [dydo 3.5.0 - Dispatch rule, decision skill and overnight mode](./2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md)
