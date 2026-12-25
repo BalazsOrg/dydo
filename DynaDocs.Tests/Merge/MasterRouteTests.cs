@@ -228,7 +228,7 @@ public sealed class MasterRouteTests : MasterMerge
 
         var refusal = AssertRefused("refused: master reverted commits this branch builds on");
 
-        Assert.Contains($"  git push origin HEAD:refs/heads/restore-{revert[..12]}\n", refusal);
+        Assert.Contains($"  git push origin HEAD:refs/heads/restore-{revert[..12]}", Lines(refusal));
         Assert.Contains("open a PR from it into feature/x", refusal);
         Assert.DoesNotContain("HEAD:refs/heads/feature/x", refusal);
 

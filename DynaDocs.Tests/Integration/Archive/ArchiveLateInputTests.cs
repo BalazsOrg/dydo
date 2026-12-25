@@ -20,7 +20,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
 
     private string Attributes => Path.Combine(TestDir, ".git", "info", "attributes");
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a shared exclude or attributes change at a later step retains every target, even with the status unchanged; trap: DYD-1133 ChangedCommonInput)")]
     [InlineData("exclude", "before-copy", true)]
     [InlineData("attributes", "before-proof", true)]
@@ -41,7 +41,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         Assert.EndsWith("# changed proof input\n", File.ReadAllText(file));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: the old StatCleanEntryStaleUnderRemovedAttributes row (a reconstruction the proof cannot reproduce refuses before anything is published)")]
     public async Task AReconstructionThatDiffers_RefusesBeforePublishing()
     {
@@ -68,7 +68,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         AssertTargetsKept(tree, status);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (proof must succeed before publication or deletion)")]
     [InlineData("git-inputs")]
     [InlineData("commits.bundle")]
@@ -96,7 +96,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         result.AssertExitCode(2);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (damage after verification retains the published entry and every target)")]
     [InlineData("git-inputs")]
     [InlineData("files")]
@@ -121,7 +121,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         AssertTargetsKept(tree, status);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: FinalSnapshotRecheck (a change to the worktree root mode alone prevents its removal)")]
     public async Task RootModeChangedBeforeRemoval_KeepsTheWorktreeAndBranch()
     {
@@ -145,7 +145,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         result.AssertExitCode(2);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: FinalSnapshotRecheck (a new branch log entry with no new tip prevents the next deletion)")]
     [InlineData("before-worktree-delete")]
     [InlineData("before-local-delete")]
@@ -166,7 +166,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         result.AssertExitCode(2);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the index alone, or the per-worktree history alone, changed before deletion retains every target)")]
     [InlineData("index version only")]
     [InlineData("a new per-worktree ref")]
@@ -188,7 +188,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         AssertTargetsKept(tree, status);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a worktree that becomes busy before its removal is retained, with the branch)")]
     public async Task AWorktreeThatBecomesBusy_IsRetained()
     {
@@ -205,7 +205,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         AssertTargetsKept(tree, status);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a branch checked out before its deletion is retained)")]
     public async Task ABranchCheckedOutBeforeItsDeletion_IsRetained()
     {
@@ -220,7 +220,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         Assert.Single(ArchiveIds());
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: DYD-1133, the old ChangedRestoreInputs row (a shared input changed after the restore's own checks refuses before any ref, and is not rewritten)")]
     [InlineData("exclude")]
     [InlineData("attributes")]
@@ -242,7 +242,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
         Assert.Equal([id], ArchiveIds());
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: DYD-1029 (a competing archive or restore in a different checkout sharing the same store must wait for the holder to finish)")]
     [InlineData("before-delete")]
     [InlineData("before-restore")]

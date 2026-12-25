@@ -16,7 +16,7 @@ public sealed class ArchiveMalformedEntryTests : ArchiveCaseBase
 {
     private static readonly DateTimeOffset LongAgo = DateTimeOffset.UtcNow.AddDays(-40);
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: the old MalformedManifestFields row (null files or tips, an invalid local OID or a zero primary OID refuse the restore before any ref, and survive expiry with a diagnostic)")]
     [InlineData("files", null)]
     [InlineData("tips", null)]
@@ -31,7 +31,7 @@ public sealed class ArchiveMalformedEntryTests : ArchiveCaseBase
         await AssertRefusedThenRetainedAsync(id, null);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: the old UnsupportedInputManifest row (missing, unknown, unhashed or inconsistent repository inputs, or an unsupported version, refuse a worktree restore before any ref, and survive expiry with a diagnostic)")]
     [InlineData("a missing input")]
     [InlineData("an input outside the repository")]

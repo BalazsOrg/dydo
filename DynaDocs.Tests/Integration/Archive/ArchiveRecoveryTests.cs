@@ -14,7 +14,7 @@ using DynaDocs.Services;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRecoveryTests : ArchiveCaseBase
 {
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-1029 recovery (tips held only by refs/worktree, refs/bisect, refs/rewritten or the worktree's HEAD reflog come back under refs/dydo-restored)")]
     public async Task PerWorktreeRefsAndTheHeadReflog_AreRecoverableAfterTheSourceForgetsThem()
     {
@@ -46,7 +46,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
         Assert.Equal(primary, GitIn(tree, "rev-parse", "HEAD"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-1029 recovery (unmerged index stages whose versions exist nowhere else come back exactly)")]
     public async Task UnmergedStagesUniqueToTheIndex_ComeBackAfterTheSourceForgetsThem()
     {
@@ -65,7 +65,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
         Assert.Equal(["stage one only", "stage two only", "stage three only"], blobs.Select(oid => GitIn(tree, "cat-file", "blob", oid)));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: the old EveryResolveUndoStage row (three versions held only by resolve-undo come back, and checkout -m recreates the conflict)")]
     public async Task ResolveUndoVersions_ComeBack_AndRecreateTheConflict()
     {
@@ -83,7 +83,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
         Assert.Equal(undo, GitIn(tree, "ls-files", "--unmerged"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: ResolveUndoBlobMissingFromProofPack (an otherwise valid pack containing only current stages cannot justify publication or deletion)")]
     public async Task CurrentStagesAlone_DoNotProveTheResolvedConflict()
     {
@@ -114,7 +114,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
         result.AssertExitCode(2);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: ResolveUndoListingDisagreeingWithTheArchivedIndex (restore refuses before creating refs or a worktree)")]
     public async Task UndoListingDisagreesWithIndex_RefusesBeforeRestoring()
     {

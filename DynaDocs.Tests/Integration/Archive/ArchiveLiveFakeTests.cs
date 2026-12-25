@@ -20,7 +20,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
         "-f", "owner=owner", "-f", "name=repo", "-f", "qualifiedName=refs/heads/topic", "-F", "endCursor=null",
     ];
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (a live listing describes the served ref: its commit while it exists, its absence once it is deleted, a recreated ref again)")]
     public void LiveListing_FollowsTheServedRef()
     {
@@ -38,7 +38,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
         Assert.Equal(main, (string?)recreated!["target"]!["oid"]);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (a live listing needs a served repository: without one the fake gh refuses, as GitHub has no such repository)")]
     public void LiveListing_WithoutAServedRepository_IsRefused()
     {
@@ -50,7 +50,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
         Assert.Equal(98, exit);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (an answer scripted from GitHub's nth read on is served from that read on, and the reads before it are unchanged)")]
     public void AnswerFrom_ChangesGitHubFromTheNthReadOn()
     {
@@ -63,7 +63,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
         Assert.Equal(3, GitHub.Served("metadata", "first"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (a rival push lands once, before the next push reaches the served repository, so a lease on the old commit sees it)")]
     public void RivalPush_LandsOnceBeforeTheNextPush()
     {

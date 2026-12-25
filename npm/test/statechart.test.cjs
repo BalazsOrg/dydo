@@ -36,11 +36,15 @@ test('statechart returns the native first-use plan and request unchanged', t => 
   assert.equal(result.stderr.trim(), 'approval required');
 });
 
-// Job: contract: DR 062 §5–6 and DYD-415, losing the npm shim cancels the native owner through private stdin.
+// Job: contract: DR 062 §5–6 and DYD-415, losing the npm shim ends the native owner: through private stdin, and
+// on Windows also through Node, which ties a child to its parent with a job object the system closes at its death.
 test('statechart resume observes shim death even while caller stdin stays open', async t => {
   const app = packageFixture(t);
   app.command('statechart', `
-    const deadline = setTimeout(() => process.exit(9), 8000);
+    const deadline = setTimeout(() => {
+      console.log('owner outlived the shim');
+      process.exit(9);
+    }, 8000);
     process.stdin.on('data', () => console.log('unexpected caller input'));
     process.stdin.on('end', () => {
       clearTimeout(deadline);
@@ -61,5 +65,7 @@ test('statechart resume observes shim death even while caller stdin stays open',
   });
   await closed;
   const ready = JSON.stringify(['1', 'resume', '--request', request]);
-  assert.equal(output.trim(), ready + '\nowner EOF', `native output ${output}, stderr ${errors}`);
+  // QUIRK(Node on Windows): a child dies with its parent, so the owner may end before it reads EOF.
+  const endings = [ready + '\nowner EOF', ...(process.platform === 'win32' ? [ready] : [])];
+  assert.ok(endings.includes(output.trim()), `native output ${output}, stderr ${errors}`);
 });

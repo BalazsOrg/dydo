@@ -93,7 +93,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
                 // A sub-agent may not run dydo index; the top-level session may.
                 return (on => Bash("dydo index; risky-alpha", agentId: on ? agent : null), _ => { });
             case "protected op":
-                var tiers = ReadFile("dydo/files-off-limits.md");
+                var tiers = ReadFile("dydo/files-off-limits.md").ReplaceLineEndings("\n");
                 Assert.Contains("\ndydo/index.md\n", tiers);
                 return (_ => Bash("risky-alpha; rm notes.md", agent), on => WriteFile("dydo/files-off-limits.md",
                     on ? tiers.Replace("\ndydo/index.md\n", "\ndydo/index.md\nnotes.md\n") : tiers));
