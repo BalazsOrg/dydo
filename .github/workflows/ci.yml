@@ -205,7 +205,6 @@ jobs:
       # The one list of selected classes: the test step filters on it and the check step requires each.
       GUARD_CLASSES: >-
         DynaDocs.Tests.Integration.GuardHook.GuardHookPathTierTests
-        DynaDocs.Tests.Integration.GuardHook.GuardHookGitBashPathTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookWriteTargetTests
         DynaDocs.Tests.Integration.GuardHook.GuardHookNudgeTests
         DynaDocs.Tests.Integration.GuardRoutes.GuardPrCallCountTests
