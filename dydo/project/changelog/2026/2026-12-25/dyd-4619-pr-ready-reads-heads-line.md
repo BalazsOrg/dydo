@@ -16,7 +16,7 @@ the head: a PASS line for HEAD that names no Review ticket is reported, even whe
 so it no longer counts as the ticket the body must name. Anywhere else in the body a key counts, below the review line
 too. `--opening` is as before (DYD-4651).
 
-[dydo pr-ready](../../../../reference/dydo-commands-delivery.md#dydo-pr-ready) has the rules.
+[dydo pr-ready](../../../../reference/dydo-commands-pr-ready.md#dydo-pr-ready) has the rules.
 
 ## Files Changed
 

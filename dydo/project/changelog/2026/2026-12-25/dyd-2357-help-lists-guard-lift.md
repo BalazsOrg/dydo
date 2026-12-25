@@ -8,7 +8,7 @@ date: 2026-12-25
 
 ## Summary
 
-`dydo help` did not list [`dydo guard lift`](../../../../reference/dydo-commands-core.md#dydo-guard-lift),
+`dydo help` did not list [`dydo guard lift`](../../../../reference/dydo-commands-guard.md#dydo-guard-lift),
 the command that opens a protected file for writing. It does now, and the
 [guard glossary](../../../../glossary-guard.md#protected) names it too.
 

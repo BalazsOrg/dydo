@@ -15,7 +15,7 @@ prints shows the field: `PASS - rubric/type: code; candidate <SHA>; base <SHA>; 
 It still checks the form only and does not read Linear. A line for another commit, such as an earlier round's, does not
 count against a good one.
 
-[dydo pr-ready](../../../../reference/dydo-commands-delivery.md#dydo-pr-ready) has the rules.
+[dydo pr-ready](../../../../reference/dydo-commands-pr-ready.md#dydo-pr-ready) has the rules.
 
 ## Files Changed
 
