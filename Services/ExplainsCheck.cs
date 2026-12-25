@@ -39,10 +39,11 @@ internal static class ExplainsCheck
         }
     }
 
+    // Found as the scan finds it: a nested repository's scan never reads the file above, so that one explains no failure of it.
     private static bool ReadsAnotherRepositorysBrokenConfig(string directory)
     {
-        var project = PathUtils.FindProjectRoot(directory);
-        if (project == null || ConfigService.SameRepository(project, directory))
+        var project = ConfigService.WithinRepositoryOf(directory).GetProjectRoot();
+        if (project == null || !GitRunner.Run(directory, "rev-parse", "--git-dir").Ok || ConfigService.SameRepository(project, directory))
             return false;
         try
         {

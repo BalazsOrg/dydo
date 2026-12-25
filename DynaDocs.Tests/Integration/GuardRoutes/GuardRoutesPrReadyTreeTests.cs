@@ -261,6 +261,27 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.True(run.Code == exit && run.Output.Contains(said), run.Describe);
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4711 a broken dydo.json above a nested repository turned the refusal over that repository's own unreadable document into a warning that blamed the file above")]
+    public void ABrokenDydoJsonAbove_DoesNotHideANestedRepositorysOwnUnreadableDocument()
+    {
+        using var row = new GuardRoutesPrReadyCase();
+        var nested = row.NestedRepository("vendor/lib");
+        row.Write(nested, "docs/index.md", "# Index\n");
+        row.Write(nested, "docs/held.md", "# Held\n");
+        row.Commit(nested, "docs");
+        row.Git(nested, "push", "-q");
+        PushedRepository.AddTarget(nested);
+        row.Write(row.Tree, "dydo.json", """{"structure": {"root": "dydo"},""");
+
+        using var held = new FileStream(Path.Combine(nested, "docs", "held.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var run = row.Run("pr-ready", nested);
+
+        Assert.True(run.Code == 1, run.Describe);
+        Assert.Contains(run.NotReady, line => line.Contains("held.md"));
+        Assert.DoesNotContain("another repository", run.Output);
+    }
+
     [Theory]
     [Trait("Job", "trap: DYD-1791 a dydo.json pr-ready could not open ended the run in the CLI's error handler, without one not-ready line")]
     [InlineData("held open by another program")]

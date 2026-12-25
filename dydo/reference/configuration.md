@@ -35,9 +35,9 @@ folder. `--root` names the project at or above the directory given, across repos
 
 `dydo token-limit` and the token-limit gate of `dydo pr-ready` read the nearest `dydo.json` above,
 across repositories, for the limit and the ignore file. One that cannot be read and lies outside the
-repository they work in does not stop either command: it is named in a warning, the limit is taken as
-if it were not there, and `pr-ready`'s `explains:` warnings are skipped if they needed it. Inside the
-repository, it is an error. The guard and the other commands also read the nearest `dydo.json` above.
+repository they work in, as a superproject's does for a submodule, does not stop either command: it is
+named in a warning, the limit is taken as if it were not there, and `pr-ready`'s `explains:` warnings
+are skipped if they needed it. Inside the repository, it is an error. The guard and the other commands also read the nearest `dydo.json` above.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
 a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
