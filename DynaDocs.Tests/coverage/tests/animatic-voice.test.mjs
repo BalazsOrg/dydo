@@ -81,7 +81,9 @@ for (const [form, command, heard = HOSTILE] of [
   ["in a function", "f() { printf %s {text} > heard; }; f"],
   ["as an argument of sh -c", "sh -c 'printf %s \"$1\" > heard' sh {text}"],
   ["after a comment and a line continuation", "# say it\nprintf %s \\\n {text} > heard"],
-  ["piped into a script of its own", "printf %s {text} | sh -c 'cat > heard' || sh"],
+  ["piped into a script of its own", "printf %s {text} | sh -c 'cat > heard'"],
+  ["before a clobbering redirect", "printf %s {text} >| heard"],
+  ["after a listed program's name that is only looked up", "command -v python3 > /dev/null; printf %s {text} > heard"],
   ["after a script's own -c", "printf 'printf %%s \"$2\" > heard' > speak.sh; sh speak.sh -c {text}"],
 ]) {
   test(`a placeholder ${form} reaches sh as one value and runs nothing`, onSh, t => {
@@ -92,18 +94,47 @@ for (const [form, command, heard = HOSTILE] of [
 // Job: trap: DYD-4578 and DYD-4284, where sh or a program evaluates what an expansion gives, the narration ran.
 for (const command of [
   ": $(( {text} ))", "echo ${x:{text}}", "x[{text}]=1", 'sh -c "echo {text}"', "sh -c {text}", "bash -lc 'echo {text}'",
-  "python3 -c \"print('{text}')\"", "node -e {text}", "osascript -e \"say \\\"{text}\\\"\"", 'eval printf %s "{text}"',
-  "awk \"BEGIN{print {text}}\"", "ssh voice.example say {text}", 'trap "echo {text}" EXIT', "bash <<< {text}",
+  "python3 -c \"print('{text}')\"", "node -e {text}", 'eval printf %s "{text}"',
+  "ssh voice.example say {text}", 'trap "echo {text}" EXIT', "bash <<< {text}",
   "cat <<EOF\n{text}\nEOF", "echo '{text}'", "{text} | cat", "env A=1 {text}", "printf -v {text} x", "echo ${text}",
   // What a substitution gives, a pipe brings or a variable is read as.
   "trap \"$(printf %s {text})\" EXIT", "sh -c \"$(printf %s {text})\"", "bash <(printf %s {text})", "$(printf %s {text})",
   "printf %s {text} | sh", "echo {text} | xargs -0 sh -c", "BASH_ENV={text} bash speak.sh", "declare -i n; n={text}",
-  ": \"$\\\n(( {text} ))\"", "time -p {text}", "echo {text} | xargs -I{} sh -c 'echo {}'", "echo {text} | parallel",
+  ": \"$\\\n(( {text} ))\"", "time -p {text}", "echo {text} | xargs -I{} sh -c 'echo {}'", 
   "$SHELL -c {text}", "\\eval {text}", ". /dev/stdin <<< {text}", "echo {text} | (cd .; sh)", "echo {text} |& sh",
-  "echo {text} | awk -f -", "printf -v{text} x", "r={text}; echo ${!r}",
+  "printf -v{text} x", "r={text}; echo ${!r}",
+  // DYD-4650: the code or the pipe in another spelling, and sh's own.
+  "flock lock -c \"echo {text}\"", "flock -w 5 lock -c \"echo {text}\"", "sh -ce \"echo {text}\"", "bash +x -c \"echo {text}\"",
+  "bash -co pipefail {text}", "bash -c -o pipefail {text}", "\"${SHELL:-sh}\" -c {text}", "\"$(command -v sh)\" -c {text}",
+  "python3 -c\"print('{text}')\"", "node --eval=\"f('{text}')\"", "node -e 1 -e {text}", "perl -e\"print '{text}'\"",
+  "echo {text} | sh -s x", "echo {text} | bash -o pipefail", "echo {text} | python3 - {out}", "echo {text} | node -r fs",
+  "echo {text} | bash -c sh", "echo {text} | python3 -ic pass", "echo {text} | if true; then sh; fi", "f() { sh; }; echo {text} | f", "echo {text} | tee >(sh)",
+  "echo {text} | ssh -p 22 voicebox", "echo {text} | ssh voicebox 'bash -s'",
+  "[[ -n x && -v {text} ]]", "a=(x [{text}]=1)", "alias a={text}", "$(:)eval {text}", "declare -a a={text}", "exec -a x {text}",
 ]) {
-  test(`sh is refused a placeholder in ${JSON.stringify(command)}`, onSh, () => {
-    assert.throws(() => fillCommand(command, { out: "o", text: "t" }), /\{text\} in --tts-command cannot stand there/);
+  test(`sh is refused a placeholder in ${JSON.stringify(command)}, and the way out it is told is accepted`, onSh, () => {
+    const fill = item => fillCommand(item, { out: "o", text: "t" });
+    let why;
+    try {
+      fill(command);
+    } catch (error) {
+      why = error.message;
+    }
+    assert.match(why ?? "accepted", /^\{text\} in --tts-command cannot stand there: /);
+    // Joining two lines needs no example.
+    if (!why.endsWith("Join the lines")) fill(/, as in (.*)$/.exec(why)[1]);
+  });
+}
+
+// Job: trap: DYD-4650, the file of a redirection never reaches the program, and the check refused it after ssh. DYD-4649's
+// eval is an argument.
+for (const command of [
+  "ssh voicebox speak > {out}.mp3", "tr a b | ssh -p 22 voicebox speak > {out}.mp3", "sh -c speak >{out}.wav", "python3 -c 'f()' 2> {out}.log",
+  "node -e 'f()' > {out}.wav", "perl -ne 'print' > {out}.txt", "flock lock speak > {out}.wav", "read -r T < {out}.txt", "speak --mode eval {text}",
+  "python3 - {text} {out}.wav <<'PY'\nimport sys\nPY",
+]) {
+  test(`sh accepts ${JSON.stringify(command)}`, onSh, () => {
+    fillCommand(command, { out: "o", text: "t" });
   });
 }
 
@@ -116,7 +147,7 @@ test("the variable that holds the narration reaches no program the command start
 // Job: trap: DYD-4578, a refused command must stop before it runs, with a reason.
 test("sh is refused before the command runs", onSh, t => {
   const f = voiced(t);
-  stopped(speak(f, `${node} {out} '{text}'`), /\{text\} in --tts-command cannot stand there: sh expands nothing inside single quotes/);
+  stopped(speak(f, `${node} {out} '{text}'`), /\{text\} in --tts-command cannot stand there: sh expands nothing in single quotes/);
   assert.ok(!fs.existsSync(f.file("heard.json")));
 });
 

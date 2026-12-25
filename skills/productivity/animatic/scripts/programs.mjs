@@ -124,7 +124,7 @@ function fillForSh(command, values) {
   const body = command.replace(/\{(?:out|text)\}/g, name => {
     const { why, quoted } = places.shift();
     if (why) {
-      throw misplaced(name, `cannot stand there: ${why}. Give it as an argument of its own, as in ${example(name)}; the line is on stdin too`);
+      throw misplaced(name, `cannot stand there: ${why.replaceAll("{x}", name)}`);
     }
     used.add(name);
     return quoted ? `\${${variable(name)}}` : `"\${${variable(name)}}"`;
