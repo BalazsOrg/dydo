@@ -22,11 +22,18 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
   is `master` or `main` where it is not the default.
 - **The door.** The body's first line is `**Door:** two-way`, alone or followed by a full stop and more
   text. The body has the words door and two-way nowhere else, and one-way nowhere, not even to deny it or
-  inside a link. Any other body is refused, and the refusal quotes the line. The command reads those words
-  only: a doubt put in other words is the reviewer's to catch.
+  inside a link. Any other body is refused. The refusal quotes a one-way, or a door or two-way
+  the body holds more than once, with the text around it; it does not quote a single one in the wrong place. The command reads those words only: a doubt put in other
+  words is the reviewer's to catch.
 - **What guards the branch.** The PR changes no path that `guardPaths` lists, and never a `dydo.json` in any
-  folder, whatever the case, since dydo reads the nearest one. The list is read from `dydo.json` in the pinned commit of the default branch, so
-  a PR cannot take itself off it. A moved file counts under both its names. Without a readable list, or with
+  folder, whatever the case, since dydo reads the nearest one. A name counts as
+  a listed path when it differs from it only by case, by invisible characters, by Unicode's composed form (NFC), such as
+  an accent written as one character or two, or by a letter that folds to ASCII: `ſ`, `ß`, the Kelvin sign and the
+  ligatures from `ﬀ` to `ﬆ`. Any other name is another path, such as `.githubé` or the Windows short name `GITHUB~1`.
+  Case is compared letter by letter as .NET does it, which leaves out special forms such as the Greek final sigma: with
+  `οδος/` listed, `ΟΔΟΣ/` is another path. A name counts as `dydo.json` when only case, a long s
+  and characters outside ASCII set it apart. The list
+  is read from `dydo.json` in the pinned commit of the default branch, so a PR cannot take itself off it. A moved file counts under both its names. Without a readable list, or with
   an entry that matches no file there, every PR is refused.
 - **The branch's rules.** The branch has no classic branch protection, and its rulesets ask for nothing but
   required status checks, no deletion and no force push. A required check that names an app counts only when

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using DynaDocs.Tests.Integration;
 using Dytest.TestTags;
 using static MergeScenario;
@@ -132,7 +133,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("commits git cannot fetch are a tool error; nothing merges")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("commits git cannot fetch are a tool error; nothing merges")]
     [Trait("Job", "contract: 4.0.0 spec R23 (commits git cannot fetch are a tool error; nothing merges)")]
     public void ACommitThatCannotBeFetched_IsAToolError()
     {
@@ -144,7 +145,7 @@ public sealed class CombinedMergeTests : IDisposable
 
         Assert.Equal(2, exit);
         Assert.StartsWith("error: could not fetch 111111111111 and 0123456789ab from origin", stderr, StringComparison.Ordinal);
-        Assert.Contains("nothing merged", stderr);
+        Assert.Contains("this run merged nothing", stderr);
         Assert.Empty(stdout);
         Assert.Empty(scenario.GitHub.Writes);
     }

@@ -27,7 +27,7 @@ producer in the profile, or a method above the complexity limit, keeps the green
 | takes covered files away and changes none | It merges as not covered, and the note names them. |
 | takes covered files away and adds source that is not covered | Refused. List the added source in the same PR, or add it in a PR of its own. New tests don't count as source. |
 | changes a covered file and has it no longer covered | Refused, whether the profile drops it, excludes it or is gone. Change the profile in a PR of its own first. |
-| changes source or the profile, and the profile cannot be read | Refused, with what is wrong. A profile whose gate DYTEST refuses to load counts as one that cannot be read, never as one that covers nothing. A PR that only repairs the target's broken profile merges. |
+| changes source or the profile, and the profile cannot be read | Refused, with what is wrong. dydo reads only what decides coverage: the registry, the test roots and the gate's switch, sources and exclusions. A mistake it finds there never counts as covering nothing, unless the gate is turned off. DYTEST refuses more, such as a gate field it does not know, and dydo does not look for that. A PR that only repairs the target's broken profile merges. |
 
 Code pasted into an existing file that is not covered is a change to that file, so it is not covered either.
 

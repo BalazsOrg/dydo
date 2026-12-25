@@ -206,7 +206,7 @@ public sealed class MergeTargetTests : IDisposable
     {
         _s.GitHub.On("GET", Repo, json == null ? Reply(status) : Reply(status, json));
 
-        AssertRefused("refused: could not read acme/widgets's default branch from GitHub; nothing merged", _s.Merge(dryRun: true));
+        AssertRefused("refused: could not read acme/widgets's default branch from GitHub; this run merged nothing", _s.Merge(dryRun: true));
     }
 
     #endregion
@@ -220,7 +220,8 @@ public sealed class MergeTargetTests : IDisposable
     {
         _s.PullJson["head"]!["sha"] = "5555555555555555555555555555555555555555";
 
-        AssertRefused("refused: PR #7 head is 555555555555, not the reviewed 0123456789ab", _s.Merge(dryRun: true));
+        AssertRefused("refused: PR #7 head is 555555555555, not the pinned 0123456789ab; if only clean syncs follow the reviewed commit, "
+            + "rerun with --match-head-commit 5555555555555555555555555555555555555555; any other commit needs a Review of the head", _s.Merge(dryRun: true));
     }
 
     [Theory]
