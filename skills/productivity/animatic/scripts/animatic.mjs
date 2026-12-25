@@ -316,6 +316,7 @@ async function planBuild(entries) {
     die("fix the plan first (the WARN lines above). Nothing was rendered or voiced", 2);
   }
   const sb = readStoryboard(entries);
+  await prepare();
   if (!flags.force && !p.measured && p.target > 0) {
     await voiceStage(sb);
     p = plan(entries, sb.moments);
@@ -329,7 +330,6 @@ async function planBuild(entries) {
 
 const build = async () => {
   const t0 = Date.now();
-  await prepare();
   const { sb, p } = await planBuild(readEntries());
   const stages = await Promise.allSettled([render(sb), p.timed ? undefined : voiceStage(sb)]);
   for (const stage of stages) if (stage.status === "rejected") throw stage.reason;

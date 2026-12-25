@@ -118,6 +118,17 @@ for (const locked of ["", "sheet", "voice"]) {
   });
 }
 
+// Job: trap: DYD-4017, a build with a file in the way loaded the voice model, and could ask for a setup step, before
+// it refused.
+test("a build refuses files in the way before the voice model loads", t => {
+  const f = scene(t);
+  const kokoro = "node_modules/kokoro-js/dist/kokoro.cjs";
+  f.put(kokoro, f.read(kokoro).replace("async from_pretrained(id) {", '$& fs.appendFileSync("actions", "loaded ");'));
+  f.put("sheet.png", "the user's own");
+  stopped(f.run("build", ["--target", "0"], long), /Files in the way/);
+  assert.equal(f.actions(), "");
+});
+
 // Job: trap: DYD-3900, a page that loaded an address naming no local file failed the whole build.
 test("a page may load addresses that name no local file", t => {
   const { f, build, page } = loading(t);
