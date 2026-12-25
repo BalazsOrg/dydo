@@ -146,9 +146,9 @@ public sealed class CleanBranchTests : IDisposable
 
     // origin/master holds the branch and origin/main lacks it, but only origin/HEAD says which one is the default.
     [Theory]
-    [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted")]
-    [InlineData("no origin/HEAD, origin/main and origin/master", "would be kept")]
-    [InlineData("no origin/HEAD, origin/master only", "would be kept")]
+    [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted (merged into origin/master")]
+    [InlineData("no origin/HEAD, origin/main and origin/master", "and no origin/HEAD here says which branch is its default)")]
+    [InlineData("no origin/HEAD, origin/master only", "and no origin/HEAD here says which branch is its default)")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer does the local origin/HEAD stand in, and without one the branch stays")]
     public void WhenOriginCannotAnswer_OnlyOriginHeadStandsIn(string refs, string verdict)
     {
@@ -164,7 +164,7 @@ public sealed class CleanBranchTests : IDisposable
         var (code, stdout, _) = _case.Clean("--dry-run", "feature");
 
         Assert.Equal(0, code);
-        Assert.Contains($"; branch feature {verdict} (", LineFor(stdout, tree));
+        Assert.Contains(verdict, LineFor(stdout, tree));
     }
 
     // A hook moves the branch while clean fetches, after clean read the tip it judges.

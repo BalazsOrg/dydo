@@ -4,7 +4,7 @@ namespace DynaDocs.Services;
 /// Decides whether a removed worktree's local branch may go: when its tip is reachable from
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
 /// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches once, before the first verdict, and
-/// keeps every branch when origin does not answer or the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
+/// keeps every branch when origin gives no answer in time or the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
 /// replace the user's branches, and others their tags or notes, with what origin has. It prunes nothing, since a copy can be the last thing that names a commit; a dry run fetches nothing and judges the last fetch.
 /// Where origin's fetch setting keeps no such copies, or none of its default branch, nothing shows what origin has: a copy here holds no commit, and every branch stays, in a dry run too. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a

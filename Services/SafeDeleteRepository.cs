@@ -170,11 +170,13 @@ internal sealed class SafeDeleteRepository
             var (named, of) = (NamedHead(head.Text), $"it may be the default branch of {remote}, which");
             if (string.Equals(named, branch, PathContainment.Comparison))
                 return ($"it is the default branch of {remote}", $"it can go once {remote} names another");
-            var mayHave = Copy(remote, branch) != null || !head.Ok && !KnownInFull(remote);
+            var had = Copy(remote, branch) != null;
+            var mayHave = had || !head.Ok && !(TakesAll(remote) && DefaultKnown(remote));
             if (named != null || !mayHave)
                 continue;
             if (!head.Ok)
-                return ($"{of} did not answer ({head.ErrorLine})", $"run this again when it does, or, if it is gone, git remote remove {remote}");
+                return ($"{of} did not answer ({head.ErrorLine})", $"run this again when it does, or, if it is gone, git remote remove {remote}"
+                    + (had || !TakesAll(remote) ? "" : $", or name its default, if that has a copy here: git remote set-head {remote} <branch>"));
             // The repository's own word settles what the remote leaves open.
             if (!Here(Configured("--local")))
                 return ($"{of} names none", Tell);
@@ -186,11 +188,12 @@ internal sealed class SafeDeleteRepository
 
     // Git names a remote's HEAD here once it has fetched the branch that is its default. Until then, or when a fetch takes only
     // some branches, its default may be one that has no copy.
-    private bool KnownInFull(string remote)
+    private bool DefaultKnown(string remote) => SafeDeleteGit.Read(Directory, "rev-parse", "--verify", "--quiet", $"refs/remotes/{remote}/HEAD").Ok;
+
+    private bool TakesAll(string remote)
     {
         var settings = SafeDeleteGit.Read(Directory, "config", "--get-all", $"remote.{remote}.fetch").Text.Split('\n');
-        return SafeDeleteGit.Read(Directory, "rev-parse", "--verify", "--quiet", $"refs/remotes/{remote}/HEAD").Ok
-            && settings.Any(spec => spec.TrimStart('+').StartsWith("refs/heads/*:", StringComparison.Ordinal))
+        return settings.Any(spec => spec.StartsWith("+refs/heads/*:", StringComparison.Ordinal) || spec.StartsWith("refs/heads/*:", StringComparison.Ordinal))
             && !settings.Any(spec => spec.StartsWith('^'));
     }
 

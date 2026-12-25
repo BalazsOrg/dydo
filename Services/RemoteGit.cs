@@ -1,8 +1,8 @@
 namespace DynaDocs.Services;
 
 /// <summary>
-/// The git calls of <c>dydo archive</c> that go to a remote. None waits for a person: git's own prompt is off
-/// (<see cref="GitRunner"/>), and so is ssh's. A question and a fetch end at their limit, and the caller then keeps what it
+/// The git calls of <c>dydo archive</c> that go to a remote. Git asks nothing at the terminal (<see cref="GitRunner"/>), nor does
+/// OpenSSH; an askpass program or credential helper of the user's still can. A question and a fetch end at their limit, and the caller then keeps what it
 /// could not check. A push has none: stopped half way, it would leave open what the remote did.
 /// </summary>
 internal static class RemoteGit
