@@ -186,6 +186,18 @@ public sealed class DecisionCitationTests : IDisposable
         Check(Decide("applies: [acme-time]"), errors: 0, warnings: 0);
     }
 
+    [Theory]
+    [InlineData("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n## Design\n\n- [acme-simple](resources/acme-simple.md) - Now.\n", "acme-simple")]
+    [InlineData("manual/law/axioms.md", Reference + "# Acme Axioms\n\n## acme-time\n", "acme-time")]
+    [Trait("Job", "trap: DYD-4642 a list kept only in its skill folder, or only in a document with a capitalised title, was not looked up, so its declared slugs warned")]
+    public void ADeclaredSlugPassesWhicheverPlaceAloneHoldsTheList(string source, string content, string slug)
+    {
+        Directory.Delete(Path.Combine(_root, "skills"), recursive: true);
+        Directory.Delete(Path.Combine(_root, "manual", "law"), recursive: true);
+        Write(source, content);
+        Check(Decide($"applies: [{slug}]"), errors: 0, warnings: 0);
+    }
+
     [Fact]
     public void ASlugOfNoListInTheProjectIsAWarning() =>
         Assert.Contains("applies cites 'tech-simple'", Check(Decide("applies: [tech-simple, acme-time]"), errors: 0, warnings: 1));
