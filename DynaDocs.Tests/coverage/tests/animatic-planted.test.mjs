@@ -25,7 +25,7 @@ for (const [planted, args, refusal] of [
     fs.copyFileSync(path.join(system, "cmd.exe"), path.join(root, `${planted}.exe`));
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH"));
     const result = spawnSync(process.execPath, [script, "check", "--stage", "speech", ...args], {
-      cwd: root, encoding: "utf8", timeout: 60000, env: { ...env, PATH: system, ANIMATIC_HOME: path.join(root, "home") },
+      cwd: root, encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env:{ ...env, PATH: system, ANIMATIC_HOME: path.join(root, "home") },
     });
     stopped({ status: result.status, output: result.stdout + result.stderr }, refusal);
   });

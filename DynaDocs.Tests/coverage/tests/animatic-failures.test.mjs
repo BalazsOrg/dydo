@@ -112,9 +112,54 @@ for (const locked of ["", "sheet", "voice"]) {
     const env = { TMPDIR: scratch, TMP: scratch, TEMP: scratch, LOCKED: locked };
     stopped(f.run("build", ["--target", "0", "--tts-command", "synthesize {out}"], env), /the voice failed 4 times/);
     assert.ok(fs.existsSync(f.file("drawing")));
-    assert.equal(fs.readdirSync(scratch).length, locked === "sheet" ? 1 : 0);
+    // The sheet's lock holds every folder directly in the temporary directory: the sheet's and the browser's.
+    assert.equal(fs.readdirSync(scratch).length, locked === "sheet" ? 2 : 0);
     const hidden = fs.readdirSync(f.file("."), { recursive: true }).filter(name => path.basename(name).startsWith(".animatic-"));
     assert.deepEqual(hidden.map(name => path.dirname(name)), locked === "voice" ? [path.join("build", "voice")] : []);
+  });
+}
+
+// Job: trap: DYD-4017, a build with a file in the way loaded the voice model, and could ask for a setup step, before
+// it refused.
+test("a build refuses files in the way before the voice model loads", t => {
+  const f = scene(t);
+  const kokoro = "node_modules/kokoro-js/dist/kokoro.cjs";
+  f.put(kokoro, f.read(kokoro).replace("async from_pretrained(id) {", '$& fs.appendFileSync("actions", "loaded ");'));
+  f.put("sheet.png", "the user's own");
+  stopped(f.run("build", ["--target", "0"], long), /Files in the way/);
+  assert.equal(f.actions(), "");
+});
+
+// The browser leaves what a killed Chromium does: a profile where Playwright makes its folders, linking to a socket
+// folder in the temporary directory of Chromium's own environment. Windows gets no link and no socket folder.
+const KILLED_BROWSER = `
+  const where = require("node:os").tmpdir();
+  const profile = fs.mkdtempSync(path.join(where, "playwright_chromiumdev_profile-"));
+  if (process.platform !== "win32") {
+    const socket = fs.mkdtempSync(path.join(env.TMPDIR, "org.chromium.Chromium."));
+    fs.symlinkSync(path.join(socket, "SingletonSocket"), path.join(profile, "SingletonSocket"));
+  }`;
+
+// Job: trap: DYD-3926 and DYD-4576, a build that failed or was stopped left the browser's folders in the temporary
+// directory. Windows ends a process that signals itself without running it further.
+const HANGS = "await new Promise(() => setInterval(() => {}, 1000));";
+const signals = process.platform === "win32" && "Windows runs no signal handler";
+for (const [when, at, act, code, skip] of [
+  ["fails while frames are drawn", "async screenshot({path}) {", 'setImmediate(() => { throw Error("page crashed"); });', 1, false],
+  ["is stopped while frames are drawn", "async screenshot({path}) {", 'process.kill(process.pid, "SIGTERM");', 143, signals],
+  ["is stopped while the browser starts", KILLED_BROWSER, 'process.kill(process.pid, "SIGTERM");', 143, signals],
+]) {
+  test(`a build that ${when} leaves no browser folder`, { skip }, t => {
+    const f = scene(t);
+    const pw = "node_modules/playwright/index.js";
+    f.put(pw, f.read(pw).replace("async launch({executablePath}) {", "async launch({executablePath, env = process.env}) {" + KILLED_BROWSER)
+      .replace(at, `$& ${act} ${HANGS}`));
+    const scratch = f.file("scratch");
+    fs.mkdirSync(scratch);
+    const result = f.run("build", ["--target", "0"], { ...long, TMPDIR: scratch, TMP: scratch, TEMP: scratch });
+    assert.equal(result.status, code, result.output);
+    assert.deepEqual(fs.readdirSync(scratch), []);
+    clean(f);
   });
 }
 

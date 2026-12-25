@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
+import { handOn, standIns } from "./animatic-windows.mjs";
+import { fillCommand } from "../../../skills/productivity/animatic/scripts/programs.mjs";
 
 const windows = process.platform === "win32";
 const onWindows = { skip: !windows && "cmd.exe runs the voice command on Windows only" };
@@ -34,7 +37,7 @@ const heardOnWindows = line.replace(/["\u301d]/g, "'") + " ";
 for (const [form, command, skip] of [
   ["bare", `${node} {out} {text}`, false],
   ["piped", `echo x| ${node} {out} {text}`, false], // cmd.exe reads each side of a pipe twice
-  ["quoted", `${node} "{out}" "{text}"`, onWindows.skip],
+  ["quoted", `${node} "{out}" "{text}"`, false],
 ]) {
   test(`${form} {out} and {text} each reach the voice program as one argument`, { skip }, t => {
     const f = voiced(t);
@@ -49,13 +52,185 @@ for (const [form, command, skip] of [
   });
 }
 
-// Job: trap: DYD-4283, Windows turns some characters of a path into a double quote for the voice program.
-test("a folder whose name cannot be given safely is refused with a way out", onWindows, t => {
+// Narration that runs `echo x> second` if sh reads any part of it as code, and splits if it is left unquoted.
+const HOSTILE = "It's $(echo x> second) `echo x> second` \"a\"; echo x> second *  a[$(echo x> second)] \\ done";
+const onSh = { skip: windows && "these are sh's forms" };
+
+// Runs the filled command as sh, and as bash in its sh mode: both are a system's sh somewhere.
+function underSh(t, command, check) {
+  for (const [shell, ...mode] of [["sh"], ["bash", "--posix"]]) {
+    const f = fixture(t);
+    const line = fillCommand(command, { out: f.file("o"), text: HOSTILE });
+    const result = spawnSync(shell, [...mode, "-c", line], { cwd: f.file("."), encoding: "utf8", env: { ...process.env, _animatic_text: "inherited" } });
+    assert.ok(!result.error, `${shell}: ${result.error?.message}`);
+    assert.ok(!fs.existsSync(f.file("second")), `${shell} ran the narration: ${line}`);
+    check(f, `${shell}: ${line}\n${result.stderr}`);
+  }
+}
+
+// Job: contract: DYD-4663 and DYD-4284, an accepted placeholder arrives as one argument, whole, in any nesting.
+for (const [form, command, heard = HOSTILE] of [
+  ["bare", "printf %s {text} > heard"],
+  ["inside double quotes", 'printf %s "a {text} b" > heard', `a ${HOSTILE} b`],
+  ["in a JSON body built inside \"$( )\"", 'printf %s "$(printf \'{"input":"%s"}\' {text})" > heard', `{"input":"${HOSTILE}"}`],
+  ["in a ( ) in quotes in a $( ) in quotes", 'printf %s "$( (printf %s "$(printf %s "{text}")") )" > heard'],
+  ["in backquotes", 'printf %s "`printf %s {text}`" > heard'],
+  ["in a function", "f() { printf %s {text} > heard; }; f"],
+  ["as an argument of sh -c", "sh -c 'printf %s \"$1\" > heard' sh {text}"],
+  ["after a comment and a line continuation", "# it's a note\nprintf %s \\\n {text} > heard"],
+  ["after arithmetic, a default and $$", "printf '%.0s%.0s%.0s%s' $(( (1 + 2) * 3 )) \"${U:-a b}\" \"$$\" {text} > heard"],
+  ["on the line that begins a here-document", "cat > drop <<'E' && printf %s {text} > heard\nit's\nE"],
+]) {
+  test(`a placeholder ${form} reaches sh as one value and runs nothing`, onSh, t => {
+    underSh(t, command, (f, why) => assert.equal(fs.existsSync(f.file("heard")) && f.read("heard"), heard, why));
+  });
+}
+
+// Job: contract: DYD-4663 and DYD-4284, where a value would not arrive as one argument, or this check cannot tell, the
+// command is refused with a reason and a way out that is accepted.
+for (const [command, reason] of [
+  ["echo '{text}'", "single quotes"], ["speak # {text}", "comment"], ["echo $(( {text} ))", "arithmetic"], ["(( {text} ))", "arithmetic"],
+  ["echo ${x:-{text}}", "in ${ }"], ["[[ -n {text} ]]", "[[ ]]"], ["V[{text}]=1", "subscript"], ["echo ${text}", "$ or \\"], ["echo \\{text}", "$ or \\"],
+  ["cat <<E\n{text}\nE", "here-document"], ["cat <<E\nit's\nE\nspeak {text}", "here-document"], ["cat << {text}", "here-document"],
+  ['echo "$(case a in a) echo {text};; esac)"', "case in ( )"], ["echo $'a\\'b' {text}", "$'"], ["echo `echo \\$x` {text}", "in backquotes"],
+  ['echo "${x:-"a"}" {text}', "quotes in ${ }"], ["echo $\\\n(( {text} ))", "ends in \\"], ["echo $(( 'a' )) {text}", "in (( ))"],
+  ['echo "$$(" {text}', "$$("],
+]) {
+  test(`sh is refused a placeholder in ${JSON.stringify(command)}, and the way out it is told is accepted`, onSh, () => {
+    const fill = item => fillCommand(item, { out: "o", text: "t" });
+    let why;
+    try {
+      fill(command);
+    } catch (error) {
+      why = error.message;
+    }
+    assert.match(why ?? "accepted", /^\{text\} in --tts-command cannot stand there: /);
+    assert.ok(why.includes(reason), why);
+    fill(/, as in (.*)$/.exec(why)[1]);
+  });
+}
+
+// Job: trap: DYD-4663, safe commands were refused for a program's name among their words.
+for (const command of [
+  "ssh voicebox speak > {out}.mp3", "speak -v ash {text}", "node --require dotenv/config speak.mjs {text}", "flock {out}.lock speak {text}",
+  "case $LANG in en*) speak {text};; esac",
+]) {
+  test(`sh accepts ${JSON.stringify(command)}`, onSh, () => {
+    fillCommand(command, { out: "o", text: "t" });
+  });
+}
+
+// Job: contract: DYD-4578, the programs a voice command starts are not handed the narration in their environment.
+test("the variable that holds the narration reaches no program the command starts", onSh, t => {
+  underSh(t, "printf %s {text} > said; sh -c '[ -z \"${_animatic_text+x}\" ] && echo unseen > heard'",
+    (f, why) => assert.ok(fs.existsSync(f.file("heard")), why));
+});
+
+// Job: trap: DYD-4578, a refused command must stop before it runs, with a reason.
+test("sh is refused before the command runs", onSh, t => {
   const f = voiced(t);
-  f.put("a\u02ba b/story.json", f.read("story.json"));
-  stopped(speak(f, `${node} {out} {text}`, { STORY: "a\u02ba b/story.json" }), /cannot safely be given the path.*--to <folder>/);
+  stopped(speak(f, `${node} {out} '{text}'`), /\{text\} in --tts-command cannot stand there: sh expands nothing in single quotes/);
   assert.ok(!fs.existsSync(f.file("heard.json")));
 });
+
+// Job: trap: DYD-4575, a helper the voice command left running lost its stderr a second after the command ended.
+test("a helper the voice command leaves running keeps its stderr, and the line does not wait for it", onSh, t => {
+  const f = voiced(t);
+  f.put("helper.sh", "n=0; while [ ! -e returned ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done\n"
+    + "sleep 1.5\n[ -e returned ] && echo late >&2 && echo alive > wrote\n");
+  const result = speak(f, `echo warming up >&2; sh helper.sh & ${node} {out} {text}`);
+  succeeds(result, /voiced 1 line/);
+  assert.equal(result.output.match(/warming up/g)?.length, 1, result.output);
+  f.put("returned", "");
+  for (let n = 0; n < 100 && !fs.existsSync(f.file("wrote")); n++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  assert.ok(fs.existsSync(f.file("wrote")), "the helper could not write after the run");
+});
+
+// Job: trap: DYD-4576, a voice command started while the browser did was given the browser's temporary folder,
+// which the run deletes.
+test("a voice command started while the browser starts gets the user's temporary directory", onSh, t => {
+  const f = voiced(t);
+  const pw = "node_modules/playwright/index.js";
+  // The first try waits for the browser to be starting and fails, so that its retry is what starts meanwhile.
+  f.put(pw, f.read(pw).replace("async launch({executablePath}) {",
+    '$& fs.writeFileSync("launching", ""); while (!fs.existsSync("heard.json")) await new Promise(go => setTimeout(go, 10));'));
+  f.put("voice.mjs", `import os from "node:os";
+    if (!fs.existsSync("tried")) {
+      fs.writeFileSync("tried", "");
+      while (!fs.existsSync("launching")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      process.exit(1);
+    }
+    fs.writeFileSync("seen", os.tmpdir());
+  ` + f.read("voice.mjs"));
+  f.put("story.json", JSON.stringify([{ say: "A line", seconds: 22, frame: { type: "title", headline: "Test" } }]));
+  const scratch = f.file("scratch");
+  fs.mkdirSync(scratch);
+  succeeds(f.run("build", ["--target", "0", "--tts-command", `${node} {out} {text}`],
+    { TMPDIR: scratch, TMP: scratch, TEMP: scratch, WPS: String(20 / 22), EXPECT_FRAMES: "660" }), /verified: /);
+  assert.equal(f.read("seen"), scratch);
+});
+
+// Job: trap: DYD-4284, refusing a placeholder must not refuse a recipe VOICE.md gives.
+test("every recipe in VOICE.md is accepted by sh", { skip: windows && "the recipes are written for sh" }, () => {
+  const guide = fs.readFileSync(new URL("../../../skills/productivity/setup-animatic/VOICE.md", import.meta.url), "utf8");
+  const recipes = [...guide.matchAll(/^--tts-command '(.*)'$/gm)];
+  assert.equal(recipes.length, 4);
+  for (const [, recipe] of recipes) fillCommand(recipe, { out: "o", text: "t" });
+});
+
+// A line longer than a pipe holds, so that writing it to a command that reads none of it fails every time.
+const longLine = f => f.put("story.json", JSON.stringify([{ say: "A long line. ".repeat(100000), frame: { type: "title", headline: "Test" } }]));
+
+// Job: trap: DYD-4511, a command that ended before it read the line ended the run with a bare "write EPIPE".
+test("a voice command that fails before it reads the line is retried and named like any other failure", t => {
+  const f = voiced(t);
+  longLine(f);
+  f.put("fail.mjs", 'console.error("no such voice"); process.exit(3);');
+  const result = speak(f, `"${process.execPath}" fail.mjs {out}`);
+  stopped(result, /entry 1: the voice failed 4 times on "A long line\..*exited 3: no such voice/);
+  assert.match(result.output, /retry 3 of 3/);
+  assert.doesNotMatch(result.output, /EPIPE/);
+});
+
+// Job: trap: DYD-4511's twin, a command that reads none of its input and writes the take has succeeded.
+test("a voice command that reads none of the line and writes its take succeeds", t => {
+  const f = voiced(t);
+  longLine(f);
+  succeeds(speak(f, `${node} {out}`), /voiced 1 line/);
+});
+
+// Elsewhere the scripts are told they run on Windows. What these refuse, they refuse before a Windows program is needed.
+function asWindows(t) {
+  const f = voiced(t);
+  if (windows) return { f, env: {} };
+  const env = standIns(t, true);
+  f.put("tools.mjs", 'Object.defineProperty(process, "platform", { value: "win32" });\n' + handOn + f.read("tools.mjs"));
+  return { f, env: { ...env, PATH: "/" + env.STAND_INS } };
+}
+
+// Job: trap: DYD-4284, after \" cmd.exe and the program disagree about the quotes, so the program split the narration.
+test("cmd.exe is refused a placeholder between \\\" before the command runs", t => {
+  const { f, env } = asWindows(t);
+  stopped(speak(f, `${node} {out} "{\\"input\\":\\"{text}\\"}"`, env), /\{text\} in --tts-command would not reach.*between plain double quotes/);
+  assert.ok(!fs.existsSync(f.file("heard.json")));
+});
+
+// Job: trap: DYD-4283 and DYD-4294, Windows turns some characters of a path into a double quote for a program that
+// is given it as an argument.
+for (const [voice, verb, args, wayOut] of [
+  ["a voice command", "speak", ["--tts-command", `${node} {out} {text}`], "--to <folder>"],
+  ["espeak", "speak", ["--engine", "espeak"], "--to <folder>"],
+  ["espeak saying one line", "say", ["--engine", "espeak", "-o", "a\u02ba b/sample.wav"], "-o <file>"],
+]) {
+  test(`${voice} is refused a path it cannot be given safely, at once and with a way out`, t => {
+    const { f, env } = asWindows(t);
+    f.put("a\u02ba b/story.json", f.read("story.json"));
+    const result = f.run(verb, args, { ...env, STORY: "a\u02ba b/story.json" });
+    stopped(result, new RegExp("cannot safely be given the path.*" + wayOut));
+    assert.doesNotMatch(result.output, /retry/);
+    assert.ok(!fs.existsSync(f.file("heard.json")));
+  });
+}
 
 // The project holds a voice.cmd and a cmd.exe of its own, PATH names the current folder first, and no ComSpec is set.
 function hostile(t) {
