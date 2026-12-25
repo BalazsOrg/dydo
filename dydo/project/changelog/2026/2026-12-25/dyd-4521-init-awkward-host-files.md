@@ -25,5 +25,6 @@ None.
 ## Files Changed
 
 - `Commands/InitCommand.cs`, `Commands/InitCommand.Codex.cs` and `Commands/InitCommand.CodexConfig.cs`
-- `DynaDocs.Tests/Integration/Setup/InitHostFileEditTests.cs`
+- `DynaDocs.Tests/Integration/Setup/InitHostFileEditTests.cs`, and `DynaDocs.Tests/coverage/dotnet-platforms.json`,
+  which has hosted Windows run its link tests
 - This entry
