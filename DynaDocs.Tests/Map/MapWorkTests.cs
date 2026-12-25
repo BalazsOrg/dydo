@@ -54,15 +54,17 @@ public sealed class MapWorkTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo 4.0.0 S24 (a sub-ticket in progress is quiet after two hours, and a later liveness comment silences it)")]
-    [InlineData(119, false, "")]
-    [InlineData(121, false, "quiet")]
-    [InlineData(121, true, "")]
-    public async Task ASubTicket_IsQuiet_AfterTwoHoursWithoutASign(int minutes, bool commented, string expected)
+    [Trait("Job", "contract: dydo 4.0.0 S24 (a sub-ticket in progress is quiet after two hours, and a later liveness comment silences it; a plain comment or a reply does not)")]
+    [InlineData(119, null, "")]
+    [InlineData(121, null, "quiet")]
+    [InlineData(121, "liveness 2026-12-23T12:00:00Z: alive", "")]
+    [InlineData(121, "Where are you?", "quiet")]
+    [InlineData(121, "reply: liveness 2026-12-23T12:00:00Z: alive", "quiet")]
+    public async Task ASubTicket_IsQuiet_AfterTwoHoursWithoutASign(int minutes, string? comment, string expected)
     {
         _board.Add(1).Add(2, "started").Under(1, 2).Quiet(2, minutes);
-        if (commented)
-            _board.Comment(2, "liveness 2026-12-23T12:00:00Z: alive", minute: 110);
+        if (comment is not null)
+            _board.Comment(2, comment.Replace("reply: ", "", StringComparison.Ordinal), minute: 110, reply: comment.StartsWith("reply: ", StringComparison.Ordinal));
 
         Assert.Equal(expected, (await Work())["DYD-2"]);
     }

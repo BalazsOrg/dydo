@@ -144,8 +144,9 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 | `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
 
-Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
-comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Quiet time runs from the ticket's last update, or from its newest `liveness <UTC time>: <outcome>` comment when that
+is later ([DR 070](../project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 14).
+So such a comment silences the finding for 2 hours. No other comment does, nor a reply.
 Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
 stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
 ticket. A should or a nit is no part, because it waits by design.
