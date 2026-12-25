@@ -32,6 +32,9 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: \"acme-time over acme-design-simple, because PR #541 said so\"")]
     [InlineData("weighed: 'acme-time over acme-design-simple, because PR #541 said so' # why")]
     [InlineData("weighed:\n  - \"acme-time over acme-design-simple, because PR\n    #541\"\n  # why\n  - acme-time over acme-design-simple")]
+    [InlineData("applies: >-\n  acme-time\n# why")]
+    [InlineData("weighed: >-\n  acme-time over acme-design-simple\n# why")]
+    [InlineData("weighed: >-\n  acme-time over acme-design-simple, because we want\n  long-term over short-term gains, and\n  speed over size")]
     [InlineData("notes:\n  applies: [acme-no]\nother: |\n  weighed: acme-no over acme-never")]
     public void KnownSuppliedCitationsPass(string fields) => Check(Decide(fields), errors: 0, warnings: 0);
 
@@ -139,7 +142,7 @@ public sealed class DecisionCitationTests : IDisposable
     [Theory]
     [InlineData("acme-time , ", 40, "")]
     [InlineData("acme-time , ", 40, "# why\n  acme-time")]
-    [InlineData("  acme-time , # why\n", 40, "  # why\n  acme-time\n")]
+    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n")]
     [InlineData(" ", 100_000, "#")]
     [Trait("Job", "trap: DYD-3852 a list dydo cannot read doubled the check's time with each entry")]
     public void AListDydoCannotReadIsGivenUpAtOnce(string part, int count, string end)
@@ -226,6 +229,8 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: acme-time over acme-design-simple and acme-no, because x")]
     [InlineData("weighed: acme-time over acme-design-simple, acme-no, because x")]
     [InlineData("weighed: acme-time over acme-design-simple over acme-no, because x")]
+    [InlineData("weighed:\n  acme-time over acme-design-simple, because a\n  acme-time over acme-no, because b")]
+    [InlineData("weighed: |\n  acme-time over acme-design-simple, because a\n  acme-time over acme-no")]
     public void AnUnreadableEntryIsAWarning(string fields) => Check(Decide(fields), errors: 0, warnings: 1);
 
     [Fact]

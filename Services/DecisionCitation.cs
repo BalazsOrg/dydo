@@ -82,7 +82,7 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
         if (text.StartsWith('\'') || text.StartsWith('"'))
             return Quoted().Match(text) is { Success: true } quoted ? quoted.Groups["text"].Value : null;
         return BlockScalar().Match(text) is { Success: true } block
-            ? block.Groups["text"].Value.Trim()
+            ? CommentLine().Replace(block.Groups["text"].Value, "").Trim()
             : Comment().Replace(text, "").Trim();
     }
 
@@ -95,7 +95,7 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
             return [(field, Token().IsMatch(text) ? text : null)];
         }
         var pair = Weighed().Match(text);
-        return pair.Success
+        return pair.Success && !FurtherPair().IsMatch(text)
             ? [("weighed winner", pair.Groups["winner"].Value), ("weighed loser", pair.Groups["loser"].Value)]
             : [(field, null)];
     }
@@ -117,6 +117,9 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
     [GeneratedRegex(@"\A[>|][-+\d]{0,2}[ \t]*(?:#.*)?\n(?<text>[\s\S]*)\z", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex BlockScalar();
 
+    [GeneratedRegex("^#.*", RegexOptions.Multiline, MatchTimeoutMs)]
+    private static partial Regex CommentLine();
+
     [GeneratedRegex(@"(?:\A|\s)#.*", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Comment();
 
@@ -125,4 +128,7 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
 
     [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})\s*(?:\z|,\s*because\b\W*\w)", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Weighed();
+
+    [GeneratedRegex(@"\n[ \t]*\w+-[\w-]+[ \t]+over[ \t]+\w+-[\w-]+[ \t]*(?:,\s*because\b|\n|\z)", RegexOptions.None, MatchTimeoutMs)]
+    private static partial Regex FurtherPair();
 }
