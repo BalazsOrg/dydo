@@ -21,7 +21,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         "unreadable T3 settings",
     ];
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets are refused before anything changes)")]
     [MemberData(nameof(Protected))]
     public async Task ProtectedTarget_IsRefused_AndKeptWhole(string target)
@@ -50,7 +50,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     }
 
     // Agents mostly run this from inside their own T3 worktree, and T3 names its folder in four ways.
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: DYD-1216 owner decision of 24 December 2026 (every archive command that removes worktrees answers that T3 cleans its own up, so no agent asks the user to delete one; it succeeds, changes nothing and says so)")]
     [InlineData("archive worktree", "a .t3/worktrees folder")]
     [InlineData("archive worktree --dry-run", "the settings' root")]
@@ -83,7 +83,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    [Theory]
+    [SkippableTheory]
     [InlineData(true)]
     [InlineData(false)]
     [Trait("Job", "contract: DYD-4227 (archive branch on a branch a T3 worktree holds exits 2 and says that T3 cleans the worktree up, so no agent asks the user to delete it; a worktree that is not T3's keeps the plain message)")]
@@ -106,7 +106,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     }
 
     // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "trap: DYD-1261 archive branch and archive worktree deleted master in a repository with no remote whenever the main checkout stood on another branch")]
     [InlineData("master", null, null, "protected")]
     [InlineData("main", null, null, "protected")]
@@ -148,7 +148,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     }
 
     // Upstream is the selected remote in every row; only what origin answers, or that it does not, tells about trunk.
-    [Theory]
+    [SkippableTheory]
     [InlineData("origin/HEAD is unset", "it is the default branch of origin")]
     [InlineData("origin/HEAD is out of date", "it is the default branch of origin")]
     [InlineData("origin was never fetched", "it is the default branch of origin")]
@@ -195,7 +195,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     }
 
     // origin's default moved from main to trunk and kept main, which is ordinary now, but origin/HEAD here still says main.
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3837 the refusal of a branch an old origin/HEAD names told to set init.defaultBranch, after which it came back word for word")]
     public async Task TheAdviceOnAFormerDefault_Works()
     {
@@ -214,7 +214,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.DoesNotContain("default", after.Stdout);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3835 the tips archive list names and the note on another upstream printed names raw, which could reorder the line")]
     public async Task ANameThatReordersALine_IsPrintedAsItsCode()
     {
@@ -230,7 +230,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.DoesNotContain('\u202e', archived.Stdout + listed.Stdout);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-1261 a read-only folder, as Go's module cache makes, stopped archive worktree every time")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task AReadOnlyFolder_DoesNotStopTheRemoval_OrTheRestore()
@@ -249,7 +249,7 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         File.SetUnixFileMode(Path.Combine(tree, "module"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (T3 settings retain only their own roots; an ordinary worktree beside them is archived)")]
     public async Task T3SettingsNamingAnotherRoot_LeaveAnOrdinaryWorktreeArchivable()
     {

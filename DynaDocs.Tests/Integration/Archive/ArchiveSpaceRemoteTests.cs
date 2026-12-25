@@ -13,7 +13,7 @@ public sealed class ArchiveSpaceRemoteTests : LiveGitHubCaseBase
 {
     private const long Roomy = 1L << 40;
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: configuration.md archive reserve (a shortfall before the fetch, or only once the fetch has landed, refuses with every target and the remote kept)")]
     [InlineData(false)]
     [InlineData(true)]

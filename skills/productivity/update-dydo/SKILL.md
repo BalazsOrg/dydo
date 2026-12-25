@@ -37,7 +37,7 @@ changes as outstanding. Limit "current" to files you proved current against that
      project added.
    - CLI = `dydo version`. Older than new: update it and tell the user. When
      `dotnet tool list -g` lists it: `dotnet tool update -g dydo`. Else, npm's included, which stops
-     at 3.5.1: `dotnet tool install -g dydo` with the .NET 10 SDK, 10.0.403 or later; without it, put
+     at 3.5.1: `dotnet tool install -g dydo` with the .NET 10 SDK, 10.0.405 or later; without it, put
      `dydo` from new's archive for the platform on `PATH`. Once that one runs, remove the old one:
      `npm uninstall -g dydo` when `npm ls -g dydo` lists it. From here on `dydo` is the updated CLI.
 3. **Reference install.** Make an empty temp folder outside the project, with no `dydo.json` in

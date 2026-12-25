@@ -73,7 +73,7 @@ public static partial class GuardCommand
 
         // A number or URL does not say which branch it is, and nothing here asks GitHub (DYD-2274).
         if (calls.Any(c => c.Branch == null))
-            lines.Add("  If another worktree holds the PR's branch, name the branch to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH.");
+            lines.Add("  If another worktree holds the PR's branch, name the branch in this same command to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH, with the rest as it was.");
         return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
 
@@ -130,7 +130,7 @@ public static partial class GuardCommand
             var problems = isDirectory ? directoryProblems : PrReadyCheck.TreeProblems(tree);
             if (problems == null)
             {
-                lines.Add($"  {tree} holds branch {branch} but is not an available work tree; run git worktree prune or check the branch out again, then retry");
+                lines.Add($"  {tree} holds branch {branch} but is not an available work tree; run git worktree prune in {directory}, or check the branch out again, then retry");
                 refused = true;
                 continue;
             }

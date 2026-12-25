@@ -1,5 +1,7 @@
 namespace DynaDocs.Models;
 
+using System.Text.Json.Serialization;
+
 internal sealed class SafeDeleteManifest
 {
     public int Version { get; set; } = 2;
@@ -18,6 +20,11 @@ internal sealed class SafeDeleteManifest
     public string? GitHubRepositoryId { get; set; }
     public string PrimaryOid { get; set; } = "";
     public List<SafeDeleteTip> Tips { get; set; } = [];
+
+    /// <summary>What this run found in the copies git deletes with the remote branch; <see cref="Tips"/> holds it from then on.</summary>
+    [JsonIgnore]
+    public List<(string Oid, string Source)> Copies { get; set; } = [];
+
     public List<SafeDeleteFile> Files { get; set; } = [];
     public Dictionary<string, string> PayloadHashes { get; set; } = [];
     public Dictionary<string, string> GitMetadata { get; set; } = [];

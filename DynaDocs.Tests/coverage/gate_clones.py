@@ -35,11 +35,15 @@ def eligibility(standard, lower=None):
 def _native(runner, paths, label, minimum=15):
     output = runner.output / 'clones' / label
     maximum = max((runner.root / path).stat().st_size for path in paths) + 1
+    # QUIRK(Windows): a process starts with at most 32,767 characters of command line, fewer than a tree's paths.
+    config = output / 'paths.json'
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps({'path': [str(runner.root / path) for path in paths]}), encoding='utf-8')
     command = runner.log.run('jscpd-' + label, ['node', runner.coverage / 'node_modules/jscpd/run-jscpd.js',
         '--absolute', '--format', 'csharp,python,javascript,typescript,tsx', '--formats-names', 'javascript:dydo',
         '--no-gitignore', '--min-lines', str(minimum), '--min-tokens', '100' if minimum == 15 else '1',
         '--max-lines', '2147483647', '--max-size', str(maximum), '--mode', 'strict', '--reporters', 'json',
-        '--output', output, '--silent', '--no-tips', *paths])
+        '--output', output, '--silent', '--no-tips', '--config', config])
     if command['exit_code'] != 0:
         raise ValueError('Native jscpd command failed: ' + command['stderr'])
     report = output / 'jscpd-report.json'

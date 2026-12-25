@@ -41,6 +41,14 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return askRemotes ? NoLongerHeld(heads, outside) : (null, null);
     }
 
+    /// <summary>The commits only its logs name, without the ones another of them reaches.</summary>
+    public IReadOnlyList<string> OnlyLogged()
+    {
+        var lost = Lines(["rev-list", "--parents", "--ignore-missing", "--reflog", "--not", .. Heads(Lines("worktree", "list", "--porcelain")), "--all"]).Select(line => line.Split(' ')).ToList();
+        var reached = lost.SelectMany(line => line.Skip(1)).ToHashSet();
+        return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
+    }
+
     private string? Changes()
     {
         if (stored)

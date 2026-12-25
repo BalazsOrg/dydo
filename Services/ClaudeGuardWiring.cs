@@ -31,7 +31,7 @@ public static class ClaudeGuardWiring
         StoredText? stored;
         try
         {
-            stored = JsonText.Read(Path.Combine(projectRoot, ".claude", "settings.json"));
+            stored = StoredText.Read(Path.Combine(projectRoot, ".claude", "settings.json"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
