@@ -14,8 +14,8 @@ A remote that never answered held `dydo archive clean` for over two minutes for 
 - OpenSSH runs with `BatchMode=yes`, added to your own ssh command, so it asks nothing. A refusal now carries what git or ssh said.
 - While a remote does not answer, every branch is protected when its default branch was never known here, as after `git fetch upstream other` (DYD-4044).
   With origin away, `archive clean --dry-run` no longer takes `origin/main` or `origin/master` for its default.
-- `archive clean` keeps every branch when origin's fetch setting does not take origin's default branch, since the copy of it may be out of date (DYD-4092).
-  It no longer counts that copy as a holder of commits either, so they are archived.
+- When `archive clean` keeps a branch because of origin's fetch setting, as since [DYD-4658](./dyd-4658-stale-default.md), its line now says what to do next: delete the branch
+  yourself once origin has its commits (DYD-4092).
 
 ## Upgrade steps
 
