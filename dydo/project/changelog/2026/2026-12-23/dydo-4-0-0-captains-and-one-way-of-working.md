@@ -243,7 +243,7 @@ on it.
    [the runner's own page](../2026-12-24/dyd-1373-code-check-runner.md), as one change with one OK. Never
    copy dydo's `gap_check.py` over the project's: it only forwards to other files now, and the project's
    runner would be lost. Two things to know:
-   - A runner over the token limit counts as changed when you rename it, so it must be split as well.
+   - A renamed runner over the token limit must be split too, unless `token-limit.ignore` lists it.
    - `gate coverage` is now `report coverage`. Change it in scripts and CI only once the runner itself
      knows the new name. An older one answers `invalid operation syntax`. With the new runner, coverage
      below a percentage no longer fails the run. If yours also held the limits on complexity and
