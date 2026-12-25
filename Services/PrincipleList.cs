@@ -45,8 +45,9 @@ internal sealed class PrincipleList
         var mention = new Regex($@"(?<![a-z0-9-]){Regex.Escape(slug)}(?![a-z0-9-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var leaf = $"{Skill}/resources/{slug}.md";
         return _gaps
-            .Concat(_sources.Where(source => mention.IsMatch(source.Content)).Select(source => $"{source.Name} mentions it, but not as an entry"))
-            .Concat(File.Exists(Path.Combine(_projectRoot, leaf)) ? [$"{leaf} has no entry in the index"] : []);
+            .Concat(_sources.Where(source => mention.IsMatch(source.Content)).Select(source => $"{source.Name} mentions it, but has no entry dydo reads with that spelling"))
+            .Concat(File.Exists(Path.Combine(_projectRoot, leaf))
+                ? [$"{leaf} has no entry dydo reads in the index; it reads only top-level '- [{slug}](resources/{slug}.md)' entries"] : []);
     }
 
     private void ReadIndex()
@@ -96,7 +97,7 @@ internal sealed class PrincipleList
         Exists |= documents.Count > 0;
         if (documents.Count != 1)
         {
-            _gaps.Add(documents.Count == 0 ? $"{name} is missing" : $"{name} exists {documents.Count} times");
+            _gaps.Add(documents.Count == 0 ? $"dydo does not find {name}" : $"{name} exists {documents.Count} times");
             return;
         }
         _sources.Add((name, documents[0].Content));

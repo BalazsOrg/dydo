@@ -99,6 +99,22 @@ public sealed class DecisionCitationTests : IDisposable
             Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1));
     }
 
+    [Theory]
+    [InlineData("  - [acme-more](resources/acme-more.md) - Nested.\n")]
+    [InlineData("\n> - [acme-more](resources/acme-more.md) - Quoted.\n")]
+    [InlineData("- [acme-more](./resources/acme-more.md) - Dotted.\n")]
+    [InlineData("- [acme-other](resources/acme-other.md), [acme-more](resources/acme-more.md) - Two links.\n")]
+    [Trait("Job", "trap: DYD-3906 an index entry dydo does not read was reported as absent")]
+    public void AnEntryInAFormDydoDoesNotReadIsNotCalledAbsent(string entry)
+    {
+        File.AppendAllText(Source("SKILL.md"), entry);
+        Write("skills/engineering/acme-principles/resources/acme-more.md", "# More\n");
+        var output = Check(Decide("applies: [acme-more]"), errors: 0, warnings: 1);
+        Assert.Contains("acme-more.md has no entry dydo reads in the index", output);
+        Assert.Contains("'- [acme-more](resources/acme-more.md)'", output);
+        Assert.DoesNotContain("not as an entry", output);
+    }
+
     [Fact]
     [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
     public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()
