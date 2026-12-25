@@ -92,6 +92,27 @@ public sealed class MasterRefusalTests : MasterMerge
         Assert.EndsWith($": '{line}'", AssertRefused(refusal).TrimEnd());
     }
 
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("the quote hid the word the refusal is about")]
+    [Trait("Job", "trap: DYD-4090 the quote hid the word the refusal is about")]
+    [InlineData("a word past the cut", "...theme theme theme theme theme theme theme theme door theme theme theme theme theme theme theme theme...")]
+    [InlineData("a match over a line end", "It is one  way.")]
+    [InlineData("a word above the door line", "This one is two-way.")]
+    [InlineData("marks that move the text", "A  door , here.")]
+    public void TheQuote_ShowsTheWordThatRefused(string what, string quote)
+    {
+        var theme = string.Concat(Enumerable.Repeat("theme ", 40));
+        _m.Lead = what switch
+        {
+            "a word past the cut" => $"{TwoWay}\n\n{theme}door {theme}\n\n",
+            "a match over a line end" => $"{TwoWay}\n\nIt is one\n\nway.\n\n",
+            "a word above the door line" => $"This one is two-way.\n\n{TwoWay}\n\n",
+            _ => $"{TwoWay}\n\nA\u2028\u202Edoor\u202C, here.\n\n"
+        };
+
+        Assert.EndsWith($": '{quote}'", AssertRefused("refused: PR #7").TrimEnd());
+    }
+
     #endregion
 
     #region What guards master
