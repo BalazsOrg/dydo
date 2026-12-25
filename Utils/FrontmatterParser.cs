@@ -24,7 +24,7 @@ public static class FrontmatterParser
             var key = line[..colonIndex].Trim();
             if (key.Length == 0) continue;
 
-            var value = line[(colonIndex + 1)..].Trim();
+            var value = WithoutComment(line[(colonIndex + 1)..]).Trim();
             // First-wins on a duplicate key (finding 7): UpsertField rewrites the FIRST duplicate line, so the
             // reader must resolve the first occurrence too - else an upserted value reads back invisible on a
             // duplicate-key file. The first declaration stays canonical.
@@ -41,6 +41,23 @@ public static class FrontmatterParser
     {
         var bounds = Bounds(content);
         return bounds == null ? content : content[bounds.Value.BodyStart..].TrimStart();
+    }
+
+    internal static string WithoutComment(string value)
+    {
+        char quote = '\0';
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (quote != '\0')
+            {
+                if (c == '\\' && quote == '"') i++;
+                else if (c == quote) quote = '\0';
+            }
+            else if (c is '\'' or '"') quote = c;
+            else if (c == '#' && (i == 0 || char.IsWhiteSpace(value[i - 1]))) return value[..i];
+        }
+        return value;
     }
 
     internal static string? ExtractYamlBlock(string content)
