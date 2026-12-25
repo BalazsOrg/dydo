@@ -82,8 +82,8 @@ It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. 
 the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds the agent.
 Every file operation, marker writes included, runs inside that deadline. Each comment's marker is
 claimed on its own, and a comment is shown as soon as its marker is claimed. So a check abandoned at
-the deadline, or a marker that cannot be written, costs no other comment its notice. Program.cs starts the flagged hook on the guard
-command alone, outside the full command tree, so it also runs from a deleted working directory. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
+the deadline, or a marker that cannot be written, costs no other comment its notice. Program.cs starts the flagged hook on a
+command of its own, which takes `--host` and `--post-write` and has no subcommand, outside the full command tree, so it also runs from a deleted working directory. Each written file is judged on its own, and a file with no length (empty, or a FIFO,
 socket or device) is not read. A file over 8 MiB is not read (`GuardCommand.SkillCommentMaxFileBytes`, DYD-1882), and a file the matcher
 decodes as no text is skipped. CI's repository test still catches every comment in a shipped skill file. A
 project that ran an older `dydo init` gets the PostToolUse entry by re-running `dydo init <host> --join`.

@@ -78,4 +78,101 @@ public sealed class CleanFetchTests : IDisposable
         Assert.Contains("branch feature would be kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", dry.Stdout);
         Assert.Contains("branch feature kept (origin's fetch setting keeps no copy of its branches in refs/remotes/origin/)", real.Stdout);
     }
+
+    // origin rewound master after the last fetch that took it, so the copy here still holds what origin dropped.
+    [Theory]
+    [InlineData("+refs/heads/topic:refs/remotes/origin/topic", null, false)]
+    [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
+    [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
+    [InlineData("+refs/heads/master:refs/remotes/origin/master", null, true)]
+    [InlineData("+refs/heads/mas*:refs/remotes/origin/mas*", null, true)]
+    [Trait("Job", "trap: DYD-4658, dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes only the default still tells")]
+    public void ADefaultThatIsNoLongerFetched_ProvesNothing(string setting, string? except, bool taken)
+    {
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "one.txt", "first\n");
+        var detached = Path.Combine(_case.Root, "detached");
+        Git(_case.Main, "worktree", "add", "-q", "--detach", detached, "feature");
+        Git(tree, "push", "-q", "origin", "feature:master", "master:topic");
+        var dropped = _case.Tip("feature");
+        Git(_case.Main, "config", "remote.origin.fetch", setting);
+        if (except != null)
+            Git(_case.Main, "config", "--add", "remote.origin.fetch", except);
+        if (!taken)
+            Git(_case.Origin, "update-ref", "refs/heads/master", "refs/heads/topic");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout);
+        Assert.Equal(!taken, _case.HasBranch("feature"));
+        Assert.Contains($"branch feature {(taken ? "would be deleted (merged into origin/master" : "would be kept (origin's fetch setting does not take its default branch, so origin/master here may be out of date")}", dry.Stdout);
+        if (taken)
+            return;
+        Git(_case.Main, "branch", "-D", "feature");
+        var last = _case.Clean(detached);
+        Assert.True(last.Code == 0 && _case.ArchiveEntries().Count == 1, last.Stdout);
+        Assert.NotEmpty(Git(_case.Main, "for-each-ref", "--contains", dropped, "refs/dydo-archive/").Text);
+    }
+
+    // Lost is what no ref, and no log of a branch that is there, names once the user fetches everything again.
+    [Theory]
+    [InlineData("an ordinary branch")]
+    [InlineData("a detached worktree")]
+    [InlineData("a detached worktree's reflog")]
+    [InlineData("a branch's reflog")]
+    [Trait("Job", "trap: DYD-4658, after git remote set-branches origin topic the old copy of a rewritten default counted as holding a commit, and dydo archive clean dropped the last thing that named it")]
+    public void ACommitThatOnlyAnOldCopyOfTheDefaultHolds_IsNotLost(string holder)
+    {
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "one.txt", "first\n");
+        var commit = _case.Tip("feature");
+        Git(tree, "push", "-q", "origin", "feature:master", "master:topic");
+        if (holder.StartsWith("a detached", StringComparison.Ordinal))
+        {
+            Git(tree, "switch", "-q", "--detach");
+            Git(_case.Main, "branch", "-q", "-D", "feature");
+        }
+        if (holder == "a detached worktree's reflog")
+            Git(tree, "switch", "-q", "--detach", "HEAD~1");
+        if (holder == "a branch's reflog")
+            Git(tree, "switch", "-q", "-C", "feature", "HEAD~1");
+        Git(_case.Main, "remote", "set-branches", "origin", "topic");
+        Git(_case.Origin, "update-ref", "refs/heads/master", "refs/heads/topic");
+
+        var (code, stdout, _) = _case.Clean(tree);
+        Git(_case.Main, "remote", "set-branches", "origin", "*");
+        Git(_case.Main, "fetch", "-q", "origin");
+
+        Assert.True(code == 0 && !Directory.Exists(tree), stdout);
+        var refs = Git(_case.Main, "for-each-ref", "--contains", commit).Text;
+        var log = _case.HasBranch("feature") ? Git(_case.Main, "log", "-g", "--format=%H", "feature").Text : "";
+        Assert.True(refs.Length > 0 || log.Contains(commit, StringComparison.Ordinal), $"nothing names {commit} any more:\n{stdout}");
+    }
+
+    [Theory]
+    [InlineData("merged since the last fetch")]
+    [InlineData("a single-branch clone")]
+    [InlineData("a shallow clone")]
+    [Trait("Job", "trap: DYD-4658 twin, the check of origin's fetch setting must not keep a merged branch where that setting takes the default")]
+    public void AMergedBranch_StillGoes_WhereTheDefaultIsFetched(string repository)
+    {
+        string[]? clone = repository switch { "a single-branch clone" => ["--single-branch"], "a shallow clone" => ["--depth=1"], _ => null };
+        var main = clone == null ? _case.Main : Path.Combine(_case.Root, "own");
+        if (clone != null)
+            Git(_case.Root, ["clone", "-q", .. clone, "file://" + _case.Origin, main]);
+        Environment.CurrentDirectory = main;
+        var tree = Path.Combine(_case.Root, "on-feature");
+        Git(main, "worktree", "add", "-q", "-b", "feature", tree);
+        foreach (var (key, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false") })
+            Git(main, "config", key, value);
+        CommitFile(tree, "one.txt", "first\n");
+        // By its address, so the copy here stays behind.
+        Git(tree, "push", "-q", _case.Origin, "feature:master");
+
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout);
+        Assert.Contains("branch feature deleted (merged into origin/master)", LineFor(stdout, tree));
+    }
 }
