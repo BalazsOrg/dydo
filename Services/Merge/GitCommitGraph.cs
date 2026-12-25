@@ -2,12 +2,17 @@ namespace DynaDocs.Services.Merge;
 
 /// <summary>
 /// The commit graph as git reads it in the project's checkout. A missing commit is fetched by its SHA, which
-/// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs are ignored, since GitHub merges the commits
+/// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs and grafts are ignored, since GitHub merges the commits
 /// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
 /// </summary>
 internal sealed class GitCommitGraph(string root) : ICommitGraph
 {
-    private static readonly Dictionary<string, string> NoReplacements = new() { ["GIT_NO_REPLACE_OBJECTS"] = "1" };
+    // Git has no switch for .git/info/grafts, but takes another file for it: nothing can exist below dydo.json, itself a file.
+    private readonly Dictionary<string, string> _asOnGitHub = new()
+    {
+        ["GIT_NO_REPLACE_OBJECTS"] = "1",
+        ["GIT_GRAFT_FILE"] = Path.Combine(root, "dydo.json", "no-grafts")
+    };
 
     public void Require(params string[] commits)
     {
@@ -121,7 +126,7 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     private static MergeStop Unanswered(string what, GitResult answer) =>
         MergeStop.ToolError($"git could not {what}; this run merged nothing: {answer.Error}");
 
-    private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, NoReplacements, arguments);
+    private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, _asOnGitHub, arguments);
 
     private static string[] Lines(string text) => text.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }
