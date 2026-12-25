@@ -73,6 +73,17 @@ describe('left to right (dydo 4.0.0 S20)', () => {
     expect(wrongWayRound(await drawn(makeGraph(issues, links(relations)), true))).toEqual([]);
   });
 
+  // Job: trap: DYD-4679, a blocking loop turned the longest chain around instead of the link that closes the loop
+  it.each([
+    ['at its end', 'a b c', 'a>c b>c c>b', ['a', 'c', 'b']],
+    ['at its start', 'c a b', 'b>a a>b b>c', ['a', 'b', 'c']],
+  ])('draws the longest chain left to right through a blocking loop %s', async (_, ids, relations, chain) => {
+    for (const depth of [0, 1]) {
+      const { at } = await drawn(nested(depth, ids, relations));
+      expect([...chain].sort((a, b) => at(a).x - at(b).x)).toEqual(chain);
+    }
+  });
+
   // Job: trap: DYD-4685, a card wider than the room its column had stood right of what it blocks
   it('keeps a card wider than 20,000 px left of what it blocks', async () => {
     const inside = Array.from({ length: 65 }, (_, index) => `s${String(index)}`);
