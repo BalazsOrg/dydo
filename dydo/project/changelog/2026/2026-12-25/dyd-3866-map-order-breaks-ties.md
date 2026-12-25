@@ -16,5 +16,5 @@ are always drawn alike. A ticket whose opening time cannot be read goes last and
 ## Files Changed
 
 - `viewer/src/graph/mapModel.ts` and `viewer/src/graph/mapOrder.ts`
-- `viewer/src/layout/layout.test.ts` and `viewer/src/graph/mapModel.test.ts`
+- `viewer/src/layout/layout.test.ts`, `viewer/src/graph/mapModel.test.ts` and `viewer/e2e/theme.spec.ts`
 - `dydo/reference/dydo-commands-linear.md`, its scaffold copy and this entry
