@@ -57,6 +57,23 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [InlineData("nested repository")]
+    [InlineData("side by side")]
+    [InlineData("submodule")]
+    [InlineData("docs repository")]
+    [Trait("Job", "contract: DYD-4699 2 (a broken dydo.json outside pr-ready's repository does not stop it, the explains warnings included)")]
+    public void PrReadyIsNotStoppedByABrokenConfigOutsideTheRepository(string layout)
+    {
+        Arrange(layout);
+        _docs.WriteFile("dydo.json", Broken);
+
+        var (_, output) = _docs.Run("pr-ready", "--base", "origin/main");
+
+        Assert.Contains("warning: ", output);
+        Assert.DoesNotContain(output.Split('\n'), line => line.StartsWith("not ready:", StringComparison.Ordinal) && line.Contains("dydo.json"));
+    }
+
+    [Theory]
     [InlineData("nested repository with its own")]
     [InlineData("linked worktree")]
     [Trait("Job", "contract: DYD-4699 3 (a broken dydo.json inside the command's own repository is an error)")]
