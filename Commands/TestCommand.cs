@@ -12,7 +12,8 @@ using DynaDocs.Utils;
 /// stdout and stderr reach the caller unchanged, and its exit code is dydo's. dydo adds no gate
 /// configuration and no fallback runner: without <c>dytest</c> on PATH it prints one line and exits 2
 /// (DYD-3245). Program.cs runs it before the command tree parses, so every argument, <c>--help</c>
-/// included, belongs to dytest; the tree registers it for help, completion and the worker lane.
+/// included, belongs to dytest; the tree registers the three names, with no action, for help, completion
+/// and the worker lane.
 /// </summary>
 public static class TestCommand
 {
@@ -20,17 +21,9 @@ public static class TestCommand
 
     public static Command Create()
     {
-        var command = Forwarding("test", "Run tests through DYTEST: dydo test ARGS runs dytest run ARGS");
-        command.Subcommands.Add(Forwarding("gate", "Run DYTEST's gate: dytest gate ARGS"));
-        command.Subcommands.Add(Forwarding("dashboard", "Open DYTEST's dashboard: dytest dashboard ARGS"));
-        return command;
-    }
-
-    // Every token after the word test is dytest's; the tree's own parse only has to let them through.
-    private static Command Forwarding(string name, string description)
-    {
-        var command = new Command(name, description) { TreatUnmatchedTokensAsErrors = false };
-        command.SetAction(parseResult => ExecuteAsync([.. parseResult.Tokens.Skip(1).Select(token => token.Value)]));
+        var command = new Command("test", "Run tests through DYTEST: dydo test ARGS runs dytest run ARGS");
+        command.Subcommands.Add(new Command("gate", "Run DYTEST's gate: dytest gate ARGS"));
+        command.Subcommands.Add(new Command("dashboard", "Open DYTEST's dashboard: dytest dashboard ARGS"));
         return command;
     }
 
