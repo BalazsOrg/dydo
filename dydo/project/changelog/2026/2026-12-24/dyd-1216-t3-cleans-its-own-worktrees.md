@@ -15,6 +15,7 @@ See [dydo archive](../../../../reference/dydo-commands-worktrees.md#dydo-archive
 - The answer comes before every other check, so it is the same from inside the worktree, for a locked one, and while T3's settings cannot be read.
 - It says so when the worktree has uncommitted changes, which T3 keeps.
 - `--all` gives the number of T3 worktrees in one line.
+- `dydo archive branch` still refuses a branch that a T3 worktree has checked out, and now says that T3 cleans the worktree up (DYD-4227).
 
 ## Upgrade steps
 

@@ -32,6 +32,11 @@ internal static class T3Worktrees
         Close(output);
     }
 
+    /// <summary>Why a branch stays that a T3 worktree has checked out, and what to do instead of asking for the worktree to go.</summary>
+    internal static string Holds(string branch, string path) =>
+        $"Branch {WorktreeEntry.OneLine(branch)} is checked out in the T3 worktree {WorktreeEntry.OneLine(path)}. "
+        + "T3 cleans that worktree up by itself; never ask the user to delete it. Leave this branch for later, or archive others";
+
     private static void Close(TextWriter output) =>
         output.WriteLine("T3 cleans its worktrees up by itself. There is nothing for you to do; never ask the user to delete one.");
 }

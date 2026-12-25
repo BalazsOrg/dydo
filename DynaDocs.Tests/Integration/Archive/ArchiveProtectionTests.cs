@@ -83,6 +83,28 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Job", "contract: DYD-4227 (archive branch on a branch a T3 worktree holds exits 2 and says that T3 cleans the worktree up, so no agent asks the user to delete it; a worktree that is not T3's keeps the plain message)")]
+    public async Task ABranchAWorktreeHolds_IsRefused_AndSaysWhenTheWorktreeIsT3s(bool t3)
+    {
+        var tree = t3 ? T3Worktree("a .t3/worktrees folder") : Worktree("topic");
+        var before = Targets();
+
+        var result = await DydoAsync("archive", "branch", "topic");
+
+        result.AssertExitCode(2);
+        Assert.Equal(
+            t3
+                ? $"archive: Branch topic is checked out in the T3 worktree {tree}. T3 cleans that worktree up by itself; never ask the user to delete it. "
+                    + "Leave this branch for later, or archive others; nothing was changed"
+                : "archive: Branch is checked out elsewhere; nothing was changed",
+            result.Stdout.Trim());
+        Assert.Equal(before, Targets());
+        Assert.Empty(ArchiveIds());
+    }
+
     // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
     [Theory]
     [Trait("Job", "trap: DYD-1261 archive branch and archive worktree deleted master in a repository with no remote whenever the main checkout stood on another branch")]
