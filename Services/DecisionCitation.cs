@@ -13,10 +13,11 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
     {
         var yaml = FrontmatterParser.ExtractYamlBlock(content)?.ReplaceLineEndings("\n") ?? "";
         var seen = new HashSet<string>();
+        var lines = new LineCounter(yaml);
         foreach (Match field in Fields().Matches(yaml))
         {
             var name = field.Groups["name"].Value;
-            var line = yaml.AsSpan(0, field.Index).Count('\n') + LinesBeforeFields;
+            var line = lines.Before(field.Index) + LinesBeforeFields;
             foreach (var citation in seen.Add(name) ? ReadField(name, field.Groups["value"].Value, line) : [new(line, name, null)])
                 yield return citation;
         }
@@ -49,14 +50,14 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
     {
         var list = FlowList().Match(value);
         if (!list.Success) return [(0, null)];
-        return list.Groups["entry"].Captures
-            .Select(entry => (value.AsSpan(0, entry.Index).Count('\n'), Scalar(entry.Value)));
+        var lines = new LineCounter(value);
+        return list.Groups["entry"].Captures.Select(entry => (lines.Before(entry.Index), Scalar(entry.Value)));
     }
 
     private static IEnumerable<(int Offset, string? Text)> BlockEntries(string value)
     {
         var lines = value.Split('\n');
-        var entries = new List<(int Offset, string? Raw)>();
+        var entries = new List<(int Offset, List<string>? Lines)>();
         var indent = -1;
         for (var i = 1; i < lines.Length; i++)
         {
@@ -65,13 +66,26 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
             if (text.Length == 0 || text[0] == '#' && (entries.Count == 0 || depth <= indent)) continue;
             if (indent < 0) indent = depth;
             if (depth == indent && IsItem(text))
-                entries.Add((i, text[1..]));
+                entries.Add((i, [text[1..]]));
             else if (depth > indent && entries.Count > 0)
-                entries[^1] = (entries[^1].Offset, entries[^1].Raw is { } start ? $"{start}\n{lines[i]}" : null);
+                entries[^1].Lines?.Add(lines[i]);
             else
                 entries.Add((i, null));
         }
-        return entries.Select(entry => (entry.Offset, entry.Raw is { } raw ? Scalar(raw) : null));
+        return entries.Select(entry => (entry.Offset, entry.Lines is { } parts ? Scalar(string.Join('\n', parts)) : null));
+    }
+
+    private sealed class LineCounter(string text)
+    {
+        private int _index;
+        private int _lines;
+
+        public int Before(int index)
+        {
+            _lines += text.AsSpan(_index..index).Count('\n');
+            _index = index;
+            return _lines;
+        }
     }
 
     private static bool IsItem(ReadOnlySpan<char> text) => text[0] == '-' && (text.Length == 1 || char.IsWhiteSpace(text[1]));
