@@ -51,13 +51,16 @@ test('the toolbar theme control overrides the OS, persists across reload and ret
   await expect(page.getByRole('button', { name: 'System theme' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+/** A line from an open blocker; a closed one's is muted. */
+const OPEN_BLOCK = '.edge-blocks[style*="--edge-blocks"]';
+
 test('light keeps today\'s colours; dark themes the canvas, cards and edges and glows only started issues', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openScenario(page);
   const light = {
     toolbar: await colorOf(page, '.toolbar', 'background-color'),
     canvas: await colorOf(page, 'html', 'background-color'),
-    edge: await colorOf(page, '.edge-blocks', 'stroke'),
+    edge: await colorOf(page, OPEN_BLOCK, 'stroke'),
     glow: await colorOf(page, '.plate.started > .plate-header', 'box-shadow'),
     edges: [await colorOf(page, 'html', '--edge-muted'), await colorOf(page, 'html', '--edge-related')],
   };
@@ -66,7 +69,7 @@ test('light keeps today\'s colours; dark themes the canvas, cards and edges and 
   await choose(page, 'Dark');
   expect(await colorOf(page, 'html', 'background-color')).toBe('rgb(15, 16, 17)');
   expect(await colorOf(page, '.toolbar', 'background-color')).not.toBe(light.toolbar);
-  expect(await colorOf(page, '.edge-blocks', 'stroke')).not.toBe(light.edge);
+  expect(await colorOf(page, OPEN_BLOCK, 'stroke')).not.toBe(light.edge);
   expect(await colorOf(page, '.react-flow__controls-button', 'background-color')).not.toBe('rgb(255, 255, 255)');
   expect(await colorOf(page, '.react-flow__minimap', 'background-color')).not.toBe('rgb(255, 255, 255)');
   // DYD-265 is Implementing (#f2994a): a hairline and a soft halo in its colour.

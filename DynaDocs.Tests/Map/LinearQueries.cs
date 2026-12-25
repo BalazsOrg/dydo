@@ -1,12 +1,14 @@
 namespace DynaDocs.Tests.Map;
 
+using System.Text.RegularExpressions;
+
 /// <summary>
 /// What each query dydo sends must select, for <see cref="FakeLinear"/>'s answers to be what Linear would
 /// send it: every field the fake answers with and dydo reads, and every cursor and id bound to its
 /// variable. A query missing any of them is refused, as Linear would leave the field out. An issue's
 /// labels are read ten at a time and never followed (DR 063 §2), so their <c>first: 10</c> is required.
 /// </summary>
-internal static class LinearQueries
+internal static partial class LinearQueries
 {
     private const string Issue = """
         id identifier title url archivedAt priority createdAt completedAt canceledAt
@@ -35,7 +37,7 @@ internal static class LinearQueries
 
     // What the board and the map compute from besides: signs of life, thread links, verdicts and the parent's state.
     private const string Work = $$"""
-        {{Issue}} {{Links}} updatedAt
+        {{Issue}} {{Links}}
         parent { state { type } labels(first: 10) { nodes { name color } } }
         attachments { nodes { createdAt title url } {{PageInfo}} } {{Comments}}
         """;
@@ -85,6 +87,17 @@ internal static class LinearQueries
         ["MapAncestors"] = $$"""
             query MapAncestors($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
             """,
+        // The Reviews closed before the window that may judge a drawn ticket (DYD-3873).
+        ["MapReviewsOf"] = $$"""
+            query MapReviewsOf($after: String) { issues(after: $after) { nodes { id identifier title parent { id } } {{PageInfo}} } }
+            """,
+        // An entry takes in later changes, so its updatedAt is the last change and its createdAt is not (DYD-3872).
+        ["LastChanges"] = $$"""
+            query LastChanges($after: String) { issues(after: $after) { nodes { id history(first: 1, orderBy: updatedAt) { nodes { updatedAt } } } {{PageInfo}} } }
+            """,
+        ["MapOlderReviews"] = $$"""
+            query MapOlderReviews($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
+            """,
         ["MapLinkedIssues"] = $$"""
             query MapLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
@@ -121,6 +134,25 @@ internal static class LinearQueries
     public static bool AsksForCompletedReviews(LinearCall call) =>
         Flat(call.Query).Contains(Flat(CompletedReviews), StringComparison.Ordinal);
 
+    /// <summary>
+    /// Whether <paramref name="call"/> asks for this older Review: by its id, by its parent's, or by a piece of its title.
+    /// The rest of the filter is the same in every such call, and one without it asks for nothing.
+    /// </summary>
+    public static bool AsksForTheReview(LinearCall call, int number, string title, int? parent)
+    {
+        var query = Flat(call.Query);
+        return query.Contains(Flat($$$"""{ project: { id: { eq: "{{{LinearJson.ProjectId}}}" } } }, {{{CompletedReviews}}}, { completedAt: { lt: "-P3D" } }"""), StringComparison.Ordinal)
+            && (Ids(query.Replace("{parent:{id:", "{parent:{", StringComparison.Ordinal), "{id:{in:[").Contains($"\"id-{number}\"", StringComparison.Ordinal)
+                || (parent is { } above && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{above}\"", StringComparison.Ordinal))
+                || TitlePiece().Matches(call.Query).Any(piece => title.Contains(piece.Groups[1].Value, StringComparison.Ordinal)));
+    }
+
+    private static string Ids(string query, string opening) =>
+        query.IndexOf(opening, StringComparison.Ordinal) is >= 0 and var at ? query[at..query.IndexOf(']', at)] : "";
+
+    [GeneratedRegex("""title: \{ contains: "([^"]+)" \}""")]
+    private static partial Regex TitlePiece();
+
     /// <summary>Why Linear would not answer <paramref name="call"/> as the fake does, or null.</summary>
     public static string? Refusal(LinearCall call)
     {
@@ -128,6 +160,9 @@ internal static class LinearQueries
             return $"unknown operation '{call.Operation}'";
         if (GraphQLShape.Missing(call.Query, required) is { } missing)
             return $"{call.Operation} lacks {missing}";
+        // Whether Linear takes one is unknown, so dydo never sends it (DYD-4604).
+        if (Flat(call.Query).Contains("in:[]", StringComparison.Ordinal))
+            return $"{call.Operation} filters on an empty list";
         return GraphQLShape.RequiredVariables(call.Query).FirstOrDefault(name => call.Var(name) is null) is { } unbound
             ? $"{call.Operation} sent no ${unbound}"
             : null;

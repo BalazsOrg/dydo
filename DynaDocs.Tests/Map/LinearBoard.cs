@@ -100,13 +100,24 @@ internal sealed class LinearBoard
 
     private string At(int minute) => _today.AddMinutes(minute).ToString("O");
 
+    private static DateTimeOffset Changed(Item issue) => DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes);
+
+    // A comment moves Linear's updatedAt, and leaves no trace in the ticket's history (read live on 2026-12-25).
+    private string Updated(Item issue) => Of(_comments, issue.Number)
+        .Select(comment => JsonDocument.Parse(comment).RootElement.GetProperty("createdAt").GetDateTimeOffset())
+        .Append(Changed(issue)).Max().ToString("O");
+
     private LinearBoard Relate(string type, int from, int to, string? id)
     {
         _relations.Add((id ?? $"r-{type}-{from}-{to}", type, from, to));
         return this;
     }
 
-    public void ServeOn(FakeLinear linear) => linear.Serve(Answer);
+    public void ServeOn(FakeLinear linear)
+    {
+        linear.Serve(Answer);
+        linear.Lookup = Answer;
+    }
 
     public string Answer(LinearCall call)
     {
@@ -117,7 +128,16 @@ internal sealed class LinearBoard
             return Linked(call.Query);
 
         var window = LinearQueries.AsksForTheMapWindow(call);
-        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
+        if (call.Operation == "LastChanges")
+            return LinkedPage([.. Named(call.Query).Select(issue => $$"""
+                "id":"id-{{issue.Number}}","history":{"nodes":[{"updatedAt":"{{Changed(issue):O}}"}]}
+                """)]);
+
+        if (call.Operation == "MapReviewsOf")
+            return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && LinearQueries.AsksForTheReview(call, issue.Number, issue.Title ?? "", issue.Parent)
+                && OnBoard(issue) && !OnMap(issue)));
+
+        if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
 
         if (call.Operation == "FreeLinkedIssues")
@@ -179,7 +199,7 @@ internal sealed class LinearBoard
     {
         var comments = Of(_comments, issue.Number).ToList();
         return $$"""
-            "updatedAt":"{{DateTimeOffset.UtcNow.AddMinutes(-issue.QuietMinutes):O}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
+            "updatedAt":"{{Updated(issue)}}","attachments":{{Connection(string.Join(",", Of(_attachments, issue.Number)))}},
             "comments":{{Connection(string.Join(",", comments.Take(CommentsRead)), more: comments.Count > CommentsRead, cursor: "k1")}}
             """;
     }

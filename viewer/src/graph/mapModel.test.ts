@@ -109,8 +109,8 @@ describe('buildMapModel edges', () => {
   it('draws blocks from blocker to blocked, muted when the blocker is closed', () => {
     const graph = makeGraph(tree, [blocks('X', 'C'), blocks('A', 'X')]);
     expect(buildMapModel(graph, expanded).edges).toEqual([
-      { id: 'blocks:X->C', type: 'blocks', source: 'X', target: 'C', muted: false },
       { id: 'blocks:A->X', type: 'blocks', source: 'A', target: 'X', muted: true },
+      { id: 'blocks:X->C', type: 'blocks', source: 'X', target: 'C', muted: false },
     ]);
   });
 

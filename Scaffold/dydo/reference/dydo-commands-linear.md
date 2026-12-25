@@ -61,16 +61,18 @@ quietly; reduced motion keeps the viewing window without motion.
 
 The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
-shown sits under it. Linear filters the read on state and closing time, so older closed tickets cost
-nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
-drawn only when both its ends are. Archived tickets are never shown.
+shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
+paged ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, and the completed
+Reviews that judge it, for the verdict. A blocker or related ticket in another Project follows the same
+3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
 
 One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
 between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
 blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
 as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
 neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
-opened, on every drawing; nothing stores a position.
+opened, on every drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
 
 A card also says what Linear records of the work on its ticket, by the same rules as the
 [board](#board), so the two agree:
@@ -124,8 +126,8 @@ the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 
 `dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
 proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
-merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
-work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so no other
+closed ticket is paged. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
@@ -142,8 +144,10 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 | `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
 
-Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
-comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Quiet time runs from the last change in the ticket's Linear history, or from its newest `liveness <UTC time>: <outcome>` comment when that
+is later ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 14).
+So such a comment silences the finding for 2 hours. No other comment does, nor a reply, unless
+Linear records a change with it, such as the link it adds to a ticket the comment names.
 Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
 stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
 ticket. A should or a nit is no part, because it waits by design.

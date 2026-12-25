@@ -56,8 +56,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled', 'duplicate'];
 const graphs = readdirSync(new URL('.', import.meta.url)).filter((name) => name.startsWith('graph-'));
 
-function expectContractIssue(issue: Issue): void {
-  expect(Object.keys(issue).sort()).toEqual(['assignee', 'closedAt', 'createdAt', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url', 'work']);
+/** An issue as its file holds it: the contract's fields but the three that `loadGraph` derives. */
+function expectCapturedIssue(issue: Issue): void {
+  expect(Object.keys(issue).sort()).toEqual(['assignee', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url']);
   expect(issue.id).toMatch(UUID);
   expect(STATE_TYPES).toContain(issue.state.type);
   expect(issue.state.color).toMatch(/^#[0-9a-f]{6}$/);
@@ -69,12 +70,12 @@ function expectContractIssue(issue: Issue): void {
 }
 
 describe.each(graphs)('%s', (name) => {
-  const graph = loadGraph(name);
+  const graph = load<Graph>(name);
   const ids = new Set([...graph.issues, ...graph.external].map((issue) => issue.id));
 
   it('holds contract-shaped issues only', () => {
     expect(Object.keys(graph).sort()).toEqual(['external', 'issues', 'project', 'relations']);
-    [...graph.issues, ...graph.external].forEach(expectContractIssue);
+    [...graph.issues, ...graph.external].forEach(expectCapturedIssue);
     graph.issues.forEach((issue) => expect(issue.project?.id).toBe(graph.project.id));
     graph.external.forEach((issue) => expect(issue.project?.id).not.toBe(graph.project.id));
   });

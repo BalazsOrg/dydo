@@ -197,7 +197,8 @@ public sealed class SurveyBoardTests : IDisposable
         _board.Add(1);
         Assert.Contains("Todo", Row(1));
 
-        Assert.Equal(["BoardIssues", "BoardIssues"], Linear.Calls.Select(call => call.Operation));
+        // Only a started ticket's last change is looked up.
+        Assert.Equal(["BoardIssues", "LastChanges", "BoardIssues"], Linear.Calls.Select(call => call.Operation));
         Assert.Equal(before, _case.Env.Listing());
     }
 
