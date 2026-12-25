@@ -309,14 +309,14 @@ function fixture(t) {
     const defaults = extra.includes("--engine") ? [] : ["--engine", "kokoro", "--voice", "af_heart"];
     const result = spawnSync(process.execPath, ["--import", "./tools.mjs", script, verb, ...(input[verb] ?? []),
       ...defaults, ...extra], {
-      cwd: root, encoding: "utf8", timeout: 15000, env: { ...process.env, ANIMATIC_HOME: root, PLAYWRIGHT_BROWSERS_PATH: file("browsers"), ...programs, ...env },
+      cwd: root, encoding: "utf8", timeout: 15000, killSignal: "SIGKILL", env:{ ...process.env, ANIMATIC_HOME: root, PLAYWRIGHT_BROWSERS_PATH: file("browsers"), ...programs, ...env },
     });
     if (result.error) throw result.error;
     return { status: result.status, output: result.stdout + result.stderr };
   }
   function repairUntilVerification(approved) {
     return fork(script, ["setup", "--engine", "kokoro", "--voice", "af_heart", ...approved], {
-      execArgv: ["--import", "./tools.mjs"], cwd: root, silent: true, timeout: 15000,
+      execArgv: ["--import", "./tools.mjs"], cwd: root, silent: true, timeout: 15000, killSignal: "SIGKILL",
       env: { ...process.env, ...programs, ANIMATIC_HOME: root },
     });
   }

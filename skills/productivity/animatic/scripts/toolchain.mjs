@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import v8 from "node:v8";
 import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion } from "./media.mjs";
@@ -25,6 +26,10 @@ function effectiveHome(dir) {
 const HOME = effectiveHome(path.resolve(process.env.ANIMATIC_HOME ?? path.join(os.homedir(), ".cache", "animatic")));
 const KOKORO_VOICE = "af_heart";
 const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
+
+// Node 26 can hang for ever in process.exit: a thread compiling baseline code waits for a garbage collection that
+// only the exiting main thread could run. So that code is compiled on the main thread.
+v8.setFlagsFromString("--no-concurrent-sparkplug");
 
 const die = (message, code = 1) => {
   console.error(`animatic: ${message}`);
