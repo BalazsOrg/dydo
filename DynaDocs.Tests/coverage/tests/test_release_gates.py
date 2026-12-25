@@ -3,9 +3,11 @@ import contextlib
 import fnmatch
 import io
 import json
+import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -234,6 +236,53 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertTrue(fnmatch.fnmatch(upload["name"], steps[0]["with"]["pattern"]), upload["name"])
         self.assertIn("sha256sum * > checksums.txt", steps[1]["run"])
         self.assertEqual("artifacts/*", steps[2]["with"]["files"])
+
+    def test_the_release_archives_are_checked_before_anything_publishes(self):
+        """Job: contract: DYD-4571, release and nuget wait for a job that checks all five archives for their notices."""
+        job = jobs(ROOT / ".github/workflows/release.yml")["lint-packages"]
+        self.assertIn("build", {item.strip() for item in job["needs"].strip("[]").split(",")})
+        check = next(step["run"] for step in job["steps"] if "archives" in step.get("run", ""))
+        self.assertIn("lint/check-packages.sh", check)
+        self.assertIn("dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz", check)
+        self.assertIn("dydo-win-x64.zip", check)
+
+
+@unittest.skipIf(os.name == "nt", "the check runs in bash on Linux")
+class ArchiveNoticesTests(unittest.TestCase):
+    DOTNET = "third-party-notices/dotnet-third-party-notices.txt"
+    PARTS = ("zlib-ng", "libunwind based code", "xxHash")
+
+    def check(self, change=lambda files: None):
+        files = {"dydo": b"program", "LICENSE": (ROOT / "LICENSE").read_bytes(),
+                 self.DOTNET: "".join(f"License notice for {part}\r\n" for part in self.PARTS).encode()}
+        files.update({f"third-party-notices/{path.name}": path.read_bytes() for path in (ROOT / "third-party-notices").glob("*.md")})
+        change(files)
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "dydo-linux-x64.tar.gz"
+            with tarfile.open(archive, "w:gz") as opened:
+                for name, content in files.items():
+                    entry = tarfile.TarInfo(f"./{name}")
+                    entry.size = len(content)
+                    opened.addfile(entry, io.BytesIO(content))
+            return subprocess.run(["bash", str(ROOT / "lint/check-packages.sh"), str(archive)], capture_output=True, text=True, check=False)
+
+    def test_an_archive_with_the_licence_and_every_notice_passes(self):
+        """Job: contract: DYD-4571, a complete release archive passes."""
+        done = self.check()
+        self.assertEqual(0, done.returncode, done.stderr)
+
+    def test_an_archive_that_lacks_a_notice_fails_and_names_it(self):
+        """Job: trap: DYD-4571, the 3.6.0 archives held the program alone, and nothing noticed."""
+        cases = {name: lambda files, name=name: files.pop(name) for name in ("dydo", "LICENSE", self.DOTNET, "third-party-notices/elkjs.md")}
+        cases["another third-party-notices/elkjs.md"] = lambda files: files.update({"third-party-notices/elkjs.md": b"# elkjs\n"})
+        cases["another LICENSE"] = lambda files: files.update({"LICENSE": b""})
+        # ASP.NET Core's pack has notices too, for other code: the first draft of the packing took those.
+        cases["no notice for zlib-ng"] = lambda files: files.update({self.DOTNET: b"License notice for corefx\n"})
+        for name, change in cases.items():
+            with self.subTest(case=name):
+                done = self.check(change)
+                self.assertEqual(1, done.returncode, done.stdout)
+                self.assertIn(name, done.stderr)
 
 
 if __name__ == "__main__":

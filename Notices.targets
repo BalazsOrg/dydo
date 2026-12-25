@@ -1,0 +1,29 @@
+<Project>
+    <!-- .NET's own third-party notices are not in this repository. They come from the .NET package that is
+         shipped, so they are always that version's. lint/check-packages.sh fails when they are missing. -->
+    <PropertyGroup>
+        <DotnetNotices>third-party-notices/dotnet-third-party-notices.txt</DotnetNotices>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddDotnetNoticesToPackage</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+
+    <!-- The tool package ships System.IO.Hashing's assembly, whose package holds the notices. -->
+    <Target Name="AddDotnetNoticesToPackage" DependsOnTargets="ResolvePackageAssets">
+        <ItemGroup>
+            <_HashingAssembly Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'System.IO.Hashing'" />
+            <TfmSpecificPackageFile Include="@(_HashingAssembly->'%(RootDir)%(Directory)../../THIRD-PARTY-NOTICES.TXT')" PackagePath="$(DotnetNotices)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- A release archive is the native publish folder. The .NET runtime is compiled into its program, and the
+         runtime pack holds the notices. The SDK also resolves ASP.NET Core's pack, whose notices are others. -->
+    <Target Name="AddNoticesToNativePublish" AfterTargets="ComputeResolvedFilesToPublishList"
+            Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(_IsPacking)' != 'true'">
+        <ItemGroup>
+            <_ThirdPartyNotice Include="$(MSBuildThisFileDirectory)third-party-notices/*.md" />
+            <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)LICENSE" RelativePath="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+            <ResolvedFileToPublish Include="@(_ThirdPartyNotice)" RelativePath="third-party-notices/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+            <_NativeRuntimePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+            <ResolvedFileToPublish Include="@(_NativeRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" RelativePath="$(DotnetNotices)" CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+</Project>
