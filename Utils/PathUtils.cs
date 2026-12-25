@@ -35,15 +35,6 @@ public static partial class PathUtils
         return result;
     }
 
-    /// <summary>
-    /// On Windows, a full path in Git Bash's spelling as the drive's own: <c>/c/Users</c> is <c>C:/Users</c>
-    /// (DYD-4270). Every other path, and every path elsewhere, is returned as written.
-    /// </summary>
-    public static string FromGitBash(string path) =>
-        OperatingSystem.IsWindows() && path.Length >= 3 && path[0] == '/' && char.IsAsciiLetter(path[1]) && path[2] == '/'
-            ? $"{char.ToUpperInvariant(path[1])}:{path[2..]}"
-            : path;
-
     public static string NormalizePath(string path)
     {
         return path.Replace('\\', '/');
