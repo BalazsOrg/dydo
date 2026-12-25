@@ -151,21 +151,21 @@ class StaticVerdictTests(unittest.TestCase):
         (self.root / release_static.RESULTS / "node-static.json").unlink()
         self.assertEqual(2, self.verdict()[0])
 
-    def test_a_ci_job_judges_only_the_stack_it_measured(self):
-        """Job: contract: DR 068 G5, a CI job measures one stack and judges that stack's changed files, never an
-        unmeasured stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
+    def test_a_run_of_one_stack_judges_only_that_stack(self):
+        """Job: contract: DR 068 G5, a run of one stack judges that stack's changed files, never an unmeasured
+        stack; a stack the manifest does not gate is refused, so a typo cannot pass."""
         static = {"static": {"state": "configured"}}
         self.write(f"{TOOLS}/code_check.json", json.dumps({"stacks": [
             {"name": "node", "capabilities": static}, {"name": "python", "capabilities": static}]}))
         self.commit("three")
         self.judge([{"gate": "cognitive", "path": "new.js"}])
 
-        def ci(since, stack):
+        def one(since, stack):
             return quiet(lambda: release_static.main(["--since", since, "--stack", stack], self.root))[0]
-        self.assertEqual(1, ci("v1.0.0", "node"))
-        self.assertEqual(0, ci("HEAD^", "node"), "new.js did not change since")
-        self.assertEqual(2, ci("v1.0.0", "python"), "python was not measured")
-        self.assertEqual(2, ci("v1.0.0", "pyton"))
+        self.assertEqual(1, one("v1.0.0", "node"))
+        self.assertEqual(0, one("HEAD^", "node"), "new.js did not change since")
+        self.assertEqual(2, one("v1.0.0", "python"), "python was not measured")
+        self.assertEqual(2, one("v1.0.0", "pyton"))
 
     def test_a_tag_whose_release_was_refused_is_never_the_baseline(self):
         """Job: trap: DYD-3777, a refused v* tag became the baseline, so what it was refused for passed next time."""
@@ -198,6 +198,23 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertNotIn("continue-on-error", workflow[name])
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
+
+    def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
+        """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
+        clone merged green that would have stopped the release."""
+        release = jobs(ROOT / ".github/workflows/release.yml")["validation"]["steps"]
+        path = ROOT / ".github/workflows/static-gate.yml"
+        [gate] = jobs(path).values()
+        self.assertIn("\n  pull_request:\n", path.read_text(encoding="utf-8"))
+        self.assertNotIn("if", gate)
+        measure, judge = [step for step in gate["steps"] if "static" in step.get("run", "") and "code_check" in step["run"]
+                          or "release_static" in step.get("run", "")]
+        for step, same in ((measure, "code_check.py gate static"), (judge, "release_static.py")):
+            with self.subTest(step=step["name"]):
+                [released] = [step["run"] for step in release if same in step.get("run", "")]
+                self.assertEqual(released.replace("Scripts/python.exe", "bin/python"), step["run"])
+                self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", judge)
 
     def test_the_stack_records_give_the_address_of_the_plugin_the_release_carries(self):
         """Job: contract: DYD-4214, a project installs eslint-plugin-dydo from the GitHub release at its dydo version."""
