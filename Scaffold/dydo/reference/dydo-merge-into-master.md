@@ -27,7 +27,7 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
 - **What guards the branch.** The PR changes no path that `guardPaths` lists, and never a `dydo.json` in any
   folder, whatever the case, since dydo reads the nearest one. A name that a file system may read as
   a listed path or as `dydo.json` counts too, such as `dydo.jſon` or `.github` with an invisible character in it.
-  Another letter, as in `.githubé`, makes another name. The list
+  In a listed path, another letter makes another name, as in `.githubé`. The list
   is read from `dydo.json` in the pinned commit of the default branch, so a PR cannot take itself off it. A moved file counts under both its names. Without a readable list, or with
   an entry that matches no file there, every PR is refused.
 - **The branch's rules.** The branch has no classic branch protection, and its rulesets ask for nothing but
