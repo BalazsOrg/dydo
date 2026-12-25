@@ -19,7 +19,7 @@ two cards the chain's own link stays apart from the rest. The
 [command reference](../../../../reference/dydo-commands-linear.md#dydo-map) states the order.
 
 Covers DYD-3959, DYD-3864, DYD-3958, DYD-4006, DYD-3952, DYD-4007, DYD-3932, DYD-4685, DYD-4679, DYD-4680,
-DYD-4696, DYD-4694 and DYD-4695.
+DYD-4696, DYD-4694, DYD-4695 and DYD-4726.
 
 ## Files Changed
 

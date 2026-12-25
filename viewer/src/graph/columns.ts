@@ -40,40 +40,54 @@ function outwards(links: SiblingLink[]): SiblingLink[] {
 }
 
 /**
- * Moves tickets right where that makes the lines shorter; the chain keeps its place. It goes over the tickets a fixed
- * number of times and looks only so far behind each, so the work stays in line with tickets and links: a line it could
- * still shorten stays long rather than stop the page.
+ * Moves tickets right where that makes the lines shorter; the chain keeps its place. First whole pieces of tickets that
+ * stand right beside one another, as several blockers of one ticket gain only together, then each ticket with those that
+ * stand right behind it. All it looks at comes out of one allowance in line with tickets and links, and once that is spent
+ * it looks only `REACH` far: a line it could still shorten stays long rather than stop the page.
  */
 function shorten(chain: ReadonlySet<string>, links: AgreedLinks, columns: Map<string, number>): void {
   const columnOf = (id: string) => columns.get(id) ?? 0;
-  const rightToLeft = links.leftToRight().reverse();
-  for (const first of Array.from({ length: SWEEPS }, () => rightToLeft).flat()) {
-    const together = movingWith(first, chain, links, columnOf);
-    // The links among them cancel out, so what is left is how many more go on to the right than come from the left.
-    const gain = together.reduce((sum, id) => sum + links.after(id).length - links.before(id).length, 0);
-    if (gain <= 0) continue;
-    const moving = new Set(together);
-    const onwards = together.flatMap((id) => links.after(id).filter((to) => !moving.has(to)).map((to) => columnOf(to) - columnOf(id) - 1));
-    const by = Math.min(...onwards);
-    together.forEach((id) => columns.set(id, columnOf(id) + by));
+  const sizeOf = (id: string) => 1 + links.after(id).length + links.before(id).length;
+  const rightBehind = (id: string) => links.after(id).filter((to) => columnOf(to) === columnOf(id) + 1);
+  const rightBeside = (id: string) => [...rightBehind(id), ...links.before(id).filter((from) => !chain.has(from) && columnOf(from) === columnOf(id) - 1)];
+  const rightToLeft = links.leftToRight().reverse().filter((id) => !chain.has(id));
+  let allowance = ALLOWANCE * rightToLeft.reduce((sum, id) => sum + sizeOf(id), 0);
+
+  /** Moves a ticket and those joined to it as long as their lines get shorter, and answers with those it looked at. */
+  const slide = (first: string, joined: (id: string) => string[]): string[] => {
+    for (;;) {
+      const limit = sizeOf(first) + Math.max(REACH, allowance);
+      const together = new Set([first]);
+      let seen = 0;
+      for (const id of together) {
+        seen += sizeOf(id);
+        if (chain.has(id) || seen > limit) break;
+        joined(id).forEach((next) => together.add(next));
+      }
+      allowance -= seen;
+      const ids = [...together];
+      // The links among them cancel out, so what is left is how many more go on to the right than come from the left.
+      const gain = ids.reduce((sum, id) => sum + links.after(id).length - links.before(id).length, 0);
+      if (seen > limit || gain <= 0 || ids.some((id) => chain.has(id))) return ids;
+      const onwards = ids.flatMap((id) => links.after(id).filter((to) => !together.has(to)).map((to) => columnOf(to) - columnOf(id) - 1));
+      const by = Math.min(...onwards);
+      ids.forEach((id) => columns.set(id, columnOf(id) + by));
+      if (allowance <= 0) return ids;
+    }
+  };
+
+  const tried = new Set<string>();
+  for (const first of rightToLeft) if (!tried.has(first)) slide(first, rightBeside).forEach((id) => tried.add(id));
+  for (const first of [...rightToLeft, ...rightToLeft]) {
+    // One with no more links on to the right than from the left gains nothing by itself: those behind it have had their try.
+    if (links.after(first).length > links.before(first).length) slide(first, rightBehind);
   }
 }
 
-const SWEEPS = 2;
-/** The most links on to the right that the tickets behind the first may have. */
+/** For each ticket and link of the group, how many the step may look at. */
+const ALLOWANCE = 32;
+/** How many it may still look at beside one ticket once the allowance is spent. */
 const REACH = 64;
-
-/** A ticket and those that stand right behind it, one after another, so have to move with it; none where they cannot move or are too many. */
-function movingWith(first: string, chain: ReadonlySet<string>, links: AgreedLinks, columnOf: (id: string) => number): string[] {
-  const together = new Set([first]);
-  let seen = 0;
-  for (const id of together) {
-    if (id !== first) seen += links.after(id).length;
-    if (chain.has(id) || seen > REACH) return [];
-    links.after(id).filter((to) => columnOf(to) === columnOf(id) + 1).forEach((to) => together.add(to));
-  }
-  return [...together];
-}
 
 /** Links that can all go right at once, and an order of the tickets in which they do. */
 class AgreedLinks {
