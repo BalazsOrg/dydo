@@ -75,7 +75,7 @@ init mode.
 | `dydo check`, `dydo fix`, `dydo index`, `dydo graph` | Maintain the documentation tree. |
 | `dydo guard` | Evaluate hook rules and nudges. |
 | `dydo validate` | Validate local configuration and nudges. |
-| `dydo gap-check` | Run the test runner configured in `dydo.json`. |
+| `dydo code-check` | Run the project's check runner configured in `dydo.json`. |
 | `dydo test` | Run `dytest run`, `dytest gate` or `dytest dashboard` (needs DYTEST `v0.2.0` on PATH). |
 | `dydo mode` | List or set this machine's mode flags. |
 | `dydo archive clean` | Remove linked worktrees, archiving their uncommitted work first. |

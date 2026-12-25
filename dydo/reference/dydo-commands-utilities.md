@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/ValidateCommand.cs", "Commands/GapCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs"]
+explains: ["Commands/ValidateCommand.cs", "Commands/CodeCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs"]
 area: reference
 type: reference
 ---
@@ -38,20 +38,25 @@ This validates dydo's local configuration. It does not validate or provision Lin
 
 ## Testing Command
 
-### dydo gap-check
+### dydo code-check
 
-Run the project-configured coverage gap check.
+Run the project's own check runner, the one its `dydo.json` names.
 
 ```bash
-dydo gap-check
-dydo gap-check --force-run
+dydo code-check
+dydo code-check --force-run
 ```
 
 The nearest `dydo.json` must contain `testing.runner`: a nonempty string array whose first item is
-the executable and whose remaining items are fixed arguments. `dydo gap-check` starts it directly in
+the executable and whose remaining items are fixed arguments. `dydo code-check` starts it directly in
 the configuration directory and appends every caller argument exactly as supplied. `--force-run`
 above is such an argument: dydo's example runner defines it, and dydo itself has no such option. Its exit code is the
 runner's exit code; configuration, startup, and cancellation failures exit `2`.
+
+`dydo gap-check` is the command's old name. It stays as a compatibility alias through 4.0.0: it runs the
+same runner with the same arguments, output, exit code and cancellation. Only dydo's own error lines
+differ, because they start with the name the caller typed. Help and shell completion show only
+`dydo code-check`.
 
 ### dydo test
 

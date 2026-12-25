@@ -54,7 +54,7 @@ public static class HelpCommand
         Console.WriteLine();
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");
-        Console.WriteLine("  gap-check [args]       Run the configured coverage gap check");
+        Console.WriteLine("  code-check [args]      Run the project's check runner, testing.runner in dydo.json");
         Console.WriteLine("  test [args]            Run dytest run [args]; needs DYTEST on PATH");
         Console.WriteLine("  test gate [args]       Run dytest gate [args]");
         Console.WriteLine("  test dashboard [args]  Run dytest dashboard [args]");

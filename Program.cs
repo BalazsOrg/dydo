@@ -25,7 +25,7 @@ internal static class Program
             }
         }
 
-        if (args.Length > 0 && (args[0] == "gap-check" || args[0] == "statechart" && !args.Skip(1).Any(argument => argument is "--help" or "-h" or "-?")))
+        if (CodeCheckCommand.IsInvocation(args) || args.Length > 0 && args[0] == "statechart" && !args.Skip(1).Any(argument => argument is "--help" or "-h" or "-?"))
         {
             using var cancellation = new CancellationTokenSource();
             if (args[0] == "statechart" && Environment.GetEnvironmentVariable("DYDO_STATECHART_NPM_LIFETIME") == "1")
@@ -40,7 +40,7 @@ internal static class Program
             {
                 return args[0] == "statechart"
                     ? await StatechartCommand.ExecuteAsync(args[1..], Environment.CurrentDirectory, cancellation.Token)
-                    : await GapCheckCommand.ExecuteAsync(args[1..], Environment.CurrentDirectory, cancellation.Token);
+                    : await CodeCheckCommand.ExecuteAsync(args[0], args[1..], Environment.CurrentDirectory, cancellation.Token);
             }
             finally
             {
