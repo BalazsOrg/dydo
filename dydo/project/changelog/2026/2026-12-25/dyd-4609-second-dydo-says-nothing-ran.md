@@ -20,4 +20,5 @@ the runner or DYTEST. See [the testing commands](../../../../reference/dydo-comm
 
 - `Commands/ForwardedCommand.cs`, `Commands/CodeCheckCommand.cs`, `Commands/TestCommand.cs`
 - `DynaDocs.Tests/EndToEnd/ForwardedCommandProcessTests.cs`
-- `dydo/reference/dydo-commands-utilities.md` and this entry
+- `dydo/reference/dydo-commands-utilities.md` with its `Scaffold/` copy, which states this rule and DYD-4616's since DYD-4706,
+  and this entry

@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/BuildOutput.cs", "Services/CleanWarning.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
+explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/BuildOutput.cs", "Services/CleanWarning.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs", "Services/RemoteGit.cs"]
 area: reference
 type: reference
 ---

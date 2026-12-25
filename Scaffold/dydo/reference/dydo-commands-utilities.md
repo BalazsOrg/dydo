@@ -37,6 +37,9 @@ This validates dydo's local configuration. It does not validate or provision Lin
 
 ## Testing Command
 
+`dydo code-check` and `dydo test` run only when their name is the first word after `dydo`. A command
+line that names them after a second `dydo`, or after a path to it, prints an error and exits `2`.
+
 ### dydo code-check
 
 Run the project's own check runner, the one its `dydo.json` names.
@@ -96,6 +99,8 @@ a musl system, such as Alpine, is refused. On Linux it keeps its temporary files
 Missing prerequisites produce a locked JSON plan and saved request with exit `3`;
 the initial invocation starts no installer. A verified ready invocation checks the
 model without installing. Only complete checker verdicts `0` and `1` publish output.
+`dydo statechart`, `resume` and `install-skill` run only when `statechart` is the first word after
+`dydo`. After a second `dydo`, or a path to it, they print an error and exit `2`, never a verdict.
 
 ### dydo statechart resume
 
