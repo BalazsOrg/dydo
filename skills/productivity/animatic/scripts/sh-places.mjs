@@ -173,7 +173,10 @@ const OPERATORS = {
     endWord(frame);
     frame.words.push("<<<");
   },
-  "<<": (frame, stack) => (stack[0].heredoc = true),
+  "<<": (frame, stack) => {
+    endWord(frame);
+    stack[0].heredoc = true;
+  },
   "(": (frame, stack) => {
     // <( ) and >( ) put a file in the command's word, as $( ) puts text there. A bare ( only groups.
     const substitutes = /[<>]$/.test(frame.word);
@@ -181,7 +184,10 @@ const OPERATORS = {
     else endWord(frame);
     stack.push(shell(")", !substitutes));
   },
-  "((": (frame, stack) => stack.push({ mode: "arithmetic", depth: 2 }),
+  "((": (frame, stack) => {
+    endWord(frame);
+    stack.push({ mode: "arithmetic", depth: 2 });
+  },
   ")": close,
 };
 
