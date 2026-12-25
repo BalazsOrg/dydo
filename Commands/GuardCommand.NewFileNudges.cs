@@ -26,7 +26,7 @@ public static partial class GuardCommand
     {
         foreach (var nudge in nudges)
         {
-            var regex = CompileNudgePattern(nudge.Pattern);
+            var regex = CompiledNudge(nudge.Pattern);
             var match = regex == null ? null : newPaths.Select(p => regex.Match(p)).FirstOrDefault(m => m.Success);
             if (match == null) continue;
 
