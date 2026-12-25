@@ -26,7 +26,8 @@ on it.
    (`npm ls -g dydo` lists it), it stays at 3.5.1 for good, so move it first:
    - Run `dotnet tool install -g dydo`. If `dotnet tool list -g` already lists dydo, run
      `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK and .NET runtime 10.0.14 or a later
-     10.x. `dotnet --list-runtimes` shows yours.
+     10.x. `dotnet --list-runtimes` shows yours. Run these outside your project, because a `global.json`
+     there can stop them.
    - Without the SDK, take the archive for your platform from the GitHub release and put `dydo` on
      `PATH`. It needs no .NET.
    - Then run `npm uninstall -g dydo` if npm had it, open a new shell, and check that `dydo version`
@@ -43,10 +44,16 @@ on it.
    The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
    an older update brought in, and lists them. A copy your project changed stays until you decide, and
    tests your project wrote stay.
+
+   One rule of the updater to narrow: if `dydo.json` records a `dydoVersion`, use only the upgrade steps
+   and merge normalisations of the releases after it, however old a page's base is. Otherwise years-old
+   rules run again and change the project's own wording and punctuation.
 3. **During the merge, follow these moves, splits and rewrites.** Carry the project's edits to the new
    place. Before you remove an old path, search every tracked file for it, code, tests and CI included.
    A project's own test may read the page. Show the user each hit outside the docs and ask before
-   changing it. In historical records keep the words and point only the link at the new page.
+   changing it. In historical records keep the words and point only the link at the new page. A rule you
+   carry over may name things 4.0.0 retired, such as Merge tickets or `Ready to Merge`. Reword it in the
+   new terms, and show the user each one that contradicts the new text.
    - `skills/roles/crew/research/` is now `skills/engineering/research/`. Move an edited copy too:
      two skills with one name stop `setup-skills.mjs`.
    - `dydo/guides/working-tree-contract.md` is now `dydo/guides/working-tree-standard.md`. The text is
@@ -58,13 +65,14 @@ on it.
    - `ticket-captain`, `wayfinder`, `chief-of-staff`, `retro`, `overnight-mode`,
      `linear-workspace-standard.md` and `dydo-glossary.md` are largely rewritten. Where the project
      edited one, take the new text, show the user their edits, and ask where each one goes.
-   - A `dydo/guides/testing-strategy.md` the project wrote itself stays as it is, even if an earlier
-     update recorded it as kept.
+   - A `dydo/guides/testing-strategy.md` the project wrote itself stays, even if an earlier update
+     recorded it as kept. Change only its mentions of removed skills, as in step 4.
    - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. If the project had cut parts of
-     the old file, ask whether those pages stay out.
-   - If `AGENTS.md` is the project's own text, the updater puts dydo's entry point above it. Check that
-     the heading is the project's name, and show the user each of their lines that contradicts the new
-     ones, such as one that names the admiral.
+     the old file, ask whether those pages stay out. If they do, take their rows out of the folder's
+     `README.md` too.
+   - If `AGENTS.md` is the project's own text, put dydo's entry point above it, under the project's name
+     as the heading. Then show the user each of their lines that contradicts the new ones, such as one
+     that names the admiral, and ask about it.
 4. **During the merge, retire these skills.** Remove a copy the project never edited. For an edited one,
    show the user the edits and ask whether they go into the replacement, stay as a skill of the
    project's own, or go. Change each live mention of a removed skill to the replacement. Mentions of a
@@ -103,12 +111,12 @@ on it.
    - `skills/productivity/animatic/kit/house.css`
 
    The check also names the project's own files over the limit, if the update changed as little as one
-   link in them. Show the user that list. For each, they shorten or split it, add it to
-   `token-limit.ignore`, or leave it. A file they leave doesn't hold up the update: the updater's
-   token-limit proof counts as met once each file still named is in the report with their answer.
-   `dydo pr-ready` goes on refusing a branch that changes it, the update's own included. Report that, and
-   don't shorten the user's files to clear it. The user can set another limit with `tokenLimit.tokens` in
-   `dydo.json`.
+   link in them or carried the project's rules into them. `dydo pr-ready` refuses the update's pull
+   request while one is left. Show the user that list and suggest the shortest way through: add each file
+   to `token-limit.ignore`, with the reason "over the limit before 4.0.0" or "holds the project's own
+   rules", and shorten it another day. They can also shorten or split a file now, or set another limit with
+   `tokenLimit.tokens` in `dydo.json`. If they leave a file as it is, the updater's token-limit proof
+   counts as met once the file is in the report with their answer, but `dydo pr-ready` goes on refusing.
 8. **After the merge, take out exceptions for dydo's old tests.** If the project's own test or lint
    settings make an exception for `skills/engineering/statechart/scripts/test`, ask the user and remove it.
 9. **After the merge, move your feature specs.** dydo no longer ships `dydo/reference/working-specs/`. If
@@ -120,7 +128,8 @@ on it.
     <!-- GAP(roster): dydo still ships the placeholder; Balázs's list is open. -->
 11. **After the merge, look at `testing.runner` in `dydo.json`.** dydo now looks for a bare name on `PATH`
     only. If the first item is the plain name of a file in the project, such as `run.sh`, it has to become
-    a path, `./run.sh`. Names of installed programs, such as `python`, stay. The guard protects
+    a path, `./run.sh`. Names of installed programs, such as `python`, stay, if they are on the `PATH`
+    of every machine that runs the checks. The guard protects
     `dydo.json`, so give the user the line to change. Without a `testing.runner`, skip this step.
 12. **After the merge, move scripts from `dydo clean` to `dydo archive clean`,** with the user's OK. The
     arguments stay the same, and `dydo clean --archive` becomes `dydo archive list`. The old name still
@@ -128,8 +137,9 @@ on it.
     nothing, where `dydo clean` exited 2. If the user works in T3 Code, tell them that T3 removes its own
     worktrees only when they turn that on, and that it deletes ignored files such as `.env` without a copy.
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
-    `pr` skill, show the user and change that check's examples: the door line now comes first,
-    `## Merge Danger` became `## Blast Radius`, and `## Independent review` holds one line.
+    `pr` skill, show the user and update the check and its examples. The door line now comes first,
+    `## Merge Danger` became `## Blast Radius`, and `## Independent review` holds one line. A check that
+    reads its rules from the skill's template may otherwise stop looking at the door and the review.
 14. **After activation, tell the user to update every machine before others pull the new hooks.**
     `.claude/settings.json`, `.codex/hooks.json` and `.codex/rules/dydo.rules` change. They go into the
     update's commit, which is the user's.

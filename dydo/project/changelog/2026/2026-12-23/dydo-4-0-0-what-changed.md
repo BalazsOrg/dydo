@@ -34,8 +34,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo archive`** is the one command for removing branches and worktrees. `dydo archive clean` does
   what `dydo clean` did, and the old name still works. It saves uncommitted work first, now including
   files such as `.env`, and `dydo archive restore <id>` brings it back. Entries that `dydo clean` made
-  stay where they are until their 90 days are over, and `restore` reads them too. New entries of
-  `archive branch` and `archive worktree` are kept for 30 days.
+  stay where they are until their 90 days are over, and `restore` reads them too. New entries are kept
+  for 90 days from `archive clean`, and for 30 days from `archive branch` and `archive worktree`.
   - It refuses more than before, for example a worktree in the middle of a merge, or a submodule with
     work its remote lacks. It never deletes the default branch.
   - `archive clean` doesn't save a folder that Git ignores as a whole. The warning names each one as
