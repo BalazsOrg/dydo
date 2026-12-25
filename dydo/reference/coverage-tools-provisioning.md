@@ -87,11 +87,9 @@ patch or a different major version. A host with only 10.0.0–10.0.13 cannot lau
 The SDK version alone does not establish this runtime prerequisite.
 
 The release workflow publishes self-contained NativeAOT archives for win-x64,
-linux-x64, linux-arm64, osx-x64 and osx-arm64. Both direct GitHub-release downloads
-and npm's platform downloader use these same binaries: the patched runtime is
-embedded, so no separate .NET shared runtime is needed. npm's suggested fallback
-on unsupported platforms is the .NET tool and therefore inherits its runtime
-minimum. Local `dotnet run` and ordinary build outputs are framework-dependent;
+linux-x64, linux-arm64, osx-x64 and osx-arm64. The patched runtime is embedded in
+them, so no separate .NET shared runtime is needed. On any other platform the .NET
+tool is the way, with its runtime minimum. Local `dotnet run` and ordinary build outputs are framework-dependent;
 local NativeAOT `dotnet publish` outputs follow the self-contained route. The
 viewer bundle is embedded in the CLI, not another .NET distribution.
 

@@ -20,13 +20,18 @@ half set up.
 ## 1. Install or update dydo
 
 ```bash
-npm install -g dydo
-# or
-dotnet tool install -g dydo
+dotnet tool install -g dydo   # to update: dotnet tool update -g dydo
 dydo version
 ```
 
-Done when `dydo version` prints. An older install is updated the same way.
+This needs the .NET 10 SDK, 10.0.403 or later: dydo runs on .NET 10.0.14, which older ones lack.
+Without the SDK, take the archive for your platform from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
+on your `PATH`.
+npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
+is in place, and open a new shell.
+
+Done when `dydo version` prints the latest release.
 
 ## 2. Initialize a fresh tree, or join an existing one
 
@@ -53,7 +58,7 @@ for Claude Code, and keeps both skill projection lines in `.gitignore`.
 
 Do this before the first agent session: the scaffolded `AGENTS.md` sends a session
 that thinks with the user to the `co-thinker` skill, and every role is a skill. The skills do not
-come with the npm or .NET package, and `dydo init` does not write them.
+come with the package, and `dydo init` does not write them.
 
 1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the
    [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root. A skill is one

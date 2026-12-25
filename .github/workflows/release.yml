@@ -13,29 +13,22 @@
 #      DynaDocs.Tests/Integration/Setup/DownstreamJoinTests.cs init --join and adopt on
 #      the LC fixture in DynaDocs.Tests/TestData/downstream-lc/.
 #   4. Run this workflow with `workflow_dispatch` on master. It runs every job but the
-#      three that publish: release, nuget and npm run only on a pushed `v*` tag.
+#      two that publish: release and nuget run only on a pushed `v*` tag.
 #      `lint-packages` packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks
 #      their contents. Read the full Windows .NET suite's result in `validation`: it
 #      never blocks, and a product bug it shows gets a ticket.
-#   5. Once, before the first tag that carries Dydo.Analyzers and eslint-plugin-dydo,
-#      the maintainer readies both registries; neither package exists there yet.
-#      npm: trusted publishing is set per package, and only on a package that exists. A new
-#      trusted publisher expires unless it publishes within 2 days, so do b and c just before the tag.
-#        a. With npm >= 11.15.0 and account 2FA on, publish a placeholder from a
-#           scratch copy of lint/eslint-plugin-dydo:
-#           `npm version 0.0.0 --no-git-tag-version`, then `npm publish --access public`.
-#        b. `npm trust github eslint-plugin-dydo --file release.yml --repo BalazsOrg/dydo --env npm --allow-publish`,
-#           or npmjs.com > eslint-plugin-dydo > Settings > Trusted Publisher > GitHub
-#           Actions with BalazsOrg, dydo, release.yml and environment npm.
-#        c. Give dydo itself the same trusted publisher; npm cannot edit one, so delete the old one.
-#      NuGet: nuget.org > Trusted Publishing, the policy the nuget job logs in with
-#      (owner balazsbodnar). Its Repository Owner is BalazsOrg, Repository dydo,
-#      Workflow File release.yml, Environment nuget, and its scope allows pushing new
-#      packages, with a glob that matches Dydo.Analyzers. Otherwise widen it or add a
-#      policy for Dydo.Analyzers.
-#   6. After the maintainer's go, push the tag and watch the release through NuGet
-#      and npm. A failed nuget or npm job can be rerun: each push and publish skips
-#      a version already on its registry, and dydo publishes before the new packages.
+#   5. Once, before the first tag that carries Dydo.Analyzers, the maintainer readies
+#      NuGet; the package does not exist there yet. nuget.org > Trusted Publishing, the
+#      policy the nuget job logs in with (owner balazsbodnar). Its Repository Owner is
+#      BalazsOrg, Repository dydo, Workflow File release.yml, Environment nuget, and its
+#      scope allows pushing new packages, with a glob that matches Dydo.Analyzers.
+#      Otherwise widen it or add a policy for Dydo.Analyzers.
+#   6. After the maintainer's go, push the tag and watch the release through NuGet.
+#      A failed nuget job can be rerun: each push skips a version already there, and
+#      dydo publishes before Dydo.Analyzers.
+#   From 4.0.0 on nothing goes to npm (DYD-4214). To publish there again, revert the commit
+#   "DYD-4214 implement: the release publishes nothing to npm", which took out the job, its
+#   setup steps and its test.
 
 name: Release
 
@@ -364,6 +357,14 @@ jobs:
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
+      # Projects install the plugin from the GitHub release; the stack records give its address.
+      - name: Upload eslint-plugin-dydo
+        uses: actions/upload-artifact@v4
+        with:
+          name: dydo-eslint-plugin
+          path: ${{ runner.temp }}/lint-packages/eslint-plugin-dydo-*.tgz
+          if-no-files-found: error
+
   release:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     needs: [pins, ci, build, validation, lint-packages]
@@ -376,7 +377,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          # The binaries only; the viewer-dist bundle is already embedded in them.
+          # The binaries and the ESLint plugin; the viewer-dist bundle is already embedded in the binaries.
           pattern: dydo-*
           merge-multiple: true
 
@@ -446,58 +447,3 @@ jobs:
 
       - name: Push Dydo.Analyzers to NuGet
         run: dotnet nuget push nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-  npm:
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [pins, ci, build, validation, release, lint-packages]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    environment: npm
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26.13.0'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
-      - name: Update package.json version
-        run: npm version ${{ steps.version.outputs.VERSION }} --no-git-tag-version --allow-same-version
-        working-directory: npm
-
-      - name: Publish to npm
-        run: |
-          if [ "$(npm view "dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
-            echo "dydo@${{ steps.version.outputs.VERSION }} is already on npm"
-          else
-            npm publish --access public --provenance --tag latest
-          fi
-        working-directory: npm
-
-      - name: Update eslint-plugin-dydo version
-        run: npm version ${{ steps.version.outputs.VERSION }} --no-git-tag-version --allow-same-version
-        working-directory: lint/eslint-plugin-dydo
-
-      - name: Pack eslint-plugin-dydo
-        run: npm pack --pack-destination '${{ runner.temp }}'
-        working-directory: lint/eslint-plugin-dydo
-
-      - name: Check eslint-plugin-dydo contents
-        run: bash lint/check-packages.sh '${{ runner.temp }}/eslint-plugin-dydo-${{ steps.version.outputs.VERSION }}.tgz'
-
-      - name: Publish eslint-plugin-dydo to npm
-        run: |
-          if [ "$(npm view "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }}" version)" = "${{ steps.version.outputs.VERSION }}" ]; then
-            echo "eslint-plugin-dydo@${{ steps.version.outputs.VERSION }} is already on npm"
-          else
-            npm publish --access public --provenance --tag latest
-          fi
-        working-directory: lint/eslint-plugin-dydo

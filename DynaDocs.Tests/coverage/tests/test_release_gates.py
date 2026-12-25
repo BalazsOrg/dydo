@@ -1,7 +1,9 @@
 """The release's own gates: the pins check, the static verdict on the changed files, and the jobs that publish."""
 import contextlib
+import fnmatch
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -181,10 +183,10 @@ class StaticVerdictTests(unittest.TestCase):
 
 class ReleaseWorkflowTests(unittest.TestCase):
     def test_nothing_publishes_before_every_gate_passed(self):
-        """Job: contract: release.yml, release, nuget and npm need the pins, CI, build, validation and package checks."""
+        """Job: contract: release.yml, release and nuget need the pins, CI, build, validation and package checks."""
         workflow = jobs(ROOT / ".github/workflows/release.yml")
         publishing = {name for name, job in workflow.items() if "write" in job["permissions"].values()}
-        self.assertEqual({"release", "nuget", "npm"}, publishing)
+        self.assertEqual({"release", "nuget"}, publishing)
         for name in publishing:
             with self.subTest(job=name):
                 needs = {item.strip() for item in workflow[name]["needs"].strip("[]").split(",")}
@@ -196,6 +198,25 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertNotIn("continue-on-error", workflow[name])
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
+
+    def test_the_stack_records_give_the_address_of_the_plugin_the_release_carries(self):
+        """Job: contract: DYD-4214, a project installs eslint-plugin-dydo from the GitHub release at its dydo version."""
+        package = json.loads((ROOT / "lint/eslint-plugin-dydo/package.json").read_text(encoding="utf-8"))["name"]
+        address = f"https://github.com/{OWNER}/releases/download/v<dydo version>/{package}-<dydo version>.tgz"
+        for folder in ("Scaffold/dydo/reference/stacks", "dydo/reference/stacks"):
+            for page in ("typescript.md", "dotnet.md"):
+                with self.subTest(page=f"{folder}/{page}"):
+                    text = (ROOT / folder / page).read_text(encoding="utf-8")
+                    # The version stays a placeholder, so no page can name another release than the project's.
+                    self.assertEqual([address], re.findall(rf'"{package}": "([^"]*)"', text))
+        workflow = jobs(ROOT / ".github/workflows/release.yml")
+        upload = next(step["with"] for step in workflow["lint-packages"]["steps"] if step.get("name") == f"Upload {package}")
+        self.assertTrue(upload["path"].endswith(f"/{package}-*.tgz"), upload["path"])
+        self.assertEqual("error", upload["if-no-files-found"])
+        steps = workflow["release"]["steps"]
+        self.assertTrue(fnmatch.fnmatch(upload["name"], steps[0]["with"]["pattern"]), upload["name"])
+        self.assertIn("sha256sum * > checksums.txt", steps[1]["run"])
+        self.assertEqual("artifacts/*", steps[2]["with"]["files"])
 
 
 if __name__ == "__main__":

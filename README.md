@@ -129,12 +129,15 @@ and here's the Linear setup dydo and the agents expect: [Linear Workspace Standa
 ## Installation
 
 ```bash
-# npm (recommended)
-npm install -g dydo
-
-# .NET global tool
 dotnet tool install -g dydo
 ```
+
+This needs the .NET 10 SDK, 10.0.403 or later: dydo runs on .NET 10.0.14, which older ones lack.
+Without the SDK, take the archive for your platform from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
+on your `PATH`.
+npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
+is in place, and open a new shell.
 
 Claude Code must be 2.1.281 or later to read `AGENTS.md`, the one entry file dydo writes.
 
@@ -162,7 +165,7 @@ and host configuration included, is
 
 ## Install the skills
 
-The skills do not come with the npm or .NET package, and `dydo init` does not write them. Each skill
+The skills do not come with the package, and `dydo init` does not write them. Each skill
 is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/bodnarbalazs/dydo).
 Before the first agent session:
 
