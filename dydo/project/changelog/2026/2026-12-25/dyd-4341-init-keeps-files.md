@@ -24,11 +24,17 @@ date: 2026-12-25
 - **`dydo fix` and `dydo index` (DYD-4413).** Fix wrote a document that is not UTF-8 back with every byte it could
   not decode replaced, and said "Fixed". Both commands now leave such a file as it was, name it and exit with an
   error; fix still repairs the other files.
+- **Bash startup files (DYD-4365).** With no `~/.bashrc`, init wrote its completion line to a new `~/.bash_profile`,
+  and bash login shells then stopped reading `~/.profile` or `~/.bash_login`. It now uses the first of `.bashrc`,
+  `.bash_profile` and `.bash_login` that exists, and creates `.bashrc` when none does.
 
 ## Upgrade steps
 
 If `dydo init` now refuses a settings file, make it strict JSON in UTF-8 (no comments, no trailing commas) and
 run the command again. A document that `dydo fix` leaves alone needs saving as UTF-8 first.
+
+If `~/.bash_profile` holds nothing but dydo's two completion lines and you have a `~/.profile` or `~/.bash_login`,
+an earlier init made it: delete `~/.bash_profile`, and login shells read your own file again.
 
 ## Files Changed
 
@@ -36,7 +42,9 @@ run the command again. A document that `dydo fix` leaves alone needs saving as U
   `InitCommand.CodexConfig.cs` and `InitCommand.Hooks.cs`
 - `Serialization/StoredText.cs`, `Serialization/JsonText.cs`
 - `Commands/FixCommand.cs`, `Commands/FixFileHandler.cs` and `Commands/IndexCommand.cs`
-- `Services/ConfigService.cs`, `Services/ClaudeGuardWiring.cs`
+- `Services/ConfigService.cs`, `Services/ClaudeGuardWiring.cs`, `Services/ShellCompletionInstaller.cs`
 - `DynaDocs.Tests/Docs/UndecodableDocumentTests.cs`, `DynaDocs.Tests/Integration/Setup/InitKeepsFilesTests.cs`, and `DynaDocs.Tests/coverage/dotnet-platforms.json`,
   which has hosted Windows run its link tests
+- `CompletionProfileTests.cs` and `CompletionProfileChoiceTests.cs` in `DynaDocs.Tests/Machine/`, and
+  `DynaDocs.Tests/EndToEnd/InitProfileRaceProcessTests.cs`
 - `dydo/reference/dydo-commands-core.md`, `dydo/reference/configuration.md` and this entry
