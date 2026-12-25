@@ -77,11 +77,11 @@ and the guard can read it from inside the tree. With `--body`, the body must nam
 `merge`; the candidate SHA must contain 7–40 hexadecimal digits and may be backticked. Fields start
 after semicolons. `candidate: <SHA>` and `base: <SHA>` are also accepted, independently;
 the canonical forms without colons remain valid. The dash after `PASS` may be a hyphen,
-an en dash or an em dash. Prose-only PASS lines, missing or invalid candidate fields and a commit with
-a PASS line that names no one Review ticket are refused with the expected form. Base is optional: as in merge, an absent or unparsed base does not
-invalidate the PASS. A parsed base uses the same SHA form. This uses the merge parser but checks grammar only: it does not
-read the ticket, resolve review SHAs, match the candidate to HEAD or check base ancestry. Merge still applies
-its own review, pin, ancestry and check policy.
+an en dash or an em dash. Prose-only PASS lines and missing or invalid candidate fields are refused
+with the expected form. So is a PASS line for HEAD that does not name one Review ticket. A line for another
+commit, such as an earlier round's, may lack it while some commit's lines are complete. Base is optional: an
+absent or unparsed one does not invalidate the PASS. This uses the merge parser but checks grammar only: it
+does not read the ticket, resolve review SHAs, ask for a PASS on HEAD or check base ancestry, as merge does.
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
 work tree is a problem too, and so is a `dydo.json` the warning scan cannot parse. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms

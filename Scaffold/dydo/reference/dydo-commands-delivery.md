@@ -29,7 +29,9 @@ fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so i
 and the guard can read it from inside the tree. With `--body`, the body must name a ticket key (such as `DYD-123`) and hold a
 `## Independent review` section with the reviewer's line, fenced, set as code or neither:
 `PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>`. The base is optional,
-the `review` field is not, and the dash after `PASS` may be a hyphen, an en dash or an em dash.
+and the dash after `PASS` may be a hyphen, an en dash or an em dash. A PASS line for HEAD must name one
+Review ticket; a line for another commit, such as an earlier round's, may lack it while some commit's lines
+are complete.
 Each problem prints as one `not ready:` line on stderr and the exit is `1`; a path outside a git
 work tree is a problem too. When all hold, it prints one `ready:` line and exits `0`. The guard
 runs the tree checks on `gh pr create`, `gh pr new`, `gh pr ready` and their `gh api` forms ([dydo guard](./dydo-commands-core.md#dydo-guard)).

@@ -107,6 +107,23 @@ public sealed class GuardRoutesPrReadyBodyTests
         Assert.Contains(ExpectedForm, run.NotReady[0]);
     }
 
+    // dydo merge starts at the head, so an earlier round's complete line does not carry the newest one.
+    [Theory]
+    [Trait("Job", "trap: DYD-4619 pr-ready called a body ready whose PASS line for HEAD names no Review ticket, beside an earlier complete one")]
+    [InlineData(40)]
+    [InlineData(7)]
+    public void ANamelessPassForHead_IsRefusedBesideACompleteEarlierOne(int digits)
+    {
+        using var row = new GuardRoutesPrReadyCase();
+        var head = row.Git(row.Tree, "rev-parse", "HEAD").Text.Trim()[..digits];
+
+        var run = row.Run("pr-ready", "--body", row.Body($"Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate 1234567; review DYD-9\n\n"
+            + $"PASS - rubric/type: code; candidate {head}\n"));
+
+        run.AssertNotReady(1);
+        Assert.Contains($"the PASS for {head} does not name one Review ticket", run.NotReady[0]);
+    }
+
     // dydo merge reads only the lines for the commit it follows.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready --body, an earlier round's line for another commit does not count against a good one")]

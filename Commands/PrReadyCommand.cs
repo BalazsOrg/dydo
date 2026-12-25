@@ -49,7 +49,7 @@ public static partial class PrReadyCommand
         var tree = PrReadyCheck.TreeProblems(directory);
         var problems = tree ?? [$"{directory} is not inside a git work tree"];
         if (bodyFile != null)
-            problems = [.. problems, .. BodyFileProblems(bodyFile, opening)];
+            problems = [.. problems, .. BodyFileProblems(directory, bodyFile, opening)];
         else if (opening)
             problems = [.. problems, "--opening needs --body <file>, the PR body to check"];
 
@@ -88,7 +88,7 @@ public static partial class PrReadyCommand
     private const string ExpectedPass = "expected PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link> "
         + "(code, docs or merge; 7–40 hex digits per SHA; base optional; optional candidate:/base: colons; hyphen, en dash or em dash after PASS)";
 
-    private static List<string> BodyFileProblems(string bodyFile, bool opening)
+    private static List<string> BodyFileProblems(string directory, string bodyFile, bool opening)
     {
         if (!File.Exists(bodyFile))
             return [$"body file {bodyFile} not found"];
@@ -104,21 +104,23 @@ public static partial class PrReadyCommand
         }
         else if (!IndependentReview.HasSection(body))
             problems.Add("the body has no '## Independent review' section");
-        else if (PassProblem(IndependentReview.Parse(body)) is { } problem)
+        else if (PassProblem(directory, IndependentReview.Parse(body)) is { } problem)
             problems.Add($"{problem}; {ExpectedPass}");
         return problems;
     }
 
-    // Merge takes a commit only when each usable PASS line for it names one Review ticket; which commit it will read is not known here.
-    private static string? PassProblem(List<ReviewVerdict> verdicts)
+    // Merge takes a commit only when each usable PASS line for it names one Review ticket. It starts at the head, and goes on to an
+    // earlier commit only when no line names the head.
+    private static string? PassProblem(string directory, List<ReviewVerdict> verdicts)
     {
         var passes = verdicts.Where(verdict => verdict is { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }).ToList();
         if (passes.Count == 0)
             return "the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block with usable fields";
         var unnamed = passes.Where(pass => pass.Reviews is not [_]).ToList();
-        return passes.Exists(pass => !unnamed.Exists(other => SameCommit(other.Candidate!, pass.Candidate!)))
-            ? null
-            : $"the PASS for {unnamed[0].Candidate} does not name one Review ticket";
+        var head = GitRunner.Run(directory, "rev-parse", "HEAD").Text.Trim();
+        var refused = unnamed.Find(pass => head.StartsWith(pass.Candidate!, StringComparison.Ordinal))
+            ?? (passes.Exists(pass => !unnamed.Exists(other => SameCommit(other.Candidate!, pass.Candidate!))) ? null : unnamed[0]);
+        return refused == null ? null : $"the PASS for {refused.Candidate} does not name one Review ticket";
     }
 
     // One SHA may be written shorter than the other.
