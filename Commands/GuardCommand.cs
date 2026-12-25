@@ -10,7 +10,7 @@ using DynaDocs.Utils;
 
 /// <summary>
 /// Security layers (checked in order):
-/// 1. Off-limits patterns (files-off-limits.md) - block every operation
+/// 1. Off-limits patterns (files-off-limits.md) - block a file tool or known shell command that names one
 /// 1b. Protected patterns (files-off-limits.md) - block writes and deletes, allow reads
 /// 2. Dangerous shell-command patterns - always blocked
 /// 2b. Merge routes around dydo merge (GuardCommand.MergeRoutes.cs) - always blocked

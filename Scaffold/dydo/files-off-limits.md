@@ -5,15 +5,20 @@ type: config
 # Files Off-Limits
 
 This file defines two global path tiers for all AI agents, regardless of role: **off-limits**
-paths, which no call may name, to read, write, delete or search, and **protected** paths, which every
-agent may read but none may write or delete. Both bind on every caller, Claude and Codex alike.
+paths, which an agent's file tools and the usual shell commands may not open, and **protected** paths,
+which every agent may read but none may write or delete. Both bind on every caller, Claude and Codex alike.
 
-**Off-limits does not keep a secret safe.** The guard checks the paths a call names. A call that reaches
-the file without naming it passes, and can print what is in it: a search of the folder around it
-(`grep -r KEY .`, `rg KEY`, a Grep or Glob without that path), `cat sub/*`, a copy of its folder, or a
-script. A path is matched as the call writes it, so a pattern with a folder in it does not hold for a
-call made from inside that folder. Both tiers stop accidents. Keep a secret no agent may see out of
-every folder an agent can read.
+**Off-limits does not keep a secret safe.** The guard refuses a file tool or a shell command it knows,
+such as `cat`, `grep` or `cp`, when the call names the file. Two kinds of call pass and can print or
+copy what is in it:
+
+- one that does not name the file: a search of the folder around it (`grep -r KEY .`, `rg KEY`, a Grep or
+  Glob without that path), `cat sub/*`, a copy of its folder, or a script;
+- a command the guard has no rule for, even when it names the file: `sort .env`, `base64 .env`,
+  `sudo cat .env`, `git add -f .env`.
+
+A pattern with a folder in it holds only for a path written from the project root or in full. Both tiers
+stop accidents. Keep a secret no agent may see out of every folder an agent can read.
 
 ## Syntax
 
@@ -128,8 +133,8 @@ every folder an agent can read.
 
 Paths listed here are **readable by every agent and writable by none**. `Edit`, `Write`,
 `NotebookEdit` and every shell operation a command names that changes them - write, delete,
-move, copy, permission change - is blocked when the call writes the path as listed here, from
-the project root; read them with `Read`, `cat` or `head`. Two
+move, copy, permission change - is blocked when the call writes the path from the project
+root or in full; read them with `Read`, `cat` or `head`. Two
 kinds of code whose file operations the command does not show are refused whatever they
 touch: inline interpreter code in these spellings only (`python -c`, `node -e`, `ruby -e`,
 `perl -e`, `php -r`; `python3.12 -c` and `node --eval` pass) and
