@@ -12,9 +12,10 @@ date: 2026-12-25
 
 - **A FAIL, read coarsely.** A line that opens with `FAIL` or `Verdict: FAIL`, behind any markup, rejects every commit it
   names, on the Review ticket and in each `## Independent review` section of the PR body. A Review comment whose first line
-  opens so rejects every commit it names outside its PASS lines. A FAIL on the Review for a sync after the PASS refuses too.
-  This can refuse too much: `FAIL on <old>, fixed in <new>` rejects both commits. A fresh Review and a body without that line
-  are the way out. A line that opens with other words, such as `Round 1: FAIL on <old>, fixed in <new>`, refuses nothing.
+  holds the word FAIL, as in `Round 6: FAIL`, rejects every commit it names outside its PASS lines. A FAIL on the Review for a
+  sync after the PASS refuses too. This can refuse too much: `FAIL on <old>, fixed in <new>` rejects both commits, and so does
+  a first line on the Review that only mentions a FAIL. A fresh Review and a body without that line are the way out. In the
+  PR body a line that opens with other words, such as `Round 1: FAIL on <old>, fixed in <new>`, refuses nothing.
 - **A PASS that contradicts itself with a capital.** A second commit or base in a field such as `Base` makes the PASS count for
   none, as a second lower-case one did.
 - **A commit status in place of an app's check.** A check that classic branch protection ties to an app now counts only when

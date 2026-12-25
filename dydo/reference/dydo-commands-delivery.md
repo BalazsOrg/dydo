@@ -165,19 +165,19 @@ the base pin only adds a refusal. In order, it checks:
   optional colon may follow `candidate` and `base`. An abbreviated
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly that commit. The
   rubric must be `code`, `docs` or `merge`. A FAIL for that commit or one after it refuses. A line that opens with `FAIL` or
-  `Verdict: FAIL`, in any markup and any such section, rejects every commit it names, a later fix too. When the
-  PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
+  `Verdict: FAIL`, in any markup, in any such section or Review comment, rejects every commit it names, a fix too. When the
+  PASS names a `base`, the target's tip must contain it; when it names none, a `note:` says the
   base check was skipped, and a merge into the default branch is refused.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
   PASS line for the commit must hold one `; review <Review ticket>` field after the rubric: its key, its
   Linear link, or a Markdown link of either, and nothing else. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
   label `Review` of the group `Type`, not be deleted, and hold in its comments, set as code or not, a PASS line for the same
-  commit, rubric and base, naming no other Review, and no FAIL for it or a commit after it. A comment whose first line opens so
-  rejects every commit named outside its PASS lines. A missing key, an unreachable or refusing Linear, a
+  commit, rubric and base, naming no other Review, and no FAIL for it or a commit after it. A comment whose first line holds
+  the word FAIL rejects every commit named outside its PASS lines. A missing key, an unreachable or refusing Linear, a
   ticket it does not know and an incomplete answer all refuse with the reason, and
   `DYDO_LINEAR_ENDPOINT` has no effect here. Agents share one Linear user, so
-  independence stays the officer's to arrange.
+  independence is the officer's to arrange.
 - **A PASS on an ancestor:** without a PASS for the SHA itself, the command follows first parents back to
   the commit a PASS names. Every commit on the way must be a clean sync: a merge of two parents whose
   tree is git's automatic merge of them and whose second parent the target's tip contains. A

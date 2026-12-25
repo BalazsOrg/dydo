@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 /// <c>base</c> and <c>review</c> are read, with an optional colon; any may be missing. The SHAs may be
 /// backticked. Every field counts, so a line can contradict itself. A review field is a ticket key or a link to the ticket.
 /// A FAIL is read coarsely, since one overlooked lands a rejected commit and one too many costs a fresh Review (DYD-4673): a line that
-/// opens with the word, behind any markup, rejects every commit it names, and so does a whole Review comment that opens so.
+/// opens with the word, behind any markup, rejects every commit it names, and so does a Review comment whose first line holds it.
 /// </summary>
 internal static partial class IndependentReview
 {
@@ -28,9 +28,9 @@ internal static partial class IndependentReview
         return [.. sections.Take(1).SelectMany(Passes), .. sections.SelectMany(Fails)];
     }
 
-    /// <summary>The verdicts in a Review ticket's comment. Where its first line is a FAIL, all its text is, less the PASS lines.</summary>
+    /// <summary>The verdicts in a Review ticket's comment. A PASS line is read for no FAIL.</summary>
     public static List<ReviewVerdict> OfComment(string comment) =>
-        [.. Passes(comment), .. Fails(comment), .. FailRegex().Match(comment.TrimStart()) is { Success: true, Index: 0 } ? Rejected(VerdictRegex().Replace(comment, "")) : []];
+        [.. Passes(comment), .. Fails(VerdictRegex().Replace(comment.TrimStart(), line => line.Groups["verdict"].Value == "PASS" ? "" : line.Value))];
 
     /// <summary>
     /// Why <paramref name="body"/> is not one whose review is still pending, or null when it is. Lines are
@@ -71,10 +71,8 @@ internal static partial class IndependentReview
                 Shas(BaseRegex().Matches(fields)).FirstOrDefault(), Tickets(ReviewRegex().Matches(fields)));
         });
 
-    private static IEnumerable<ReviewVerdict> Fails(string text) => FailRegex().Matches(text).SelectMany(line => Rejected(line.Value));
-
-    private static IEnumerable<ReviewVerdict> Rejected(string text) =>
-        Shas(CommitRegex().Matches(text)).Select(commit => new ReviewVerdict(false, "", commit, null, null));
+    private static IEnumerable<ReviewVerdict> Fails(string text) =>
+        FailRegex().Matches(text).SelectMany(found => Shas(CommitRegex().Matches(found.Value))).Select(commit => new ReviewVerdict(false, "", commit, null, null));
 
     private static List<string> Shas(MatchCollection fields) => [.. fields.Select(field => field.Groups["sha"].Value.ToLowerInvariant()).Distinct()];
 
@@ -94,8 +92,9 @@ internal static partial class IndependentReview
         RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SectionRegex();
 
-    // "Verdict:" and a list number may stand before the word too.
-    [GeneratedRegex(@"^[\W_-[\r\n]]*(?:\d+[.)][\W_-[\r\n]]*)?(?:(?i:verdict)[\W_-[\r\n]]*)?FAIL(?![A-Za-z0-9])[^\r\n]*", RegexOptions.Multiline)]
+    // All of a comment whose first line holds the word, else each line that opens with it. A section's first line is always empty.
+    [GeneratedRegex(@"\A[^\r\n]*(?<![A-Za-z0-9])FAIL(?![A-Za-z0-9])[\s\S]*"
+        + @"|^[\W_-[\r\n]]*(?:\d+[.)][\W_-[\r\n]]*)?(?:(?i:verdict)[\W_-[\r\n]]*)?FAIL(?![A-Za-z0-9])[^\r\n]*", RegexOptions.Multiline)]
     private static partial Regex FailRegex();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9])(?<sha>[0-9A-Fa-f]{7,40})(?![A-Za-z0-9])")]
