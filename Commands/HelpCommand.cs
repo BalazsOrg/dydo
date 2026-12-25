@@ -40,12 +40,13 @@ public static class HelpCommand
         Console.WriteLine("  guard                  Check if action is allowed (for hooks)");
         Console.WriteLine("  mode show              List this machine's mode flags (overnight)");
         Console.WriteLine("  mode set <flag> <val>  Set a mode flag, e.g. mode set overnight on");
-        Console.WriteLine("  clean [<worktree>...]  Remove linked worktrees; archives uncommitted work, keeps unmerged branches");
-        Console.WriteLine("  clean --all            Every linked worktree (--dry-run first; --archive lists the archive)");
+        Console.WriteLine("  archive clean <w>...  Remove linked worktrees; archives uncommitted work, keeps unmerged branches");
+        Console.WriteLine("  archive clean --all   Every linked worktree (--dry-run first)");
         Console.WriteLine("  archive branch <name> Archive verified history, then delete the local and same-name remote branch");
         Console.WriteLine("  archive worktree <p>  Archive every file and index, then remove a linked worktree and its branch");
-        Console.WriteLine("  archive list          List 30-day archives and recovery refs; --dry-run on deletion changes nothing");
+        Console.WriteLine("  archive list          List every archive entry and recovery ref; --dry-run on deletion changes nothing");
         Console.WriteLine("  archive restore <id>  Restore locally; --branch/--path choose new names; --remote creates absent original ref");
+        Console.WriteLine("  clean                  Former name of archive clean; still works");
         Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body; --opening before review)");
         Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
@@ -53,7 +54,7 @@ public static class HelpCommand
         Console.WriteLine();
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");
-        Console.WriteLine("  gap-check [args]       Run the configured coverage gap check");
+        Console.WriteLine("  code-check [args]      Run the project's check runner, testing.runner in dydo.json");
         Console.WriteLine("  test [args]            Run dytest run [args]; needs DYTEST on PATH");
         Console.WriteLine("  test gate [args]       Run dytest gate [args]");
         Console.WriteLine("  test dashboard [args]  Run dytest dashboard [args]");
@@ -63,6 +64,7 @@ public static class HelpCommand
         Console.WriteLine("  statechart install-skill Install matching statechart skill into an explicit project");
         Console.WriteLine();
         Console.WriteLine("Utility:");
+        Console.WriteLine("  usage [--json]         Show which provider has quota left now and when the others come back");
         Console.WriteLine("  completions <shell>    Generate shell completions (bash, zsh, powershell)");
         Console.WriteLine("  version                Display version information");
         Console.WriteLine("  help                   Display this help");

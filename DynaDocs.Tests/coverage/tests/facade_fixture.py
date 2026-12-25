@@ -1,6 +1,6 @@
 """A throwaway repository holding a copy of the testing facade, driven at its command line.
 
-The facade, `gap_check.py`, is copied beside a manifest the case writes, into a fresh Git
+The facade, `code_check.py` with its modules, is copied beside a manifest the case writes, into a fresh Git
 repository under the temp folder, so the repository it discovers is that one. It runs in a child
 interpreter with an environment built from nothing: a scratch HOME and TMPDIR, and a PATH holding
 only the case's own bin folder. Nothing of the developer's shell, Git or proxy settings reaches it.
@@ -25,7 +25,11 @@ import tempfile
 import time
 
 COVERAGE = Path(__file__).resolve().parents[1]
-FACADE = COVERAGE / "gap_check.py"
+sys.path.insert(0, str(COVERAGE))
+
+from sync_testing_example import RUNNER_FILES  # noqa: E402
+
+FACADE = [COVERAGE / name for name in RUNNER_FILES]
 
 TRACK_LAUNCHES = """import fcntl, os, signal, subprocess
 signal.alarm(180)
@@ -48,23 +52,25 @@ class RegisteredProcess(subprocess.Popen):
 subprocess.Popen = RegisteredProcess
 """
 
-# Runs the copied facade's own main(). argv: folder, cgroup root, self-cgroup file, clock factor,
-# then the facade's arguments. A clock factor above 1 makes the facade's monotonic clock run that
+# Runs the copied facade's own main(), or the file of its old name. argv: folder, cgroup root,
+# self-cgroup file, clock factor, entry, then the facade's arguments. A clock factor above 1 makes the facade's monotonic clock run that
 # many times faster than the real one, so a 1830-second deadline passes in seconds.
-BOOTSTRAP = TRACK_LAUNCHES + """import signal, sys, time, types
+BOOTSTRAP = TRACK_LAUNCHES + """import runpy, signal, sys, time, types
 from pathlib import Path
 signal.signal(signal.SIGINT, signal.default_int_handler)
-folder, cgroup_root, self_cgroup, factor = sys.argv[1:5]
-del sys.argv[1:5]
+folder, cgroup_root, self_cgroup, factor, entry = sys.argv[1:6]
+del sys.argv[1:6]
 sys.path.insert(0, folder)
-import gap_check
-gap_check.CGROUP_ROOT, gap_check.SELF_CGROUP = Path(cgroup_root), Path(self_cgroup)
+import code_check, code_check_memory, code_check_rows
+code_check_memory.CGROUP_ROOT, code_check_memory.SELF_CGROUP = Path(cgroup_root), Path(self_cgroup)
 if float(factor) != 1:
     base = time.monotonic()
     clock = types.SimpleNamespace(**vars(time))
     clock.monotonic = lambda: base + (time.monotonic() - base) * float(factor)
-    gap_check.time = clock
-sys.exit(gap_check.main())
+    code_check.time = code_check_rows.time = clock
+if entry == "code_check":
+    sys.exit(code_check.main())
+runpy.run_path(str(Path(folder) / (entry + ".py")), run_name="__main__")
 """
 
 # A second member of a stand-in's process group: it records its pid, then waits. On SIGINT it
@@ -183,16 +189,21 @@ def git(repo, *arguments, environment):
 
 
 def alive(pid):
-    """Running, and not a zombie its parent has yet to reap."""
+    """Running: neither a zombie its parent has yet to reap (Z) nor one being removed at this instant (X)."""
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, PermissionError):
         return False
     status = Path(f"/proc/{pid}/stat")
     try:
-        return not status.read_text().split(") ")[-1].startswith("Z")
+        return not status.read_text().split(") ")[-1].startswith(("Z", "X"))
     except OSError:
         return False
+
+
+def copy_facade(folder):
+    for path in FACADE:
+        shutil.copy2(path, folder / path.name)
 
 
 class FacadeRepository:
@@ -209,7 +220,7 @@ class FacadeRepository:
         for folder in (self.repo / "tools", self.bin, self.scratch / "home", self.scratch / "tmp", self.scratch / "cgroup"):
             folder.mkdir(parents=True)
         os.symlink(shutil.which("git"), self.bin / "git")
-        shutil.copy2(FACADE, self.repo / "tools/gap_check.py")
+        copy_facade(self.repo / "tools")
         (self.repo / "tools/child.py").write_text(CHILD, encoding="utf-8")
         self.log = self.scratch / "child.log"
         self.registry = self.scratch / "children"
@@ -245,7 +256,7 @@ class FacadeRepository:
                 "artifacts": artifacts}
 
     def manifest(self, value):
-        (self.repo / "tools/gap_check.json").write_text(json.dumps(value), encoding="utf-8")
+        (self.repo / "tools/code_check.json").write_text(json.dumps(value), encoding="utf-8")
 
     def actions(self, label, *actions):
         """The file actions the child for `label` carries out: dicts of path and text, keep_times or touch."""
@@ -264,10 +275,10 @@ class FacadeRepository:
     def mode(self, label, mode):
         self.environment[f"CHILD_{label.upper()}_MODE"] = mode
 
-    def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None):
+    def run(self, *arguments, factor=1, timeout=120, wait=True, folder=None, entry="code_check"):
         """Run the facade copy in `folder` (the repository's `tools`, by default)."""
         command = [sys.executable, "-c", BOOTSTRAP, str(folder or self.repo / "tools"), str(self.cgroup_root),
-                   str(self.self_cgroup), str(factor), *arguments]
+                   str(self.self_cgroup), str(factor), entry, *arguments]
         process = subprocess.Popen(command, cwd=self.repo, env=self.environment, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
         self.processes.append(process)

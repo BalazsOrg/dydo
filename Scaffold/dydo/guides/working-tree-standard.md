@@ -44,9 +44,9 @@ type: guide
 ## Merging
 
 - A conflict-free merge into the feature branch is proved by the combined gates on the merge SHA plus hosted CI on the `feature/**` push; there is no merge review.
-- `dydo merge` merges only when the Review is Done with a PASS on the head, or on an ancestor whose later commits are all clean syncs with their second parent already in the target, the merge with the tip is clean, and DYTEST holds a green receipt keyed by the combined tree; it refuses a hand-shaped merge, and there is no `--verify`.
+- `dydo merge` merges only when the Review is Done with a PASS on the head, or on an ancestor whose later commits are all clean syncs with their second parent already in the target, the merge with the tip is clean, and DYTEST holds a green receipt keyed by the combined tree when the PR changes source [the project has DYTEST cover](../reference/dydo-merge-dytest.md); any other PR lands with a note that it is not covered. It refuses a hand-shaped merge, and there is no `--verify`.
 - A conflict is resolved only on the ticket branch, under a fresh review of its hunks.
-- A merged change is Done when DYTEST holds a green receipt on the merge tree and hosted CI is green on the merge SHA; no ticket stands for the merge.
+- A merged change is Done when hosted CI is green on the merge SHA and, for source DYTEST covers, DYTEST holds a green receipt on the merge tree; no ticket stands for the merge.
 - A gate red after a merge reruns once; green is a flake and the change is Done; red again is real. For a two-way change, the officer who merged it reverts the merge at once and files a CI-findings ticket. The writer repairs the change on the ticket branch. After a review scoped to the repair, the officer re-lands the change on the same target. The ticket branch reverts the revert first, so the original change and its repair land together: until it does, `dydo merge` refuses and prints the commands, which [the delivery commands](../reference/dydo-commands-delivery.md) explain under Reverted work.
 - A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard).
 - A two-way PR into master merges AFK, by its officer, once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
@@ -55,5 +55,6 @@ type: guide
 ## Cleanup
 
 - After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
-- Leave refused targets in place. Safe release of T3-managed worktrees remains unproven (`T3_RELEASE_UNPROVEN`), so keep those worktrees and their checked-out branches.
+- Never ask the user to delete a worktree. T3 cleans up the ones in its own folder: the archive commands leave them alone and say so, and there is nothing for you to do. Leave any other refused target in place.
+- T3 deletes ignored files with the worktree, `dydo/agents/` included. Put evidence on the ticket or commit it before you finish.
 - Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. Entries expire after 30 calendar days. Only a later validated `archive branch` or `archive worktree` run without `--dry-run` purges complete entries past expiry.

@@ -169,7 +169,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
 - **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
   by `dydo merge`: into a `feature/*` branch, or into master for a two-way change. A merge holds
-  when DYTEST has a green receipt on the merge tree and hosted CI is green on the merge SHA.
+  when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a
+  green receipt on the merge tree.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
   returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
 - **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's

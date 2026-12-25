@@ -1,16 +1,18 @@
 import type { Issue } from '../api/types';
+import type { MapNode } from '../graph/mapModel';
 import { LabelChips } from './LabelChips';
 import { StatusIcon } from './StatusIcon';
+import { WorkRows } from './WorkRows';
 
 interface IssueSummaryProps {
-  issue: Issue;
-  pickable: boolean;
+  node: MapNode;
   /** The status colour as it reads on this card. */
   color: string;
 }
 
-/** The labels, Linear link, title, status and assignee every map card shows. */
-export function IssueSummary({ issue, pickable, color }: IssueSummaryProps) {
+/** The labels, Linear link, title, work, status and assignee every map card shows. */
+export function IssueSummary({ node, color }: IssueSummaryProps) {
+  const { issue, pickable } = node;
   return (
     <>
       <div className="card-top">
@@ -20,6 +22,7 @@ export function IssueSummary({ issue, pickable, color }: IssueSummaryProps) {
       <div className="title" title={issue.title}>
         {issue.title}
       </div>
+      <WorkRows node={node} />
       <div className="card-bottom">
         <span className="state" style={{ color }}>
           <StatusIcon type={issue.state.type} color={color} />

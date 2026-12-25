@@ -7,8 +7,7 @@ archive command. It checks a nonempty complete entry, lists it, expires source r
 `git gc --prune=now`, restores and checks both versions, files, directories and primary tip.
 The raw argv, environment, exits and `archive-roundtrip.json` stay in RUN/evidence after cleanup.
 
-This route proves local Windows recovery. The executable `safe-delete.feature` and named
-`SafeDelete*Tests` own eligibility, reserves, corruption, races, retention, guards and remote
-create-only policy. Local bare-remote tests inject GitHub eligibility. T3 activity injection tests
-prove the policy seam; only the captain's disposable T3-host gate can prove thread health and
-enable a supported release route. The production T3 policy currently retains recognized targets.
+This route proves local Windows recovery. The `Archive*Tests` and `Clean*Tests`, with `FormerCleanTests` for the entries the
+former `dydo clean` left, own eligibility, reserves, corruption, races, retention, guards and remote
+create-only policy. Local bare-remote tests inject GitHub eligibility. A T3 worktree
+is left to T3: the archive commands change nothing there, say so and exit 0, which `ArchiveProtectionTests` proves.

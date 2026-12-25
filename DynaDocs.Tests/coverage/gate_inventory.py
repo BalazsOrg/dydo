@@ -4,6 +4,7 @@ import re
 from pathlib import Path, PurePosixPath
 
 from inventory import build_file_rows, checked_paths, language_of, source_fingerprint
+from sync_testing_example import EXAMPLE_FOLDER, RUNNER_FILES, SOURCE_FOLDER
 
 
 def test_project_role(value, packages):
@@ -36,8 +37,8 @@ def _role(relative, language, projects, test_files):
     return ('test' if relative in test_files else 'target'), [], None
 
 
-_DERIVED = 'dydo/reference/gap-check.example.py'
-_DERIVED_SOURCE = 'DynaDocs.Tests/coverage/gap_check.py'
+# Each file of the shipped example runner, by the canonical file it copies.
+_DERIVED = {f'{EXAMPLE_FOLDER}/{name}': f'{SOURCE_FOLDER}/{name}' for name in RUNNER_FILES}
 _DERIVED_PRODUCER = 'DynaDocs.Tests/coverage/sync_testing_example.py'
 _NATIVE_EVIDENCE = 'dydo/agents/workspace/dyd96-portable-wip/native-altcover-evidence'
 _TYPESCRIPT_ROOT = 'viewer/src/'
@@ -149,18 +150,19 @@ def _fixture_exclusion(root, relative, manifest, manifest_path):
 def _structural_exclusion(root, relative, paths):
     """Return reproducible exclusion evidence, or a gap that denies exclusion."""
     path_set = set(paths)
-    if relative == _DERIVED:
-        required = (_DERIVED_SOURCE, _DERIVED_PRODUCER)
+    if relative in _DERIVED:
+        canonical = _DERIVED[relative]
+        required = (canonical, _DERIVED_PRODUCER)
         missing = [path for path in required if path not in path_set or not (root / path).is_file()]
         if missing:
             return None, {'path': relative, 'type': 'derived-copy-origin-missing',
                           'missing': sorted(set(missing))}
-        source_digest = hashlib.sha256((root / _DERIVED_SOURCE).read_bytes()).hexdigest()
-        if (root / relative).read_bytes() != (root / _DERIVED_SOURCE).read_bytes():
+        source_digest = hashlib.sha256((root / canonical).read_bytes()).hexdigest()
+        if (root / relative).read_bytes() != (root / canonical).read_bytes():
             return None, {'path': relative, 'type': 'derived-copy-diverged',
-                          'source': _DERIVED_SOURCE, 'canonicalSourceSha256': source_digest}
+                          'source': canonical, 'canonicalSourceSha256': source_digest}
         return {'path': relative, 'reason': 'derived-copy',
-                'origin': {'source': _DERIVED_SOURCE,
+                'origin': {'source': canonical,
                            'canonicalSourceSha256': source_digest,
                            'producer': _DERIVED_PRODUCER}}, None
     prefix = PurePosixPath(_NATIVE_EVIDENCE)

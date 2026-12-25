@@ -159,7 +159,7 @@ public sealed partial class IndexGraphHelpTests
         string[] documented =
         [
             "init", "adopt", "check", "fix", "index", "graph", "guard", "map", "survey", "mode", "archive",
-            "clean", "pr-ready", "token-limit", "merge", "validate", "gap-check", "test", "statechart", "completions", "version", "help",
+            "clean", "pr-ready", "token-limit", "merge", "validate", "code-check", "test", "statechart", "usage", "completions", "version", "help",
         ];
 
         var (code, stdout, _) = DydoCli.Run("help");

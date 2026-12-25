@@ -1,6 +1,8 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
+using DynaDocs.Services.Merge;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -43,6 +45,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("suites and runs finished success, neutral or skipped are green")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (suites and runs finished success, neutral or skipped are green)")]
     [InlineData("success")]
     [InlineData("neutral")]
@@ -56,6 +59,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("any other conclusion, or none, is not green")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (any other conclusion, or none, is not green)")]
     [InlineData("failure", "build failure")]
     [InlineData("cancelled", "build cancelled")]
@@ -73,6 +77,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an unfinished or unknown state refuses, whatever the suite's run count")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (an unfinished or unknown state refuses, whatever the suite's run count)")]
     [InlineData("suite", "queued", 2)]
     [InlineData("suite", "in_progress", 0)]
@@ -93,6 +98,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("legacy commit statuses must be success")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (legacy commit statuses must be success)")]
     [InlineData("pending")]
     [InlineData("failure")]
@@ -106,6 +112,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every problem is named")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (every problem is named)")]
     public void EveryProblem_IsNamed()
     {
@@ -115,6 +122,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("suites, runs and statuses are read to the last page")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (suites, runs and statuses are read to the last page)")]
     [InlineData("suites")]
     [InlineData("runs")]
@@ -146,6 +154,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every check branch protection or a ruleset requires must be present")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (every check branch protection or a ruleset requires must be present)")]
     [InlineData("protection")]
     [InlineData("ruleset")]
@@ -170,6 +179,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("branch protection requires checks only while it enforces them")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (branch protection requires checks only while it enforces them)")]
     public void ProtectionThatIsOff_RequiresNothing()
     {
@@ -180,6 +190,7 @@ public sealed class MergeChecksTests : IDisposable
 
     // bodnarbalazs/LC is private on GitHub's free plan: GitHub answers 403 asking for an upgrade, and no ruleset exists.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("LC merges refused on a private free-plan repository, whose rulesets read answers 403 Upgrade to GitHub")]
     [Trait("Job", "trap: LC merges refused on a private free-plan repository, whose rulesets read answers 403 Upgrade to GitHub")]
     public void APrivateFreePlanRepositorysRulesets_RequireNothing()
     {
@@ -189,6 +200,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an unexpected GitHub answer, such as a 403, is a tool error with GitHub's message")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (an unexpected GitHub answer, such as a 403, is a tool error with GitHub's message)")]
     [InlineData("rulesets", 403, "Resource not accessible by integration")]
     [InlineData("runs", 0, null)]
@@ -205,6 +217,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("no suite at all refuses no checks reported")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (no suite at all refuses no checks reported)")]
     public void NoSuite_IsNoChecks()
     {
@@ -215,6 +228,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("blacksmith-sh's suite in a known waiting status with a valid integer zero run count is ignored, and a merge or dry run names it"), Trap("a hosted suite that never runs anything kept every merge waiting")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (blacksmith-sh's suite in a known waiting status with a valid integer zero run count is ignored, and a merge or dry run names it); trap: DYD-1105")]
     [InlineData("queued", true)]
     [InlineData("in_progress", true)]
@@ -239,6 +253,7 @@ public sealed class MergeChecksTests : IDisposable
 
     // The write path judges the checks as the dry run does: a refusal on a real merge writes nothing.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a real merge whose checks are not green is refused, and nothing is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (a real merge whose checks are not green is refused, and nothing is written)")]
     [InlineData("a failed run")]
     [InlineData("an unfinished suite")]
@@ -279,6 +294,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an unknown, missing or malformed status or count never establishes the exception")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (an unknown, missing or malformed status or count never establishes the exception)")]
     [InlineData("status", "\"mystery\"", "blacksmith-sh mystery")]
     [InlineData("status", null, "blacksmith-sh unknown")]
@@ -306,6 +322,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("only blacksmith-sh is inert: another app's waiting empty suite refuses, naming slug and status"), Trap("dytest-ci-balazsorg's queued empty suite is not exempt")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (only blacksmith-sh is inert: another app's waiting empty suite refuses, naming slug and status); trap: DYD-1121 (dytest-ci-balazsorg's queued empty suite is not exempt)")]
     [InlineData("circleci-checks", "queued")]
     [InlineData("circleci-checks", "requested")]
@@ -319,6 +336,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a completed suite is judged normally, even an inert app's with no runs")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (a completed suite is judged normally, even an inert app's with no runs)")]
     [InlineData("blacksmith-sh", "success", null)]
     [InlineData("blacksmith-sh", "failure", "blacksmith-sh failure")]
@@ -337,6 +355,7 @@ public sealed class MergeChecksTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a checks refusal appends each ignored inert app; no suite left is no checks")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (a checks refusal appends each ignored inert app; no suite left is no checks)")]
     [InlineData(true)]
     [InlineData(false)]

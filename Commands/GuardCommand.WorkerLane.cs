@@ -17,8 +17,8 @@ public static partial class GuardCommand
 {
     /// <summary>
     /// dydo subcommands a sub-agent may run: the documentation checks and the testing facade (check, fix,
-    /// gap-check, and test, whose gate and dashboard verbs pass with it), read-only inspection (graph,
-    /// validate, survey), help/version and the machine mode every
+    /// code-check with its alias gap-check, and test, whose gate and dashboard verbs pass with it), read-only
+    /// inspection (graph, validate, survey), help/version and the machine mode every
     /// agent reads (mode); mode set still meets its nudge; clean is what Ticket Captains run on close-out,
     /// pr-ready before they open a PR, token-limit the read-only size check pr-ready shares,
     /// merge what a change's officer runs to merge its reviewed PR
@@ -27,12 +27,12 @@ public static partial class GuardCommand
     /// statechart's install-skill and resume verbs pass with it: install-skill writes the project's
     /// statechart skill and its projections, and resume installs locked prerequisites after the host's own
     /// authorization. Archive preserves a branch or worktree before deletion, lists saved entries
-    /// and restores them without overwriting existing work.
+    /// and restores them without overwriting existing work. Usage reads the quota left at each provider.
     /// </summary>
     internal static readonly string[] WorkerAllowedDydoSubcommands =
     [
-        "check", "fix", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "token-limit", "merge",
-        "survey", "statechart", "archive", "help", "version"
+        "check", "fix", "code-check", "gap-check", "test", "graph", "validate", "mode", "clean", "pr-ready", "token-limit", "merge",
+        "survey", "statechart", "archive", "usage", "help", "version"
     ];
 
     /// <summary>

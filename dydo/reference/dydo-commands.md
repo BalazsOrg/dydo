@@ -126,6 +126,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo archive worktree](./dydo-commands-worktrees.md#dydo-archive-worktree)
 
+### dydo archive clean
+
+[dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean)
+
 ### dydo archive list
 
 [dydo archive list](./dydo-commands-worktrees.md#dydo-archive-list)
@@ -136,7 +140,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo clean
 
-[dydo clean](./dydo-commands-worktrees.md#dydo-clean)
+[dydo clean](./dydo-commands-archive-clean.md#dydo-clean)
 
 ### dydo pr-ready
 
@@ -162,9 +166,9 @@ project. `dydo help` prints the one-screen summary;
 
 [Testing Command](./dydo-commands-utilities.md#testing-command)
 
-### dydo gap-check
+### dydo code-check
 
-[dydo gap-check](./dydo-commands-utilities.md#dydo-gap-check)
+[dydo code-check](./dydo-commands-utilities.md#dydo-code-check)
 
 ### dydo test
 
@@ -189,6 +193,10 @@ project. `dydo help` prints the one-screen summary;
 ### dydo statechart doctor
 
 [dydo statechart doctor](./dydo-commands-utilities.md#dydo-statechart-doctor)
+
+### dydo usage
+
+[dydo usage](./dydo-commands-utilities.md#dydo-usage)
 
 ### dydo completions
 

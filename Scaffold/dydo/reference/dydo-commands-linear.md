@@ -72,6 +72,19 @@ as old as the Project's first ticket in it, and never stands right of a newer on
 neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
 opened, on every drawing; nothing stores a position.
 
+A card also says what Linear records of the work on its ticket, by the same rules as the
+[board](#board), so the two agree:
+
+- **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more there are.
+- **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not plain.
+- **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
+- **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
+  `+<n>` counts the others.
+- **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
+
+A card without any of these stays short. Hovering names every ticket behind the line, `liveness` and `⛓`, and
+the Review behind the verdict.
+
 A Project opens on its top-level tickets: every card with children starts collapsed, on every
 visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
 and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or
@@ -175,9 +188,10 @@ disagree, prints as `click unknown`.
 
 #### Digest
 
-`dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
-their `blocks` and `related` relations, and each issue's priority. Closed means a `completed`, `canceled` or
-`duplicate` state; every other state, backlog and triage included, is open.
+`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
+and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
+`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
+closed work costs nothing; a closed blocker is looked up by its id.
 
 The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
@@ -191,7 +205,7 @@ its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 |---|---|
 | `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
 | `question-no-priority` | An open Project issue labelled `Question` with no priority. |
-| `unblocked` | An open, unassigned issue in the Project or linked from it, with at least one `blocks` relation into it and every blocker closed. For a linked issue, only the blockers in the Project's graph are seen. |
+| `unblocked` | An open, unassigned issue in the Project, or outside it and blocked from it, with at least one `blocks` relation into it and every blocker closed. For an issue outside, only the blockers in the Project are seen. |
 | `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
 
 A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or

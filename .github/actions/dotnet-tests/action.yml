@@ -98,7 +98,7 @@ runs:
       env:
         PYTHONDONTWRITEBYTECODE: '1'
       shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
-      run: ${{ inputs.python }} DynaDocs.Tests/coverage/gap_check.py test --stack dotnet
+      run: ${{ inputs.python }} DynaDocs.Tests/coverage/code_check.py test --stack dotnet
 
     - name: Selected Windows .NET tests
       if: inputs.platform == 'windows'
@@ -107,6 +107,6 @@ runs:
         PYTHONDONTWRITEBYTECODE: '1'
         WINDOWS_FILTER: ${{ steps.preflight.outputs.filter }}
       run: >-
-        "${{ inputs.python }}" DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --
+        "${{ inputs.python }}" DynaDocs.Tests/coverage/code_check.py test --stack dotnet --
         --filter "$WINDOWS_FILTER" --logger 'trx;LogFileName=dotnet-tests-windows.trx'
         --results-directory '${{ github.workspace }}/TestResults/dotnet-tests-windows'

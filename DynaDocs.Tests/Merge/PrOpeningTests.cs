@@ -1,6 +1,8 @@
 namespace DynaDocs.Tests.Merge;
 
+using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardRoutes;
+using Dytest.TestTags;
 
 /// <summary>
 /// <c>dydo pr-ready --opening --body</c> (dydo/reference/dydo-commands-delivery.md, Opening before
@@ -12,6 +14,8 @@ using DynaDocs.Tests.Integration.GuardRoutes;
 public sealed class PrOpeningTests
 {
     private const string Pending = "Pending independent review.";
+    // Stands for the emoji in a case's arguments: DYTEST cannot match a test whose name holds one (DYD-4222).
+    private const string Robot = "{robot}";
     private const string Verdict = "PASS - rubric/type: code; candidate " + MergeScenario.Sha + "; base " + MergeScenario.ReviewBase;
 
     private const string Body =
@@ -21,13 +25,14 @@ public sealed class PrOpeningTests
         + "## Independent review\n\n" + Pending + "\n\n</details>\n";
 
     [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("a pending body opens a PR, and neither plain --body nor dydo merge takes it")]
     [Trait("Job", "contract: DYD-2536 a pending body opens a PR, and neither plain --body nor dydo merge takes it")]
     [InlineData("\n", "")]
     [InlineData("\r\n", "")]
-    [InlineData("\n", "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")]
+    [InlineData("\n", "\n{robot} Generated with [Claude Code](https://claude.com/claude-code)\n")]
     public void APendingBody_OpensAndNothingElse(string newline, string attribution)
     {
-        var body = (Body + attribution).ReplaceLineEndings(newline);
+        var body = (Body + attribution.Replace(Robot, "🤖")).ReplaceLineEndings(newline);
 
         var opening = PrReady(body, "--opening");
         Assert.True(opening.Code == 0, opening.Describe);
@@ -42,6 +47,7 @@ public sealed class PrOpeningTests
     }
 
     [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("the reviewer's line in place of the pending one passes plain --body and dydo merge")]
     [Trait("Job", "contract: DYD-2536 the reviewer's line in place of the pending one passes plain --body and dydo merge")]
     public void TheReviewersLine_ReplacesThePendingOne()
     {
@@ -56,6 +62,7 @@ public sealed class PrOpeningTests
     }
 
     [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("--opening takes one review section holding the pending line alone, up to </details>")]
     [Trait("Job", "contract: DYD-2536 --opening takes one review section holding the pending line alone, up to </details>")]
     [InlineData(Pending, "")]
     [InlineData(Pending, "Pending independent review")]
@@ -73,6 +80,7 @@ public sealed class PrOpeningTests
         AssertOpeningRefused(Body.Replace(original, replacement), "must end the body, holding only");
 
     [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("--opening refuses a missing or a second review section")]
     [Trait("Job", "contract: DYD-2536 --opening refuses a missing or a second review section")]
     [InlineData("## Independent review", "### Independent review", "no '## Independent review' section")]
     [InlineData("## Evidence", "## Independent review\n\n" + Pending + "\n\n## Evidence", "2 '## Independent review' sections")]
@@ -82,15 +90,17 @@ public sealed class PrOpeningTests
 
     // Wherever it stands and however it is wrapped: the check never decides whether Markdown shows it.
     [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("a body that carries a verdict is not pending"), Trap("a quoted or nested verdict opened beside the pending line")]
     [Trait("Job", "contract: DYD-2536 a body that carries a verdict is not pending; trap: DYD-2554, DYD-2570 a quoted or nested verdict opened beside the pending line")]
     [InlineData("## Evidence", Verdict + "\n\n## Evidence")]
     [InlineData("## Evidence", "> - **FAIL** — rubric/type: code; candidate abcdef0\n\n## Evidence")]
     [InlineData("PASS - 25 tests", Verdict)]
-    [InlineData("</details>\n", "</details>\n\n🤖 Generated with PASS - Rubric/Type: code; candidate abcdef0\n")]
+    [InlineData("</details>\n", "</details>\n\n{robot} Generated with PASS - Rubric/Type: code; candidate abcdef0\n")]
     public void AVerdictAnywhereInThePendingBody_IsRefused(string original, string replacement) =>
-        AssertOpeningRefused(Body.Replace(original, replacement), "a reviewer verdict");
+        AssertOpeningRefused(Body.Replace(original, replacement.Replace(Robot, "🤖")), "a reviewer verdict");
 
     [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("a reviewed body is for plain --body, not --opening")]
     [Trait("Job", "contract: DYD-2536 a reviewed body is for plain --body, not --opening")]
     public void AReviewedBody_IsRefused()
     {
@@ -101,6 +111,7 @@ public sealed class PrOpeningTests
     }
 
     [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("--opening keeps the ticket key and tree checks")]
     [Trait("Job", "contract: DYD-2536 --opening keeps the ticket key and tree checks")]
     public void OpeningKeepsTheOtherChecks()
     {
@@ -115,6 +126,7 @@ public sealed class PrOpeningTests
     }
 
     [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("--opening needs a body to check")]
     [Trait("Job", "contract: DYD-2536 --opening needs a body to check")]
     public void OpeningWithoutABody_IsRefused()
     {

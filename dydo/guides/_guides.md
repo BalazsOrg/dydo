@@ -18,9 +18,11 @@ This folder answers "How do I DO this?" - step-by-step instructions for common t
 - **customizing-roles.md** - Creating custom roles and permission sets
 - **writing-good-briefs.md** - How to write effective dispatch briefs
 - **troubleshooting.md** - Common errors and recovery patterns
+- [Turn on DYTEST](./turn-on-dytest.md) - from nothing to the first merge that DYTEST covers
 - [Testing Strategy](./testing-strategy.md) - where each kind of proof runs, and the gates it owes
 - [Testing Facade](./testing-facade.md) - this repository's test runner, its grammar and manifest
 - [Testing Measurements](./testing-measurements.md) - what this repository's gates measure, per stack and platform
+- [Mutation Testing](./testing-mutation.md) - how to run a mutation campaign on dydo's code, and only behind its shield
 
 ## When to Add Docs Here
 

@@ -1,7 +1,6 @@
-namespace DynaDocs.Services.Survey;
+namespace DynaDocs.Services.Map;
 
 using System.Text.RegularExpressions;
-using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
 
 /// <summary>
@@ -13,7 +12,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
 {
     private const string Unknown = "unknown";
 
-    public static ReviewRounds Of(LinearBoardRead read)
+    public static ReviewRounds Of(LinearWork read)
     {
         var reviews = read.Issues.Where(IsReview).ToList();
         var notWork = reviews.Select(review => review.Id).Concat(read.OtherReviews).ToHashSet();
@@ -34,7 +33,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
         }
 
         return new ReviewRounds(
-            rounds.Where(round => round.Certain && SurveyRules.IsOpen(round.Review)).ToLookup(round => round.WorkId, round => round.Review),
+            rounds.Where(round => round.Certain && round.Review.IsOpen()).ToLookup(round => round.WorkId, round => round.Review),
             rounds.Where(round => round.Review.State.Type == "completed").GroupBy(round => round.WorkId)
                 .ToDictionary(group => group.Key, Latest));
     }
@@ -63,7 +62,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
             : $"{Verdict(newest[0].Details)} {newest[0].Review.Identifier}";
     }
 
-    private static string Verdict(LinearBoardRead.DetailsForIssue review)
+    private static string Verdict(LinearWork.DetailsForIssue review)
     {
         var declared = review.Comments.Where(comment => !comment.IsReply)
             .SelectMany(comment => Declaration().Matches(comment.Body)).Select(match => match.Groups[1].Value).Distinct().ToList();
@@ -83,5 +82,5 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
     [GeneratedRegex(@"^[#*_ \t]*(?:Verdict:?[*_ \t]*)?(?:Round \d+[*_ \t]*[-–—·:,][*_ \t]*)?(PASS|FAIL)\b[*_]*[ \t]*(?:\r?$|[-–—·:,.;(]|with\b)", RegexOptions.Multiline)]
     private static partial Regex Declaration();
 
-    private sealed record Round(string WorkId, MapIssue Review, LinearBoardRead.DetailsForIssue Details, bool Certain);
+    private sealed record Round(string WorkId, MapIssue Review, LinearWork.DetailsForIssue Details, bool Certain);
 }

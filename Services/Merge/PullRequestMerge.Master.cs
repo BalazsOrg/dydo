@@ -100,9 +100,8 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"PR #{_number} changed while it was checked; nothing merged - rerun");
     }
 
-    private void SayWhatWasNotChecked(PullRequest pull, string tree)
+    private void SayWhatWasNotChecked(PullRequest pull)
     {
-        Console.WriteLine($"note: not checked: a green DYTEST receipt for the combined tree {Short(tree)}; dydo merge cannot ask for one yet");
         if (GathersPrs(pull))
             Console.WriteLine($"note: not checked: the user's acceptance of {pull.HeadRef} at its landing walkthrough, which comes before this merge");
     }

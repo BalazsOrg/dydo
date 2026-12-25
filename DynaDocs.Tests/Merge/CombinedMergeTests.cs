@@ -1,6 +1,8 @@
 namespace DynaDocs.Tests.Merge;
 
+using DynaDocs.Commands;
 using DynaDocs.Tests.Integration;
+using Dytest.TestTags;
 using static MergeScenario;
 
 /// <summary>
@@ -31,6 +33,7 @@ public sealed class CombinedMergeTests : IDisposable
     private static string Short(string sha) => sha[..12];
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a head that combines cleanly with the pinned target merges, dry run and real")]
     [Trait("Job", "contract: 4.0.0 spec R23 (a head that combines cleanly with the pinned target merges, dry run and real)")]
     public void ACleanCombination_Merges()
     {
@@ -47,6 +50,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a head that conflicts with the pinned target is refused before anything is written, naming the files and the fix")]
     [Trait("Job", "contract: 4.0.0 spec R23 (a head that conflicts with the pinned target is refused before anything is written, naming the files and the fix)")]
     public void AConflictWithTheTarget_IsRefusedBeforeAnyWrite()
     {
@@ -62,6 +66,7 @@ public sealed class CombinedMergeTests : IDisposable
     // PR #531 started its ticket branch at the feature tip and merged older ticket work into it; PR #529 started at another
     // ticket's commit that had landed since. Both resolved by hand, on the ticket branch, under a PASS on the head.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from"), Trap("a conflict resolved from the other side was refused for good")]
     [Trait("Job", "contract: 4.0.0 spec R19 (a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from); trap: PRs 529 and 531 refused")]
     [InlineData("the target merged into the ticket")]
     [InlineData("the ticket merged into a new branch from the target's tip")]
@@ -96,6 +101,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landed merge whose tree is not the automatic merge is reported as landed, exit 2, on both write paths")]
     [Trait("Job", "contract: 4.0.0 spec R19 (a landed merge whose tree is not the automatic merge is reported as landed, exit 2, on both write paths)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -115,6 +121,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a shallow checkout cannot show what the merge gives, and is refused")]
     [Trait("Job", "contract: 4.0.0 spec R23 (a shallow checkout cannot show what the merge gives, and is refused)")]
     public void AShallowCheckout_IsRefused()
     {
@@ -125,6 +132,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("commits git cannot fetch are a tool error; nothing merges")]
     [Trait("Job", "contract: 4.0.0 spec R23 (commits git cannot fetch are a tool error; nothing merges)")]
     public void ACommitThatCannotBeFetched_IsAToolError()
     {
@@ -142,6 +150,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a commit the checkout lacks is fetched by its SHA, and no branch or tag of the checkout moves")]
     [Trait("Job", "contract: 4.0.0 spec R23 (a commit the checkout lacks is fetched by its SHA, and no branch or tag of the checkout moves)")]
     public void ACommitTheCheckoutLacks_IsFetchedFromOrigin()
     {

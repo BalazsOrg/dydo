@@ -162,8 +162,8 @@ public sealed partial class SurveyCommandTests : IDisposable
     {
         Linear.Serve(call => call.Operation switch
         {
-            "ProjectIssues" => IssuesPage(Node(Issue(1), relations: Connection("", more: true, cursor: "c1"))),
-            "IssueRelationsPage" => """{"data":{"issue":null}}""",
+            "ProjectIssues" => IssuesPage(Node(Issue(1), inverseRelations: Connection("", more: true, cursor: "c1"))),
+            "IssueIncomingPage" => """{"data":{"issue":null}}""",
             _ => throw new InvalidOperationException(call.Operation),
         });
 
@@ -217,7 +217,7 @@ public sealed partial class SurveyCommandTests : IDisposable
         var run = SurveyRun.Run("25acbbb9a90b");
 
         Assert.Equal(0, run.Code);
-        Assert.Equal("ProjectIssues", Assert.Single(Linear.Calls).Operation);
+        Assert.Equal(["ProjectIssues", "FreeLinkedIssues"], Linear.Calls.Select(call => call.Operation));
         Assert.All(Linear.Calls, call =>
         {
             Assert.Equal(FakeLinear.Key, call.Authorization);

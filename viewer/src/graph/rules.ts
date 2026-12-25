@@ -24,3 +24,7 @@ export function pickableIds(graph: Graph): Set<string> {
 export function isClosed(issue: Issue): boolean {
   return CLOSED_TYPES.has(issue.state.type);
 }
+
+export function isShould(issue: Issue): boolean {
+  return issue.labels.some((label) => label.name.toLowerCase() === 'should');
+}

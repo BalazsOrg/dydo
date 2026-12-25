@@ -1,0 +1,16 @@
+#!/bin/bash
+# DYTEST starts a campaign's sandbox through the first bwrap on PATH. run.sh puts this one there: the same sandbox with less in it.
+set -eu
+if [ "${1-} ${2-} ${3-} ${4-} ${5-}" != "--unshare-user --die-with-parent --dev-bind / /" ]; then
+  echo "dydo's mutation shield does not know this bwrap call, so nothing was started: $*" >&2
+  exit 1
+fi
+shift 5
+real=/usr/bin/bwrap
+evidence="$DYDO_SHIELD_ROOT/.dytest"
+# Every disk read-only, no socket of the machine's services, own devices, processes and temp folders. Last, so that it wins: .dytest can be
+# written, except the programs of the shield itself, which DYTEST starts again outside the sandbox.
+exec "$real" --unshare-user --die-with-parent --unshare-pid --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /var/tmp \
+  --ro-bind "$DYDO_SHIELD_ROOT" "$DYDO_SHIELD_ROOT" --bind "$evidence" "$evidence" --ro-bind "$evidence/shield/bin" "$evidence/shield/bin" \
+  --unsetenv DISPLAY --unsetenv WAYLAND_DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv XDG_RUNTIME_DIR --unsetenv XAUTHORITY \
+  "$@"

@@ -36,6 +36,9 @@ internal interface ICommitGraph
     /// <summary>git's automatic merge of the two commits, in that parent order.</summary>
     AutomaticMerge Merge(string first, string second);
 
+    /// <summary>What git's automatic merge of the head, which is clean, changes on the target.</summary>
+    MergedChange Merged(string target, string head);
+
     /// <summary>Every commit the tips reach, each before its parents.</summary>
     IReadOnlyList<LoggedCommit> History(params string[] tips);
 

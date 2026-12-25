@@ -10,7 +10,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/LICENSE</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/PROVENANCE.md">
-      <ExpectedHash>0d8c3c8263863c70e6a6e7131a1fe6ccc133d4e1547b37535ac54250cd8f9b8f</ExpectedHash>
+      <ExpectedHash>c8991623fbae7937aeb29afb0b11a163ac0aaf8be177c8db00884ee1870d50b7</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/PROVENANCE.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
@@ -190,7 +190,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/windows-job.ps1</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/windows.ts">
-      <ExpectedHash>44066ef21999bb6cf6667fb747a94e2e75280d65aa89a48cfb822194a5112b90</ExpectedHash>
+      <ExpectedHash>26404d464b080dcf8b2d2f709bafbf263d3ec846ba1f91143e11c85778d2c636</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/windows.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/worker.ts">

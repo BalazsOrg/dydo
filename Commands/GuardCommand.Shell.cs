@@ -73,7 +73,7 @@ public static partial class GuardCommand
             return null;
 
         Console.Error.WriteLine("BLOCKED: Dangerous command pattern detected.");
-        Console.Error.WriteLine($"  Reason: {dangerReason}");
+        Console.Error.WriteLine($"  Reason: {BashCommandAnalyzer.RefusalText(command, dangerReason)}");
         Console.Error.WriteLine($"  Command: {TruncateCommand(command)}");
         return ExitCodes.ToolError;
     }

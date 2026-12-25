@@ -5,8 +5,8 @@ using DynaDocs.Services;
 using static CleanCase;
 
 /// <summary>
-/// The archive <c>dydo clean</c> writes before it removes a worktree holding uncommitted work, and
-/// how it fails when it cannot (dydo-commands-worktrees.md, Uncommitted work, Restore, Removal).
+/// The archive <c>dydo archive clean</c> writes before it removes a worktree holding uncommitted work, and
+/// how it fails when it cannot (dydo-commands-archive-clean.md, Uncommitted work, Restore, Removal).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanArchiveTests : IDisposable
@@ -16,7 +16,7 @@ public sealed class CleanArchiveTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     public void UncommittedWork_IsArchived_AndTheRestoreRecipeBringsItBack()
     {
         var tree = _case.AddWorktree("feature");
@@ -95,7 +95,7 @@ public sealed class CleanArchiveTests : IDisposable
     [InlineData("dydo", null, null)]
     [InlineData("docs", """{"structure":{"root":"docs"}}""", null)]
     [InlineData("notes", null, """{"structure":{"root":"./notes"}}""")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; build output there (bin, obj, node_modules, .vs, any case) and other ignored files are not, and the line counts the skipped build output")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; DYD-3807 blocker 1, build output (bin, obj, node_modules, .vs, any case) need not be, and the line counts the skipped build output")]
     public void EvidenceUnderEveryDydoRoot_IsArchived_ButNotBuildOutput(string root, string? atHead, string? inTree)
     {
         var tree = _case.AddWorktree("feature");
@@ -124,7 +124,7 @@ public sealed class CleanArchiveTests : IDisposable
     // HEAD's dydo.json names docs, the working tree's names notes, and dydo is the default: three
     // different roots at once, ignored evidence under each.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
     public void EvidenceUnderThreeDifferentRootsAtOnce_IsAllArchived()
     {
         var tree = _case.AddWorktree("feature");
@@ -175,9 +175,10 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Theory]
+    [InlineData(".uncommitted")]
     [InlineData("clean-archive")]
     [InlineData("dydo")]
-    [Trait("Job", "trap: DYD-362 pruning followed a link out of the archive; when <git common dir>/dydo or clean-archive is a link nothing is archived, pruned or listed, and the run says archive not pruned with exit 2")]
+    [Trait("Job", "trap: DYD-362 pruning followed a link out of the archive; when <git common dir>/dydo, the archive's .uncommitted folder or the former clean-archive is a link nothing is archived, pruned or listed, and the run says archive not pruned with exit 2")]
     public void AnArchiveFolderThatIsALink_IsNeitherWrittenPrunedNorListed(string linked)
     {
         var tree = _case.AddWorktree("feature");
@@ -186,14 +187,12 @@ public sealed class CleanArchiveTests : IDisposable
         var outsideArchive = linked == "dydo" ? Path.Combine(outside, "clean-archive") : outside;
         var oldEntry = Path.Combine(outsideArchive, "20200101T000000Z-old");
         Write(oldEntry, "tracked.patch", "keep me\n");
-        var gitDydo = Path.Combine(_case.Main, ".git", "dydo");
-        Directory.CreateDirectory(gitDydo);
-        if (linked == "dydo")
-            Directory.Delete(gitDydo);
-        Directory.CreateSymbolicLink(linked == "dydo" ? gitDydo : Path.Combine(gitDydo, "clean-archive"), outside);
+        var link = linked switch { "dydo" => Path.Combine(_case.Main, ".git", "dydo"), "clean-archive" => _case.FormerRoot, _ => _case.ArchiveRoot };
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        Directory.CreateSymbolicLink(link, outside);
 
         var (code, stdout, _) = _case.Clean("feature");
-        var list = _case.Clean("--archive");
+        var list = DydoCli.Run("archive", "list");
 
         Assert.Equal(2, code);
         Assert.StartsWith($"failed {tree}: ", LineFor(stdout, tree));

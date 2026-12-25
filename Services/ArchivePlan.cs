@@ -11,45 +11,61 @@ using DynaDocs.Serialization;
 /// evidence and only counted in <see cref="SkippedBuildOutput"/>.
 /// Paths are worktree-relative with forward slashes. A link among those paths, or one a path sits under,
 /// is never read through: it goes to <see cref="Links"/> once, with its target, so the archive records it
-/// without copying anything out of the tree. Ignored links outside the evidence paths, such as skill
-/// links, are regenerable and never listed.
+/// without copying anything out of the tree.
+/// Of the other files git ignores, one ignored by itself, such as <c>.env</c>, is in <see cref="Ignored"/> and kept.
+/// A folder ignored as a whole, an ignored link, an untracked repository and what a submodule ignores are only named in <see cref="LeftOut"/>,
+/// unless they are build output.
 /// </summary>
 internal sealed record ArchivePlan(
     IReadOnlyList<string> Tracked,
     IReadOnlyList<string> Untracked,
     IReadOnlyList<string> Evidence,
+    IReadOnlyList<string> Ignored,
     IReadOnlyList<ArchiveLink> Links,
+    IReadOnlyList<string> LeftOut,
     int SkippedBuildOutput)
 {
     private static readonly string[] BuildFolders = ["bin", "obj", "node_modules", ".vs"];
 
-    public bool IsEmpty => Tracked.Count + Untracked.Count + Evidence.Count + Links.Count == 0;
+    public bool IsEmpty => Tracked.Count + Untracked.Count + Evidence.Count + Ignored.Count + Links.Count == 0;
 
-    /// <summary>Reads the plan from git; null with <paramref name="error"/> set when git cannot answer.</summary>
-    public static ArchivePlan? Collect(string worktree, IReadOnlyList<string> dydoRoots, out string? error)
+    /// <summary>Whether <paramref name="other"/> names exactly the same work.</summary>
+    public bool Matches(ArchivePlan other) => Tracked.SequenceEqual(other.Tracked) && Untracked.SequenceEqual(other.Untracked)
+        && Evidence.SequenceEqual(other.Evidence) && Ignored.SequenceEqual(other.Ignored) && Links.SequenceEqual(other.Links);
+
+    /// <summary>Reads the plan from git, given the tracked paths a snapshot found; throws when git cannot answer.</summary>
+    public static ArchivePlan Collect(string worktree, IReadOnlyList<string> tracked, IReadOnlyList<string> dydoRoots)
     {
-        // git diff HEAD would rewrite the index even with optional locks off; status refreshes in memory only.
-        var tracked = GitRunner.Run(worktree, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no");
         var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
         var evidence = GitRunner.Run(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z",
             "--", .. dydoRoots.Select(AgentsFolder)]);
-        var failed = new[] { tracked, untracked, evidence }.FirstOrDefault(result => !result.Ok);
+        var ignored = IgnoredTops(worktree);
+        var failed = new[] { untracked, evidence, ignored }.FirstOrDefault(result => !result.Ok);
         if (failed != null)
-        {
-            error = $"git could not list its changes: {failed.Error}";
-            return null;
-        }
+            throw new InvalidDataException($"git could not list its changes: {failed.Error}");
 
-        error = null;
         var links = new List<ArchiveLink>();
         var kept = evidence.Entries.Where(path => !IsBuildOutput(path, dydoRoots)).ToArray();
+        var others = ignored.Entries.Where(path => !InBuildFolder(path)
+            && !dydoRoots.Any(root => path.StartsWith(AgentsFolder(root), StringComparison.Ordinal))).ToLookup(path => !path.EndsWith('/') && LinkOnPath(worktree, path) == null);
         return new ArchivePlan(
-            [.. tracked.Entries.Select(entry => entry[3..])],
-            WithoutLinks(worktree, untracked.Entries, links),
+            tracked,
+            WithoutLinks(worktree, untracked.Entries.Where(path => !path.EndsWith('/')).ToArray(), links),
             WithoutLinks(worktree, kept, links),
+            [.. others[true]],
             links,
+            // Git lists an untracked repository as one folder; one that gets here can be cloned again.
+            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false], .. NestedRepositories.IgnoredInSubmodules(worktree)],
             evidence.Entries.Length - kept.Length);
     }
+
+    /// <summary>What git ignores, a folder ignored as a whole as one path with a trailing slash.</summary>
+    internal static GitResult IgnoredTops(string worktree) =>
+        GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
+
+    // A trailing slash marks a folder, whose own name counts too.
+    internal static bool InBuildFolder(string path) =>
+        path.Split('/').SkipLast(1).Any(folder => BuildFolders.Contains(folder, StringComparer.OrdinalIgnoreCase));
 
     private static bool IsBuildOutput(string path, IReadOnlyList<string> dydoRoots) =>
         dydoRoots.Select(AgentsFolder)
@@ -176,7 +192,7 @@ internal sealed record ArchivePlan(
     }
 
     // The first link along relativePath, read without following it.
-    private static ArchiveLink? LinkOnPath(string worktree, string relativePath)
+    internal static ArchiveLink? LinkOnPath(string worktree, string relativePath)
     {
         var current = worktree;
         var walked = new List<string>();

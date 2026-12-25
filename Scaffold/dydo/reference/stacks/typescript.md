@@ -16,10 +16,8 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-test-placement
 
-- **Registry:** planned as a standalone Node.js command in the `eslint-plugin-dydo` npm package.
-- **Add it:** once a release includes the command, install that version locally using the
-  `devDependencies` entry under [eslint-plugin-dydo](#eslint-plugin-dydo). The command runs
-  independently of ESLint configuration.
+- **Registry:** a dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Add it:** with that package. The command runs independently of ESLint configuration.
 - **Rules:** `frontend-test-placement`.
 
 ### typescript-eslint
@@ -61,17 +59,9 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-structure
 
-- **Registry.** npm, `eslint-plugin-dydo`. The package requires Node.js 18.18.0 or later
-  and declares ESLint 9 or later as a peer. The command runs independently of ESLint.
-  Directory scans also need Git on `PATH`.
-- **Add it.** Use a local installation of the package that includes the command. If the
-  project already has that version, reuse it. Otherwise add this line to `devDependencies`
-  in `package.json`, substitute your project's dydo version and install locally.
-
-  ```json
-  "eslint-plugin-dydo": "<dydo version>"
-  ```
-
+- **Registry.** A dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Add it.** With that package. The command runs independently of ESLint. Directory scans
+  also need Git on `PATH`.
 - **Rules.** `folder-size` and `catch-all` in `frontend` mode.
 
 ### stylelint
@@ -102,12 +92,13 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### eslint-plugin-dydo
 
-- **Registry:** npm, published with every dydo release.
-- **Add it:** in `package.json`'s `devDependencies`, where `<dydo version>` is the dydo release the
-  project runs (`dydoVersion` in `dydo.json`):
+- **Registry:** a dydo release on GitHub: a file on each one, from 4.0.0 on. The package requires
+  Node.js 18.18.0 or later and declares ESLint 9 or later as a peer.
+- **Add it:** in `package.json`'s `devDependencies`, where `<dydo version>`, both times, is the
+  dydo release the project runs (`dydoVersion` in `dydo.json`):
 
   ```json
-  "eslint-plugin-dydo": "<dydo version>"
+  "eslint-plugin-dydo": "https://github.com/BalazsOrg/dydo/releases/download/v<dydo version>/eslint-plugin-dydo-<dydo version>.tgz"
   ```
 
   then in the ESLint config:
@@ -117,7 +108,7 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
   and `dydo.configs.recommended` in the exported config array.
-- **Rules:** `dydo/stepdown` at error in releases that include it.
+- **Rules:** `dydo/stepdown`, at error.
 
 ### eslint-plugin-perfectionist
 
@@ -337,7 +328,7 @@ is its check (DR 074 §9).
   `src/`, `fixtures/` and `e2e/`. Starting at or inside `__tests__/` can flag correctly placed
   tests because the checker recognises only child directories.
 
-  After installing a release that provides the command, run it once per scan root from a
+  With the package installed, run it once per scan root from a
   `package.json` script so the local command is on `PATH`. Replace `<scan-root>` with an absolute
   path or a path relative to the package directory.
 
@@ -369,7 +360,7 @@ is its check (DR 074 §9).
 
 - **Tool** eslint-plugin-perfectionist with dydo's guard.
 - **Why** Members are easy to find by group without sorting by name.
-- **Turn it on** once eslint-plugin-dydo includes stepdown and exports `guardClassOrder`.
+- **Turn it on** with `guardClassOrder`, which eslint-plugin-dydo exports.
   In `eslint.config.mjs`, use the dydo import and recommended config once. Replace any
   Perfectionist registration for these files (even from a preset) with the guarded one.
 

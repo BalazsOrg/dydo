@@ -303,9 +303,11 @@ The merge-route hard blocks apply to every caller, top-level or sub-agent. They 
 `gh pr merge` into any base, `gh api` REST and GraphQL merge calls, and `git push` updates to
 `master`, `main` or the branch the local `origin/HEAD` names. They also refuse default-branch
 changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repository with a
-`default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for reviewed
-feature-branch integration; the default branch remains the user's. These text checks stop
-accidents, not rogue agents.
+`default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for a reviewed
+PR. Only that command may land one on the default branch, under
+[its own rules](./dydo-merge-into-master.md), and the guard leaves that judgement to it. These text checks
+stop accidents, not rogue agents. They read no other raw API call, so
+one that moves a branch or commits a file to it passes.
 
 ### dydo guard lift
 

@@ -30,7 +30,9 @@ const worker = spawn(process.execPath, [${JSON.stringify(worker)}], {stdio: ['pi
 const close = await guardWorker(worker, ${JSON.stringify(stage)}, ${JSON.stringify(scratch)});
 process.stdin.once('data', async () => { await close(); process.exit(0); });
 `);
-    const parent = spawn(process.execPath, [runner], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    // DYD-4252: the check runs in a repository, which may hold a powershell.exe of its own: it must not become the guard.
+    fs.copyFileSync(path.join(process.env.SystemRoot!, "System32", "cmd.exe"), path.join(dir, "powershell.exe"));
+    const parent = spawn(process.execPath, [runner], { cwd: dir, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let stderr = "";
     parent.stderr.on("data", chunk => { stderr += chunk; });
     t.after(() => { parent.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

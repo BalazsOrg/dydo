@@ -1,6 +1,8 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
+using DynaDocs.Commands;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -14,6 +16,7 @@ public sealed class MasterRefusalTests : MasterMerge
     #region The door
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the body declares the PR two-way, alone or with a sentence after it")]
     [Trait("Job", "contract: 4.0.0 spec R26 (the body declares the PR two-way, alone or with a sentence after it)")]
     [InlineData("**Door:** two-way\r\n\r\n")]
     [InlineData("\n**Door:** Two-way.\n")]
@@ -26,6 +29,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR declared one-way waits for the user's click")]
     [Trait("Job", "contract: 4.0.0 spec R27 (a PR declared one-way waits for the user's click)")]
     [InlineData("**Door:** one-way: it migrates data; restore the backup\n\n")]
     [InlineData("**Door:** One-way by kind, because it changes the guard.\n\n")]
@@ -47,6 +51,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR that declares no door, or an unclear one, waits for the user's click")]
     [Trait("Job", "contract: 4.0.0 spec R26 (a PR that declares no door, or an unclear one, waits for the user's click)")]
     [InlineData("")]
     [InlineData("**Door:**\n\n")]
@@ -75,6 +80,7 @@ public sealed class MasterRefusalTests : MasterMerge
 
     // The word may sit where its author never looks, such as the title in a ticket's link.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a refusal over the body quotes the line it is about"), Trap("a word in a link's URL")]
     [Trait("Job", "contract: dydo-merge-into-master (a refusal over the body quotes the line it is about); trap: DYD-4066 a word in a link's URL")]
     [InlineData("Closes [DYD-12](https://linear.app/acme/issue/DYD-12/say-one-way-nowhere).", "refused: PR #7's body says one-way, ")]
     [InlineData("Closes [DYD-13](https://linear.app/acme/issue/DYD-13/open-the-door).", "refused: PR #7 does not clearly declare itself two-way, ")]
@@ -91,6 +97,7 @@ public sealed class MasterRefusalTests : MasterMerge
     #region What guards master
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a PR that changes what guards master is one-way whatever its door says")]
     [Trait("Job", "contract: 4.0.0 spec R27 (a PR that changes what guards master is one-way whatever its door says)")]
     [InlineData(".github/workflows/ci.yml")]
     [InlineData("Guard/Rules.cs")]
@@ -104,6 +111,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("moving a guarded file away changes what guards master")]
     [Trait("Job", "contract: 4.0.0 spec R27 (moving a guarded file away changes what guards master)")]
     public void AGuardedFileMovedAway_IsRefused()
     {
@@ -114,6 +122,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a file the list does not name keeps a two-way PR two-way")]
     [Trait("Job", "contract: 4.0.0 spec R27 (a file the list does not name keeps a two-way PR two-way)")]
     public void AFileBesideAGuardedOne_StillLands()
     {
@@ -123,6 +132,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the list is the user's decision, so master without a readable one takes nothing on this route")]
     [Trait("Job", "contract: 4.0.0 spec R27 (the list is the user's decision, so master without a readable one takes nothing on this route)")]
     [InlineData("{}")]
     [InlineData("""{ "guardPaths": null }""")]
@@ -150,6 +160,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a listed path is guarded whatever a file under it is called or is"), Trap("a newline or a backslash in the name, another case of dydo.json, one in a folder, which dydo reads for that folder")]
     [Trait("Job", "contract: 4.0.0 spec R27 (a listed path is guarded whatever a file under it is called or is); trap: DYD-4034 a newline or a backslash in the name, DYD-4040 another case of dydo.json, DYD-4063 one in a folder, which dydo reads for that folder")]
     [InlineData(".github/workflows/x\ny.yml", "100644")]
     [InlineData("Guard/a\\b.cs", "100644")]
@@ -167,6 +178,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a listed folder that is itself a link was not covered")]
     [Trait("Job", "trap: DYD-4038 a listed folder that is itself a link was not covered")]
     public void ALinkAtAListedFoldersOwnPath_IsGuarded()
     {
@@ -183,6 +195,7 @@ public sealed class MasterRefusalTests : MasterMerge
 
     // The list fails shut: a slip in it would otherwise guard less than it says, and say nothing.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an entry that matches no file on master shuts the route and is named"), Trap("an entry that matched no file guarded nothing, unsaid")]
     [Trait("Job", "contract: 4.0.0 spec R27, trap: DYD-4039 (an entry that matches no file on master shuts the route and is named)")]
     [InlineData(" ")]
     [InlineData("/")]
@@ -204,6 +217,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("each way to write an entry guards the file it names")]
     [Trait("Job", "contract: 4.0.0 spec R27 (each way to write an entry guards the file it names)")]
     [InlineData(".github")]
     [InlineData(".github/")]
@@ -221,6 +235,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a byte-order mark is no part of the text")]
     [Trait("Job", "contract: configuration dydo.json (a byte-order mark is no part of the text)")]
     public void AListBehindAByteOrderMark_IsRead()
     {
@@ -230,6 +245,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an empty list is a decision: only dydo.json itself is guarded")]
     [Trait("Job", "contract: 4.0.0 spec R27 (an empty list is a decision: only dydo.json itself is guarded)")]
     public void AnEmptyList_GuardsOnlyDydoJson()
     {
@@ -241,6 +257,7 @@ public sealed class MasterRefusalTests : MasterMerge
 
     // Direct writes can pass such a rule on an account GitHub lets past it, so the route never leans on GitHub to stop it.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a rule of master's the command does not check itself is refused, never bypassed")]
     [Trait("Job", "contract: dydo-merge-into-master (a rule of master's the command does not check itself is refused, never bypassed)")]
     [InlineData("a ruleset asks for a pull request", "refused: master's rules ask for pull_request")]
     [InlineData("branch protection", "refused: master has branch protection")]
@@ -255,6 +272,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("rules a fast-forward of master keeps do not refuse")]
     [Trait("Job", "contract: dydo-merge-into-master (rules a fast-forward of master keeps do not refuse)")]
     public void RulesTheMergeKeeps_StillLetItLand()
     {
@@ -268,6 +286,7 @@ public sealed class MasterRefusalTests : MasterMerge
     #region Which branch
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the default branch's refusal is lifted for master or main alone, and only where GitHub and origin/HEAD agree")]
     [Trait("Job", "contract: DR 061 §2 (the default branch's refusal is lifted for master or main alone, and only where GitHub and origin/HEAD agree)")]
     [InlineData("master", "trunk", null, "refused: master is a default branch name (this repository's default is trunk)")]
     [InlineData("master", "master", "trunk", "refused: master is this repository's default branch, but the local origin/HEAD names trunk")]
@@ -290,6 +309,7 @@ public sealed class MasterRefusalTests : MasterMerge
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("main is the route's other name")]
     [Trait("Job", "contract: DR 061 §2 (main is the route's other name)")]
     public void Main_IsMergedIntoLikeMaster()
     {

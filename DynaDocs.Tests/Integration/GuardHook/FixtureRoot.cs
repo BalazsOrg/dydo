@@ -16,7 +16,9 @@ internal static class FixtureRoot
     private const string ConfigFileName = "dydo.json";
     private const int MaxLinks = 40;
 
-    private static readonly Lazy<string> Resolved = new(() => Resolve(System.IO.Path.GetTempPath()));
+    // DYTEST's mutation runs point the temp folder into the checkout, below dydo's own dydo.json; there the system's own is used.
+    private static readonly Lazy<string> Resolved = new(() =>
+        Resolve(Environment.GetEnvironmentVariable("StrykerMutation") == "true" ? "/tmp" : System.IO.Path.GetTempPath()));
 
     /// <summary>
     /// The temp folder's real path. Throws when a dydo.json sits at or above it, or when it

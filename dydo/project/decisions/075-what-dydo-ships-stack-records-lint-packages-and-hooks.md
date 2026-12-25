@@ -11,6 +11,8 @@ weighed:
 
 # 075 - What dydo Ships: Stack Records, Lint Packages and Hooks
 
+> **Amended 2026-12-24:** [the note in §3](#3-dydos-lint-packages-q25-q30--a-q32--a) puts `eslint-plugin-dydo` on the GitHub release instead of npm, from 4.0.0 on.
+
 dydo ships lint rules in two ways. Third-party rules (StyleCop, Roslynator, IDE rules, ESLint
 plugins, stylelint) are **stack records**: plain-text pages under `dydo/reference/stacks/<stack>.md`
 naming each rule, why, and the exact line that turns it on. The project decides which to adopt and
@@ -96,6 +98,13 @@ standard; and the guard's own rules. The default gate configuration stays with
 Rejected: (b) running the rule inside dydo as a hook and gate, which breaks DR 074's "fails the
 build" and is invisible to IDEs and CI; (c) copying analyzer source into each project, which makes
 `update-dydo` three-way merge code.
+
+**Amendment (2026-12-24, [DYD-4214](https://linear.app/bodnar-balazs/issue/DYD-4214)):** 4.0.0
+publishes nothing to npm. Balázs: "Actually I think I wanted to skip npm last time, it's too much
+hassle and no one uses this thing, but me and I have nuget ready, so it's just busy work." So
+`eslint-plugin-dydo` is a file on each dydo release on GitHub, and the stack records give its address.
+That way of doing it is the coordinator's choice. The package can move to npm later; the address of
+an earlier release keeps working.
 
 ### 4. Adoption includes passing (Q3)
 

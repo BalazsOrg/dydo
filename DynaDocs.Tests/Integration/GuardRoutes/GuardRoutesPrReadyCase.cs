@@ -90,6 +90,21 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         }
     }
 
+    /// <summary><c>dydo &lt;args&gt;</c> with a PATH that names one empty folder.</summary>
+    public PrReadyRun RunWithoutGit(params string[] args)
+    {
+        var saved = Environment.GetEnvironmentVariable("PATH");
+        Environment.SetEnvironmentVariable("PATH", Directory.CreateDirectory(Path.Combine(Scratch, "no-programs")).FullName);
+        try
+        {
+            return Run(args);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", saved);
+        }
+    }
+
     public GitResult Git(string directory, params string[] args) => _docs.GitIn(directory, args);
 
     /// <summary>git without the success assertion, for a read that may fail.</summary>

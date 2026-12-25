@@ -165,10 +165,10 @@ class TypeScriptScopeTests(Case):
 
 
 class DerivedCopyTests(Case):
-    RUNNER = 'DynaDocs.Tests/coverage/gap_check.py'
+    RUNNER = 'DynaDocs.Tests/coverage/code_check_rows.py'
     PRODUCER = 'DynaDocs.Tests/coverage/sync_testing_example.py'
     PRODUCER_TEST = 'DynaDocs.Tests/coverage/tests/test_sync_testing_example.py'
-    COPY = 'dydo/reference/gap-check.example.py'
+    COPY = 'dydo/reference/code-check-example/code_check_rows.py'
     # Every prerequisite testing-facade.md names is present in the baseline. A row for a missing producer's
     # test waits on DYD-3477, which decides whether the code or that sentence changes.
     BASELINE = {RUNNER: 'print("runner")\n', PRODUCER: 'print("sync")\n',

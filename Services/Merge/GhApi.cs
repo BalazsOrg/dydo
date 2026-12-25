@@ -6,9 +6,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using DynaDocs.Utils;
 
 /// <summary>
-/// GitHub's REST API through the gh CLI on one host. gh runs without a shell, with an explicit
+/// GitHub's REST API through the installed gh CLI on one host. gh runs without a shell, with an explicit
 /// <c>--hostname</c> and without <c>GH_REPO</c> or <c>GH_HOST</c>, so it reads and writes only the
 /// path the caller names. A body goes on standard input, never on the command line.
 /// </summary>
@@ -20,7 +21,7 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
     {
         try
         {
-            using var process = Process.Start(StartInfo(executable, host, method, path, body != null))!;
+            using var process = Process.Start(StartInfo(InstalledProgram.Require(executable), host, method, path, body != null))!;
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEndAsync();
             WriteInput(process, body);

@@ -4,8 +4,8 @@ using System.Diagnostics;
 using static CleanCase;
 
 /// <summary>
-/// Which worktrees <c>dydo clean</c> takes, which it never touches, the line it prints for each, and
-/// its exit code (dydo-commands-worktrees.md, dydo clean).
+/// Which worktrees <c>dydo archive clean</c> takes, which it never touches, the line it prints for each, and
+/// its exit code (dydo-commands-archive-clean.md, dydo archive clean).
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanTargetTests : IDisposable
@@ -18,7 +18,7 @@ public sealed class CleanTargetTests : IDisposable
     [InlineData]
     [InlineData("--all", "feature")]
     [InlineData("--dry-run")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, naming no worktree, or naming one with --all, is a usage error with exit 2")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, naming no worktree, or naming one with --all, is a usage error with exit 2")]
     public void NoTargetOrBothTargetForms_IsAUsageError(params string[] args)
     {
         var tree = _case.AddWorktree("feature");
@@ -27,7 +27,7 @@ public sealed class CleanTargetTests : IDisposable
 
         Assert.Equal(2, code);
         Assert.Equal("", stdout);
-        Assert.Contains("dydo clean --dry-run <worktree>", stderr);
+        Assert.Contains("dydo archive clean --dry-run <worktree>", stderr);
         Assert.True(Directory.Exists(tree));
     }
 
@@ -36,7 +36,7 @@ public sealed class CleanTargetTests : IDisposable
     [InlineData("path")]
     [InlineData("branch")]
     [InlineData("relative path")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a worktree named by path or branch is removed and its line says removed and whether its branch was deleted")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree named by path or branch is removed and its line says removed and whether its branch was deleted")]
     public void ANamedWorktree_IsRemoved_WithOneLine(string form)
     {
         var tree = _case.AddWorktree("feature");
@@ -53,7 +53,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a named worktree that is not one of this repository's is skipped with exit 2")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a named worktree that is not one of this repository's is skipped with exit 2")]
     public void AnUnknownWorktree_IsSkipped_ExitTwo()
     {
         var tree = _case.AddWorktree("feature");
@@ -66,23 +66,21 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     // Each row's reason names what the spec names: the main checkout, the current directory, the
-    // lock, T3, the running process, the dydo.json.
+    // lock, the running process, the dydo.json.
     [Theory]
     [InlineData("main checkout", "main checkout")]
     [InlineData("current directory", "current directory")]
     [InlineData("locked", "locked")]
     [InlineData("locked, detached", "locked")]
-    [InlineData("under T3", "T3")]
     [InlineData("busy", "running process")]
     [InlineData("dydo.json at HEAD", "dydo.json")]
     [InlineData("dydo.json in the tree", "dydo.json")]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one under T3's root, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included), DYD-407")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included)")]
     public void AWorktreeItNeverTouches_IsSkippedWithItsReason_AndKeepsItsBranch(string kind, string reason)
     {
         var tree = kind switch
         {
             "main checkout" => _case.Main,
-            "under T3" => _case.AddWorktree("feature", Path.Combine(_case.T3Root, "thread")),
             "locked, detached" => Path.Combine(_case.Main, ".claude", "worktrees", "detached"),
             _ => _case.AddWorktree("feature"),
         };
@@ -141,7 +139,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean, a dry run skips a worktree whose dydo.json cannot be parsed, since which evidence it holds is unknown")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a dry run skips a worktree whose dydo.json cannot be parsed, since which evidence it holds is unknown")]
     public void ADryRun_SkipsAWorktreeWhoseDydoJsonCannotBeParsed()
     {
         var tree = _case.AddWorktree("feature");
@@ -154,12 +152,13 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: DYD-407 T3's worktrees are T3's, DYD-362 locked trees")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: DYD-407 T3's worktrees are T3's, counted in one line however many there are, DYD-362 locked trees")]
     public void All_RemovesWhatItMay_SkipsTheRest_ExitZero()
     {
         var locked = _case.AddWorktree("locked");
         Git(_case.Main, "worktree", "lock", locked);
         var t3 = _case.AddWorktree("thread", Path.Combine(_case.T3Root, "thread"));
+        _case.AddWorktree("thread-2", Path.Combine(_case.T3Root, "thread-2"));
         var plain = _case.AddWorktree("plain");
         var other = _case.AddWorktree("other");
 
@@ -169,8 +168,27 @@ public sealed class CleanTargetTests : IDisposable
         Assert.True(Directory.Exists(_case.Main) && Directory.Exists(locked) && Directory.Exists(t3));
         Assert.False(Directory.Exists(plain) || Directory.Exists(other));
         Assert.Contains(stdout.Split('\n'), line => line.StartsWith($"skipped {_case.Main}: ", StringComparison.Ordinal));
-        Assert.StartsWith($"skipped {t3}: ", LineFor(stdout, t3));
+        Assert.Contains("2 T3 worktrees left as they are, nothing archived or removed.", stdout);
+        Assert.DoesNotContain(t3, stdout);
         Assert.StartsWith($"removed {plain}; ", LineFor(stdout, plain));
+    }
+
+    [Theory]
+    [InlineData("other", 0)]
+    [InlineData("no-such-tree", 2)]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, among several targets a T3 worktree is left to T3 and the others decide the exit code")]
+    public void AT3WorktreeAmongOthers_IsLeft_AndTheOthersDecideTheExit(string beside, int expected)
+    {
+        var t3 = _case.AddWorktree("thread", Path.Combine(_case.T3Root, "thread"));
+        var other = _case.AddWorktree("other");
+
+        var (code, stdout, _) = _case.Clean("thread", beside);
+
+        Assert.True(code == expected, $"exit {code}, expected {expected}\n{stdout}");
+        Assert.True(Directory.Exists(t3));
+        Assert.Equal(expected == 0, !Directory.Exists(other));
+        Assert.Equal($"{t3} is a T3 worktree: left as it is, nothing archived or removed.", LineFor(stdout, t3));
+        Assert.EndsWith("never ask the user to delete one.", stdout.TrimEnd());
     }
 
     // A process whose working directory is inside the tree, as a shell left standing there would be.

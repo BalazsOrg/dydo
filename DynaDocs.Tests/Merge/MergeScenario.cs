@@ -108,8 +108,29 @@ internal sealed class MergeScenario : IDisposable
     {
         Commits = _ => Commits,
         Reviews = Reviews.Tickets,
+        Dytest = (_, arguments) =>
+        {
+            DytestCalls.Add(arguments);
+            return Dytest(arguments);
+        },
         Wait = Waits.Add
     };
+
+    /// <summary>Answers for <c>dytest</c>; null, as here unless a test says otherwise, when it is not installed.</summary>
+    public Func<IReadOnlyList<string>, DytestReply?> Dytest { get; set; } = _ => null;
+
+    public List<IReadOnlyList<string>> DytestCalls { get; } = [];
+
+    /// <summary>The line each passing run prints on what DYTEST covers. It is kept here and out of stdout, since only <see cref="DytestGreenTests"/> is about it.</summary>
+    public string? DytestNote { get; private set; }
+
+    /// <summary>Runs the command and captures what it prints, less <see cref="DytestNote"/>.</summary>
+    public (int Exit, string Stdout, string Stderr) Capture(Func<int> command)
+    {
+        var (exit, stdout, stderr) = ConsoleCapture.All(command);
+        DytestNote = stdout.Split('\n').SingleOrDefault(line => line.StartsWith("note: not covered by DYTEST: ", StringComparison.Ordinal) || line.StartsWith("note: DYTEST is green ", StringComparison.Ordinal));
+        return (exit, DytestNote == null ? stdout : stdout.Replace(DytestNote + "\n", ""), stderr);
+    }
 
     /// <summary>The host <c>dydo merge</c> asked to talk to.</summary>
     public string? Host { get; private set; }
@@ -141,7 +162,7 @@ internal sealed class MergeScenario : IDisposable
     public static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
 
     public (int Exit, string Stdout, string Stderr) Merge(string? sha = Sha, bool dryRun = false, string? directory = null, string? pin = Tip, bool realGit = false) =>
-        ConsoleCapture.All(() => PullRequestMerge.Run(directory ?? Root, new MergeRequest(Number, sha, pin, dryRun), realGit ? Sources with { Commits = root => new GitCommitGraph(root) } : Sources));
+        Capture(() => PullRequestMerge.Run(directory ?? Root, new MergeRequest(Number, sha, pin, dryRun), realGit ? Sources with { Commits = root => new GitCommitGraph(root) } : Sources));
 
     public static string Compare(string baseRef, string head) => $"{Repo}/compare/{baseRef}...{head}?per_page=1";
 

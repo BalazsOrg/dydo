@@ -23,9 +23,9 @@ only durable knowledge and reviewed proof in Git.
 
 ## Installation
 
+dydo is not published to npm after 3.5.1. Install it from NuGet.
+
 ```bash
-npm install -g dydo
-# or
 dotnet tool install -g dydo
 ```
 
@@ -75,13 +75,14 @@ init mode.
 | `dydo check`, `dydo fix`, `dydo index`, `dydo graph` | Maintain the documentation tree. |
 | `dydo guard` | Evaluate hook rules and nudges. |
 | `dydo validate` | Validate local configuration and nudges. |
-| `dydo gap-check` | Run the test runner configured in `dydo.json`. |
+| `dydo code-check` | Run the project's check runner configured in `dydo.json`. |
 | `dydo test` | Run `dytest run`, `dytest gate` or `dytest dashboard` (needs DYTEST `v0.2.0` on PATH). |
 | `dydo mode` | List or set this machine's mode flags. |
-| `dydo clean` | Remove linked worktrees, archiving their uncommitted work first. |
+| `dydo archive clean` | Remove linked worktrees, archiving their uncommitted work first. |
 | `dydo pr-ready` | Check a tree is committed and pushed before a PR opens. |
 | `dydo map` | Serve a read-only map of a Linear Project on localhost. |
 | `dydo survey` | Print what is free to pick up in a Linear Project, or with `board` its open work. |
+| `dydo usage` | Show which provider has quota left now, read through a local CLIProxyAPI. |
 | `dydo completions`, `version`, `help` | Shell and utility commands. |
 
 See the full [command reference](https://github.com/bodnarbalazs/dydo/blob/master/dydo/reference/dydo-commands.md).

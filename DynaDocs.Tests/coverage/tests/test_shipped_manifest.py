@@ -1,4 +1,4 @@
-"""The shipped manifest, DynaDocs.Tests/coverage/gap_check.json, driven by the facade against stand-ins.
+"""The shipped manifest, DynaDocs.Tests/coverage/code_check.json, driven by the facade against stand-ins.
 
 The real facade and the real manifest are copied to their own place in a scratch Git repository.
 Every executable the manifest names is a stand-in that logs its argv: `run_tests.py` and
@@ -16,7 +16,7 @@ import shutil
 import sys
 import unittest
 
-from facade_fixture import COVERAGE, FacadeRepository
+from facade_fixture import COVERAGE, FacadeRepository, copy_facade
 
 PY = sys.executable
 TOOLS = "DynaDocs.Tests/coverage"
@@ -63,8 +63,8 @@ class ShippedManifestTests(unittest.TestCase):
         self.fixture = FacadeRepository(self)
         self.folder = self.fixture.repo / TOOLS
         (self.folder / "tests").mkdir(parents=True)
-        for name in ("gap_check.py", "gap_check.json"):
-            shutil.copy2(COVERAGE / name, self.folder / name)
+        copy_facade(self.folder)
+        shutil.copy2(COVERAGE / "code_check.json", self.folder / "code_check.json")
         for name, text in (("run_tests.py", LOGGER.format(python=PY, tool="run_tests")),
                            ("gate_adapter.py", ADAPTER.format(python=PY, tool="gate_adapter"))):
             (self.folder / name).write_text(text)
@@ -165,11 +165,11 @@ class OutsideGitRootTests(unittest.TestCase):
         folder = fixture.scratch / "loose/tools"
         folder.mkdir(parents=True)
         (fixture.scratch / "loose/.git").mkdir()
-        shutil.copy2(COVERAGE / "gap_check.py", folder / "gap_check.py")
+        copy_facade(folder)
         (folder / "child.py").write_text((fixture.repo / "tools/child.py").read_text())
         stack = FacadeRepository.stack("one")
         stack["capabilities"]["test"]["command"]["argv"] = ["child.py", "one-test"]
-        (folder / "gap_check.json").write_text(json.dumps({"schema": 1, "artifactRoot": "results", "stacks": [stack]}))
+        (folder / "code_check.json").write_text(json.dumps({"schema": 1, "artifactRoot": "results", "stacks": [stack]}))
 
         outcome = fixture.run("all", folder=folder)
 

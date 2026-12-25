@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { MapNode } from '../graph/mapModel';
+import { NO_SIGNALS, type MapNode } from '../graph/mapModel';
 import { makeIssue } from '../graph/testIssues';
 import { ThemeContext } from '../theme/useTheme';
 import { readableColor, statusPalette, wash } from './colors';
@@ -35,7 +35,7 @@ function drawDark(node: MapNode) {
   );
 }
 
-const base: MapNode = { id: 'a', kind: 'issue', issue: makeIssue('a'), parentId: null, pickable: false, closed: false, collapsed: false, descendants: 0 };
+const base: MapNode = { id: 'a', kind: 'issue', issue: makeIssue('a'), parentId: null, pickable: false, closed: false, collapsed: false, descendants: 0, signals: NO_SIGNALS };
 
 describe('map nodes', () => {
   it('shows title, exact status name, assignee and the identifier as the Linear link on an issue card', () => {
@@ -50,11 +50,33 @@ describe('map nodes', () => {
     expect(screen.queryByText(/Linear ↗/)).toBeNull();
   });
 
+  it('says what runs now, the latest verdict and what asks for a look, on a card and on a plate', () => {
+    const work = { now: [{ identifier: 'T-2', title: 'Build it' }, { identifier: 'T-3', title: 'Review r2: T-a' }], verdict: 'FAIL T-9', quiet: true };
+    const issue = makeIssue('a', { work });
+    const signals = { shoulds: 2, blockers: [makeIssue('x')], quiet: [issue] };
+    draw({ ...base, issue, signals });
+    draw({ ...base, kind: 'plate', descendants: 2, issue, signals });
+    for (const card of ['.issue-card', '.plate']) {
+      expect(document.querySelector(`${card} .card-now`)?.textContent).toBe('now: T-2 Build it+1');
+      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', '2 shoulds']);
+    }
+    expect(screen.getAllByTitle('Latest Review: FAIL T-9')).toHaveLength(2);
+  });
+
+  it.each([
+    ['PASS T-9', 'PASS'],
+    ['unknown (which round judged it is unclear)', 'review ?'],
+  ])('shows the verdict %s as %s, and no row for what there is none of', (verdict, chip) => {
+    draw({ ...base, issue: makeIssue('a', { work: { now: [], verdict, quiet: false } }) });
+    expect([...document.querySelectorAll('.work-chip')].map((shown) => shown.textContent)).toEqual([chip]);
+    expect(document.querySelector('.card-now')).toBeNull();
+  });
+
   it('opens the Linear link in a new tab without selecting the card', () => {
     const select = vi.fn();
     render(
       <div onClick={select}>
-        <IssueSummary issue={makeIssue('a')} pickable={false} color="#000000" />
+        <IssueSummary node={base} color="#000000" />
       </div>,
     );
     const link = screen.getByRole('link', { name: 'Open T-a in Linear' });

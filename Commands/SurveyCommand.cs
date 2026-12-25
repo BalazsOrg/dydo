@@ -94,7 +94,7 @@ public static class SurveyCommand
 
         var findings = SurveyRules.Find(read);
         var time = clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        Console.WriteLine($"dydo survey {read.Graph.Project.Name} {time}: {findings.Count} findings");
+        Console.WriteLine($"dydo survey {read.Project} {time}: {findings.Count} findings");
         foreach (var finding in findings)
             Console.WriteLine(finding);
         return ExitCodes.Success;
