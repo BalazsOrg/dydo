@@ -84,18 +84,27 @@ internal static class CommitChecks
         return conclusion != null && GreenConclusions.Contains(conclusion) ? null : $"{name} {conclusion ?? "no conclusion"}";
     }
 
-    // Branch protection's contexts count only while it enforces them; rulesets list theirs per rule. A check that a
-    // ruleset ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
+    // Branch protection's checks count only while it enforces them; rulesets list theirs per rule. A check that either
+    // ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
     private static IEnumerable<Check> Required(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         var protection = At(branch, "protection", "required_status_checks");
         IEnumerable<Check> fromProtection = Text(protection, "enforcement_level") is null or "off"
             ? []
-            : Items(protection, "contexts").Select(context => new Check(Text(context), null));
+            : FromProtection(protection);
         var fromRulesets = Rules(github, repo, sha, target)
             .Where(rule => Text(rule, "type") == "required_status_checks")
             .SelectMany(rule => Items(rule, "parameters", "required_status_checks").Select(check => new Check(Text(check, "context"), Id(check, "integration_id"))));
         return fromProtection.Concat(fromRulesets).Where(check => check.Name != null).Distinct();
+    }
+
+    // GitHub names each check in "contexts", and in "checks" too with its app, where -1 is any app.
+    private static IEnumerable<Check> FromProtection(JsonNode? protection)
+    {
+        var checks = Items(protection, "checks")
+            .Select(check => new Check(Text(check, "context"), At(check, "app_id")?.ToJsonString() == "-1" ? null : Id(check, "app_id"))).ToList();
+        return checks.Concat(Items(protection, "contexts").Select(context => Text(context))
+            .Where(context => checks.All(check => check.Name != context)).Select(context => new Check(context, null)));
     }
 
     // An id that is there but is no number is one no app has.
