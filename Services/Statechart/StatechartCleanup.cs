@@ -9,8 +9,9 @@ internal static class StatechartCleanup
         var nonce = arguments[0];
         await Say(output, "ready:1:" + nonce);
         if (await Read(input) != "reserve:" + nonce) return 2;
-        using var stage = StatechartScratch.Reserve(arguments[1], arguments[2], temporary: false);
-        using var temp = StatechartScratch.Reserve(arguments[3], arguments[2], temporary: true);
+        var reserved = StatechartScratch.ReservePair(arguments[1], arguments[3], arguments[2]);
+        using var stage = reserved.Stage;
+        using var temp = reserved.Temp;
         await Say(output, "created:" + Encode(stage.Path) + ":" + Encode(temp.Path));
         if (await Read(input) != "register:" + nonce)
         {

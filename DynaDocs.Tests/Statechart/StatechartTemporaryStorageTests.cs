@@ -3,7 +3,7 @@ namespace DynaDocs.Tests.Statechart;
 using System.Runtime.Versioning;
 
 [SupportedOSPlatform("linux")]
-[Trait("Job", "trap: a TMPDIR statechart cannot use failed without a true cause or a remedy (DYD-897, DYD-4633)")]
+[Trait("Job", "trap: a TMPDIR statechart cannot use failed without a true cause or a remedy, and left a folder behind (DYD-897, DYD-4633, DYD-4634)")]
 public class StatechartTemporaryStorageTests
 {
     // A short TMPDIR also holds the owner's socket; a long one sends the socket to /tmp and fails only at the scratch.
@@ -16,13 +16,15 @@ public class StatechartTemporaryStorageTests
     [InlineData("a file", 80, "Not a directory")]
     [InlineData("a link", 6, "there is a link in its path")]
     [InlineData("a link", 80, "there is a link in its path")]
-    public async Task AnUnusableTempDir_IsNamedWithItsCauseAndRemedy(string kind, int length, string cause)
+    public async Task AnUnusableTempDir_IsNamedWithItsCauseAndRemedy_AndLeavesNoFolder(string kind, int length, string cause)
     {
         Skip.IfNot(OperatingSystem.IsLinux(), "POSIX ownership runs on Linux.");
         Skip.If(kind == "denied" && Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
         using var scope = new StatechartTestDirectory();
         File.WriteAllText(Path.Combine(scope.Path, "model.tla"), "---- MODULE model ----\n====\n");
         File.WriteAllText(Path.Combine(scope.Path, "model.cfg"), "\n");
+        var state = Path.Combine(scope.Path, "state");
+        var foreign = Directory.CreateDirectory(Path.Combine(state, ".statechart-of-another-run")).FullName;
         var target = Directory.CreateDirectory(Path.Combine(scope.Path, "target")).FullName;
         var temp = Path.Combine(scope.Path, new string('d', length));
         switch (kind)
@@ -39,5 +41,6 @@ public class StatechartTemporaryStorageTests
         Assert.Contains($"Cannot use the temporary directory {temp}: {cause}. " +
             "Set TMPDIR to an existing directory you can write to, with no link in its path.", error);
         Assert.Empty(Directory.GetDirectories(target));
+        Assert.Equal([foreign], StatechartLeftovers.Left(state));
     }
 }

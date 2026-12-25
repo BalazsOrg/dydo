@@ -17,7 +17,19 @@ internal sealed class StatechartScratch : IDisposable
         _identity = identity;
     }
 
-    public static StatechartScratch Reserve(string parent, string state, bool temporary)
+    // Without the temp the stage is never used, so the failed run takes its own stage back.
+    public static (StatechartScratch Stage, StatechartScratch Temp) ReservePair(string parent, string temp, string state)
+    {
+        var stage = Reserve(parent, state, temporary: false);
+        try { return (stage, Reserve(temp, state, temporary: true)); }
+        catch
+        {
+            stage.DeleteUnused();
+            throw;
+        }
+    }
+
+    private static StatechartScratch Reserve(string parent, string state, bool temporary)
     {
         try { StatechartPaths.RequirePlainDirectory(parent); }
         catch (IOException) when (temporary && !OperatingSystem.IsWindows())
@@ -45,6 +57,23 @@ internal sealed class StatechartScratch : IDisposable
         var identity = Identity(handle);
         File.AppendAllText(journal, "created-unregistered\n" + identity + "\n");
         return new StatechartScratch(path, journal, identity);
+    }
+
+    // Only the directory this run made, and only while empty: neither delete takes a directory that holds anything.
+    private void DeleteUnused()
+    {
+        try
+        {
+            using var handle = Open(Path);
+            if (Identity(handle) != _identity) throw new IOException("identity mismatch");
+            if (OperatingSystem.IsWindows()) WindowsStatechartFiles.DeleteOnClose(handle);
+            else Directory.Delete(Path, recursive: false);
+            File.AppendAllText(Journal, "deleted-unused\n");
+        }
+        catch (Exception error) when (error is IOException or Win32Exception or UnauthorizedAccessException)
+        {
+            Retain("unused, but not deleted: " + error.Message);
+        }
     }
 
     public void Register()
