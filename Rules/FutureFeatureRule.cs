@@ -93,7 +93,8 @@ public sealed class FutureFeatureRule : RuleBase
         return yaml.Split('\n')
             .Select(line => line.Split(':', 2))
             .Where(parts => parts.Length == 2 && parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-            .Select(parts => parts[1].Trim())
+            .Select(parts => FrontmatterParser.Scalar(parts[1]))
+            .Where(value => value.Length > 0)
             .ToList();
     }
 

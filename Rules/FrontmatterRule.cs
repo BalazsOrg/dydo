@@ -81,5 +81,5 @@ public class FrontmatterRule : RuleBase
     }
 
     private static bool IsDate(string value) =>
-        DateOnly.TryParseExact(value.Trim('"', '\''), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 }
