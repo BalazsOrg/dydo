@@ -288,9 +288,9 @@ for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo
 call never blocks, and neither does a PostToolUse payload the guard can parse. The hook exits `0`
 and writes at most one JSON object to stdout. Its `additionalContext` field can carry the
 skill-comment nudge, the token-limit nudge, or both
-([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the CLI-argument examples above) exit `0`
+([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
-a file tool or a known shell command that names them, reads included; other commands pass. **Protected** paths are readable by any tool and writable by none,
+a file tool or known shell command that names them, reads too; others pass. **Protected** paths are readable by any tool and writable by none,
 Bash included, until the user opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one

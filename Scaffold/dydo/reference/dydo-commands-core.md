@@ -261,9 +261,9 @@ In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty s
 action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
 carries the `BLOCKED:` text, which still goes to stderr too. A block is not exit `2` because Codex on
 Windows runs hooks through PowerShell, which turns exit `2` into exit `1`, and Codex then lets the tool
-run. In diagnostic mode (the CLI-argument examples above) exit `0`
+run. In diagnostic mode (the examples above) exit `0`
 allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
-a file tool or a known shell command that names them, reads included; other commands pass. **Protected** paths are readable by any tool and writable by none,
+a file tool or known shell command that names them, reads too; others pass. **Protected** paths are readable by any tool and writable by none,
 Bash included. Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
 them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
 `dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
