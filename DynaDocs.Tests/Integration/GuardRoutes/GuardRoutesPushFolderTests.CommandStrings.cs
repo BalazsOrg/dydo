@@ -42,7 +42,6 @@ public sealed partial class GuardRoutesPushFolderTests
     [InlineData("env -C ~ git status; git push")]
     [InlineData("env -C ~ sh -c 'cd clone && git push'")]
     [InlineData("env -C ~/missing git push; git push")]
-    [InlineData("env -C '$HOME/clone' env -v --ch=`echo ~/clone` git push origin")]
     public async Task APushFromTheCallsFolder_IsSeenPastASubstitution(string script)
     {
         await Repositories("main");
@@ -54,6 +53,7 @@ public sealed partial class GuardRoutesPushFolderTests
     // Each starts on main and holds an env that names a checkout on feature, but the push still updates main.
     [Theory]
     [Trait("Job", "trap: DYD-4544 env -C in a line made the guard drop a refusal it had always given, though a push of that line still ran on the default branch")]
+    [InlineData("env -C '{project}' bash -c \"env --chdir=`echo {clone}` git push\"")]
     [InlineData("env -C '{project}' git push; git push")]
     [InlineData("env -C '{project}'\ngit push")]
     [InlineData("env -C '{project}' bash -c 'cd {clone} && git push'")]
