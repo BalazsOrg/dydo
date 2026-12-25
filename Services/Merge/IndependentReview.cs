@@ -17,6 +17,9 @@ internal static partial class IndependentReview
 
     public static bool HasSection(string body) => SectionRegex().IsMatch(body);
 
+    /// <summary>The body without its review sections, whose keys name Reviews.</summary>
+    public static string Outside(string body) => SectionRegex().Replace(body, "");
+
     public static List<ReviewVerdict> Parse(string body)
     {
         var section = SectionRegex().Match(body);

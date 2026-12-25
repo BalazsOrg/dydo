@@ -95,8 +95,9 @@ public static partial class PrReadyCommand
 
         var body = File.ReadAllText(bodyFile);
         List<string> problems = [];
-        if (!TicketKeyRegex().IsMatch(body))
-            problems.Add("the body names no ticket key, such as DYD-123");
+        if (!TicketKeyRegex().IsMatch(opening ? body : IndependentReview.Outside(body)))
+            problems.Add("the body names no ticket key, such as DYD-123"
+                + (TicketKeyRegex().IsMatch(body) ? "; a key in the '## Independent review' section does not count, since it names the Review" : ""));
         if (opening)
         {
             if (IndependentReview.PendingProblem(body) is { } pending)

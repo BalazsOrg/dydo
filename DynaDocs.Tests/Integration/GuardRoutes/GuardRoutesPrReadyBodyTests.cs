@@ -147,7 +147,7 @@ public sealed class GuardRoutesPrReadyBodyTests
 
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready --body requires a ticket key and an Independent review section")]
-    [InlineData("Closes the ticket.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review https://linear.app/acme/issue/dyd-9\n", "ticket key")]
+    [InlineData("Closes the ticket.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n", "names no ticket key, such as DYD-123; a key in the '## Independent review' section does not count")]
     [InlineData("Closes DYD-1.\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n", "Independent review")]
     [InlineData("Closes DYD-1.\n\n### Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n", "Independent review")]
     public void ABodyMissingItsKeyOrSection_IsOneProblem(string body, string named)
