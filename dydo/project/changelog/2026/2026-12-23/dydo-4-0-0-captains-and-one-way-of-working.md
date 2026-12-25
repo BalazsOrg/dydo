@@ -53,7 +53,8 @@ on it.
    A project's own test may read the page. Show the user each hit outside the docs and ask before
    changing it. In historical records keep the words and point only the link at the new page. A rule you
    carry over may name things 4.0.0 retired, such as Merge tickets or `Ready to Merge`. Reword it in the
-   new terms, and show the user each one that contradicts the new text.
+   new terms, show the user the old and the new wording, and ask about each one that contradicts the new
+   text.
    - `skills/roles/crew/research/` is now `skills/engineering/research/`. Move an edited copy too:
      two skills with one name stop `setup-skills.mjs`.
    - `dydo/guides/working-tree-contract.md` is now `dydo/guides/working-tree-standard.md`. The text is
@@ -100,8 +101,9 @@ on it.
    - Older versions skipped a link that follows inline code broken over two lines. "Link missing .md
      extension" on a file that exists means the page links to something other than a document or an
      image. Name such a file in inline code instead.
-   - Logs, archives and other test output tracked under `dydo/project/changelog/` now fail the check.
-     Ask before removing a file.
+   - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
+     logs and archives, and pictures too. So does a page with the executable bit. Ask before removing or
+     moving a file.
 7. **After the merge, let large files through.** Four files dydo ships are over the token limit. With
    the user's OK, list those the project gained or changed in `token-limit.ignore` at the project root,
    each under its own `#` line with the reason:
