@@ -70,8 +70,12 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return failed.ErrorLine;
 
         string? mergeBase = null;
-        if (GitRunner.Run(repository, "rev-parse", "--is-shallow-repository").Text.Trim() != "false" && (mergeBase = SureBase(target.Text.Trim(), tip)) == null)
-            return "this shallow clone lacks history it needs, which git fetch --unshallow origin brings";
+        if (GitRunner.Run(repository, "rev-parse", "--is-shallow-repository").Text.Trim() != "false")
+        {
+            (mergeBase, var unsure) = SureBase(target.Text.Trim(), tip);
+            if (mergeBase == null)
+                return unsure;
+        }
 
         // A conflicted merge has no tree: the tip holds changes origin does not.
         var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip, mergeBase);
@@ -79,16 +83,35 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         return merge.Error == null ? null : string.Join(' ', merge.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
-    // The one merge base of two commits in a shallow clone, or null when a better one may lie past the end of the history: from an
-    // older base, a change that the branch takes back looks like no change at all. None does when no commit after the base ends it.
-    private string? SureBase(string target, string tip)
+    // The one merge base of two commits in a shallow clone, or why a better one may lie past the end of the history: from an older
+    // base, a change that the branch takes back looks like no change at all. None does when no commit after the base ends it. A fetch
+    // can move that end meanwhile, so it must be the same before the base is looked for and after the walk.
+    private (string? Base, string? Unsure) SureBase(string target, string tip)
     {
         string[] Lines(params string[] args) => GitRunner.Run(repository, ["--no-replace-objects", .. args]) is { Ok: true } found
             ? found.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
-        if (Lines("merge-base", "--all", target, tip) is not [var only] || Lines("rev-parse", "--path-format=absolute", "--git-path", "shallow") is not [var ends])
+        var path = Lines("rev-parse", "--path-format=absolute", "--git-path", "shallow").SingleOrDefault();
+        var ends = Ends(path);
+        var bases = Lines("merge-base", "--all", target, tip);
+        var since = bases is [var only] ? Lines("rev-list", target, tip, "--not", only) : [];
+        if (ends == null || ends != Ends(path))
+            return (null, "a fetch changed where this shallow clone's history ends while it ran");
+        return since.Length > 0 && !since.Intersect(ends.Value.Commits.Split('\n')).Any() ? (bases[0], null)
+            : (null, "this shallow clone lacks history it needs, which git fetch --unshallow origin brings");
+    }
+
+    // With the time of writing, so an end that was moved and moved back shows too. Null when the history is whole by now.
+    private static (DateTime Written, string Commits)? Ends(string? shallow)
+    {
+        try
+        {
+            return shallow == null ? null : (File.GetLastWriteTimeUtc(shallow), File.ReadAllText(shallow));
+        }
+        catch (FileNotFoundException)
+        {
             return null;
-        return Lines("rev-list", target, tip, "--not", only) is { Length: > 0 } since && !since.Intersect(File.ReadAllLines(ends)).Any() ? only : null;
+        }
     }
 
     private string Staleness => dryRun ? " as of the last fetch" : "";

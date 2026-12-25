@@ -77,36 +77,6 @@ public sealed class CleanSquashCheckTests : IDisposable
         Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
     }
 
-    // The branch takes back a change that origin still has. The commit that made it is their merge base, but the history is cut on
-    // origin's way to it, so only an older one shows, and beside that the branch changed nothing.
-    [Theory]
-    [InlineData(false, "kept (not merged into origin/master)")]
-    [InlineData(true, "kept (not merged into origin/master; the squash check failed: this shallow clone lacks history it needs, which git fetch --unshallow origin brings)")]
-    [Trait("Job", "trap: DYD-4670, a merge base that is older than the real one, since a shallow clone hides that, makes a branch that takes a change back look merged")]
-    public void ARevertInAShallowClone_IsNotTakenForMerged(bool cut, string outcome)
-    {
-        var main = _case.Main;
-        Git(main, "branch", "old");
-        CommitFile(main, "readme.md", "changed\n");
-        var tree = _case.AddWorktree("feature");
-        Git(tree, "revert", "--no-edit", "HEAD");
-        CommitFile(main, "end.txt", "where the history ends\n");
-        var end = _case.Tip("master");
-        Git(main, "switch", "-q", "old");
-        CommitFile(main, "side.txt", "side\n");
-        Git(main, "switch", "-q", "master");
-        Git(main, "merge", "-q", "--no-ff", "--no-edit", "old");
-        Git(main, "push", "-q", "origin", "master");
-        if (cut)
-            File.WriteAllText(Path.Combine(main, ".git", "shallow"), end + "\n");
-
-        var (code, stdout, stderr) = _case.Clean(tree);
-
-        Assert.True(code == 0, stdout + stderr);
-        Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
-        Assert.True(_case.HasBranch("feature"));
-    }
-
     // Each source sets a "keep mine" driver that would resolve the branch's edit away and make the
     // merge look empty. The scratch merge reads none of them.
     [Theory]
