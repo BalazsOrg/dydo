@@ -119,6 +119,23 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [InlineData("prune = true")]
+    [InlineData("tagOpt = --no-tags")]
+    [InlineData("fetch = +refs/heads/*:refs/remotes/origin/*")]
+    [Trait("Job", "trap: DYD-4724, a remote.origin setting in the user's own config made a repository without origin say that git cannot read origin's settings")]
+    public void ARepositoryWithoutOrigin_SaysSo_WhateverTheUsersConfigSets(string setting)
+    {
+        var tree = _case.AddWorktree("feature");
+        Git(_case.Main, "remote", "remove", "origin");
+        File.AppendAllText(_case.Machine.GlobalConfig, $"[remote \"origin\"]\n\t{setting}\n");
+
+        var (code, stdout, _) = _case.Clean("--dry-run", tree);
+
+        Assert.True(code == 0, stdout);
+        Assert.Contains("branch feature would be kept (no origin remote)", LineFor(stdout, tree));
+    }
+
+    [Theory]
     [InlineData("^refs/heads/master:refs/remotes/origin/master")]
     [InlineData("^refs/heads/no..name")]
     [Trait("Job", "edge: DYD-4713, a ^ line that Git refuses keeps the branch, and the reason is Git's own")]

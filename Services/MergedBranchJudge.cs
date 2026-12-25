@@ -127,7 +127,8 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
 
         if (Git("remote", "get-url", "origin") is { Ok: false } address)
         {
-            _unavailable = Git("config", "--get-regexp", @"^remote\.origin\.").Ok ? $"git cannot read origin's settings: {address.ErrorLine}" : "no origin remote";
+            // Exit 2 is git's own "No such remote"; the user's config can hold settings for one all the same.
+            _unavailable = address.ExitCode == 2 ? "no origin remote" : $"git cannot read origin's settings: {address.ErrorLine}";
             return;
         }
 
