@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Commands;
 
-using System.CommandLine;
 using DynaDocs.Commands;
 using DynaDocs.Utils;
 using Dytest.TestTags;
@@ -108,22 +107,6 @@ public sealed class TestCommandTests : IDisposable
     [InlineData(false, "tests")]
     public void OnlyAFirstWordTest_IsHandedOver(bool handedOver, params string[] commandLine) =>
         Assert.Equal(handedOver, TestCommand.IsInvocation(commandLine));
-
-    [SkippableTheory]
-    [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Contract("dydo's own command tree knows test, gate and dashboard, and hands their arguments over too")]
-    [Trait("Job", "contract: DYD-3245 the registered command forwards as well, unknown options included")]
-    [InlineData("test --unknown x", "run|--unknown|x")]
-    [InlineData("test gate --base main", "gate|--base|main")]
-    [InlineData("test dashboard", "dashboard")]
-    public void TheRegisteredCommand_HandsItsArgumentsOver(string commandLine, string expected)
-    {
-        Install($"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{Written}'\nexit 5\n");
-
-        var (exit, _, stderr) = ConsoleCapture.All(() => new RootCommand { TestCommand.Create() }.Parse(commandLine).Invoke());
-
-        Assert.True(exit == 5, stderr);
-        Assert.Equal(expected.Split('|'), File.ReadAllLines(Written));
-    }
 
     [Fact]
     [Feature("dydo.test"), IntegrationTest(typeof(TestCommand)), Contract("help says which dytest command each form runs")]

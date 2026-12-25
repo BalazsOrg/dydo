@@ -51,6 +51,13 @@ internal sealed class FakeUsageProxy : IDisposable
         return Listed(entry);
     }
 
+    /// <summary>The last account keeps its retry time, and the proxy is not cooling it down.</summary>
+    public FakeUsageProxy NotCooling()
+    {
+        ((Dictionary<string, object?>)_accounts[^1])["unavailable"] = false;
+        return this;
+    }
+
     /// <summary>Lists exactly this entry, for an account whose fields are missing.</summary>
     public FakeUsageProxy Listed(object entry)
     {

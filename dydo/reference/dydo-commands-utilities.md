@@ -38,6 +38,9 @@ This validates dydo's local configuration. It does not validate or provision Lin
 
 ## Testing Command
 
+`dydo code-check` and `dydo test` run only when their name is the first word after `dydo`. A command
+line that names them after a second `dydo`, or after a path to it, prints an error and exits `2`.
+
 ### dydo code-check
 
 Run the project's own check runner, the one its `dydo.json` names.
@@ -95,6 +98,8 @@ launchers remain available there. Captures the caller and original model inputs.
 Missing prerequisites produce a locked JSON plan and saved request with exit `3`;
 the initial invocation starts no installer. A verified ready invocation checks the
 model without installing. Only complete checker verdicts `0` and `1` publish output.
+`dydo statechart`, `resume` and `install-skill` run only when `statechart` is the first word after
+`dydo`. After a second `dydo`, or a path to it, they print an error and exit `2`, never a verdict.
 
 ### dydo statechart resume
 
@@ -162,14 +167,20 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `unknown` | `unknown` | The quota could not be read; the line says why |
 | `no room, …` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down |
 
-- A provider's state is its best account's. Within a state, the soonest reset comes first, then the
-  most quota left.
+- A provider's state is its best account's. Within a state, the soonest weekly reset comes first,
+  then the most quota left.
+- Accounts with no room are ordered by their return time instead, `back` or `not before`, the soonest
+  first. Those whose return is not known come last, the most weekly quota left first.
+- Providers are listed in the order of their first accounts. Among providers with no room, that can
+  differ from the order of the times on their own lines.
 - `no room` is followed by what is known of the return:
   - `back <time>`: every window is reported, and so is the end of each block. The account is back when
     the last one ends.
   - `not before <time>`: something is not reported. This is the latest reset among the spent windows;
     the account cannot be back earlier, and may be back later.
   - `return time not known`: no spent window reports a reset.
+- A cooldown whose reported end has passed is said to be past it. That time counts as no end of the
+  block, so no `back` follows from it.
 - A provider's line gives the earliest of its accounts' times, in that account's words. When the
   return of one of them is not known, only a `back` counts, because that account may be back first.
 - `expiring soon` marks weekly quota that is left and resets within 24 hours: use it or lose it.
@@ -183,8 +194,10 @@ is named by its provider and a number, never by its name or e-mail address, and 
 
 `--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt`,
 `notBefore` and `accounts`; an account has `account`, `state`, `backAt`, `notBefore`, `expiringSoon`,
-`coolingUntil`, `problem` and `windows`, each
-with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`.
+`cooling`, `coolingUntil`, `problem` and `windows`, each
+with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`. `cooling` says the proxy
+is cooling the account down, and `coolingUntil` is the end it gives for that, passed or not: `null`
+when it gives none, and for an account it is not cooling down.
 
 It exits `0` once the accounts are listed, even when all are `unknown`, and `2` when the proxy is
 not running, refuses the key or sends an unreadable account list, or when the key file cannot be used.

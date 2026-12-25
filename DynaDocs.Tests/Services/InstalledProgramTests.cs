@@ -65,7 +65,7 @@ public sealed class InstalledProgramTests : IDisposable
             case "dytest":
                 return ConsoleCapture.All(() => TestCommand.ExecuteAsync([]).GetAwaiter().GetResult()).stderr;
             case "runner":
-                return DydoCli.Run("gap-check").Stderr;
+                return ConsoleCapture.All(() => CodeCheckCommand.ExecuteAsync("code-check", [], _current, CancellationToken.None).GetAwaiter().GetResult()).stderr;
             default:
                 return ConsoleCapture.All(() =>
                 {
