@@ -155,7 +155,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
             Git("update-ref", "--no-deref", "-d", name);
     }
 
-    private GitResult Git(params string[] args) => GitRunner.Run(folder, [.. _at, .. args]);
+    // Its remotes hold its commits as they were written, whatever its own replace refs and grafts say.
+    private GitResult Git(params string[] args) => GitRunner.RunAsWritten(folder, [.. _at, .. args]);
 
     private string[] Lines(params string[] args) =>
         Git(args) is { Ok: true } result ? result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

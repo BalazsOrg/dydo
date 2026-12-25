@@ -61,6 +61,29 @@ public sealed class CleanReplacedHistoryTests : IDisposable
         Assert.Contains("; branch feature deleted (merged into origin/master)", LineFor(stdout, tree));
     }
 
+    [Theory]
+    [InlineData("replace")]
+    [InlineData("graft")]
+    [Trait("Job", "trap: DYD-4722, info/grafts of a clone inside the worktree made a commit never pushed look pushed, and dydo archive clean took the clone with it")]
+    public void ACommitThatACloneInsideNeverPushed_KeepsTheWorktree(string means)
+    {
+        var tree = _case.AddWorktree("feature");
+        var clone = Path.Combine(tree, "dependency");
+        Git(_case.Root, "clone", "-q", _case.Origin, clone);
+        var pushed = Git(clone, "rev-parse", "HEAD").Text.Trim();
+        Git(clone, "config", "user.name", "Test");
+        Git(clone, "config", "user.email", "test@example.com");
+        CommitFile(clone, "mine.txt", "never pushed\n");
+        SetParent(clone, means, pushed, Git(clone, "rev-parse", "HEAD").Text.Trim());
+        Git(clone, "merge-base", "--is-ancestor", "HEAD", "origin/master");
+
+        var (code, stdout, _) = _case.Clean(tree);
+
+        Assert.True(code == 2, stdout);
+        Assert.StartsWith($"skipped {tree}: it contains another Git repository, dependency/, which has commits on no remote ref", LineFor(stdout, tree));
+        Assert.True(File.Exists(Path.Combine(clone, "mine.txt")));
+    }
+
     /// <summary>Makes <paramref name="parent"/> the only parent of <paramref name="commit"/>, in this checkout alone.</summary>
     internal static void SetParent(string checkout, string means, string commit, string parent)
     {
