@@ -85,7 +85,7 @@ internal sealed partial class PullRequestMerge
         if (LaterHead(pull, entry) is { } later)
             throw MergeStop.ToolError($"{holds} through merge {Short(entry!.Sha)} of a later head of this PR, {Short(later)}; this run merged nothing; "
                 + $"rerun with --match-head-commit {later}, which says how that head landed");
-        if (Departure(pull.Base, entry) is { } departure)
+        if (Departure(pull, entry) is { } departure)
             throw MergeStop.ToolError($"{holds} {departure}; this run merged nothing; "
                 + $"if that was intended, {(pull.Closed ? "there is nothing left to merge" : $"close PR #{_number} by hand")}; otherwise {CompareWhatLanded}");
         Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
@@ -99,7 +99,7 @@ internal sealed partial class PullRequestMerge
     // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
     // Target-Tip line is the one this command writes, below the PR's title, and names the tip it was approved on. Without one
     // nobody approved the merge on its first parent, however good its files are.
-    private string? Departure(string target, LoggedCommit? entry)
+    private string? Departure(PullRequest pull, LoggedCommit? entry)
     {
         if (entry is not { Parents.Count: >= 2 })
             return "without a merge";
@@ -107,8 +107,8 @@ internal sealed partial class PullRequestMerge
         if (entry.Parents.Count > 2)
             return $"{through}, which has {entry.Parents.Count} parents";
         // Someone's stale copy of the target pulled the target in, so this command's merge now sits behind the pull's second parent.
-        if (entry.Parents[1] != _sha && _commits.EntryOf(entry.Parents[1], _sha) is { } inner && Departure(target, inner) == null)
-            return $"{through} of {target}'s own history, which holds dydo merge's merge {Short(inner.Sha)} of this PR, as after a git pull into a local branch that was behind";
+        if (entry.Parents[1] != _sha && _commits.EntryOf(entry.Parents[1], _sha) is { } inner && inner.Subject == Subject(pull) && Departure(pull, inner) == null)
+            return $"{through} of {pull.Base}'s own history, which holds dydo merge's merge {Short(inner.Sha)} of this PR, as after a git pull into a local branch that was behind";
         if (entry.Parents[1] != _sha)
             return $"{through} of another head, {Short(entry.Parents[1])}, as when a PR stacked on this one lands first";
         var first = entry.Parents[0];
@@ -171,13 +171,12 @@ internal sealed partial class PullRequestMerge
             return merge;
         if (tip != _pin)
             return Contains(tip, _sha) ? null : throw Moved(target);
-        var what = $"GitHub refused to move {target} to the merge commit";
-        if (errors.Count > 0)
-            throw MergeStop.ToolError($"{what}: {string.Join("; ", errors)}");
         // A 200 that names neither the move nor an error says nothing either.
-        throw reply.Status == 200 || IsLost(reply)
-            ? Failed($"GitHub gave no clear answer to the move of {target} to the merge commit", reply).And($"the merge {MayHaveLanded}")
-            : Failed(what, reply);
+        var lost = IsLost(reply) || reply.Status == 200 && errors.Count == 0;
+        var what = lost ? $"GitHub gave no clear answer to the move of {target} to the merge commit" : $"GitHub refused to move {target} to the merge commit";
+        var status = lost ? $" (HTTP {reply.Status})" : "";
+        var stop = errors.Count > 0 ? MergeStop.ToolError($"{what}: {string.Join("; ", errors)}{status}") : Failed(what, reply);
+        throw lost ? stop.And($"the merge {MayHaveLanded}") : stop;
     }
 
     // A later merge may have landed on top of this one before the read.

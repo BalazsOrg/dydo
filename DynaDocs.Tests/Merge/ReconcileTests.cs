@@ -112,9 +112,14 @@ public sealed class ReconcileTests : IDisposable
                 _m.MergeInto(Target, "other");
                 landed = Reword(landing switch { "a later head" => Message, "another PR" => "Merge pull request #8 from acme/other", _ => "New feature (#7)" });
                 break;
-            case "a pull into a stale branch":
+            case "a pull into a stale branch" or "a pull over another PR's merge" or "a pull over a merge by GitHub's button":
                 _m.MergeInto(Target, "ticket");
-                head = Reword(Message);
+                head = Reword(landing switch
+                {
+                    "a pull over another PR's merge" => Message.Replace("#7", "#9"),
+                    "a pull over a merge by GitHub's button" => "Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets",
+                    _ => Message
+                });
                 _m.Run("switch", "-c", "stale", _pin);
                 _m.Commit("a local commit", ("local.txt", "local\n"));
                 landed = Replace(_m.MergeInto("stale", Target));
@@ -190,6 +195,23 @@ public sealed class ReconcileTests : IDisposable
         pull["merged"] = state is Closed or ClosedLagging;
         pull["head"]!["sha"] = state == OpenNewHead ? laterHead : _m.Head;
         _m.GitHub.On("GET", Pulls, Reply(200, pull));
+    }
+
+    // The merge below the pull is this PR's own landing only when it names this PR and dydo merge made it.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a pull over another PR's merge was said to hold dydo merge's merge of this PR")]
+    [Trait("Job", "trap: DYD-4620 (a pull over another PR's merge was said to hold dydo merge's merge of this PR)")]
+    [InlineData("a pull over another PR's merge")]
+    [InlineData("a pull over a merge by GitHub's button")]
+    public void APullOverAMergeThatIsNotThisLanding_IsNotCalledSo(string landing)
+    {
+        var through = LandAs(landing);
+        Show(Open);
+
+        var (exit, _, stderr) = _m.Dydo(_pin, _m.Head);
+
+        Assert.True(exit == 2, $"exit {exit}: {stderr}");
+        Assert.StartsWith($"error: {Target} already holds {_m.Head[..12]}, the reviewed head of PR #7, {through}; ", stderr, StringComparison.Ordinal);
     }
 
     // Where GitHub would fast-forward, a refused ref move is the first sign that something landed.

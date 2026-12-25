@@ -114,7 +114,8 @@ public sealed class MergeTwoParentTests : IDisposable
     [InlineData(502, """{ "message": "Bad Gateway" }""", true)]
     [InlineData(0, null, true)]
     [InlineData(0, null, false)]
-    public void ALostMoveAnswer_SaysTheMergeMayHaveLanded(int status, string? json, bool readable)
+    [InlineData(502, """{ "data": null, "errors": [ { "message": "Something went wrong" } ] }""", true, "Something went wrong (HTTP 502)")]
+    public void ALostMoveAnswer_SaysTheMergeMayHaveLanded(int status, string? json, bool readable, string said = "")
     {
         _s.FastForwardEligible();
         _s.GitHub.On("POST", "graphql", json == null ? Reply(status) : Reply(status, json));
@@ -126,6 +127,7 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal(2, exit);
         Assert.StartsWith(readable ? "error: GitHub gave no clear answer to the move of feature/x to the merge commit: " : "error: could not read feature/x: network down; ", stderr, StringComparison.Ordinal);
         Assert.EndsWith("may have landed - rerun, which says whether it did", stderr.TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains(said, stderr);
         Assert.Empty(stdout);
     }
 
