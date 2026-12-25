@@ -119,7 +119,7 @@ public sealed partial class SurveyCommandTests : IDisposable
             case "a null where a value belongs":
                 Linear.Serve(_ => IssuesPage(Node(Issue(1).Replace("\"title\":\"Issue 1\"", "\"title\":null", StringComparison.Ordinal))));
                 break;
-            default: Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{FakeLinear.FreePort()}/graphql"); break;
+            default: Env.Set("DYDO_LINEAR_ENDPOINT", $"http://127.0.0.1:{LoopbackServer.FreePort()}/graphql"); break;
         }
 
         var run = SurveyRun.Run("25acbbb9a90b");

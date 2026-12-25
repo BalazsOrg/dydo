@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Usage;
 
 using System.Text.Json;
-using DynaDocs.Tests.Map;
 
 /// <summary>
 /// <c>dydo usage</c> as an agent runs it, against a fake proxy: which provider has room, when the rest
@@ -259,7 +258,7 @@ public sealed class UsageCommandTests : IDisposable
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, a proxy that is not running is said to be, exit 2, in text and in --json")]
     public void AProxyThatIsDown_IsSaidToBe()
     {
-        _case.Port = FakeLinear.FreePort();
+        _case.Port = LoopbackServer.FreePort();
 
         var (code, stdout, stderr) = _case.Run();
 
