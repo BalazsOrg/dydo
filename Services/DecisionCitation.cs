@@ -123,6 +123,6 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
     [GeneratedRegex(@"\A[\w-]{1,100}\z", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Token();
 
-    [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})(?=[\s,]|\z)", RegexOptions.None, MatchTimeoutMs)]
+    [GeneratedRegex(@"\A(?<winner>[\w-]{1,100})\s+over\s+(?<loser>[\w-]{1,100})\s*(?:\z|,\s*because\b\W*\w)", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Weighed();
 }

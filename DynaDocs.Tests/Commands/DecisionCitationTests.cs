@@ -196,6 +196,9 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: acme-time beats acme-design-simple")]
     [InlineData("weighed: acme-time over acme-design-simple. Because now")]
     [InlineData("weighed: [acme-time over acme-design-simple, because now]")]
+    [InlineData("weighed: acme-time over acme-design-simple and acme-no, because x")]
+    [InlineData("weighed: acme-time over acme-design-simple, acme-no, because x")]
+    [InlineData("weighed: acme-time over acme-design-simple over acme-no, because x")]
     public void AnUnreadableEntryIsAWarning(string fields) => Check(Decide(fields), errors: 0, warnings: 1);
 
     [Fact]
