@@ -181,7 +181,8 @@ class VerifyDydoLifetimeTests(DriverCheckout, unittest.TestCase):
         driver.wait(timeout=60)
         self.dotnet("print('4.0.0-standin')\n")
 
-        for verb in ("doctor", "cleanup"):
+        # Twice: a refused takeover leaves the dead driver's pid, or the next command would take the run.
+        for verb in ("doctor", "doctor", "cleanup"):
             early = self.driver(verb, self.run_path)
 
             self.assertNotEqual(0, early.returncode, f"{verb} took the run while a child ran in it")

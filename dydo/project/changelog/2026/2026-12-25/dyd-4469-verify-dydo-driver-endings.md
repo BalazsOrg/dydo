@@ -10,8 +10,10 @@ date: 2026-12-25
 
 - **A terminated run stops.** On SIGTERM, which `timeout` sends, or SIGHUP, the driver left its child running and the
   run locked for good. Both now end a run as Ctrl-C does.
-- **A dead driver blocks nothing.** The next command takes its run over, once no process of the dead driver runs in it.
-- **A program that cannot start** is reported as such, and its run can be cleaned up.
+- **A dead driver blocks nothing on Linux and macOS.** The next command takes its run over, once no process of the dead
+  driver runs in it.
+- **A program that cannot start** is reported as such on Linux and macOS, and its run can be cleaned up. On Windows this
+  and a dead driver still lock the run (DYD-4583).
 - **Runs are private on Linux and macOS.** They now live in `dydo-verification-<uid>` under the temporary folder, closed
   to other users. They held the checkout's uncommitted changes in a folder every user could read. On Windows, where each
   user has a temporary folder, the name stays `dydo-verification`.

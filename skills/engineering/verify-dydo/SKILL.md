@@ -136,7 +136,7 @@ Cleanup validates the exact run and its tree, deletes only RUN/scratch, and reco
 is absent. It is repeatable and works after a failed launch, but for the Windows limits above. Confirm RUN/evidence still contains
 the command logs and cleanup receipt. The driver makes no schedule or global installation. On Linux
 the driver leaves the user's home as it was, except for packages NuGet had to add to its folder and what
-the user's own Git settings write during the identity reads.
+the user's own Git settings or `GIT_*` variables write during the identity reads.
 
 A busy run belongs to its live driver; leave its `busy` file and other runs alone. On Linux and macOS
 a dead driver's `busy` file blocks nothing: the next command takes the run over, unless the dead

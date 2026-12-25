@@ -129,11 +129,15 @@ class VerifyDydoDriverTests(DriverCheckout, unittest.TestCase):
         self.assertEqual(0, outcome.returncode, outcome.stderr)
 
     def test_an_external_diff_does_not_hide_an_edit_of_the_candidate(self):
-        """Job: trap: DYD-4617, a diff program named in the caller's global Git settings stood in for the edit, so doctor passed a changed candidate"""
+        """Job: trap: DYD-4617, a diff program named in the caller's global Git settings stood in for the edit, so doctor passed a changed candidate; a text conversion named there would too"""
         silent = self.fixture.scratch / "silent-diff"
         silent.write_text("#!/bin/sh\n")
         silent.chmod(0o755)
-        (Path(self.env["HOME"]) / ".gitconfig").write_text(f"[diff]\n\texternal = {silent}\n")
+        attributes = self.fixture.scratch / "attributes"
+        attributes.write_text("*.py diff=blind\n")
+        (Path(self.env["HOME"]) / ".gitconfig").write_text(
+            f"[core]\n\tattributesFile = {attributes}\n[diff]\n\texternal = {silent}\n"
+            f'[diff "blind"]\n\ttextconv = {silent}\n')
         self.ready()
         with open(self.repo / "DynaDocs.Tests/coverage/windows_job.py", "a") as tracked:
             tracked.write("# edited\n")
