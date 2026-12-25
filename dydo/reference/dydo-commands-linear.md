@@ -62,9 +62,11 @@ quietly; reduced motion keeps the viewing window without motion.
 
 The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
-shown sits under it. Linear filters the read on state and closing time, so older closed tickets cost
-nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
-drawn only when both its ends are. Archived tickets are never shown.
+shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
+paged ([DR 070](../project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, and the completed
+Reviews that judge it, for the verdict. A blocker or related ticket in another Project follows the same
+3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
 
 One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
 between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
@@ -126,8 +128,8 @@ the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 
 `dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
 proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
-merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
-work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so no other
+closed ticket is paged. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
