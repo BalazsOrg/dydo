@@ -38,7 +38,7 @@ internal sealed class FakeUsageProxy : IDisposable
     /// <summary>Lists an account the way the proxy does, private fields included, and sets its usage answer.</summary>
     public FakeUsageProxy Account(
         string index, string provider, string usage, int status = 200, bool disabled = false,
-        string? coolingUntil = null, TimeSpan delay = default, bool? unavailable = null)
+        string? coolingUntil = null, TimeSpan delay = default)
     {
         var entry = new Dictionary<string, object?>
         {
@@ -51,12 +51,19 @@ internal sealed class FakeUsageProxy : IDisposable
             ["account"] = $"{index}@private.example",
             ["status_message"] = $"private message for {index}@private.example",
             ["disabled"] = disabled,
-            ["unavailable"] = unavailable ?? coolingUntil != null,
+            ["unavailable"] = coolingUntil != null,
         };
         if (!string.IsNullOrEmpty(coolingUntil))
             entry["next_retry_after"] = coolingUntil;
         _usage[index] = (status, usage, delay);
         return Listed(entry);
+    }
+
+    /// <summary>The last account keeps its retry time, and the proxy is not cooling it down.</summary>
+    public FakeUsageProxy NotCooling()
+    {
+        ((Dictionary<string, object?>)_accounts[^1])["unavailable"] = false;
+        return this;
     }
 
     /// <summary>Lists exactly this entry, for an account whose fields are missing.</summary>

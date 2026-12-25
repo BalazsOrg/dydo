@@ -111,7 +111,9 @@ public sealed class UsageReturnTimeTests : IDisposable
     [InlineData(false, "2026-12-23T14:30:00Z", null)] // The proxy gives a retry time for an account it is not cooling down.
     public void Json_SaysOfACooldownWhatTheTextSays(bool cooling, string retryAfter, string? coolingUntil)
     {
-        Proxy.Account("c1", "claude", UsageCase.Claude(40, "2026-12-26T12:00:00+00:00"), coolingUntil: retryAfter, unavailable: cooling);
+        Proxy.Account("c1", "claude", UsageCase.Claude(40, "2026-12-26T12:00:00+00:00"), coolingUntil: retryAfter);
+        if (!cooling)
+            Proxy.NotCooling();
 
         var account = _case.Json().GetProperty("providers")[0].GetProperty("accounts")[0];
 
