@@ -4,14 +4,14 @@ type: changelog
 date: 2026-12-25
 ---
 
-# DYD-4616 - A statechart resume that did not run no longer exits 0
+# DYD-4616 - A statechart call that did not run no longer exits with a verdict
 
 ## Summary
 
-`dydo dydo statechart resume` and `dydo dydo statechart install-skill` exited `0` with no output and did nothing, and
-`0` is the verdict of a model that passed. They now print `nothing ran` and exit `2`, as does
-`dydo dydo statechart` with a model, which exited `1`, the verdict of a model that failed. The same holds for a path to
-dydo as the first word. See [dydo statechart](../../../../reference/dydo-commands-utilities.md#dydo-statechart).
+A `dydo statechart` call with another word before it, or one that uses `--help` as a value, as in
+`dydo statechart --out --help`, ran nothing and exited `1`, the verdict of a model that failed. It now prints
+`nothing ran` and exits `2`, and so do `resume` and `install-skill`. A second `dydo` before any command is refused since
+[DYD-4705](./dyd-4705-own-name.md). See [dydo statechart](../../../../reference/dydo-commands-utilities.md#dydo-statechart).
 
 ## Files Changed
 

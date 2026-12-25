@@ -4,17 +4,14 @@ type: changelog
 date: 2026-12-25
 ---
 
-# DYD-4609 - A second dydo before code-check or test is an error
+# DYD-4609 - Another word before code-check or test is no longer a failed check
 
 ## Summary
 
-`dydo dydo code-check`, `dydo dydo gap-check` and `dydo dydo test` ran the check in dydo 4.0.0, because the command
-tree took them. They now print `nothing ran` and exit `2`: only a command line whose first word is the command reaches
-the runner or DYTEST. See [the testing commands](../../../../reference/dydo-commands-utilities.md#testing-command).
-
-## Upgrade steps
-
-1. A script or hook that writes `dydo` twice before `code-check`, `gap-check` or `test`: write it once.
+A call with another word before the command, such as `dydo run code-check`, ran nothing and exited `1`, the code of a
+check that failed. `code-check`, `gap-check` and `test` now print `nothing ran` and exit `2` there. A second `dydo` before
+any command is refused since [DYD-4705](./dyd-4705-own-name.md).
+See [the testing commands](../../../../reference/dydo-commands-utilities.md#testing-command).
 
 ## Files Changed
 

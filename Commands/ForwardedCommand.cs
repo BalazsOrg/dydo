@@ -6,8 +6,8 @@ using DynaDocs.Utils;
 
 /// <summary>
 /// A name the tree registers for help, completion and the worker lane but never runs: Program.cs takes its command
-/// line over before the tree parses it. The tree also skips a first word that is dydo's own name or path, which
-/// Program.cs does not, so a line that gets here ran nothing and must not read as a success (DYD-4609).
+/// line over before the tree parses it. A line gets here only when Program.cs does not know it, as with another word before
+/// the name, so it ran nothing and must not read as a verdict (DYD-4609).
 /// </summary>
 internal sealed class ForwardedCommand : Command
 {
@@ -30,7 +30,7 @@ internal sealed class ForwardedCommand : Command
             var spelled = command.Parents.OfType<ForwardedCommand>().SingleOrDefault() is { } above
                 ? $"{above.Name} {command.Name}"
                 : command.Name;
-            Console.Error.WriteLine($"dydo {spelled}: nothing ran. Write one dydo, directly followed by {spelled}.");
+            Console.Error.WriteLine($"dydo {spelled}: nothing ran. dydo could not read the call; it must start with dydo {spelled}.");
             return ExitCodes.ToolError;
         }
     }

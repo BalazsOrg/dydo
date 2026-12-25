@@ -6,10 +6,10 @@ using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
-/// A command line that starts with a second <c>dydo</c>, or with a path to it, reaches the command tree instead of
-/// the handling Program.cs gives it. Every name the tree does not run is tried that way through the built CLI: each
+/// A command line with another word before the command reaches the command tree instead of the handling Program.cs
+/// gives it. Every name the tree does not run is tried that way through the built CLI: each
 /// <see cref="ForwardedCommand"/>, and any name left without an action. They are read from the tree, so one added
-/// later is tried too.
+/// later is tried too. <see cref="OwnNameProcessTests"/> holds a second <c>dydo</c>, which no command sees.
 /// </summary>
 [Collection("EndToEnd")]
 public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDisposable
@@ -38,22 +38,21 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
 
     [Theory]
     [MemberData(nameof(Names))]
-    [Trait("Job", "trap: DYD-4609 and DYD-4616, dydo dydo code-check and dydo dydo statechart resume reached the command tree and exited 0 with nothing run")]
-    public void ANameTheTreeDoesNotRun_IsNeverASuccess(string spelled)
+    [Trait("Job", "trap: DYD-4609 and DYD-4616, a code-check or statechart call with another word before it reached the command tree, ran nothing and exited with a verdict's code")]
+    public void ANameTheTreeDoesNotRun_IsNeverAVerdict(string spelled)
     {
         var words = spelled.Split(' ');
         var command = Find(spelled);
         string[] required = [.. command.Options.Where(option => option.Required).SelectMany(option => new[] { option.Name, "x" })];
         List<string[]> ways =
         [
-            ["dydo", .. words, .. required],
-            [Path.Combine(_folder, "dydo"), .. words, .. required],
-            ["dydo", .. words, .. required, "extra"],
-            ["dydo", .. words],
+            ["run", .. words, .. required],
+            ["run", .. words, .. required, "extra"],
+            ["run", .. words],
         ];
         // Program.cs hands these names' --help to the program they start, so the tree's help must not answer it.
         if (CodeCheckCommand.IsInvocation(words) || TestCommand.IsInvocation(words))
-            ways.AddRange([["dydo", .. words, "--help"], ["dydo", .. words, "/?"]]);
+            ways.AddRange([["run", .. words, "--help"], ["run", .. words, "/?"]]);
 
         Assert.All(ways, way =>
         {
