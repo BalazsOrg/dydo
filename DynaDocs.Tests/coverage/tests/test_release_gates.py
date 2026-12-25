@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -252,37 +253,58 @@ class ArchiveNoticesTests(unittest.TestCase):
     DOTNET = "third-party-notices/dotnet-third-party-notices.txt"
     PARTS = ("zlib-ng", "libunwind based code", "xxHash")
 
-    def check(self, change=lambda files: None):
-        files = {"dydo": b"program", "LICENSE": (ROOT / "LICENSE").read_bytes(),
+    # Each shape the release ships, with the file that makes it one.
+    SHAPES = {"dydo-linux-x64.tar.gz": "dydo", "dydo-win-x64.zip": "dydo.exe", "dydo.4.0.0.nupkg": "dydo.nuspec"}
+
+    def check(self, name, change=lambda files: None):
+        files = {self.SHAPES[name]: b"program", "LICENSE": (ROOT / "LICENSE").read_bytes(),
                  self.DOTNET: "".join(f"License notice for {part}\r\n" for part in self.PARTS).encode()}
         files.update({f"third-party-notices/{path.name}": path.read_bytes() for path in (ROOT / "third-party-notices").glob("*.md")})
         change(files)
         with tempfile.TemporaryDirectory() as folder:
-            archive = Path(folder) / "dydo-linux-x64.tar.gz"
-            with tarfile.open(archive, "w:gz") as opened:
-                for name, content in files.items():
-                    entry = tarfile.TarInfo(f"./{name}")
-                    entry.size = len(content)
-                    opened.addfile(entry, io.BytesIO(content))
+            archive = Path(folder) / name
+            if name.endswith(".tar.gz"):
+                with tarfile.open(archive, "w:gz") as opened:
+                    for path, content in files.items():
+                        entry = tarfile.TarInfo(f"./{path}")
+                        entry.size = len(content)
+                        opened.addfile(entry, io.BytesIO(content))
+            else:
+                with zipfile.ZipFile(archive, "w") as opened:
+                    for path, content in files.items():
+                        opened.writestr(path, content)
             return subprocess.run(["bash", str(ROOT / "lint/check-packages.sh"), str(archive)], capture_output=True, text=True, check=False)
 
     def test_an_archive_with_the_licence_and_every_notice_passes(self):
-        """Job: contract: DYD-4571, a complete release archive passes."""
-        done = self.check()
-        self.assertEqual(0, done.returncode, done.stderr)
+        """Job: contract: DYD-4571, a complete release archive or package passes."""
+        for name in self.SHAPES:
+            with self.subTest(name=name):
+                done = self.check(name)
+                self.assertEqual(0, done.returncode, done.stderr)
 
     def test_an_archive_that_lacks_a_notice_fails_and_names_it(self):
         """Job: trap: DYD-4571, the 3.6.0 archives held the program alone, and nothing noticed."""
-        cases = {name: lambda files, name=name: files.pop(name) for name in ("dydo", "LICENSE", self.DOTNET, "third-party-notices/elkjs.md")}
-        cases["another third-party-notices/elkjs.md"] = lambda files: files.update({"third-party-notices/elkjs.md": b"# elkjs\n"})
-        cases["another LICENSE"] = lambda files: files.update({"LICENSE": b""})
+        cases = {f"lacks {path}": lambda files, path=path: files.pop(path) for path in ("LICENSE", self.DOTNET, "third-party-notices/elkjs.md")}
+        cases["holds another third-party-notices/elkjs.md"] = lambda files: files.update({"third-party-notices/elkjs.md": b"# elkjs\n"})
+        cases["holds another LICENSE"] = lambda files: files.update({"LICENSE": b""})
         # ASP.NET Core's pack has notices too, for other code: the first draft of the packing took those.
-        cases["no notice for zlib-ng"] = lambda files: files.update({self.DOTNET: b"License notice for corefx\n"})
-        for name, change in cases.items():
-            with self.subTest(case=name):
-                done = self.check(change)
+        for part in self.PARTS:
+            cases[f"holds no notice for {part}"] = lambda files, part=part: files.update(
+                {self.DOTNET: files[self.DOTNET].replace(f"License notice for {part}\r\n".encode(), b"")})
+        for name in self.SHAPES:
+            for words, change in cases.items():
+                with self.subTest(name=name, case=words):
+                    done = self.check(name, change)
+                    self.assertEqual(1, done.returncode, done.stdout)
+                    self.assertIn(words, done.stderr)
+
+    def test_an_archive_without_the_program_fails(self):
+        """Job: trap: DYD-4595, notices alone are no release."""
+        for name in ("dydo-linux-x64.tar.gz", "dydo-win-x64.zip"):
+            with self.subTest(name=name):
+                done = self.check(name, lambda files, name=name: files.pop(self.SHAPES[name]))
                 self.assertEqual(1, done.returncode, done.stdout)
-                self.assertIn(name, done.stderr)
+                self.assertIn("holds no dydo program", done.stderr)
 
 
 if __name__ == "__main__":
