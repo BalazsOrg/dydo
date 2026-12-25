@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using DynaDocs.Tests.Integration;
 using Dytest.TestTags;
 using static MergeScenario;
@@ -132,7 +133,7 @@ public sealed class CombinedMergeTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("commits git cannot fetch are a tool error; nothing merges")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("commits git cannot fetch are a tool error; nothing merges")]
     [Trait("Job", "contract: 4.0.0 spec R23 (commits git cannot fetch are a tool error; nothing merges)")]
     public void ACommitThatCannotBeFetched_IsAToolError()
     {
