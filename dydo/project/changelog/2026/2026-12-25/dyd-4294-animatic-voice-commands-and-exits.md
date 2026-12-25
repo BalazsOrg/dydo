@@ -22,6 +22,8 @@ date: 2026-12-25
   `perl -e` can run a line that starts with `-`, unless `--` stands before it. (DYD-4661, DYD-4675)
 - **On Windows, a build folder that a voice cannot be given safely** is refused at once, without retries, for espeak as
   well as a voice command, and `say` is told to use `-o`. (DYD-4294)
+- **A voice command's stderr is no longer your terminal.** It goes to a log beside the take, and dydo shows what arrives
+  there as it arrives. A program that draws progress only on a terminal looks different. (DYD-4575)
 - **A voice command that ends before it reads the line** ended the run with a bare `write EPIPE`. It is now judged by
   how it ended: a failure is retried and names the line, the exit status and the command's error, and a command that
   succeeded succeeds. (DYD-4511)

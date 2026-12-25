@@ -15,6 +15,8 @@ with exit `2`, and `dydo pr-ready` with a stack trace. The error named no file (
   doc is not called broken, and a principle it may declare is a warning, never an error.
 - `dydo fix` leaves the doc as it is, its name included, and lists it for a manual fix.
 - `dydo graph` warns that the doc's links are missing.
+- `dydo index` writes the index as usual, with that doc's links unknown.
+- `dydo pr-ready` prints its usual `ready:` or `not ready:` lines and none about that doc.
 
 Quotes around `area`, `type` and `status` no longer fail a correct doc. The citations of a record with
 `type: "decision"` are now checked, so an unknown slug in one can be an error. In a legacy

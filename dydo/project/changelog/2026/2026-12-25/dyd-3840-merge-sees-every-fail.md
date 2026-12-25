@@ -23,8 +23,8 @@ date: 2026-12-25
   longer meets it.
 - **A commit a leftover `.git/info/grafts` hides.** Local grafts change no answer any more (DYD-3844).
 
-Two errors now name the cause and the way out (DYD-3857): a git older than 2.38, and a partial clone that lacks a file the
-merge needs. A branch tip from GitHub that is no full SHA is an error and never reaches git (DYD-3858).
+Two errors now name the cause and the way out (DYD-3857): a git older than the step needs, 2.38 for the merge and 2.40 for
+the check for reverted work, and a partial clone that lacks a file the merge needs. A branch tip from GitHub that is no full SHA is an error and never reaches git (DYD-3858).
 
 [dydo merge](../../../../reference/dydo-commands-delivery.md#dydo-merge) has the rules.
 
