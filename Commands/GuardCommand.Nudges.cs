@@ -21,7 +21,11 @@ public static partial class GuardCommand
             {
                 if (IsWarn(nudge)) continue;
                 var verdict = EnforceNudge(nudge, match);
-                if (verdict != null) return verdict;
+                if (verdict == null) continue;
+                // A message that repeats the agent's words holds only the matched part (DYD-4422).
+                if (match.Index > 0 && nudge.Message.Contains('$'))
+                    Console.Error.WriteLine("  Change only that part of your command. What stands before it, such as a cd, still belongs to it.");
+                return verdict;
             }
             return null;
         }
