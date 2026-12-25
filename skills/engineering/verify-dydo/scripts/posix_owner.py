@@ -20,7 +20,10 @@ def require(condition, message):
 
 
 def write_json(path, value):
-    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    """Write beside the file and then replace it: an interrupted write leaves what was there, not half a receipt."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    os.replace(part, path)
 
 
 def digest(path):

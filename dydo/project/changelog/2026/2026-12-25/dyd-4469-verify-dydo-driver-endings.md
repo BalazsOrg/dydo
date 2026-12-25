@@ -12,8 +12,9 @@ date: 2026-12-25
   run locked for good. Both now end a run as Ctrl-C does.
 - **A dead driver blocks nothing.** The next command takes its run over, once no process of the dead driver runs in it.
 - **A program that cannot start** is reported as such, and its run can be cleaned up.
-- **Runs are private.** They now live in `dydo-verification-<uid>` under the temporary folder, closed to other users.
-  They held the checkout's uncommitted changes in a folder every user could read.
+- **Runs are private on Linux and macOS.** They now live in `dydo-verification-<uid>` under the temporary folder, closed
+  to other users. They held the checkout's uncommitted changes in a folder every user could read. On Windows, where each
+  user has a temporary folder, the name stays `dydo-verification`.
 - **The page** says what the driver does on each platform, and names the tests that exist. It no longer starts the
   driver through another project's checkout (DYD-4460 for the archive tests it named).
 

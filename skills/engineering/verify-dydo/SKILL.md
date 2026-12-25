@@ -129,6 +129,8 @@ a run leaves the user's home as it was, except for packages NuGet had to add to 
 A busy run belongs to its live driver; leave its `busy` file and other runs alone. On Linux and macOS
 a dead driver's `busy` file blocks nothing: the next command takes the run over, unless the dead
 driver's child still runs. Then it names the processes; end them if they are yours, and clean up again.
+A driver killed in the instant between a child's start and its first receipt leaves nothing that names
+the child, and the next command would work beside it. So after a SIGKILL, look for the child yourself.
 
 ## Officer transition
 
