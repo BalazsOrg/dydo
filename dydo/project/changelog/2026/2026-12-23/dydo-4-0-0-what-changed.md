@@ -48,8 +48,9 @@ What is different once you run 4.0.0. The steps to get there are in the
     entry with its commits.
   - **`archive branch` and `archive worktree` delete the branch on the remote too.**
     `dydo archive restore <id> --remote` brings it back, for 30 days and from the same machine only.
-  - Those two work only when the remote is on github.com. Elsewhere, `archive clean` still removes
-    worktrees, but you delete branches yourself, because the guard stops agents from doing it.
+  - Those two refuse a remote that isn't on github.com. There, `archive clean` still removes worktrees and
+    the branches that are merged. Any other branch you delete yourself, because the guard stops agents
+    from doing it.
   - Those two also need free space: 10% of the disk, and at least 5 GiB, has to stay free. Change that
     with `archive.reservePercent` and `archive.reserveBytes` in `dydo.json`.
   - `dydo archive` refuses more than `dydo clean` did, for example a worktree in the middle of a
@@ -126,9 +127,9 @@ Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn'
   second `dydo init claude --join` took the guard out. It now stays.
 - **`dydo clean` and a branch with nothing left to merge.** It deleted the branch and kept none of its
   commits, even when nothing else held them. `dydo archive clean` now saves them in the archive first.
-- **`dydo clean` and folders named `bin`, `obj`, `node_modules` or `.vs`.** It took everything in them
-  for build output and dropped ignored files there without a word, even beside your own source.
-  `dydo archive clean` does that only when Git ignores the whole folder, and names the folder.
+- **`dydo clean` and files Git ignores.** It dropped every one of them without a word, such as a `.env` or
+  a local config beside your own source. `dydo archive clean` saves them. It leaves out only a folder
+  that Git ignores as a whole, and names it.
 
 ## The guard refuses more
 

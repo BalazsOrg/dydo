@@ -194,23 +194,26 @@ on it.
     If `~/.bash_profile` holds nothing but dydo's lines and the user has a `~/.profile` or
     `~/.bash_login`, an older dydo made it, and bash skips the user's own file at login. Ask before
     deleting it.
-17. **After activation, prepare `dydo merge`,** if the user's agents use it. Ask the user to set
+17. **After activation, check where your secrets are.** If `dydo/files-off-limits.md` lists a file to hide its
+    content from agents, tell the user that a search of its folder can still print it. Moving it out of
+    the folders agents work in is the user's decision.
+18. **After activation, prepare `dydo merge`,** if the user's agents use it. Ask the user to set
     `LINEAR_API_KEY` where the agents run. Without it every merge is refused. Check that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
     `; review <Review ticket>`.
-18. **After activation, ask whether agents may merge into the default branch.** Without a `guardPaths` list
+19. **After activation, ask whether agents may merge into the default branch.** Without a `guardPaths` list
     in `dydo.json` on that branch, nothing lands there without the user's click, as before. To turn it on,
     the user adds the list: the paths whose change must wait for them, such as CI workflows, the files that
     wire the guard, the scripts their checks run, and database migrations. Every entry must match a file on
     that branch, or `dydo merge` lands nothing there. `dydo/reference/dydo-merge-into-master.md` has the
     rules.
-19. **After activation, add the new labels in Linear, with the user's OK.** Add `Review` and `Wayfinding`
+20. **After activation, add the new labels in Linear, with the user's OK.** Add `Review` and `Wayfinding`
     to the `Type` group. Add a `Scope` group with `Leaf evidence check`, `Ticket review`,
     `Feature / Milestone` and `Inquisition`. Put `Merge` and the old `Inquisition` Type on no new ticket.
     Old tickets keep them. After the first manual rename below, create whichever of the Linear projects
     `Papercuts` and `CI findings` the team still lacks, also with the user's OK. Create no `Papercuts`
     while an `Agent friction` project still waits for its rename.
-20. **After the update has landed on the default branch, retire three statuses in Linear.** Until then,
+21. **After the update has landed on the default branch, retire three statuses in Linear.** Until then,
     list this step for the user as pending. Ask the workspace owner to delete the ticket statuses
     `Implementing`, `In Review` and `Ready to Merge`, after moving any open ticket in them to
     `In Progress`. Delete only those three. A status the team added itself is the owner's to keep. dydo's
