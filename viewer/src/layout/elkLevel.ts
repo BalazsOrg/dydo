@@ -118,15 +118,26 @@ function portsOf(joints: Joint[], box: Box | undefined, crossings: Crossings, to
   for (const side of ['source', 'target'] as const) {
     const [x, elkSide] = side === 'source' ? [box.width, 'EAST'] : [0, 'WEST'];
     const add = (key: string, id: string, y: number) => ports.set(key, { id, x, y, width: 0, height: 0, layoutOptions: { 'elk.port.side': elkSide } });
-    // The chain meets the card at its middle. The other lines leave below it and arrive above it, so two cards of the
-    // chain, which face each other, never have a line out of one beside a line into the other.
-    const own = joints.filter((joint) => joint.side === side && crossings.comesOut(joint.card, joint.key) === undefined).sort((a, b) => Number(b.chain) - Number(a.chain) || a.far - b.far);
-    const step = Math.min(PORT_STEP, (middle - PORT_STEP) / Math.max(1, own.length - 1));
-    own.forEach(({ key }, place) => add(key, together ? `${card}:${side}` : `${card}:${key}`, together ? middle : middle + (side === 'source' ? place : -place) * step));
+    const own = joints.filter((joint) => joint.side === side);
+    const free = own.filter(({ key }) => crossings.comesOut(card, key) === undefined);
+    const heights = together ? free.map(() => middle) : spread(free, side, middle, own.some(({ chain }) => chain));
+    free.forEach(({ key }, place) => add(key, together ? `${card}:${side}` : `${card}:${key}`, heights[place] ?? middle));
     for (const { key } of joints.filter((joint) => joint.side === side)) {
       const y = crossings.comesOut(card, key);
       if (y !== undefined) add(key, `${card}:${key}`, y);
     }
   }
   return ports;
+}
+
+/**
+ * How far down the card each line meets it. The chain's link has the middle. The others leave below it and arrive above
+ * it, a full step clear of it, so of two cards of the chain, which face each other, no line out of one runs beside a line
+ * into the other. The line to the nearest row is the uppermost on either side, so lines of one card do not cross.
+ */
+function spread(joints: Joint[], side: Line['side'], middle: number, chained: boolean): number[] {
+  const others = joints.filter(({ chain }) => !chain).sort((a, b) => (side === 'source' ? a.far - b.far : b.far - a.far));
+  const first = chained ? PORT_STEP : 0;
+  const step = Math.min(PORT_STEP, (middle - PORT_STEP - first) / Math.max(1, others.length - 1));
+  return joints.map((joint) => (joint.chain ? middle : middle + (side === 'source' ? 1 : -1) * (first + others.indexOf(joint) * step)));
 }

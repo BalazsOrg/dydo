@@ -1,34 +1,7 @@
-import ELK from 'elkjs/lib/elk.bundled.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Graph } from '../api/types';
-import { buildMapModel } from '../graph/mapModel';
 import { blocks, makeGraph, makeIssue, related } from '../graph/testIssues';
-import { createElk, layoutMap } from './layout';
-
-type Point = { x: number; y: number };
-type Corner = { x: number; y: number; right: number; bottom: number };
-
-/** Lays the graph out with every card expanded and answers where each card ends up on the map. */
-async function drawn(graph: Graph, showRelated = false) {
-  const flow = await layoutMap(new ELK(), buildMapModel(graph, { collapsed: new Set(), showRelated }));
-  const corners = new Map<string, Corner>();
-  // Parents precede their children in a flow.
-  for (const { id, parentId, position, width = 0, height = 0 } of flow.nodes) {
-    const plate = corners.get(parentId ?? '') ?? { x: 0, y: 0 };
-    const [x, y] = [plate.x + position.x, plate.y + position.y];
-    corners.set(id, { x, y, right: x + width, bottom: y + height });
-  }
-  const at = (id: string): Corner => {
-    const corner = corners.get(id);
-    if (corner === undefined) throw new Error(`${id} is not on the map`);
-    return corner;
-  };
-  return { flow, at };
-}
-
-/** An issue opened on this day of December. */
-const opened = (id: string, day: number, parentId: string | null = null) =>
-  makeIssue(id, { parentId, createdAt: `2026-12-${String(day).padStart(2, '0')}T09:00:00.000Z` });
+import { createElk } from './layout';
+import { drawn, opened, type Point } from './testMap';
 
 /** The same tickets on the top level, and as the children of a card two levels down. */
 const levels = [
@@ -107,12 +80,14 @@ const own = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('X
 const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
 const shared = [blocks('A', 'D'), blocks('B', 'D'), blocks('A', 'C')];
 
-// In P, A blocks B and six others, and seven more block B: many lines on facing sides of two cards of the chain.
-const [blocked, blockers] = [6, 7].map((count, side) => Array.from({ length: count }, (_, index) => `${side === 0 ? 'X' : 'Y'}${String(index)}`));
-const fan = makeGraph(
-  [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), ...[...(blocked ?? []), ...(blockers ?? [])].map((id) => opened(id, 4, 'P'))],
-  [blocks('A', 'B'), ...(blocked ?? []).map((id) => blocks('A', id)), ...(blockers ?? []).map((id) => blocks(id, 'B'))],
-);
+// In P, A blocks B and others, and more block B: many lines on facing sides of two cards of the chain.
+const fan = (blocked: number, blockers: number) => {
+  const [xs, ys] = [Array.from({ length: blocked }, (_, index) => `X${String(index)}`), Array.from({ length: blockers }, (_, index) => `Y${String(index)}`)];
+  return makeGraph(
+    [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), ...[...xs, ...ys].map((id) => opened(id, 4, 'P'))],
+    [blocks('A', 'B'), ...xs.map((id) => blocks('A', id)), ...ys.map((id) => blocks(id, 'B'))],
+  );
+};
 
 const running = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
 
@@ -122,12 +97,12 @@ function meet(one: Point[], two: Point[]): boolean {
   return turns(one).some((turn) => turns(two).includes(turn));
 }
 
-/** Whether two routes run so close that their strokes touch, for more than a rounded corner. */
+/** Whether two routes run so close that a reader cannot tell their strokes apart, for more than a rounded corner. */
 function shareAStretch(one: Point[], two: Point[]): boolean {
   const runs = (points: Point[]) => points.slice(1).map((to, index) => ({ from: points[index] ?? to, to }));
   return runs(one).some((a) => runs(two).some((b) => (['x', 'y'] as const).some((along) => {
     const across = along === 'x' ? 'y' : 'x';
-    if (a.from[across] !== a.to[across] || b.from[across] !== b.to[across] || Math.abs(a.from[across] - b.from[across]) >= 2) return false;
+    if (a.from[across] !== a.to[across] || b.from[across] !== b.to[across] || Math.abs(a.from[across] - b.from[across]) >= 3) return false;
     const end = Math.min(Math.max(a.from[along], a.to[along]), Math.max(b.from[along], b.to[along]));
     return end - Math.max(Math.min(a.from[along], a.to[along]), Math.min(b.from[along], b.to[along])) > 8;
   })));
@@ -178,7 +153,9 @@ describe('layoutMap', () => {
     ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, work: running } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
     ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
     ['two cards that block one, inside a card', makeGraph(trunk, shared)],
-    ['many lines between two cards of the chain', fan],
+    ['many lines between two cards of the chain', fan(6, 7)],
+    ['more lines than have room at full distance', fan(30, 30)],
+    ['more lines into the chain than out of it', fan(27, 60)],
     ['the same, with links that leave and enter', makeGraph(trunk, [...shared, blocks('A', 'Y'), blocks('X', 'D')])],
   ])('routes an edge at right angles from its blocker to what it blocks, clear of every other card and of links it has no ticket in common with: %s', async (_, graph) => {
     const { flow, at } = await drawn(graph);
