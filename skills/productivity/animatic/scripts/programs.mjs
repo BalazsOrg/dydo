@@ -70,8 +70,11 @@ function programQuoted(text, older) {
 function openInShell(text) {
   const open = [];
   const toggle = mark => open.at(-1) === mark ? open.pop() : open.push(mark);
-  for (const { 0: token, index } of text.matchAll(/\\.|\$\(|\$'|<<<|<<|./gs)) {
-    const inside = open.at(-1);
+  // The token before, past any line continuation: only after a blank or an operator does # open a comment.
+  let before = "";
+  for (const [token] of text.matchAll(/\\.|\$\(|\$'|<<<|<<|./gs)) {
+    const inside = open.at(-1), previous = before;
+    if (token !== "\\\n") before = token;
     if (inside === "'" || inside === "#") {
       if (token.endsWith(inside === "'" ? "'" : "\n")) open.pop();
     } else if (token === '"' || token === "`") toggle(token);
@@ -80,7 +83,7 @@ function openInShell(text) {
     else if (token === "<<" || token === "$'") return null;
     else if (token === "'" || token === "(") open.push(token);
     else if (token === ")" && inside === "(") open.pop();
-    else if (token === "#" && /^$|[\s;&|()<>]/.test(text.charAt(index - 1))) open.push("#");
+    else if (token === "#" && /^(?:\$\(|[\s;&|()<>])?$/.test(previous)) open.push("#");
   }
   return open;
 }
@@ -119,7 +122,9 @@ function misplaced(name) {
 
 // Whether what stands before and after a placeholder leaves it to be read as one argument.
 function held(before, after) {
-  if (!windows) return openInShell(before)?.every(mark => mark === "(") && !/[\\$]$/.test(before);
+  // sh takes a line continuation out before it reads the words, so one that follows no blank could join a $ to the
+  // value's quote, or two < into a here-document.
+  if (!windows) return openInShell(before)?.every(mark => mark === "(") && !/[\\$]$|[^ \t]\\\n/.test(before);
   const { handed, quoted } = afterCmd(before);
   // The value, in quotes of its own where the command gives none, must stand inside quotes for the program too.
   const line = handed + (quoted ? "x" : '"x');
