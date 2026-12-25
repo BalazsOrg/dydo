@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Commands;
 
 using System.Diagnostics;
 using DynaDocs.Services;
+using DynaDocs.Tests.Docs;
 
 [Collection("Integration")]
 public sealed class DecisionCitationCostTests
@@ -28,6 +29,25 @@ public sealed class DecisionCitationCostTests
         }
 
         Assert.True(one < 8 * many, $"one record {one:F0} ms, {Pieces} records of the same total size {many:F0} ms");
+    }
+
+    [Theory]
+    [InlineData(2_000, true, 30_000)]
+    [InlineData(20_000, false, 6_000)]
+    [Trait("Job", "trap: DYD-3908 every hyphen prefix of a slug was kept as a list of its own, and every citation of one slug searched the lists again")]
+    public void ACitationCostsLittleMemory(int count, bool distinct, int limit)
+    {
+        using var docs = new DocsCase();
+        docs.WriteFile("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n## Design\n\n- [acme-simple](resources/acme-simple.md) - Now.\n");
+        var slugs = Enumerable.Range(0, count).Select(n => distinct ? string.Join('-', $"{n:D6}{new string('a', 44)}".AsEnumerable()) : "acme-no");
+        docs.Write("project/decisions/001-one.md", Head + $"applies: [{string.Join(", ", slugs)}]" + Tail);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var (_, output) = docs.Expect(0, "check");
+        var each = (GC.GetAllocatedBytesForCurrentThread() - before) / count;
+
+        Assert.Contains($"Found 0 errors, {count} warnings", output);
+        Assert.True(each < limit, $"{each} bytes per citation");
     }
 
     private static double Milliseconds(string record, int times)

@@ -9,6 +9,7 @@ using Markdig.Syntax.Inlines;
 internal sealed class PrincipleList
 {
     private const int IndexLimit = 1 << 20;
+    private const string SkillsFolder = "skills/engineering";
 
     private readonly string _name;
     private readonly string _projectRoot;
@@ -19,12 +20,23 @@ internal sealed class PrincipleList
 
     public bool Exists { get; private set; }
 
-    private string Skill => $"skills/engineering/{_name}-principles";
+    private string Skill => $"{SkillsFolder}/{_name}-principles";
 
     private PrincipleList(string name, string projectRoot) => (_name, _projectRoot) = (name, projectRoot);
 
     public static ILookup<string, DocFile> ByTitle(IEnumerable<DocFile> docs) =>
         docs.Where(doc => doc.Title != null).ToLookup(doc => TitleKey(doc.Title!), StringComparer.OrdinalIgnoreCase);
+
+    public static HashSet<string> Names(string projectRoot, ILookup<string, DocFile> docs)
+    {
+        var skills = new DirectoryInfo(Path.Combine(projectRoot, SkillsFolder));
+        var everything = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        var titles = docs.Select(doc => doc.Key).Concat(skills.Exists ? skills.EnumerateFileSystemInfos("*", everything).Select(entry => entry.Name) : []);
+        return (from title in titles
+                from ending in (string[])["-Principles", "-Axioms", "-Retired-Principles"]
+                where title.EndsWith(ending, StringComparison.OrdinalIgnoreCase)
+                select title[..^ending.Length]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
 
     public static PrincipleList Read(string name, string projectRoot, ILookup<string, DocFile> docs)
     {
