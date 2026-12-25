@@ -1,12 +1,18 @@
 namespace DynaDocs.Services.Merge;
 
+using System.Text.RegularExpressions;
+
 /// <summary>
 /// The commit graph as git reads it in the project's checkout. A missing commit is fetched by its SHA, which
 /// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs and grafts are ignored, since GitHub merges the commits
 /// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
 /// </summary>
-internal sealed class GitCommitGraph(string root) : ICommitGraph
+internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 {
+    // What merge-tree needs: --write-tree, and with --stdin a merge base given for each merge.
+    private static readonly Version Merging = new(2, 38);
+    private static readonly Version Reverting = new(2, 40);
+
     // Git has no switch for .git/info/grafts, but takes another file for it: nothing can exist below dydo.json, itself a file.
     private readonly Dictionary<string, string> _asOnGitHub = new()
     {
@@ -72,14 +78,14 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
         var merge = AutomaticMerge.Of(root, first, second);
         return merge.Error == null
             ? merge
-            : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; this run merged nothing: {merge.Error}");
+            : throw Unmerged($"merge {CommitSha.Short(first)} and {CommitSha.Short(second)}", merge.Error, Merging);
     }
 
     public MergedChange Merged(string target, string head)
     {
         var (changes, profile, error) = AutomaticMerge.Contents(root, target, head, DytestCoverage.ProfileName);
         if (error != null)
-            throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(target)} and {CommitSha.Short(head)} changes; this run merged nothing: {error}");
+            throw Unmerged($"show what the merge of {CommitSha.Short(target)} and {CommitSha.Short(head)} changes", error, Merging);
         return new MergedChange([.. changes.Select(change => new FileChange(change.Status, change.Path))], profile);
     }
 
@@ -106,8 +112,23 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on)
     {
         var (trees, error) = AutomaticMerge.Undone(root, commit.Sha, commit.Parents[0], on);
-        return error == null ? trees : throw MergeStop.ToolError($"git could not tell what undid {CommitSha.Short(commit.Sha)}; this run merged nothing: {error}");
+        return error == null ? trees : throw Unmerged($"tell what undid {CommitSha.Short(commit.Sha)}", error, Reverting);
     }
+
+    // A merge runs in a scratch repository, which cannot fetch a file a partial clone left out. Git's own words name neither
+    // that nor an old git as the cause, so the checkout is asked.
+    private MergeStop Unmerged(string what, string error, Version needs)
+    {
+        if (VersionRegex().Match(Git("version").Text) is { Success: true } version && Version.Parse(version.Value) is var installed && installed < needs)
+            return MergeStop.ToolError($"git could not {what}: this is git {installed}, and dydo merge needs git {needs} or newer; this run merged nothing - update git and rerun");
+        var partial = Lines(Git("config", "--type=bool", "--get-regexp", @"^remote\..*\.promisor$").Text).Any(remote => remote.EndsWith(" true", StringComparison.Ordinal));
+        return MergeStop.ToolError(partial
+            ? $"git could not {what}: {root} is a partial clone, which can lack files the merge needs; this run merged nothing - run git fetch --refetch --no-filter origin and rerun: {error}"
+            : $"git could not {what}; this run merged nothing: {error}");
+    }
+
+    [GeneratedRegex(@"\d+\.\d+")]
+    private static partial Regex VersionRegex();
 
     // NUL ends a record, and a message cannot hold one.
     private List<LoggedCommit> Log(string what, params string[] range) =>
