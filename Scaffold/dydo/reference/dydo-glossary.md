@@ -87,7 +87,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   ticket, loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
 - **Map holder** - who holds a map and charts it: for a Project, the captain on its governing
   Wayfinding ticket, who does the deciding while the coordinator keeps things on track
-  (`wayfinder`; DYD-1621 f3449013); for a ticket, its captain.
+  (`wayfinder`; DYD-1621 f3449013, DYD-1663); for a ticket, its captain.
 - **Native helper** - a native sub-agent a captain starts for a lookup or side work. It shares its
   captain's checkout, holds no ticket and loads no role; its captain commits and answers for its work.
 - **Agent** - a native-platform instance of a spawned role: a Ticket Captain that the coordinator, a

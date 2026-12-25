@@ -115,7 +115,7 @@ review, coordinate, and audit from independently reviewable contracts.
   the coordinator a Project and the chief-of-staff the board (H1, H4). They keep Linear current.
 - The coordinator decides mechanically only; every judgement goes to a fresh agent's ticket (H5).
 - A Project's map holder is the captain on its governing Wayfinding ticket, which charts it
-  with `wayfinder` (DYD-1621 f3449013).
+  with `wayfinder` (DYD-1621 f3449013, DYD-1663).
 - Every agent dispatched onto a ticket is its ticket captain, doing the work by its Change,
   Verdict, Findings or Answer resource and the `implement`, `review` or `research` skill; lookups go to native helpers, which hold no ticket.
 - Every other skill, `co-thinker` among them, is a plain skill any session loads when the work needs

@@ -4,7 +4,7 @@ type: changelog
 date: 2026-12-25
 ---
 
-# DYD-3902, DYD-3986 - Two shipped texts match what dydo does
+# DYD-3902, DYD-3986 - Shipped texts match what dydo does
 
 ## Summary
 
