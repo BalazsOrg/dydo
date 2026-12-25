@@ -9,9 +9,9 @@ using System.Text.RegularExpressions;
 /// (DYD-739). A line is read twice, and a route counts when either reading finds it (DYD-4377): once as written, with
 /// every substitution left out and env's folder ignored, and once with the home and the current folder filled in as
 /// its shell does, every substitution kept as an unknown (<see cref="PlainExpansion"/>) and env followed
-/// (<see cref="EnvCall"/>). So nothing the second cannot read hides a route from the first. A route is <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>,
-/// <c>pulls/N/merge-async</c> or <c>merges</c>, as path or URL, whatever the method; <c>gh api
-/// graphql</c> with a field naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch;
+/// (<see cref="EnvCall"/>). So nothing the second cannot read hides a route from the first. A route is
+/// <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>, <c>pulls/N/merge-async</c> or <c>merges</c>, as path or
+/// URL, whatever the method; <c>gh api graphql</c> with a field naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch;
 /// <c>gh repo edit --default-branch</c>, or a <c>gh api</c> PATCH of <c>repos/OWNER/REPO</c> with a
 /// default_branch field; and every <c>git push</c>, one route per branch it updates. A wrapper's
 /// command string is read the same way and its routes are the line's; another program's arguments,

@@ -17,8 +17,9 @@ variable or a substitution names the folder, it judges the call's own folder, as
 that the guard does not follow.
 
 Each line is now read twice: once as the guard always read it, and once with the home and the current folder filled
-in. The second reading can only add a refusal, so a substitution in the line no longer hides a push or a merge
-(DYD-4313, DYD-4377).
+in. A line is refused when either reading refuses it, so a substitution in the line no longer hides a push or a merge
+(DYD-4313, DYD-4377). The one refusal the second reading takes away is the one above: a push that `env -C` surely runs
+in a checkout on a feature branch.
 
 ## Files Changed
 
