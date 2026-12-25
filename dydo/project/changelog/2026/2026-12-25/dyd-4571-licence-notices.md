@@ -13,7 +13,7 @@ before, it held the program alone. The NuGet package holds the licence too. New 
 libraries in both: Markdig, CsToml, System.CommandLine and System.IO.Hashing, and the .NET runtime that is
 compiled into the archives' program. .NET's notices for its own third-party code are copied from the .NET
 package that ships. The release fails when an archive or the package lacks any of this, or when an archive's
-viewer has lost elkjs's copyright headers.
+viewer has lost elkjs's copyright headers. A test fails when the viewer bundles a package that no notice names.
 
 The notice for elkjs, which lays out the `dydo map`, named the wrong copyright holder. It now names Kiel
 University and others, as elkjs's own files do. It also names the libraries compiled into elkjs's worker,
@@ -35,4 +35,5 @@ None.
 - `third-party-notices/` and `npm/third-party-notices/`: `README.md`, `classcat.md`, `d3.md`, `elkjs.md`, and
   the new `apache-2.0.md`, `cstoml.md`, `dotnet.md`, `epl-2.0.md` and `markdig.md`
 - `Notices.targets` (new), `DynaDocs.csproj` and `viewer/vite.config.ts`
-- `lint/check-packages.sh`, `.github/workflows/release.yml` and `DynaDocs.Tests/coverage/tests/test_release_gates.py`
+- `lint/check-packages.sh`, `.github/workflows/release.yml`, and `test_release_gates.py` and
+  `test_viewer_notices.py` in `DynaDocs.Tests/coverage/tests/`
