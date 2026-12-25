@@ -236,8 +236,8 @@ adding one. `dydo validate` reports any other `match` value.
 - `skills/<category>/<name>/` - the only editable skill folders. Run `node setup-skills.mjs` to create the
   Claude and Codex discovery projections; init gitignores both roots, in every mode. OpenCode is not a supported host: it may read both roots,
   but that is untested and there is no OpenCode init mode.
-- `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no tool may
-  read or write, and `## Protected Patterns`, which every tool may read and none may write or delete
+- `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no call may
+  name to read or write, and `## Protected Patterns`, which every tool may read and none may write or delete
   until the user opens them for a limited time with [dydo guard lift](./dydo-commands-core.md#dydo-guard-lift).
   Whitelist entries lift off-limits patterns only; [Guard System](../understand/guard-system.md) owns
   how each tier binds.
@@ -251,8 +251,8 @@ reconciliation.
 |---|---|---|
 | Scan boundary | `Services/DocScanner.cs` and `scanExclude` | Should the path enter the documentation set? |
 
-These layers answer different questions and are intentionally separate. Use off-limits rules for secret
-or protected paths, not scan exclusions.
+These layers answer different questions and are intentionally separate. Use off-limits rules for paths
+no agent should open, not scan exclusions. Neither keeps a secret safe from a search of its folder.
 
 ## Related
 

@@ -29,8 +29,9 @@ evaluation, so `dydo.json` can neither remove nor downgrade them.
 
 ## Off-Limits
 
-The **Path Tier** whose patterns block every operation, read, write, search or bash: secrets,
-credentials and dydo's `dydo/_system/**` machine state. A `## Whitelist` section carves narrow
+The **Path Tier** whose patterns block every call that names a matching path, to read, write, delete
+or search it: secrets, credentials and dydo's `dydo/_system/**` machine state. It does not keep a secret
+safe: a search of the folder around the file passes and can print it. A `## Whitelist` section carves narrow
 exceptions to the configured patterns.
 
 **See also:** [Files Off-Limits](./files-off-limits.md)
