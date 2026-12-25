@@ -12,8 +12,8 @@ Each release archive now holds dydo's `LICENSE` and the folder `third-party-noti
 before, it held the program alone. The NuGet package holds the licence too. New notices cover the .NET
 libraries in both: Markdig, CsToml, System.CommandLine and System.IO.Hashing, and the .NET runtime that is
 compiled into the archives' program. .NET's notices for its own third-party code are copied from the .NET
-package that ships. The release fails when an archive or the package lacks any of this, or when an archive's
-viewer has lost elkjs's copyright headers. A test fails when the viewer bundles a package that no notice names.
+package that ships. The release fails when an archive or the package lacks any of this, or when the
+viewer in one has lost elkjs's copyright headers. A test fails when the viewer bundles a package that no notice names.
 
 The notice for elkjs, which lays out the `dydo map`, named the wrong copyright holder. It now names Kiel
 University and others, as elkjs's own files do. It also names the libraries compiled into elkjs's worker,

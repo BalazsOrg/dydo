@@ -253,14 +253,16 @@ class ArchiveNoticesTests(unittest.TestCase):
     DOTNET = "third-party-notices/dotnet-third-party-notices.txt"
     PARTS = ("zlib-ng", "libunwind based code", "xxHash")
 
-    # Each shape the release ships, with the file that makes it one.
-    PROGRAM = b"program\n * Copyright (c) 2017 Kiel University and others.\n * Copyright (c) 2021 Kiel University and others.\n"
-    SHAPES = {"dydo-linux-x64.tar.gz": "dydo", "dydo-win-x64.zip": "dydo.exe", "dydo.4.0.0.nupkg": "dydo.nuspec"}
+    # Each shape the release ships, with the program in it.
+    PROGRAM = b"program\n * Copyright (c) 2017 Kiel University and others.\n * Copyright (c) 2021 Kiel University and others.\n" + bytes(4_000_000)  # as long as a real one: a check that stops reading breaks its pipe
+    SHAPES = {"dydo-linux-x64.tar.gz": "dydo", "dydo-win-x64.zip": "dydo.exe", "dydo.4.0.0.nupkg": "tools/net10.0/any/dydo.dll"}
 
     def check(self, name, change=lambda files: None):
         files = {self.SHAPES[name]: self.PROGRAM, "LICENSE": (ROOT / "LICENSE").read_bytes(),
                  self.DOTNET: "".join(f"License notice for {part}\r\n" for part in self.PARTS).encode()}
         files.update({f"third-party-notices/{path.name}": path.read_bytes() for path in (ROOT / "third-party-notices").glob("*.md")})
+        if name.endswith(".nupkg"):
+            files["dydo.nuspec"] = b"<package />"
         change(files)
         with tempfile.TemporaryDirectory() as folder:
             archive = Path(folder) / name
@@ -301,7 +303,7 @@ class ArchiveNoticesTests(unittest.TestCase):
 
     def test_an_archive_without_the_program_fails(self):
         """Job: trap: DYD-4595, notices alone are no release."""
-        for name in ("dydo-linux-x64.tar.gz", "dydo-win-x64.zip"):
+        for name in self.SHAPES:
             with self.subTest(name=name):
                 done = self.check(name, lambda files, name=name: files.pop(self.SHAPES[name]))
                 self.assertEqual(1, done.returncode, done.stdout)
@@ -309,7 +311,7 @@ class ArchiveNoticesTests(unittest.TestCase):
 
     def test_an_archive_whose_viewer_lost_a_header_of_elkjs_fails(self):
         """Job: trap: DYD-4613, the viewer's build dropped elkjs's copyright headers, and nothing noticed."""
-        for name in ("dydo-linux-x64.tar.gz", "dydo-win-x64.zip"):
+        for name in self.SHAPES:
             for year in ("2017", "2021"):
                 with self.subTest(name=name, year=year):
                     done = self.check(name, lambda files, name=name, year=year: files.update({self.SHAPES[name]: self.PROGRAM.replace(year.encode(), b"")}))

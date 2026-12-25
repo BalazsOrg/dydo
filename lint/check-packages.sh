@@ -72,26 +72,33 @@ analyzers/dotnet/cs/Dydo.Analyzers.dll"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
 }
 
+# The program has the viewer inside. Its script starts with elkjs's copyright headers, which minifying would drop.
+# grep reads to the end (-c, not -q): leaving early would break the pipe and fail a good package.
+expect_viewer_headers() {
+  local package="$1" program="$2" year
+  for year in 2017 2021; do
+    manifest "$package" "$program" | grep -a -c -F "Copyright (c) $year Kiel University and others" >/dev/null ||
+      fail "$package holds a viewer without elkjs's copyright header of $year"
+  done
+}
+
 check_tool() {
-  local nuspec actual
+  local nuspec actual program
   nuspec="$(manifest "$1" dydo.nuspec)" || exit 1
   actual="$(entries "$1")" || exit 1
   if grep -q -i 'Dydo.Analyzers' <<<"$nuspec"; then fail "$1 names Dydo.Analyzers"; fi
   if grep -q -i 'Dydo.Analyzers' <<<"$actual"; then fail "$1 carries Dydo.Analyzers"; fi
   expect_notices "$1" "$actual"
+  program="$(grep -x -E 'tools/[^/]+/any/dydo\.dll' <<<"$actual")" || fail "$1 holds no dydo program"
+  expect_viewer_headers "$1" "$program"
 }
 
-# The program has the viewer inside. Its script starts with elkjs's copyright headers, which minifying would drop. CI's
-# own package is built without the viewer, so only the archives are asked.
 check_archive() {
-  local actual program year
+  local actual program
   actual="$(entries "$1")" || exit 1
   program="$(grep -x -E 'dydo(\.exe)?' <<<"$actual")" || fail "$1 holds no dydo program"
   expect_notices "$1" "$actual"
-  for year in 2017 2021; do
-    manifest "$1" "$program" | grep -a -c -F "Copyright (c) $year Kiel University and others" >/dev/null ||
-      fail "$1 holds a viewer without elkjs's copyright header of $year"
-  done
+  expect_viewer_headers "$1" "$program"
 }
 
 check_plugin() {

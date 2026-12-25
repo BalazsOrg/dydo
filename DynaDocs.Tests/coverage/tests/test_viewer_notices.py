@@ -13,13 +13,17 @@ def section(text, name, indent):
     return found[1] if found else ""
 
 
+def depends(text, line):
+    """What the dependency blocks of an importer or a package name; optional ones ship like the others."""
+    return [name for kind in ("dependencies", "optionalDependencies") for name in re.findall(line, section(text, kind, "    "), re.M)]
+
+
 def bundled(lock):
     """The packages the viewer's own dependencies reach. Those of @types hold declarations only, so none of them ships."""
     needs = {}
     for entry in re.finditer(rf"^  {NAMED}@.*?:(?: {{}})?\n((?:    .*\n)*)", section(lock, "snapshots", ""), re.M):
-        named = re.findall(rf"^      {NAMED}'?: ", section(entry[2], "dependencies", "    "), re.M)
-        needs.setdefault(entry[1], set()).update(named)
-    found, open_ones = set(), re.findall(rf"^      {NAMED}'?:$", section(section(lock, "importers", ""), "dependencies", "    "), re.M)
+        needs.setdefault(entry[1], set()).update(depends(entry[2], rf"^      {NAMED}'?: "))
+    found, open_ones = set(), depends(section(lock, "importers", ""), rf"^      {NAMED}'?:$")
     while open_ones:
         name = open_ones.pop()
         if name not in found and not name.startswith("@types/"):
@@ -48,7 +52,7 @@ class ViewerNoticeTests(unittest.TestCase):
     def test_a_package_without_a_notice_is_found(self):
         """Job: trap: DYD-4613, a new dependency, also one that another package brings, could ship without a notice."""
         lock = self.lock.replace("      classcat: 5.0.5\n", "      classcat: 5.0.5\n      '@new/deep': 1.0.0\n", 1).replace(
-            "\nsnapshots:\n", "\nsnapshots:\n\n  '@new/deep@1.0.0':\n    dependencies:\n      react-new: 2.0.0\n\n  react-new@2.0.0: {}\n", 1)
+            "\nsnapshots:\n", "\nsnapshots:\n\n  '@new/deep@1.0.0':\n    optionalDependencies:\n      react-new: 2.0.0\n\n  react-new@2.0.0: {}\n", 1)
         self.assertEqual({"@new/deep", "react-new"}, without_notice(bundled(lock), self.notices.values()))
         rest = [text for name, text in self.notices.items() if name != "d3.md"]
         self.assertIn("d3-ease", without_notice(bundled(self.lock), rest))
