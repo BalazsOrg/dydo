@@ -36,6 +36,11 @@ public sealed partial class GuardRoutesPushFolderTests
     [InlineData("echo $HOME; git `true` -c 'a.b=x;y' push")]
     [InlineData("env -vu `echo FOO` git push")]
     [InlineData("env -vC `pwd` git push")]
+    [InlineData("env -vu `echo FOO` git push $(true) origin")]
+    [InlineData("env -vC `pwd` git push $(true) origin")]
+    [InlineData("env -C '$PWD' git push $(true) origin")]
+    [InlineData("env -C ~ git status; git push")]
+    [InlineData("env -C ~/missing git push; git push")]
     public async Task APushFromTheCallsFolder_IsSeenPastASubstitution(string script)
     {
         await Repositories("main");
