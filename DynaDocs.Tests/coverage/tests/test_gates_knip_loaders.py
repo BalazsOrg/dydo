@@ -7,16 +7,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gate_knip
 from workflow_fixtures import ROOT
 
-VIEW = 'claims/statechart/dispatch/view.mjs'
+VIEW = 'statechart/captain/view.mjs'
+CORPUS_VIEW = 'skills/engineering/statechart/scripts/test/corpus/Login/view.mjs'
 
 
 class LoadedByPathTests(unittest.TestCase):
     def test_a_view_is_an_entry_and_a_file_beside_it_is_not(self):
         """Job: contract: coverage-tools-statics.md, a file another program loads by path is an entry of the graph."""
-        beside = 'claims/statechart/dispatch/helper.mjs'
-        model = gate_knip.workspace_model(ROOT, [VIEW, beside, 'statechart/captain/view.mjs'])
+        beside = 'statechart/captain/helper.mjs'
+        model = gate_knip.workspace_model(ROOT, [VIEW, beside, CORPUS_VIEW])
         root = model['config']['workspaces'][gate_knip.PACKAGE_ROOTS['.']]
-        self.assertEqual(sorted([VIEW, 'statechart/captain/view.mjs']), sorted(root['entry']))
+        self.assertEqual(sorted([VIEW, CORPUS_VIEW]), sorted(root['entry']))
         self.assertIn(beside, root['project'])
 
     def test_every_listed_entry_exists(self):
@@ -36,7 +37,7 @@ class LoadedByPathTests(unittest.TestCase):
         for held in (finding(VIEW, 'step'), finding(coverage, 'join')):
             self.assertTrue(gate_knip.read_by_name(held), held)
         for judged in (finding(VIEW, 'helper'), finding(VIEW, 'step', 'knip-files'), finding(coverage, 'step'),
-                       finding('npm/lib/download.js', 'state'), finding('claims/statechart/view.mjs', 'state')):
+                       finding('npm/lib/download.js', 'state'), finding('statechart/view.mjs', 'state')):
             self.assertFalse(gate_knip.read_by_name(judged), judged)
 
     def test_the_report_holds_what_a_loader_reads_and_judges_the_rest(self):

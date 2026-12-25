@@ -9,6 +9,7 @@
 //   source key the register defines (C, W and G), that no row cites, in a part or under "Not an order";
 // - a row whose ID is not its part's prefix with a number, an ID used twice, a mark other than action
 //   or property, or a source the register does not define;
+// - a row ID outside its part's section, or a source key outside "Sources";
 // - a name in a row's "Built as" that the model or the properties registration lacks;
 // - a property row of part 1 with no registered property, and a registered property whose name does
 //   not start with a property row's ID, or that its row's "Built as" does not name;
@@ -36,7 +37,9 @@ for (const line of register.split("\n")) {
   else sections.set(heading, (sections.get(heading) ?? "") + line + "\n");
 }
 const cells = (line) => line.split("|").slice(1, -1).map((cell) => cell.trim());
-const tableRows = (text) => (text ?? "").split("\n").filter((line) => line.startsWith("| ") && !/^\| -+|^\|---/.test(line));
+// Markdown reads a row with any indent, and with or without a space after its first pipe.
+const tableRows = (text) => (text ?? "").split("\n").map((line) => line.trim())
+  .filter((line) => line.startsWith("|") && !/^\|\s*:?-+/.test(line));
 
 const parts = { FR: "Part 1: the frame", IQ: "Part 2: intake and Questions", SP: "Part 3: the split", RM: "Part 4: review and merge" };
 for (const name of Object.values(parts)) if (!sections.has(name)) say("register.md has no section " + name);
@@ -63,6 +66,14 @@ for (const [prefix, name] of Object.entries(parts)) {
   }
 }
 for (const line of tableRows(sections.get("Not an order"))) cited += cells(line)[0] + "\n";
+for (const [name, text] of sections) {
+  if (name === "Not an order") continue;
+  for (const line of tableRows(text)) {
+    const id = cells(line)[0];
+    const home = /^[CWG]\d+$/.test(id) ? "Sources" : parts[/^(FR|IQ|SP|RM)\d+$/.exec(id)?.[1]];
+    if (home && home !== name) say(id + ": its row is outside " + home);
+  }
+}
 const citedTokens = new Set(cited.match(/\b[A-Z]\d+\b/g) ?? []);
 for (const id of [...specIds, ...sourceKeys]) if (!citedTokens.has(id)) say("a source no row cites: " + id);
 
