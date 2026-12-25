@@ -24,7 +24,7 @@ internal readonly record struct EnvCall(int Next, (int Word, int Start)? Folder,
     {
         (int Word, int Start)? folder = null;
         var at = from;
-        for (; at < words.Count && words[at].StartsWith('-'); at++)
+        for (; at < words.Count && (words[at].StartsWith('-') || words[at] == PlainExpansion.SubstitutedWord); at++)
         {
             if (words[at] is "-" or "--")
                 return new EnvCall(at + 1, folder, null);

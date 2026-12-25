@@ -54,6 +54,7 @@ public sealed partial class GuardRoutesPushFolderTests
     [Trait("Job", "trap: DYD-4377 a substitution that was a runner's or an option's value swallowed the word after it, so the push was not seen")]
     [InlineData("timeout $(echo 5) git -C '$HOME/clone' push")]
     [InlineData("nice -n `echo 5` git -C '$HOME/clone' push")]
+    [InlineData("timeout $(echo 5) env $(true) -C '$HOME/clone' `true` git `true` push `true`")]
     [InlineData("git -C '$HOME/clone' -c `echo a.b=c` push")]
     [InlineData("env -C '$HOME/clone' -a `echo zz` git push")]
     public async Task APushInItsFolder_IsSeenPastAnOptionsSubstitution(string script)

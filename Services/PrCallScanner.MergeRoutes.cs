@@ -65,20 +65,9 @@ internal static partial class PrCallScanner
         return [.. Readings(dialect, line)
             .Select(posix => ShellReader.Read(line, posix))
             .SelectMany(reading => reading.Commands
-                .SelectMany(command => directory == null ? RoutesOf(command.Words, null, depth, command) : FilledRoutes(command, directory, depth))
+                .SelectMany(command => RoutesOf(directory == null ? command.Words : PlainExpansion.Words(command, directory), directory, depth, command))
                 .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, directory, ShellDialect.Posix, depth + 1))))
             .Distinct()];
-    }
-
-    // A substitution that is a word of its own before push may print nothing, and then it is no word: both ways count.
-    private static IEnumerable<MergeRoute> FilledRoutes(ShellReader.Command command, string directory, int depth)
-    {
-        var words = PlainExpansion.Words(command, directory);
-        var routes = RoutesOf(words, directory, depth, command);
-        var push = words.TakeWhile(word => word != "push").Count();
-        return push == words.Count || !words.Take(push).Contains(PlainExpansion.SubstitutedWord)
-            ? routes
-            : routes.Concat(RoutesOf([.. words.Where((word, i) => i > push || word != PlainExpansion.SubstitutedWord)], directory, depth));
     }
 
     // Bash drops an unquoted backslash, so its word for git -C C:\Users\wt is C:Userswt, a tree that
@@ -115,15 +104,24 @@ internal static partial class PrCallScanner
 
     private static EnvMove PastEnv(IReadOnlyList<string> words, Func<int, string?> written)
     {
-        var move = new EnvMove(CommandPosition.Skip(words, stopAtEnv: true), null, null, null);
+        var move = new EnvMove(ProgramAt(words, 0), null, null, null);
         while (move.Script == null && move.At < words.Count && CommandPosition.ProgramName(words[move.At]) == "env")
         {
             var env = EnvCall.Read(words, move.At + 1);
             if (env.Folder is { } folder)
                 move = MovedTo(move, words[folder.Word][folder.Start..], written(folder.Word), folder.Start);
-            move = move with { At = CommandPosition.Skip(words, from: env.Next, stopAtEnv: true), Script = env.Script };
+            move = move with { At = ProgramAt(words, env.Next), Script = env.Script };
         }
         return move;
+    }
+
+    // The program or env from from on. A substitution that stands alone there may print nothing, and then it is no word.
+    private static int ProgramAt(IReadOnlyList<string> words, int from)
+    {
+        var at = CommandPosition.Skip(words, from: from, stopAtEnv: true);
+        while (at < words.Count && words[at] == PlainExpansion.SubstitutedWord)
+            at = CommandPosition.Skip(words, from: at + 1, stopAtEnv: true);
+        return at;
     }
 
     // Each env names its folder from the one before.
@@ -200,7 +198,7 @@ internal static partial class PrCallScanner
     {
         string? directory = null, asWritten = null;
         var at = 0;
-        for (; at < rest.Count && IsFlag(rest[at]); at += GitValueOptions.Contains(rest[at]) ? 2 : 1)
+        for (; at < rest.Count && (IsFlag(rest[at]) || rest[at] == PlainExpansion.SubstitutedWord); at += GitValueOptions.Contains(rest[at]) ? 2 : 1)
         {
             if (rest[at] == "-C" && at + 1 < rest.Count)
             {
@@ -247,7 +245,9 @@ internal static partial class PrCallScanner
     // The branch a refspec updates: dst of [+]src:dst, else src itself; @ is HEAD, and refs/heads/ is dropped.
     private static string Destination(string refspec)
     {
-        var spec = refspec.TrimStart('+');
+        // What a substitution adds to a written name is left out, as in the first reading; one alone names no branch.
+        var known = refspec == PlainExpansion.SubstitutedWord ? refspec : refspec.Replace(PlainExpansion.SubstitutedWord, "", StringComparison.Ordinal);
+        var spec = known.TrimStart('+');
         var name = spec[(spec.IndexOf(':') + 1)..];
         if (name == "@")
             return MergeRoute.CurrentBranch;
