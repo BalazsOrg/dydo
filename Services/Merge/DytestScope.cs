@@ -44,7 +44,7 @@ internal sealed record DytestScope(DytestCoverage Coverage, IReadOnlyList<string
         var source = kept.Exists(Measures);
         if (!source && !kept.Contains(ProfileName))
             return Unread($"{ProfileName} cannot be read ({error}), and the PR changes no source");
-        // On a target whose profile is broken too, a PR that changes source is refused even once it has repaired it.
+        // On a target whose profile is broken too, a PR that repairs it and changes source it does not list is still refused.
         var way = source && TryRead(targetProfile, out _) == null ? $"repair the profile {InAnotherPr}" : "correct it in this PR";
         throw MergeStop.Refused($"{ProfileName} in the combined tree cannot be read, so what DYTEST covers is unknown: {error}; {way}");
     }

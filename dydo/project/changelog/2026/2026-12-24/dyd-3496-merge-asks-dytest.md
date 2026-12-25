@@ -12,7 +12,8 @@ date: 2026-12-24
 branch. Covered source is what `gate.sources` in the project's `dytest.profile.json` lists and `gate.exclusions` does
 not. For such a PR it needs a green for the tree that lands, made in the folder it runs in. A red, a missing green, an
 error or a DYTEST that is not installed each stop the merge with the reason. Where a new green is what is missing, the
-refusal prints the steps to run. A profile DYTEST itself refuses to load stops a change to source too.
+refusal prints the steps to run. A profile DYTEST itself refuses to load stops a change to source too, unless its
+gate is turned off.
 
 Every other PR merges as before, and a note says that DYTEST does not cover it. A project without a profile needs no
 DYTEST. A PR cannot change a listed file and take it off the list at once, nor take a listed file away while it adds

@@ -100,7 +100,7 @@ public sealed class DytestGreenTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a red says that DYTEST names no failing test only when a test failed")]
-    [Trait("Job", "contract: dydo-merge-dytest.md (a red lists the failures, and where to look when it names none)")]
+    [Trait("Job", "contract: turn-on-dytest.md (a gate that says only that a test failed does not say which: run the test command to see it)")]
     [InlineData("selected native tests failed", true)]
     [InlineData("Tests/WidgetTests.cs::Widget: no level", false)]
     [InlineData("Source/Widget.cs::Widget.Turn: cognitive complexity above 20", false)]

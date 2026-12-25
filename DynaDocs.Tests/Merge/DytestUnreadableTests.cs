@@ -16,7 +16,7 @@ public sealed class DytestUnreadableTests : DytestCase
     private static string From(string source) => $$"""[{ "pattern": "{{source}}", "owners": ["app.widget"] }]""";
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a target profile that DYTEST refuses to load was read as covering nothing, and listed source merged as not covered")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a target profile that DYTEST refuses to load was not refused by name: listed source merged as not covered, or the command crashed")]
     [Trait("Job", "trap: DYD-4286 a profile DYTEST refuses to load is unreadable, not empty")]
     [InlineData("enabled as text", "gate.enabled is not true or false")]
     [InlineData("no enabled", "gate.enabled is not true or false")]

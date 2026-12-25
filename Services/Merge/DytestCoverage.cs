@@ -49,7 +49,7 @@ internal sealed class DytestCoverage
         }
     }
 
-    // What DYTEST refuses to load is an error here too: read as "covers nothing", it would let listed source pass unasked.
+    // While the gate is on, what DYTEST refuses to load is an error here too: read as "covers nothing", it would let listed source pass unasked.
     private static DytestCoverage Read(JsonObject profile)
     {
         if (!profile.ContainsKey("gate"))
