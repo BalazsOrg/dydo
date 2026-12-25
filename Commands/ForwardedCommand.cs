@@ -16,7 +16,7 @@ internal sealed class ForwardedCommand : Command
     public ForwardedCommand(string name, string description, bool programTakesHelp = true) : base(name, description)
     {
         if (programTakesHelp)
-            Options.Add(new Option<bool>("--help", "-h", "-?") { Hidden = true });
+            Options.Add(new Option<bool>("--help", "-h", "-?", "/h", "/?") { Hidden = true });
         Action = new Refusal(this);
     }
 

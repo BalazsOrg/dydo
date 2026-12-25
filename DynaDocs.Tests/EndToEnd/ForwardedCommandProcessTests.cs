@@ -53,7 +53,7 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
         ];
         // Program.cs hands these names' --help to the program they start, so the tree's help must not answer it.
         if (CodeCheckCommand.IsInvocation(words) || TestCommand.IsInvocation(words))
-            ways.Add(["dydo", .. words, "--help"]);
+            ways.AddRange([["dydo", .. words, "--help"], ["dydo", .. words, "/?"]]);
 
         Assert.All(ways, way =>
         {
