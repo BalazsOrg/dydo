@@ -4,7 +4,7 @@
 // whether something there would drop the value or read it once more.
 
 // What sh reads as one. A \ or ${ right before a placeholder stays apart, so that the placeholder is found.
-const TOKENS = /\{(?:out|text)\}|\\\n|\\(?!\{(?:out|text)\})[\s\S]|\$\(\(|\$\(|\$\{(?!(?:out|text)\})|\$\[|\$'|<<<|<<|\(\(|;;|\|\||[\s\S]/g;
+const TOKENS = /\{(?:out|text)\}|\\\n|\\(?!\{(?:out|text)\})[\s\S]|\$\(\(|\$\(|\$\{(?!(?:out|text)\})|\$\[|\$'|<<<|<<|\(\(|;;|\|\||\|&|[\s\S]/g;
 const PLACEHOLDER = /^\{(?:out|text)\}$/;
 
 const shell = (end, subshell = false) => ({ mode: "sh", end, subshell, words: [], word: "", cases: 0 });
@@ -55,7 +55,7 @@ function program(words) {
 
 // Each interpreter with the option that hands it code.
 const CODE_OPTIONS = [
-  [/^(?:ba|da|z|k|a|c|tc|fi)?sh$/, /^-[a-z]*c$/],
+  [/^(?:(?:ba|da|z|k|a|c|tc|fi)?sh|\$\{?(?:SHELL|BASH)\}?)$/, /^-[a-z]*c$/],
   [/^python[\d.]*$/, /^-[A-Za-z]*c$/],
   [/^(?:node|nodejs|bun)$/, /^(?:-[a-z]*[ep]|--eval=?|--print=?)$/],
   [/^perl[\d.]*$/, /^-[A-Za-z]*[eE]$/],
@@ -102,6 +102,9 @@ function runsItsInput(words) {
   const given = rest.filter((item, at) => !REDIRECTION.test(item) && !/^\d*[<>&|]+$/.test(rest[at - 1] ?? "") && !/^(?:-|\/dev\/stdin$)/.test(item));
   if (base(name) === "ssh") return given.length < 2;
   if (/^(?:source|\.)$/.test(name)) return rest.includes("/dev/stdin");
+  if (/^(?:at|batch)$/.test(base(name))) return true;
+  // make, awk and sed run a program read with -f from the pipe.
+  if (/^(?:g?make|[gmn]?awk|g?sed)$/.test(base(name))) return rest.some((item, at) => item === "-f" && /^(?:-|\/dev\/stdin)$/.test(rest[at + 1] ?? ""));
   // xargs puts what the pipe brings into the command it starts, and parallel reads it as commands.
   const names = words.map(base);
   if (names.includes("parallel") || (names.includes("xargs") && names.some(item => CODE_OPTIONS.some(([known]) => known.test(item))))) return true;
@@ -112,10 +115,12 @@ function runsItsInput(words) {
 function evaluated(words, word) {
   const [name, ...rest] = program(words);
   if (/^(?:BASH_ENV|ENV|PS\d|PROMPT_COMMAND)=/.test(word)) return true;
-  if (/^(?:compgen|let|mapfile|parallel|read|readarray|ssh|trap|unset|watch|\[\[)$/.test(base(name))) return true;
-  if (/^(?:source|\.)$/.test(name) && word.startsWith("<(")) return true;
+  if (/^(?:compgen|eval|getopts|let|mapfile|parallel|read|readarray|ssh|trap|unset|watch|\[\[)$/.test(base(name))) return true;
+  if (/^(?:source|\.)$/.test(name) && (word.startsWith("<(") || rest.includes("<<<"))) return true;
+  // -v and wait's -p name a variable, whose subscript bash evaluates.
+  if (/^(?:printf|test|wait|\[)$/.test(name) && /^-[vp]/.test(word)) return true;
   if (/^(?:declare|typeset|local|export|readonly)$/.test(name)) return !ASSIGNMENT.test(word) || rest.some(item => /^-[a-z]*[in]/.test(item));
-  return /^(?:printf|test|\[)$/.test(name) && rest.includes("-v");
+  return (/^(?:printf|test|\[)$/.test(name) && rest.includes("-v")) || (name === "wait" && rest.includes("-p"));
 }
 
 // Whether the word being read would be the name of the program that runs.
@@ -140,7 +145,8 @@ function endWord(frame) {
 
 function endCommand(frame, stack) {
   endWord(frame);
-  if (frame.piped && runsItsInput(frame.words)) stack[0].fed = true;
+  // A group that a pipe feeds hands that input to each command in it.
+  if ((frame.piped || frame.fedGroup) && runsItsInput(frame.words)) stack[0].fed = true;
   frame.piped = false;
   frame.words = [];
 }
@@ -160,6 +166,11 @@ function redirect(frame, token) {
   frame.word += token;
 }
 
+function pipe(frame, stack) {
+  endCommand(frame, stack);
+  frame.piped = true;
+}
+
 const OPERATORS = {
   " ": frame => endWord(frame),
   "\t": frame => endWord(frame),
@@ -167,10 +178,8 @@ const OPERATORS = {
   ";": endCommand,
   ";;": endCommand,
   "||": endCommand,
-  "|": (frame, stack) => {
-    endCommand(frame, stack);
-    frame.piped = true;
-  },
+  "|": pipe,
+  "|&": pipe,
   "&": (frame, stack) => /[<>]$/.test(frame.word) ? redirect(frame, "&") : endCommand(frame, stack),
   "<": frame => redirect(frame, "<"),
   ">": frame => redirect(frame, ">"),
@@ -187,7 +196,7 @@ const OPERATORS = {
     const substitutes = /[<>]$/.test(frame.word);
     if (substitutes) frame.word += "(";
     else endWord(frame);
-    stack.push(shell(")", !substitutes));
+    stack.push({ ...shell(")", !substitutes), fedGroup: !substitutes && (frame.piped || frame.fedGroup) });
   },
   "((": (frame, stack) => {
     endWord(frame);
@@ -274,6 +283,7 @@ function placed(stack, previous) {
 const UNFIT = [
   [/(?:^|[\s;&|(`{])eval(?=\s)/, "the command uses eval, which runs its words as code"],
   [/(?:^|[\s;&|(`{])(?:declare|typeset|local)\s+-[a-z]*i/, "the command declares an integer, so sh evaluates what it is given"],
+  [/\$\{![A-Za-z_]/, "the command reads a variable by name, which evaluates a subscript in that name"],
   [/[$<(]\\\n/, "a line continuation right after $, < or ( hides what sh reads there"],
 ];
 

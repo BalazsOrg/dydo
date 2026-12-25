@@ -15,7 +15,7 @@ date: 2026-12-25
   before anything is voiced, in single quotes, a here-document or arithmetic, as a program's name, in a command that
   pipes into a shell, and where `eval`, `ssh`, `sh -c`, `python -c` or their like would run it. A command that relied on one of those forms has to give the
   value as an argument of its own or read the line from stdin. A program that runs its arguments as code in a way of
-  its own still does. On Windows `{text}` between `\"` is refused; a program that reads an argument as code still runs
+  its own still does, and so can what the command does with a copy it keeps in a variable or a file. On Windows `{text}` between `\"` is refused; a program that reads an argument as code still runs
   it there. (DYD-4284)
 - **On Windows, a build folder that a voice cannot be given safely** is refused at once, without retries, for espeak as
   well as a voice command, and `say` is told to use `-o`. (DYD-4294)

@@ -99,6 +99,8 @@ for (const command of [
   "trap \"$(printf %s {text})\" EXIT", "sh -c \"$(printf %s {text})\"", "bash <(printf %s {text})", "$(printf %s {text})",
   "printf %s {text} | sh", "echo {text} | xargs -0 sh -c", "BASH_ENV={text} bash speak.sh", "declare -i n; n={text}",
   ": \"$\\\n(( {text} ))\"", "time -p {text}", "echo {text} | xargs -I{} sh -c 'echo {}'", "echo {text} | parallel",
+  "$SHELL -c {text}", "\\eval {text}", ". /dev/stdin <<< {text}", "echo {text} | (cd .; sh)", "echo {text} |& sh",
+  "echo {text} | awk -f -", "printf -v{text} x", "r={text}; echo ${!r}",
 ]) {
   test(`sh is refused a placeholder in ${JSON.stringify(command)}`, onSh, () => {
     assert.throws(() => fillCommand(command, { out: "o", text: "t" }), /\{text\} in --tts-command cannot stand there/);
