@@ -99,10 +99,11 @@ Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, w
 `"whole": true`, the lift time and expiry in UTC, and the working directory. The path is named from
 the root of the checkout that holds it, so one line names the same file in every worktree; a path
 outside the repository is named absolutely. The record sits in the git common dir, so one lift
-covers the main checkout and every worktree of the repository. Outside git it sits in
-`dydo/_system/.local/guard-lift/` under the project root, whatever `structure.root` names, where the
-built-in off-limits tier holds it; a whole lift there opens the project's own folder only, told
-apart as the filesystem tells folders apart. The `dydo` folder of any git dir is off-limits to every
+covers the main checkout and every worktree of the repository. A project outside git keeps its record
+in `dydo/_system/.local/guard-lift/` under its root, whatever `structure.root` names, where the
+built-in off-limits tier holds it, and no other project reads it: a lift there holds for that project
+alone, the one it is run in or the one that holds the absolute path it names. A whole lift there opens
+that project's own folder only, told apart as the filesystem tells folders apart. The `dydo` folder of any git dir is off-limits to every
 agent, read from where the call runs, on every route the guard reads a path through: file tools,
 `apply_patch` and search paths, every file operation the shell analyzer reads (redirects, `tee`,
 `cp`, `mv`, `rm`, `chmod`, `ln`, …), and git's path-valued options (`-f`, `--file`, an
