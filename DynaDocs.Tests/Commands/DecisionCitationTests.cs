@@ -29,6 +29,9 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("applies: [acme-time,\n  acme-design-simple\n]")]
     [InlineData("weighed: ['acme-time over acme-design-simple, because \"a, b\", and acme-no over acme-never']")]
     [InlineData("weighed:\n  - \"acme-time over acme-design-simple, because: \\\"it's\\\" scarce\"\n  - acme-design-simple over acme-time, because it's\n    a longer - story")]
+    [InlineData("weighed: \"acme-time over acme-design-simple, because PR #541 said so\"")]
+    [InlineData("weighed: 'acme-time over acme-design-simple, because PR #541 said so' # why")]
+    [InlineData("weighed:\n  - \"acme-time over acme-design-simple, because PR\n    #541\"\n  # why\n  - acme-time over acme-design-simple")]
     [InlineData("notes:\n  applies: [acme-no]\nother: |\n  weighed: acme-no over acme-never")]
     public void KnownSuppliedCitationsPass(string fields) => Check(Decide(fields), errors: 0, warnings: 0);
 
@@ -43,6 +46,13 @@ public sealed class DecisionCitationTests : IDisposable
     [InlineData("weighed: acme-no over acme-time, because now", "Line 6: weighed winner cites 'acme-no'")]
     [InlineData("weighed: ['acme-time over acme-no, because a, b']", "Line 6: weighed loser cites 'acme-no'")]
     [InlineData("weighed:\n  - acme-time over acme-design-simple, because now\n  - acme-time over acme-no, because later", "Line 8: weighed loser cites 'acme-no'")]
+    [InlineData("weighed: \"acme-time over acme-no, because #1\"", "Line 6: weighed loser cites 'acme-no'")]
+    [InlineData("applies:\n  acme-no", "Line 7: applies cites 'acme-no'")]
+    [InlineData("applies: [acme-time, # why\n  acme-no # why\n]", "Line 7: applies cites 'acme-no'")]
+    [InlineData("applies:\n  # why\n  [acme-no]", "Line 8: applies cites 'acme-no'")]
+    [InlineData("applies:\n  -\n    acme-no", "Line 7: applies cites 'acme-no'")]
+    [InlineData("weighed: >-\n  acme-time over acme-no,\n  because PR\n  #541 said so", "Line 6: weighed loser cites 'acme-no'")]
+    [InlineData("weighed:\n  - |-\n    acme-time over acme-no, because now", "Line 7: weighed loser cites 'acme-no'")]
     public void AnUnknownSlugIsAnErrorWhenTheListIsComplete(string fields, string finding)
     {
         var output = Check(Decide(fields), errors: 1, warnings: 0);
@@ -101,8 +111,8 @@ public sealed class DecisionCitationTests : IDisposable
 
     [Theory]
     [InlineData("acme-time , ", 40, "")]
-    [InlineData("acme-time , ", 40, "# why\n  acme-time]")]
-    [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n]")]
+    [InlineData("acme-time , ", 40, "# why\n  acme-time")]
+    [InlineData("  acme-time , # why\n", 40, "  # why\n  acme-time\n")]
     [InlineData(" ", 100_000, "#")]
     [Trait("Job", "trap: DYD-3852 a list dydo cannot read doubled the check's time with each entry")]
     public void AListDydoCannotReadIsGivenUpAtOnce(string part, int count, string end)

@@ -7,6 +7,7 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
 {
     private const int MatchTimeoutMs = 1000;
     private const int LinesBeforeFields = 2;
+    private const string GapPattern = """(?>(?:\s+|(?<=[\s,\[\]'"])#.*)*)""";
 
     public static IEnumerable<DecisionCitation> Read(string content)
     {
@@ -37,10 +38,11 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
 
     private static IEnumerable<(int Offset, string? Text)> Entries(string value)
     {
-        if (value.TrimStart().StartsWith('[')) return FlowEntries(value);
-        if (value.IndexOf('\n') is var newline and >= 0 && WithoutComment(value[..newline]).Length == 0)
-            return BlockEntries(value);
-        return WithoutComment(value) is { Length: > 0 } scalar ? [(0, scalar)] : [];
+        var start = Gap().Match(value).Length;
+        if (start == value.Length) return [];
+        if (value[start] == '[') return FlowEntries(value);
+        var offset = value.AsSpan(0, start).Count('\n');
+        return offset > 0 && IsItem(value.AsSpan(start)) ? BlockEntries(value) : [(offset, Scalar(value[start..]))];
     }
 
     private static IEnumerable<(int Offset, string? Text)> FlowEntries(string value)
@@ -48,33 +50,45 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
         var list = FlowList().Match(value);
         if (!list.Success) return [(0, null)];
         return list.Groups["entry"].Captures
-            .Select(entry => (value.AsSpan(0, entry.Index).Count('\n'), (string?)entry.Value.Trim()));
+            .Select(entry => (value.AsSpan(0, entry.Index).Count('\n'), Scalar(entry.Value)));
     }
 
-    private static List<(int Offset, string? Text)> BlockEntries(string value)
+    private static IEnumerable<(int Offset, string? Text)> BlockEntries(string value)
     {
         var lines = value.Split('\n');
-        var entries = new List<(int Offset, string? Text)>();
+        var entries = new List<(int Offset, string? Raw)>();
         var indent = -1;
         for (var i = 1; i < lines.Length; i++)
         {
             var text = lines[i].TrimStart();
-            if (text.Length == 0 || text.StartsWith('#')) continue;
             var depth = lines[i].Length - text.Length;
+            if (text.Length == 0 || text[0] == '#' && (entries.Count == 0 || depth <= indent)) continue;
             if (indent < 0) indent = depth;
-            if (depth == indent && text.StartsWith("- ", StringComparison.Ordinal))
-                entries.Add((i, text[2..].Trim()));
+            if (depth == indent && IsItem(text))
+                entries.Add((i, text[1..]));
             else if (depth > indent && entries.Count > 0)
-                entries[^1] = (entries[^1].Offset, entries[^1].Text is { } start ? start + " " + text.TrimEnd() : null);
+                entries[^1] = (entries[^1].Offset, entries[^1].Raw is { } start ? $"{start}\n{lines[i]}" : null);
             else
                 entries.Add((i, null));
         }
-        return entries;
+        return entries.Select(entry => (entry.Offset, entry.Raw is { } raw ? Scalar(raw) : null));
+    }
+
+    private static bool IsItem(ReadOnlySpan<char> text) => text[0] == '-' && (text.Length == 1 || char.IsWhiteSpace(text[1]));
+
+    private static string? Scalar(string raw)
+    {
+        var text = raw[Gap().Match(raw).Length..];
+        if (text.StartsWith('\'') || text.StartsWith('"'))
+            return Quoted().Match(text) is { Success: true } quoted ? quoted.Groups["text"].Value : null;
+        return BlockScalar().Match(text) is { Success: true } block
+            ? block.Groups["text"].Value.Trim()
+            : Comment().Replace(text, "").Trim();
     }
 
     private static IEnumerable<(string Role, string? Slug)> Slugs(string field, string? entry)
     {
-        var text = Unquoted(entry ?? "");
+        var text = entry ?? "";
         if (field == "applies")
         {
             if (text == "new-ground") return [];
@@ -86,19 +100,22 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
             : [(field, null)];
     }
 
-    private static string Unquoted(string entry) =>
-        entry.StartsWith('\'') || entry.StartsWith('"') ? Quoted().Match(entry).Groups["text"].Value : WithoutComment(entry);
-
-    private static string WithoutComment(string text) => Comment().Replace(text, "").Trim();
-
     [GeneratedRegex(@"^(?<name>applies|weighed)[ \t]*:(?<value>.*(?:\n(?:[ \t\-#\]].*)?)*)", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
     private static partial Regex Fields();
 
-    [GeneratedRegex("""\A\s*\[(?:\s*(?<entry>'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s,\[\]{}'"#](?>[^,\[\]{}#]*))\s*(?:,|(?=\])))*\s*\]\s*(?:#.*\n\s*)*(?:#.*)?\z""", RegexOptions.None, MatchTimeoutMs)]
+    [GeneratedRegex(@"\A" + GapPattern, RegexOptions.None, MatchTimeoutMs)]
+    private static partial Regex Gap();
+
+    [GeneratedRegex(@"\A" + GapPattern + @"\[(?>" + GapPattern +
+        """(?<entry>'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s,\[\]{}'"#](?>[^,\[\]{}#]*))""" +
+        GapPattern + @"(?:,|(?=\])))*" + GapPattern + @"\]" + GapPattern + @"\z", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex FlowList();
 
-    [GeneratedRegex("""\A(?:'(?<text>(?:[^']|'')*)'|"(?<text>(?:[^"\\]|\\.)*)")\s*(?:#.*)?\z""", RegexOptions.None, MatchTimeoutMs)]
+    [GeneratedRegex("""\A(?:'(?<text>(?:[^']|'')*)'|"(?<text>(?:[^"\\]|\\.)*)")""" + GapPattern + @"\z", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Quoted();
+
+    [GeneratedRegex(@"\A[>|][-+\d]{0,2}[ \t]*(?:#.*)?\n(?<text>[\s\S]*)\z", RegexOptions.None, MatchTimeoutMs)]
+    private static partial Regex BlockScalar();
 
     [GeneratedRegex(@"(?:\A|\s)#.*", RegexOptions.None, MatchTimeoutMs)]
     private static partial Regex Comment();
