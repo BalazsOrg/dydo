@@ -89,7 +89,7 @@ public static partial class GuardCommand
         Console.Error.WriteLine("BLOCKED: Don't chain cd / Set-Location with other commands - it breaks auto-approval for whitelisted commands.");
         Console.Error.WriteLine($"  The rest of this command is meant for {folder}: don't run it from the folder you are in now.");
         Console.Error.WriteLine("  Name that folder to the command itself: a full path, the program's own folder option (git -C), or your shell tool's working directory.");
-        Console.Error.WriteLine("  Or run the cd alone, then pwd to see that it held, and only then the rest. Codex and sub-agents start every call in their old folder again.");
+        Console.Error.WriteLine("  Or run the cd separately, then pwd to see that it held, and only then the rest. Codex and sub-agents start every call in their old folder again.");
         return ExitCodes.ToolError;
     }
 
