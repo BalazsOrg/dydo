@@ -27,9 +27,10 @@ export function mapOrder(oldestFirst: string[], links: SiblingLink[]): MapOrder 
   const chainFrom = chains([...links].sort((a, b) => ageOf(a.to) - ageOf(b.to)));
   // Each group is found at its oldest ticket, so the groups come out oldest first.
   const groups = connectedGroups(oldestFirst, links).map((group) => {
+    const members = new Set(group);
     const chain = longest(group.map(chainFrom));
     const ids = [...chain, ...group.filter((id) => !chain.includes(id))];
-    return { ids, chain, columns: columnsOf(ids, chain, links.filter((link) => group.includes(link.from))) };
+    return { ids, chain, columns: columnsOf(ids, chain, links.filter((link) => members.has(link.from))) };
   });
   const top = longest(groups.map((group) => group.chain));
   const mainline = top.length > 1 ? (groups.find((group) => group.chain === top) ?? null) : null;

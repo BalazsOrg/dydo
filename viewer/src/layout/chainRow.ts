@@ -1,9 +1,6 @@
 import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
 import type { MapGroup } from '../graph/mapOrder';
 
-/** From one column's place to the next, as handed to ELK; wider than any card, as ELK tells columns apart by it. */
-export const COLUMN = 10_000;
-
 /** A link of the chain that runs level between two of its cards, and the port it uses at either. */
 export interface LevelRun {
   edge: string;
@@ -23,10 +20,11 @@ export interface ChainRow {
 
 /**
  * The row of a group's chain.
+ * @param startOf Where a column starts, as handed to ELK.
  * @param middle How far down each card of the chain its links meet it.
  * @param runs The level links of the chain, by the card each comes from.
  */
-export function chainRow({ chain, columns }: MapGroup, middle: number, widthOf: (card: string) => number, runs: ReadonlyMap<string, LevelRun>): ChainRow {
+export function chainRow({ chain, columns }: MapGroup, startOf: (column: number) => number, middle: number, widthOf: (card: string) => number, runs: ReadonlyMap<string, LevelRun>): ChainRow {
   const cards = new Map(chain.map((id) => [columns.get(id) ?? 0, id]));
   const [first, last] = [Math.min(...cards.keys()), Math.max(...cards.keys())];
   const places = Array.from({ length: Math.max(...columns.values()) + 1 }, (_, column) => cards.get(column) ?? `${chain[0] ?? ''}:filler:${String(column)}`);
@@ -52,7 +50,7 @@ export function chainRow({ chain, columns }: MapGroup, middle: number, widthOf: 
   const fillers = places.flatMap((id, column): ElkNode[] =>
     cards.has(column)
       ? []
-      : [{ id, x: column * COLUMN, width: 0, height: heightOf(column), ports: ports.get(id) ?? [], layoutOptions: { 'elk.position': '(0,-1)', 'elk.portConstraints': 'FIXED_POS' } }],
+      : [{ id, x: startOf(column), width: 0, height: heightOf(column), ports: ports.get(id) ?? [], layoutOptions: { 'elk.position': '(0,-1)', 'elk.portConstraints': 'FIXED_POS' } }],
   );
   return { fillers, stretches, ports };
 }

@@ -73,6 +73,15 @@ describe('left to right (dydo 4.0.0 S20)', () => {
     expect(wrongWayRound(await drawn(makeGraph(issues, links(relations)), true))).toEqual([]);
   });
 
+  // Job: trap: DYD-4685, a card wider than the room its column had stood right of what it blocks
+  it('keeps a card wider than 20,000 px left of what it blocks', async () => {
+    const inside = Array.from({ length: 65 }, (_, index) => `s${String(index)}`);
+    const steps = inside.slice(1).map((id, index) => blocks(inside[index] ?? '', id));
+    const { at } = await drawn(makeGraph([opened('P', 1), opened('Q', 2), opened('R', 3), ...inside.map((id) => opened(id, 4, 'P'))], [...steps, ...links('P>Q Q>R')]));
+    expect(at('P').right - at('P').x).toBeGreaterThan(20_000);
+    expect([at('P').right < at('Q').x, at('Q').right < at('R').x]).toEqual([true, true]);
+  });
+
   // Job: contract: dydo 4.0.0 S20 (the order comes from blocking links and createdAt; a related link has no direction)
   it('puts the older of two related tickets left, unless a blocking link says otherwise', async () => {
     const [alone, blocked] = [await drawn(nested(0, 'A B', 'B~A'), true), await drawn(nested(0, 'A B', 'A~B B>A'), true)];

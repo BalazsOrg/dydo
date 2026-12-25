@@ -168,3 +168,16 @@ describe('buildMapModel edges', () => {
     expect(shown).toMatchObject({ kind: 'external', parentId: null, pickable: false });
   });
 });
+
+describe('the columns of a level', () => {
+  // Job: trap: DYD-4685, this froze the page for 12 seconds; it takes a few milliseconds, against the runner's limit of 5 seconds
+  it('stand every late blocker of a 250-ticket chain right beside what it blocks', () => {
+    const chain = Array.from({ length: 250 }, (_, index) => `c${String(index)}`);
+    const late = Array.from({ length: 250 }, (_, index) => ({ id: `late${String(index)}`, blocked: 249 - (index % 5) }));
+    const links = [...chain.slice(1).map((id, index) => blocks(chain[index] ?? '', id)), ...late.map(({ id, blocked }) => blocks(id, `c${String(blocked)}`))];
+    const { levels } = buildMapModel(makeGraph([...chain, ...late.map(({ id }) => id)].map((id) => makeIssue(id)), links), expanded);
+    const columns = levels[0]?.order.mainline?.columns;
+    expect(chain.map((id) => columns?.get(id))).toEqual(chain.map((_, index) => index));
+    expect(late.map(({ id }) => columns?.get(id))).toEqual(late.map(({ blocked }) => blocked - 1));
+  });
+});

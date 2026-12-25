@@ -2,7 +2,7 @@ import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api';
 import type { LevelLink, MapLevel } from '../graph/mapModel';
 import type { MapGroup } from '../graph/mapOrder';
 import type { Box } from './arrange';
-import { chainRow, COLUMN } from './chainRow';
+import { chainRow } from './chainRow';
 import type { Crossings, Line } from './crossings';
 import { portsOf, type Joint } from './ports';
 
@@ -43,6 +43,9 @@ export function elkLevel(level: Level, groups: MapGroup[]): ElkNode {
  */
 function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGroup): Required<Pick<ElkNode, 'children' | 'edges'>> {
   const { ids, chain, columns } = group;
+  // ELK tells the columns apart by where their cards lie, so no card may reach into the next one, however wide it is.
+  const widest = Math.max(...ids.map((id) => boxes.get(id)?.width ?? 0));
+  const startOf = (column: number) => column * 2 * widest;
   const ownLinks = links.filter((link) => ids.includes(link.from));
   const ownLines = lines.filter((line) => ids.includes(line.child));
   const chainLinks = new Set(chain.slice(1).flatMap((to, place) => linkBetween(ownLinks, chain[place], to) ?? []));
@@ -67,12 +70,12 @@ function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGr
   const isLevel = ({ from, to, edge: { id } }: LevelLink) => crossings.comesOut(from, `source ${id}`) === undefined && crossings.comesOut(to, `target ${id}`) === undefined;
   const levelLinks = new Set([...chainLinks].filter(isLevel));
   const runs = new Map([...levelLinks].map((link) => [link.from, { edge: link.edge.id, source: sourceOf(link), target: targetOf(link) }]));
-  const row = rowMiddle === null ? null : chainRow(group, rowMiddle, (id) => boxes.get(id)?.width ?? 0, runs);
+  const row = rowMiddle === null ? null : chainRow(group, startOf, rowMiddle, (id) => boxes.get(id)?.width ?? 0, runs);
 
   // A line to the plate's side ends at a point beside the group, so ELK routes it clear of the cards and the other lines.
   const besides = ownLines.map((line, place): ElkNode => ({
     id: `beside:${line.key}`,
-    x: (line.side === 'source' ? ids.length : -1) * COLUMN,
+    x: startOf(line.side === 'source' ? ids.length : -1),
     width: 0,
     height: 0,
     layoutOptions: {
@@ -88,7 +91,7 @@ function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGr
   const placed = cards.map(({ id, place, width, height, joined }): ElkNode => {
     const ports = [...new Map([...joined.values(), ...(row?.ports.get(id) ?? [])].map((port) => [port.id, port])).values()];
     const layoutOptions = { 'elk.position': `(0,${String(place)})`, ...(ports.length > 0 ? { 'elk.portConstraints': 'FIXED_POS' } : {}) };
-    return { id, x: (columns.get(id) ?? 0) * COLUMN, width, height, ports, layoutOptions };
+    return { id, x: startOf(columns.get(id) ?? 0), width, height, ports, layoutOptions };
   });
   return { children: [...placed, ...(row?.fillers ?? []), ...besides], edges: [...edges, ...ways, ...(row?.stretches ?? [])] };
 }
