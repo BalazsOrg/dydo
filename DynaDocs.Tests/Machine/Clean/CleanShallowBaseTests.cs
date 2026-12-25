@@ -58,7 +58,7 @@ public sealed class CleanShallowBaseTests : IDisposable
         File.WriteAllText(Path.Combine(bin, "git"), $$"""
             #!/bin/sh
             case " $* " in
-              *" --no-replace-objects {{call}} "*) [ -e '{{once}}' ] || hit=1 ;;
+              *" {{call}} "*) [ -e '{{once}}' ] || hit=1 ;;
             esac
             [ -z "$hit" ] || { : > '{{once}}'; {{Write(before)}}; }
             '{{git}}' "$@"
@@ -105,13 +105,15 @@ public sealed class CleanShallowBaseTests : IDisposable
         AssertOutcome(tree, Lacking);
     }
 
-    [Fact]
-    [Trait("Job", "trap: DYD-4712, a git replace --graft that leads past the real merge base made an unmerged branch look merged")]
-    public void AReplacedCommit_DoesNotMoveTheBase()
+    [Theory]
+    [InlineData("replace")]
+    [InlineData("graft")]
+    [Trait("Job", "trap: DYD-4712 and DYD-4718, a git replace --graft or an info/grafts file that leads past the real merge base made an unmerged branch look merged")]
+    public void AReplacedCommit_DoesNotMoveTheBase(string means)
     {
         var (tree, first, hiding) = Revert();
         File.WriteAllText(Shallow, first + "\n");
-        Git(_case.Main, "replace", "--graft", hiding, first);
+        CleanReplacedHistoryTests.SetParent(_case.Main, means, hiding, first);
         Assert.Equal(first, Git(_case.Main, "merge-base", "master", "feature").Text.Trim());
 
         AssertOutcome(tree, Kept);

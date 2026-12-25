@@ -13,6 +13,20 @@ internal static class GitRunner
     public static GitResult Run(string workingDirectory, params string[] arguments) =>
         Finish(() => StartInfo(workingDirectory, new Dictionary<string, string>(), inheritGitVariables: true, arguments), "");
 
+    /// <summary><see cref="Run"/>, with <see cref="AsWritten"/>.</summary>
+    public static GitResult RunAsWritten(string workingDirectory, params string[] arguments) =>
+        Finish(() => StartInfo(workingDirectory, AsWritten(), inheritGitVariables: true, arguments), "");
+
+    /// <summary>
+    /// What makes git read each commit as it was written, and so as origin has it, whatever <c>git replace</c> refs and
+    /// <c>info/grafts</c> a checkout has. Git has no switch for that file but takes another path for it, and nothing can exist below git itself.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> AsWritten() => new Dictionary<string, string>
+    {
+        ["GIT_NO_REPLACE_OBJECTS"] = "1",
+        ["GIT_GRAFT_FILE"] = Path.Combine(InstalledProgram.Require("git"), "no-grafts"),
+    };
+
     /// <summary>
     /// Runs git with every inherited <c>GIT_*</c> variable removed (config such as <c>GIT_CONFIG_COUNT</c> or
     /// <c>GIT_CONFIG_PARAMETERS</c>, repository paths, object directories) and <paramref name="environment"/> added.

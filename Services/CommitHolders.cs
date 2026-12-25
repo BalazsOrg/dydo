@@ -18,7 +18,11 @@ internal sealed class CommitHolders(string directory, IReadOnlyCollection<string
         var asked = commits.Where(RefLog.Named).Distinct().ToList();
         if (asked.Count == 0)
             return [];
-        var lost = RefLog.Lines(directory, ["rev-list", "--parents", "--ignore-missing", .. asked, "--not", .. Holders()]).Select(line => line.Split(' ')).ToList();
+        // As written: git's garbage collection does not follow a replacement either.
+        var walk = GitRunner.RunIsolated(directory, GitRunner.AsWritten(), ["rev-list", "--parents", "--ignore-missing", .. asked, "--not", .. Holders()]);
+        if (!walk.Ok)
+            throw new InvalidDataException($"git could not tell what holds its commits: {walk.ErrorLine}");
+        var lost = walk.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line => line.Split(' ')).ToList();
         var reached = lost.SelectMany(line => line.Skip(1)).ToHashSet();
         return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
     }

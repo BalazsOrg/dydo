@@ -89,7 +89,8 @@ failed worktree always keeps its branch, and its line says so.
   so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer does the local
   `origin/HEAD` stand in, and without one every branch is kept. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
   still points at the tip found on origin. Remote branches are never
-  touched.
+  touched. What is merged, and what still holds a commit, is read from the commits as they were written: `git replace` and
+  `.git/info/grafts` change neither.
 - **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
   follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
   work); when that fails, as with paths past 260 characters on Windows, dydo deletes the folder

@@ -50,7 +50,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         if (_target == null)
             return (false, _unavailable!);
 
-        if (GitRunner.Run(repository, "merge-base", "--is-ancestor", tip, _target).Ok)
+        if (Git("merge-base", "--is-ancestor", tip, _target).Ok)
             return (true, $"merged into {_target}{Staleness}");
         var unavailable = MergeChangesNothing(tip, out var contentMerged);
         if (unavailable != null)
@@ -64,13 +64,13 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? MergeChangesNothing(string tip, out bool unchanged)
     {
         unchanged = false;
-        var target = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
-        var targetTree = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
+        var target = Git("rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
+        var targetTree = Git("rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
         if (new[] { target, targetTree }.FirstOrDefault(result => !result.Ok) is { } failed)
             return failed.ErrorLine;
 
         string? mergeBase = null;
-        if (GitRunner.Run(repository, "rev-parse", "--is-shallow-repository").Text.Trim() != "false")
+        if (Git("rev-parse", "--is-shallow-repository").Text.Trim() != "false")
         {
             (mergeBase, var unsure) = SureBase(target.Text.Trim(), tip);
             if (mergeBase == null)
@@ -88,7 +88,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     // can move that end meanwhile, so it must be the same before the base is looked for and after the walk.
     private (string? Base, string? Unsure) SureBase(string target, string tip)
     {
-        string[] Lines(params string[] args) => GitRunner.Run(repository, ["--no-replace-objects", .. args]) is { Ok: true } found
+        string[] Lines(params string[] args) => Git(args) is { Ok: true } found
             ? found.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
         var path = Lines("rev-parse", "--path-format=absolute", "--git-path", "shallow").SingleOrDefault();
@@ -114,6 +114,9 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         }
     }
 
+    // Origin's history is its commits, not what this checkout makes of them.
+    private GitResult Git(params string[] args) => GitRunner.RunAsWritten(repository, args);
+
     private string Staleness => dryRun ? " as of the last fetch" : "";
 
     private void Prepare()
@@ -122,13 +125,13 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return;
         _prepared = true;
 
-        if (GitRunner.Run(repository, "remote", "get-url", "origin") is { Ok: false } address)
+        if (Git("remote", "get-url", "origin") is { Ok: false } address)
         {
-            _unavailable = GitRunner.Run(repository, "config", "--get-regexp", @"^remote\.origin\.").Ok ? $"git cannot read origin's settings: {address.ErrorLine}" : "no origin remote";
+            _unavailable = Git("config", "--get-regexp", @"^remote\.origin\.").Ok ? $"git cannot read origin's settings: {address.ErrorLine}" : "no origin remote";
             return;
         }
 
-        var copies = GitRunner.Run(repository, "config", "--get-all", "remote.origin.fetch").Text
+        var copies = Git("config", "--get-all", "remote.origin.fetch").Text
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(setting => setting.StartsWith('^') || setting.Contains(":refs/remotes/origin/", StringComparison.Ordinal)).ToArray();
         if (copies.All(setting => setting.StartsWith('^')))
@@ -198,7 +201,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     {
         if (advertised.Ok)
             return AdvertisedHead(advertised.Text);
-        var head = GitRunner.Run(repository, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
+        var head = Git("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
         return head.Ok ? head.Text.Trim() : null;
     }
 
@@ -216,5 +219,5 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     }
 
     private bool Exists(string reference) =>
-        GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", reference).Ok;
+        Git("rev-parse", "--verify", "--quiet", reference).Ok;
 }
