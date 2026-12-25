@@ -6,7 +6,7 @@ browser code it serves.
 
 MIT License
 
-Copyright (c) Jorge Bucaran
+Copyright © Jorge Bucaran <<https://jorgebucaran.com>>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
