@@ -19,6 +19,9 @@ from posix_owner import digest, posix_owned, require, write_json
 ROOT = Path(__file__).resolve().parents[4]
 RUNS = Path(tempfile.gettempdir()) / "dydo-verification"
 FIXTURE_FILES = ("dydo.json", "dydo/index.md", ".claude/settings.json", "AGENTS.md", "dydo/files-off-limits.md")
+# Each names a folder of the user's own; unset, it falls under HOME.
+HOME_FOLDERS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR",
+                "DOTNET_CLI_HOME", "NUGET_HTTP_CACHE_PATH")
 
 
 def run_owned(argv, *, cwd, env, input, output, timeout):
@@ -49,7 +52,7 @@ def candidate(run):
     values = []
     for arguments in (("rev-parse", "HEAD"), ("diff", "--binary", "HEAD"),
                       ("ls-files", "--others", "--exclude-standard", "-z")):
-        result = execute(run, "source", ["git", *arguments], ROOT, timeout=30, env=dict(os.environ))
+        result = execute(run, "source", ["git", *arguments], ROOT, timeout=30)
         success(result)
         values.append(result.stdout)
     untracked = {name: digest(ROOT / name) for name in values[2].split("\0") if name}
@@ -91,10 +94,25 @@ def exclusive(run):
         lock.unlink()
 
 
-def execute(run, label, argv, cwd, payload=None, timeout=120, env=None):
-    env = env if env is not None else {**os.environ, "UseSharedCompilation": "false", "MSBUILDDISABLENODEREUSE": "1",
-           "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
-           "CODEX_HOME": str(run / "scratch/codex-home")}
+def child_environment(run):
+    """The caller's environment with a throwaway home, so that no child writes into the user's own."""
+    home = run / "scratch/home"
+    home.mkdir(exist_ok=True)
+    env = {name: value for name, value in os.environ.items() if name not in HOME_FOLDERS}
+    env.update(HOME=str(home), USERPROFILE=str(home), CODEX_HOME=str(run / "scratch/codex-home"),
+               NUGET_PACKAGES=os.environ.get("NUGET_PACKAGES") or str(Path.home() / ".nuget/packages"),
+               UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0",
+               # In a new home the .NET CLI runs its first-time setup, and these parts of it reach past that home.
+               DOTNET_ADD_GLOBAL_TOOLS_TO_PATH="false", DOTNET_GENERATE_ASPNET_CERTIFICATE="false",
+               DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="true")
+    if os.name == "nt":
+        # No variable moves a Windows profile folder; for a shell it does not know, init edits no profile.
+        env["SHELL"] = "dydo-verification-no-shell"
+    return env
+
+
+def execute(run, label, argv, cwd, payload=None, timeout=120):
+    env = child_environment(run)
     receipt = run / "evidence" / f"{label}-{uuid.uuid4().hex}.json"
     output = receipt.with_suffix("")
     row = {"argv": argv, "cwd": str(cwd), "stdin": payload, "exit": None,
@@ -143,9 +161,11 @@ def launch(run):
     write_json(run / "evidence/candidate.json", source)
     project = run / "scratch/project"
     project.mkdir()
+    # NuGet's audit downloads its data into the home, so in a new one it would need the network each time.
     success(execute(run, "build", ["dotnet", "build", str(ROOT / "DynaDocs.csproj"),
                                   "--configuration", "Release", "--output", str(run / "scratch/bin"),
-                                  "-p:PublishAot=false", "-p:UseSharedCompilation=false", "-nodeReuse:false"], ROOT, timeout=600))
+                                  "-p:NuGetAudit=false", "-p:PublishAot=false",
+                                  "-p:UseSharedCompilation=false", "-nodeReuse:false"], ROOT, timeout=600))
     success(execute(run, "git-init", ["git", "init", "--quiet"], project))
     success(cli(run, "init", ["init", "claude"]))
     installed_hook(run)

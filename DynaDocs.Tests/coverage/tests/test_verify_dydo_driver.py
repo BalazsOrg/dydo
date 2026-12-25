@@ -206,6 +206,65 @@ class VerifyDydoDriverTests(unittest.TestCase):
         self.assertEqual(1, len(self.candidate_ran()))
         self.assertTrue(list((self.run_path / "evidence").glob("failure-*.json")))
 
+    def launch(self, **extra):
+        """`launch` with a stand-in for dotnet: its build writes `dydo.dll`, its `init` writes the files
+        launch checks, and every call appends to `.bashrc` in each folder a real one takes for the
+        user's own, then logs the package folder it was given. Returns the outcome and those folders."""
+        log = self.fixture.scratch / "packages.log"
+        dotnet = self.fixture.bin / "dotnet"
+        dotnet.write_text(f"#!{sys.executable}\nLOG = {str(log)!r}\n" + """import json, os, sys
+from pathlib import Path
+for name in ("HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+             "CLAUDE_CONFIG_DIR", "CODEX_HOME", "DOTNET_CLI_HOME"):
+    if os.environ.get(name):
+        Path(os.environ[name]).mkdir(parents=True, exist_ok=True)
+        with open(Path(os.environ[name]) / ".bashrc", "a") as profile:
+            profile.write("# dydo shell completions\\n")
+with open(LOG, "a") as log:
+    log.write(os.environ.get("NUGET_PACKAGES", "") + "\\n")
+if sys.argv[1] == "build":
+    output = Path(sys.argv[sys.argv.index("--output") + 1])
+    output.mkdir()
+    (output / "dydo.dll").write_bytes(b"built candidate")
+elif sys.argv[2] == "init":
+    hook = {"hooks": {"PreToolUse": [{"hooks": [{"command": "dydo guard --host claude"}]}]}}
+    for name in ("dydo.json", "dydo/index.md", "AGENTS.md", "dydo/files-off-limits.md", ".claude/settings.json"):
+        Path(name).parent.mkdir(parents=True, exist_ok=True)
+        Path(name).write_text(json.dumps(hook))
+""")
+        dotnet.chmod(0o755)
+        outcome = subprocess.run([sys.executable, str(self.repo / "skills/engineering/verify-dydo/scripts/control_dydo.py"),
+                                  "launch"], cwd=self.repo, env={**self.env, **extra}, capture_output=True, text=True,
+                                 timeout=120)
+        return outcome, log.read_text().splitlines()
+
+    def test_launch_leaves_the_callers_home_as_it_was(self):
+        """Job: trap: DYD-4428, launch's `dydo init` ran against the caller's real home and edited their shell profile"""
+        home = Path(self.env["HOME"])
+        (home / ".bashrc").write_text("# my own\n")
+        folders = {name: str(home / name.lower()) for name in (
+            "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
+            "DOTNET_CLI_HOME")}
+
+        outcome, calls = self.launch(USERPROFILE=str(home), **folders)
+
+        self.assertEqual(0, outcome.returncode, outcome.stderr)
+        self.assertEqual(3, len(calls), "build, init and --version each ran once")
+        self.assertEqual({".bashrc": "# my own\n"},
+                         {str(path.relative_to(home)): path.read_text() for path in home.rglob("*") if path.is_file()})
+
+    def test_launch_builds_from_the_callers_package_folder(self):
+        """Job: contract: verify-dydo SKILL.md Launch, a throwaway home still builds from the caller's NuGet packages, so launch downloads none it has"""
+        for name, extra, expected in (("the default folder", {}, str(Path(self.env["HOME"]) / ".nuget/packages")),
+                                      ("a folder the caller chose", {"NUGET_PACKAGES": "/opt/packages"}, "/opt/packages")):
+            with self.subTest(name):
+                (self.fixture.scratch / "packages.log").unlink(missing_ok=True)
+
+                outcome, calls = self.launch(**extra)
+
+                self.assertEqual(0, outcome.returncode, outcome.stderr)
+                self.assertEqual({expected}, set(calls))
+
 
 if __name__ == "__main__":
     unittest.main()

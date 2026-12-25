@@ -10,12 +10,22 @@ live officer workflows and pending release prerequisites need their own proof.
 
 ## Launch
 
-From the candidate checkout on Windows, use the CPython pin in
+From the candidate checkout, use the CPython pin in
 `DynaDocs.Tests/coverage/.python-version`, Git and .NET 10 already installed. No authentication,
 server, port or global installation is needed. Launch builds this checkout once in Release with
 compiler servers disabled, creates an ordinary mock Git repository, and runs real `init claude`.
-`CODEX_HOME` is redirected only for these owned CLI fixtures. Machine-mode storage is **not**
-redirected by that variable or by cwd; the driver never executes a mode setter.
+
+Every child, that `init` included, gets a throwaway home inside the run's scratch folder. `HOME`,
+`USERPROFILE` and `CODEX_HOME` point into it, and variables that name another folder of the user's,
+such as `XDG_DATA_HOME`, are dropped, so the user's global Git and NuGet settings do not apply. Children
+share one folder with the user: NuGet's packages, `NUGET_PACKAGES` or else `~/.nuget/packages`. The
+build takes packages from there without a download and, like any `dotnet build`, adds a missing one.
+It skips NuGet's vulnerability audit, which would need the network on every launch.
+
+On Windows no variable moves the profile folder. There `init` gets a `SHELL` it does not know, so it
+edits no profile; what else a child writes to that folder is unproved. Machine-mode storage lies in
+the throwaway home on Linux and macOS, and in the real one on Windows; the driver never executes a
+mode setter.
 
 On a systemd host, run each drive and probe capped too: `[env MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false] systemd-run --user --scope --slice=<agent slice> -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=continue timeout 120 <cmd>`. A cap hit is a finding; never raise the cap.
 Use your session's agent slice: the nearest `.slice` in `/proc/self/cgroup` within the user manager
@@ -56,7 +66,8 @@ short-lived hidden children in an owned Windows Job Object, including all descen
 have a 30-second deadline, builds 600 seconds, and CLI commands 120 seconds. Teardown has a
 10-second deadline. Timeout or interruption terminates the owned job and checks exit and output
 drain before scratch cleanup. Unconfirmed process cleanup retains scratch for inspection.
-Other platforms fail before child launch: their containment adapter and runtime proof remain missing.
+On Linux and macOS the owner holds the child's session and process group instead of a job, so a
+descendant that leaves the group is not contained. macOS has no runtime proof.
 A linked path causes refusal, not recursive deletion.
 
 ## Doctor
@@ -85,7 +96,7 @@ Only these named journeys exist. There is no arbitrary shell/CLI passthrough. Da
 and mode setters in guard journeys appear only in stdin payloads. The archive journey executes
 real deletion only in its own disposable local repository, then prunes source objects and restores
 the staged-only and working versions, ignored binary and empty directory. It uses the installed
-candidate CLI and retains each command's receipt. This driver remains Windows-only; Linux archive
+candidate CLI and retains each command's receipt. Linux archive
 proof uses the executable SafeDelete test journeys. The installed Claude marker is read from
 the fixture's real init output; synthetic events prove the host-independent warning/retry protocol,
 never role authentication, human approval or the live officer workflow.
@@ -118,7 +129,8 @@ python skills/engineering/verify-dydo/scripts/control_dydo.py cleanup --run RUN
 Cleanup validates the exact run and its tree, deletes only RUN/scratch, and records that scratch
 is absent. It is repeatable and works after a failed launch. Confirm RUN/evidence still contains
 the command logs and cleanup receipt. A busy run belongs to the live driver; do not remove its
-lock or another run's resources. There are no global processes, schedules or installations to undo.
+lock or another run's resources. The driver makes no schedule or global installation. On Linux a run
+leaves the user's home as it was, except for packages NuGet had to add to its folder.
 
 ## Officer transition
 
@@ -133,7 +145,8 @@ python3 skills/engineering/verify-dydo/scripts/officer_transition.py evaluate --
 
 `evaluate` rebuilds and re-judges each run from its retained raw sources without relaunching any
 agent; evidence written before the receipt channel has no `run.json` and is skipped, and runs of the
-pre-DYD-433 route are left unjudged.
+pre-DYD-433 route are left unjudged. The officer and every `dydo` call run in a scratch home, but
+`campaign`'s Git reads and its `dotnet build` still run in the user's own.
 
 ## Helpers
 
