@@ -1,14 +1,19 @@
-import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api';
+import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api';
 import type { LevelLink, MapLevel } from '../graph/mapModel';
 import type { MapGroup } from '../graph/mapOrder';
 import type { Box } from './arrange';
+import { chainRow } from './chainRow';
 import type { Crossings, Line } from './crossings';
+import { portsOf, type Joint } from './ports';
 
 const LAYERED: Record<string, string> = {
   'elk.algorithm': 'layered',
   'elk.direction': 'RIGHT',
   'elk.padding': '[top=0,left=0,bottom=0,right=0]',
   'elk.edgeRouting': 'ORTHOGONAL',
+  // The cards stand in the columns of the map order, so ELK turns no link around but those that go left there.
+  'elk.layered.cycleBreaking.strategy': 'INTERACTIVE',
+  'elk.layered.layering.strategy': 'INTERACTIVE',
   // Cards of one column keep the order of `elk.position`, so the group's longest chain, listed first, is its top row.
   'elk.layered.crossingMinimization.semiInteractive': 'true',
   'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
@@ -19,83 +24,76 @@ const LAYERED: Record<string, string> = {
   'elk.spacing.edgeNode': '16',
   'elk.spacing.edgeEdge': '8',
 };
-/** Between the lines that meet one side of a card. */
-const PORT_STEP = 8;
 
-/** Where a line meets a card of the group. */
-interface Joint {
-  key: string;
-  card: string;
-  side: Line['side'];
-  /** It is a link of the group's longest chain. */
-  chain: boolean;
-  /** The place in the group of the card at its other end. */
-  far: number;
+/** One level as it is laid out: its lines to the plate's sides, the boxes known by now, and where lines come out of the plates in it. */
+interface Level extends MapLevel {
+  lines: Line[];
+  boxes: ReadonlyMap<string, Box>;
+  crossings: Crossings;
+}
+
+/** The linked groups of one level, each laid out for itself; `arrange` places them, so where ELK puts them is ignored. */
+export function elkLevel(level: Level, groups: MapGroup[]): ElkNode {
+  return { id: 'level', layoutOptions: { 'elk.algorithm': 'box' }, children: groups.map((group, index) => ({ id: `group:${String(index)}`, layoutOptions: LAYERED, ...elkGroup(level, group) })) };
 }
 
 /**
- * The linked groups of one level, each laid out for itself; `arrange` places them, so where ELK puts them is ignored.
- * A line to the plate's side ends at a point beside its group, so ELK routes it clear of the cards and the other lines.
- *
  * On the top level the lines of one card run together, so a ticket with many blockers has one trunk. Inside an expanded
  * card each runs alone: joined, they would draw blockers that do not exist beside the lines that only pass through.
  */
-export function elkLevel({ plate, links }: MapLevel, groups: MapGroup[], lines: Line[], boxes: ReadonlyMap<string, Box>, crossings: Crossings): ElkNode {
-  const layoutOptions = { ...LAYERED, 'elk.layered.mergeEdges': String(plate === null) };
-  return {
-    id: 'level',
-    layoutOptions: { 'elk.algorithm': 'box' },
-    children: groups.map(({ ids, chain }, index): ElkNode => {
-      const ownLinks = links.filter((link) => ids.includes(link.from));
-      const ownLines = lines.filter((line) => ids.includes(line.child));
-      const chainLinks = new Set(chain.slice(1).map((to, place) => linkBetween(ownLinks, chain[place], to)));
-      const joints = [
-        ...ownLinks.flatMap((link): Joint[] => [
-          { key: `source ${link.edge.id}`, card: link.from, side: 'source', chain: chainLinks.has(link), far: ids.indexOf(link.to) },
-          { key: `target ${link.edge.id}`, card: link.to, side: 'target', chain: chainLinks.has(link), far: ids.indexOf(link.from) },
-        ]),
-        ...ownLines.map((line): Joint => ({ key: line.key, card: line.child, side: line.side, chain: false, far: ids.length })),
-      ];
-      const ports = new Map(ids.map((id) => [id, portsOf(joints.filter(({ card }) => card === id), boxes.get(id), crossings, plate === null)]));
-      const joint = (key: string, card: string) => ports.get(card)?.get(key)?.id ?? card;
+function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGroup): Required<Pick<ElkNode, 'children' | 'edges'>> {
+  const { ids, chain, columns } = group;
+  // ELK tells the columns apart by where their cards lie, so no card may reach into the next one, however wide it is.
+  const widest = Math.max(...ids.map((id) => boxes.get(id)?.width ?? 0));
+  const startOf = (column: number) => column * 2 * widest;
+  const ownLinks = links.filter((link) => ids.includes(link.from));
+  const ownLines = lines.filter((line) => ids.includes(line.child));
+  const chainLinks = new Set(chain.slice(1).flatMap((to, place) => linkBetween(ownLinks, chain[place], to) ?? []));
+  // One height for cards of every height, so that they share one top edge and the links between them are level.
+  const rowMiddle = chain.length > 1 ? Math.min(...chain.map((id) => crossings.middleOf(id))) : null;
+  const joints = [
+    ...ownLinks.flatMap((link): Joint[] => [
+      { key: `source ${link.edge.id}`, card: link.from, side: 'source', chain: chainLinks.has(link), far: ids.indexOf(link.to) },
+      { key: `target ${link.edge.id}`, card: link.to, side: 'target', chain: chainLinks.has(link), far: ids.indexOf(link.from) },
+    ]),
+    ...ownLines.map((line): Joint => ({ key: line.key, card: line.child, side: line.side, chain: false, far: ids.length })),
+  ];
+  const cards = ids.map((id, place) => {
+    const { width, height } = boxes.get(id) ?? { width: 0, height: 0 };
+    const own = joints.filter(({ card }) => card === id);
+    return { id, place, width, height, joined: portsOf(id, own, width, crossings, plate === null, chain.includes(id) ? rowMiddle : null) };
+  });
+  const joinedBy = new Map(cards.flatMap(({ joined }) => [...joined].map(([key, { id }]) => [key, id])));
+  const sourceOf = ({ edge, from }: LevelLink) => joinedBy.get(`source ${edge.id}`) ?? from;
+  const targetOf = ({ edge, to }: LevelLink) => joinedBy.get(`target ${edge.id}`) ?? to;
 
-      const edges = ownLinks.map((link): ElkExtendedEdge => ({
-        id: link.edge.id,
-        sources: [joint(`source ${link.edge.id}`, link.from)],
-        targets: [joint(`target ${link.edge.id}`, link.to)],
-        layoutOptions: {
-          // A related link never turns a blocking one around.
-          'elk.layered.priority.direction': link.blocks ? '10' : '0',
-          // The chain stays one straight row, however many others pull at its cards.
-          'elk.layered.priority.straightness': chainLinks.has(link) ? '1000' : '0',
-        },
-      }));
-      const ways = ownLines.map((line): ElkExtendedEdge => {
-        const [card, beside] = [joint(line.key, line.child), `beside:${line.key}`];
-        return { id: line.key, sources: [line.side === 'source' ? card : beside], targets: [line.side === 'source' ? beside : card] };
-      });
-      const besides = ownLines.map((line, place): ElkNode => ({
-        id: `beside:${line.key}`,
-        width: 0,
-        height: 0,
-        layoutOptions: {
-          'elk.position': `(0,${String(ids.length + place)})`,
-          'elk.layered.layering.layerConstraint': line.side === 'source' ? 'LAST_SEPARATE' : 'FIRST_SEPARATE',
-        },
-      }));
-      const cards = ids.map((id, place): ElkNode => {
-        const own = [...new Map([...(ports.get(id)?.values() ?? [])].map((port) => [port.id, port])).values()];
-        return {
-          id,
-          width: boxes.get(id)?.width ?? 0,
-          height: boxes.get(id)?.height ?? 0,
-          ports: own,
-          layoutOptions: { 'elk.position': `(0,${String(place)})`, ...(own.length > 0 ? { 'elk.portConstraints': 'FIXED_POS' } : {}) },
-        };
-      });
-      return { id: `group:${String(index)}`, layoutOptions, children: [...cards, ...besides], edges: [...edges, ...ways] };
-    }),
-  };
+  const isLevel = ({ from, to, edge: { id } }: LevelLink) => crossings.comesOut(from, `source ${id}`) === undefined && crossings.comesOut(to, `target ${id}`) === undefined;
+  const levelLinks = new Set([...chainLinks].filter(isLevel));
+  const runs = new Map([...levelLinks].map((link) => [link.from, { edge: link.edge.id, source: sourceOf(link), target: targetOf(link) }]));
+  const row = rowMiddle === null ? null : chainRow(group, startOf, rowMiddle, (id) => boxes.get(id)?.width ?? 0, runs);
+
+  // A line to the plate's side ends at a point beside the group, so ELK routes it clear of the cards and the other lines.
+  const besides = ownLines.map((line, place): ElkNode => ({
+    id: `beside:${line.key}`,
+    x: startOf(line.side === 'source' ? ids.length : -1),
+    width: 0,
+    height: 0,
+    layoutOptions: {
+      'elk.position': `(0,${String(ids.length + place)})`,
+      'elk.layered.layering.layerConstraint': line.side === 'source' ? 'LAST_SEPARATE' : 'FIRST_SEPARATE',
+    },
+  }));
+  const ways = ownLines.map((line): ElkExtendedEdge => {
+    const [card, beside] = [joinedBy.get(line.key) ?? line.child, `beside:${line.key}`];
+    return { id: line.key, sources: [line.side === 'source' ? card : beside], targets: [line.side === 'source' ? beside : card] };
+  });
+  const edges = ownLinks.filter((link) => !levelLinks.has(link)).map((link): ElkExtendedEdge => ({ id: link.edge.id, sources: [sourceOf(link)], targets: [targetOf(link)] }));
+  const placed = cards.map(({ id, place, width, height, joined }): ElkNode => {
+    const ports = [...new Map([...joined.values(), ...(row?.ports.get(id) ?? [])].map((port) => [port.id, port])).values()];
+    const layoutOptions = { 'elk.position': `(0,${String(place)})`, ...(ports.length > 0 ? { 'elk.portConstraints': 'FIXED_POS' } : {}) };
+    return { id, x: startOf(columns.get(id) ?? 0), width, height, ports, layoutOptions };
+  });
+  return { children: [...placed, ...(row?.fillers ?? []), ...besides], edges: [...edges, ...ways, ...(row?.stretches ?? [])] };
 }
 
 /** The link that holds two cards of the chain level: the one between the cards themselves, if there is one. */
@@ -104,29 +102,4 @@ function linkBetween(links: LevelLink[], from: string | undefined, to: string): 
   return links
     .filter((link) => link.blocks && link.from === from && link.to === to)
     .sort((a, b) => depth(a) - depth(b) || (a.edge.id < b.edge.id ? -1 : 1))[0];
-}
-
-/**
- * The ports of one card by the line that uses each; none where ELK may choose. An expanded plate needs them, as its
- * lines come out where they do. So does a card of the chain where lines run alone, to meet the chain at one height.
- */
-function portsOf(joints: Joint[], box: Box | undefined, crossings: Crossings, together: boolean): Map<string, ElkPort> {
-  const card = joints[0]?.card;
-  const ports = new Map<string, ElkPort>();
-  if (card === undefined || box === undefined || !(crossings.isExpanded(card) || (!together && joints.some(({ chain }) => chain)))) return ports;
-  const middle = crossings.middleOf(card);
-  for (const side of ['source', 'target'] as const) {
-    const [x, elkSide] = side === 'source' ? [box.width, 'EAST'] : [0, 'WEST'];
-    const add = (key: string, id: string, y: number) => ports.set(key, { id, x, y, width: 0, height: 0, layoutOptions: { 'elk.port.side': elkSide } });
-    // The chain meets the card at its middle. The other lines leave below it and arrive above it, so two cards of the
-    // chain, which face each other, never have a line out of one beside a line into the other.
-    const own = joints.filter((joint) => joint.side === side && crossings.comesOut(joint.card, joint.key) === undefined).sort((a, b) => Number(b.chain) - Number(a.chain) || a.far - b.far);
-    const step = Math.min(PORT_STEP, (middle - PORT_STEP) / Math.max(1, own.length - 1));
-    own.forEach(({ key }, place) => add(key, together ? `${card}:${side}` : `${card}:${key}`, together ? middle : middle + (side === 'source' ? place : -place) * step));
-    for (const { key } of joints.filter((joint) => joint.side === side)) {
-      const y = crossings.comesOut(card, key);
-      if (y !== undefined) add(key, `${card}:${key}`, y);
-    }
-  }
-  return ports;
 }

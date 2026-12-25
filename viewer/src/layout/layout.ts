@@ -5,6 +5,7 @@ import type { XYPosition } from '@xyflow/react';
 import type { MapLevel, MapModel } from '../graph/mapModel';
 import { arrange, type Box, type Size } from './arrange';
 import { cardSize } from './cardSize';
+import { edgeOf } from './chainRow';
 import { Crossings } from './crossings';
 import { elkLevel } from './elkLevel';
 import { toFlow, type MapFlow } from './toFlow';
@@ -33,7 +34,7 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
   const groups = [...(order.mainline === null ? [] : [order.mainline]), ...order.rest];
   const linked = groups.filter((group) => group.ids.length > 1);
   const lines = plate === null ? [] : crossings.linesIn(plate);
-  const laidOut = linked.length === 0 ? [] : ((await elk.layout(elkLevel(level, linked, lines, boxes, crossings))).children ?? []);
+  const laidOut = linked.length === 0 ? [] : ((await elk.layout(elkLevel({ ...level, lines, boxes, crossings }, linked))).children ?? []);
   const shapes = new Map(linked.map((group, index) => [group, laidOut[index]]));
 
   const blocks = groups.map((group) => ({
@@ -48,7 +49,8 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
   groups.forEach((group, index) => {
     const corner = moved(places[index] ?? { x: 0, y: 0 }, origin);
     const placed = new Map(shapes.get(group)?.children?.map((child) => [child.id, child]));
-    const routes = new Map(shapes.get(group)?.edges?.map((edge) => [edge.id, pointsOf(edge).map((point) => moved(point, corner))]));
+    const routes = new Map<string, XYPosition[]>();
+    for (const edge of shapes.get(group)?.edges ?? []) routes.set(edgeOf(edge.id), [...(routes.get(edgeOf(edge.id)) ?? []), ...pointsOf(edge).map((point) => moved(point, corner))]);
     for (const id of group.ids) {
       const at = placed.get(id);
       boxes.set(id, { ...sizeOf(boxes.get(id)), ...moved({ x: at?.x ?? 0, y: at?.y ?? 0 }, corner) });

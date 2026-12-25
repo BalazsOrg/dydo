@@ -66,7 +66,8 @@ export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   const above = rowLanes([...top.left, ...top.right]);
   const between = rowLanes(below.flatMap((column) => [...column.left, ...column.right]));
   const first = mainline === null ? between : above;
-  const mainlineTop = Math.max(0, first.size - 1) * STEP;
+  // The lanes above the first row stay within the arrangement, so clear of what the plate shows above it.
+  const mainlineTop = first.size === 0 ? 0 : LANE + (first.size - 1) * STEP;
   const restTop = mainline === null ? mainlineTop : mainlineTop + mainline.height + Math.max(GAP.y, 2 * LANE + between.size * STEP);
 
   const places: XYPosition[] = [];
