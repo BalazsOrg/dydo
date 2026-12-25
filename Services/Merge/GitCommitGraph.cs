@@ -13,12 +13,7 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
     private static readonly Version Merging = new(2, 38);
     private static readonly Version Reverting = new(2, 40);
 
-    // Git has no switch for .git/info/grafts, but takes another file for it: nothing can exist below dydo.json, itself a file.
-    private readonly Dictionary<string, string> _asOnGitHub = new()
-    {
-        ["GIT_NO_REPLACE_OBJECTS"] = "1",
-        ["GIT_GRAFT_FILE"] = Path.Combine(root, "dydo.json", "no-grafts")
-    };
+    private readonly IReadOnlyDictionary<string, string> _asOnGitHub = GitRunner.AsWritten();
 
     public void Require(params string[] commits)
     {
