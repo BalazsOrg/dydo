@@ -21,23 +21,47 @@ const voiceFile = (build, m, key) => {
   }
 };
 
-// With echo, what the program prints on stderr is also shown as it comes.
-const run = (cmd, args, { input, shell = false, echo = false } = {}) =>
+// A voice command writes its stderr to a file, not a pipe: a program it leaves running can go on writing there, and
+// the line does not wait for that program. What comes into these files is shown as it comes.
+const logs = new Map();
+const written = (file, from) => fs.existsSync(file) ? fs.readFileSync(file).subarray(from) : Buffer.alloc(0);
+const show = () => {
+  for (const [file, shown] of logs) {
+    const more = written(file, shown);
+    if (!more.length) continue;
+    process.stderr.write(more);
+    logs.set(file, shown + more.length);
+  }
+};
+const follow = file => {
+  if (!logs.size) {
+    setInterval(show, 100).unref();
+    // Before the exit listeners that remove the takes' folders, where these files are.
+    process.prependOnceListener("exit", show);
+  }
+  if (!logs.has(file)) logs.set(file, 0);
+  return fs.openSync(file, "a");
+};
+
+// With `log`, a shell command whose stderr goes to that file. `name` is what an error calls the program.
+const run = (cmd, args, { input, shell = false, log, name = cmd } = {}) =>
   new Promise((resolve, reject) => {
-    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", "pipe"] });
+    const to = log ? follow(log) : "pipe";
+    const from = log ? fs.fstatSync(to).size : 0;
+    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", to] });
+    if (log) fs.closeSync(to);
     let err = "";
-    p.stderr?.on("data", (d) => {
-      err += d;
-      if (echo) process.stderr.write(d);
-    });
-    // A program the command leaves running may hold that pipe open, which must not hold up the line.
-    p.on("exit", () => setTimeout(() => p.stderr.destroy(), 1000).unref());
+    p.stderr?.on("data", (d) => (err += d));
     // A program may end before it reads its input. How it ended says whether it failed.
     p.stdin.on("error", () => {});
     p.stdin.end(input ?? "");
     p.on("error", reject);
-    // A shell pipeline's own error comes last.
-    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${echo ? err.trim().slice(-400) : err.slice(0, 400)}`))));
+    p.on("close", (code) => {
+      show();
+      if (code === 0) return resolve();
+      // A shell pipeline's own error comes last.
+      reject(new Error(`${name} exited ${code}: ${log ? written(log, from).toString().trim().slice(-400) : err.slice(0, 400)}`));
+    });
   });
 
 const pool = async (items, size, fn) => {
@@ -83,9 +107,10 @@ const speakOne = async (engine, text, wav, base) => {
 // produces, and it is converted to WAV here.
 const speakCommand = async (command, text, wav, base) => {
   const cmd = fillCommand(command, { out: base, text });
-  const written = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
-  await run(cmd, [], { shell: true, input: text, echo: true });
-  const raw = written().find((f) => fs.statSync(f).size > 0);
+  const takes = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
+  // Beside the take, not beside {out}: that folder goes with the attempt, and a helper may write on.
+  await run(cmd, [], { shell: true, input: text, log: wav + ".log", name: command });
+  const raw = takes().find((f) => fs.statSync(f).size > 0);
   if (!raw) throw new Error(`the command wrote nothing (or an empty file) at ${base}.*`);
   await toWav(raw, wav);
 };

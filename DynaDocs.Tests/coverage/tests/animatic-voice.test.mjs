@@ -117,6 +117,19 @@ test("sh is refused before the command runs", onSh, t => {
   assert.ok(!fs.existsSync(f.file("heard.json")));
 });
 
+// Job: trap: DYD-4575, a helper the voice command left running lost its stderr a second after the command ended.
+test("a helper the voice command leaves running keeps its stderr, and the line does not wait for it", onSh, t => {
+  const f = voiced(t);
+  f.put("helper.sh", "n=0; while [ ! -e returned ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done\n"
+    + "sleep 1.5\n[ -e returned ] && echo late >&2 && echo alive > wrote\n");
+  const result = speak(f, `echo warming up >&2; sh helper.sh & ${node} {out} {text}`);
+  succeeds(result, /voiced 1 line/);
+  assert.match(result.output, /warming up/);
+  f.put("returned", "");
+  for (let n = 0; n < 100 && !fs.existsSync(f.file("wrote")); n++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  assert.ok(fs.existsSync(f.file("wrote")), "the helper could not write after the run");
+});
+
 // Elsewhere the scripts are told they run on Windows. What these refuse, they refuse before a Windows program is needed.
 function asWindows(t) {
   const f = voiced(t);
