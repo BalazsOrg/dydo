@@ -30,7 +30,7 @@ internal static class PosixStatechartFiles
         }
         catch (Win32Exception error) { cause = error.Message; }
         return new IOException($"Cannot use the temporary directory {directory}: {cause}. " +
-            "Set TMPDIR to an existing directory you can write to, with no link in its path.");
+            "Set TMPDIR to the absolute path of an existing directory you can write to, with no link in it.");
     }
 
     public static SafeFileHandle Open(string path)
