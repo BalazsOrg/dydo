@@ -78,16 +78,18 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
-    // The auto-approval coaching block.
+    // The auto-approval coaching block. It never prints the rest of the command: run where the agent stands, that
+    // acts on another folder, and an agent does what the guard says (DYD-4422).
     private static int? BlockIfCdChain(string command, IBashCommandAnalyzer bashAnalyzer)
     {
-        var (isCdChain, _, restCmd) = bashAnalyzer.DetectNeedlessCd(command);
+        var (isCdChain, folder, _) = bashAnalyzer.DetectNeedlessCd(command);
         if (!isCdChain)
             return null;
 
         Console.Error.WriteLine("BLOCKED: Don't chain cd / Set-Location with other commands - it breaks auto-approval for whitelisted commands.");
-        Console.Error.WriteLine($"  If you need to change directory, run it separately first.");
-        Console.Error.WriteLine($"  Otherwise just run: {restCmd}");
+        Console.Error.WriteLine($"  The rest of this command is meant for {folder}: don't run it from the folder you are in now.");
+        Console.Error.WriteLine("  Name that folder to the command itself: a full path, the program's own folder option (git -C), or your shell tool's working directory.");
+        Console.Error.WriteLine("  Or run the cd alone, then pwd to see that it held, and only then the rest. Codex and sub-agents start every call in their old folder again.");
         return ExitCodes.ToolError;
     }
 
