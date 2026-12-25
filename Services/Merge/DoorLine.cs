@@ -1,6 +1,7 @@
 namespace DynaDocs.Services.Merge;
 
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 /// <summary>
@@ -40,13 +41,16 @@ internal static partial class DoorLine
         var (from, to) = (LineStart(body, said.Index), LineEnd(body, said.Index + said.Length));
         var start = Math.Clamp(said.Index - ((Shown - said.Length) / 2), from, Math.Max(from, to - Shown));
         var end = Math.Min(to, start + Shown);
-        var plain = string.Concat(body[start..end].Select(one => Disguises(one) ? ' ' : one)).Trim();
+        // A cut through a character that is written as two keeps all of it.
+        start -= start > from && char.IsLowSurrogate(body[start]) ? 1 : 0;
+        end += end < to && char.IsLowSurrogate(body[end]) ? 1 : 0;
+        var plain = string.Concat(body[start..end].EnumerateRunes().Select(one => Disguises(one) ? " " : one.ToString())).Trim();
         return (start > from ? "..." : "") + plain + (end < to ? "..." : "");
     }
 
     // What breaks the refusal's line, reverses it or hides in it.
-    private static bool Disguises(char one) => char.GetUnicodeCategory(one)
-        is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+    private static bool Disguises(Rune one) => Disguise.IsInvisible(one)
+        || Rune.GetUnicodeCategory(one) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     [GeneratedRegex(@"\A\*\*Door:\*\*[ \t]+two-way(?:\.(?:[ \t].*)?)?\z", RegexOptions.IgnoreCase)]
     private static partial Regex TwoWayRegex();

@@ -22,8 +22,8 @@ ticket, a PASS on an ancestor, the combined tree and the checks. On top of those
   is `master` or `main` where it is not the default.
 - **The door.** The body's first line is `**Door:** two-way`, alone or followed by a full stop and more
   text. The body has the words door and two-way nowhere else, and one-way nowhere, not even to deny it or
-  inside a link. Any other body is refused, and when one of those words stands where it should
-  not, the refusal quotes it with the text around it. The command reads those words only: a doubt put in other
+  inside a link. Any other body is refused. The refusal quotes a one-way, or a door or two-way
+  the body holds more than once, with the text around it; it does not quote a single one in the wrong place. The command reads those words only: a doubt put in other
   words is the reviewer's to catch.
 - **What guards the branch.** The PR changes no path that `guardPaths` lists, and never a `dydo.json` in any
   folder, whatever the case, since dydo reads the nearest one. A name that a file system may read as
