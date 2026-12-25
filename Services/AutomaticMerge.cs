@@ -124,7 +124,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         ["XDG_CONFIG_HOME"] = scratch
     };
 
-    private static string CQuoted(string path) =>
+    internal static string CQuoted(string path) =>
         "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
 
     // A scratch directory left behind holds only objects already read; it never changes the answer.

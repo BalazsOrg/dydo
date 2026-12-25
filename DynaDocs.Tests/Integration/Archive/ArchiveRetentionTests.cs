@@ -71,6 +71,25 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Trait("Job", "trap: DYD-3831 archive branch and archive worktree purged first, so a run that then refused had already removed entries")]
+    public async Task ARunThatRefusesLate_PurgesNothing()
+    {
+        Branch("old");
+        (await ArchiveAtAsync(Created, "old")).AssertSuccess();
+        var old = ArchiveIds().Single();
+        Branch("topic");
+
+        var refused = await ArchiveWithAsync(new SafeDeleteDependencies
+        {
+            Now = () => Created.AddDays(31),
+            Checkpoint = step => { if (step == "before-proof") throw new IOException("No space left on device"); },
+        }, "branch", "topic");
+
+        refused.AssertExitCode(2);
+        Assert.Contains(old, ArchiveIds());
+    }
+
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (malformed and incomplete entries are retained, with a diagnostic, by a purging run)")]
     public async Task MalformedAndIncompleteEntries_SurviveAPurgingRun()
     {

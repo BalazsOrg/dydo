@@ -78,7 +78,7 @@ init mode.
 | `dydo code-check` | Run the project's check runner configured in `dydo.json`. |
 | `dydo test` | Run `dytest run`, `dytest gate` or `dytest dashboard` (needs DYTEST `v0.2.0` on PATH). |
 | `dydo mode` | List or set this machine's mode flags. |
-| `dydo clean` | Remove linked worktrees, archiving their uncommitted work first. |
+| `dydo archive clean` | Remove linked worktrees, archiving their uncommitted work first. |
 | `dydo pr-ready` | Check a tree is committed and pushed before a PR opens. |
 | `dydo map` | Serve a read-only map of a Linear Project on localhost. |
 | `dydo survey` | Print what is free to pick up in a Linear Project, or with `board` its open work. |

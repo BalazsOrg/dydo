@@ -33,8 +33,10 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.NotEmpty(asked);
         Assert.All(asked, repository => Assert.Equal("repos/owner/" + chosen, repository));
         var served = File.ReadAllLines(Host.SshLog);
-        Assert.NotEmpty(served);
-        Assert.All(served, line => Assert.EndsWith($"'owner/{chosen}.git'", line));
+        Assert.Contains($"git-upload-pack 'owner/{chosen}.git'", served);
+        // Any other remote is only asked, once, which branch is its default.
+        Assert.Equal(remotes.Where(remote => remote != chosen).Select(remote => $"git-upload-pack 'owner/{remote}.git'"),
+            served.Where(line => !line.EndsWith($"'owner/{chosen}.git'", StringComparison.Ordinal)));
     }
 
     [SkippableFact]
@@ -61,11 +63,40 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.Contains("integration-line", result.Stdout);
         Assert.Equal(kept, GitIn(team, "for-each-ref", "--format=%(refname) %(objectname)"));
         var served = File.ReadAllLines(Host.SshLog);
-        Assert.NotEmpty(served);
-        Assert.All(served, line => Assert.Equal("git-upload-pack 'team/repo.git'", line));
+        Assert.Contains("git-upload-pack 'team/repo.git'", served);
+        // origin is only asked, once, which branch is its default.
+        Assert.Equal($"git-upload-pack '{Slug}.git'", Assert.Single(served, line => line != "git-upload-pack 'team/repo.git'"));
         var refs = GitHub.Calls().SelectMany(call => call).Where(a => a.StartsWith("qualifiedName=", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(refs);
         Assert.All(refs, asked => Assert.Equal("qualifiedName=refs/heads/topic", asked));
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-4092 archive branch's fetch went into the checkout's submodules by the user's settings, and pruned a tag never pushed")]
+    public async Task TheFetch_LeavesTheCheckoutsSubmodulesAlone()
+    {
+        PublishedTopic();
+        Git("switch", "-q", "-c", "work");
+        var library = Path.Combine(Host.Scratch, "library.git");
+        GitIn(Host.Scratch, "clone", "-q", "--bare", TestDir, library);
+        // By hand, as git submodule is a shell script and this host has no shell tools.
+        var submodule = Path.Combine(TestDir, "lib");
+        GitIn(Host.Scratch, "clone", "-q", library, submodule);
+        File.WriteAllText(Path.Combine(TestDir, ".gitmodules"), $"[submodule \"lib\"]\n\tpath = lib\n\turl = {library}\n");
+        Git("config", "submodule.lib.url", library);
+        Git("-c", "advice.addEmbeddedRepo=false", "add", ".gitmodules", "lib");
+        Git("commit", "-q", "-m", "add the library");
+        GitIn(submodule, "tag", "mine", GitIn(submodule, "commit-tree", "-m", "mine", "HEAD^{tree}"));
+        foreach (var (key, value) in new[] { ("protocol.file.allow", "always"), ("remote.origin.fetch", "+refs/tags/*:refs/tags/*") })
+            GitIn(submodule, "config", key, value);
+        Git("config", "fetch.recurseSubmodules", "true");
+        Git("config", "fetch.prune", "true");
+
+        // The fake has no answer for after the remote deletion, so the run stops there; the fetch and the entry come before.
+        await DydoAsync("archive", "branch", "topic");
+
+        Assert.Single(ArchiveIds());
+        Assert.Contains("mine", GitIn(submodule, "tag", "--list"));
     }
 
     [SkippableTheory]

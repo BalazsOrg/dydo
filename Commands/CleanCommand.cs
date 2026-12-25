@@ -4,42 +4,24 @@ using System.CommandLine;
 using DynaDocs.Services;
 
 /// <summary>
-/// <c>dydo clean</c>: remove this repository's linked worktrees without losing work. The rules live in
-/// <see cref="WorktreeCleaner"/>; the command only parses.
+/// <c>dydo clean</c>, the former name of <c>dydo archive clean</c>. It runs that command with the same arguments
+/// and exit codes and says on stderr where it went, so a script that still calls it keeps working.
 /// </summary>
 public static class CleanCommand
 {
-    public static Command Create() => Create(WorktreeCleaner.DefaultT3WorktreeRoot);
-
-    internal static Command Create(string t3WorktreeRoot)
+    public static Command Create()
     {
-        var worktreesArgument = new Argument<string[]>("worktree")
-        {
-            Arity = ArgumentArity.ZeroOrMore,
-            Description = "Linked worktree to remove, by path or branch name"
-        };
-        var allOption = new Option<bool>("--all") { Description = "Every linked worktree of this repository" };
-        var dryRunOption = new Option<bool>("--dry-run")
-        {
-            Description = "Print what would happen, including what would be archived; change nothing"
-        };
-        var archiveOption = new Option<bool>("--archive") { Description = "List the clean archive's entries" };
-
-        var command = new Command("clean",
-            "Remove linked worktrees safely: archive uncommitted work, keep unmerged branches. "
-            + "Busy-worktree detection: Windows and Linux only.");
-        command.Arguments.Add(worktreesArgument);
-        command.Options.Add(allOption);
-        command.Options.Add(dryRunOption);
-        command.Options.Add(archiveOption);
-        command.SetAction(parseResult =>
-        {
-            var cleaner = new WorktreeCleaner(Environment.CurrentDirectory, t3WorktreeRoot);
-            if (parseResult.GetValue(archiveOption))
-                return cleaner.ListArchive();
-            return cleaner.Clean(parseResult.GetValue(worktreesArgument) ?? [],
-                parseResult.GetValue(allOption), parseResult.GetValue(dryRunOption));
-        });
+        var output = Console.Out;
+        var dependencies = new SafeDeleteDependencies();
+        var archive = new Option<bool>("--archive") { Description = "Now dydo archive list" };
+        var command = ArchiveCommand.Clean("clean", "Former name of dydo archive clean; still works and says so", Environment.CurrentDirectory,
+            dependencies, output, parsed =>
+            {
+                var list = parsed.GetValue(archive);
+                Console.Error.WriteLine($"dydo {(list ? "clean --archive" : "clean")} is now dydo archive {(list ? "list" : "clean")}; the old name still works.");
+                return list ? new SafeDeleteService(Environment.CurrentDirectory, dependencies, output).List() : null;
+            });
+        command.Options.Add(archive);
         return command;
     }
 }

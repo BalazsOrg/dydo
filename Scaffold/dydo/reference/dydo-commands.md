@@ -101,6 +101,10 @@ project. `dydo help` prints the one-screen summary;
 
 [dydo archive worktree](./dydo-commands-worktrees.md#dydo-archive-worktree)
 
+### dydo archive clean
+
+[dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean)
+
 ### dydo archive list
 
 [dydo archive list](./dydo-commands-worktrees.md#dydo-archive-list)
@@ -111,7 +115,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo clean
 
-[dydo clean](./dydo-commands-worktrees.md#dydo-clean)
+[dydo clean](./dydo-commands-archive-clean.md#dydo-clean)
 
 ### dydo pr-ready
 

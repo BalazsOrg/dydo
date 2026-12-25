@@ -4,7 +4,8 @@ namespace DynaDocs.Services;
 /// Decides whether a removed worktree's local branch may go: when its tip is reachable from
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
 /// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches with <c>--prune</c> once, before the first verdict, and
-/// keeps every branch when the fetch fails; a dry run fetches nothing and judges the last fetch. The
+/// keeps every branch when the fetch fails. That fetch writes and prunes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
+/// replace the user's branches, and others their tags or notes, with what origin has; a dry run fetches nothing and judges the last fetch. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
 /// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
 /// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
@@ -14,6 +15,33 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? _target;
     private string? _unavailable;
     private bool _prepared;
+    private bool _fresh;
+
+    /// <summary>
+    /// Whether origin's remote-tracking refs say what origin holds: this run fetched and pruned them, or it is a dry run,
+    /// which goes by the last fetch. A stale one could be the only thing holding a commit, until the next prune.
+    /// </summary>
+    public bool OriginIsFresh
+    {
+        get
+        {
+            Prepare();
+            return _fresh;
+        }
+    }
+
+    /// <summary>The branch origin's default is, as this run judges by it, or null when origin has none it could name.</summary>
+    public string? DefaultBranchName
+    {
+        get
+        {
+            Prepare();
+            return _target?["origin/".Length..];
+        }
+    }
+
+    /// <summary>Whether origin itself said, in this run, which branch is its default, or that it has none.</summary>
+    public bool OriginAnswered { get; private set; }
 
     /// <summary>The verdict and its reason, such as <c>merged into origin/master</c>.</summary>
     public (bool Delete, string Reason) Judge(string tip)
@@ -39,7 +67,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         var target = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
         var targetTree = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
         if (new[] { target, targetTree }.FirstOrDefault(result => !result.Ok) is { } failed)
-            return failed.Error;
+            return failed.ErrorLine;
 
         // A conflicted merge has no tree: the tip holds changes origin does not.
         var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip);
@@ -61,16 +89,27 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return;
         }
 
+        var copies = GitRunner.Run(repository, "config", "--get-all", "remote.origin.fetch").Text
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(setting => setting.StartsWith('^') || setting.Contains(":refs/remotes/origin/", StringComparison.Ordinal)).ToArray();
+        if (copies.All(setting => setting.StartsWith('^')))
+        {
+            _unavailable = "origin's fetch setting keeps no copy of its branches in refs/remotes/origin/";
+            return;
+        }
+
         if (!dryRun)
         {
-            var fetch = GitRunner.Run(repository, "fetch", "--prune", "origin");
+            var fetch = GitRunner.Run(repository, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--prune", "--no-prune-tags", "--no-tags",
+                "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules", "origin", .. copies]);
             if (!fetch.Ok)
             {
-                _unavailable = $"git fetch --prune origin failed: {fetch.Error}";
+                _unavailable = $"git fetch --prune origin failed: {fetch.ErrorLine}";
                 return;
             }
         }
 
+        _fresh = true;
         _target = DefaultBranch();
         if (_target == null)
             _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";
@@ -79,6 +118,7 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     private string? DefaultBranch()
     {
         var advertised = GitRunner.Run(repository, "ls-remote", "--symref", "origin", "HEAD");
+        OriginAnswered = advertised.Ok;
         if (advertised.Ok)
             return AdvertisedHead(advertised.Text);
         var head = GitRunner.Run(repository, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
