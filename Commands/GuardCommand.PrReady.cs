@@ -94,11 +94,11 @@ public static partial class GuardCommand
         if (!Path.IsPathFullyQualified(directory))
             return (null, "is not a full path, such as /home/me/repo or C:/repo");
         if (!Directory.Exists(directory))
-            return (null, "does not exist");
+            return (null, "is not a folder the guard can find");
         // The origin comes first: a fault while reading a tree lets the call pass, so no other repository's tree is read (DYD-4096).
         var originUrl = GitRunner.Run(directory, "remote", "get-url", "origin").Text;
         if (ForeignRepository(call, originUrl) != null)
-            return (null, RepositoryId(originUrl) is { } other ? $"is a checkout of {other}" : "has no git origin that names a repository");
+            return (null, RepositoryId(originUrl) is { } other ? $"is a checkout of {other}" : "is a folder where git reads no origin that names a repository");
         return PrReadyCheck.TreeProblems(directory) is { } problems ? (problems, null) : (null, "is not a git work tree");
     }
 
