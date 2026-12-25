@@ -4,10 +4,10 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using DynaDocs.Services.Statechart;
 
-[Trait("Job", "trap: dydo statechart refused the .NET a glibc distribution builds itself (DYD-2237, DYD-3874)")]
 public class StatechartRuntimeTests
 {
     [SkippableTheory]
+    [Trait("Job", "trap: dydo statechart refused the .NET a glibc distribution builds itself (DYD-2237, DYD-3874)")]
     [InlineData("ubuntu.26.04")]
     [InlineData("fedora.43")]
     [InlineData("rhel.9")]
@@ -27,6 +27,7 @@ public class StatechartRuntimeTests
     }
 
     [SkippableTheory]
+    [Trait("Job", "trap: reading every runtime name as glibc's would plan downloads that cannot run there (DYD-3874)")]
     [InlineData("linux-musl-x64")]
     [InlineData("alpine.3.24-x64")]
     [InlineData("ubuntu.26.04-riscv64")]
