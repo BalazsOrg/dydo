@@ -1,0 +1,80 @@
+namespace DynaDocs.Tests.Machine.Clean;
+
+using static CleanCase;
+
+/// <summary>
+/// <c>dydo archive clean</c> in a checkout whose own <c>git replace</c> refs or <c>info/grafts</c> file tell another history than the
+/// commits do: what origin holds is read from the commits (dydo-commands-archive-clean.md, Branches and What is archived).
+/// </summary>
+[Collection("Integration")]
+public sealed class CleanReplacedHistoryTests : IDisposable
+{
+    private readonly CleanCase _case = new();
+
+    public void Dispose() => _case.Dispose();
+
+    [Theory]
+    [InlineData("replace", "a branch")]
+    [InlineData("graft", "a branch")]
+    [InlineData("replace", "a detached worktree")]
+    [InlineData("graft", "a detached worktree")]
+    [Trait("Job", "trap: DYD-4718, a replacement that makes origin's default seem to contain a commit never pushed let dydo archive clean drop the last thing that named it, without a word")]
+    public void ACommitThatOnlySeemsMerged_IsNotLost(string means, string holder)
+    {
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "one.txt", "never pushed\n");
+        var commit = _case.Tip("feature");
+        if (holder == "a detached worktree")
+        {
+            Git(tree, "switch", "-q", "--detach");
+            Git(_case.Main, "branch", "-q", "-D", "feature");
+        }
+        SetParent(_case.Main, means, _case.Tip("origin/master"), commit);
+        Git(_case.Main, "merge-base", "--is-ancestor", commit, "origin/master");
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+        Drop(_case.Main, means);
+
+        Assert.True(code == 0 && !Directory.Exists(tree), stdout + stderr);
+        Assert.True(Git(_case.Main, "for-each-ref", "--contains", commit).Text.Length > 0, $"nothing names {commit} any more:\n{stdout}");
+    }
+
+    [Theory]
+    [InlineData("replace")]
+    [InlineData("graft")]
+    [Trait("Job", "trap: DYD-4718 twin, a branch that origin did merge goes, also where a replacement hides that")]
+    public void ABranchThatOnlySeemsUnmerged_Goes(string means)
+    {
+        var first = _case.Tip("master");
+        var tree = _case.AddWorktree("feature");
+        CommitFile(tree, "one.txt", "first\n");
+        CommitFile(tree, "two.txt", "second\n");
+        Git(tree, "push", "-q", "origin", "feature:master");
+        CommitFile(tree, "three.txt", "third\n");
+        Git(tree, "push", "-q", "origin", "feature:master");
+        Git(tree, "reset", "-q", "--hard", "HEAD~1");
+        SetParent(_case.Main, means, _case.Tip("origin/master"), first);
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Contains("; branch feature deleted (merged into origin/master)", LineFor(stdout, tree));
+    }
+
+    /// <summary>Makes <paramref name="parent"/> the only parent of <paramref name="commit"/>, in this checkout alone.</summary>
+    internal static void SetParent(string checkout, string means, string commit, string parent)
+    {
+        if (means == "replace")
+            Git(checkout, "replace", "--graft", commit, parent);
+        else
+            Write(checkout, ".git/info/grafts", $"{commit} {parent}\n");
+    }
+
+    private static void Drop(string checkout, string means)
+    {
+        if (means == "replace")
+            Git(checkout, "replace", "-d", Git(checkout, "replace", "-l").Text.Trim());
+        else
+            File.Delete(Path.Combine(checkout, ".git", "info", "grafts"));
+    }
+}

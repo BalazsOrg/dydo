@@ -167,7 +167,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return (false, "it is or may be the default branch");
         if (run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)))
             return (false, "another worktree has it checked out");
-        // Origin has answered for itself, unless it failed right after the fetch.
+        // Origin has answered for itself, unless it did not say which branch is its default.
         var asked = run.Judge.OriginAnswered ? "origin" : null;
         return run.Repository.DefaultElsewhere(tree.Branch, asked) is var (why, _) ? (false, $"{why}; delete it yourself once that is settled") : verdict;
     }

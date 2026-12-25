@@ -214,6 +214,26 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.DoesNotContain("default", after.Stdout);
     }
 
+    // Only one branch of upstream was fetched, so its default was never known here, and it is away.
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-4683 while a remote whose default was never known did not answer, every branch was refused, and nothing said how to settle that without it")]
+    public async Task TheAdviceOnARemoteThatIsAway_Works()
+    {
+        GitHubRemote("origin", "owner/repo");
+        var upstream = GitHubRemote("upstream", "upstream/repo");
+        Git("fetch", "-q", "upstream", "main");
+        Git("remote", "set-head", "upstream", "--delete");
+        Directory.Move(upstream, upstream + ".away");
+        Branch("topic");
+
+        var refused = await DydoAsync("archive", "branch", "--dry-run", "topic", "--remote", "origin");
+        Git("remote", "set-head", "upstream", "main");
+        var after = await DydoAsync("archive", "branch", "--dry-run", "topic", "--remote", "origin");
+
+        Assert.Contains("or name its default, if that has a copy here: git remote set-head upstream <branch>", refused.Stdout);
+        Assert.DoesNotContain("default", after.Stdout);
+    }
+
     [SkippableFact]
     [Trait("Job", "trap: DYD-3835 the tips archive list names and the note on another upstream printed names raw, which could reorder the line")]
     public async Task ANameThatReordersALine_IsPrintedAsItsCode()
