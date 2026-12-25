@@ -87,7 +87,7 @@ had it and the repository's own `init.defaultBranch` does not settle it. When no
 Each refusal says what names the branch and how to change that. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
-ownership refuse. Unsupported Windows reparse points, alternate streams, hard links and filesystem
+ownership refuse. SELinux's label is no such metadata: it is not recorded, and the system labels a restored file by its own policy. Unsupported Windows reparse points, alternate streams, hard links and filesystem
 metadata also refuse. Files retain Unix modes or Windows security descriptors. Worktree restoration
 requires the original platform's metadata support.
 
