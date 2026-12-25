@@ -13,7 +13,7 @@ internal static class FixFileHandler
 
         foreach (var doc in docs.ToList())
         {
-            if (PathUtils.IsKebabCase(doc.FileName))
+            if (doc.ParseError != null || PathUtils.IsKebabCase(doc.FileName))
                 continue;
 
             var newName = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
@@ -99,6 +99,8 @@ internal static class FixFileHandler
 
         foreach (var doc in docs)
         {
+            if (doc.ParseError != null)
+                manualFixNeeded.Add($"{doc.RelativePath} - {doc.ParseError}");
             if (!doc.HasFrontmatter)
                 manualFixNeeded.Add($"{doc.RelativePath} - Add frontmatter");
         }

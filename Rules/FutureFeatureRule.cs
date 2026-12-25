@@ -50,6 +50,9 @@ public sealed class FutureFeatureRule : RuleBase
         foreach (var field in fields.Keys.Where(DeliveryFields.Contains))
             yield return CreateError(doc, $"FutureFeatures must not have delivery field: {field}");
 
+        if (doc.ParseError != null)
+            yield break;
+
         if (!HasContentSection(doc.Content, "Rationale"))
             yield return CreateError(doc, "FutureFeatures require a non-empty ## Rationale section");
 

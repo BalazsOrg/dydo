@@ -33,7 +33,10 @@ internal sealed class PrincipleList
         list.ReadDocument(docs, $"{name} Axioms", list.ReadAxioms);
         list.ReadDocument(docs, $"{name} Retired Principles", list.ReadRegister);
         foreach (var reference in docs[TitleKey($"{name} Principles")])
-            list._active.UnionWith(Headings(reference.Content).Select(heading => heading.Text).Where(list.IsSlug));
+        {
+            list._active.UnionWith(Headings(reference).Select(heading => heading.Text).Where(list.IsSlug));
+            if (reference.ParseError != null) list._gaps.Add($"the document titled '{name} Principles' has a part dydo does not read");
+        }
         list.Exists |= list._active.Count > 0;
         return list;
     }
@@ -100,12 +103,12 @@ internal sealed class PrincipleList
         item.FirstOrDefault() is ParagraphBlock { Inline.FirstChild: LinkInline { FirstChild: LiteralInline label } link } &&
         label.Content.ToString() is var slug && IsSlug(slug) && link.Url == $"resources/{slug}.md" ? slug : null;
 
-    private void ReadDocument(ILookup<string, DocFile> docs, string title, Func<string, bool> read)
+    private void ReadDocument(ILookup<string, DocFile> docs, string title, Func<DocFile, bool> read)
     {
         var name = $"the document titled '{title}'";
         var documents = docs[TitleKey(title)].ToList();
         var complete = true;
-        foreach (var document in documents) complete &= read(document.Content);
+        foreach (var document in documents) complete &= read(document);
         Exists |= documents.Count > 0;
         if (documents.Count != 1)
         {
@@ -116,24 +119,25 @@ internal sealed class PrincipleList
         if (!complete) _gaps.Add($"{name} has a part dydo does not read");
     }
 
-    private bool ReadAxioms(string content)
+    private bool ReadAxioms(DocFile document)
     {
-        var axioms = Headings(content).Where(heading => heading.Level > 1 && heading.Text != "Related").ToList();
+        var axioms = Headings(document).Where(heading => heading.Level > 1 && heading.Text != "Related").ToList();
         var slugs = axioms.Where(heading => heading.Level == 2 && IsSlug(heading.Text)).Select(heading => heading.Text).ToList();
         _active.UnionWith(slugs);
         return slugs.Count > 0 && slugs.Count == axioms.Count;
     }
 
-    private bool ReadRegister(string content)
+    private bool ReadRegister(DocFile document)
     {
-        var rows = content.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith('|'))
+        var rows = document.Content.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith('|'))
             .Select(line => line.Split('|', StringSplitOptions.TrimEntries)[1].Trim('`')).ToList();
         var retired = rows.Skip(2).ToList();
         _retired.UnionWith(retired.Where(IsSlug));
         return rows is ["Slug", ['-', '-', '-', ..], ..] && retired.All(IsSlug);
     }
 
-    private static IEnumerable<(int Level, string Text)> Headings(string content) => Body(content).OfType<HeadingBlock>()
+    private static IEnumerable<(int Level, string Text)> Headings(DocFile document) =>
+        (document.ParseError == null ? Body(document.Content) : []).OfType<HeadingBlock>()
         .Select(heading => (heading.Level, heading.Inline?.FirstChild is LiteralInline { NextSibling: null } text ? text.Content.ToString() : ""));
 
     private static MarkdownDocument Body(string content) => Markdown.Parse(FrontmatterExtractor.MarkdownBody(content));

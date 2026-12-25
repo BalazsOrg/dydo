@@ -59,7 +59,7 @@ public class LinkResolver : ILinkResolver
 
     public bool ValidateAnchor(string? anchor, DocFile targetDoc)
     {
-        if (anchor == null) return true;
+        if (anchor == null || targetDoc.ParseError != null) return true;
         return targetDoc.Anchors.Contains(anchor, StringComparer.OrdinalIgnoreCase);
     }
 }

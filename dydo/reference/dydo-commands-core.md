@@ -185,7 +185,8 @@ runs it once an update is proven. The value is a release like `3.5.0` or `3.5.0-
 
 Validate documentation naming, frontmatter, titles, links, and project-specific rules. It also validates
 the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
-foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`.
+foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
+cannot parse, such as one nested too deep, is an error, and every other doc is still checked.
 
 ```bash
 dydo check
@@ -224,8 +225,8 @@ dydo fix
 dydo fix <path>
 ```
 
-Repairs include filename normalization, wikilink conversion, and restoration of
-required scan exclusions. Review the Git diff afterward.
+Repairs include filename normalization, wikilink conversion, and restoration of required scan
+exclusions. A doc dydo cannot parse is listed and left alone. Review the Git diff afterward.
 
 ### dydo index
 
