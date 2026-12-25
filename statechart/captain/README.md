@@ -1,6 +1,6 @@
 # The captain statechart
 
-The statechart is the digital twin of the process the role skills describe. It is written by hand, every skill file is checked against it, and it shows who sees what (`dydo/core.md`, "The statechart"). This folder is that twin for one captain and its ticket. No build step writes anything here.
+The statechart is the digital twin of the process the role skills describe. It is written by hand, every skill file is checked against it, and it shows who sees what (register C22). This folder is that twin for one captain and its ticket. No build step writes anything here.
 
 The `ticket-captain` skill (`skills/roles/officers/ticket-captain/SKILL.md`) is written by hand too. Every line of it is checked against this folder (`chart.mmd`, `positions.md`) and the truth documents its writing brief names.
 
@@ -8,7 +8,7 @@ The twin has two levels, as Balazs set them at the DYD-1440 walkthrough: "One th
 
 - **The model**, `CaptainBase.tla` and `Captain.tla`, is the comprehensive level. A skill line is checked against it.
 - **The simple view**, `chart.mmd`, is the chart he approved for reading: 11 states and 23 arrows. Each model state is shown as one of its states, and each model step under one of its arrows or inside one of its states. Where a ruling he has recorded makes the words untrue, the agent changing the model changes those words and re-pins them (W45, "Change it"). A case whose chart change needs his approval, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is listed in `mismatches` in `view-map.mjs`, for him; none is listed now.
-- **The register**, `register.md`, is the closed list of rules the model is held to. Every rule of his recorded words, the spec and the core page is in it, as an action, a property, or not an order with its reason.
+- **The register** is the closed list of rules the model is held to; `register.md` is its entry page and links its other files. Every rule of his recorded words and the spec is in it: as an action or a property in its part's file, or under "Not an order" in `register.md` with its reason.
 
 ## Where it stands: the frame
 
@@ -45,12 +45,15 @@ The facts a rule decides on (the ticket as found on dispatch, its result, the pr
 
 | File | What it is |
 |---|---|
-| [register.md](register.md) | The closed rule register. |
+| [register.md](register.md) | The closed rule register: how to read it, what orders no step, and the conflicts settled. |
+| [register-sources.md](register-sources.md) | The register's sources, each under its key. |
+| [register-frame.md](register-frame.md), [register-intake.md](register-intake.md), [register-split.md](register-split.md), [register-review.md](register-review.md) | The register's rows, one file for each part of the model. |
 | [CaptainBase.tla](CaptainBase.tla) | The shared frame: the variables, the event record, `TypeOK` and `Init`. |
 | [Captain.tla](Captain.tla), `Captain.cfg` | The model's actions and `Next`, for the TLC model checker. Each action names the register rows it rests on. |
 | [chart.mmd](chart.mmd) | The simple view. One arrow is one case in plain words, but for the two Done arrows whose "or" he accepted (W44); the comment above it names what it rests on. |
 | [view-map.mjs](view-map.mjs) | How the two relate: the chart state that shows each model state, the chart arrows and states each action's steps belong to, each arrow's condition, and the model cases no chart words are true of. |
-| [positions.md](positions.md) | Who sees what: the skills and context each position gets, and how to check a skill file against the model. |
+| [positions.md](positions.md) | Who sees what: the skills and context each position gets. |
+| [positions-basis.md](positions-basis.md) | How a Question runs, what each position's row rests on, and how to check a skill file against the model. |
 | `check-chart.mjs`, `chart-words.mjs`, `tlc.mjs` | The view check, its strict reader of `chart.mmd`, and its TLC runner and graph reader. |
 | `check-register.mjs` | The register check. |
 | `mutants.mjs` | Wrong models the checks must catch. |
@@ -75,11 +78,11 @@ The properties the model must keep are hand-written too, in [verification/statec
 
 `mutants.mjs` shows the checks bite. Each mutant changes one line of a copy of the model, and the check it names must fail on it: the view check for the PASS arrow taken on a FAIL, the FAIL arrow on a PASS, a close before the result is in, a held ticket taken, the next parts cut on a met contract, a hand-back that overwrites its reason, a change returned unproved, and thirteen more; the frame's eleven properties for thirty more, among them a captain's verdict beside the reviewer's, an officer's proof beside the captain's, a verdict written under another event's name, a change closed before it is merged, a sub-review that files Bugs, a FAIL with no Bugs filed, a Review ticket reused or reopened, and a re-plan that leaves the work ticket closed.
 
-`check-register.mjs` checks that the register stays closed: every spec rule and every source key it defines is cited by a row; every action in `Next` is named by a row of part 1 and its comment cites a row; every registered property is named after its property row; and every row a file cites exists.
+`check-register.mjs` checks that the register stays closed: every spec rule and every source key it defines is cited by a row; every action in `Next` is named by a row of part 1 and its comment cites a row; every registered property is named after its property row; every row a file cites exists; and no register file or row goes unread.
 
 ## Change it
 
-A rule is added to `register.md` first, in its part's section, with where it comes from. Then the model: change the process in `Captain.tla`, in the section of the row's part, with the rows each action rests on in its comment. A step records its events in `event`; a new event name goes into `EventNames`, and a new fact a rule decides on gets a variable in `CaptainBase.tla`, in the section of the part that needs it. Give each new state and action its places in `view-map.mjs`. A model step that crosses between two chart states must stand under a chart arrow whose condition holds of it, and a model state must be shown as a chart state whose words are true of it. When no chart words fit, do not bend them. Where a ruling he has already recorded makes the words untrue, change the words it makes untrue and nothing else, re-pin them in `check-chart.mjs`, and list each old → new wording in the PR body: he sees the change there and is not asked first (W45). His words are never polished. New wording no ruling covers, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is his to approve: list the case in `mismatches` in `view-map.mjs` and bring it to him, and the new pin goes with his approval. Then check it.
+A rule is added to the register first, in its part's file, with where it comes from. Then the model: change the process in `Captain.tla`, in the section of the row's part, with the rows each action rests on in its comment. A step records its events in `event`; a new event name goes into `EventNames`, and a new fact a rule decides on gets a variable in `CaptainBase.tla`, in the section of the part that needs it. Give each new state and action its places in `view-map.mjs`. A model step that crosses between two chart states must stand under a chart arrow whose condition holds of it, and a model state must be shown as a chart state whose words are true of it. When no chart words fit, do not bend them. Where a ruling he has already recorded makes the words untrue, change the words it makes untrue and nothing else, re-pin them in `check-chart.mjs`, and list each old → new wording in the PR body: he sees the change there and is not asked first (W45). His words are never polished. New wording no ruling covers, a new state, a new arrow, or a word whose meaning changes beyond the ruling, is his to approve: list the case in `mismatches` in `view-map.mjs` and bring it to him, and the new pin goes with his approval. Then check it.
 
 ## Check it
 

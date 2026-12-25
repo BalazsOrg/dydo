@@ -3,7 +3,7 @@
 \* event record. Written by hand; no build step writes this file. Captain.tla extends it with the
 \* actions, and the properties in verification/statechart/captain/ extend Captain.
 \*
-\* The register beside this file (register.md) is the closed list of rules the model is held to. A
+\* The register beside this file (entry page: register.md) is the closed list of rules the model is held to. A
 \* variable here serves the rows it names; a part of the model that needs a variable the frame lacks
 \* adds it in its own section below, with the rows it serves.
 \*

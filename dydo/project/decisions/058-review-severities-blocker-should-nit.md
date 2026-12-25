@@ -9,7 +9,7 @@ date: 2026-10-28
 
 > **§1 amended by [070 - Statuses as Sub-tickets, Shoulds and the Map](./070-statuses-as-sub-tickets-shoulds-and-the-map.md)** for where a blocker and a should go, and who registers a should, only: a blocker becomes a Blocker ticket inside the round's Fix ticket, and `Implementing` is deleted (C1, C3); a should is its own ticket under the ticket where it was found, registered by the round's holder, collected later in a Shoulds batch (C9). The severities and the verdict rule stand. The rest remains in force.
 
-> **§1's severity definitions amended by [the core](../../core.md#review-severities)** (Balazs, 2026-11-21, [DYD-1372 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1372#comment-051616a1-699e-4d8f-89eb-ca67e0509d39)): the core defines blocker, should and nit. The old wording, "the intended case is wrong", "a real bug callers will hit, inside the intent" and "everything else", is retired, and so is the list of what is always a nit. Each severity's route and the verdict rule stand. The rest remains in force.
+> **§1's severity definitions amended** (Balazs, 2026-11-21, [DYD-1372 DECIDED, item 2](https://linear.app/bodnar-balazs/issue/DYD-1372#comment-051616a1-699e-4d8f-89eb-ca67e0509d39)). [DYD-1436](https://linear.app/bodnar-balazs/issue/DYD-1436#comment-8909e635-1fc2-4f2c-8fe9-7bfebec260b0) recorded the definitions of blocker, should and nit on the temporary core page and in DR 058. The old wording, "the intended case is wrong", "a real bug callers will hit, inside the intent" and "everything else", is retired, and so is the list of what is always a nit. Each severity's route and the verdict rule stand. The rest remains in force.
 
 > **§1's nit bullet and the Consequences line on unaddressed nits amended** (Balazs, 2026-11-22, [DYD-1440](https://linear.app/bodnar-balazs/issue/DYD-1440/walkthrough-balazs-reads-the-first-proof-in-full), "Unless it's their job to decide a thing. Because then they decide that."): a reviewer rules each nit, and the final walkthrough lists each that needs no fix with its ruling (one ruled to need a fix becomes a should, listed as one), bringing the user only rulings already made. "The user promotes any" is retired. The rest remains in force.
 
@@ -40,10 +40,10 @@ is copied.
 ## Decision
 
 1. **Three severities, on every rubric** (code, docs, spec, project-plan, merge):
-   - **blocker** - as [the core](../../core.md#review-severities) defines it: a problem so bad
+   - **blocker** - as [DYD-1372, item 2](https://linear.app/bodnar-balazs/issue/DYD-1372#comment-051616a1-699e-4d8f-89eb-ca67e0509d39) defines it: a problem so bad
      that it needs fixing now. Only a blocker makes the verdict FAIL and returns the
      ticket to `Implementing`. A merge-review FAIL is a blocker, routed as before.
-   - **should** - as [the core](../../core.md#review-severities) defines it: a problem that needs
+   - **should** - as [DYD-1372, item 2](https://linear.app/bodnar-balazs/issue/DYD-1372#comment-051616a1-699e-4d8f-89eb-ca67e0509d39) defines it: a problem that needs
      a fix, but the fix can wait. It does not block the ticket. The
      captain, or the map holder for a project-plan review it runs, files it directly as its own
      ticket: Type matching the finding (Bug by default), Mode AFK, `Backlog`, in the source's
@@ -51,7 +51,7 @@ is copied.
      Project's landing Merge Ticket when that exists; otherwise the map holder wires it when it
      creates the landing ticket. Outside a Project it is a team ticket in `Backlog` the user sees.
      This is the captain's one exception to taking an adjacent outcome only on the user's word.
-   - **nit** - as [the core](../../core.md#review-severities) defines it: an observation that
+   - **nit** - as [DYD-1372, item 2](https://linear.app/bodnar-balazs/issue/DYD-1372#comment-051616a1-699e-4d8f-89eb-ca67e0509d39) defines it: an observation that
      gets a ruling, and may need no fix at all. It is one line on the ticket's record, with
      no Linear ticket; the final walkthrough lists unaddressed nits and the user promotes any.
 2. **Verdict.** FAIL iff at least one blocker. A PASS may list its should and nit findings in the
