@@ -83,4 +83,4 @@ async function downloadBinary(version, platformInfo, installDir) {
   return path.join(installDir, platformInfo.binaryName);
 }
 
-module.exports = { downloadFile, extractArchive, downloadBinary };
+module.exports = { downloadBinary };
