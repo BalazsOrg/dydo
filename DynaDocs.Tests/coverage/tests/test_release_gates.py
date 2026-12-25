@@ -254,10 +254,11 @@ class ArchiveNoticesTests(unittest.TestCase):
     PARTS = ("zlib-ng", "libunwind based code", "xxHash")
 
     # Each shape the release ships, with the file that makes it one.
+    PROGRAM = b"program\n * Copyright (c) 2017 Kiel University and others.\n * Copyright (c) 2021 Kiel University and others.\n"
     SHAPES = {"dydo-linux-x64.tar.gz": "dydo", "dydo-win-x64.zip": "dydo.exe", "dydo.4.0.0.nupkg": "dydo.nuspec"}
 
     def check(self, name, change=lambda files: None):
-        files = {self.SHAPES[name]: b"program", "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        files = {self.SHAPES[name]: self.PROGRAM, "LICENSE": (ROOT / "LICENSE").read_bytes(),
                  self.DOTNET: "".join(f"License notice for {part}\r\n" for part in self.PARTS).encode()}
         files.update({f"third-party-notices/{path.name}": path.read_bytes() for path in (ROOT / "third-party-notices").glob("*.md")})
         change(files)
@@ -305,6 +306,15 @@ class ArchiveNoticesTests(unittest.TestCase):
                 done = self.check(name, lambda files, name=name: files.pop(self.SHAPES[name]))
                 self.assertEqual(1, done.returncode, done.stdout)
                 self.assertIn("holds no dydo program", done.stderr)
+
+    def test_an_archive_whose_viewer_lost_a_header_of_elkjs_fails(self):
+        """Job: trap: DYD-4613, the viewer's build dropped elkjs's copyright headers, and nothing noticed."""
+        for name in ("dydo-linux-x64.tar.gz", "dydo-win-x64.zip"):
+            for year in ("2017", "2021"):
+                with self.subTest(name=name, year=year):
+                    done = self.check(name, lambda files, name=name, year=year: files.update({self.SHAPES[name]: self.PROGRAM.replace(year.encode(), b"")}))
+                    self.assertEqual(1, done.returncode, done.stdout)
+                    self.assertIn(f"without elkjs's copyright header of {year}", done.stderr)
 
 
 if __name__ == "__main__":

@@ -81,11 +81,17 @@ check_tool() {
   expect_notices "$1" "$actual"
 }
 
+# The program has the viewer inside. Its script starts with elkjs's copyright headers, which minifying would drop. CI's
+# own package is built without the viewer, so only the archives are asked.
 check_archive() {
-  local actual
+  local actual program year
   actual="$(entries "$1")" || exit 1
-  grep -q -x -E 'dydo(\.exe)?' <<<"$actual" || fail "$1 holds no dydo program"
+  program="$(grep -x -E 'dydo(\.exe)?' <<<"$actual")" || fail "$1 holds no dydo program"
   expect_notices "$1" "$actual"
+  for year in 2017 2021; do
+    manifest "$1" "$program" | grep -a -c -F "Copyright (c) $year Kiel University and others" >/dev/null ||
+      fail "$1 holds a viewer without elkjs's copyright header of $year"
+  done
 }
 
 check_plugin() {
