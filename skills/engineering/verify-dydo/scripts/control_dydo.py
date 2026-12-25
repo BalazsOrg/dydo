@@ -208,8 +208,8 @@ def guard_journey(run):
 
 # The dydo commands the skills hand a sub-agent, as they write them (the check-in's surveyor, crew
 # gates, a statechart chart, an officer's merge of a reviewed change): the worker lane must let each one through.
-# Hand-written, so WorkerLaneSkillLintTests fails when sub-agent prose names a worker-allowed command
-# word none of these runs. The merge line is only a string the guard reads; nothing here executes it.
+# Hand-written, and nothing checks it against the skills: add a line when a skill hands a sub-agent a
+# new command. The merge line is only a string the guard reads; nothing here executes it.
 SKILL_COMMANDS = (
     "dydo check", "dydo fix dydo/guides", "dydo mode show", "dydo pr-ready --body pr-body.md",
     "dydo merge 123 --match-head-commit 0123abc --match-base-commit 4567def",

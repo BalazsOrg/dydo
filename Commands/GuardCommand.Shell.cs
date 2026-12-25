@@ -217,8 +217,7 @@ public static partial class GuardCommand
 
     /// <summary>
     /// Every word the worker-lane scan reads after a dydo token in <paramref name="command"/>, in order;
-    /// none when <see cref="IsDydoCommand"/> does not match it. The one reading of "which dydo command
-    /// this line names": the guard's refusal and the skill lint's coverage check both take it from here.
+    /// none when <see cref="IsDydoCommand"/> does not match it.
     /// </summary>
     internal static IEnumerable<string> DydoWords(string command)
     {
@@ -240,8 +239,7 @@ public static partial class GuardCommand
 
     /// <summary>
     /// <paramref name="text"/> with every backslash-newline and backtick-newline continuation deleted,
-    /// as the shell joins the lines. The one definition: the scan above and the skill lint's reading of
-    /// fenced blocks both take it from here.
+    /// as the shell joins the lines.
     /// </summary>
     internal static string JoinLineContinuations(string text) =>
         LineContinuationRegex().Replace(text, "");
