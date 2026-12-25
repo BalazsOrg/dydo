@@ -162,7 +162,7 @@ on it.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
       has unresolved conflicts.
 
-    For T3 Code users, see [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
+    Show T3 Code users [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
     `pr` skill, show the user and update the check and its examples. The door line now comes first,
     `## Merge Danger` became `## Blast Radius`, and `## Independent review` holds one line. A check that
