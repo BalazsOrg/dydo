@@ -80,15 +80,15 @@ project. `dydo help` prints the one-screen summary;
 
 ## Guard Command
 
-[Guard Command](./dydo-commands-core.md#guard-command)
+[Guard Command](./dydo-commands-guard.md#guard-command)
 
 ### dydo guard
 
-[dydo guard](./dydo-commands-core.md#dydo-guard)
+[dydo guard](./dydo-commands-guard.md#dydo-guard)
 
 ### dydo guard lift
 
-[dydo guard lift](./dydo-commands-core.md#dydo-guard-lift)
+[dydo guard lift](./dydo-commands-guard.md#dydo-guard-lift)
 
 ## Linear Commands
 
@@ -144,11 +144,11 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo pr-ready
 
-[dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready)
+[dydo pr-ready](./dydo-commands-pr-ready.md#dydo-pr-ready)
 
 ### dydo token-limit
 
-[dydo token-limit](./dydo-commands-delivery.md#dydo-token-limit)
+[dydo token-limit](./dydo-commands-pr-ready.md#dydo-token-limit)
 
 ### dydo merge
 

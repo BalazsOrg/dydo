@@ -51,7 +51,7 @@ dydo's own commands still rewrite what they manage. `dydo guard lift` opens a pr
 whole tier, for writing until it expires; only the user runs it.
 
 **See also:** [Guard System: Path Tiers](./understand/guard-system-paths.md#layer-1-path-tiers),
-[dydo guard lift](./reference/dydo-commands-core.md#dydo-guard-lift)
+[dydo guard lift](./reference/dydo-commands-guard.md#dydo-guard-lift)
 
 ## Related
 

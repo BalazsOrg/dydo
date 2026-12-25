@@ -74,7 +74,7 @@ gives no project off-limits patterns.
 | `guardPaths` | string[] | Files, folders and globs, from the project root, that guard the default branch. A PR that changes one, or any `dydo.json`, is one-way, and `dydo merge` leaves it to the user. Without the field, `dydo merge` merges nothing into the default branch. See [Merging into the Default Branch](./dydo-merge-into-master.md#the-list). |
 | `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo code-check`. The executable is the first item; later empty arguments are preserved. |
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
-| `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
+| `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-pr-ready.md#dydo-pr-ready). |
 | `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries: a worktree whose work would pass it is not cleaned. No entry is removed for its size. Defaults to 1024. |
 | `survey.shouldDays` | positive integer | Days an open should may stand under a Done parent before `dydo survey board` lists it as `old-should`. Defaults to 7. |
 | `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
@@ -238,7 +238,7 @@ adding one. `dydo validate` reports any other `match` value.
   but that is untested and there is no OpenCode init mode.
 - `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no tool may
   read or write, and `## Protected Patterns`, which every tool may read and none may write or delete
-  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-core.md#dydo-guard-lift).
+  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-guard.md#dydo-guard-lift).
   Whitelist entries lift off-limits patterns only; [Guard System](../understand/guard-system.md) owns
   how each tier binds.
 

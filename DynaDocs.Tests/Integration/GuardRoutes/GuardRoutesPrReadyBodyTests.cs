@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 /// <summary>
-/// <c>dydo pr-ready --body</c>, as an agent runs it (dydo/reference/dydo-commands-delivery.md,
+/// <c>dydo pr-ready --body</c>, as an agent runs it (dydo/reference/dydo-commands-pr-ready.md,
 /// <c>dydo pr-ready</c>; guard-routes R20). The body must name a ticket key and hold a
 /// <c>## Independent review</c> section with a parsable PASS block; grammar only. Each row runs on its
 /// own clean, pushed checkout, so the body decides the answer. Carries the <c>pr-ready</c> half of the

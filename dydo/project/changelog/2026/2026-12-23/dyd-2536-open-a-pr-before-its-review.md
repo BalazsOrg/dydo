@@ -10,7 +10,7 @@ date: 2026-12-23
 
 `dydo pr-ready --opening --body <file>` accepts a PR body whose `## Independent review` section
 still says `Pending independent review.`
-([reference](../../../../reference/dydo-commands-delivery.md#dydo-pr-ready)). Before this, the check
+([reference](../../../../reference/dydo-commands-pr-ready.md#dydo-pr-ready)). Before this, the check
 refused every body without a reviewer's PASS, so a writer could not open the PR before its review.
 Plain `--body` and `dydo merge` are unchanged and refuse a pending body. The check compares text and
 refuses anything unusual, so a body that quotes a verdict line as an example must drop it to open.

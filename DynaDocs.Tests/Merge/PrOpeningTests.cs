@@ -5,7 +5,7 @@ using DynaDocs.Tests.Integration.GuardRoutes;
 using Dytest.TestTags;
 
 /// <summary>
-/// <c>dydo pr-ready --opening --body</c> (dydo/reference/dydo-commands-delivery.md, Opening before
+/// <c>dydo pr-ready --opening --body</c> (dydo/reference/dydo-commands-pr-ready.md, Opening before
 /// review; DYD-2536): the writer opens a PR whose review is still pending. The command runs parsed, on
 /// a clean, pushed checkout of its own; the same body then meets <c>dydo merge</c> on the offline
 /// fixture, so a pending body is shown never to pass as a reviewed one.

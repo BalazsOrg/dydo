@@ -59,11 +59,11 @@ project. `dydo help` prints the one-screen summary;
 
 ## Guard Command
 
-[Guard Command](./dydo-commands-core.md#guard-command)
+[Guard Command](./dydo-commands-guard.md#guard-command)
 
 ### dydo guard
 
-[dydo guard](./dydo-commands-core.md#dydo-guard)
+[dydo guard](./dydo-commands-guard.md#dydo-guard)
 
 ## Linear Commands
 
@@ -119,7 +119,7 @@ project. `dydo help` prints the one-screen summary;
 
 ### dydo pr-ready
 
-[dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready)
+[dydo pr-ready](./dydo-commands-pr-ready.md#dydo-pr-ready)
 
 ### dydo merge
 
