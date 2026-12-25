@@ -103,9 +103,10 @@
     </ItemGroup>
 
     <Import Project="ViewerPackaging.targets" />
+    <Import Project="Notices.targets" />
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="" />
+        <None Include="README.md;LICENSE" Pack="true" PackagePath="" />
         <None Include="third-party-notices/*.md" Pack="true" PackagePath="third-party-notices/" />
     </ItemGroup>
 

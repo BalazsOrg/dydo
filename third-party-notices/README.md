@@ -26,3 +26,6 @@ when the two differ.
 | [elkjs](elkjs.md) | the `dydo map` viewer bundle, and the Java libraries compiled into it |
 | [Eclipse Public License 2.0](epl-2.0.md) | the licence text for elkjs, the Eclipse Layout Kernel and Xtext |
 | [Apache License 2.0](apache-2.0.md) | the licence text for Guava and GWT, inside elkjs |
+| [.NET](dotnet.md) | System.CommandLine, System.IO.Hashing, and the runtime in the release archives |
+| [Markdig](markdig.md) | the Markdown reader in the program |
+| [CsToml](cstoml.md) | the TOML reader in the program |
