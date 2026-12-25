@@ -29,7 +29,11 @@ public sealed class CheckDocumentTests
     [InlineData("project/decisions/001-one.md", Decision + "date: 2025-01-15\n---\n" + Body, 1, "status")]
     [InlineData("project/decisions/001-one.md", Decision + "status: pondering\ndate: 2025-01-15\n---\n" + Body, 1, "pondering")]
     [InlineData("project/decisions/001-one.md", Decision + "status: accepted\n---\n" + Body, 1, "date")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 15/01/2025\n---\n" + Body, 1, "15/01/2025")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-02-30\n---\n" + Body, 1, "2025-02-30")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15\"\n---\n" + Body, 0, null)]
     [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-1-5\n---\n" + Body, 1, "2025-1-5")]
     [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\n---\n" + Body, 1, "date")]
     [InlineData("guides/doc.md", "---\r\narea: guides\r\ntype: guide\r\n---\r\n\r\n# Doc\r\n\r\nText.\r\n", 0, null)]
     public void Frontmatter_NamesTheFieldItNeeds(string path, string text, int exit, string? word) =>
