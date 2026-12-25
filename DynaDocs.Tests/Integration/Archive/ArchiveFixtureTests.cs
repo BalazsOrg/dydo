@@ -24,7 +24,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         "GIT_DIR", "GIT_SSH_COMMAND", "GIT_CONFIG_GLOBAL",
     ];
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3542 (a changed untracked .gitignore leaves Git status and diffs unchanged)")]
     public void Snapshot_SeesChangedIgnoreRules_EvenOnDetachedHead()
     {
@@ -39,7 +39,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.NotEqual(before, TreeState.Of(TestDir));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3542 (file comparisons skipped .github alongside the linked worktree's .git file)")]
     public void FileComparison_IncludesGitHubFiles_AndOmitsTheGitLink()
     {
@@ -53,7 +53,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Equal("YWJj", files[Path.Combine(".github", "owners")]);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3641 (file comparisons followed links and missed different links to identical bytes)")]
     public void FileComparison_RecordsTheLinkInsteadOfItsTargetBytes()
     {
@@ -77,7 +77,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Contains("dangling", Files(left).Keys);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3642 (a similarly named tag satisfied a missing branch lookup)")]
     public void Ref_OnlyObservesTheExactBranchWhenATagSharesItsName()
     {
@@ -92,7 +92,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Equal(tip, Ref(branch));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3542 (a failed HEAD read looked like an empty snapshot field)")]
     public void Snapshot_ReportsAnUnreadableHead()
     {
@@ -105,7 +105,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Contains(unborn, failure.Message);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "trap: DYD-3542 (a ref that cannot resolve to a commit looked absent)")]
     public void Ref_OnlyReportsAbsenceForAMissingRef()
     {
@@ -120,7 +120,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Contains(TestDir, failure.Message);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (the fake gh is the only gh, answers by request and page, refuses the unscripted)")]
     public void FakeGh_AnswersByRequestAndPage_AndIsTheOnlyGh()
     {
@@ -143,7 +143,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Equal("repos/owner/repo", GitHub.Calls()[0][^1]);
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: DYD-3322 hermetic (the fake gh, like GitHub, answers only for the repository and ref it was asked about)")]
     [InlineData("the scripted repository and ref", 0, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-f", "qualifiedName=refs/heads/topic", "-F", "endCursor=null" })]
     [InlineData("another repository's metadata", 98, new[] { "api", "--hostname", "github.com", "repos/owner/other" })]
@@ -157,7 +157,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.True(Gh(args).Exit == exit, why);
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (a GitHub remote is a bare repository the case serves; no ssh on PATH)")]
     public void GitHubRemote_IsServedFromTheCase()
     {
@@ -169,7 +169,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Null(ArchiveHost.FindOnPath("ssh", Environment.GetEnvironmentVariable("PATH")));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (git reads the case's own config, not the user's)")]
     public void Git_ReadsTheScratchConfig()
     {
@@ -179,7 +179,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.StartsWith("file:" + Path.Combine(Host.Home, ".gitconfig"), Git("config", "--show-origin", "--get", "user.email"));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: DYD-3322 hermetic (a GitHub remote that git would push elsewhere is refused before the first push)")]
     public void RewrittenGitHubRemote_IsRefusedBeforeAnyPush()
     {
@@ -194,7 +194,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.False(File.Exists(Host.SshLog));
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: DYD-3322 hermetic (each host variable that reaches git, gh, ssh, a shell, a proxy or T3 is cleared)")]
     [MemberData(nameof(HostVariables))]
     public void HostVariable_IsCleared(string name)
@@ -213,7 +213,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         }
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: DYD-3322 hermetic (a fixture folder PATH cannot carry, or one the T3 policy retains, is refused before allocating)")]
     [InlineData("holds:a-separator")]
     [InlineData(".t3/worktrees/project")]

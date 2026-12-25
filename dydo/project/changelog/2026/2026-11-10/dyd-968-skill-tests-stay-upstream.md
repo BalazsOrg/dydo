@@ -36,15 +36,21 @@ No change in this entry renames a term mechanically, so it has no merge normalis
 
 ## Upgrade steps for the 3.7.0 release entry
 
+> **Corrected 2026-12-23.** The draft ran `git rm` on the whole test folder, which also deletes a
+> project's own files there. It now removes only unchanged dydo copies
+> ([DYD-3817](../2026-12-23/dyd-3817-update-keeps-own-skill-tests.md)). dydo 4.0.0 replaced 3.7.0,
+> and its release entry carries the current step.
+
 The 3.7.0 release entry carries this step:
 
 ```markdown
 1. Remove the copies of dydo's skill test trees. A test tree is any `test` or `tests` folder
    inside a `skills/<category>/<name>/` folder that the dydo repository holds; dydo keeps and runs
    them upstream. A project that took `skills/` whole at 3.6.0 tracks the statechart skill's suite,
-   387 files: run `git rm -r skills/engineering/statechart/scripts/test`, list the removal, and
-   revert any test-route exception the project added for those files. `update-dydo` at 3.7.0 does
-   this in its step 6 and proves it in step 8. A skill only the project has keeps its own tests.
+   387 files: remove each one that still equals a version dydo shipped at its path, list the
+   removal, and ask the user about any other. Revert any test-route exception the project added for
+   the removed files. `update-dydo` at 3.7.0 does this in its step 6 and proves it in step 8. The
+   project's own test files stay.
 ```
 
 ## Files Changed

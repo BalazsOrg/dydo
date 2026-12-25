@@ -77,7 +77,7 @@ help and classification checks and the .NET static gate.
 ```bash
 py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~IndexGraphHelpTests
 py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~GuardRoutesWorkerLaneTests
-py DynaDocs.Tests/coverage/gap_check.py gate static --stack dotnet
+py DynaDocs.Tests/coverage/code_check.py gate static --stack dotnet
 ```
 
 Finish with `dydo check` and `git diff --check`.

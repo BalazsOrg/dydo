@@ -1,0 +1,9 @@
+{
+  "stryker-config": {
+    "project": "DynaDocs.csproj",
+    "test-projects": ["DynaDocs.Tests.csproj"],
+    "test-runner": "vstest",
+    "reporters": ["json"],
+    "concurrency": 4
+  }
+}

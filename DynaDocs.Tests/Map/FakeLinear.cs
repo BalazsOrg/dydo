@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Map;
 
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -17,19 +16,15 @@ internal sealed partial class FakeLinear : IDisposable
 {
     public const string Key = "lin_api_fake_key_for_tests";
 
-    private readonly HttpListener _listener = new();
+    private readonly LoopbackServer _server;
     private readonly List<LinearCall> _calls = [];
-    private readonly Task _serving;
     private int _inFlight;
     private int _mostAtOnce;
 
     public FakeLinear()
     {
-        var port = FreePort();
-        Endpoint = new Uri($"http://127.0.0.1:{port}/graphql");
-        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-        _listener.Start();
-        _serving = ServeAsync();
+        _server = new LoopbackServer(RespondAsync);
+        Endpoint = new Uri($"http://127.0.0.1:{_server.Port}/graphql");
     }
 
     public Uri Endpoint { get; }
@@ -51,37 +46,6 @@ internal sealed partial class FakeLinear : IDisposable
     public void Fail(int status, string body) => Answer = _ => Task.FromResult((status, body));
 
     public int CallsTo(string operation) => Calls.Count(call => call.Operation == operation);
-
-    /// <summary>A loopback port nothing listens on.</summary>
-    public static int FreePort()
-    {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        return port;
-    }
-
-    private async Task ServeAsync()
-    {
-        var pending = new List<Task>();
-        while (await NextAsync() is { } context)
-            pending.Add(RespondAsync(context));
-        await Task.WhenAll(pending);
-    }
-
-    private async Task<HttpListenerContext?> NextAsync()
-    {
-        try
-        {
-            return await _listener.GetContextAsync();
-        }
-        catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
-        {
-            // Closing the listener faults the pending accept; that is the way out.
-            return null;
-        }
-    }
 
     private async Task RespondAsync(HttpListenerContext context)
     {
@@ -139,11 +103,7 @@ internal sealed partial class FakeLinear : IDisposable
             request.Headers["Authorization"], request.HttpMethod, request.ContentType);
     }
 
-    public void Dispose()
-    {
-        _listener.Close();
-        _serving.GetAwaiter().GetResult();
-    }
+    public void Dispose() => _server.Dispose();
 
     [GeneratedRegex(@"^\s*query (\w+)")]
     private static partial Regex OperationName();

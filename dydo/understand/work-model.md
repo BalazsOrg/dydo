@@ -100,8 +100,8 @@ to a ticket. They are not extra levels in the work graph.
    merge. A plan, spec or contract gets no review loop; a spec gets at most one scout pass, which
    returns Questions, never PASS or FAIL (R4).
 2. **Merges** - no ticket stands for a merge, and a change is Done only when merged. Its officer
-   merges it on a PASS, with no review of the merge: it holds when DYTEST has a green receipt on
-   the merge tree and hosted CI is green on the merge SHA (R18). A two-way PR into master
+   merges it on a PASS, with no review of the merge: it holds when hosted CI is green on the merge
+   SHA and, for source DYTEST covers, DYTEST has a green receipt on the merge tree (R18). A two-way PR into master
    merges AFK, by its officer, once its evidence is complete; a one-way one waits for the user's
    click (R26, R27).
 3. **Inquisition** - held by a ticket captain with its inquisition-captain resource, on the ticket

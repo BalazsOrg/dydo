@@ -129,12 +129,15 @@ and here's the Linear setup dydo and the agents expect: [Linear Workspace Standa
 ## Installation
 
 ```bash
-# npm (recommended)
-npm install -g dydo
-
-# .NET global tool
 dotnet tool install -g dydo
 ```
+
+This needs the .NET 10 SDK, 10.0.405 or later: dydo runs on .NET 10.0.16, which older ones lack.
+Without the SDK, take the archive for your platform from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
+on your `PATH`.
+npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
+is in place, and open a new shell.
 
 Claude Code must be 2.1.281 or later to read `AGENTS.md`, the one entry file dydo writes.
 
@@ -162,7 +165,7 @@ and host configuration included, is
 
 ## Install the skills
 
-The skills do not come with the npm or .NET package, and `dydo init` does not write them. Each skill
+The skills do not come with the package, and `dydo init` does not write them. Each skill
 is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/bodnarbalazs/dydo).
 Before the first agent session:
 
@@ -207,14 +210,15 @@ dydo has no OpenCode init mode.
 | `dydo guard` | Evaluate one tool call against the hook rules and nudges (run by the hooks) |
 | `dydo guard lift <minutes> [path]` | Open one protected path, or the whole protected tier, for writing until it expires (user only) |
 | `dydo validate` | Validate local configuration and nudges |
-| `dydo gap-check [args]` | Run the test runner configured in `dydo.json`, passing the arguments through |
+| `dydo code-check [args]` | Run the project's check runner configured in `dydo.json`, passing the arguments through |
 | `dydo test [args]` / `dydo test gate [args]` / `dydo test dashboard [args]` | Run `dytest run`, `dytest gate` or `dytest dashboard` with the same arguments (needs DYTEST `v0.2.0` on PATH: `pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'`) |
 | `dydo mode show` / `dydo mode set <flag> <value>` | List or set this machine's mode flags (`overnight`) |
-| `dydo clean [<worktree>...] [--all]` | Remove linked worktrees, archiving their uncommitted work first (`--dry-run` previews) |
+| `dydo archive clean [<worktree>...] [--all]` | Remove linked worktrees, archiving their uncommitted work first (`--dry-run` previews; formerly `dydo clean`) |
 | `dydo pr-ready [path] [--opening] [--body <file>]` | Check a tree is committed and pushed before a PR opens (`--body` also checks the PR body, `--opening` one whose review is pending) |
 | `dydo map [--no-browser]` | Serve a read-only map of a Linear Project on localhost (needs `LINEAR_API_KEY`) |
 | `dydo survey <project>` | Print what is free to pick up in a Linear Project (needs `LINEAR_API_KEY`) |
 | `dydo survey board <project>` | Print a Linear Project's open work, its findings and what waits on you |
+| `dydo usage [--json]` | Show which provider has quota left now, read through a local CLIProxyAPI |
 | `dydo completions <shell>` | Print a completion script for `bash`, `zsh`, or `powershell` |
 | `dydo version` | Print the version |
 | `dydo help` | Print the command summary |

@@ -24,7 +24,8 @@ public static class DydoRootCommand
         rootCommand.Subcommands.Add(CompletionsCommand.Create());
         rootCommand.Subcommands.Add(CompleteCommand.Create());
         rootCommand.Subcommands.Add(ValidateCommand.Create());
-        rootCommand.Subcommands.Add(GapCheckCommand.Create());
+        rootCommand.Subcommands.Add(CodeCheckCommand.Create());
+        rootCommand.Subcommands.Add(CodeCheckCommand.CreateAlias());
         rootCommand.Subcommands.Add(TestCommand.Create());
         rootCommand.Subcommands.Add(MapCommand.Create());
         rootCommand.Subcommands.Add(SurveyCommand.Create());
@@ -35,6 +36,7 @@ public static class DydoRootCommand
         rootCommand.Subcommands.Add(TokenLimitCommand.Create());
         rootCommand.Subcommands.Add(MergeCommand.Create());
         rootCommand.Subcommands.Add(StatechartCommand.Create());
+        rootCommand.Subcommands.Add(UsageCommand.Create());
 
         var versionCommand = new Command("version", "Display version information");
         versionCommand.SetAction(_ =>

@@ -4,14 +4,16 @@ using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
 /// <summary>
-/// The merge-route hard blocks (DYD-425, DR 061 decision 7): agents merge only through dydo merge,
-/// into a feature/* branch, and the default branch is the user's. Every caller, top-level or
+/// The merge-route hard blocks (DYD-425, DR 061 decision 7): agents merge only through dydo merge, which
+/// judges itself what may land on the default branch; no other way there is an agent's. Every caller, top-level or
 /// sub-agent, is refused a raw PR merge (<see cref="PrCallScanner.FindMergeRoutes"/>; gh's base is not
 /// readable offline, so every base), a default-branch change, and a git push that updates
 /// <c>master</c>, <c>main</c> (any case) or the name the local <c>origin/HEAD</c> points at. A push
 /// names its branch, or HEAD (the current branch), or none (the current branch's upstream, else the
 /// current branch); git state is read offline in the call's directory, the PR check's, or the
-/// directory git -C names there. State git cannot read resolves nothing, so it never blocks on its own.
+/// directory env -C or git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
+/// resolves nothing, so it never blocks on its own; a call directory where no git answers does
+/// (<see cref="NoGitAnswer"/>).
 /// </summary>
 public static partial class GuardCommand
 {
@@ -19,30 +21,46 @@ public static partial class GuardCommand
 
     internal static int? BlockIfMergeRoute(string command, IReadOnlyList<string>? argv, string? cwd, ShellDialect shell, GuardEnv env)
     {
-        var routes = argv != null ? PrCallScanner.FindMergeRoutesInArgv(argv) : PrCallScanner.FindMergeRoutes(command, shell);
+        var directory = CallDirectory(cwd, env);
+        var routes = argv != null
+            ? PrCallScanner.FindMergeRoutesInArgv(argv, directory)
+            : PrCallScanner.FindMergeRoutes(command, directory, shell);
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.Merge) is { } merge)
             return RefusePr("BLOCKED: Agents merge PRs only through dydo merge, never with gh or the GitHub API (DR 061).",
                 $"  Detected: {merge.Form}",
-                "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <feature-tip sha40>,",
-                "  which merges a reviewed PR into its feature/* branch. Read the feature tip from the branch ref",
-                "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid;",
-                "  dydo merge does not merge into the default branch: a one-way change lands there by the",
-                "  user's click, and a two-way change's AFK route is not built yet.");
+                "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <base-tip sha40>,",
+                "  which merges a reviewed PR into its feature/* branch. Read the base's tip from the branch ref",
+                "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid.",
+                "  Into the default branch it lands only a two-way PR. A one-way PR, or one it cannot judge, waits for",
+                "  the user's click; any other refusal says what to fix before a rerun.");
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.DefaultBranchChange) is { } change)
             return RefusePr("BLOCKED: Agents do not change the repository's default branch; the default branch is the user's (DR 061).",
                 $"  Detected: {change.Form}",
                 "  Integrate reviewed work into its feature/* branch with dydo merge instead.");
 
-        var directory = CallDirectory(cwd, env);
+        if (routes.Count > 0 && NoGitAnswer(directory) is { } silent)
+            return RefusePr("BLOCKED: The guard cannot tell whether this git push updates the default branch, which is the user's (DR 061).",
+                $"  Detected: {routes[0].Form}", silent);
         foreach (var push in routes)
         {
             var tree = Path.GetFullPath(Path.Combine(directory, push.Directory ?? ""));
             if (PushedBranch(push.Destination!, tree) is { } branch && DefaultBranchMatch(branch, tree) is { } target)
                 return RefusePr($"BLOCKED: This git push updates {target}, the default branch, and the default branch is the user's (DR 061).",
                     $"  Detected: {push.Form}",
-                    "  Push your own branch and integrate it into its feature/* branch with dydo merge.");
+                    "  Push your own branch, open a PR from it and merge that with dydo merge.");
         }
         return null;
+    }
+
+    /// <summary>Why no git answers in the call's directory, and what to do about it, or null when one does.</summary>
+    private static string? NoGitAnswer(string directory)
+    {
+        var git = GitRunner.Run(directory, "version");
+        if (git.Ok)
+            return null;
+        return git.Started
+            ? $"  {git.Error}. Make the call from a folder where git runs."
+            : $"  {git.Error}. Put git on the PATH of the program that runs the guard, then retry.";
     }
 
     /// <summary>The directory a shell call runs in: the host's per-call cwd or workdir, else the session's, else the project root.</summary>

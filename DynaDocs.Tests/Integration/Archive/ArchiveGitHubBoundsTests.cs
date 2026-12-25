@@ -17,7 +17,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
 {
     private const int MiB = 1024 * 1024;
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds; exhaustion refuses)")]
     public async Task LookupPastThirtySeconds_KeepsTheTarget()
     {
@@ -30,7 +30,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         Assert.InRange(clock.Elapsed, TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(35));
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds: a slower answer inside them is read)")]
     public async Task LookupAnsweredInsideThirtySeconds_IsRead()
     {
@@ -43,7 +43,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         });
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data per connection; exhaustion refuses)")]
     [InlineData("one page past 8 MiB")]
     [InlineData("two pages of one listing, together past 8 MiB")]
@@ -63,7 +63,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         await AssertRefusedAsync(row, "archive", "branch", "topic");
     }
 
-    [Fact]
+    [SkippableFact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data: a response under it is read)")]
     public async Task ResponseUnderEightMiB_IsRead()
     {
@@ -73,7 +73,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         await AssertEligibleAsync("a 7 MiB listing");
     }
 
-    [Theory]
+    [SkippableTheory]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 100 pages per connection; exhaustion refuses)")]
     [InlineData(100, true)]
     [InlineData(101, false)]

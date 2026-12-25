@@ -35,9 +35,11 @@ changes as outstanding. Limit "current" to files you proved current against that
      skipping pre-releases (a `-` after the version) and peeled `^{}` refs. Read this skill at new:
      when it differs from the text you follow, follow new's from step 1, plus any rule the
      project added.
-   - CLI = `dydo version`. Older than new: update it with the tool that installed it and tell the
-     user: `npm install -g dydo` when `npm ls -g dydo` lists it, `dotnet tool update -g dydo` when
-     `dotnet tool list -g` does. From here on `dydo` is the updated CLI.
+   - CLI = `dydo version`. Older than new: update it and tell the user. When
+     `dotnet tool list -g` lists it: `dotnet tool update -g dydo`. Else, npm's included, which stops
+     at 3.5.1: `dotnet tool install -g dydo` with the .NET 10 SDK, 10.0.405 or later; without it, put
+     `dydo` from new's archive for the platform on `PATH`. Once that one runs, remove the old one:
+     `npm uninstall -g dydo` when `npm ls -g dydo` lists it. From here on `dydo` is the updated CLI.
 3. **Reference install.** Make an empty temp folder outside the project, with no `dydo.json` in
    any folder above it, and run `cd <temp> && dydo init all` as one command: init installs into
    its working directory and in the project refuses as already initialized; the guard passes a
@@ -48,10 +50,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    copies; `git grep` at each tag finds them. The reference shows where each lands.
 4. **Bases.** The merge set is every file a tag up to new tells a project to copy in its
    `README.md`, or holds among its sources, paired with the project file where the README or the
-   reference puts it, except every upstream skill's **test tree**: a `test` or `tests` folder
-   inside a `skills/<category>/<name>/` folder the clone holds at new. dydo keeps and runs those
-   upstream; a project-only skill's tests stay the project's. Leave out dydo's own
-   `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
+   reference puts it, except every upstream skill's **test tree**: the files a tag up to new holds
+   in a `test` or `tests` folder inside a `skills/<category>/<name>/` folder. dydo keeps and runs
+   those upstream; every other test file under `skills/` is the project's and stays. Leave out
+   dydo's own `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
    only through `init`'s sources.
 
    Each file's base is the upstream text it derives from: match each revision in
@@ -138,7 +140,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    - Project deleted a file upstream changed: ask the user.
    - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
      or deletes the file): follow the step instead of asking, and list it.
-   - A test tree (step 4) the project tracks: `git rm -r` it, edited or not, and list it.
+   - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
+     at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
+     holds the project's text: keep it, report it and ask the user, unless the last recorded update
+     says they kept it. Record their answer in step 9's report.
    - Remove directories the deletions leave empty.
    - A skill, or a doc under the docs root, that only the project has: leave it alone.
 
@@ -172,8 +177,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    - every skill the new release added (rename targets included), `dydo-principles` aside, and
      every project-only skill is linked in each of those folders;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
-   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists lies
-     in a project-only skill: the project tracks no upstream test tree;
+   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
+     project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
    - each protected file the user applied equals its merge result, line endings aside;
    - every file of the merge set has new's mode, and each one without project edits new's blob too.
      Stage the update, then compare `git ls-files -s -- <paths>` in the project with
@@ -235,9 +240,12 @@ asking, and report each such case as a dydo defect with its repro.
 
 **Tooling.**
 - Adaptations of dydo's own tooling: project files, beyond the skills and docs it took, derived
-  from a dydo repo file at a tag up to new (a copy of `gap_check.py` or `run_tests.py`, say),
+  from a dydo repo file at a tag up to new (a copy of `code_check.py` or `run_tests.py`, say),
   whatever their name. Follow that file from each one's base (step 4) to new (`git log --follow`,
   `git diff --find-renames <base> <new>`); list upstream's edits, rename or deletion to carry over.
+  Upstream split the file, leaving a forwarder or nothing at its path: keep the project's copy
+  whole, with its edits. `git show --stat` on the commit that shrank the file names the split
+  files; compare the copy with them together, and list their changes.
 - CLI: `dydo version` equals new.
 - Skill projection: step 8's link lines.
 - Entry file: where the reference writes it; step 7's `init` warnings name others for the user.

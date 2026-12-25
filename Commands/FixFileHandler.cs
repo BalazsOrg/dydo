@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using DynaDocs.Models;
+using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -15,6 +16,12 @@ internal static class FixFileHandler
         {
             if (PathUtils.IsKebabCase(doc.FileName))
                 continue;
+
+            if (Undecodable(doc) is { } reason)
+            {
+                conflicts.Add(reason);
+                continue;
+            }
 
             var newName = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
             var newPath = Path.Combine(Path.GetDirectoryName(doc.FilePath)!, newName);
@@ -40,17 +47,17 @@ internal static class FixFileHandler
         return (renamed, conflicts);
     }
 
-    public static (int converted, List<string> manualFixes) FixWikilinks(List<DocFile> docsToFix, List<DocFile> resolutionCorpus)
+    public static (int converted, List<string> manualFixes, List<string> undecodable) FixWikilinks(List<DocFile> docsToFix, List<DocFile> resolutionCorpus)
     {
         var linkResolver = new LinkResolver();
         var linksConverted = 0;
         var manualFixes = new List<string>();
+        var linked = docsToFix.Where(doc => doc.Links.Any(l => l.Type == LinkType.Wikilink)).ToList();
+        var undecodable = linked.Select(Undecodable).OfType<string>().ToList();
 
-        foreach (var doc in docsToFix)
+        foreach (var doc in linked.Where(doc => Undecodable(doc) == null))
         {
             var wikilinks = doc.Links.Where(l => l.Type == LinkType.Wikilink).ToList();
-            if (wikilinks.Count == 0) continue;
-
             var rewritten = new System.Text.StringBuilder(doc.Content.Length);
             var labels = new List<(int Start, int End, bool AfterUnresolved)>();
             var unresolvedEnd = -1;
@@ -90,8 +97,15 @@ internal static class FixFileHandler
             }
         }
 
-        return (linksConverted, manualFixes);
+        return (linksConverted, manualFixes, undecodable);
     }
+
+    // Written back, bytes the file's encoding cannot hold would become replacement characters (DYD-4413),
+    // so fix changes nothing about such a file. The reason why, or null for a file that decodes.
+    private static string? Undecodable(DocFile doc) =>
+        StoredText.Read(doc.FilePath) is { Exact: false } stored
+            ? $"{doc.RelativePath} - Left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8, then run 'dydo fix' again"
+            : null;
 
     public static List<string> FindManualFixes(List<DocFile> docs)
     {

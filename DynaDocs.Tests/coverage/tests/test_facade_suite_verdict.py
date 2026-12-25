@@ -11,7 +11,7 @@ import subprocess
 import sys
 import unittest
 
-from facade_fixture import COVERAGE, FacadeRepository, clean_environment
+from facade_fixture import COVERAGE, RUNNER_FILES, FacadeRepository, clean_environment
 
 VERDICT = {"exit": ["collectors", "suite", "facts", "suite_exit"],
            "failure": ["collectors", "suite", "findings", {"gate": "functional"}]}
@@ -124,34 +124,40 @@ class ExampleSyncTests(unittest.TestCase):
         self.tools = self.facade.scratch / "sync"
         self.tools.mkdir()
         shutil.copy2(COVERAGE / "sync_testing_example.py", self.tools / "sync_testing_example.py")
-        self.source = self.tools / "gap_check.py"
-        self.source.write_bytes(b"canonical\r\nrunner\n")
-        self.target = self.facade.scratch / "reference/gap-check.example.py"
+        for name in RUNNER_FILES:
+            (self.tools / name).write_bytes(name.encode() + b"\r\nrunner\n")
+        self.target = self.facade.scratch / "reference/example"
 
     def sync(self, *arguments):
-        command = [sys.executable, "-I", str(self.tools / "sync_testing_example.py"), "--source", str(self.source),
+        command = [sys.executable, "-I", str(self.tools / "sync_testing_example.py"), "--source", str(self.tools),
                    "--target", str(self.target), *arguments]
         return subprocess.run(command, capture_output=True, text=True, timeout=60,
                               env=clean_environment(self.facade.scratch, self.facade.bin))
 
     def test_check_exits_2_until_the_example_carries_the_canonical_bytes(self):
-        """Job: contract: testing-facade.md Manifest and adaptation, --check exits 2 when the example differs or is missing; a sync writes the canonical bytes, after which --check exits 0"""
+        """Job: contract: testing-facade.md Manifest and adaptation, --check exits 2 when any file of the example differs, in line endings too, or is missing; a sync writes the canonical bytes, after which --check exits 0"""
         missing = self.sync("--check")
-        self.target.parent.mkdir()
-        self.target.write_bytes(b"canonical\nrunner\n")
-        differs = self.sync("--check")
         written = self.sync()
+        (self.target / RUNNER_FILES[-1]).write_bytes(RUNNER_FILES[-1].encode() + b"\nrunner\n")
+        differs = self.sync("--check")
+        repaired = self.sync()
         matches = self.sync("--check")
 
-        self.assertEqual((2, 2, 0, 0), (missing.returncode, differs.returncode, written.returncode, matches.returncode))
-        self.assertEqual(b"canonical\r\nrunner\n", self.target.read_bytes())
-        self.assertEqual(["gap-check.example.py"], sorted(path.name for path in self.target.parent.iterdir()))
+        self.assertEqual((2, 0, 2, 0, 0), (missing.returncode, written.returncode, differs.returncode, repaired.returncode, matches.returncode))
+        self.assertEqual({name: name.encode() + b"\r\nrunner\n" for name in RUNNER_FILES},
+                         {path.name: path.read_bytes() for path in self.target.iterdir()})
 
     def test_the_repository_example_is_the_canonical_runner(self):
-        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/gap-check.example.py is the derived copy of the canonical runner"""
-        example = Path(COVERAGE).parents[1] / "dydo/reference/gap-check.example.py"
+        """Job: contract: testing-facade.md Manifest and adaptation, dydo/reference/code-check-example holds the derived copy of the canonical runner, a manifest and a .gitignore, nothing else, and starts there as it stands"""
+        example = Path(COVERAGE).parents[1] / "dydo/reference/code-check-example"
+        started = subprocess.run([sys.executable, "-B", str(example / "code_check.py"), "capabilities"],
+                                 capture_output=True, text=True, timeout=60)
 
-        self.assertEqual((COVERAGE / "gap_check.py").read_bytes(), example.read_bytes())
+        self.assertEqual({*RUNNER_FILES, "code_check.json", ".gitignore"}, {path.name for path in example.iterdir()} - {"__pycache__"})
+        for name in RUNNER_FILES:
+            self.assertEqual((COVERAGE / name).read_bytes(), (example / name).read_bytes(), name)
+        self.assertNotIn("Traceback", started.stderr)
+        self.assertIn("test: ", started.stdout)
 
 
 if __name__ == "__main__":

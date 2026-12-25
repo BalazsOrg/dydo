@@ -9,7 +9,7 @@ The shared workflow below is portable policy; execution still needs a project's 
 This repository's current facade has no `--feature`, `--plan`, `--heavy` or Ripple support.
 Coverage is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md)
 G1 and its 2026-12-09 amendment), and no stage or process collects it by default. When a report is
-wanted, `gap_check.py report coverage`, narrowed at most to whole stacks with `--stack`, measures
+wanted, `code_check.py report coverage`, narrowed at most to whole stacks with `--stack`, measures
 each selected stack's whole suite; the manual `Coverage` workflow produces the same reports on
 hosted Linux and Windows. A coverage run fails only when its own tests fail.
 Map the required selection to existing project selectors/adapters and record the commands in the

@@ -79,11 +79,12 @@ internal static partial class CommandPosition
     /// The index of the program word in <paramref name="words"/> (the count when there is none). Each
     /// VAR=value word skipped is added to <paramref name="assignments"/> when it is given, in order with
     /// env's own changes: -u/--unset NAME as (NAME, ""), -i as (<see cref="AllVariables"/>, ""). env
-    /// -S/--split-string runs a string, so env is then the program (<see cref="ScriptOf"/>).
+    /// -S/--split-string runs a string, so env is then the program (<see cref="ScriptOf"/>). The reading starts at
+    /// <paramref name="from"/>, and with <paramref name="stopAtEnv"/> any env is the program, for <see cref="EnvCall"/> to read.
     /// </summary>
-    public static int Skip(IReadOnlyList<string> words, List<(string Name, string Value)>? assignments = null)
+    public static int Skip(IReadOnlyList<string> words, List<(string Name, string Value)>? assignments = null, int from = 0, bool stopAtEnv = false)
     {
-        var at = 0;
+        var at = from;
         while (at < words.Count)
         {
             var name = ProgramName(words[at]);
@@ -95,7 +96,7 @@ internal static partial class CommandPosition
             }
             else if (Keywords.Contains(name))
                 at++;
-            else if (name == "env" && EnvSplitString(words, at + 1) != null)
+            else if (name == "env" && (stopAtEnv || EnvSplitString(words, at + 1) != null))
                 break;
             else if (Runners.TryGetValue(name, out var valueOptions))
                 at = SkipRunnerOptions(words, at + 1, valueOptions, takesOperand: name == "timeout", name == "env" ? assignments : null);

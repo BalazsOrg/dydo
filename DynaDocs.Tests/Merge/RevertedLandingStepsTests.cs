@@ -106,7 +106,7 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
 
     // The branch builds on two landings: its own twice, or those of the two tickets it is stacked on.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("every landing the branch builds on counts, not only the nearest")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("every landing the branch builds on counts, not only the nearest"), Trap("a reverted landing behind the nearest one was missed")]
     [Trait("Job", "contract: 4.0.0 spec R22 (every landing the branch builds on counts, not only the nearest); trap: DYD-3922 1")]
     [InlineData("the first", null)]
     [InlineData("both", null)]
@@ -129,7 +129,7 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
 
     // A ticket merged into an integration branch that landed; the revert takes out just that ticket's merge.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target"), Trap("a revert inside a landing was missed, or one that took nothing away refused the merge")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target); trap: DYD-3922 2, LC pull request 228")]
     [InlineData(false)]
     [InlineData(true)]
@@ -160,7 +160,7 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
     // The branch reverted its landed commits itself. git leaves them out whether or not it then brought them back, so it is
     // refused either way, and the steps land what the branch holds: the work again, or without what it dropped.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch that reverted its own landed work is refused, and the steps land what it holds")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch that reverted its own landed work is refused, and the steps land what it holds"), Trap("a branch that reverted its own landed work merged without it")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch that reverted its own landed work is refused, and the steps land what it holds); trap: DYD-3988")]
     [InlineData("committed again with a fix")]
     [InlineData("picked back before the target's revert")]
@@ -186,7 +186,7 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
 
     // The process run twice: the steps' restore lands beside the repair, and that second merge is reverted too.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a restore reverted with the merge that carried it restores nothing")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a restore reverted with the merge that carried it restores nothing"), Trap("a restore that was itself reverted still counted as one")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a restore reverted with the merge that carried it restores nothing); trap: DYD-3922 3")]
     [InlineData("the ticket went on")]
     [InlineData("the ticket was reset to its first head")]

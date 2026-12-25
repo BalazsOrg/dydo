@@ -1,5 +1,6 @@
 namespace DynaDocs.Commands;
 
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using DynaDocs.Models;
@@ -21,7 +22,11 @@ public static partial class GuardCommand
             {
                 if (IsWarn(nudge)) continue;
                 var verdict = EnforceNudge(nudge, match);
-                if (verdict != null) return verdict;
+                if (verdict == null) continue;
+                // A message that repeats the agent's words holds only the matched part (DYD-4422).
+                if (match.Index > 0 && nudge.Message.Contains('$'))
+                    Console.Error.WriteLine("  Change only that part of your command. What stands before it, such as a cd, still belongs to it.");
+                return verdict;
             }
             return null;
         }
@@ -70,7 +75,7 @@ public static partial class GuardCommand
     {
         foreach (var nudge in MergeSystemNudges(env.Config?.Nudges))
         {
-            if (!nudge.IsCommandMatch || CompileNudgePattern(nudge.Pattern) is not { } pattern)
+            if (!nudge.IsCommandMatch || CompiledNudge(nudge.Pattern) is not { } pattern)
                 continue;
 
             var match = nudge.Pattern switch
@@ -141,8 +146,17 @@ public static partial class GuardCommand
 
     private static readonly TimeSpan NudgeMatchTimeout = TimeSpan.FromMilliseconds(250);
 
+    // A pattern's text alone decides how it compiles, so no change to dydo.json makes an entry stale (DYD-1215).
+    private static readonly ConcurrentDictionary<string, Regex?> CompiledNudges = new(StringComparer.Ordinal);
+
+    /// <summary>Told each nudge pattern as it is compiled, so a test can count them; unset outside tests.</summary>
+    internal static Action<string>? NudgeCompiling { get; set; }
+
+    private static Regex? CompiledNudge(string pattern) => CompiledNudges.GetOrAdd(pattern, CompileNudgePattern);
+
     private static Regex? CompileNudgePattern(string pattern)
     {
+        NudgeCompiling?.Invoke(pattern);
         try
         {
             if (ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern))

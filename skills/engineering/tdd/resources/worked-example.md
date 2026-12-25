@@ -59,10 +59,10 @@ The three runs below were recorded on the test as it stands, with the trap as a 
 
 ## The runner
 
-dydo's runner is the testing facade `DynaDocs.Tests/coverage/gap_check.py`. `test --stack dotnet` runs the .NET suite in an isolated git worktree, with your uncommitted changes copied in, so a planted bug is tested without a commit. Arguments after `--` go to `dotnet test`; `--filter` selects the tests. The test row needs only the Python standard library, so the pinned interpreter or any CPython 3.14 runs it. Run it under the host's gate lock and memory cap, as testing-strategy's Runner prerequisites and shared hosts says.
+dydo's runner is the testing facade `DynaDocs.Tests/coverage/code_check.py`. `test --stack dotnet` runs the .NET suite in an isolated git worktree, with your uncommitted changes copied in, so a planted bug is tested without a commit. Arguments after `--` go to `dotnet test`; `--filter` selects the tests. The test row needs only the Python standard library, so the pinned interpreter or any CPython 3.14 runs it. Run it under the host's gate lock and memory cap, as testing-strategy's Runner prerequisites and shared hosts says.
 
 ```bash
-python3.14 DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- \
+python3.14 DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- \
   --filter "FullyQualifiedName~DynaDocs.Tests.Rules.OffLimitsRuleTests"
 ```
 

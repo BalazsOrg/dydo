@@ -15,11 +15,14 @@ internal static class PrReadyCheck
 
     /// <summary>
     /// Every reason the tree at <paramref name="directory"/> is not ready, or null when it is not a git
-    /// work tree (or git cannot run).
+    /// work tree. A git that cannot start is a reason: nobody can tell what the tree holds.
     /// </summary>
     public static List<string>? TreeProblems(string directory)
     {
-        if (!GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree").Text.StartsWith("true", StringComparison.Ordinal))
+        var inside = GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree");
+        if (!inside.Started)
+            return [inside.Unchecked];
+        if (!inside.Text.StartsWith("true", StringComparison.Ordinal))
             return null;
 
         var problems = StatusProblems(GitRunner.Run(directory, "status", "--porcelain=v1", "-z", "--untracked-files=all"));
@@ -67,7 +70,10 @@ internal static class PrReadyCheck
             return "HEAD has no upstream; push the branch with git push -u";
 
         var name = upstream.Text.Trim();
-        var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
+        var compared = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}");
+        var counts = compared.Text.Split();
+        if (!compared.Ok || counts.Length < 2)
+            return $"HEAD cannot be compared with its upstream {name}: {compared.Error}";
         if (counts is ["0", "0", ..])
             return null;
         // It holds no path, since the caller names the tree. A plain merge would replace an ignored file in

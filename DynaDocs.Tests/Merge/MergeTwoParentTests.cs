@@ -1,7 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using System.Text.Json.Nodes;
-using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using DynaDocs.Utils;
 using Dytest.TestTags;
 using static FakeGitHub;
@@ -25,7 +25,7 @@ public sealed class MergeTwoParentTests : IDisposable
     public void Dispose() => _s.Dispose();
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("where GitHub would fast-forward, a two-parent commit lands on the pin through an unforced updateRefs from the pin")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("where GitHub would fast-forward, a two-parent commit lands on the pin through an unforced updateRefs from the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (where GitHub would fast-forward, a two-parent commit lands on the pin through an unforced updateRefs from the pin)")]
     public void APinInTheShasHistory_LandsATwoParentCommit()
     {
@@ -51,7 +51,7 @@ public sealed class MergeTwoParentTests : IDisposable
 
     // DYD-523 review round 1: an unforced fast-forward would still have taken a tip moved into the SHA's history.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a base that moved meanwhile, even into the SHA's history, fails the move and is refused, nothing merged")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a base that moved meanwhile, even into the SHA's history, fails the move and is refused, nothing merged"), Trap("a base that moved into the history of the merge was moved on unseen")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a base that moved meanwhile, even into the SHA's history, fails the move and is refused, nothing merged); trap: DYD-523 r1")]
     [InlineData(true)]
     [InlineData(false)]
@@ -70,7 +70,7 @@ public sealed class MergeTwoParentTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a base gone before the ref move is refused, nothing merged")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a base gone before the ref move is refused, nothing merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a base gone before the ref move is refused, nothing merged)")]
     public void ABaseGoneBeforeTheRefMove_IsRefused()
     {
@@ -85,7 +85,7 @@ public sealed class MergeTwoParentTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a failed move with the base still at the pin is a tool error with GitHub's message")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a failed move with the base still at the pin is a tool error with GitHub's message")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a failed move with the base still at the pin is a tool error with GitHub's message)")]
     [InlineData(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "Repository rule violations found" } ] }""", "Repository rule violations found")]
     [InlineData(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "one" }, { "type": "FORBIDDEN" } ] }""", "one; an unnamed error")]
@@ -111,7 +111,7 @@ public sealed class MergeTwoParentTests : IDisposable
 
     // DYD-535 was found on this path: GitHub had not yet marked the PR merged after the hand-built merge moved the ref.
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no"), Trap("a hand-built merge GitHub had not marked yet was reported as not merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no); trap: DYD-535")]
     [InlineData("marked at once", "yes", 0)]
     [InlineData("marked on the third reread", "yes", 2)]
@@ -135,7 +135,7 @@ public sealed class MergeTwoParentTests : IDisposable
 
     // The re-read finds the ref on the merge commit: the move landed, though its answer was lost.
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge that succeeded exits 0, read from the ref when the move's answer was lost")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a merge that succeeded exits 0, read from the ref when the move's answer was lost")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a merge that succeeded exits 0, read from the ref when the move's answer was lost)")]
     public void AMoveWhoseAnswerWasLostButLanded_IsMerged()
     {
@@ -151,7 +151,7 @@ public sealed class MergeTwoParentTests : IDisposable
 
     // Another merge landed on top before the re-read: the ref holds the merge commit without being at it.
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged)")]
     public void AMoveWhoseAnswerWasLost_UnderALaterMerge_IsMerged()
     {
@@ -167,7 +167,7 @@ public sealed class MergeTwoParentTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the pin only refuses: every write targets the PR's base on the pin, and a pin off the tip writes nothing")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the pin only refuses: every write targets the PR's base on the pin, and a pin off the tip writes nothing"), Trap("a pin off the tip still led to a write")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the pin only refuses: every write targets the PR's base on the pin, and a pin off the tip writes nothing); trap: DYD-523")]
     [InlineData(false, Tip, 0)]
     [InlineData(true, Tip, 0)]

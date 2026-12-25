@@ -31,7 +31,8 @@ A new entry copies the shape of the entries beside it.
 
 A **tool entry** is an H3 named for the package, with:
 
-- **Registry:** where the package comes from (NuGet, npm, PyPI), or the SDK that ships it.
+- **Registry:** where the package comes from (NuGet, npm, PyPI, a dydo release on GitHub), or the
+  SDK that ships it.
 - **Add it:** the exact lines that reference it, and the file they go in. A third-party version
   reads `<version>`, the project's choice; a dydo package's version reads `<dydo version>`.
 - **Rules:** the rule entries it provides on this page. A dydo package lists the rules it carries,

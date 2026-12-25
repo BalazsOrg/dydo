@@ -53,8 +53,8 @@ public static partial class PrReadyCommand
         else if (opening)
             problems = [.. problems, "--opening needs --body <file>, the PR body to check"];
 
-        // The explained-code scan and the token-limit gate read dydo.json; one they cannot parse makes
-        // the tree not ready.
+        // The explained-code scan and the token-limit gate read dydo.json, and the gate asks git; one they
+        // cannot parse, or a git that gives no answer, makes the tree not ready.
         try
         {
             foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
@@ -62,9 +62,9 @@ public static partial class PrReadyCommand
             if (tree != null)
                 problems = [.. problems, .. TokenLimitGate.Changed(directory, baseRef).Problems()];
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
         {
-            // The tree check may already have reported the same dydo.json.
+            // The tree check may already have reported the same dydo.json or git.
             problems = [.. problems.Union([ex.Message])];
         }
 

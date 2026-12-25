@@ -21,7 +21,7 @@ import unittest
 from facade_fixture import COVERAGE, FacadeRepository, git
 
 REAL = ("gate_adapter.py", "gate_run.py", "gate_policy.py", "gate_versions.py", "python_suite.py", "run_tests.py", "inventory.py",
-        "gate_inventory.py")
+        "gate_inventory.py", "sync_testing_example.py")
 
 COLLECTORS = '''import json, os, sys
 from pathlib import Path

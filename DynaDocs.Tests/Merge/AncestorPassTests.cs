@@ -84,7 +84,7 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a hand-shaped sync needs a fresh Review, also under a later clean one")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a hand-shaped sync needs a fresh Review, also under a later clean one"), Trap("a later clean sync hid a hand-shaped one, and the old PASS stood")]
     [Trait("Job", "contract: 4.0.0 spec R24 and R19 (a hand-shaped sync needs a fresh Review, also under a later clean one); trap: DYD-2855")]
     [InlineData(false)]
     [InlineData(true)]

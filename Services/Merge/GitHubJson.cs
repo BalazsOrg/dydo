@@ -15,8 +15,18 @@ internal static class GitHubJson
         return node;
     }
 
-    public static string? Text(JsonNode? node, params string[] path) =>
-        At(node, path) is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    public static string? Text(JsonNode? node, params string[] path)
+    {
+        try
+        {
+            return At(node, path) is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // JSON can write half of a character, which is no text.
+            return null;
+        }
+    }
 
     public static bool Flag(JsonNode? node, params string[] path) =>
         At(node, path) is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;

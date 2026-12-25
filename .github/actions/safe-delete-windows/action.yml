@@ -23,10 +23,10 @@ runs:
         New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
     - name: Discover native archive tests within the facade memory cap
       shell: pwsh
-      run: python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet -- --filter $env:ARCHIVE_FILTER --list-tests
+      run: python DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- --filter $env:ARCHIVE_FILTER --list-tests
     - name: Native archive guard proof
       shell: pwsh
       run: >-
-        python DynaDocs.Tests/coverage/gap_check.py test --stack dotnet --
+        python DynaDocs.Tests/coverage/code_check.py test --stack dotnet --
         --filter $env:ARCHIVE_FILTER --logger 'trx;LogFileName=safe-delete-windows.trx' --logger 'console;verbosity=normal'
         --results-directory '${{ github.workspace }}/TestResults/safe-delete-windows'

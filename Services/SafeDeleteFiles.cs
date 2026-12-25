@@ -118,8 +118,10 @@ internal static class SafeDeleteFiles
         }
     }
 
+    // Git calls a folder a repository only when it holds a HEAD, so git, a process each time, is asked only then.
     private static void RefuseNestedGitDirectory(string directory)
     {
+        if (new FileInfo(Path.Combine(directory, "HEAD")) is { Exists: false, LinkTarget: null }) return;
         var result = SafeDeleteGit.Read(directory, "rev-parse", "--resolve-git-dir", directory);
         if (result.Ok)
             throw new InvalidDataException($"Initialized nested repository is unsupported: {directory}. Preserve its Git dependencies independently and move it outside the target worktree before retrying.");
@@ -168,6 +170,7 @@ internal static class SafeDeleteFiles
     internal static void Validate(IReadOnlyList<SafeDeleteFile> files, string root)
     {
         var paths = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var folders = files.Where(file => file.Kind == "directory").Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
         foreach (var file in files)
         {
             SafeDeletePaths.Child(root, file.Path);
@@ -179,7 +182,7 @@ internal static class SafeDeleteFiles
             var parent = Path.GetDirectoryName(file.Path)?.Replace('\\', '/');
             while (!string.IsNullOrEmpty(parent))
             {
-                if (!files.Any(f => f.Path == parent && f.Kind == "directory")) throw new InvalidDataException("Archive file has an unsafe parent");
+                if (!folders.Contains(parent)) throw new InvalidDataException("Archive file has an unsafe parent");
                 parent = Path.GetDirectoryName(parent)?.Replace('\\', '/');
             }
         }
