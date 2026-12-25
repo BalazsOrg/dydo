@@ -112,7 +112,7 @@ public sealed class GuardRoutesPrReadyTreeTests
         using var row = new GuardRoutesPrReadyCase(initialised: true);
         var body = Path.Combine("dydo", "agents", "workspace", "pr-body-DYD-1.md");
         row.Write(row.Tree, body,
-            "Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n");
+            "Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n");
 
         var run = row.Run("pr-ready", "--body", body);
 
@@ -284,7 +284,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     {
         using var row = new GuardRoutesPrReadyCase();
         string[] args = withBody
-            ? ["pr-ready", "--body", row.Body("Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123\n")]
+            ? ["pr-ready", "--body", row.Body("Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n")]
             : ["pr-ready"];
 
         var run = row.Run(args);

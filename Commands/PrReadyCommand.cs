@@ -85,6 +85,9 @@ public static partial class PrReadyCommand
         return ExitCodes.Success;
     }
 
+    private const string ExpectedPass = "expected PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link> "
+        + "(code, docs or merge; 7–40 hex digits per SHA; base optional; optional candidate:/base: colons; hyphen, en dash or em dash after PASS)";
+
     private static List<string> BodyFileProblems(string bodyFile, bool opening)
     {
         if (!File.Exists(bodyFile))
@@ -96,18 +99,31 @@ public static partial class PrReadyCommand
             problems.Add("the body names no ticket key, such as DYD-123");
         if (opening)
         {
-            if (IndependentReview.PendingProblem(body) is { } problem)
-                problems.Add(problem);
+            if (IndependentReview.PendingProblem(body) is { } pending)
+                problems.Add(pending);
         }
         else if (!IndependentReview.HasSection(body))
             problems.Add("the body has no '## Independent review' section");
-        else if (!IndependentReview.Parse(body).Any(verdict => verdict is
-                     { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }))
-            problems.Add("the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block with usable fields; "
-                + "expected PASS - rubric/type: code; candidate <SHA>; base <SHA> "
-                + "(code, docs or merge; 7–40 hex digits per SHA; base optional; optional candidate:/base: colons; hyphen, en dash or em dash after PASS)");
+        else if (PassProblem(IndependentReview.Parse(body)) is { } problem)
+            problems.Add($"{problem}; {ExpectedPass}");
         return problems;
     }
+
+    // Merge takes a commit only when each usable PASS line for it names one Review ticket; which commit it will read is not known here.
+    private static string? PassProblem(List<ReviewVerdict> verdicts)
+    {
+        var passes = verdicts.Where(verdict => verdict is { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }).ToList();
+        if (passes.Count == 0)
+            return "the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block with usable fields";
+        var unnamed = passes.Where(pass => pass.Reviews is not [_]).ToList();
+        return passes.Exists(pass => !unnamed.Exists(other => SameCommit(other.Candidate!, pass.Candidate!)))
+            ? null
+            : $"the PASS for {unnamed[0].Candidate} does not name one Review ticket";
+    }
+
+    // One SHA may be written shorter than the other.
+    private static bool SameCommit(string one, string other) =>
+        one.StartsWith(other, StringComparison.Ordinal) || other.StartsWith(one, StringComparison.Ordinal);
 
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]*-\d+\b")]
     private static partial Regex TicketKeyRegex();
