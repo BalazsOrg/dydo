@@ -23,7 +23,14 @@ name a folder (a character no path or file name can hold, a part longer than a f
 guard refuses every call until it is fixed, with
 `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
 stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
-reports the tree not ready.
+reports the tree not ready. A `dydo.json` that cannot be opened reads the same way.
+
+`dydo check`, `fix`, `graph`, `index` without a path, `token-limit`, and `dydo pr-ready`'s `explains:`
+warnings and token-limit gate look for `dydo.json` no higher than the git repository they work in. A repository
+inside a project that is not one of its submodules is a project of its own: without a `dydo.json` it
+has its own `docs/`, or no docs folder, and the default token limit. A folder and a submodule belong
+to the project above them. The guard and the other commands still read the nearest `dydo.json`
+above, across repositories.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
 a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`

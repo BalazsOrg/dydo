@@ -125,6 +125,21 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-1791 a docs folder with a newline in its name")]
+    public void Proof_ADocsFolderWithANewlineInItsName_IsChecked()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var docs = new DocsCase("""{"version":1,"structure":{"root":"manual\narchive"},"scanExclude":["_system/.local/","agents/"]}""");
+        Directory.Move(docs.Docs, docs.At("manual\narchive"));
+        docs.WriteFile("manual\narchive/project/changelog/gate.log", "gate output\n");
+        docs.Publish();
+
+        var (_, ready) = docs.Expect(1, "pr-ready");
+
+        Assert.Contains("archive/project/changelog/gate.log", ready);
+    }
+
+    [Fact]
     [Trait("Job", "contract: changelog-evidence.md (applies to a command run from a subdirectory)")]
     public void ACommandRunFromASubdirectory_IsRefused()
     {

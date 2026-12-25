@@ -13,16 +13,48 @@ public class ConfigService : IConfigService
     public const string DefaultRoot = ConfigFileLocator.DefaultRoot;
 
     private readonly Dictionary<string, string?> _configFileCache = new();
+    private readonly string? _repositoryStart;
+
+    public ConfigService()
+    {
+    }
+
+    private ConfigService(string repositoryStart) => _repositoryStart = repositoryStart;
+
+    public static ConfigService WithinRepositoryOf(string start) => new(start);
 
     public string? FindConfigFile(string? startPath = null)
     {
-        var cacheKey = startPath ?? Environment.CurrentDirectory;
+        var cacheKey = _repositoryStart ?? startPath ?? Environment.CurrentDirectory;
         if (_configFileCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var result = ConfigFileLocator.WalkUpForFile(cacheKey, ConfigFileName);
+        var result = _repositoryStart == null
+            ? ConfigFileLocator.WalkUpForFile(cacheKey, ConfigFileName)
+            : WalkUpToRepositoryRoot(cacheKey);
         _configFileCache[cacheKey] = result;
         return result;
+    }
+
+    private static string? WalkUpToRepositoryRoot(string start)
+    {
+        for (var folder = new DirectoryInfo(start); folder != null; folder = folder.Parent)
+        {
+            var config = Path.Combine(folder.FullName, ConfigFileName);
+            if (File.Exists(config))
+                return config;
+            if (IsIndependentRepository(folder.FullName))
+                break;
+        }
+        return null;
+    }
+
+    internal static bool IsIndependentRepository(string folder)
+    {
+        if (!Path.Exists(Path.Combine(folder, ".git")))
+            return false;
+        var superproject = GitRunner.Run(folder, "rev-parse", "--show-superproject-working-tree");
+        return !superproject.Ok || superproject.Text.Trim().Length == 0;
     }
 
     /// <summary>
@@ -127,7 +159,7 @@ public class ConfigService : IConfigService
     private static string NamedParts(string root)
     {
         const string extendedUnc = @"\\?\UNC\";
-        if (root.StartsWith(extendedUnc, StringComparison.OrdinalIgnoreCase))
+        if (OperatingSystem.IsWindows() && root.StartsWith(extendedUnc, StringComparison.OrdinalIgnoreCase))
             return root[extendedUnc.Length..];
         var prefix = Path.GetPathRoot(root) ?? "";
         var unc = prefix.StartsWith(@"\\") && !prefix.StartsWith(@"\\?\") && !prefix.StartsWith(@"\\.\");

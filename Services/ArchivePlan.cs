@@ -1,7 +1,6 @@
 namespace DynaDocs.Services;
 
-using System.Text.Json;
-using DynaDocs.Serialization;
+using System.Text;
 
 /// <summary>
 /// What a worktree holds that removal would lose: tracked changes against HEAD (staged or not),
@@ -92,18 +91,11 @@ internal sealed record ArchivePlan(
     /// </summary>
     public static IReadOnlyList<string>? EvidenceRoots(string worktree, string? head, out string? reason)
     {
-        var texts = ConfigTexts(worktree, head, out reason);
+        var configured = ConfiguredRoots(worktree, head, out reason);
         if (reason != null)
             return null;
         var roots = new List<string?> { GitSpelling(worktree, ConfigService.DefaultRoot) };
-        foreach (var (source, json) in texts)
-        {
-            var root = RootIn(json, source, out reason);
-            if (reason != null)
-                return null;
-            if (root != null)
-                roots.Add(GitSpelling(worktree, root));
-        }
+        roots.AddRange(configured.Where(root => root.Length > 0).Select(root => GitSpelling(worktree, root)));
 
         return [.. roots.OfType<string>().Distinct(StringComparer.Ordinal)];
     }
@@ -128,34 +120,52 @@ internal sealed record ArchivePlan(
 
     private static string AgentsFolder(string root) => root.Length == 0 ? "agents/" : $"{root}/agents/";
 
-    // HEAD's dydo.json and the working tree's, each where it exists; reason is set when one exists but
-    // cannot be read.
-    private static List<(string Source, string Json)> ConfigTexts(string worktree, string? head, out string? reason)
+    // The structure roots HEAD's dydo.json and the working tree's name, each where it exists; reason is
+    // set when one exists but cannot be read.
+    private static List<string> ConfiguredRoots(string worktree, string? head, out string? reason)
     {
         reason = null;
-        var texts = new List<(string Source, string Json)>();
+        var roots = new List<string>();
         var name = ConfigService.ConfigFileName;
         var atHead = head == null ? null : ReadAt(worktree, head, name);
         if (atHead is { Ok: false })
         {
             reason = $"git could not read {name} at HEAD ({atHead.Error}), so the evidence folders to archive are unknown";
-            return texts;
+            return roots;
         }
 
-        if (atHead != null)
-            texts.Add(($"{name} at HEAD", atHead.Text));
-        var path = Path.Combine(worktree, name);
+        var source = $"{name} at HEAD";
         try
         {
+            if (atHead != null)
+                roots.Add(ConfigService.Parse(Utf8(atHead.Output).TrimStart('\uFEFF')).Structure.Root);
+            source = $"the working tree's {name}";
+            var path = Path.Combine(worktree, name);
             if (File.Exists(path))
-                texts.Add(($"the working tree's {name}", File.ReadAllText(path)));
+                roots.Add(ConfigService.ReadFile(path).Structure.Root);
+        }
+        catch (InvalidDataException ex)
+        {
+            reason = $"{source} cannot be parsed ({ex.Message}), so the evidence folders to archive are unknown";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            reason = $"the working tree's {name} could not be read ({ex.Message}), so the evidence folders to archive are unknown";
+            reason = $"{source} could not be read ({ex.Message}), so the evidence folders to archive are unknown";
         }
 
-        return texts;
+        return roots;
+    }
+
+    private static string Utf8(byte[] bytes)
+    {
+        try
+        {
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (DecoderFallbackException ex)
+        {
+            throw new InvalidDataException($"dydo.json is not valid utf-8: {ex.Message}", ex);
+        }
     }
 
     // The file at commit, or null when the commit has none. Both reads leave the index alone.
@@ -165,24 +175,6 @@ internal sealed record ArchivePlan(
         if (!listed.Ok)
             return listed;
         return listed.Output.Length == 0 ? null : GitRunner.Run(worktree, "show", $"{commit}:{name}");
-    }
-
-    // The structure root a dydo.json names, as written; null when it names none.
-    private static string? RootIn(string json, string source, out string? reason)
-    {
-        reason = null;
-        try
-        {
-            var config = JsonSerializer.Deserialize(json.TrimStart('\uFEFF'), DydoConfigJsonContext.Default.DydoConfig)
-                ?? throw new JsonException("it holds no object");
-            var root = config.Structure?.Root;
-            return string.IsNullOrEmpty(root) ? null : root;
-        }
-        catch (JsonException ex)
-        {
-            reason = $"{source} cannot be parsed ({ex.Message}), so the evidence folders to archive are unknown";
-            return null;
-        }
     }
 
     private static List<string> WithoutLinks(string worktree, string[] paths, List<ArchiveLink> links)

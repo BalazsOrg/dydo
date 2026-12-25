@@ -27,7 +27,8 @@ internal static class ExplainsCheck
     {
         var docsRoot = DocsFolder.Find(directory);
         if (docsRoot == null) return [];
-        return Warnings(new DocScanner(new MarkdownParser()).ScanDirectory(docsRoot), docsRoot, baseRef);
+        var scanner = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(directory));
+        return Warnings(scanner.ScanDirectory(docsRoot), docsRoot, baseRef);
     }
 
     public static List<string> Warnings(List<DocFile> docs, string docsRoot, string? baseRef)
