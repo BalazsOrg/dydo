@@ -170,14 +170,19 @@ describe('buildMapModel edges', () => {
 });
 
 describe('the columns of a level', () => {
-  // Job: trap: DYD-4685, this froze the page for 12 seconds; it takes a few milliseconds, against the runner's limit of 5 seconds
-  it('stand every late blocker of a 250-ticket chain right beside what it blocks', () => {
-    const chain = Array.from({ length: 250 }, (_, index) => `c${String(index)}`);
-    const late = Array.from({ length: 250 }, (_, index) => ({ id: `late${String(index)}`, blocked: 249 - (index % 5) }));
-    const links = [...chain.slice(1).map((id, index) => blocks(chain[index] ?? '', id)), ...late.map(({ id, blocked }) => blocks(id, `c${String(blocked)}`))];
-    const { levels } = buildMapModel(makeGraph([...chain, ...late.map(({ id }) => id)].map((id) => makeIssue(id)), links), expanded);
+  // Job: trap: DYD-4685 and DYD-4696, two forms of this step stopped the page on this shape for 26 seconds and longer. It
+  // takes about a tenth of a second, against the runner's limit of 5 seconds.
+  it('stand every late blocker of a long chain right before the first ticket it blocks, also behind a long side chain', () => {
+    // Named so that the late blockers come last, as the newest: only then did the step go over the side chain again for each.
+    const named = (letter: string, length: number) => Array.from({ length }, (_, index) => `${letter}${String(index).padStart(4, '0')}`);
+    const [chain, side, late] = [named('a', 1200), named('b', 600), named('c', 600)];
+    const inARow = (ids: string[]) => ids.slice(1).map((id, index) => blocks(ids[index] ?? '', id));
+    const firstBlocked = (index: number) => 1198 - (index % 300);
+    const intoTheChain = late.flatMap((id, index) => [blocks(side.at(-1) ?? '', id), blocks(id, chain[firstBlocked(index)] ?? ''), blocks(id, chain.at(-1) ?? '')]);
+    const issues = [...chain, ...side, ...late].map((id) => makeIssue(id));
+    const { levels } = buildMapModel(makeGraph(issues, [...inARow(chain), ...inARow(side), ...intoTheChain]), expanded);
     const columns = levels[0]?.order.mainline?.columns;
     expect(chain.map((id) => columns?.get(id))).toEqual(chain.map((_, index) => index));
-    expect(late.map(({ id }) => columns?.get(id))).toEqual(late.map(({ blocked }) => blocked - 1));
+    expect(late.map((id) => columns?.get(id))).toEqual(late.map((_, index) => firstBlocked(index) - 1));
   });
 });
