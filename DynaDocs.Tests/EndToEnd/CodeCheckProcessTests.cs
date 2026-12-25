@@ -168,27 +168,32 @@ public sealed class CodeCheckProcessTests : IDisposable
         }
     }
 
-    public static TheoryData<string, string> BrokenConfigurations => new()
+    private const string Required = "dydo.json testing.runner is required in ";
+    private const string Invalid = "dydo.json testing.runner is invalid in ";
+    private const string CouldNotStart = "dydo.json testing.runner could not start ";
+
+    // Each row ends with how its message starts, after the command's name.
+    public static TheoryData<string, string, string> BrokenConfigurations => new()
     {
-        { "no dydo.json", "" },
-        { "no testing section", "{}" },
-        { "no runner", """{"testing":{}}""" },
-        { "a null runner", """{"testing":{"runner":null}}""" },
-        { "an empty runner", """{"testing":{"runner":[]}}""" },
-        { "a runner that is a string", """{"testing":{"runner":"./run.sh"}}""" },
-        { "a number in the runner", """{"testing":{"runner":["./run.sh",1]}}""" },
-        { "an empty executable", """{"testing":{"runner":[""]}}""" },
-        { "a null executable", """{"testing":{"runner":[null]}}""" },
-        { "a null argument", """{"testing":{"runner":["./run.sh",null]}}""" },
-        { "a missing executable", """{"testing":{"runner":["./missing.sh"]}}""" },
-        { "a missing bare executable", """{"testing":{"runner":["dydo-no-such-runner"]}}""" },
-        { "unparsable JSON", """{"testing":""" },
+        { "no dydo.json", "", "dydo.json testing.runner is required; no dydo.json was found from " },
+        { "no testing section", "{}", Required },
+        { "no runner", """{"testing":{}}""", Invalid },
+        { "a null runner", """{"testing":{"runner":null}}""", Invalid },
+        { "an empty runner", """{"testing":{"runner":[]}}""", Invalid },
+        { "a runner that is a string", """{"testing":{"runner":"./run.sh"}}""", Invalid },
+        { "a number in the runner", """{"testing":{"runner":["./run.sh",1]}}""", Invalid },
+        { "an empty executable", """{"testing":{"runner":[""]}}""", Invalid },
+        { "a null executable", """{"testing":{"runner":[null]}}""", Invalid },
+        { "a null argument", """{"testing":{"runner":["./run.sh",null]}}""", Invalid },
+        { "a missing executable", """{"testing":{"runner":["./missing.sh"]}}""", CouldNotStart },
+        { "a missing bare executable", """{"testing":{"runner":["dydo-no-such-runner"]}}""", CouldNotStart },
+        { "unparsable JSON", """{"testing":""", Invalid },
     };
 
     [Theory]
     [MemberData(nameof(BrokenConfigurations))]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a configuration or startup failure exits 2 and starts no runner; DYD-1373 both spellings fail alike, each naming the command the caller typed, so scripted dydo gap-check output is unchanged")]
-    public void CodeCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config)
+    public void CodeCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config, string says)
     {
         // A working runner sits where the malformed rows point, so only the refusal keeps it from starting.
         WriteRunner(0);
@@ -201,7 +206,7 @@ public sealed class CodeCheckProcessTests : IDisposable
             Assert.True(result.ExitCode == 2, $"{name}, dydo {spelling}: exit {result.ExitCode}\n{result.Stdout}\n{result.Stderr}");
             Assert.False(File.Exists(Seen), $"{name}, dydo {spelling}: the runner started");
             Assert.Equal("", result.Stdout);
-            Assert.StartsWith($"{spelling}: ", result.Stderr);
+            Assert.StartsWith($"{spelling}: {says}", result.Stderr);
             return result.Stderr[spelling.Length..];
         }).ToArray();
 

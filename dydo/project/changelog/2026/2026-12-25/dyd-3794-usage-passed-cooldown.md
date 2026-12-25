@@ -16,5 +16,5 @@ time, and `--json` keeps it in `coolingUntil`. The return time is unchanged: a p
 
 - `Services/Usage/Cooldown.cs`, `Services/Usage/AccountUsage.cs`, `Services/Usage/UsageReader.cs`,
   `Services/Usage/UsageReport.cs`
-- `DynaDocs.Tests/Usage/UsageCommandTests.cs`
+- `DynaDocs.Tests/Usage/UsageReturnTimeTests.cs`
 - `dydo/reference/dydo-commands-utilities.md` and this entry
