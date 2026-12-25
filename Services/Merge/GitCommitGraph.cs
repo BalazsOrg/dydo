@@ -18,7 +18,7 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
             return;
         var fetch = Git(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--no-auto-maintenance", "origin", .. missing]);
         if (!fetch.Ok)
-            throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; nothing merged: {fetch.Error}");
+            throw MergeStop.ToolError($"could not fetch {string.Join(" and ", missing.Select(CommitSha.Short))} from origin; this run merged nothing: {fetch.Error}");
     }
 
     public bool Contains(string tip, string commit)
@@ -44,7 +44,7 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     public (string Tree, IReadOnlyList<string> Parents) Read(string commit) =>
         Lines(Ask($"read {CommitSha.Short(commit)}", "rev-parse", commit + "^{tree}", commit + "^@")) is [var tree, .. var parents]
             ? (tree, parents)
-            : throw MergeStop.ToolError($"git named no tree for {CommitSha.Short(commit)}; nothing merged");
+            : throw MergeStop.ToolError($"git named no tree for {CommitSha.Short(commit)}; this run merged nothing");
 
     public string? File(string commit, string path)
     {
@@ -67,14 +67,14 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
         var merge = AutomaticMerge.Of(root, first, second);
         return merge.Error == null
             ? merge
-            : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; nothing merged: {merge.Error}");
+            : throw MergeStop.ToolError($"git could not merge {CommitSha.Short(first)} and {CommitSha.Short(second)}; this run merged nothing: {merge.Error}");
     }
 
     public MergedChange Merged(string target, string head)
     {
         var (changes, profile, error) = AutomaticMerge.Contents(root, target, head, DytestCoverage.ProfileName);
         if (error != null)
-            throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(target)} and {CommitSha.Short(head)} changes; nothing merged: {error}");
+            throw MergeStop.ToolError($"git could not show what the merge of {CommitSha.Short(target)} and {CommitSha.Short(head)} changes; this run merged nothing: {error}");
         return new MergedChange([.. changes.Select(change => new FileChange(change.Status, change.Path))], profile);
     }
 
@@ -101,7 +101,7 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     public IReadOnlyList<string?> Undone(LoggedCommit commit, IReadOnlyList<string> on)
     {
         var (trees, error) = AutomaticMerge.Undone(root, commit.Sha, commit.Parents[0], on);
-        return error == null ? trees : throw MergeStop.ToolError($"git could not tell what undid {CommitSha.Short(commit.Sha)}; nothing merged: {error}");
+        return error == null ? trees : throw MergeStop.ToolError($"git could not tell what undid {CommitSha.Short(commit.Sha)}; this run merged nothing: {error}");
     }
 
     // NUL ends a record, and a message cannot hold one.
@@ -119,7 +119,7 @@ internal sealed class GitCommitGraph(string root) : ICommitGraph
     }
 
     private static MergeStop Unanswered(string what, GitResult answer) =>
-        MergeStop.ToolError($"git could not {what}; nothing merged: {answer.Error}");
+        MergeStop.ToolError($"git could not {what}; this run merged nothing: {answer.Error}");
 
     private GitResult Git(params string[] arguments) => GitRunner.RunIsolated(root, NoReplacements, arguments);
 

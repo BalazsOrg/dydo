@@ -10,7 +10,7 @@ using static GitHubJson;
 /// <c>dydo merge</c>: merge a reviewed PR into its base, a <c>feature/*</c> branch or the default branch, with a merge commit, or refuse.
 /// In order: the repository is origin's; a SHA the base holds already is success only by the merge
 /// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch, or the
-/// default branch for a two-way PR that meets that route's own rules too; the head is the reviewed SHA; the base's tip, read from the branch ref and never from the
+/// default branch for a two-way PR that meets that route's own rules too; the head is the pinned SHA; the base's tip, read from the branch ref and never from the
 /// PR's <c>base.sha</c>, is the pin; no work the target reverted is left out unsaid; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
 /// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
 /// git's automatic merge of them is the tree that lands; its checks are green; and DYTEST holds a green for that tree
@@ -57,7 +57,7 @@ internal sealed partial class PullRequestMerge
     {
         try
         {
-            var sha = Pin(request.Head, "--match-head-commit takes the full 40-character SHA the reviewer passed");
+            var sha = Pin(request.Head, "--match-head-commit takes the full 40-character SHA of the PR head, the commit the reviewer passed or a later one that adds only clean syncs");
             var pin = Pin(request.Target, "--match-base-commit takes the full 40-character SHA of the target branch tip you pinned");
             return new PullRequestMerge(MergeCheckout.Locate(currentDirectory), sources, request.Number, sha, pin).Merge(request.DryRun);
         }
@@ -90,8 +90,8 @@ internal sealed partial class PullRequestMerge
         if (pull.Closed)
             throw Closed();
         if (pull.HeadSha != _sha)
-            throw MergeStop.Refused($"PR #{_number} head is {Short(pull.HeadSha)}, not the reviewed {Short(_sha)}; "
-                + $"review {Short(pull.HeadSha)} or merge what was reviewed");
+            throw MergeStop.Refused($"PR #{_number} head is {Short(pull.HeadSha)}, not the pinned {Short(_sha)}; "
+                + $"if only clean syncs follow the reviewed commit, rerun with --match-head-commit {pull.HeadSha}; any other commit needs a Review of the head");
         if (tip != _pin)
             throw OffThePin(pull.Base, tip);
         var master = IsMaster(pull.Base, defaultBranch);
@@ -143,7 +143,7 @@ internal sealed partial class PullRequestMerge
         var reply = _github.Send("GET", _repo);
         return reply.Status == 200 && Text(reply.Json, "default_branch") is { Length: > 0 } name
             ? name
-            : throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; nothing merged");
+            : throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; this run merged nothing");
     }
 
     private void CheckPull(PullRequest pull, string defaultBranch)
@@ -221,9 +221,11 @@ internal sealed partial class PullRequestMerge
     }
 
     private string CommitMessage(PullRequest pull, Approval review) =>
-        $"Merge pull request #{_number} from {_checkout.Origin.Owner}/{pull.HeadRef}\n\n{pull.Title}\n\n"
+        $"{Subject(pull)}\n\n{pull.Title}\n\n"
         + $"Dydo-Merge: dydo {DydoVersion.Build}\nReviewed-Candidate: {review.Commit}\nTarget-Tip: {_pin}\n"
         + string.Join("\n", review.Verdicts.Select(verdict => $"Review: {verdict}"));
+
+    private string Subject(PullRequest pull) => $"Merge pull request #{_number} from {_checkout.Origin.Owner}/{pull.HeadRef}";
 
     private MergeStop Moved(string target) =>
         MergeStop.Refused($"{target} moved or no longer exists on {_checkout.Origin.FullName}; nothing merged - rerun");

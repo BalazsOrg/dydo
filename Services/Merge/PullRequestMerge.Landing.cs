@@ -9,6 +9,9 @@ using static GitHubJson;
 /// <summary>The writes of <c>dydo merge</c>, and the check of what they landed.</summary>
 internal sealed partial class PullRequestMerge
 {
+    private const string MayHaveLanded = "may have landed - rerun, which says whether it did";
+    private const string CompareWhatLanded = "compare what landed with the reviewed head and get a Review of any difference";
+
     // GitHub cannot make POST /merges conditional on a tip: the ref is read again just before it, and
     // CheckLanded reads the merge's first parent after it; a move in between still lands, and says so.
     /// <summary>The merge commit's SHA, or null when the SHA is in the base already.</summary>
@@ -25,9 +28,13 @@ internal sealed partial class PullRequestMerge
             204 => null,
             409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; the change's own captain resolves it on its branch, and the resolution gets a new Review"),
             404 => throw Moved(target),
+            _ when IsLost(reply) => throw Failed($"GitHub gave no clear answer to the merge of PR #{_number}", reply).And($"it {MayHaveLanded}"),
             _ => throw Failed($"GitHub refused the merge of PR #{_number}", reply)
         };
     }
+
+    // No answer, or a server's error: GitHub may have done what was asked before it failed to say so.
+    private static bool IsLost(GitHubReply reply) => reply.Status is 0 or >= 500;
 
     // What this run landed is checked against what was approved: the pin and the head as its only parents, in that
     // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
@@ -50,42 +57,58 @@ internal sealed partial class PullRequestMerge
                 + "the merge landed and its actual tree needs merge review");
     }
 
-    // The target holds the SHA already, or GitHub says the PR is merged. This run did not land it, so it says success only for a
-    // merge this command made, and otherwise names what the head came in through and leaves the judgement to a person.
-    // GitHub's reads can lag behind its answers, so the branch is read again after each pause.
+    // The target holds the SHA already, or GitHub says the PR is merged. GitHub's reads can lag behind its answers, so the
+    // branch is read again after each pause.
     private int VouchFor(PullRequest pull)
     {
-        const string review = "what landed needs merge review";
         for (var attempt = 0; ; attempt++)
         {
             var tip = ReadBranch(pull.Base) is { } branch ? TipOf(branch, pull.Base) : null;
             if (tip != null && Contains(tip, _sha))
-            {
-                _commits.Require(tip, _sha);
-                if (Departure(_commits.EntryOf(tip, _sha)) is { } departure)
-                    throw MergeStop.ToolError($"{pull.Base} already holds {Short(_sha)}, the reviewed head of PR #{_number}, {departure}; this run merged nothing; "
-                        + $"if that was intended, {(pull.Closed ? "there is nothing left to merge" : $"close PR #{_number} by hand")}; otherwise {review}");
-                Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
-                return ExitCodes.Success;
-            }
+                return JudgeEntry(pull, tip);
             if (attempt == RereadPauses.Length)
-                throw MergeStop.ToolError($"GitHub says PR #{_number} is merged, but {pull.Base} "
+                throw MergeStop.ToolError((pull.Merged ? $"GitHub says PR #{_number} is merged" : $"GitHub answered a moment ago that {pull.Base} already holds PR #{_number}")
+                    + $", but {pull.Base} "
                     + (tip == null ? "is gone" : $"at {Short(tip)} does not hold its reviewed head {Short(_sha)}")
-                    + $"; this run merged nothing; rerun in a minute, and if that says the same, {review}");
+                    + $"; this run merged nothing; rerun in a minute, and if that says the same, {CompareWhatLanded}");
             _wait(RereadPauses[attempt]);
         }
     }
 
+    // This run did not land the head, so it says success only for a merge this command made, and otherwise names what the head
+    // came in through and leaves the judgement to a person.
+    private int JudgeEntry(PullRequest pull, string tip)
+    {
+        _commits.Require(tip, _sha);
+        var entry = _commits.EntryOf(tip, _sha);
+        var holds = $"{pull.Base} already holds {Short(_sha)}, the reviewed head of PR #{_number},";
+        if (LaterHead(pull, entry) is { } later)
+            throw MergeStop.ToolError($"{holds} through merge {Short(entry!.Sha)} of a later head of this PR, {Short(later)}; this run merged nothing; "
+                + $"rerun with --match-head-commit {later}, which says how that head landed");
+        if (Departure(pull.Base, entry) is { } departure)
+            throw MergeStop.ToolError($"{holds} {departure}; this run merged nothing; "
+                + $"if that was intended, {(pull.Closed ? "there is nothing left to merge" : $"close PR #{_number} by hand")}; otherwise {CompareWhatLanded}");
+        Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
+        return ExitCodes.Success;
+    }
+
+    // The PR's own head after the pinned one, when that is what landed: GitHub names it as the PR's head, or the merge names the PR.
+    private string? LaterHead(PullRequest pull, LoggedCommit? entry) =>
+        entry is { Parents: [_, var second] } && second != _sha && (second == pull.HeadSha || entry.Subject == Subject(pull)) ? second : null;
+
     // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
     // Target-Tip line is the one this command writes, below the PR's title, and names the tip it was approved on. Without one
     // nobody approved the merge on its first parent, however good its files are.
-    private string? Departure(LoggedCommit? entry)
+    private string? Departure(string target, LoggedCommit? entry)
     {
         if (entry is not { Parents.Count: >= 2 })
             return "without a merge";
         var through = $"through merge {Short(entry.Sha)}";
         if (entry.Parents.Count > 2)
             return $"{through}, which has {entry.Parents.Count} parents";
+        // Someone's stale copy of the target pulled the target in, so this command's merge now sits behind the pull's second parent.
+        if (entry.Parents[1] != _sha && _commits.EntryOf(entry.Parents[1], _sha) is { } inner && Departure(target, inner) == null)
+            return $"{through} of {target}'s own history, which holds dydo merge's merge {Short(inner.Sha)} of this PR, as after a git pull into a local branch that was behind";
         if (entry.Parents[1] != _sha)
             return $"{through} of another head, {Short(entry.Parents[1])}, as when a PR stacked on this one lands first";
         var first = entry.Parents[0];
@@ -143,13 +166,31 @@ internal sealed partial class PullRequestMerge
         if (reply.Status == 200 && errors.Count == 0 && At(reply.Json, "data", "updateRefs") is JsonObject)
             return merge;
 
-        var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
-        // A later merge may have landed on top of this one before the read.
-        if (tip == merge || tip != _pin && Contains(tip, merge))
+        var (tip, landed) = ReadAfterTheMove(target, merge);
+        if (landed)
             return merge;
         if (tip != _pin)
             return Contains(tip, _sha) ? null : throw Moved(target);
         var what = $"GitHub refused to move {target} to the merge commit";
-        throw errors.Count > 0 ? MergeStop.ToolError($"{what}: {string.Join("; ", errors)}") : Failed(what, reply);
+        if (errors.Count > 0)
+            throw MergeStop.ToolError($"{what}: {string.Join("; ", errors)}");
+        // A 200 that names neither the move nor an error says nothing either.
+        throw reply.Status == 200 || IsLost(reply)
+            ? Failed($"GitHub gave no clear answer to the move of {target} to the merge commit", reply).And($"the merge {MayHaveLanded}")
+            : Failed(what, reply);
+    }
+
+    // A later merge may have landed on top of this one before the read.
+    private (string Tip, bool Landed) ReadAfterTheMove(string target, string merge)
+    {
+        try
+        {
+            var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
+            return (tip, tip == merge || tip != _pin && Contains(tip, merge));
+        }
+        catch (MergeStop stop) when (stop.ExitCode == ExitCodes.ToolError)
+        {
+            throw stop.And($"the merge {MayHaveLanded}");
+        }
     }
 }

@@ -116,10 +116,11 @@ the base pin only adds a refusal. In order, it checks:
   only if the SHA came in through a merge this command made: the tip its `Target-Tip` trailer names and
   the SHA as its only parents, and git's automatic tree. A merge made with GitHub's button has no such
   trailer and does not count. So a rerun after a landing or a lost answer is safe. A SHA
-  that came in any other way exits `2`: the `error:` line names the merge it came in through and how that
-  differs. When another PR built on this one was meant to bring it in, close this PR by hand; otherwise
-  what landed needs merge review. A PR GitHub says is merged also exits `2` when no read of the branch
-  shows its SHA within about four seconds. Any other closed PR is refused.
+  that came in any other way exits `2`: the `error:` line names the merge it came in through, how that
+  differs and what to do. After a later head of this PR, rerun with that head. When another PR built on this
+  one was meant to bring it in, close this PR by hand; otherwise compare what landed with the reviewed head
+  and get a Review of any difference. When GitHub says the PR landed and no read of the branch shows its SHA
+  within about four seconds, the run exits `2` too. Any other closed PR is refused.
 - **The PR:** not a draft, and from the same repository, not a fork.
 - **Base:** outside [the default branch's route](./dydo-merge-into-master.md), refused when it is GitHub's
   `default_branch`, read fresh on every run, or the local `origin/HEAD` name, whatever the case; it must be `feature/` and one or more `/`-separated
@@ -160,18 +161,18 @@ the base pin only adds a refusal. In order, it checks:
   To land only later work, without what was reverted, rebase its commits onto the target, on a branch of
   another name.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
-  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA: fenced,
-  set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
+  heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA, or an
+  ancestor as below: fenced, set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
   and `base` field names accept an optional colon before the whitespace and SHA. An abbreviated
-  candidate of at least 7 hex digits counts only when GitHub resolves it to exactly the SHA. The
-  rubric must be `code`, `docs` or `merge`, and a `FAIL` line for the same candidate refuses. When the
+  candidate of at least 7 hex digits counts only when GitHub resolves it to exactly that commit. The
+  rubric must be `code`, `docs` or `merge`, and a `FAIL` line for that commit or one after it refuses. When the
   PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
   base check was skipped, and a merge into the default branch is refused.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
-  PASS line for the commit must end with `; review <Review ticket>`: its key, its Linear link, or a
-  Markdown link of either, and nothing else. The
+  PASS line for the commit must hold one `; review <Review ticket>` field after the rubric: its key, its
+  Linear link, or a Markdown link of either, and nothing else. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
-  label `Review` of the group `Type`, not be deleted, and hold in its comments a PASS line for the same
+  label `Review` of the group `Type`, not be deleted, and hold in its comments, set as code or not, a PASS line for the same
   commit, rubric and base, naming no other Review, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a
   ticket it does not know and an incomplete answer all refuse with the reason; none passes silently, and
   `DYDO_LINEAR_ENDPOINT` has no effect here. Linear cannot show who reviewed, since agents share one
@@ -235,7 +236,8 @@ prints one `refused:` line on stderr and exits `1`; a missing PASS adds a `found
 line for each other candidate the review section passed. A tool error prints one `error:` line and exits
 `2`: gh missing or signed out, the network, an origin on an SSH alias host, or an unexpected GitHub
 answer such as a `403`, `422` or ruleset rejection, with GitHub's message, or a commit git cannot
-fetch or read. A merge that landed with another first parent (the branch moved between the re-read and
+fetch or read. When the answer to the write itself is lost, the line says the merge may have landed: rerun,
+which says whether it did. A merge that landed with another first parent (the branch moved between the re-read and
 GitHub's merge), another second parent or another tree also exits `2`: its `error:` line names the
 merge, what it holds and what was expected, and says the merge landed and needs merge review. Never
 retry it. A merge that succeeded exits `0` even when the PR could not be reread

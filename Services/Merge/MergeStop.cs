@@ -9,6 +9,9 @@ internal sealed class MergeStop(int exitCode, IReadOnlyList<string> lines) : Exc
 
     public IReadOnlyList<string> Lines => lines;
 
+    /// <summary>The same stop, whose first line says this too.</summary>
+    public MergeStop And(string more) => new(ExitCode, [$"{Lines[0]}; {more}", .. Lines.Skip(1)]);
+
     public static MergeStop Refused(string reason, IEnumerable<string>? details = null) =>
         new(ExitCodes.ValidationErrors, [$"refused: {reason}", .. details ?? []]);
 

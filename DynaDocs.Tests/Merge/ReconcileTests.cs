@@ -21,12 +21,14 @@ public sealed class ReconcileTests : IDisposable
     private const string Open = "still open";
     private const string OpenNewHead = "still open, at a later head";
     private const string ShownAtTheWrite = "still open, shown by the read before the write";
+    private const string ShownOnce = "still open, shown by one read alone";
     private const string ShownAfterThe204 = "still open, shown after a 204";
 
     private static readonly string[] States = [Closed, ClosedLagging, ClosedUnmarked, Open, OpenNewHead, ShownAtTheWrite, ShownAfterThe204];
 
     private readonly RealMerge _m = new();
     private readonly string _pin;
+    private string? _later;
 
     public ReconcileTests()
     {
@@ -38,7 +40,7 @@ public sealed class ReconcileTests : IDisposable
     public static TheoryData<string, string, bool, bool> EveryState()
     {
         var data = new TheoryData<string, string, bool, bool>();
-        foreach (var landing in new[] { "good", "good, its title like a trailer", "good, reverted and picked back", "by GitHub's button", "by GitHub's button, on another tip", "another tree", "another tip", "a later head", "a later head, a GitHub title", "another PR", "one parent", "three parents", "a fast-forward" })
+        foreach (var landing in new[] { "good", "good, its title like a trailer", "good, reverted and picked back", "by GitHub's button", "by GitHub's button, on another tip", "another tree", "another tip", "a later head", "a later head, a GitHub title", "another PR", "a pull into a stale branch", "one parent", "three parents", "a fast-forward" })
         {
             foreach (var state in States)
             {
@@ -63,7 +65,9 @@ public sealed class ReconcileTests : IDisposable
     public void AHeadTheTargetHolds_IsSuccessOnlyByTheExactMerge(string landing, string state, bool dryRun, bool newPin)
     {
         var through = LandAs(landing);
-        Show(state);
+        Show(state, laterHead: landing == "a later head, a GitHub title" ? _later : MergeSha);
+        if (IsLater(landing, state))
+            through = through.Replace($"of another head, {_later![..12]}, as when a PR stacked on this one lands first", $"of a later head of this PR, {_later[..12]}");
 
         var (exit, stdout, stderr) = _m.Dydo(newPin ? _m.Tip : _pin, _m.Head, dryRun);
 
@@ -76,13 +80,19 @@ public sealed class ReconcileTests : IDisposable
         {
             Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
             Assert.StartsWith($"error: {Target} already holds {_m.Head[..12]}, the reviewed head of PR #7, {through}; this run merged nothing; ", stderr, StringComparison.Ordinal);
-            Assert.Contains("if that was intended, ", stderr);
-            Assert.Equal(state is not (Closed or ClosedLagging or ClosedUnmarked), stderr.Contains("close PR #7 by hand"));
-            Assert.Contains("otherwise what landed needs merge review", stderr);
+            var left = state is Closed or ClosedLagging or ClosedUnmarked ? "there is nothing left to merge" : "close PR #7 by hand";
+            Assert.EndsWith(IsLater(landing, state)
+                ? $"rerun with --match-head-commit {_later}, which says how that head landed"
+                : $"if that was intended, {left}; otherwise {Compared}", stderr.TrimEnd(), StringComparison.Ordinal);
             Assert.Empty(stdout);
         }
         Assert.Equal(state == ShownAfterThe204 ? 1 : 0, _m.GitHub.Writes.Count());
     }
+
+    private const string Compared = "compare what landed with the reviewed head and get a Review of any difference";
+
+    // The PR's own later head shows by the merge's subject, or by the head GitHub serves for the PR.
+    private static bool IsLater(string landing, string state) => landing == "a later head" || landing == "a later head, a GitHub title" && state == OpenNewHead;
 
     private string Message => $"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets\n\nDydo-Merge: dydo 4.0.0\nTarget-Tip: {_pin}\nReview: DYD-9";
 
@@ -98,8 +108,16 @@ public sealed class ReconcileTests : IDisposable
             case "a later head" or "a later head, a GitHub title" or "another PR":
                 _m.Run("switch", "-c", "other", "ticket");
                 head = _m.Commit("not reviewed", ("other.txt", "other\n"));
+                _later = head;
                 _m.MergeInto(Target, "other");
                 landed = Reword(landing switch { "a later head" => Message, "another PR" => "Merge pull request #8 from acme/other", _ => "New feature (#7)" });
+                break;
+            case "a pull into a stale branch":
+                _m.MergeInto(Target, "ticket");
+                head = Reword(Message);
+                _m.Run("switch", "-c", "stale", _pin);
+                _m.Commit("a local commit", ("local.txt", "local\n"));
+                landed = Replace(_m.MergeInto("stale", Target));
                 break;
             case "one parent":
                 landed = Replace(_m.Run("commit-tree", "-p", _m.Head, "-m", Message, _m.Head + "^{tree}"));
@@ -134,6 +152,7 @@ public sealed class ReconcileTests : IDisposable
             "another tip" => $"through merge {landed[..12]}, which was made for another tip",
             "three parents" => $"through merge {landed[..12]}, which has 3 parents",
             "by GitHub's button" or "by GitHub's button, on another tip" => $"through merge {landed[..12]}, which dydo merge did not make",
+            "a pull into a stale branch" => $"through merge {landed[..12]} of {Target}'s own history, which holds dydo merge's merge {head[..12]} of this PR, as after a git pull into a local branch that was behind",
             _ => $"through merge {landed[..12]} of another head, {head[..12]}, as when a PR stacked on this one lands first"
         };
     }
@@ -152,7 +171,8 @@ public sealed class ReconcileTests : IDisposable
     }
 
     /// <param name="lag">How many branch reads show the pin before the landing shows.</param>
-    private void Show(string state, int lag = 2)
+    /// <param name="laterHead">The PR's head when it is served at a later one.</param>
+    private void Show(string state, int lag = 2, string? laterHead = MergeSha)
     {
         var tip = _m.Tip;
         _m.Serve(tip, _m.Head);
@@ -168,7 +188,7 @@ public sealed class ReconcileTests : IDisposable
         var pull = _m.Scenario.PullJson.DeepClone();
         pull["state"] = state == OpenNewHead ? "open" : "closed";
         pull["merged"] = state is Closed or ClosedLagging;
-        pull["head"]!["sha"] = state == OpenNewHead ? MergeSha : _m.Head;
+        pull["head"]!["sha"] = state == OpenNewHead ? laterHead : _m.Head;
         _m.GitHub.On("GET", Pulls, Reply(200, pull));
     }
 
@@ -199,19 +219,22 @@ public sealed class ReconcileTests : IDisposable
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge no branch read shows is unverified, exit 2, after about four seconds of rereads"), Trap("a merge no branch showed was reported as done")]
     [Trait("Job", "contract: DYD-903 (a merge no branch read shows is unverified, exit 2, after about four seconds of rereads); trap: DYD-3731 2, DYD-3749 B3")]
-    [InlineData(ClosedLagging)]
-    [InlineData(ShownAfterThe204)]
-    public void ALandingNoReadShows_IsUnverified(string state)
+    [InlineData(ClosedLagging, "GitHub says PR #7 is merged")]
+    [InlineData(ShownAfterThe204, "GitHub answered a moment ago that " + Target + " already holds PR #7")]
+    [InlineData(ShownOnce, "GitHub answered a moment ago that " + Target + " already holds PR #7")]
+    public void ALandingNoReadShows_IsUnverified(string state, string sign)
     {
         LandAs("another tree");
-        Show(state, lag: 50);
+        Show(state == ShownOnce ? Open : state, lag: 50);
+        if (state == ShownOnce)
+            _m.GitHub.On("GET", Branch, Reply(200, BranchAt(_m.Tip)), Reply(200, BranchAt(_pin)));
 
         var (exit, stdout, stderr) = _m.Dydo(_pin, _m.Head);
 
         Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
-        Assert.StartsWith($"error: GitHub says PR #7 is merged, but {Target} at {_pin[..12]} does not hold its reviewed head {_m.Head[..12]}; this run merged nothing; ", stderr, StringComparison.Ordinal);
+        Assert.StartsWith($"error: {sign}, but {Target} at {_pin[..12]} does not hold its reviewed head {_m.Head[..12]}; this run merged nothing; ", stderr, StringComparison.Ordinal);
         Assert.Contains("rerun in a minute", stderr);
-        Assert.Contains("what landed needs merge review", stderr);
+        Assert.Contains(Compared, stderr);
         Assert.Empty(stdout);
         MergeLandingTests.AssertRereads(_m.Scenario.Waits, 3, "pending");
     }
@@ -229,6 +252,23 @@ public sealed class ReconcileTests : IDisposable
 
         Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
         Assert.StartsWith($"error: GitHub says PR #7 is merged, but {Target} is gone; ", stderr, StringComparison.Ordinal);
+    }
+
+    // The landed tip is not in the checkout and origin is out of reach: the PR did land, so "nothing merged" would be false.
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a git error on a rerun after a landing said that nothing had merged")]
+    [Trait("Job", "trap: DYD-3856 3 (a git error on a rerun after a landing said that nothing had merged)")]
+    public void AGitErrorAfterALanding_SpeaksOfThisRunAlone()
+    {
+        LandAs("good");
+        Show(Closed);
+        _m.GitHub.On("GET", Branch, Reply(200, BranchAt(MergeSha)));
+        _m.GitHub.On("GET", Compare(_m.Head, MergeSha), Reply(200, """{ "status": "ahead" }"""));
+
+        var (exit, _, stderr) = _m.Dydo(_pin, _m.Head);
+
+        Assert.True(exit == 2, $"exit {exit}: {stderr}");
+        Assert.StartsWith($"error: could not fetch {MergeSha[..12]} from origin; this run merged nothing: ", stderr, StringComparison.Ordinal);
     }
 
     // A local refs/replace entry can show git another commit under the same name; GitHub never sees it.

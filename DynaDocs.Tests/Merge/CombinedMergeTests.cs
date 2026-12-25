@@ -145,7 +145,7 @@ public sealed class CombinedMergeTests : IDisposable
 
         Assert.Equal(2, exit);
         Assert.StartsWith("error: could not fetch 111111111111 and 0123456789ab from origin", stderr, StringComparison.Ordinal);
-        Assert.Contains("nothing merged", stderr);
+        Assert.Contains("this run merged nothing", stderr);
         Assert.Empty(stdout);
         Assert.Empty(scenario.GitHub.Writes);
     }

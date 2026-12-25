@@ -19,7 +19,7 @@ public static class MergeCommand
         // Both pins are validated by the merge itself, so a missing value is the same refusal as a short one.
         var headOption = new Option<string?>("--match-head-commit")
         {
-            Description = "Required: the full 40-character SHA the reviewer passed; the PR head must equal it, and it is what merges"
+            Description = "Required: the full 40-character SHA of the PR head, the commit the reviewer passed or a later one that adds only clean syncs; it is what merges"
         };
         var baseOption = new Option<string?>("--match-base-commit")
         {
