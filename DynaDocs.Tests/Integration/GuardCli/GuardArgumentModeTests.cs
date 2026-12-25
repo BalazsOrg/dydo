@@ -29,7 +29,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, off-limits paths block every operation, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo guard, off-limits paths block an operation that names them, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr")]
     [InlineData("read")]
     [InlineData("edit")]
     [InlineData("write")]

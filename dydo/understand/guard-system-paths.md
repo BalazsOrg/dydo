@@ -12,9 +12,14 @@ type: concept
 
 `dydo/files-off-limits.md` declares two tiers, both applying to every caller.
 
-**Off-limits** patterns hard-block every call that **names** a matching path - to read, write, delete or search it, in a tool or in bash. They do not keep a secret safe: a call that reaches the file without naming it passes, and can print what is in it. That is so for a search of the folder around it (`grep -r KEY .`, `rg KEY`, a `Grep` or `Glob` whose `path` is not the file), `cat sub/*`, a copy of its folder, or a script. Keep a secret no agent may see out of every folder an agent can read.
+**Off-limits** patterns hard-block a file tool, and a shell command the guard knows as a file operation (`cat`, `grep`, `cp`, `rm`, a redirect and the like), when the call **names** a matching path. They do not keep a secret safe. Two kinds of call pass and can print or copy what is in the file:
 
-Both tiers match a path as the call writes it. A pattern without a folder, such as `.env*` or `**/*.pem`, holds from anywhere; one with a folder, such as `dydo/index.md` or `dydo/_system/**`, does not hold for a relative path written from inside that folder: from `dydo/`, `rm index.md` passes ([DYD-882](https://linear.app/bodnar-balazs/issue/DYD-882)).
+- One that does not name it: a search of the folder around it (`grep -r KEY .`, `rg KEY`, a `Grep` or `Glob` whose `path` is not the file), `cat sub/*`, a copy of its folder, or a script.
+- A command the guard has no rule for, even when it names the file: `sort .env`, `base64 .env`, `sudo cat .env`, `git add -f .env` ([DYD-4417](https://linear.app/bodnar-balazs/issue/DYD-4417)).
+
+Keep a secret no agent may see out of every folder an agent can read.
+
+Both tiers match a path as the call writes it. A pattern without a folder, such as `.env*` or `**/*.pem`, holds from anywhere; one with a folder, such as `dydo/index.md` or `dydo/_system/**`, holds only for a path written from the project root or in full: from `dydo/`, `rm index.md` passes, and so does `rm ../dydo/index.md` from `sub/` ([DYD-882](https://linear.app/bodnar-balazs/issue/DYD-882)).
 
 - **Covered:** secrets and credentials (`.env*`, `*.pem`, `*.key`, `secrets.json`, database configs) plus the hardcoded `dydo/_system/**` machine state.
 - **Whitelist:** a `## Whitelist` section carves exceptions (e.g. `.env.example`) to the configured patterns - never to the hardcoded ones.
