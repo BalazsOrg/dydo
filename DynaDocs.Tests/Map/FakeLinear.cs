@@ -69,12 +69,12 @@ internal sealed partial class FakeLinear : IDisposable
             try
             {
                 (status, body) = LinearQueries.Refusal(call) is { } refusal
-                    ? (200, $$"""{"errors":[{"message":{{JsonSerializer.Serialize("fake Linear refused the query: " + refusal)}}}]}""")
+                    ? (200, Error("fake Linear refused the query: " + refusal))
                     : await Answered(call);
             }
             catch (InvalidOperationException ex)
             {
-                (status, body) = (500, ex.Message);
+                (status, body) = (200, Error(ex.Message));
             }
 
             var bytes = Encoding.UTF8.GetBytes(body);
@@ -93,6 +93,8 @@ internal sealed partial class FakeLinear : IDisposable
             Interlocked.Decrement(ref _inFlight);
         }
     }
+
+    private static string Error(string message) => $$"""{"errors":[{"message":{{JsonSerializer.Serialize(message)}}}]}""";
 
     private Task<(int Status, string Body)> Answered(LinearCall call) =>
         call.Operation is "MapReviewsOf" or "LastChanges" ? Task.FromResult((200, Lookup(call))) : Answer(call);

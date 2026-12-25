@@ -21,6 +21,7 @@ public static class CompletionProvider
         ["graph"] = ["stats"],
         ["test"] = ["gate", "dashboard"],
         ["archive"] = ["branch", "worktree", "clean", "list", "restore"],
+        ["survey"] = ["board"],
     };
 
     private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = new()

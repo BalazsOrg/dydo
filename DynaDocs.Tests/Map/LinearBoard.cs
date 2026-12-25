@@ -239,7 +239,8 @@ internal sealed class LinearBoard
     {
         if (issue.Parent is not { } parent || depth == 0)
             return "null";
-        var above = _issues[parent];
+        if (!_issues.TryGetValue(parent, out var above))
+            throw new InvalidOperationException($"DYD-{issue.Number} is under DYD-{parent}, which the board does not hold");
         var labels = $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, depth - 1)}";
         return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
     }
