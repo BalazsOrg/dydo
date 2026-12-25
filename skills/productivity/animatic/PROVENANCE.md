@@ -11,7 +11,7 @@ logic in `toolchain.mjs`, package checks in `packages.mjs`, `dependency-scope.mj
 and `import-boundary.mjs`,
 model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
-ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
+ffmpeg commands, readiness check and temporary folders in `media.mjs`. `native-speech.mjs` checks native
 speech requirements. `programs.mjs` finds the programs they start and fills in the voice command. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
 All thirteen enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
