@@ -21,14 +21,23 @@ const voiceFile = (build, m, key) => {
   }
 };
 
-const run = (cmd, args, { input, shell = false, inherit = false } = {}) =>
+// With echo, what the program prints on stderr is also shown as it comes.
+const run = (cmd, args, { input, shell = false, echo = false } = {}) =>
   new Promise((resolve, reject) => {
-    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", inherit ? "inherit" : "pipe"] });
+    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", "pipe"] });
     let err = "";
-    p.stderr?.on("data", (d) => (err += d));
+    p.stderr?.on("data", (d) => {
+      err += d;
+      if (echo) process.stderr.write(d);
+    });
+    // A program the command leaves running may hold that pipe open, which must not hold up the line.
+    p.on("exit", () => setTimeout(() => p.stderr.destroy(), 1000).unref());
+    // A program may end before it reads its input. How it ended says whether it failed.
+    p.stdin.on("error", () => {});
     p.stdin.end(input ?? "");
     p.on("error", reject);
-    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err.slice(0, 400)}`))));
+    // A shell pipeline's own error comes last.
+    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${echo ? err.trim().slice(-400) : err.slice(0, 400)}`))));
   });
 
 const pool = async (items, size, fn) => {
@@ -75,7 +84,7 @@ const speakOne = async (engine, text, wav, base) => {
 const speakCommand = async (command, text, wav, base) => {
   const cmd = fillCommand(command, { out: base, text });
   const written = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
-  await run(cmd, [], { shell: true, input: text, inherit: true });
+  await run(cmd, [], { shell: true, input: text, echo: true });
   const raw = written().find((f) => fs.statSync(f).size > 0);
   if (!raw) throw new Error(`the command wrote nothing (or an empty file) at ${base}.*`);
   await toWav(raw, wav);

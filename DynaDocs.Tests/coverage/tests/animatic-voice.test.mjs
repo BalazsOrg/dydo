@@ -69,6 +69,27 @@ test("every recipe in VOICE.md is accepted by sh", { skip: windows && "the recip
   for (const [, recipe] of recipes) fillCommand(recipe, { out: "o", text: "t" });
 });
 
+// A line longer than a pipe holds, so that writing it to a command that reads none of it fails every time.
+const longLine = f => f.put("story.json", JSON.stringify([{ say: "A long line. ".repeat(100000), frame: { type: "title", headline: "Test" } }]));
+
+// Job: trap: DYD-4511, a command that ended before it read the line ended the run with a bare "write EPIPE".
+test("a voice command that fails before it reads the line is retried and named like any other failure", t => {
+  const f = voiced(t);
+  longLine(f);
+  f.put("fail.mjs", 'console.error("no such voice"); process.exit(3);');
+  const result = speak(f, `"${process.execPath}" fail.mjs {out}`);
+  stopped(result, /entry 1: the voice failed 4 times on "A long line\..*exited 3: no such voice/);
+  assert.match(result.output, /retry 3 of 3/);
+  assert.doesNotMatch(result.output, /EPIPE/);
+});
+
+// Job: trap: DYD-4511's twin, a command that reads none of its input and writes the take has succeeded.
+test("a voice command that reads none of the line and writes its take succeeds", t => {
+  const f = voiced(t);
+  longLine(f);
+  succeeds(speak(f, `${node} {out}`), /voiced 1 line/);
+});
+
 // Elsewhere the scripts are told they run on Windows. What these refuse, they refuse before a Windows program is needed.
 function asWindows(t) {
   const f = voiced(t);

@@ -145,7 +145,7 @@ function fixture(t) {
       }
       if (!["ffmpeg", "espeak"].includes(command)) throw Error(command);
       const proc = new EventEmitter();
-      proc.stdin = { end() {} };
+      proc.stdin = { on() {}, end() {} };
       setImmediate(() => proc.emit("close", 0));
       if (args.includes("-nostats")) {
         proc.stdout = proc.stderr = new EventEmitter();

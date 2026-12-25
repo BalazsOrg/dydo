@@ -16,6 +16,9 @@ date: 2026-12-25
   works; `{text}` between `\"` is refused. (DYD-4284)
 - **On Windows, a build folder that a voice cannot be given safely** is refused at once, without retries, for espeak as
   well as a voice command, and `say` is told to use `-o`. (DYD-4294)
+- **A voice command that ends before it reads the line** ended the run with a bare `write EPIPE`. It is now judged by
+  how it ended: a failure is retried and names the line, the exit status and the command's error, and a command that
+  succeeded succeeds. (DYD-4511)
 - **`build` refuses files in the way before** its readiness checks and before the voice model loads. (DYD-4017)
 - **A failed build could hang for ever** on Node 26 after printing its error. It now exits. (DYD-3978)
 - **A failed or stopped build left browser folders** in the temporary directory. It now leaves none. (DYD-3926)
