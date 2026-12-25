@@ -3,6 +3,7 @@ namespace DynaDocs.Commands;
 using System.CommandLine;
 using System.ComponentModel;
 using System.Diagnostics;
+using DynaDocs.Services;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -15,9 +16,7 @@ using DynaDocs.Utils;
 /// </summary>
 public static class TestCommand
 {
-    // dydo's DYTEST pin: the full tag URL DYTEST's install guide asks consumers to keep (DYD-3494).
-    internal const string NotInstalled =
-        "dydo test: DYTEST is not installed: no runnable dytest on PATH. Install the pinned v0.2.0 from github.com/BalazsOrg/dytest: pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0' (see its docs/install.md).";
+    internal const string NotInstalled = $"dydo test: {DytestInstall.Missing}";
 
     public static Command Create()
     {
@@ -41,32 +40,27 @@ public static class TestCommand
     /// <param name="arguments">Everything after <c>dydo test</c>.</param>
     internal static async Task<int> ExecuteAsync(IReadOnlyList<string> arguments)
     {
-        var start = new ProcessStartInfo("dytest") { UseShellExecute = false };
+        if (InstalledProgram.Find("dytest") is not { } dytest)
+        {
+            Console.Error.WriteLine(NotInstalled);
+            return ExitCodes.ToolError;
+        }
+
+        var start = new ProcessStartInfo(dytest) { UseShellExecute = false };
         var verbIsDytests = arguments.Count > 0 && arguments[0] is "gate" or "dashboard";
         if (!verbIsDytests)
             start.ArgumentList.Add("run");
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
 
-        const int fileNotFound = 2;
-        Process? process;
+        Process process;
         try
         {
-            process = Process.Start(start);
-        }
-        catch (Win32Exception error) when (error.NativeErrorCode == fileNotFound)
-        {
-            process = null;
+            process = Process.Start(start)!;
         }
         catch (Win32Exception error)
         {
             Console.Error.WriteLine($"dydo test: {error.Message}");
-            return ExitCodes.ToolError;
-        }
-
-        if (process == null)
-        {
-            Console.Error.WriteLine(NotInstalled);
             return ExitCodes.ToolError;
         }
 

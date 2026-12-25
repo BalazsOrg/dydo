@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
+using DynaDocs.Services.Merge;
+using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
@@ -39,6 +41,7 @@ public sealed class MergeReviewTests : IDisposable
     #region The PASS line's grammar
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS line counts fenced or not, after any dash, with optional colons and backticks"), Trap("a true PASS written with another dash or in a fence was not seen")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS line counts fenced or not, after any dash, with optional colons and backticks); trap: DYD-618, DYD-624")]
     [InlineData("PASS - rubric/type: code; contract DYD-1; candidate {0}; base {1}; reviewer/model: r. Checks: holds.; review DYD-9")]
     [InlineData("PASS - rubric/type: code; contract DYD-1; candidate: {0}; base {1}; reviewer/model: r.; review DYD-9")]
@@ -64,6 +67,7 @@ public sealed class MergeReviewTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("only a PASS line in the section, naming the SHA in its candidate field, counts")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (only a PASS line in the section, naming the SHA in its candidate field, counts)")]
     [InlineData("prose", "Round 2 PASS - rubric/type: code; candidate {0}.; review DYD-9")]
     [InlineData("prose", "PASS - rubric/type: code, fix-hop re-review.; review DYD-9")]
@@ -83,6 +87,7 @@ public sealed class MergeReviewTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a missing PASS adds a found PASS line for each other candidate the section passed")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a missing PASS adds a found PASS line for each other candidate the section passed)")]
     public void AMissingPass_NamesEachOtherCandidatePassed()
     {
@@ -99,6 +104,7 @@ public sealed class MergeReviewTests : IDisposable
 
     // bodnarbalazs/dydo#205: real bodies carry abbreviated candidates, and a merge PASS names two parents.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an abbreviation of 7+ hex digits counts only when GitHub resolves it to exactly the SHA")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (an abbreviation of 7+ hex digits counts only when GitHub resolves it to exactly the SHA)")]
     [InlineData("0123456", Sha, 0)]
     [InlineData("0123456789ab", Sha, 0)]
@@ -125,6 +131,7 @@ public sealed class MergeReviewTests : IDisposable
     #region Rubric and FAIL
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a code, docs or merge PASS merges, and the merge's Review trailer references that verdict")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a code, docs or merge PASS merges, and the merge's Review trailer references that verdict)")]
     [InlineData("code")]
     [InlineData("docs")]
@@ -140,6 +147,7 @@ public sealed class MergeReviewTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS of any other rubric is refused")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS of any other rubric is refused)")]
     [InlineData("spec")]
     [InlineData("project-plan")]
@@ -151,6 +159,7 @@ public sealed class MergeReviewTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a FAIL line for the same candidate refuses")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a FAIL line for the same candidate refuses)")]
     [InlineData(Sha)]
     [InlineData("01234567")]
@@ -163,6 +172,7 @@ public sealed class MergeReviewTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a FAIL for another candidate does not refuse")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a FAIL for another candidate does not refuse)")]
     public void AFailForAnotherCandidate_DoesNotRefuse()
     {
@@ -176,6 +186,7 @@ public sealed class MergeReviewTests : IDisposable
     #region The reviewed base
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS naming a base needs the target's tip to contain it")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS naming a base needs the target's tip to contain it)")]
     [InlineData(200, """{ "status": "ahead" }""", 0)]
     [InlineData(200, """{ "status": "identical" }""", 0)]
@@ -195,6 +206,7 @@ public sealed class MergeReviewTests : IDisposable
 
     // DYD-618/624: the base is optional, and a base field that names no SHA is no base.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS naming no base, or a base that is not a SHA, merges, and a note says the base check was skipped")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS naming no base, or a base that is not a SHA, merges, and a note says the base check was skipped)")]
     [InlineData("")]
     [InlineData("; base nope")]
@@ -216,6 +228,7 @@ public sealed class MergeReviewTests : IDisposable
 
     // The write path reads the review as the dry run does: a refusal on a real merge writes nothing.
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a real merge without a usable PASS for the SHA is refused, and nothing is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a real merge without a usable PASS for the SHA is refused, and nothing is written)")]
     [InlineData("no review section", NoPass)]
     [InlineData("a PASS for another SHA", NoPass)]

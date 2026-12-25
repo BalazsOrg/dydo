@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 /// The routes around <c>dydo merge</c> a command line takes (DYD-425, DR 061 decision 7), read with
 /// the PR calls' rules: the same shell readings, command position, substitutions and data a command
 /// only reads; a bash push's git -C tree is also taken as written, so a Windows path names its tree
-/// (DYD-739). A route is <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>,
+/// (DYD-739), and the home and the current folder a word names are filled in as its shell does
+/// (<see cref="PlainExpansion"/>). A route is <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>,
 /// <c>pulls/N/merge-async</c> or <c>merges</c>, as path or URL, whatever the method; <c>gh api
 /// graphql</c> with a field naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch;
 /// <c>gh repo edit --default-branch</c>, or a <c>gh api</c> PATCH of <c>repos/OWNER/REPO</c> with a
@@ -29,38 +30,43 @@ internal static partial class PrCallScanner
 
     private static readonly HashSet<string> PushEveryBranch = new(StringComparer.Ordinal) { "--all", "--branches", "--mirror" };
 
-    /// <summary>The merge routes <paramref name="command"/> takes when <paramref name="dialect"/> runs it.</summary>
-    public static List<MergeRoute> FindMergeRoutes(string command, ShellDialect dialect = ShellDialect.Unknown) =>
-        ScanRoutes(command, dialect, 0);
+    /// <summary>The merge routes <paramref name="command"/> takes when <paramref name="dialect"/> runs it in <paramref name="directory"/>.</summary>
+    public static List<MergeRoute> FindMergeRoutes(string command, string directory, ShellDialect dialect = ShellDialect.Unknown) =>
+        ScanRoutes(command, directory, dialect, 0);
 
     /// <summary>
     /// The merge routes an argv array takes: Codex's shell envelope runs its script as a direct line,
     /// and any other array runs as one command, its program's arguments data unless it is a wrapper,
     /// as a shell would read the same words. (The PR check's bare-argv rule is stricter; see FindInArgv.)
     /// </summary>
-    public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv) =>
-        CommandPosition.Envelope(argv) is { } envelope ? FindMergeRoutes(envelope.Text, envelope.Dialect) : RoutesOf(argv, 0);
+    public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv, string directory) =>
+        CommandPosition.Envelope(argv) is { } envelope
+            ? FindMergeRoutes(envelope.Text, directory, envelope.Dialect)
+            : RoutesOf(argv, directory, 0);
 
-    private static List<MergeRoute> ScanRoutes(string text, ShellDialect dialect, int depth)
+    private static List<MergeRoute> ScanRoutes(string text, string directory, ShellDialect dialect, int depth)
     {
         var line = GhPlaceholderRegex().Replace(text, ":$1");
         return [.. Readings(dialect, line)
             .Select(posix => ShellReader.Read(line, posix))
-            .SelectMany(reading => reading.Commands.SelectMany(command => RoutesOf(command.Words, depth, command))
-                .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, ShellDialect.Posix, depth + 1))))
+            .SelectMany(reading => reading.Commands
+                .SelectMany(command => RoutesOf(PlainExpansion.Words(command, directory), directory, depth, command))
+                .Concat(reading.Substitutions.SelectMany(substitution => ScanRoutes(substitution, directory, ShellDialect.Posix, depth + 1))))
             .Distinct()];
     }
 
     // Bash drops an unquoted backslash, so its word for git -C C:\Users\wt is C:Userswt, a tree that
     // does not exist; the word as written names the tree the agent meant (DYD-739). Only a -C word of
     // a push bash runs is taken as written, so an escaped quote or a continued line stays bash's.
-    private static string? WrittenWord(ShellReader.Command? command, int index)
+    private static string? WrittenWord(ShellReader.Command? command, int index, string directory)
     {
         var raw = command is { Source.Posix: true } ? command.RawWord(index) : "";
-        return raw.Contains('\\') && ShellReader.Read(raw, posix: false).Commands is [{ Words: [var word] }] ? word : null;
+        return raw.Contains('\\') && ShellReader.Read(raw, posix: false).Commands is [{ Words: [var word] }]
+            ? PlainExpansion.Word(raw, posix: false, directory) ?? word
+            : null;
     }
 
-    private static List<MergeRoute> RoutesOf(IReadOnlyList<string> words, int depth, ShellReader.Command? command = null)
+    private static List<MergeRoute> RoutesOf(IReadOnlyList<string> words, string directory, int depth, ShellReader.Command? command = null)
     {
         var at = CommandPosition.Skip(words);
         if (at >= words.Count)
@@ -71,9 +77,9 @@ internal static partial class PrCallScanner
         if (program == "gh")
             return GhRoute(rest) is { } route ? [route] : [];
         if (program == "git")
-            return PushRoutes(rest, index => WrittenWord(command, at + 1 + index));
+            return PushRoutes(rest, index => WrittenWord(command, at + 1 + index, directory));
         return CommandPosition.ScriptOf(program, rest) is { Encoded: false } script && depth < MaxDepth
-            ? ScanRoutes(script.Text, script.Dialect, depth + 1)
+            ? ScanRoutes(script.Text, directory, script.Dialect, depth + 1)
             : [];
     }
 

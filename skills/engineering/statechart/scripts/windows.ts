@@ -1,10 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
 
+// By its full path: a bare name starts a powershell.exe the current folder holds, the caller's repository included.
+const powershell = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+
 // A Job Object owns the worker and every Java child, including on abrupt CLI death.
 // The worker waits on stdin until the watchdog has assigned it to the job.
 export async function guardWorker(worker: ChildProcess, stage: string, tmp: string) {
-  const guard = spawn("powershell.exe", [
+  const guard = spawn(powershell, [
     "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
     "-File", path.join(import.meta.dirname, "windows-job.ps1"),
     String(worker.pid),

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Merge;
 
 using DynaDocs.Services.Merge;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 using static MergeScenario;
@@ -19,6 +20,7 @@ public sealed class MergeRepositoryTests : IDisposable
     public void Dispose() => _s.Dispose();
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("origin names HOST/OWNER/REPO; gh talks to that host")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (origin names HOST/OWNER/REPO; gh talks to that host)")]
     [InlineData("https://github.com/acme/widgets.git", "github.com")]
     [InlineData("https://github.com/acme/widgets", "github.com")]
@@ -43,6 +45,7 @@ public sealed class MergeRepositoryTests : IDisposable
 
     // git resolves origin's URL as it would fetch it, url.<base>.insteadOf included.
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the repository origin names, as git resolves it")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (the repository origin names, as git resolves it)")]
     public void AnInsteadOfRewrite_IsTheUrlOriginNames()
     {
@@ -56,6 +59,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an origin naming no HOST/OWNER/REPO refuses before GitHub is asked")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (an origin naming no HOST/OWNER/REPO refuses before GitHub is asked)")]
     [InlineData(null)]
     [InlineData("C:/repositories/widgets.git")]
@@ -79,6 +83,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an origin on an SSH alias host is a tool error, exit 2")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (an origin on an SSH alias host is a tool error, exit 2)")]
     [InlineData("git@work-gh:acme/widgets.git")]
     [InlineData("ssh://git@work-gh/acme/widgets.git")]
@@ -94,6 +99,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("gh unable to reach GitHub is a tool error, exit 2, nothing written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (gh unable to reach GitHub is a tool error, exit 2, nothing written)")]
     [InlineData("https://github.com/acme/widgets.git", false)]
     [InlineData("git@github.com-work:acme/widgets.git", true)]
@@ -111,6 +117,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the checkout's git top level must be the dydo.json folder")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (the checkout's git top level must be the dydo.json folder)")]
     [InlineData("outside any project")]
     [InlineData("a repository nested in the project")]
@@ -144,6 +151,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the located project: a folder inside the checkout finds it")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (the located project: a folder inside the checkout finds it)")]
     public void AFolderInsideTheCheckout_FindsTheProject()
     {
@@ -154,6 +162,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("git runs without inherited GIT_* variables; gh without GH_REPO and GH_HOST")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (git runs without inherited GIT_* variables; gh without GH_REPO and GH_HOST)")]
     [InlineData("GIT_DIR")]
     [InlineData("GIT_WORK_TREE")]
@@ -193,6 +202,7 @@ public sealed class MergeRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the PR must be in origin's repository")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (the PR must be in origin's repository)")]
     [InlineData("in another repository")]
     [InlineData("no such PR")]

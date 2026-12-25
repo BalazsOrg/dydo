@@ -16,7 +16,35 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
     /// <param name="first">The first parent, a full commit hash.</param>
     /// <param name="second">The second parent, a full commit hash.</param>
     public static AutomaticMerge Of(string repository, string first, string second) =>
-        Read(InScratch(repository, "", "--write-tree", "--no-messages", "--name-only", first, second));
+        Read(InScratch(repository, git => git("", ["merge-tree", "--write-tree", "--no-messages", "--name-only", first, second])));
+
+    /// <summary>
+    /// What a clean merge changes on <paramref name="first"/>, each path with git's status letter and a renamed file under both its
+    /// names, and the text of its file at <paramref name="path"/>, null when it holds none. Read here, since its objects go with the scratch.
+    /// </summary>
+    public static (IReadOnlyList<(string Status, string Path)> Changes, string? File, string? Error) Contents(string repository, string first, string second, string path)
+    {
+        IReadOnlyList<(string, string)> changes = [];
+        string? file = null;
+        var last = InScratch(repository, git =>
+        {
+            var merge = git("", ["merge-tree", "--write-tree", "--no-messages", first, second]);
+            if (!merge.Ok)
+                return merge;
+            var tree = merge.Text.Trim();
+            var diff = git("", ["diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none", "--name-status", first, tree]);
+            if (!diff.Ok)
+                return diff;
+            changes = [.. diff.Text.Split('\0', StringSplitOptions.RemoveEmptyEntries).Chunk(2).Select(entry => (entry[0], entry[1]))];
+            var listed = git("", ["ls-tree", "--name-only", tree, "--", path]);
+            if (!listed.Ok || listed.Text.Length == 0)
+                return listed;
+            var text = git("", ["cat-file", "blob", $"{tree}:{path}"]);
+            file = text.Text;
+            return text;
+        });
+        return last.Ok ? (changes, file, null) : ([], null, Why(last));
+    }
 
     /// <summary>
     /// The tree each of <paramref name="on"/> would have after a <c>git revert</c> of <paramref name="commit"/>, whose
@@ -24,7 +52,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
     /// </summary>
     public static (IReadOnlyList<string?> Trees, string? Error) Undone(string repository, string commit, string before, IReadOnlyList<string> on)
     {
-        var merges = InScratch(repository, string.Concat(on.Select(one => $"{commit} -- {one} {before}\n")), "--stdin", "--no-messages", "--name-only");
+        var merges = InScratch(repository, git => git(string.Concat(on.Select(one => $"{commit} -- {one} {before}\n")), ["merge-tree", "--stdin", "--no-messages", "--name-only"]));
         var trees = merges.Ok ? TreesOf(merges.Text) : [];
         return trees.Count == on.Count ? (trees, null) : ([], Why(merges));
     }
@@ -46,8 +74,8 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
 
     private static string Why(GitResult merge) => string.IsNullOrEmpty(merge.Error) ? $"git exited {merge.ExitCode}" : merge.Error;
 
-    // Runs git merge-tree with these arguments; a failure around it reads as git's own.
-    private static GitResult InScratch(string repository, string input, params string[] arguments)
+    // Hands git in the scratch repository, called with its input and arguments, to ask; a failure around it reads as git's own.
+    private static GitResult InScratch(string repository, Func<Func<string, string[], GitResult>, GitResult> ask)
     {
         var store = GitRunner.RunIsolated(repository, NoEnvironment, "rev-parse", "--path-format=absolute", "--git-path", "objects");
         // The scratch repository can read the borrowed objects only in their own format, SHA-1 or SHA-256.
@@ -58,7 +86,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         var scratch = Path.Combine(Path.GetTempPath(), "dydo-merge-tree-" + Guid.NewGuid().ToString("N"));
         try
         {
-            return Isolated(scratch, store.Text.Trim(), format.Text.Trim(), input, arguments);
+            return Isolated(scratch, store.Text.Trim(), format.Text.Trim(), ask);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -99,7 +127,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
     // - templates: --template= copies none, so no hooks, info/exclude or info/attributes land in $GIT_DIR/info.
     // - in-tree .gitattributes: the repository is bare with an unborn HEAD and no index, and attr.tree is unset,
     //   so no tree, index or worktree supplies attributes.
-    private static GitResult Isolated(string scratch, string store, string objectFormat, string input, string[] arguments)
+    private static GitResult Isolated(string scratch, string store, string objectFormat, Func<Func<string, string[], GitResult>, GitResult> ask)
     {
         var bare = Path.Combine(scratch, "repo.git");
         Directory.CreateDirectory(scratch);
@@ -112,7 +140,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         // One path per line; quoted, a path holding a quote, a backslash or a newline survives intact.
         File.WriteAllText(Path.Combine(bare, "objects", "info", "alternates"), CQuoted(store) + "\n");
         isolated["GIT_DIR"] = bare;
-        return GitRunner.RunIsolatedWithInput(bare, isolated, input, ["merge-tree", .. arguments]);
+        return ask((input, arguments) => GitRunner.RunIsolatedWithInput(bare, isolated, input, arguments));
     }
 
     /// <summary>The variables the scratch git runs with, on top of an environment stripped of every <c>GIT_*</c>.</summary>
@@ -124,7 +152,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         ["XDG_CONFIG_HOME"] = scratch
     };
 
-    private static string CQuoted(string path) =>
+    internal static string CQuoted(string path) =>
         "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
 
     // A scratch directory left behind holds only objects already read; it never changes the answer.

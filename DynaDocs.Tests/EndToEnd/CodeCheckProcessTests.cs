@@ -6,30 +6,32 @@ using DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Tests.Integration.Setup;
 
 /// <summary>
-/// <c>dydo gap-check</c> through the built CLI, the way a user runs it (dydo-commands-utilities.md,
-/// dydo gap-check). The project's <c>testing.runner</c> is a stand-in shell script that records its
+/// <c>dydo code-check</c> and its compatibility alias <c>dydo gap-check</c> through the built CLI, the way a
+/// user runs them (dydo-commands-utilities.md, dydo code-check). The project's <c>testing.runner</c> is a stand-in shell script that records its
 /// working directory, its arguments and its process id, then exits as the case says. The process gets
 /// scratch homes, and its project sits under <see cref="FixtureRoot"/>. The stand-in is a POSIX
 /// script, so every row is <see cref="PosixFactAttribute"/>: Windows is not tested (Balazs, 16 Dec).
 /// </summary>
 [Collection("EndToEnd")]
-public sealed class GapCheckProcessTests : IDisposable
+public sealed class CodeCheckProcessTests : IDisposable
 {
     // The project folder's name holds an apostrophe and spaces, beside sibling sentinels, so a runner
     // that built a path into shell text would write beside the project (DYD-3413 B2).
     private const string ProjectName = "it's a b";
+    private const string Canonical = "code-check";
+    private const string Alias = "gap-check";
     private static readonly string[] Sentinels = ["it", "its a b", "s a b"];
     private readonly string _caseDir;
     private readonly string _projectDir;
     private readonly string _dllPath;
     private readonly HostIsolation _host = new(FixtureRoot.Path);
 
-    public GapCheckProcessTests(EndToEndFixture fixture)
+    public CodeCheckProcessTests(EndToEndFixture fixture)
     {
         _dllPath = fixture.DllPath;
         try
         {
-            _caseDir = FixtureRoot.CreateFolder("dydo-e2e-gapcheck-");
+            _caseDir = FixtureRoot.CreateFolder("dydo-e2e-codecheck-");
             _projectDir = Path.Combine(_caseDir, ProjectName);
             Directory.CreateDirectory(Path.Combine(_projectDir, "nested", "deeper"));
             foreach (var sentinel in Sentinels)
@@ -67,6 +69,7 @@ public sealed class GapCheckProcessTests : IDisposable
             "#!/bin/sh\n" +
             "echo $$ > runner.pid\n" +
             "pwd -P > seen.txt\n" +
+            "echo to-stdout\necho to-stderr >&2\n" +
             "for argument in \"$@\"; do printf '%s\\n' \"$argument\" >> seen.txt; done\n" +
             (hang ? "sleep 600 </dev/null >/dev/null 2>&1 &\necho $! > child.pid\nwait\n" : "") +
             $"exit {exitCode}\n");
@@ -80,7 +83,7 @@ public sealed class GapCheckProcessTests : IDisposable
         File.WriteAllText(Path.Combine(_projectDir, "dydo.json"), config.ToJsonString());
     }
 
-    private Process Start(string workingDirectory, params string[] arguments)
+    private Process Start(string spelling, string workingDirectory, params string[] arguments)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -96,25 +99,28 @@ public sealed class GapCheckProcessTests : IDisposable
             else start.Environment[name] = value;
         start.Environment["SHELL"] = "dydo-test-no-shell";
         start.ArgumentList.Add(_dllPath);
-        start.ArgumentList.Add("gap-check");
+        start.ArgumentList.Add(spelling);
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         var process = Process.Start(start)!;
         process.StandardInput.Close();
         return process;
     }
 
-    private (int ExitCode, string Stdout, string Stderr) Run(string workingDirectory, params string[] arguments)
+    private (int ExitCode, string Stdout, string Stderr) Run(string workingDirectory, params string[] arguments) =>
+        RunAs(Canonical, workingDirectory, arguments);
+
+    private (int ExitCode, string Stdout, string Stderr) RunAs(string spelling, string workingDirectory, params string[] arguments)
     {
-        using var process = Start(workingDirectory, arguments);
+        using var process = Start(spelling, workingDirectory, arguments);
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        Assert.True(process.WaitForExit(120_000), "dydo gap-check did not exit within 120 s");
+        Assert.True(process.WaitForExit(120_000), $"dydo {spelling} did not exit within 120 s");
         return (process.ExitCode, stdout.Result, stderr.Result);
     }
 
     [PosixFact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, starts the runner directly in the configuration directory with its fixed arguments, then every caller argument exactly as supplied")]
-    public void GapCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments()
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, starts the runner directly in the configuration directory with its fixed arguments, then every caller argument exactly as supplied")]
+    public void CodeCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments()
     {
         WriteRunner(0);
         WriteConfig(new JsonArray("./run.sh", "fixed one", "--quiet"));
@@ -130,8 +136,8 @@ public sealed class GapCheckProcessTests : IDisposable
     }
 
     [PosixFact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, its exit code is the runner's exit code")]
-    public void GapCheck_ExitsWithTheRunnersExitCode()
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, its exit code is the runner's exit code")]
+    public void CodeCheck_ExitsWithTheRunnersExitCode()
     {
         foreach (var code in new[] { 0, 1, 2, 7, 130 })
         {
@@ -145,8 +151,8 @@ public sealed class GapCheckProcessTests : IDisposable
     }
 
     [PosixFact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a bare runner name is found on the platform search path, and an absolute one is used as given")]
-    public void GapCheck_ResolvesABareOrAbsoluteRunner()
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a bare runner name is found on the platform search path, and an absolute one is used as given")]
+    public void CodeCheck_ResolvesABareOrAbsoluteRunner()
     {
         WriteRunner(0);
         var absolute = Path.Combine(_projectDir, "run.sh");
@@ -181,8 +187,8 @@ public sealed class GapCheckProcessTests : IDisposable
 
     [Theory]
     [MemberData(nameof(BrokenConfigurations))]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a configuration or startup failure exits 2 and starts no runner")]
-    public void GapCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config)
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a configuration or startup failure exits 2 and starts no runner")]
+    public void CodeCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config)
     {
         // A working runner sits where the malformed rows point, so only the refusal keeps it from starting.
         WriteRunner(0);
@@ -192,16 +198,74 @@ public sealed class GapCheckProcessTests : IDisposable
 
         Assert.True(result.ExitCode == 2, $"{name}: exit {result.ExitCode}\n{result.Stdout}\n{result.Stderr}");
         Assert.False(File.Exists(Seen), $"{name}: the runner started");
-        Assert.Contains("gap-check:", result.Stderr);
+        Assert.StartsWith("code-check: ", result.Stderr);
     }
 
     [PosixFact]
-    [Trait("Job", "contract: dydo-commands-utilities.md dydo gap-check, a cancelled run exits 2, and the cancel ends the runner and the processes it started")]
-    public void GapCheck_Cancelled_EndsTheRunnerAndExitsTwo()
+    [Trait("Job", "contract: DYD-1373 dydo gap-check is a compatibility alias through 4.0.0: the same project runner, once, with the same arguments, streams and exit status")]
+    public void GapCheckAlias_RunsTheSameRunnerWithTheSameOutcome()
+    {
+        WriteRunner(7);
+        WriteConfig(new JsonArray("./run.sh", "fixed one"));
+        string[] arguments = ["--help", "a b", "--", "", "*"];
+
+        var canonical = RunAs(Canonical, _projectDir, arguments);
+        var canonicalSeen = File.ReadAllText(Seen);
+        File.Delete(Seen);
+        var alias = RunAs(Alias, _projectDir, arguments);
+
+        Assert.Equal((7, "to-stdout\n", "to-stderr\n"), canonical);
+        Assert.Equal(canonical, alias);
+        Assert.Equal(["fixed one", .. arguments, ""], canonicalSeen.Split('\n')[1..]);
+        Assert.Equal(canonicalSeen, File.ReadAllText(Seen));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1373 a missing setting fails both spellings alike, each naming the command the caller typed, so scripted dydo gap-check output is unchanged")]
+    public void GapCheckAlias_FailsLikeTheCanonicalCommandUnderItsOwnName()
+    {
+        File.WriteAllText(Path.Combine(_projectDir, "dydo.json"), "{}");
+
+        var canonical = RunAs(Canonical, _projectDir);
+        var alias = RunAs(Alias, _projectDir);
+
+        Assert.StartsWith("code-check: dydo.json testing.runner is required in ", canonical.Stderr);
+        Assert.StartsWith("gap-check: dydo.json testing.runner is required in ", alias.Stderr);
+        Assert.Equal(canonical.Stderr["code-check".Length..], alias.Stderr["gap-check".Length..]);
+        Assert.Equal((2, ""), (canonical.ExitCode, canonical.Stdout));
+        Assert.Equal((2, ""), (alias.ExitCode, alias.Stdout));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-1373 help and completion offer dydo code-check and never the compatibility alias")]
+    public void Discovery_OffersOnlyTheCanonicalName()
+    {
+        foreach (var (command, arguments) in new[] { ("help", Array.Empty<string>()), ("--help", []), ("_complete", ["1", "dydo", ""]) })
+        {
+            var result = RunAs(command, _projectDir, arguments);
+
+            Assert.True(result.ExitCode == 0, $"dydo {command}: exit {result.ExitCode}\n{result.Stderr}");
+            Assert.Contains(Canonical, result.Stdout);
+            Assert.DoesNotContain(Alias, result.Stdout);
+        }
+    }
+
+    [PosixFact]
+    [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a cancelled run exits 2 under either spelling, and the cancel ends the runner and the processes it started")]
+    public void CodeCheck_Cancelled_EndsTheRunnerAndExitsTwo()
+    {
+        foreach (var spelling in new[] { Canonical, Alias })
+        {
+            File.Delete(ChildPid);
+            CancelEndsTheRunner(spelling);
+        }
+    }
+
+    private void CancelEndsTheRunner(string spelling)
     {
         WriteRunner(0, hang: true);
         WriteConfig(new JsonArray("./run.sh"));
-        using var process = Start(_projectDir);
+        using var process = Start(spelling, _projectDir);
         var stderr = process.StandardError.ReadToEndAsync();
         int? runner = null, child = null;
         try
@@ -218,9 +282,9 @@ public sealed class GapCheckProcessTests : IDisposable
             // Liveness is read before any stream is drained and before the cleanup below.
             var survivors = (Runner: Alive(runner.Value), Child: Alive(child.Value));
 
-            Assert.True(exited, "dydo gap-check did not exit after the interrupt");
-            Assert.False(survivors.Runner, "the runner outlived the cancelled gap-check");
-            Assert.False(survivors.Child, "a process the runner started outlived the cancelled gap-check");
+            Assert.True(exited, $"dydo {spelling} did not exit after the interrupt");
+            Assert.False(survivors.Runner, "the runner outlived the cancelled run");
+            Assert.False(survivors.Child, "a process the runner started outlived the cancelled run");
             var error = stderr.Wait(TimeSpan.FromSeconds(10)) ? stderr.Result : "(stderr still open after 10 s)";
             Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{error}");
         }
@@ -234,7 +298,7 @@ public sealed class GapCheckProcessTests : IDisposable
 
     [PosixFact]
     [Trait("Job", "trap: DYD-3413 B2, a project whose folder name holds an apostrophe and spaces keeps every runner write inside it and its sibling sentinels untouched")]
-    public void GapCheck_AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched()
+    public void CodeCheck_AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched()
     {
         WriteRunner(0);
         WriteConfig(new JsonArray("./run.sh", "x"));

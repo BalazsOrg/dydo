@@ -87,9 +87,7 @@ public static partial class GuardCommand
             var p = path.Trim().Replace('\\', '/');
             if (p == "~" || p.StartsWith("~/", StringComparison.Ordinal))
                 p = home + p[1..];
-            if (OperatingSystem.IsWindows() && p.Length >= 3 && p[0] == '/' && char.IsLetter(p[1]) && p[2] == '/')
-                p = $"{char.ToUpperInvariant(p[1])}:{p[2..]}";
-            return PathUtils.CollapseRelativeSegments(p).TrimEnd('/');
+            return PathUtils.CollapseRelativeSegments(PathUtils.FromGitBash(p)).TrimEnd('/');
         }
 
         private static string? ReadAutoMemoryDirectory(string settingsPath)

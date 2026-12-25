@@ -39,6 +39,8 @@ public class StatechartPrerequisitesTests
         var name = OperatingSystem.IsWindows() ? "java.exe" : "java";
         var file = Path.Combine(scope.Path, name);
         File.WriteAllText(file, "test candidate; never executed");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         Assert.Equal(file, StatechartPrerequisites.Java(scope.Path, "./" + name, ""));
         Assert.Equal(file, StatechartPrerequisites.Java(scope.Path, "java", scope.Path));
         Assert.Null(StatechartPrerequisites.Find("java", "relative-path-is-not-a-candidate"));

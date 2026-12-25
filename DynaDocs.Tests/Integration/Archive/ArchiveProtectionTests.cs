@@ -6,10 +6,10 @@ using System.Text.Json.Nodes;
 /// <summary>
 /// The targets <c>dydo archive</c> protects (dydo/reference/dydo-commands-worktrees.md, dydo
 /// archive): the main, current, locked, missing and in-use worktrees, a branch checked out
-/// elsewhere, the authoritative local default, and the T3 worktrees the production policy retains
-/// (under <c>/.t3/worktrees/</c>, the settings' current and previous roots, or T3CODE_HOME), with
-/// unreadable settings refusing too. Each refusal exits 2 and leaves every ref, registration and
-/// file as it was, with nothing published.
+/// elsewhere, the authoritative local default, and any worktree while T3's settings are unreadable. Each
+/// refusal exits 2 and leaves every ref, registration and file as it was, with nothing published. A T3
+/// worktree (under <c>/.t3/worktrees/</c>, the settings' current and previous roots, or T3CODE_HOME) is
+/// left alone too, with an answer instead of a refusal.
 /// </summary>
 [Collection("Integration")]
 public sealed class ArchiveProtectionTests : ArchiveCaseBase
@@ -18,12 +18,11 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
     [
         "main worktree", "current worktree", "locked worktree", "missing worktree", "busy worktree",
         "branch checked out elsewhere", "branch of the main worktree", "local default branch", "configured default branch",
-        "worktree under a .t3/worktrees folder", "worktree under the T3 settings' root",
-        "worktree under a previous T3 root", "worktree under T3CODE_HOME", "unreadable T3 settings",
+        "unreadable T3 settings",
     ];
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets and T3 worktrees are refused before anything changes)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (protected targets are refused before anything changes)")]
     [MemberData(nameof(Protected))]
     public async Task ProtectedTarget_IsRefused_AndKeptWhole(string target)
     {
@@ -48,6 +47,206 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         if (files != null)
             Assert.Equal(files, TreeState.Of(tree!));
         Assert.Empty(ArchiveIds());
+    }
+
+    // Agents mostly run this from inside their own T3 worktree, and T3 names its folder in four ways.
+    [Theory]
+    [Trait("Job", "contract: DYD-1216 owner decision of 24 December 2026 (every archive command that removes worktrees answers that T3 cleans its own up, so no agent asks the user to delete one; it succeeds, changes nothing and says so)")]
+    [InlineData("archive worktree", "a .t3/worktrees folder")]
+    [InlineData("archive worktree --dry-run", "the settings' root")]
+    [InlineData("archive worktree", "the current directory")]
+    [InlineData("archive worktree", "a .t3/worktrees folder, settings unreadable")]
+    [InlineData("archive clean", "a previous root")]
+    [InlineData("archive clean --dry-run", "T3CODE_HOME")]
+    [InlineData("archive clean", "the current directory")]
+    [InlineData("archive clean", "a name that breaks the line")]
+    [InlineData("clean", "a .t3/worktrees folder")]
+    public async Task AT3Worktree_IsLeftToT3_AndTheAnswerSaysSo(string command, string where)
+    {
+        var tree = T3Worktree(where);
+        File.WriteAllText(Path.Combine(tree, "draft.txt"), "not committed\n");
+        var (files, before) = (TreeState.Of(tree), Targets());
+
+        var result = await DydoInAsync(where == "the current directory" ? tree : TestDir, [.. command.Split(' '), tree]);
+
+        result.AssertSuccess();
+        var shown = tree.Replace("\n", "\\u000a", StringComparison.Ordinal);
+        Assert.Equal(
+            [
+                $"{shown} is a T3 worktree: left as it is, nothing archived or removed.",
+                $"{shown} has uncommitted changes, and T3 keeps a worktree while it has any: commit what is worth keeping.",
+                "T3 cleans its worktrees up by itself. There is nothing for you to do; never ask the user to delete one.",
+            ],
+            result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(before, Targets());
+        Assert.Equal(files, TreeState.Of(tree));
+        Assert.Empty(ArchiveIds());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Job", "contract: DYD-4227 (archive branch on a branch a T3 worktree holds exits 2 and says that T3 cleans the worktree up, so no agent asks the user to delete it; a worktree that is not T3's keeps the plain message)")]
+    public async Task ABranchAWorktreeHolds_IsRefused_AndSaysWhenTheWorktreeIsT3s(bool t3)
+    {
+        var tree = t3 ? T3Worktree("a .t3/worktrees folder") : Worktree("topic");
+        var before = Targets();
+
+        var result = await DydoAsync("archive", "branch", "topic");
+
+        result.AssertExitCode(2);
+        Assert.Equal(
+            t3
+                ? $"archive: Branch topic is checked out in the T3 worktree {tree}. T3 cleans that worktree up by itself; never ask the user to delete it. "
+                    + "Leave this branch for later, or archive others; nothing was changed"
+                : "archive: Branch is checked out elsewhere; nothing was changed",
+            result.Stdout.Trim());
+        Assert.Equal(before, Targets());
+        Assert.Empty(ArchiveIds());
+    }
+
+    // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
+    [Theory]
+    [Trait("Job", "trap: DYD-1261 archive branch and archive worktree deleted master in a repository with no remote whenever the main checkout stood on another branch")]
+    [InlineData("master", null, null, "protected")]
+    [InlineData("main", null, null, "protected")]
+    [InlineData("master", "main", null, "protected")]
+    [InlineData("trunk", null, null, "cannot be told")]
+    [InlineData("trunk", "main", null, "cannot be told")]
+    [InlineData("trunk", null, "trunk", "protected")]
+    [InlineData("master", null, "trunk", null)]
+    public async Task TheDefaultBranchOfALocalRepository_IsNotArchived(string named, string? usersDefault, string? ownDefault, string? refusal)
+    {
+        Git("branch", "-m", "main", named);
+        Git("switch", "-q", "-c", "work");
+        if (usersDefault != null)
+            File.AppendAllText(Path.Combine(Host.Variables["HOME"]!, ".gitconfig"), $"[init]\n\tdefaultBranch = {usersDefault}\n");
+        if (ownDefault != null)
+        {
+            if (ownDefault != named)
+                Git("branch", ownDefault);
+            Git("config", "--local", "init.defaultBranch", ownDefault);
+        }
+        var before = Targets();
+
+        var branch = await DydoAsync("archive", "branch", named);
+
+        if (refusal == null)
+        {
+            branch.AssertSuccess();
+            return;
+        }
+        branch.AssertExitCode(2);
+        Assert.Contains(refusal, branch.Stdout);
+        Assert.EndsWith("; nothing was changed", branch.Stdout.Trim());
+        Assert.Equal(before, Targets());
+        var tree = Path.Combine(Host.Scratch, "trees", named);
+        Git("worktree", "add", "-q", tree, named);
+        (await DydoAsync("archive", "worktree", tree)).AssertExitCode(2);
+        Assert.True(Directory.Exists(tree));
+        Assert.Empty(ArchiveIds());
+    }
+
+    // Upstream is the selected remote in every row; only what origin answers, or that it does not, tells about trunk.
+    [Theory]
+    [InlineData("origin/HEAD is unset", "it is the default branch of origin")]
+    [InlineData("origin/HEAD is out of date", "it is the default branch of origin")]
+    [InlineData("origin was never fetched", "it is the default branch of origin")]
+    [InlineData("origin does not answer", "it may be the default branch of origin, which did not answer")]
+    [InlineData("origin names none", "it may be the default branch of origin, which names none")]
+    [InlineData("the branch tracks upstream", "it is the default branch of origin")]
+    [Trait("Job", "trap: DYD-3960 and DYD-4001 blocker 2, archive branch with another remote selected passed every default-branch check while origin/HEAD was unset or out of date")]
+    public async Task ABranchThatMayBeAnotherRemotesDefault_IsRefused(string state, string reason)
+    {
+        var origin = GitHubRemote("origin", "owner/repo");
+        GitHubRemote("upstream", "upstream/repo");
+        Git("switch", "-q", "-c", "trunk");
+        Git("push", "-q", "origin", "trunk");
+        GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        Git("switch", "-q", "-c", "work");
+        if (state.EndsWith("out of date", StringComparison.Ordinal))
+            Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        else
+            Git("branch", "-D", "main");
+        switch (state)
+        {
+            case "origin was never fetched":
+                Git("update-ref", "-d", "refs/remotes/origin/trunk");
+                Git("update-ref", "-d", "refs/remotes/origin/main");
+                break;
+            case "origin does not answer":
+                Directory.Move(origin, origin + ".away");
+                break;
+            case "origin names none":
+                GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/never-made");
+                break;
+            case "the branch tracks upstream":
+                Git("config", "branch.trunk.remote", "upstream");
+                break;
+        }
+        var before = Targets();
+
+        string[] remote = state == "the branch tracks upstream" ? [] : ["--remote", "upstream"];
+        var result = await DydoAsync(["archive", "branch", "trunk", .. remote]);
+
+        result.AssertExitCode(2);
+        Assert.Contains(reason, result.Stdout);
+        Assert.Equal(before, Targets());
+    }
+
+    // origin's default moved from main to trunk and kept main, which is ordinary now, but origin/HEAD here still says main.
+    [Fact]
+    [Trait("Job", "trap: DYD-3837 the refusal of a branch an old origin/HEAD names told to set init.defaultBranch, after which it came back word for word")]
+    public async Task TheAdviceOnAFormerDefault_Works()
+    {
+        var origin = GitHubRemote("origin", "owner/repo");
+        Git("push", "-q", "origin", "main:refs/heads/trunk");
+        Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        GitIn(origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
+        Git("switch", "-q", "-c", "work");
+
+        var refused = await DydoAsync("archive", "branch", "--dry-run", "main");
+        Git("fetch", "-q", "origin");
+        Git("remote", "set-head", "origin", "--auto");
+        var after = await DydoAsync("archive", "branch", "--dry-run", "main");
+
+        Assert.Contains("git fetch origin, then git remote set-head origin --auto", refused.Stdout);
+        Assert.DoesNotContain("default", after.Stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-3835 the tips archive list names and the note on another upstream printed names raw, which could reorder the line")]
+    public async Task ANameThatReordersALine_IsPrintedAsItsCode()
+    {
+        Git("branch", "bidi\u202exyz");
+        Git("config", "branch.bidi\u202exyz.merge", "refs/heads/other\u202exyz");
+
+        var archived = await DydoAsync("archive", "branch", "bidi\u202exyz");
+        var listed = await DydoAsync("archive", "list");
+
+        archived.AssertSuccess();
+        Assert.Contains("other\\u202exyz", archived.Stdout);
+        Assert.Contains("logs/refs/heads/bidi\\u202exyz", listed.Stdout);
+        Assert.DoesNotContain('\u202e', archived.Stdout + listed.Stdout);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1261 a read-only folder, as Go's module cache makes, stopped archive worktree every time")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task AReadOnlyFolder_DoesNotStopTheRemoval_OrTheRestore()
+    {
+        var tree = Worktree("topic");
+        var folder = Directory.CreateDirectory(Path.Combine(tree, "module")).FullName;
+        File.WriteAllText(Path.Combine(folder, "f.go"), "only here\n");
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+
+        Assert.False(Directory.Exists(tree));
+        Assert.Empty(Directory.GetDirectories(ArchiveRoot, ".proof-*"));
+        (await DydoAsync("archive", "restore", Assert.Single(ArchiveIds()))).AssertSuccess();
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "module", "f.go")));
+        File.SetUnixFileMode(Path.Combine(tree, "module"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     [Fact]
@@ -109,38 +308,39 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
                 Git("config", "init.defaultBranch", "trunk");
                 Branch("trunk");
                 return (TestDir, ["archive", "branch", "trunk"], null);
-            case "worktree under a .t3/worktrees folder":
-            {
-                var tree = Path.Combine(Host.Scratch, "elsewhere", ".t3", "worktrees", "project", "topic");
-                Git("worktree", "add", "-q", "-b", "topic", tree);
-                return (TestDir, ["archive", "worktree", tree], tree);
-            }
-            case "worktree under the T3 settings' root":
-                T3Settings(new JsonObject { ["worktreesDirectory"] = Path.Combine(Host.Scratch, "trees") });
-                return WorktreeRow();
-            case "worktree under a previous T3 root":
-                T3Settings(new JsonObject { ["previousWorktreesDirectories"] = new JsonArray(Path.Combine(Host.Scratch, "trees")) });
-                return WorktreeRow();
-            case "worktree under T3CODE_HOME":
-            {
-                var home = Path.Combine(Host.Scratch, "t3-home");
-                Environment.SetEnvironmentVariable("T3CODE_HOME", home);
-                var tree = Path.Combine(home, "worktrees", "topic");
-                Git("worktree", "add", "-q", "-b", "topic", tree);
-                return (TestDir, ["archive", "worktree", tree], tree);
-            }
             case "unreadable T3 settings":
+            {
                 WriteT3Settings("{ not json");
-                return WorktreeRow();
+                var tree = Worktree("topic");
+                return (TestDir, ["archive", "worktree", tree], tree);
+            }
             default:
                 throw new ArgumentOutOfRangeException(nameof(target), target, null);
         }
     }
 
-    private (string, string[], string?) WorktreeRow()
+    private string T3Worktree(string where)
     {
-        var tree = Worktree("topic");
-        return (TestDir, ["archive", "worktree", tree], tree);
+        var folder = Path.Combine(Host.Scratch, "elsewhere", ".t3", "worktrees", "project");
+        switch (where)
+        {
+            case "the settings' root":
+                T3Settings(new JsonObject { ["worktreesDirectory"] = Path.Combine(Host.Scratch, "trees") });
+                return Worktree("topic");
+            case "a previous root":
+                T3Settings(new JsonObject { ["previousWorktreesDirectories"] = new JsonArray(Path.Combine(Host.Scratch, "trees")) });
+                return Worktree("topic");
+            case "T3CODE_HOME":
+                Environment.SetEnvironmentVariable("T3CODE_HOME", Path.Combine(Host.Scratch, "t3-home"));
+                folder = Path.Combine(Host.Scratch, "t3-home", "worktrees");
+                break;
+            case "a .t3/worktrees folder, settings unreadable":
+                WriteT3Settings("{ not json");
+                break;
+        }
+        var tree = Path.Combine(folder, where == "a name that breaks the line" ? "line\nbreak" : "topic");
+        Git("worktree", "add", "-q", "-b", "topic", tree);
+        return tree;
     }
 
     private void T3Settings(JsonObject settings) => WriteT3Settings(settings.ToJsonString());

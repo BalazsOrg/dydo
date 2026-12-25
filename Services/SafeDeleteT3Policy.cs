@@ -5,7 +5,9 @@ using System.Text.Json;
 
 internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDeleteT3Policy
 {
-    public string? Refusal(string path)
+    private static readonly T3Claim InFolder = new(Certain: true, "it is in T3's worktree folder");
+
+    public T3Claim? Claim(string path)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var baseDirectory = Environment.GetEnvironmentVariable("T3CODE_HOME") ?? Path.Combine(home, ".t3");
@@ -18,6 +20,8 @@ internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDel
         };
         try
         {
+            // T3's own folder name tells, whatever its settings say or whether they can be read.
+            if (Path.GetFullPath(path).Replace('\\', '/').Contains("/.t3/worktrees/", PathContainment.Comparison)) return InFolder;
             if (!Path.IsPathFullyQualified(baseDirectory)) throw new InvalidDataException("T3CODE_HOME is not host-absolute");
             foreach (var settings in settingsFiles.Distinct())
             {
@@ -33,15 +37,12 @@ internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDel
                 if (document.RootElement.TryGetProperty("previousWorktreesDirectories", out var previous))
                     roots.AddRange(previous.EnumerateArray().Select(value => Root(value, home, baseDirectory)));
             }
-            var normalized = Path.GetFullPath(path).Replace('\\', '/');
             foreach (var root in roots) SafeDeletePaths.NoLinks(root);
-            if (normalized.Contains("/.t3/worktrees/", PathContainment.Comparison) || roots.Any(root => PathContainment.Within(path, root)))
-                return "T3 ownership/activity unavailable: no supported release route with all sharing threads, provider sessions, terminals and workspace lease has passed native disposable-host proof; target retained";
-            return null;
+            return roots.Any(root => PathContainment.Within(path, root)) ? InFolder : null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException)
         {
-            return $"T3 authoritative settings unavailable: {ex.Message}; worktree retained";
+            return new(Certain: false, $"T3's settings cannot be read, so whether T3 manages it is unknown ({ex.Message})");
         }
     }
 

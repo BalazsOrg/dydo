@@ -12,7 +12,10 @@
       "DynaDocs.Tests.Statechart.StatechartLifecycleTests.OwnerEofRetainsRegisteredScratchWithDurableUncertaintyReason",
       "DynaDocs.Tests.Docs.CheckCommandTests.AScopeSpelledInAnotherCase_ChecksTheStoredFolder",
       "DynaDocs.Tests.Docs.FixCommandTests.AFileScopeSpelledInAnotherCase_SelectsTheStoredFile",
-      "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn"
+      "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.TheInstalledGitRuns_NotOneInTheCurrentFolder",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ADytestInTheCurrentFolderAlone_IsNotInstalled",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ARunnerNamedWithItsExtension_IsTheOneOnPath"
     ]
   },
   "native": {

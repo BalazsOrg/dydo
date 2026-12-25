@@ -150,6 +150,43 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Contains(elsewhere, Git("worktree", "list", "--porcelain"));
     }
 
+    // The rebuild fails after the branch, the recovery refs and the worktree exist: a full disk, or an unforeseen setting.
+    [Theory]
+    [Trait("Job", "trap: DYD-3407 (a restore refused part-way left its branch, recovery refs and worktree, so the retry collided)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARestoreThatFailsPartWay_LeavesNothingBehind_AndTheRetrySucceeds(bool elsewhere)
+    {
+        var tree = Worktree("topic");
+        File.WriteAllText(Path.Combine(tree, "untracked.txt"), "not committed\n");
+        var files = TreeState.Of(tree);
+        (await DydoAsync("archive", "worktree", tree)).AssertSuccess();
+        var id = ArchiveIds().Single();
+        var target = elsewhere ? Path.Combine(Host.Scratch, "new", "deep", "topic") : tree;
+        string[] args = elsewhere ? ["restore", id, "--path", target] : ["restore", id];
+        var before = State();
+        var reached = false;
+
+        var failed = await ArchiveWithAsync(new DynaDocs.Services.SafeDeleteDependencies
+        {
+            Checkpoint = step =>
+            {
+                if (step != "before-reconstruct")
+                    return;
+                reached = Ref("refs/heads/topic") != null && Directory.Exists(target);
+                throw new IOException("No space left on device");
+            },
+        }, args);
+
+        Assert.True(reached, failed.Stdout + failed.Stderr);
+        failed.AssertExitCode(2);
+        Assert.Equal(before, State());
+        Assert.False(Directory.Exists(target), "the refused restore left a folder");
+        Assert.False(Directory.Exists(Path.Combine(Host.Scratch, "new")), "the refused restore left a parent folder");
+        (await DydoAsync(["archive", .. args])).AssertSuccess();
+        Assert.Equal(files, TreeState.Of(target));
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (entries live in the git common dir, shared by linked worktrees)")]
     public async Task ArchiveMadeInALinkedWorktree_IsListedAndRestoredFromAnother()

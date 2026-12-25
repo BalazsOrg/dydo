@@ -190,9 +190,10 @@ disagree, prints as `click unknown`.
 
 #### Digest
 
-`dydo survey <project>` reads the Project's non-archived issues, the issues linked from them,
-their `blocks` and `related` relations, and each issue's priority. Closed means a `completed`, `canceled` or
-`duplicate` state; every other state, backlog and triage included, is open.
+`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
+and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
+`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
+closed work costs nothing; a closed blocker is looked up by its id.
 
 The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
@@ -206,7 +207,7 @@ its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 |---|---|
 | `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
 | `question-no-priority` | An open Project issue labelled `Question` with no priority. |
-| `unblocked` | An open, unassigned issue in the Project or linked from it, with at least one `blocks` relation into it and every blocker closed. For a linked issue, only the blockers in the Project's graph are seen. |
+| `unblocked` | An open, unassigned issue in the Project, or outside it and blocked from it, with at least one `blocks` relation into it and every blocker closed. For an issue outside, only the blockers in the Project are seen. |
 | `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
 
 A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or

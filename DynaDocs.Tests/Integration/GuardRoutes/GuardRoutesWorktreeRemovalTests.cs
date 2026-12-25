@@ -62,11 +62,9 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
     }
 
     // The plain forms the spec names: refused even outside a worktrees folder, also after a quoted
-    // git -C, for every caller on every try, naming dydo archive worktree. bash §1 also promises the
-    // "from outside the tree … (--dry-run first)" wording for these; the guard prints the
-    // destructive-git hint instead (DYD-3493), so this row asserts what both specs promise today.
+    // git -C, for every caller on every try, with the wording the forced forms get.
     [Theory]
-    [Trait("Job", "contract: guard-system-bash.md §1 plain git worktree remove is refused on every try, even outside a worktrees folder and after a quoted git -C; guard-system-enforcement.md with an archive command hint")]
+    [Trait("Job", "contract: guard-system-bash.md §1 plain git worktree remove is refused on every try, even outside a worktrees folder and after a quoted git -C, saying to run dydo archive worktree from outside the tree; trap: DYD-3493 (it got the branch-deletion hint)")]
     [InlineData("claude-bash", "git worktree remove ../wt")]
     [InlineData("claude-powershell", "git -C \"C:\\My Repo\" worktree remove x")]
     [InlineData("claude-bash", "git -C 'C:/My Repo' worktree remove .claude/worktrees/x")]
@@ -78,8 +76,33 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             for (var attempt = 1; attempt <= 2; attempt++)
             {
                 var reason = (await Shell(lane, command, caller)).AssertPreToolUseDenied();
-                Assert.True(reason.Contains("dydo archive worktree <path>"), $"{caller ?? "top level"}, try {attempt}: {reason}");
+                Assert.True(reason.Contains(ArchiveHint) && reason.Contains("outside the tree"), $"{caller ?? "top level"}, try {attempt}: {reason}");
             }
+    }
+
+    // A dydo.json from an older dydo can still carry the shipped text naming a command that never existed.
+    // The guard knows that text by its words and drops it, so nobody is sent to "dydo worktree cleanup".
+    [Fact]
+    [Trait("Job", "contract: spec N10, CA20 (the guard's text about dydo worktree cleanup names dydo archive); trap: DYD-1261 rewording the stale text in the guard's own list would make the guard print it again from such a dydo.json")]
+    public async Task TheStaleWorktreeCleanupText_IsNeverPrinted()
+    {
+        await InitProjectAsync();
+        var path = Path.Combine(TestDir, "dydo.json");
+        var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        config["nudges"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+        {
+            ["pattern"] = "remove-the-tree",
+            ["message"] = "Use dydo worktree cleanup instead of deleting worktree directories directly.",
+            ["severity"] = "block",
+        });
+        File.WriteAllText(path, config.ToJsonString());
+
+        var stale = await Shell("claude-bash", "remove-the-tree x", null);
+        var removal = (await Shell("claude-bash", "rm -rf .claude/worktrees/dyd-1", null)).AssertPreToolUseDenied();
+
+        Assert.True(stale.IsPreToolUseAllowed, stale.Stdout + stale.Stderr);
+        Assert.Contains(ArchiveHint, removal);
+        Assert.DoesNotContain("dydo worktree cleanup", stale.Stdout + stale.Stderr + removal);
     }
 
     public static TheoryData<string, string> SafeForms => Join(

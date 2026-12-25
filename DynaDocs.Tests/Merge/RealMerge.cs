@@ -152,7 +152,7 @@ internal sealed partial class RealMerge : IDisposable
     {
         Environment.CurrentDirectory = Scenario.Root;
         string[] arguments = ["7", "--match-head-commit", head, "--match-base-commit", tip, .. dryRun ? ["--dry-run"] : Array.Empty<string>()];
-        return ConsoleCapture.All(() => MergeCommand.Create(Scenario.Sources with { Commits = root => new GitCommitGraph(root) }).Parse(arguments).Invoke());
+        return Scenario.Capture(() => MergeCommand.Create(Scenario.Sources with { Commits = root => new GitCommitGraph(root) }).Parse(arguments).Invoke());
     }
 
     /// <summary>Serves the open PR, reviewed and green, with the target at <paramref name="tip"/>.</summary>

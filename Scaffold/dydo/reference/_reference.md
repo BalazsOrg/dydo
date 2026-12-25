@@ -24,8 +24,10 @@ This folder answers "What are the exact specs?" - detailed reference material fo
 - [CLI Commands: Setup, Documentation and Guard](./dydo-commands-core.md)
 - [CLI Commands: Linear and Mode](./dydo-commands-linear.md)
 - [CLI Commands: Archive and Clean](./dydo-commands-worktrees.md)
+- [CLI Commands: Archive Clean](./dydo-commands-archive-clean.md)
 - [CLI Commands: PR Readiness and Merge](./dydo-commands-delivery.md)
 - [CLI Commands: Merging into the Default Branch](./dydo-merge-into-master.md)
+- [CLI Commands: What dydo merge asks DYTEST](./dydo-merge-dytest.md)
 - [CLI Commands: Validation, Testing and Utilities](./dydo-commands-utilities.md)
 
 

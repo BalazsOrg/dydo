@@ -72,7 +72,7 @@ public static partial class GuardCommand
     // A path as the lift reads it: from the directory the call runs in, '.' and '..' collapsed. A '~'
     // path stays as written; the guard expands no home for it.
     private static string LiftTarget(string path, string directory) =>
-        PathUtils.CollapseRelativeSegments(path.StartsWith('~') ? path : Path.Combine(directory, path));
+        PathUtils.CollapseRelativeSegments(path.StartsWith('~') ? path : Path.Combine(directory, PathUtils.FromGitBash(path)));
 
     /// <summary>
     /// A shell operation that can put a folder into the folder holding a lift record's folder, a git
