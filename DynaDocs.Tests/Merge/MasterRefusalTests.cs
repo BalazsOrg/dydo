@@ -198,6 +198,28 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertRefused("refused: PR #7 changes what guards master (");
     }
 
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a name that some file systems read as dydo.json landed")]
+    [Trait("Job", "trap: DYD-4089 a name that some file systems read as dydo.json landed")]
+    [InlineData("docs/dydo.j\u017Fon")]
+    [InlineData("docs/DYDO\u200C.json")]
+    public void ANameAFileSystemReadsAsDydoJson_IsRefused(string path)
+    {
+        CommitNamed(path);
+
+        AssertRefused($"refused: PR #7 changes what guards master ({path})");
+    }
+
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a name that only ends like dydo.json is no config, so it lands")]
+    [Trait("Job", "contract: dydo-merge-into-master (only a dydo.json is a config, so a name that only ends like it lands)")]
+    public void ANameThatOnlyEndsLikeDydoJson_StillLands()
+    {
+        CommitNamed("docs/mydydo.json");
+
+        AssertLands();
+    }
+
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a listed folder that is itself a link was not covered")]
     [Trait("Job", "trap: DYD-4038 a listed folder that is itself a link was not covered")]
