@@ -13,9 +13,9 @@ date: 2026-12-25
 - **`{text}` and `{out}` in a `--tts-command` reach a program as one argument, whole, or the command is refused.** On
   Linux and macOS `sh` now gets them in variables that are not exported, never in the command's text, so a placeholder
   works bare, in double quotes, and inside `$( … )`, backquotes and `( … )`. In single quotes, a comment, a
-  here-document, arithmetic, `${ … }` or `[[ … ]]`, right after a `$` or `\`, after an open `[`, or after syntax the check
-  does not read, the command is refused before anything is voiced, and the message names a form that works. On Windows
-  `{text}` between `\"` is refused. (DYD-4284, DYD-4663, DYD-4674)
+  here-document, arithmetic, `${ … }` or `[[ … ]]`, right after a `$` or `\`, after an open `[` that is part of a word, as
+  in `V[{text}]`, or after syntax the check does not read, the command is refused before anything is voiced, and the
+  message names a form that works. On Windows `{text}` between `\"` is refused. (DYD-4284, DYD-4663, DYD-4674)
 - **What a `--tts-command` does with that argument is not checked.** One that treats it as code, such as `eval`, `sh -c` or
   `python -c`, still runs a line of narration as code, and `ssh host speak {text}` runs it on the other machine: give
   ssh the line on stdin. A placeholder where a program's name stands runs the line as a program. `node -e` and

@@ -82,7 +82,7 @@ for (const [form, command, heard = HOSTILE] of [
   ["after a # that begins no comment", "printf %s a\\ #\"\n{text}\" > heard", `a #\n${HOSTILE}`],
   ["after a comment in backquotes", "x=`echo a # it's`; printf %s {text} > heard"],
   ["after a quoted } and an escaped quote in ${ }", "printf '%.0s%.0s%s' ${U:-\"}\"} ${U:-\\\"} {text} > heard"],
-  ["after brackets", "echo [[] > drop; printf '%.0s%s' [INFO] {text} > heard"],
+  ["after brackets", "[ -n {text} ] && printf '%.0s%s' [INFO] {text} > heard"],
   ["on the line that begins a here-document", "cat > drop <<'E' && printf %s {text} > heard\nit's\nE"],
 ]) {
   test(`a placeholder ${form} reaches sh as one value and runs nothing`, onSh, t => {
@@ -94,7 +94,7 @@ for (const [form, command, heard = HOSTILE] of [
 // command is refused with a reason and a way out that is accepted.
 for (const [command, reason] of [
   ["echo '{text}'", "single quotes"], ["speak # {text}", "comment"], ["echo $(( {text} ))", "arithmetic"], ["(( {text} ))", "arithmetic"],
-  ["echo ${x:-{text}}", "in ${ }"], ["[[ -n {text} ]]", "[[ ]]"], ["V[{text}]=1", "subscript"], ["echo ${text}", "$ or \\"], ["echo \\{text}", "$ or \\"],
+  ["echo ${x:-{text}}", "in ${ }"], ["[[ -n {text} ]]", "[[ ]]"], ["V[{text}]=1", "subscript"], ["V[1|{text}]=1", "subscript"], ["a=([1;{text}]=1)", "subscript"], ["echo ${text}", "$ or \\"], ["echo \\{text}", "$ or \\"],
   ["cat <<E\n{text}\nE", "here-document"], ["cat <<E\nit's\nE\nspeak {text}", "here-document"], ["cat << {text}", "here-document"],
   ['echo "$(case a in a) echo {text};; esac)"', "case in ( )"], ["echo $'a\\'b' {text}", "$'"], ["echo `echo \\$x` {text}", "in backquotes"],
   ['echo "${x:-"a"}" {text}', "quotes in ${ }"], ["echo $\\\n(( {text} ))", "ends in \\"], ["echo $(( 'a' )) {text}", "in (( ))"],
