@@ -94,7 +94,7 @@ flowchart TD
   TP --> AD[map holder: the captain on the governing Wayfinding ticket]:::officer
   AD -->|Project Planning| PP[the Wayfinding captain charts with wayfinder: the map, first tickets]:::officer
   PP -->|route charted| H1([user approves, Project Planned]):::human
-  H1 --> OP[map holder commissions first captain to open feature; wires merge order]:::officer
+  H1 --> OP[coordinator commissions first captain to open feature; wires merge order]:::officer
   OP <-->|"one captain per pickable AFK ticket: commission · done &lt;key&gt;: merged"| IC[ticket-captain]:::officer
   OP -->|all merged: the coordinator opens the Inquisition ticket| IQ[ticket-captain of the inquisition: rounds from zero until one finds no blocker and no should]:::officer
   IQ --> OP
@@ -113,7 +113,7 @@ flowchart TD
   classDef subcaptain fill:#d4edda,stroke:#2e7d32,color:#000
   classDef reviewer fill:#f8d7da,stroke:#a71d2a,color:#000
 
-  AD[map holder]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
+  AD[coordinator]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
   IC <-->|"1 the change"| CW
   IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under the ticket judged"| RC
   IC -->|"3 on a PASS the captain runs dydo merge; no ticket and no review for the merge"| MG[Done on a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA]:::officer

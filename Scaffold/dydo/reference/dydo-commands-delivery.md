@@ -174,8 +174,8 @@ and the guard lets a sub-agent run it: a change's officer runs it. The guard har
 the other merge routes for every caller: raw `gh pr merge`, `gh api` and GraphQL merge calls, a
 `git push` to the default branch and default-branch changes
 ([dydo guard](./dydo-commands-guard.md#dydo-guard)); each refusal names `dydo merge`.
-The Claude bash/Codex PowerShell parity gate is planned, pending in DYD-426; writing these rules or
-shipping the blocks does not prove host parity.
+The parity gate, both hosts in bash on Linux, passed in the dydo repository on 2026-11-05 (DYD-426);
+writing these rules or shipping the blocks does not prove host parity.
 
 ---
 
