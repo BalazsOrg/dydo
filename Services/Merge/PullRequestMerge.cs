@@ -176,7 +176,7 @@ internal sealed partial class PullRequestMerge
         MergeStop.Refused($"{name} is at {Short(tip)}, not the pinned {Short(_pin)}; nothing merged - re-pin the target and re-contract");
 
     private static string TipOf(JsonNode branch, string name) =>
-        Text(branch, "commit", "sha") ?? throw MergeStop.ToolError($"GitHub named no tip for {name}");
+        Text(branch, "commit", "sha") is { } tip && FullShaRegex().IsMatch(tip) ? tip : throw MergeStop.ToolError($"GitHub named no tip for {name}");
 
     private JsonNode? ReadBranch(string name)
     {

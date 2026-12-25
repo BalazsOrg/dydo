@@ -161,21 +161,23 @@ the base pin only adds a refusal. In order, it checks:
   another name.
 - **Review:** the PR body's `## Independent review` section, up to the next level-one or level-two
   heading, must hold a `PASS - rubric/type: <rubric>; ...` line whose `candidate` is the SHA, or an
-  ancestor as below: fenced, set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. The `candidate`
-  and `base` field names accept an optional colon before the whitespace and SHA. An abbreviated
+  ancestor as below: fenced, set as code or neither, a hyphen, en dash or em dash after `PASS`, the SHA possibly backticked. An
+  optional colon may follow `candidate` and `base`. An abbreviated
   candidate of at least 7 hex digits counts only when GitHub resolves it to exactly that commit. The
-  rubric must be `code`, `docs` or `merge`, and a `FAIL` line for that commit or one after it refuses. When the
-  PASS names a `base`, the target's tip must contain it; when it names none, a `note:` line says the
+  rubric must be `code`, `docs` or `merge`. A FAIL for that commit or one after it refuses. A line that opens with `FAIL` or
+  `Verdict: FAIL`, in any markup, in any such section or Review comment, rejects every commit it names, a fix too. When the
+  PASS names a `base`, the target's tip must contain it; when it names none, a `note:` says the
   base check was skipped, and a merge into the default branch is refused.
 - **The Review ticket:** the verdict lives on the Review, and the PR's line points at it. Every usable
   PASS line for the commit must hold one `; review <Review ticket>` field after the rubric: its key, its
   Linear link, or a Markdown link of either, and nothing else. The
   command reads that ticket from Linear with `LINEAR_API_KEY`, read-only. It must be Done, carry the
   label `Review` of the group `Type`, not be deleted, and hold in its comments, set as code or not, a PASS line for the same
-  commit, rubric and base, naming no other Review, and no FAIL line for it. A missing key, an unreachable or refusing Linear, a
-  ticket it does not know and an incomplete answer all refuse with the reason; none passes silently, and
-  `DYDO_LINEAR_ENDPOINT` has no effect here. Linear cannot show who reviewed, since agents share one
-  user, so an independent reviewer stays the officer's to arrange.
+  commit, rubric and base, naming no other Review, and no FAIL for it or a commit after it. A comment whose first line holds
+  the word FAIL rejects every commit named outside its PASS lines. A missing key, an unreachable or refusing Linear, a
+  ticket it does not know and an incomplete answer all refuse with the reason, and
+  `DYDO_LINEAR_ENDPOINT` has no effect here. Agents share one Linear user, so
+  independence is the officer's to arrange.
 - **A PASS on an ancestor:** without a PASS for the SHA itself, the command follows first parents back to
   the commit a PASS names. Every commit on the way must be a clean sync: a merge of two parents whose
   tree is git's automatic merge of them and whose second parent the target's tip contains. A
@@ -183,7 +185,8 @@ the base pin only adds a refusal. In order, it checks:
   anything the target lacks or a `FAIL` for any commit on the way needs a new Review.
 - **The combined tree:** git's automatic merge of the pinned tip and the SHA
   (`git merge-tree --write-tree <tip> <sha>`), run in a scratch repository that borrows the checkout's objects. A commit the checkout lacks is fetched
-  from origin by its SHA, which moves no ref; a shallow checkout is refused. The merge runs without
+  from origin by its SHA, which moves no ref; a shallow checkout is refused. It needs git 2.38, and the files a partial
+  clone may lack: the `error:` line says what to run. The merge runs without
   the repository's config or attributes. A conflict is refused, naming the
   files and the fix: merge the target into the ticket branch, resolve it there, and get the resolution a
   new Review. A merge resolved by hand among the PR's own commits is covered by the PASS on the
@@ -191,13 +194,11 @@ the base pin only adds a refusal. In order, it checks:
 - **Checks:** every check suite, latest check run and legacy commit status on the SHA is read to
   the last page. The fixed in-code inert-app list, matched by GitHub App slug, contains only
   `blacksmith-sh`. A listed app's suite is ignored only when its status is `queued`, `in_progress`,
-  `pending`, `requested` or `waiting` and `latest_check_runs_count` is present as a valid integer
-  zero. Unknown, missing or malformed status and missing or invalid count never establish the
-  exception, even for `blacksmith-sh`. Every non-exempt suite is judged normally; any unfinished
-  suite then refuses, whatever its run count. Unknown states always refuse.
+  `pending`, `requested` or `waiting` and `latest_check_runs_count` is the integer
+  zero. Any other suite is judged normally: an unfinished or unknown state refuses.
   Suites and runs must finish with `success`,
   `neutral` or `skipped`; legacy statuses must be `success`. Every check the target's branch
-  protection or rulesets require must be present, and one a ruleset ties to an app must be that app's run. A suite refusal names the app slug and status,
+  protection or rulesets require must be present, and one either ties to an app must be that app's run. A suite refusal names the app slug and status,
   for example `refused: checks on <sha12> are not green: circleci-checks queued`.
   With no suite left after the exception, the command refuses `no checks reported`.
   No ignored suite is hidden: a merge or dry run prints one
@@ -224,7 +225,7 @@ the module version id the compiler derives from the assembly's content, and its 
 which says nothing of uncommitted changes, or `unknown` without a git checkout. A conflict (`409`) is
 refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md#tickets)).
 
-Output on stdout, the captain's merge receipt:
+Stdout is the merge receipt:
 `merged PR #<n> (<sha12>) into <base> at <pin12> as <merge12>; PR marked merged: yes|pending|unverified`,
 or `already integrated (no new merge commit): PR #<n> (<sha12>) is in <base>`, or for a dry run
 `would merge <sha12> into <base> at <pin12> (PR #<n>)`. A `warning:` line follows when the default branch changed
