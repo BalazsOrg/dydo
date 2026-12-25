@@ -17,9 +17,10 @@ export interface Joint {
 }
 
 /**
- * The ports of one card by the line that uses each. Where the lines of a card run together, on the top level, every card
- * has one on either side. Where they run alone, an expanded plate has them, as its lines come out where they do, and so
- * has a card of the chain, whose links meet it at the `middle` of the chain's row; ELK chooses for the others.
+ * The ports of one card by the line that uses each. A line of a card inside an expanded plate always has a port of its
+ * own there, where it comes out. The card's own lines share one port a side where they run together, on the top level.
+ * Where they run alone, an expanded plate has a port for each, and so has a card of the chain, whose links meet it at the
+ * `middle` of the chain's row; ELK chooses for the others.
  */
 export function portsOf(card: string, joints: Joint[], width: number, crossings: Crossings, together: boolean, middle: number | null): Map<string, ElkPort> {
   const ports = new Map<string, ElkPort>();
@@ -42,9 +43,9 @@ export function portsOf(card: string, joints: Joint[], width: number, crossings:
 /**
  * How far down the card each line meets it. The chain's link has the middle. The others leave below it and arrive above
  * it, a full step clear of it, so of two cards of the chain, which face each other, no line out of one runs beside a line
- * into the other. On either side the line whose other end comes first in the group is the uppermost of those below the
- * middle and the topmost of those above it. Cards of one column stand in that order, so lines that arrive from one column
- * below the chain do not cross; lines from different columns can.
+ * into the other. Of those below the middle, and of those above it, the uppermost is the line whose other end comes first
+ * in the group. Cards of one column stand in that order, which spares most lines from one column below the chain from
+ * crossing; it does not order the lines of two tickets in one open card, or of cards in different columns.
  */
 function spread(joints: Joint[], side: Line['side'], middle: number, chained: boolean): number[] {
   const others = joints.filter(({ chain }) => !chain).sort((a, b) => (side === 'source' ? a.far - b.far : b.far - a.far));

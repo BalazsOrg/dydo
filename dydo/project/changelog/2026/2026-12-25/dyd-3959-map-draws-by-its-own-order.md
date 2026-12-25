@@ -13,11 +13,13 @@ related" on. It now works out each ticket's column itself. Only a link of a bloc
 of two related tickets the older sits left unless blocking links put it right.
 
 The longest chain of a group is now its top row everywhere: its cards share one top edge whatever their height, and no
-other card of the group rises above it. Lines no longer run through a "▾ n sub-tickets" pill, lines from one column
-into a card of the chain above it do not cross each other, and with dozens of lines between two cards the chain's own
-link stays apart from the rest. The [command reference](../../../../reference/dydo-commands-linear.md#dydo-map) states the order.
+other card of the group rises above it. Lines no longer run through a "▾ n sub-tickets" pill, the lines of blockers
+stacked below a card of the chain no longer all cross one another on the way into it, and with dozens of lines between
+two cards the chain's own link stays apart from the rest. The
+[command reference](../../../../reference/dydo-commands-linear.md#dydo-map) states the order.
 
-Covers DYD-3959, DYD-3864, DYD-3958, DYD-4006, DYD-3952, DYD-4007, DYD-3932, DYD-4685, DYD-4679 and DYD-4680.
+Covers DYD-3959, DYD-3864, DYD-3958, DYD-4006, DYD-3952, DYD-4007, DYD-3932, DYD-4685, DYD-4679, DYD-4680,
+DYD-4696, DYD-4694 and DYD-4695.
 
 ## Files Changed
 
