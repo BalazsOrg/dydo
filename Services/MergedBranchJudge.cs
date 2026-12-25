@@ -5,7 +5,8 @@ namespace DynaDocs.Services;
 /// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
 /// merge (<see cref="AutomaticMerge"/> gives exactly origin's tree); a git that cannot tell keeps the branch. A real run fetches once, before the first verdict, and
 /// keeps every branch when the fetch fails. That fetch writes <c>refs/remotes/origin/</c> only: a mirror's own setting would have it
-/// replace the user's branches, and others their tags or notes, with what origin has. It prunes nothing, since a copy can be the last thing that names a commit; a dry run fetches nothing and judges the last fetch. The
+/// replace the user's branches, and others their tags or notes, with what origin has. It prunes nothing, since a copy can be the last thing that names a commit; a dry run fetches nothing and judges the last fetch.
+/// Where origin's fetch setting does not take its default branch, the copy here may be out of date: it holds nothing, and every branch stays. The
 /// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
 /// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
 /// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
@@ -111,6 +112,29 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
         _target = DefaultBranch();
         if (_target == null)
             _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";
+        else if (!Taken(copies, _target))
+        {
+            _unavailable = $"origin's fetch setting does not take its default branch, so {_target} here may be out of date";
+            _target = null;
+        }
+    }
+
+    // Whether a fetch by these settings brings the copy up to date with the branch of that name on origin.
+    private static bool Taken(string[] settings, string target)
+    {
+        var branch = "refs/heads/" + target[(target.IndexOf('/') + 1)..];
+        return !settings.Any(setting => setting.StartsWith('^') && Matched(setting[1..], branch) != null)
+            && settings.Where(setting => !setting.StartsWith('^')).Select(setting => setting.TrimStart('+').Split(':', 2))
+                .Any(sides => Matched(sides[0], branch) is { } part && sides[1].Replace("*", part, StringComparison.Ordinal) == "refs/remotes/" + target);
+    }
+
+    // What the star of a refspec's side stands for in the name, or null when the side does not match it.
+    private static string? Matched(string side, string name)
+    {
+        if (side.Split('*') is not [var before, var after])
+            return side == name ? "" : null;
+        return name.Length >= before.Length + after.Length && name.StartsWith(before, StringComparison.Ordinal) && name.EndsWith(after, StringComparison.Ordinal)
+            ? name[before.Length..^after.Length] : null;
     }
 
     private string? DefaultBranch()
