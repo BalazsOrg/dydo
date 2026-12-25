@@ -6,8 +6,9 @@ using System.Text.RegularExpressions;
 /// The routes around <c>dydo merge</c> a command line takes (DYD-425, DR 061 decision 7), read with
 /// the PR calls' rules: the same shell readings, command position, substitutions and data a command
 /// only reads; a bash push's git -C tree is also taken as written, so a Windows path names its tree
-/// (DYD-739). A line is read twice, and a route counts when either reading finds it (DYD-4377): once as written, with
-/// every substitution left out and env's folder ignored, and once with the home and the current folder filled in as
+/// (DYD-739). A line is read twice, and a route counts when either reading finds it (DYD-4377): once as written, with a
+/// backtick or double-quoted substitution left out, the words after an unquoted <c>$(...)</c> unseen (DYD-4764) and
+/// env's folder ignored, and once with the home and the current folder filled in as
 /// its shell does, every substitution kept as an unknown (<see cref="PlainExpansion"/>) and env followed
 /// (<see cref="EnvCall"/>). So nothing the second cannot read hides a route from the first. A route is
 /// <c>gh pr merge</c>; <c>gh api</c> on <c>pulls/N/merge</c>, <c>pulls/N/merge-async</c> or <c>merges</c>, as path or

@@ -16,8 +16,9 @@ variable or a substitution names the folder, it judges the call's own folder, as
 that the guard does not follow.
 
 Each line is now read twice: once as the guard always read it, and once with the home and the current folder filled
-in. A line is refused when either reading refuses it, so a substitution in the line no longer hides a push or a merge
-(DYD-4313, DYD-4377). No refusal is taken away: from a checkout on the default branch, `env -C <folder> git push`
+in. A line is refused when either reading refuses it, so what the second reading cannot make out no longer hides a push
+or a merge that the first one sees (DYD-4313, DYD-4377). A substitution can still hide one from both, as the guide says
+(DYD-4764). No refusal is taken away: from a checkout on the default branch, `env -C <folder> git push`
 stays refused, and `git -C <folder> push` is the way to push another checkout's feature branch (DYD-4544).
 
 ## Files Changed
