@@ -19,7 +19,10 @@ A remote that never answered held `dydo archive clean` for over two minutes for 
 
 ## Upgrade steps
 
-1. If your ssh key has a passphrase, load it into an ssh agent before you run `dydo archive`.
+1. Over SSH, `dydo archive`, and `dydo clean`, its former name, now run OpenSSH with `BatchMode=yes`, so ssh asks
+   nothing: no key passphrase, no password and no question about an unknown host key. Before you run them, load a key
+   that has a passphrase into an ssh agent, use a key where you logged in with a password, and connect to a new host
+   once by hand.
 
 ## Files Changed
 

@@ -16,8 +16,14 @@ speech requirements. `programs.mjs` finds the programs they start and fills in t
 says how each placeholder of that command stands for `sh`. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
 All fourteen enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
-Only `scripts/frames.mjs` still matches its
-upstream blob. The kit contains local edits.
+Only `scripts/frames.mjs` and `kit/house.css` still match their
+upstream blobs.
+
+Local changes to `kit/`:
+
+- The six HTML pages drop their header comments: dydo keeps no comment in a skill file.
+- `kit/README.md` adds a section, "The examples", with each page's advice, and its rule 4 also
+  names a session's lines and warns off a formatter.
 
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium

@@ -5,7 +5,7 @@ using DynaDocs.Tests.Integration.GuardHook;
 
 /// <summary>
 /// <c>dydo guard</c>'s diagnostic argument mode, <c>--action</c>, <c>--path</c> and <c>--command</c>
-/// (dydo/reference/dydo-commands-core.md, dydo guard): one call judged against the path tiers, the
+/// (dydo/reference/dydo-commands-guard.md, dydo guard): one call judged against the path tiers, the
 /// dangerous-command rules, the merge routes and the project's nudges. Exit 0 allows; exit 2 blocks,
 /// with <c>BLOCKED:</c> on stderr and no hook decision on stdout. An argument starting with '@' is
 /// text. Each case runs in a fresh <c>dydo init</c> project with scratch homes (<see cref="GuardHookCaseBase"/>).
@@ -14,7 +14,7 @@ using DynaDocs.Tests.Integration.GuardHook;
 public sealed class GuardArgumentModeTests : GuardHookCaseBase
 {
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, in diagnostic mode exit 0 allows: an ordinary path passes every operation")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard, in diagnostic mode exit 0 allows: an ordinary path passes every operation")]
     [InlineData("read")]
     [InlineData("edit")]
     [InlineData("write")]
@@ -29,7 +29,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, off-limits paths block every operation, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard, off-limits paths block every operation, reads included; in diagnostic mode a block is exit 2 with BLOCKED: on stderr")]
     [InlineData("read")]
     [InlineData("edit")]
     [InlineData("write")]
@@ -44,7 +44,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard and guard-system-paths.md, protected paths are readable by any tool and writable by none: a read exits 0, an edit, write or delete exits 2")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard and guard-system-paths.md, protected paths are readable by any tool and writable by none: a read exits 0, an edit, write or delete exits 2")]
     [InlineData("dydo/index.md", "read", 0)]
     [InlineData("dydo/files-off-limits.md", "read", 0)]
     [InlineData("dydo.json", "read", 0)]
@@ -63,7 +63,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, a --command that no path tier, dangerous-command rule, merge route or nudge refuses exits 0, a read of a protected file included")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard, a --command that no path tier, dangerous-command rule, merge route or nudge refuses exits 0, a read of a protected file included")]
     [InlineData("git status")]
     [InlineData("dotnet build")]
     [InlineData("cat dydo/index.md")]
@@ -77,7 +77,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     // The diagnostic --command carries no tool name. Issue 0302: without one it never reached the
     // shell analyzer, so every command passed.
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, --command is judged as a shell command, and each rule refuses with exit 2: the path tiers, the dangerous-command rules, the merge routes and the shipped nudges; trap: issue 0302 each of these passed, since a --command carries no tool name and never reached the shell analyzer")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard, --command is judged as a shell command, and each rule refuses with exit 2: the path tiers, the dangerous-command rules, the merge routes and the shipped nudges; trap: issue 0302 each of these passed, since a --command carries no tool name and never reached the shell analyzer")]
     [InlineData("cat .env", "off-limits")]
     [InlineData("echo x > dydo.json", "protected")]
     [InlineData("rm dydo/index.md", "protected")]
@@ -92,7 +92,7 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo guard, a call is judged against the project's nudges: a block nudge dydo.json configures refuses its command in diagnostic mode, and a command it does not match passes")]
+    [Trait("Job", "contract: dydo-commands-guard.md dydo guard, a call is judged against the project's nudges: a block nudge dydo.json configures refuses its command in diagnostic mode, and a command it does not match passes")]
     public async Task ConfiguredBlockNudge_RefusesItsCommand()
     {
         await InitProjectAsync();

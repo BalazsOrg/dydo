@@ -4,7 +4,7 @@ using DynaDocs.Commands;
 using Dytest.TestTags;
 
 /// <summary>
-/// <c>dydo pr-ready</c> on a tree, as an agent runs it (dydo/reference/dydo-commands-delivery.md,
+/// <c>dydo pr-ready</c> on a tree, as an agent runs it (dydo/reference/dydo-commands-pr-ready.md,
 /// <c>dydo pr-ready</c>; guard-routes R17-R19, R21). Every row has its own checkout pushed to a local
 /// bare origin. The body's PASS grammar is <see cref="GuardRoutesPrReadyBodyTests"/>.
 /// </summary>

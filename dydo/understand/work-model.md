@@ -20,7 +20,7 @@ officer never becomes another officer ([Decision 050](../project/decisions/050-o
 | Stage | Who | Output | Gate |
 |---|---|---|---|
 | Think | any session, loading co-thinker | ripe intent, and a Decision Record when the choice earns one | - |
-| Chart and plan a Project | the user creates it; the map holder, the coordinator with a captain on a Wayfinding ticket, charts it with wayfinder (S14; DYD-1195 b46e8343) | the map in the Linear Project, first tickets, Questions | user approval of the charted route |
+| Chart and plan a Project | the user creates it; the map holder, the captain on its governing Wayfinding ticket, charts it with wayfinder (DYD-1621 f3449013, DYD-1663) | the map in the Linear Project, first tickets, Questions | user approval of the charted route |
 | Make a ticket exact | ticket-captain, through its compact acceptance contract | a just-in-time contract with no hidden implementation decisions; the route stays the writer's | none; a spec gets at most one scout pass, which returns Questions (R4) |
 | Implement | ticket-captain | a ticket branch, a PR into the feature branch, or into main for an atomic ticket, evidence on the ticket | reviewer PASS |
 | Coordinate | the coordinator, mechanically (H5) | captains in flight, dead lanes restarted, merges paced; each judgement routed to a fresh agent's ticket | each merge into the feature branch: the combined gates on the merge SHA and hosted CI, with no merge review (R18, R20) |

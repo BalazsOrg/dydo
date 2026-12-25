@@ -77,6 +77,6 @@ the landed merge needs a review. The route into the default branch has no such g
 
 ## Related
 
-- [Delivery commands](./dydo-commands-delivery.md)
+- [CLI Commands: Merge](./dydo-commands-delivery.md)
 - [dydo merge into the default branch](./dydo-merge-into-master.md)
 - [Turn on DYTEST](../guides/turn-on-dytest.md)

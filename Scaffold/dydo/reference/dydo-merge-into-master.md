@@ -94,5 +94,5 @@ in the same PR.
 
 ## Related
 
-- [CLI Commands: PR Readiness and Merge](./dydo-commands-delivery.md)
+- [CLI Commands: Merge](./dydo-commands-delivery.md)
 - [Working-Tree Standard](../guides/working-tree-standard.md)
