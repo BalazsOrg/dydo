@@ -34,7 +34,7 @@ internal static partial class PrCallScanner
 
     /// <summary>The merge routes <paramref name="command"/> takes when <paramref name="dialect"/> runs it in <paramref name="directory"/>.</summary>
     public static List<MergeRoute> FindMergeRoutes(string command, string directory, ShellDialect dialect = ShellDialect.Unknown) =>
-        BothReadings(command, ScanRoutes(command, null, dialect, 0), ScanRoutes(command, directory, dialect, 0));
+        [.. ScanRoutes(command, null, dialect, 0).Concat(ScanRoutes(command, directory, dialect, 0)).Distinct()];
 
     /// <summary>
     /// The merge routes an argv array takes: Codex's shell envelope runs its script as a direct line,
@@ -44,12 +44,7 @@ internal static partial class PrCallScanner
     public static List<MergeRoute> FindMergeRoutesInArgv(IReadOnlyList<string> argv, string directory) =>
         CommandPosition.Envelope(argv) is { } envelope
             ? FindMergeRoutes(envelope.Text, directory, envelope.Dialect)
-            : BothReadings(string.Join(' ', argv), RoutesOf(argv, null, 0), RoutesOf(argv, directory, 0));
-
-    // The first reading takes a push for one from the call's own folder. That is surely wrong when the whole line is one
-    // push behind env -C, its folder written out: only the second reading judges that. Any other line keeps both.
-    private static List<MergeRoute> BothReadings(string line, List<MergeRoute> asWritten, List<MergeRoute> filled) =>
-        MovedPushRegex().IsMatch(line) ? filled : [.. asWritten.Concat(filled).Distinct()];
+            : [.. RoutesOf(argv, null, 0).Concat(RoutesOf(argv, directory, 0)).Distinct()];
 
     // The routes of text run in directory, filled in; with no directory, as written.
     private static List<MergeRoute> ScanRoutes(string text, string? directory, ShellDialect dialect, int depth)
@@ -244,17 +239,6 @@ internal static partial class PrCallScanner
             return MergeRoute.CurrentBranch;
         return name.StartsWith("refs/heads/", StringComparison.Ordinal) ? name["refs/heads/".Length..] : name;
     }
-
-    // env -C FOLDER git push WORDS and nothing else. The folder is a plain path that may start with the home or the
-    // current folder; a glob, another variable, a substitution, a quote inside or a second command matches nothing.
-    [GeneratedRegex("""
-        ^[ \t]*env[ \t]+(?:-C|--chdir)(?:[ \t]+|=)
-        (?:(?:~(?=[/ \t])|\$(?:HOME|PWD|\{HOME\}|\{PWD\})(?=[/ \t]))?[-\w./:@+]*(?<![ \t=])
-          |"(?:\$(?:HOME|PWD|\{HOME\}|\{PWD\})(?=[/"]))?[-\w./:@+\ ]*(?<!")"
-          |'[-\w./:@+\ ~\\]+')
-        [ \t]+git[ \t]+push(?:[ \t]+[-\w./:@+=]+)*\s*\z
-        """, RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
-    private static partial Regex MovedPushRegex();
 
     [GeneratedRegex(@"mergePullRequest|enablePullRequestAutoMerge|mergeBranch", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlMergeMutationRegex();

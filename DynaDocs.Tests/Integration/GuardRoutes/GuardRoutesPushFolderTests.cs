@@ -159,13 +159,13 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Fact]
-    [Trait("Job", "trap: DYD-4338 a feature-branch push that env runs elsewhere was refused for the default branch of the folder the call starts in")]
-    public async Task APushThatLeavesAFolderOnMain_IsJudgedWhereItRuns()
+    [Trait("Job", "contract: guard-system-enforcement.md from a folder on the default branch only git -C names another folder for a push; behind env -C the old refusal stays")]
+    public async Task FromAFolderOnMain_GitsOwnOptionNamesTheOther()
     {
         await Repositories("main");
 
-        await AssertAnswers($"env -C '{TestDir}' git push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
-        await AssertAnswers($"env --chdir '{TestDir}' git push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+        await AssertAnswers($"git -C '{TestDir}' push", refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
+        await AssertAnswers($"env -C '{TestDir}' git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
         await AssertAnswers("env FOO=1 git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
     }
 

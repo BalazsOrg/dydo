@@ -50,18 +50,20 @@ public sealed partial class GuardRoutesPushFolderTests
             await AssertAnswers(line, refused: true, [ClaudeBash, Codex], cwd: Clone);
     }
 
-    // Each starts on main and holds an env that names a checkout on feature, but the push still updates main.
+    // Each starts on main and holds an env that seems to leave it, but the push still updates main.
     [Theory]
     [Trait("Job", "trap: DYD-4544 env -C in a line made the guard drop a refusal it had always given, though a push of that line still ran on the default branch")]
     [InlineData("env -C '{project}' bash -c \"env --chdir=`echo {clone}` git push\"")]
     [InlineData("env -C '{project}' git push; git push")]
+    [InlineData("env -C /proc/self/cwd git push")]
+    [InlineData("env --chdir=/proc/self/cwd git push origin HEAD")]
     [InlineData("env -C '{project}'\ngit push")]
     [InlineData("env -C '{project}' bash -c 'cd {clone} && git push'")]
     [InlineData("env -C '{project}' sh -c 'git switch main && git push'")]
     [InlineData("env -C '{project}' git --git-dir={clone}/.git push")]
     [InlineData("HOME={clone}/.. ; env -C $HOME/clone git push")]
     [InlineData("echo '{clone}' | xargs -I% env -C % git push")]
-    public async Task ALineThatEnvMovesOnlyInPart_KeepsItsRefusal(string line)
+    public async Task ALineThatEnvSeemsToMove_KeepsItsRefusal(string line)
     {
         await Repositories("main");
         var call = line.Replace("{clone}", Clone.Replace('\\', '/'), StringComparison.Ordinal).Replace("{project}", TestDir.Replace('\\', '/'), StringComparison.Ordinal);
