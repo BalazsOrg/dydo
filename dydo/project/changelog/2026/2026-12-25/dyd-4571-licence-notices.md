@@ -18,7 +18,7 @@ The notice for elkjs, which lays out the `dydo map`, named the wrong copyright h
 University and others, as elkjs's own files do. It also names the libraries compiled into elkjs's worker,
 which had no notice: the Eclipse Layout Kernel, the Eclipse Modeling Framework, Xtext, Guava, GWT and the
 Xerces regular expressions. The texts of the Eclipse Public License 2.0 and the Apache License 2.0 are
-beside it.
+beside it. The viewer's script keeps elkjs's copyright headers, which its build used to drop.
 
 The notice for d3 gave one licence and one span of years for nine modules. `d3-ease` is under the BSD
 3-Clause License and also names Robert Penner; the other modules' years are their own.
@@ -33,5 +33,5 @@ None.
 
 - `third-party-notices/` and `npm/third-party-notices/`: `README.md`, `classcat.md`, `d3.md`, `elkjs.md`, and
   the new `apache-2.0.md`, `cstoml.md`, `dotnet.md`, `epl-2.0.md` and `markdig.md`
-- `Notices.targets` (new) and `DynaDocs.csproj`
+- `Notices.targets` (new), `DynaDocs.csproj` and `viewer/vite.config.ts`
 - `lint/check-packages.sh`, `.github/workflows/release.yml` and `DynaDocs.Tests/coverage/tests/test_release_gates.py`
