@@ -135,11 +135,17 @@ test("a helper the voice command leaves running keeps its stderr, and the line d
 test("a voice command started while the browser starts gets the user's temporary directory", onSh, t => {
   const f = voiced(t);
   const pw = "node_modules/playwright/index.js";
-  // The command fails until the browser is starting, so that its retry is what starts meanwhile.
+  // The first try waits for the browser to be starting and fails, so that its retry is what starts meanwhile.
   f.put(pw, f.read(pw).replace("async launch({executablePath}) {",
     '$& fs.writeFileSync("launching", ""); while (!fs.existsSync("heard.json")) await new Promise(go => setTimeout(go, 10));'));
-  f.put("voice.mjs", `import os from "node:os";\nif (!fs.existsSync("launching")) process.exit(1);\nfs.writeFileSync("seen", os.tmpdir());\n`
-    + f.read("voice.mjs"));
+  f.put("voice.mjs", `import os from "node:os";
+    if (!fs.existsSync("tried")) {
+      fs.writeFileSync("tried", "");
+      while (!fs.existsSync("launching")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      process.exit(1);
+    }
+    fs.writeFileSync("seen", os.tmpdir());
+  ` + f.read("voice.mjs"));
   f.put("story.json", JSON.stringify([{ say: "A line", seconds: 22, frame: { type: "title", headline: "Test" } }]));
   const scratch = f.file("scratch");
   fs.mkdirSync(scratch);
