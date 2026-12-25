@@ -70,7 +70,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     [InlineData(TopLevel, false, "1", "dydo", "")]
     [InlineData("claude codex all none", true, "2", "dydo", "init", "")]
     [InlineData("bash zsh powershell", true, "2", "dydo", "completions", "")]
-    [InlineData("branch worktree list restore", true, "2", "dydo", "archive", "")]
+    [InlineData("branch worktree clean list restore", true, "2", "dydo", "archive", "")]
     [InlineData("stats", true, "2", "dydo", "graph", "")]
     [InlineData("gate dashboard", true, "2", "dydo", "test", "")]
     [Trait("Job", "contract: DR 015 and dydo-commands.md completion offers the subset of documented commands listed in TopLevel, and exactly the documented values after init, completions, archive, graph and test")]
