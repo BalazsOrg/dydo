@@ -66,6 +66,31 @@ public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
         Assert.Empty(ArchiveIds());
     }
 
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-4714, nothing held the time limit on the question restore --remote asks")]
+    public async Task ASilentRemote_EndsARestoreToo()
+    {
+        LiveTopic();
+        (await DydoAsync("archive", "branch", "topic")).AssertSuccess();
+        var before = State();
+        var limit = RemoteGit.AnswerLimit;
+        RemoteGit.AnswerLimit = TimeSpan.FromSeconds(1);
+        CommandResult result;
+        try
+        {
+            Git("config", "core.sshCommand", SilentSsh());
+            result = await DydoAsync("archive", "restore", Assert.Single(ArchiveIds()), "--remote");
+        }
+        finally
+        {
+            RemoteGit.AnswerLimit = limit;
+        }
+
+        result.AssertExitCode(2);
+        Assert.Contains("archive: origin did not answer: no answer within 1 s", result.Stdout);
+        Assert.Equal(before, State());
+    }
+
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]

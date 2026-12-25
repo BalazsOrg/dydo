@@ -82,8 +82,8 @@ Main/current/locked/missing/in-use worktrees, checked-out branches and the defau
 protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs as last fetched each name a default. When none of them does, the user's
 `init.defaultBranch`, `main` and `master` are all protected. Besides, every remote is asked which branch is its default now, whichever one the run goes to, and
 that branch is protected. A remote that does not answer protects what it was known to have: the branch when it had it at the last fetch, and every branch when its default was never known here
-(`refs/remotes/<remote>/HEAD` is unset, as before the first fetch or after a fetch of single branches) or its fetch setting takes only some. A default it has changed to since then is not known. When you know
-its default and that branch has a copy here, `git remote set-head <remote> <branch>` names it without asking the remote; a Git older than 2.48 never sets that ref on a fetch. One that names no default protects the branch when it
+(`refs/remotes/<remote>/HEAD` is unset, as before the first fetch or after a fetch of single branches) or its fetch setting takes only some. A default it has changed to since then is not known. Where the fetch setting
+takes every branch and the default has a copy here, `git remote set-head <remote> <branch>` names that default without asking the remote; a Git older than 2.48 never sets that ref on a fetch. One that names no default protects the branch when it
 had it and the repository's own `init.defaultBranch` does not settle it. When nothing at all tells, `branch` and `worktree` refuse every branch.
 Each refusal says what names the branch and how to change that.
 
