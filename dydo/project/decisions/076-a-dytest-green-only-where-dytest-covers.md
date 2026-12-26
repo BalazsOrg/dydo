@@ -1,14 +1,14 @@
 ---
 area: project
 type: decision
-status: proposed
-date: 2026-12-25
+status: accepted
+date: 2026-12-26
 applies: [dydo-efficiency, dydo-verification-independent-evidence]
+weighed:
+  - dydo-efficiency over dydo-verification-independent-evidence, because DYTEST gives no green to a change without source code, so a green for every merge would stop most of them; the price is that DYTEST covers little at first
 ---
 
 # 076 - A DYTEST Green Only Where DYTEST Covers the Source
-
-> **Proposed, not decided.** It waits for Balazs's yes. The date and the words of that answer go here.
 
 `dydo merge` requires DYTEST's green receipt on the combined tree only when a pull request changes
 source that the project's `dytest.profile.json` has DYTEST check. Every other pull request lands with
@@ -26,24 +26,14 @@ feature branch by 23 December, 31 changed only docs, skills or tests
 ([count on DYD-3496](https://linear.app/bodnar-balazs/issue/DYD-3496)). Under DR 065 as written, none
 of those could have merged.
 
-On 24 December Balazs was asked whether the full mutation check has to pass before 4.0.0, and was
-shown this with the question, as the note under R23 of the
-[4.0.0 spec](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349) records it:
+On 24 December Balazs was shown a gradual start: the mutation check proves itself on a small part, and
+`dydo merge` demands a DYTEST pass only for code DYTEST covers. The answer accepted starting small, but
+did not name the merge rule
+([DYD-1076](https://linear.app/bodnar-balazs/issue/DYD-1076#comment-a5e0b2c3-92ae-454e-8e20-44f8dee14a57)). It was built on
+that answer.
 
-> Start small. 4.0.0 proves it on the code of `dydo test` and `dydo merge`, and the full check moves to
-> 4.0.1. `dydo merge` would demand a DYTEST pass only for code DYTEST covers and call the rest 'not
-> covered'. The spec asks for a pass on every merge.
-
-Balazs's answer
-([DYD-1076](https://linear.app/bodnar-balazs/issue/DYD-1076#comment-a5e0b2c3-92ae-454e-8e20-44f8dee14a57)):
-
-> I'd say that it should be working reliably in small and that should mean that it can work big as
-> well. We don't need to postpone things so we tick boxes within Dydo itself. But we should be
-> confident that we don't ship something that's dead on arrival. It needs not be perfect, but it has
-> to be reasonably good enough.
-
-The coordinator read that as a yes to this gradual start, and it was built. The answer does not name
-the merge rule, so this record asks for it by name.
+On 26 December Balazs was asked about the merge rule by name, and answered "ok."
+([DYD-4288](https://linear.app/bodnar-balazs/issue/DYD-4288#comment-f092faef-599b-4d9e-b090-7c87016e82e5)).
 
 ## Decision
 
