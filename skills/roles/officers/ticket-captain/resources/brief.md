@@ -24,10 +24,10 @@ Include the following in every brief.
 | an answer | `/research`, the question, its stage, who asked and which ticket waits on it |
 | a route | `/wayfinder`, the ticket that needs a route and its spec |
 
-Give the review at least the level its Scope requires. No reviewer may have written or fixed any part of the candidate. At level 0, choose a reviewer from a different model family than the author's. At higher levels, prefer a different family.
+Give the review at least the level its Scope requires. No reviewer may have written or fixed any part of the candidate. Choose the reviewer's model family by “Reviews” in [Roster](roster.md).
 
 **Dispatch**
 
 - Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow “Recover a ticket” in `/coordinator`.
 - Before asking permission, dispatching or resuming, follow “One dispatcher” in `/wayfinder`. Include its recipient instructions in every brief and wake, including a level raise. Only the authorised dispatcher sends work that is still needed.
-- Pick the model and effort by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).
+- Pick the model by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).

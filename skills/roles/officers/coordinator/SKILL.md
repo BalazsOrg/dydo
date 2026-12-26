@@ -44,9 +44,9 @@ You never author: captains do.
 1. Use a native foreground sub-agent only for a result you wait on within your turn, and stay in your turn until it arrives; start no native background sub-agent.
 1. Before dispatch and on every resume, apply “One dispatcher” in `/wayfinder`. On a captain's `parent_not_active`, dispatch for it only if you own the action, have authority and the work is still missing.
 1. A brief that sends out Codex agents names a cap: about 8 at once, toward 16 only while runs stay clean, fewer on `429 turn_rate_limit_exceeded`, which means retry in a few minutes, never a blocker.
-1. The model roster is his to write; his text goes here.
+1. The model roster is his to write: `skills/roles/officers/ticket-captain/resources/roster.md`. It also says which family reviews.
 1. Use the strong tier for Wayfinding captains, Question captains and envoys, the normal tier for other captains. Honour a seat the Wayfinding captain recorded instead.
-1. Keep to his roster, the capability the work needs and review independence. A level-0 reviewer needs a different model family from the writer.
+1. Keep to his roster, the capability the work needs and review independence.
 1. Among eligible models, favour spare quota expiring soon when `dydo usage` reports it. Low remaining quota alone never rules out a capable model.
 
 Resources:
