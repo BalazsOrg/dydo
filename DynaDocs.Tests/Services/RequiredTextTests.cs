@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Services;
 
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
@@ -55,14 +56,27 @@ public sealed class RequiredTextTests
         Assert.True(missed.Count == 0, "the proof accepts a wrong text for:\n" + string.Join("\n", missed));
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-4893 the proof accepted a nudge that casing outside ASCII lets match without its text")]
+    [InlineData("book|\u0130tem", "book")] // the dotted capital I matches i in most cultures, so item matches
+    [InlineData("book", "boo\u212A")] // the Kelvin sign is no k to the guard's comparison, so book lacks it
+    public void AClaimThatOnlyCasingOutsideAsciiHides_IsRefused(string pattern, string text) =>
+        Assert.False(Needs(new Claim(pattern, pattern, RegexOptions.IgnoreCase, [[text]]), [text]), $"the proof accepts {text} for {pattern}");
+
+    // IgnoreCase pairs letters by the culture a pattern is built in, and .NET has three sets of pairs:
+    // invariant, Turkish and Azeri, and every other culture. A nudge is built in the user's own culture.
+    private static readonly CultureInfo[] Casings = [CultureInfo.InvariantCulture, new("en-US"), new("tr-TR")];
+
     /// <summary>
-    /// Whether every ASCII text the pattern matches holds one of <paramref name="texts"/>, in any case.
+    /// Whether every ASCII text the pattern matches, in every culture the guard may build it in, holds one
+    /// of <paramref name="texts"/>, in any case. The guard compares their letters as they are, so a text
+    /// outside ASCII proves nothing.
     /// </summary>
-    private static bool Needs(Claim claim, string[] texts)
-    {
-        var tree = Parse(claim.Pattern, claim.Options, CultureInfo.InvariantCulture);
-        return new Search([.. texts.Select(text => text.ToLowerInvariant())]).After(Get(tree, "Root")!, [""]).Count == 0;
-    }
+    private static bool Needs(Claim claim, string[] texts) =>
+        texts.All(text => Ascii.IsValid(text))
+        && (claim.Options.HasFlag(RegexOptions.CultureInvariant) ? [CultureInfo.InvariantCulture] : Casings).All(culture =>
+            new Search([.. texts.Select(text => text.ToLowerInvariant())])
+                .After(Get(Parse(claim.Pattern, claim.Options, culture), "Root")!, [""]).Count == 0);
 
     private static readonly Assembly Regexes = typeof(Regex).Assembly;
 

@@ -167,9 +167,12 @@ public static partial class GuardCommand
         {
             // NonBacktracking throws on a lookaround, and a native process's first throw costs about 35 ms
             // (DYD-2091), so a pattern with one goes straight to the bounded backtracking matcher.
-            var linear = ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern) && !LookaroundRegex().IsMatch(pattern)
-                ? RegexOptions.NonBacktracking : RegexOptions.None;
-            return new Regex(pattern, RegexOptions.IgnoreCase | linear, NudgeMatchTimeout);
+            if (ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern) && !LookaroundRegex().IsMatch(pattern))
+            {
+                try { return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, NudgeMatchTimeout); }
+                catch (NotSupportedException) { /* Anything else it cannot build, such as a backreference, gets the bounded matcher too. */ }
+            }
+            return new Regex(pattern, RegexOptions.IgnoreCase, NudgeMatchTimeout);
         }
         catch (ArgumentException) { return null; }
     }
