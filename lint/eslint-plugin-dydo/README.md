@@ -89,13 +89,16 @@ Adopting it includes making the project pass it, in the same change.
     lift.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
-    is exported by an `export` statement, by name (destructured bindings included), or at the top
-    level by CommonJS: `exports.x = x`, `module.exports.x = x`, `module.exports = x` or
-    `module.exports = { x }`, unless a later assignment to that key or to `module.exports` replaces
-    it, or the file declares its own `exports` or `module`. Every leaf of a conditional export
-    counts; a target with `*`, a folder target and a target without `./` publish nothing. The JSDoc
-    comment holds at most 2 summary lines, plus one line per `@param`, `@returns` and `@throws`; no
-    other block tag is allowed, `@return` and `@exception` included.
+    is exported by an `export` statement, by name (destructured bindings included), or by CommonJS:
+    at the top level of a file that declares no `exports` or `module` of its own, its name is
+    assigned to `module.exports`, to a key of `exports` or `module.exports`, or stands in an object
+    assigned to one of them. Every leaf of a conditional export counts; a target with `*`, a folder
+    target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
+    lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
+    `@return` and `@exception` included.
+
+    Limit: a name counts once it is assigned, also when a later assignment replaces it. Review
+    catches a doc comment on such a function.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
     argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs, bare

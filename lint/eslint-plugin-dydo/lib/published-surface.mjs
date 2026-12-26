@@ -93,45 +93,31 @@ const isModuleExports = (node) => node.type === 'MemberExpression' && isNamed(no
 
 const isAssignment = (node) => node.type === 'AssignmentExpression' && node.operator === '=';
 
-const itself = Symbol('the exported value itself');
+const isExports = (node) => isNamed(node, 'exports') || isModuleExports(node);
 
-const keyOf = (key, computed) => {
-  if (!computed && key.type === 'Identifier') {
-    return key.name;
-  }
-  return key.type === 'Literal' ? String(key.value) : Symbol('a key known only at run time');
-};
+const isExported = (left) => isExports(left) || (left.type === 'MemberExpression' && isExports(left.object));
 
-const assignedValue = (right) => (isAssignment(right) ? assignedValue(right.right) : right);
-
-const namesByKey = (value) => new Map(value.type === 'ObjectExpression'
-  ? value.properties.filter(({ type }) => type === 'Property').map((property) => [keyOf(property.key, property.computed), identifierName(property.value)])
-  : [[itself, identifierName(value)]]);
+const namesIn = (value) => (value.type === 'ObjectExpression'
+  ? value.properties.flatMap((property) => (property.type === 'Property' ? identifierName(property.value) : []))
+  : identifierName(value));
 
 const commonJsNames = (program) => {
-  const objects = [new Map()];
-  const binding = { module: 0, exports: 0 };
-  const objectOf = (node) => {
-    if (isModuleExports(node)) {
-      return binding.module;
+  const names = [];
+  const valueOf = (node) => {
+    if (!node || !isAssignment(node)) {
+      return node;
     }
-    return isNamed(node, 'exports') ? binding.exports : null;
+    const value = valueOf(node.right);
+    if (isExported(node.left)) {
+      names.push(...namesIn(value));
+    }
+    return value;
   };
-  const assign = ({ left, right }) => {
-    if (isAssignment(right)) {
-      assign(right);
-    }
-    const value = objectOf(isAssignment(right) ? right.left : right) ?? objects.push(namesByKey(assignedValue(right))) - 1;
-    if (isModuleExports(left) || isNamed(left, 'exports')) {
-      binding[isNamed(left, 'exports') ? 'exports' : 'module'] = value;
-    } else if (left.type === 'MemberExpression' && objectOf(left.object) !== null) {
-      objects[objectOf(left.object)].set(keyOf(left.property, left.computed), identifierName(assignedValue(right)));
-    }
-  };
-  program.body
-    .filter((statement) => statement.type === 'ExpressionStatement' && isAssignment(statement.expression))
-    .forEach((statement) => assign(statement.expression));
-  return [...objects[binding.module].values()].flat();
+  for (const statement of program.body) {
+    valueOf(statement.type === 'ExpressionStatement' ? statement.expression : null);
+    (statement.type === 'VariableDeclaration' ? statement.declarations : []).forEach(({ init }) => valueOf(init));
+  }
+  return names;
 };
 
 const namesExportedBy = (statement) => {
