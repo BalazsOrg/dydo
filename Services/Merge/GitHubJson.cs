@@ -28,8 +28,15 @@ internal static class GitHubJson
         }
     }
 
-    public static bool Flag(JsonNode? node, params string[] path) =>
-        At(node, path) is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
+    public static bool Flag(JsonNode? node, params string[] path) => YesNo(node, path) == true;
+
+    /// <summary>True or false, or null when it is neither: a decision that must be there is not no because it is missing.</summary>
+    public static bool? YesNo(JsonNode? node, params string[] path) =>
+        At(node, path) is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
+
+    /// <summary>The list, or null when it is not there or a row of it is null: a list that must be there is not empty because it is missing.</summary>
+    public static IReadOnlyList<JsonNode>? List(JsonNode? node, params string[] path) =>
+        At(node, path) is JsonArray rows && rows.All(row => row != null) ? [.. rows.OfType<JsonNode>()] : null;
 
     public static IEnumerable<JsonNode> Items(JsonNode? node, params string[] path) =>
         At(node, path) is JsonArray items ? items.OfType<JsonNode>() : [];

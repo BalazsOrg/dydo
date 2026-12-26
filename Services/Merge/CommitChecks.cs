@@ -14,6 +14,7 @@ using static GitHubJson;
 internal static class CommitChecks
 {
     private const int PageSize = 100;
+    private const string RequiredChecks = "the required checks";
 
     private static readonly HashSet<string> GreenConclusions = ["success", "neutral", "skipped"];
 
@@ -65,7 +66,7 @@ internal static class CommitChecks
     {
         if (At(branch, "protection", "enabled") is not JsonValue enabled || !enabled.TryGetValue<bool>(out var on) || on)
             return $"{target} has branch protection";
-        var rules = Rules(github, repo, sha, target).Select(rule => Text(rule, "type") ?? "an unnamed rule").Except(KeptRules).ToList();
+        var rules = Rules(github, repo, sha, target).Select(rule => Text(rule, "type")!).Except(KeptRules).ToList();
         return rules.Count == 0 ? null : $"{target}'s rules ask for {string.Join(", ", rules)}";
     }
 
@@ -89,14 +90,22 @@ internal static class CommitChecks
     private static IEnumerable<Check> Required(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         var protection = At(branch, "protection", "required_status_checks");
-        IEnumerable<Check> fromProtection = Text(protection, "enforcement_level") is null or "off"
+        IEnumerable<Check> fromProtection = !RequiresChecks(branch, sha)
             ? []
-            : Items(protection, "contexts").Select(context => new Check(Text(context), null));
+            : (List(protection, "contexts") ?? throw NoList(sha, RequiredChecks)).Select(context => new Check(Text(context), null));
         var fromRulesets = Rules(github, repo, sha, target)
             .Where(rule => Text(rule, "type") == "required_status_checks")
-            .SelectMany(rule => Items(rule, "parameters", "required_status_checks").Select(check => new Check(Text(check, "context"), Id(check, "integration_id"))));
-        return fromProtection.Concat(fromRulesets).Where(check => check.Name != null).Distinct();
+            .SelectMany(rule => (List(rule, "parameters", "required_status_checks") ?? throw NoList(sha, RequiredChecks))
+                .Select(check => new Check(Text(check, "context"), Id(check, "integration_id"))));
+        return fromProtection.Concat(fromRulesets).Select(check => check.Name != null ? check : throw NoList(sha, RequiredChecks)).Distinct();
     }
+
+    private static bool RequiresChecks(JsonNode branch, string sha) => Text(branch, "protection", "required_status_checks", "enforcement_level") switch
+    {
+        "off" => false,
+        { Length: > 0 } => true,
+        _ => YesNo(branch, "protection", "enabled") == false ? false : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
+    };
 
     // An id that is there but is no number is one no app has.
     private static long? Id(JsonNode node, params string[] path)
@@ -110,7 +119,8 @@ internal static class CommitChecks
     private sealed record Check(string? Name, long? App);
 
     private static IEnumerable<JsonNode> Rules(IGitHubApi github, string repo, string sha, string target) =>
-        Pages(github, $"{repo}/rules/branches/{target}", sha, PlanHasNoRulesets);
+        Pages(github, $"{repo}/rules/branches/{target}", sha, PlanHasNoRulesets)
+            .Select(rule => Text(rule, "type") is { Length: > 0 } ? rule : throw Unread(sha, "a rule in GitHub's answer has no type"));
 
     // A private repository on GitHub's free plan cannot have rulesets, and GitHub answers 403 asking for
     // an upgrade; any other refusal to show them stays an error.
@@ -120,24 +130,37 @@ internal static class CommitChecks
     private static IEnumerable<JsonNode> Pages(IGitHubApi github, string path, string sha, params string[] items) =>
         Pages(github, path, sha, _ => false, items);
 
-    // An empty path reads a page that is itself the array; a reply <paramref name="none"/> accepts lists nothing.
+    private static long? Count(JsonNode? page) => At(page, "total_count") is JsonValue value && value.TryGetValue<long>(out var count) ? count : null;
+
+    private static MergeStop NoList(string sha, string what) => Unread(sha, $"GitHub's answer holds no list of {what}");
+
+    private static MergeStop Unread(string sha, string why) => MergeStop.ToolError($"could not read the checks on {Short(sha)}: {why}");
+
+    // An empty path reads a page that is itself the array; a reply <paramref name="none"/> accepts lists nothing. Any other page
+    // says how many rows all pages hold.
     private static IEnumerable<JsonNode> Pages(IGitHubApi github, string path, string sha, Func<GitHubReply, bool> none,
         params string[] items)
     {
         var separator = path.Contains('?') ? '&' : '?';
+        var what = items.LastOrDefault();
+        var seen = 0L;
         for (var page = 1; ; page++)
         {
             var reply = github.Send("GET", $"{path}{separator}per_page={PageSize}&page={page}");
             if (none(reply))
                 yield break;
             if (reply.Status != 200)
-                throw MergeStop.ToolError($"could not read the checks on {Short(sha)}: "
-                    + (reply.Status == 0 ? reply.Error : $"{reply.Message} (HTTP {reply.Status})"));
-            var listed = Items(reply.Json, items).ToList();
+                throw Unread(sha, reply.Reason);
+            var listed = List(reply.Json, items) ?? throw NoList(sha, what ?? "rules");
+            var total = what == null ? 0 : Count(reply.Json) ?? throw Unread(sha, $"GitHub's answer does not say how many {what} there are");
+            seen += listed.Count;
             foreach (var item in listed)
                 yield return item;
-            if (listed.Count < PageSize)
-                yield break;
+            if (listed.Count == PageSize)
+                continue;
+            if (seen < total)
+                throw Unread(sha, $"GitHub's answer lists {seen} of {total} {what}");
+            yield break;
         }
     }
 }

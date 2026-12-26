@@ -25,6 +25,8 @@ internal sealed partial class PullRequestMerge
     private static readonly HashSet<string> DefaultBranchNames = new(["master", "main"], StringComparer.OrdinalIgnoreCase);
     private const string Bases = "dydo merge merges only into feature/* branches and, for a two-way PR, into the default branch when it is named master or main";
 
+    private static readonly HashSet<string> Relations = ["ahead", "behind", "identical", "diverged"];
+
     // The pauses before each reread when GitHub's reads lag behind a merge: three rereads after the first, four seconds in all.
     private static readonly TimeSpan[] RereadPauses = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
 
@@ -85,8 +87,12 @@ internal sealed partial class PullRequestMerge
             return VouchFor(pull);
         var branch = ReadBranch(pull.Base) ?? throw (pull.Closed ? Closed() : Moved(pull.Base));
         var tip = TipOf(branch, pull.Base);
-        if (Contains(tip, _sha))
+        var held = Contains(tip, _sha);
+        if (held == true)
             return VouchFor(pull);
+        // GitHub knows the PR's head. Another SHA it may never have seen: that one is refused below, as not the head.
+        if (held == null && pull.HeadSha == _sha)
+            throw NotCompared(_sha, tip);
         if (pull.Closed)
             throw Closed();
         if (pull.HeadSha != _sha)
@@ -118,7 +124,7 @@ internal sealed partial class PullRequestMerge
         }
 
         var message = CommitMessage(pull, review);
-        var merge = master || Compare(_pin, _sha) == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
+        var merge = master || RelationOfTheHead() == "ahead" ? WriteTwoParentMerge(pull.Base, tree, message) : PostMerge(pull.Base, message);
         if (merge == null)
             return VouchFor(pull);
         CheckLanded(pull.Base, merge, tree);
@@ -132,7 +138,8 @@ internal sealed partial class PullRequestMerge
         if (reply.Status == 0 && _checkout.Origin.IsSsh)
             throw MergeStop.ToolError($"could not read PR #{_number} from {_checkout.Origin}: {reply.Error}; "
                 + $"if {_checkout.Origin.Host} is an SSH alias, {_checkout.Origin.RealHostHint}");
-        var pull = reply.Status == 404 ? null : PullRequest.From(Expect(reply, 200, $"could not read PR #{_number} from {_checkout.Origin}"));
+        var what = $"could not read PR #{_number} from {_checkout.Origin}";
+        var pull = reply.Status == 404 ? null : PullRequest.From(Expect(reply, 200, what), what);
         return pull != null && string.Equals(pull.BaseRepo, _checkout.Origin.FullName, StringComparison.OrdinalIgnoreCase)
             ? pull
             : throw MergeStop.Refused($"PR #{_number} is not a pull request in {_checkout.Origin}");
@@ -141,9 +148,10 @@ internal sealed partial class PullRequestMerge
     private string ReadDefaultBranch()
     {
         var reply = _github.Send("GET", _repo);
-        return reply.Status == 200 && Text(reply.Json, "default_branch") is { Length: > 0 } name
-            ? name
-            : throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; nothing merged");
+        if (reply.Status == 200 && Text(reply.Json, "default_branch") is { Length: > 0 } name)
+            return name;
+        var why = reply.Status == 0 ? $": {reply.Error}" : "";
+        throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; nothing merged{why}");
     }
 
     private void CheckPull(PullRequest pull, string defaultBranch)
@@ -184,13 +192,25 @@ internal sealed partial class PullRequestMerge
         return reply.Status == 404 ? null : Expect(reply, 200, $"could not read {name}");
     }
 
-    private bool Contains(string tip, string commit) => Compare(commit, tip) is "ahead" or "identical";
+    // Null when GitHub cannot say: an unknown is never a no, neither before the write nor after it.
+    private bool? Contains(string tip, string commit) => Compare(commit, tip) is { } relation ? relation is "ahead" or "identical" : null;
 
-    // How head relates to base: ahead, behind, identical or diverged; null when either is unknown.
+    // GitHub's own merge would fast-forward a head that is ahead, so how the two relate has to be known before the write.
+    private string RelationOfTheHead() => Compare(_pin, _sha) ?? throw NotCompared(_pin, _sha);
+
+    private static MergeStop NotCompared(string baseRef, string head) =>
+        MergeStop.ToolError($"could not compare {Short(baseRef)} with {Short(head)}: GitHub does not know both or finds no history they share (HTTP 404); this run merged nothing");
+
+    // How head relates to base: ahead, behind, identical or diverged; null when GitHub answers 404.
     private string? Compare(string baseRef, string head)
     {
         var reply = _github.Send("GET", $"{_repo}/compare/{baseRef}...{head}?per_page=1");
-        return reply.Status == 404 ? null : Text(Expect(reply, 200, $"could not compare {Short(baseRef)} with {Short(head)}"), "status");
+        var what = $"could not compare {Short(baseRef)} with {Short(head)}";
+        if (reply.Status == 404)
+            return null;
+        return Text(Expect(reply, 200, what), "status") is { } status && Relations.Contains(status)
+            ? status
+            : throw MergeStop.ToolError($"{what}: GitHub's answer names no status");
     }
 
     private void Report(PullRequest pull, string merge, string defaultBranch)
@@ -232,7 +252,7 @@ internal sealed partial class PullRequestMerge
         reply.Status == status ? reply.Json : throw Failed(what, reply);
 
     private static MergeStop Failed(string what, GitHubReply reply) =>
-        MergeStop.ToolError(reply.Status == 0 ? $"{what}: {reply.Error}" : $"{what}: {reply.Message} (HTTP {reply.Status})");
+        MergeStop.ToolError($"{what}: {reply.Reason}");
 
     [GeneratedRegex(@"\A[0-9a-f]{40}\z")]
     private static partial Regex FullShaRegex();
@@ -241,10 +261,14 @@ internal sealed partial class PullRequestMerge
         bool Closed, bool Merged, bool Draft, string Title, string Body, string Base, string? BaseRepo,
         string HeadSha, string HeadRef, string? HeadRepo, string HeadLabel)
     {
-        public static PullRequest From(JsonNode? pull) => new(
-            Text(pull, "state") == "closed", Flag(pull, "merged"), Flag(pull, "draft"), Text(pull, "title") ?? "", Text(pull, "body") ?? "",
+        /// <exception cref="MergeStop">A field that decides is missing: read as no, it would let a closed or a draft PR through.</exception>
+        public static PullRequest From(JsonNode? pull, string what) => new(
+            Text(pull, "state") switch { "closed" => true, "open" => false, _ => throw Unread(what, "state") },
+            YesNo(pull, "merged") ?? throw Unread(what, "merged"), YesNo(pull, "draft") ?? throw Unread(what, "draft"), Text(pull, "title") ?? "", Text(pull, "body") ?? "",
             Text(pull, "base", "ref") ?? "", Text(pull, "base", "repo", "full_name"),
-            Text(pull, "head", "sha") ?? "", Text(pull, "head", "ref") ?? "", Text(pull, "head", "repo", "full_name"),
+            Text(pull, "head", "sha") ?? "", Text(pull, "head", "ref") is { Length: > 0 } branch ? branch : throw Unread(what, "head branch"), Text(pull, "head", "repo", "full_name"),
             Text(pull, "head", "label") ?? "a deleted fork");
+
+        private static MergeStop Unread(string what, string field) => MergeStop.ToolError($"{what}: GitHub's answer has no readable {field}");
     }
 }
