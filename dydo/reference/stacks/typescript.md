@@ -110,22 +110,15 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   and `dydo.configs.recommended` in the exported config array.
 - **Rules:** `dydo/stepdown` and `dydo/comment-forms`, both at error.
 
-  `dydo/comment-forms` checks DR 074's comment forms. A comment is `TODO(remove-when: …)`,
+  `dydo/comment-forms` checks DR 074's forms. A comment is `TODO(remove-when: …)`,
   `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment on an exported declaration in a
-  concrete target of the package's `exports` map, and holds no path, `file:line`, commit hash or
-  time word. Every directive but a shebang, re-enables and opt-ins such as `eslint-enable` and
-  `@ts-check` included, carries a reason on its own line after the directive, its arguments and
-  ` -- `: at least one word with a letter. A comment its tool stops reading once a reason follows,
-  such as `prettier-ignore` or a webpack magic comment, is not a directive and fails. A leading
-  JSX pragma is a directive only where the rule's `jsxEmitter` option names TypeScript, which keeps
-  it, and only where TypeScript applies it under the file's JSX runtime: `@jsx` and `@jsxFrag`
-  need the classic runtime, set by `@jsxRuntime classic` in the file or the rule's `jsxRuntime`
-  option, and `@jsxRuntime` takes only `classic` or `automatic`. Babel drops a reasoned pragma, and
-  with nothing declared it fails. Setting either option, or widening the files it matches, loosens
-  the lint and needs Balazs and a `dydo guard lift` the user runs (DR 075 §§9–10); for example, a
-  project that compiles `.jsx` with `allowJs` and `jsx: "react"` declares
-  `{ jsxEmitter: "typescript", jsxRuntime: "classic" }` for those files only under a lift. The
-  package README lists the directives it recognises.
+  concrete target of the package's `exports` map. It holds no path, `file:line`, commit hash or
+  time word. Every directive, `eslint-enable` included, carries a reason on its own line after
+  ` -- `; its README lists them.
+
+  A JSX pragma passes only where the rule's `jsxEmitter` and `jsxRuntime` options, or the file,
+  show TypeScript applies it. Setting either loosens the lint and needs Balazs and a
+  `dydo guard lift` the user runs (DR 075 §§9–10).
 
 ### eslint-plugin-perfectionist
 
@@ -260,8 +253,7 @@ selector.
     `/* eslint-disable-line no-console */`.
 
   It also fails `/* eslint-disable no-console -- */` at the top of a file, where nothing follows the
-  `--`. Other placements and forms are not guaranteed here; `eslint-plugin-dydo` fails any of them
-  that carries no one-line reason.
+  `--`. `eslint-plugin-dydo` covers other placements and forms.
 
 - **Turn it on:**
 
@@ -270,9 +262,8 @@ selector.
   ```
 
 - **Notes:** the reason follows two hyphens:
-  `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. In a `/* */`
-  comment the rule accepts a reason over several lines; DYD-2458 keeps a reason to one line, which
-  `eslint-plugin-dydo` enforces. ESLint 10 itself reports
+  `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. The rule
+  accepts a reason over several lines; `eslint-plugin-dydo` fails it. ESLint 10 itself reports
   `/* eslint-env node -- the script runs in node */` as an error, reason and all.
   `// eslint-disable-next-line no-console --  -- the vendor shim needs it` fails though it carries
   a reason: a false rejection. `// eslint-disable-next-line no-console -- .` passes: a missed
@@ -305,14 +296,9 @@ selector.
   `// @ts-expect-error -- IE` passes both rules and `// @ts-expect-error IE` fails both. The
   description follows the directive on its line:
   `// @ts-check -- the JavaScript here is typed through JSDoc`. TypeScript still reads each
-  directive with a description. The rule reads only the directive's line, so a `/* */` comment
-  whose reason sits only on the lines above the directive fails it. A `/* */` comment over several
-  lines with the directive and a reason on its last line passes the rule, and `eslint-plugin-dydo`
-  fails it: DYD-2458 keeps the directive and its reason on one line:
-
-  ```ts
-  // @ts-expect-error -- the vendor typings omit this field
-  ```
+  directive with a description. The rule reads only the directive's line. A comment over several
+  lines can pass it; `eslint-plugin-dydo` fails one, because DYD-2458 keeps the directive and its
+  reason on one line.
 
 ### reportDescriptionlessDisables: a reason on stylelint disables
 
@@ -330,11 +316,10 @@ selector.
   ```
 
 - **Notes:** the reason follows two hyphens, with a space on both sides:
-  `/* stylelint-disable-next-line color-named -- the brand colour is named */`. stylelint accepts
-  a reason over several lines; DYD-2458 keeps a reason to one line, and no rule recorded here
-  checks that. `/* stylelint-disable-next-line color-named --- */` passes, and so does
-  `/* stylelint-enable */` with no reason, though DYD-2458 requires one on every directive: both
-  are missed violations, which no rule recorded here fails.
+  `/* stylelint-disable-next-line color-named -- the brand colour is named */`.
+  DYD-2458 requires a one-line reason on every directive. No rule recorded here fails a reason over
+  several lines, `/* stylelint-disable-next-line color-named --- */`, or `/* stylelint-enable */`
+  with no reason.
 
 ### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
 

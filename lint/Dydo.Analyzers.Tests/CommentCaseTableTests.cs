@@ -11,9 +11,8 @@ public sealed class CommentCaseTableTests
 
     public static TheoryData<string, string, string> Cases()
     {
-        using var table = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "comment-cases.json")));
         var cases = new TheoryData<string, string, string>();
-        foreach (var row in table.RootElement.GetProperty("cases").EnumerateArray())
+        foreach (var row in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "comment-cases"), "*.json").Order(StringComparer.Ordinal).SelectMany(Rows))
         {
             Assert.All(row.EnumerateObject(), property => Assert.Contains(property.Name, Keys));
             var expect = row.GetProperty("expect").GetString()!;
@@ -26,6 +25,8 @@ public sealed class CommentCaseTableTests
 
         return cases;
     }
+
+    private static JsonElement[] Rows(string path) => JsonSerializer.Deserialize<JsonElement[]>(File.ReadAllText(path))!;
 
     [Theory]
     [Trait("Job", "contract: DR 074 §3, §5 and §7 - each case on the shared table passes or fails for its stated reason")]

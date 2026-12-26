@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../comment-cases.json" Link="comment-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../comment-cases/*.json" Link="comment-cases/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Dydo.Analyzers/build/*.targets" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PkgStyleCop_Analyzers)/analyzers/dotnet/cs/StyleCop.Analyzers.dll" Link="Speed/StyleCop.Analyzers.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Speed/Fixture/*.cs.txt" CopyToOutputDirectory="PreserveNewest" />

@@ -7,12 +7,11 @@ run on the same fixture. Adopters run no timing check.
 
 ## Fixture
 
-[Fixture](Fixture) holds ten files from dydo's `Services/`: 3,401 lines. They are stored as
+[Fixture](Fixture) holds eight files from dydo's `Services/`: 2,109 lines. They are stored as
 `.cs.txt`, so no project compiles them and no tool scans them as source.
 
-- `ShellReader.cs`, `PrCallScanner.cs`, `PrCallScanner.MergeRoutes.cs`, `SafeDeleteService.cs`,
-  `OffLimitsService.cs`, `CommandPosition.cs`, `GuardLift.cs`, `ConfigService.cs`,
-  `DydoInvocationScanner.cs` and `WorktreeCleaner.cs`.
+- `PrCallScanner.cs`, `PrCallScanner.MergeRoutes.cs`, `OffLimitsService.cs`, `CommandPosition.cs`,
+  `GuardLift.cs`, `ConfigService.cs`, `DydoInvocationScanner.cs` and `WorktreeCleaner.cs`.
 - Each file had every comment DYDA001 reports deleted, repeated until none was left. This is the
   simulated DYD-2086 purge: the code is the state an adopter stays in once it passes the rule.
 - The test compiles the files as a packable project, as DynaDocs is. So the doc comments that pass
