@@ -56,9 +56,9 @@ in place; release and publishing workflows are independent.
 measures only those statechart and safe-delete members. Linux measures every other point.
 
 `windows_tests` lists the fully qualified names of the selected Windows tests and records why
-they run. Some tests reach the named native members. Others exercise Windows-specific .NET
-behavior through shared dydo code. These include the tests for paths that differ only in case
-and for overlong link targets.
+they run. They exercise Windows-specific .NET behavior through shared dydo code, such as paths
+that differ only in case and overlong link targets. None reaches a named native member, so those
+points stay in the Windows report, unreached.
 
 `dotnet_platform.py` partitions the native join by emitted-body owner and
 writes `platform_selection` beside the measured modules in `adapters/dotnet-coverage.json`. That

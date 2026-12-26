@@ -60,12 +60,6 @@ internal sealed class StatechartSandbox : IDisposable
     public FakeDownloadServer Server { get; } = null!;
 
     /// <summary>
-    /// Refuses a temp folder whose control sockets would not fit Linux's 108-byte <c>sun_path</c>. dydo
-    /// names each socket <c>TMPDIR/CoreFxPipe_statechart-</c> plus 32 hex digits, and moves a longer one
-    /// to the shared per-user <c>/tmp/dydo-statechart-UID</c>, outside every row. So a row refuses the
-    /// root before anything starts, instead of letting dydo fall back.
-    /// </summary>
-    /// <summary>
     /// Refuses every platform but Linux before anything is allocated. Only there do HOME, the XDG homes and
     /// TMPDIR decide where dydo keeps its state. On Windows dydo takes all three managed roots from the
     /// user's LocalApplicationData, which the sandbox cannot redirect, so a row run there would extract into
@@ -86,6 +80,12 @@ internal sealed class StatechartSandbox : IDisposable
                 $"Use a TMPDIR without the PATH separator '{Path.PathSeparator}' in either path.");
     }
 
+    /// <summary>
+    /// Refuses a temp folder whose control sockets would not fit Linux's 108-byte <c>sun_path</c>. dydo
+    /// names each socket <c>TMPDIR/CoreFxPipe_statechart-</c> plus 32 hex digits, and moves a longer one
+    /// to the shared per-user <c>/tmp/dydo-statechart-UID</c>, outside every row. So a row refuses the
+    /// root before anything starts, instead of letting dydo fall back.
+    /// </summary>
     public static void RequireSocketFits(string temp)
     {
         var longest = Path.Combine(temp, "CoreFxPipe_statechart-" + new string('0', 32));

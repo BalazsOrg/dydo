@@ -94,7 +94,8 @@ public sealed class StatechartInstallSkillTests : IDisposable
 
         Assert.True(result.ExitCode == 2, Describe(result));
         Assert.Contains("SKILL.md", result.Stderr);
-        Assert.Contains($"dydo statechart install-skill --root {_sandbox.Project}", result.Stderr);
+        Assert.Contains(StatechartRows.InstallCommand(_sandbox), result.Stderr.Split('\n'));
+        Assert.Contains("outside skills/", result.Stderr);
         Assert.EndsWith("local edit", File.ReadAllText(Path.Combine(Skill, "SKILL.md")));
         Assert.Equal(before, _sandbox.Snapshot());
         Assert.Equal(callsBefore, NodeCalls.Count);
@@ -112,7 +113,8 @@ public sealed class StatechartInstallSkillTests : IDisposable
 
         // The spec keeps the project untouched; extracting the embedded payload into the asset cache is allowed.
         Assert.True(result.ExitCode == 2, Describe(result));
-        Assert.Contains($"dydo statechart install-skill --root {_sandbox.Project}", result.Stderr);
+        Assert.Contains(StatechartRows.InstallCommand(_sandbox), result.Stderr.Split('\n'));
+        Assert.Contains("outside skills/", result.Stderr);
         Assert.Equal("human-owned", File.ReadAllText(Path.Combine(Skill, "SKILL.md")));
         Assert.Equal(before, _sandbox.Snapshot(_sandbox.Project));
         Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));

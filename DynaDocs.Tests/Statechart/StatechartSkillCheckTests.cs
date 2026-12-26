@@ -63,7 +63,8 @@ public sealed class StatechartSkillCheckTests : IDisposable
         var result = _sandbox.Run([Spec, "--skill", Skill]);
 
         Assert.True(result.ExitCode == 2, Describe(result));
-        Assert.Contains(skill == "edited" ? "SKILL.md" : $"dydo statechart install-skill --root {_sandbox.Project}", result.Stderr);
+        Assert.Contains(InstallCommand(_sandbox), result.Stderr.Split('\n'));
+        if (skill == "edited") Assert.Contains("SKILL.md", result.Stderr);
         Assert.Empty(SavedRequests(_sandbox));
         Assert.Empty(_sandbox.Server.Requests);
         Assert.Equal(skillBefore, _sandbox.Snapshot(Skill));

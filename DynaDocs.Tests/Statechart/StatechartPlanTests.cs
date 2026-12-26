@@ -95,6 +95,25 @@ public sealed class StatechartPlanTests : IDisposable
         Assert.Empty(_sandbox.Server.Requests);
     }
 
+    // The program ahead on PATH is too old, so a lookup that took it would plan Node and Java as missing. Every folder is the row's own.
+    [Theory]
+    [InlineData("relative")]
+    [InlineData("not executable")]
+    [Trait("Job", "trap: DYD-4236 a PATH entry that leads back to the caller's folder, or a file this user cannot run, hid the machine's own Node and Java")]
+    public void AProgramAheadOnPathThatDydoMustNotRun_IsPassedOver(string ahead)
+    {
+        StatechartStandInRuntimes.WriteNode(_sandbox.Bin);
+        StatechartStandInRuntimes.WriteJava(_sandbox.Bin);
+        var folder = Path.Combine(_sandbox.Project, "tools");
+        foreach (var file in new[] { StatechartStandInRuntimes.WriteNode(folder, "22.17.0"), StatechartStandInRuntimes.WriteJava(folder, "1.8.0_402") })
+            if (ahead == "not executable" && !OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        var path = (ahead == "relative" ? "tools" : folder) + Path.PathSeparator + _sandbox.Bin;
+
+        var plan = Plan(_sandbox.Run([Spec], extra: new Dictionary<string, string> { ["PATH"] = path }));
+
+        Assert.Equal(["tlc", "pele"], Missing(plan));
+    }
+
     [Fact]
     [Trait("Job", "trap: a JetBrains runtime under the caller's folder was taken for Java outside Windows, where the IDE folder lookup has no Program Files")]
     public void AJetBrainsRuntimeInTheCallersFolder_IsNoJavaOutsideWindows()

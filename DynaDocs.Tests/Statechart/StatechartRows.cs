@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Statechart;
 
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 
@@ -15,7 +14,7 @@ internal static class StatechartRows
     /// <summary>The embedded release's payload and lock, as the spawned dydo sees them.</summary>
     public static readonly StatechartAssets Assets = new();
 
-    public static string Rid => RuntimeInformation.RuntimeIdentifier;
+    public static string Rid => StatechartRuntime.Identifier;
 
     /// <summary>Writes <see cref="Spec"/> and its default config into the sandbox project.</summary>
     public static void Model(StatechartSandbox sandbox)
@@ -72,6 +71,9 @@ internal static class StatechartRows
             ["pele"] = Row(lockText["pele"]!, "integrity")
         };
     }
+
+    /// <summary>The recovery command a skill refusal prints on a line of its own, ready to paste whatever the path holds.</summary>
+    public static string InstallCommand(StatechartSandbox sandbox) => $"dydo statechart install-skill --root \"{sandbox.Project}\"";
 
     public static string Describe((int ExitCode, string Stdout, string Stderr) result) =>
         $"exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}";
