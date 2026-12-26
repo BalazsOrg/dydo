@@ -26,7 +26,7 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
             var output = process.StandardOutput.ReadToEndAsync();
             WriteInput(process, body);
             process.WaitForExit();
-            return Parse(output.Result, error.Result.Trim(), process.ExitCode);
+            return Parse(output.Result, error.Result.Trim(), process.ExitCode, path == "graphql");
         }
         catch (Win32Exception ex)
         {
@@ -64,7 +64,7 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
     /// without a status line means gh never had an answer from GitHub. gh prints that line before it reads the
     /// body, so a good status alone is no answer either: what was cut off may be what forbids the merge.
     /// </summary>
-    internal static GitHubReply Parse(string output, string error, int exitCode)
+    internal static GitHubReply Parse(string output, string error, int exitCode, bool graphQl)
     {
         var status = StatusLineRegex().Match(output);
         if (!status.Success)
@@ -73,15 +73,15 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         var body = HeaderEndRegex().Split(output, 2) is [_, var rest] ? rest.Trim() : "";
         var code = int.Parse(status.Groups["code"].Value);
         var json = Json(body);
-        return code is >= 200 and < 300 && Broken(code, json, exitCode, error) is { } why
+        return code is >= 200 and < 300 && Broken(code, json, exitCode, error, graphQl) is { } why
             ? new GitHubReply(0, null, $"GitHub answered HTTP {code}, but {why}")
             : new GitHubReply(code, json, error);
     }
 
     // gh also exits 1 for GraphQL errors, which come in a whole answer. Only a 204 has no body.
-    private static string? Broken(int code, JsonNode? json, int exitCode, string error)
+    private static string? Broken(int code, JsonNode? json, int exitCode, string error, bool graphQl)
     {
-        if (exitCode != 0 && !GitHubJson.Items(json, "errors").Any())
+        if (exitCode != 0 && !(graphQl && exitCode == 1 && GitHubJson.Items(json, "errors").Any()))
             return $"gh ended with an error: {(error.Length > 0 ? error : $"exit {exitCode}")}";
         return json == null && code != 204 ? "its body is not whole JSON" : null;
     }

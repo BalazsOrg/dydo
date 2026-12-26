@@ -75,6 +75,9 @@ public sealed class CutOffAnswerTests : IDisposable
     [InlineData("<html>Bad Gateway</html>", 0, "its body is not whole JSON")]
     [InlineData("""{ "total_count": 0 }""", 0, "GitHub's answer holds no list of statuses")]
     [InlineData("""{ "statuses": [ null ] }""", 0, "GitHub's answer holds no list of statuses")]
+    [InlineData("""{ "total_count": 0, "statuses": [], "errors": [ { "message": "partial" } ] }""", 1, "gh ended with an error: unexpected EOF")]
+    [InlineData("""{ "state": "failure", "total_count": 1, "statuses": [] }""", 0, "GitHub's answer lists 0 of 1 statuses")]
+    [InlineData("""{ "statuses": [] }""", 0, "GitHub's answer does not say how many statuses there are")]
     public void AnAnswerThatIsNotWhole_StopsTheMerge(string body, int exit, string reason)
     {
         _s.GitHub.On("GET", Statuses, Gh(200, body, exit, exit == 0 ? "" : Dropped));
@@ -82,7 +85,81 @@ public sealed class CutOffAnswerTests : IDisposable
         AssertStopsBeforeTheWrite(CouldNotRead, reason);
     }
 
-    // Every read before the write, one at a time: what is refused as unreadable names why.
+    // GitHub counts the rows of all pages on each page.
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a list that GitHub says is longer counted as all there is")]
+    [Trait("Job", "trap: DYD-4800 (a list that GitHub says is longer counted as all there is)")]
+    public void APageThatEndsTooSoon_StopsTheMerge_AndOneThatDoesNot_Counts()
+    {
+        static JsonObject Counted(int total, int rows) => new()
+        {
+            ["total_count"] = total,
+            ["statuses"] = new JsonArray([.. Enumerable.Range(0, rows).Select(one => Status($"ci/{one}", "success"))])
+        };
+        _s.GitHub.On("GET", Pulls, Reply(200, _s.PullJson));
+        _s.GitHub.On("GET", Statuses, Reply(200, Counted(103, 100)));
+        _s.GitHub.On("GET", Statuses.Replace("&page=1", "&page=2"), Reply(200, Counted(103, 2)), Reply(200, Counted(103, 3)));
+
+        AssertStopsBeforeTheWrite(CouldNotRead, "GitHub's answer lists 102 of 103 statuses");
+        Assert.Equal(0, _s.Merge().Exit);
+    }
+
+    // The answer is whole, but the one field that decides is not there, or says what nobody knows.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a pull request, a rule or a comparison that lacked its deciding field was read as one that forbids nothing")]
+    [Trait("Job", "trap: DYD-4801 (a pull request, a rule or a comparison that lacked its deciding field was read as one that forbids nothing)")]
+    [InlineData("the PR's state", "error: could not read PR #7 from github.com/acme/widgets: GitHub's answer has no readable state")]
+    [InlineData("a state nobody knows", "error: could not read PR #7 from github.com/acme/widgets: GitHub's answer has no readable state")]
+    [InlineData("the PR's draft mark", "error: could not read PR #7 from github.com/acme/widgets: GitHub's answer has no readable draft")]
+    [InlineData("the PR's merged mark", "error: could not read PR #7 from github.com/acme/widgets: GitHub's answer has no readable merged")]
+    [InlineData("the PR's branch", "error: could not read PR #7 from github.com/acme/widgets: GitHub's answer has no readable head branch")]
+    [InlineData("a rule's type", CouldNotRead + "a rule in GitHub's answer has no type")]
+    [InlineData("whether protection requires checks", CouldNotRead + "GitHub's answer does not say whether branch protection requires checks")]
+    [InlineData("an empty comparison", "error: could not compare 111111111111 with 0123456789ab: GitHub's answer names no status")]
+    [InlineData("a comparison nobody knows", "error: could not compare 111111111111 with 0123456789ab: GitHub's answer names no status")]
+    [InlineData("a comparison of a commit GitHub does not know", "error: could not compare 111111111111 with 0123456789ab: GitHub does not know both")]
+    public void AWholeAnswerWithoutTheFieldThatDecides_StopsTheMerge(string missing, string said)
+    {
+        switch (missing)
+        {
+            case "the PR's state": _s.PullJson.Remove("state"); break;
+            case "a state nobody knows": _s.PullJson["state"] = "locked"; break;
+            case "the PR's draft mark": _s.PullJson.Remove("draft"); break;
+            case "the PR's merged mark": _s.PullJson.Remove("merged"); break;
+            case "the PR's branch": _s.PullJson["head"]!.AsObject().Remove("ref"); break;
+            case "a rule's type":
+                _s.GitHub.On("GET", Rules, Gh(200, """[ { "parameters": { "required_status_checks": [ { "context": "deploy" } ] } } ]"""));
+                break;
+            case "whether protection requires checks":
+                _s.BranchJson["protection"] = JsonNode.Parse("""{ "enabled": true, "required_status_checks": { "contexts": [ "deploy" ] } }""");
+                break;
+            case "an empty comparison": _s.GitHub.On("GET", Compare(Tip, Sha), Gh(200, """{ "status": "" }""")); break;
+            case "a comparison nobody knows": _s.GitHub.On("GET", Compare(Tip, Sha), Gh(200, """{ "status": "sideways" }""")); break;
+            default: _s.GitHub.On("GET", Compare(Tip, Sha), Gh(404, """{ "message": "Not Found" }""", 1, "gh: Not Found (HTTP 404)")); break;
+        }
+
+        AssertStopsBeforeTheWrite(said, "GitHub");
+    }
+
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a FAIL whose short SHA GitHub did not resolve disappeared")]
+    [Trait("Job", "trap: DYD-4801 (a FAIL whose short SHA GitHub did not resolve disappeared)")]
+    [InlineData("{}", 2, "error: could not resolve candidate 01234567: GitHub's answer names no commit")]
+    [InlineData($$"""{ "sha": "{{Sha}}" }""", 1, "refused: the review section also holds a FAIL for 0123456789ab")]
+    [InlineData($$"""{ "sha": "{{Moved}}" }""", 0, "")]
+    public void AFailByItsShortSha_CountsUnlessItIsAnotherCommit(string answer, int exit, string said)
+    {
+        _s.PullJson["body"] = Body(PassLine(), "FAIL - rubric/type: code; candidate 01234567; gates 2/3.");
+        _s.GitHub.On("GET", $"{Repo}/commits/01234567", Gh(200, answer));
+
+        var (actual, stdout, stderr) = _s.Merge();
+
+        Assert.True(actual == exit, $"exit {actual}: {stdout}{stderr}");
+        Assert.StartsWith(said, stderr, StringComparison.Ordinal);
+        Assert.Equal(exit == 0 ? 1 : 0, _s.GitHub.Writes.Count());
+    }
+
+    // Each read before the write is cut off once: what is refused as unreadable names why.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every read the merge relies on has to be whole before anything is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (every read the merge relies on has to be whole before anything is written)")]
@@ -95,9 +172,14 @@ public sealed class CutOffAnswerTests : IDisposable
     [InlineData(Rules)]
     [InlineData("the reviewed base against the tip")]
     [InlineData("the head against the tip")]
+    [InlineData("the tip against the head")]
+    [InlineData("a candidate by its short SHA")]
     public void ARead_ThatIsCutOff_StopsBeforeTheWrite(string read)
     {
-        var path = read switch { "the reviewed base against the tip" => Compare(ReviewBase, Tip), "the head against the tip" => Compare(Sha, Tip), _ => read };
+        var path = read switch { "the reviewed base against the tip" => Compare(ReviewBase, Tip), "the head against the tip" => Compare(Sha, Tip), "the tip against the head" => Compare(Tip, Sha),
+            "a candidate by its short SHA" => $"{Repo}/commits/01234567", _ => read };
+        if (read == "a candidate by its short SHA")
+            _s.PullJson["body"] = Body(PassLine("01234567"));
         _s.GitHub.On("GET", path, Gh(200, """{ "status": "ahe""", exit: 1, error: Dropped));
 
         var (exit, stdout, stderr) = _s.Merge();
@@ -155,7 +237,7 @@ public sealed class CutOffAnswerTests : IDisposable
     [InlineData(403, """{ "message": "Upgrade to GitHub Pro or make this repository public to enable this feature.", "status": "403" }""", 1)]
     public void AWholeAnswer_Counts(int status, string rules, int exit)
     {
-        _s.GitHub.On("GET", Rules, Gh(status, rules, exit, exit == 0 ? "" : "gh: Upgrade to GitHub Pro (HTTP 403)"));
+        _s.GitHub.On("GET", Rules, Gh(status, rules, exit, exit == 0 ? "" : "gh: HTTP 403"));
 
         var merged = _s.Merge();
 

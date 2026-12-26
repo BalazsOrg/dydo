@@ -131,11 +131,15 @@ public sealed class MergeLandingTests : IDisposable
     [InlineData(0, "network down")]
     [InlineData(502, "Bad Gateway (HTTP 502)")]
     [InlineData(201, "GitHub answered HTTP 201, but gh ended with an error: unexpected EOF")]
+    [InlineData(200, "HTTP 200")]
     public void ALostMergeAnswer_SaysTheMergeMayHaveLanded(int status, string reason)
     {
-        _s.GitHub.On("POST", Merges, status == 201
-            ? Gh(201, """{ "sha": "3333""", exit: 1, error: "unexpected EOF")
-            : Reply(status, new JsonObject { ["message"] = "Bad Gateway" }));
+        _s.GitHub.On("POST", Merges, status switch
+        {
+            201 => Gh(201, """{ "sha": "3333""", exit: 1, error: "unexpected EOF"),
+            200 => Gh(200, "{}"),
+            _ => Reply(status, new JsonObject { ["message"] = "Bad Gateway" })
+        });
 
         var (exit, _, stderr) = _s.Merge();
 

@@ -14,15 +14,20 @@ branch could go unseen that way, and the merge went through. No such merge is kn
 
 Now an answer counts only when it is whole: its JSON is complete and `gh` ended without an error. Anything less stops the
 command with exit `2`, before it writes, and the line says what broke off. An unreadable default branch stays a refusal, exit
-`1`. A list that has to be there and is not stops it too. An empty list, a `204` and a plan without rulesets count as before.
+`1`.
+
+A whole answer stops it too when it lacks what the merge decides on: a list, or fewer rows than GitHub counts; a rule's type;
+whether branch protection asks for checks; the PR's `state`, `draft`, `merged` or branch; the commit a short SHA stands for;
+how two commits relate. An empty list, a `204` and a plan without rulesets count as before.
 
 When the answer to the merge itself is lost or cut off, the line says that the merge may have landed and to rerun. Before, it
-said that GitHub had refused.
+said that GitHub had refused, or even that nothing was merged when the branch could not be read afterwards. A move GitHub did
+refuse keeps its reason.
 
 ## Files Changed
 
 - `Services/Merge/`: `GhApi.cs`, `GitHubReply.cs`, `GitHubJson.cs`, `CommitChecks.cs`, `MergeStop.cs`, `PullRequestMerge.cs`,
-  `PullRequestMerge.Landing.cs`
+  `PullRequestMerge.Landing.cs`, `PullRequestMerge.Review.cs`
 - `DynaDocs.Tests/Merge/`: `CutOffAnswerTests.cs`, `FakeGitHub.cs`, `MergeLandingTests.cs`, `MergeTwoParentTests.cs`,
   `MasterRefusalTests.cs`
 - `dydo/reference/dydo-commands-delivery.md` with its `Scaffold/` copy, and this entry

@@ -124,6 +124,8 @@ internal sealed partial class PullRequestMerge
         if (candidate.Length == commit.Length)
             return true;
         var reply = _github.Send("GET", $"{_repo}/commits/{candidate}");
-        return reply.Status is not (404 or 422) && Text(Expect(reply, 200, $"could not resolve candidate {candidate}"), "sha") == commit;
+        var what = $"could not resolve candidate {candidate}";
+        return reply.Status is not (404 or 422)
+            && (Text(Expect(reply, 200, what), "sha") is { Length: > 0 } sha ? sha == commit : throw MergeStop.ToolError($"{what}: GitHub's answer names no commit"));
     }
 }

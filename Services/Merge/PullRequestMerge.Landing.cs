@@ -27,13 +27,13 @@ internal sealed partial class PullRequestMerge
             204 => null,
             409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; the change's own captain resolves it on its branch, and the resolution gets a new Review"),
             404 => throw Moved(target),
-            _ when IsLost(reply) => throw Failed($"GitHub gave no clear answer to the merge of PR #{_number}", reply).And($"it {MayHaveLanded}"),
-            _ => throw Failed($"GitHub refused the merge of PR #{_number}", reply)
+            _ when IsRefusal(reply) => throw Failed($"GitHub refused the merge of PR #{_number}", reply),
+            _ => throw Failed($"GitHub gave no clear answer to the merge of PR #{_number}", reply).And($"it {MayHaveLanded}")
         };
     }
 
-    // No answer, or a server's error: GitHub may have done what was asked before it failed to say so.
-    private static bool IsLost(GitHubReply reply) => reply.Status is 0 or >= 500;
+    // On no answer, a server's error or an answer nobody knows, GitHub may have done what was asked before it failed to say so.
+    private static bool IsRefusal(GitHubReply reply) => reply.Status is >= 400 and < 500;
 
     // What this run landed is checked against what was approved: the pin and the head as its only parents, in that
     // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
@@ -149,30 +149,35 @@ internal sealed partial class PullRequestMerge
         if (reply.Status == 200 && errors.Count == 0 && At(reply.Json, "data", "updateRefs") is JsonObject)
             return merge;
 
-        var (tip, landed) = ReadAfterTheMove(target, merge);
-        if (landed)
-            return merge;
-        if (tip != _pin)
-            return Contains(tip, _sha) ? null : throw Moved(target);
-        // A 200 that names neither the move nor an error says nothing either.
-        var lost = IsLost(reply) || reply.Status == 200 && errors.Count == 0;
-        var what = lost ? $"GitHub gave no clear answer to the move of {target} to the merge commit" : $"GitHub refused to move {target} to the merge commit";
-        var status = lost ? $" (HTTP {reply.Status})" : "";
+        var refused = IsRefusal(reply) || reply.Status == 200 && errors.Count > 0;
+        var what = refused ? $"GitHub refused to move {target} to the merge commit" : $"GitHub gave no clear answer to the move of {target} to the merge commit";
+        var status = refused ? "" : $" (HTTP {reply.Status})";
         var stop = errors.Count > 0 ? MergeStop.ToolError($"{what}: {string.Join("; ", errors)}{status}") : Failed(what, reply);
-        throw lost ? stop.And($"the merge {MayHaveLanded}") : stop;
+        return ReadAfterTheMove(target, merge, refused, refused ? stop : stop.And($"the merge {MayHaveLanded}"));
     }
 
-    // A later merge may have landed on top of this one before the read.
-    private (string Tip, bool Landed) ReadAfterTheMove(string target, string merge)
+    // The ref decides what became of a move GitHub did not confirm. One it refused stays refused when the ref cannot be read; one whose
+    // answer was lost may have landed until the ref shows that it did not.
+    private string? ReadAfterTheMove(string target, string merge, bool refused, MergeStop stop)
     {
         try
         {
-            var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
-            return (tip, tip == merge || tip != _pin && Contains(tip, merge));
+            if (ReadBranch(target) is not { } branch)
+                throw refused ? Moved(target) : stop;
+            var tip = TipOf(branch, target);
+            if (tip == _pin)
+                throw stop;
+            // A later merge may have landed on top of this one before the read.
+            var above = tip == merge ? "identical" : Compare(merge, tip);
+            if (above is "ahead" or "identical")
+                return merge;
+            if (above == null && !refused)
+                throw stop;
+            return Contains(tip, _sha) ? null : throw Moved(target);
         }
-        catch (MergeStop stop) when (stop.ExitCode == ExitCodes.ToolError)
+        catch (MergeStop read) when (read != stop && read.ExitCode == ExitCodes.ToolError)
         {
-            throw stop.And($"the merge {MayHaveLanded}");
+            throw refused ? stop : read.And($"the merge {MayHaveLanded}");
         }
     }
 }

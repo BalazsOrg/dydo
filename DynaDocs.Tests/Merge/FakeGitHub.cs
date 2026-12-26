@@ -29,8 +29,8 @@ internal sealed class FakeGitHub : IGitHubApi
     public static GitHubReply Reply(int status, string json) => Reply(status, JsonNode.Parse(json));
 
     /// <summary>What <see cref="GhApi"/> makes of a gh that printed this answer and ended with this exit code and error.</summary>
-    public static GitHubReply Gh(int status, string body, int exit = 0, string error = "") =>
-        GhApi.Parse($"HTTP/2.0 {status} \r\nContent-Type: application/json; charset=utf-8\r\n\r\n{body}", error, exit);
+    public static GitHubReply Gh(int status, string body, int exit = 0, string error = "", bool graphQl = false) =>
+        GhApi.Parse($"HTTP/2.0 {status} \r\nContent-Type: application/json; charset=utf-8\r\n\r\n{body}", error, exit, graphQl);
 
     public GitHubReply Send(string method, string path, JsonObject? body = null)
     {
