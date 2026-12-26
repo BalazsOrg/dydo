@@ -1,0 +1,103 @@
+name: DYD-4871 tryout (throwaway)
+
+# Packs dydo as release.yml would and tries the packages from a local folder. It has no secret, no write permission and
+# no publishing step, and it lives only on the throwaway branch.
+on:
+  push:
+    branches: [dyd-4871-tryout]
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '26.13.0' }
+      - run: pnpm -C viewer install --frozen-lockfile && pnpm -C viewer run build
+      - uses: actions/upload-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist, if-no-files-found: error, retention-days: 1 }
+
+  build:
+    needs: viewer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: ubuntu-latest, rid: linux-arm64, cross: true }
+          - { os: macos-15, rid: osx-x64 }
+          - { os: macos-latest, rid: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist }
+      - uses: actions/setup-dotnet@v4
+        env: { DOTNET_INSTALL_DIR: '${{ runner.temp }}/dydo-assurance-dotnet' }
+        with: { dotnet-version: '10.0.303' }
+      - shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+      - name: Install cross-compilation toolchain (Linux ARM64)
+        if: matrix.cross
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm gcc-aarch64-linux-gnu
+      - name: Publish AOT, as the release does first
+        run: dotnet publish DynaDocs.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish
+      - name: Packages the archive's build restored
+        run: (cd ~/.nuget/packages && ls -d */*) | sort > before.txt; cat before.txt
+      - name: Pack the NuGet package for this platform
+        run: dotnet pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -p:Version=4.0.1 -o nupkg
+      - name: Packages only the NuGet package's build restored
+        run: (cd ~/.nuget/packages && ls -d */*) | sort | diff before.txt - && echo none
+      - name: The release's own macOS step
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          dotnet tool install dydo.osx-arm64 --tool-path tool --source "$PWD/nupkg"
+          tool/dydo version
+      - name: Check
+        run: ls -la nupkg publish; bash lint/check-packages.sh nupkg/*.nupkg; unzip -l nupkg/*.nupkg
+      - uses: actions/upload-artifact@v4
+        with: { name: 'tool-${{ matrix.rid }}', path: nupkg/*.nupkg, if-no-files-found: error, retention-days: 1 }
+
+  portable:
+    needs: viewer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist }
+      - uses: actions/setup-dotnet@v4
+        env: { DOTNET_INSTALL_DIR: '${{ runner.temp }}/dydo-assurance-dotnet' }
+        with: { dotnet-version: '10.0.303' }
+      - shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+      - run: bash lint/pack-tool.sh nupkg -p:Version=4.0.1
+      - run: bash lint/check-packages.sh nupkg/*.nupkg; ls -la nupkg
+      - name: The published 3.6.0, for the updates below
+        run: curl -sSfL -o nupkg/dydo.3.6.0.nupkg https://api.nuget.org/v3-flatcontainer/dydo/3.6.0/dydo.3.6.0.nupkg
+      - uses: actions/upload-artifact@v4
+        with: { name: tool-portable, path: nupkg/*.nupkg, if-no-files-found: error, retention-days: 1 }
+
+  try:
+    needs: [build, portable]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: feed, pattern: tool-*, merge-multiple: true }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: bash tryout/try.sh feed
+
