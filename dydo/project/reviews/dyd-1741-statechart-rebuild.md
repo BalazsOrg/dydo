@@ -25,8 +25,8 @@ The ticket is cut into four parts on one branch. Each part fills its own section
 Commit `d79cb3790` deleted the 16 test files the ticket lists, from `DynaDocs.Tests/Statechart/`.
 The trap pass reads them from its parent, `51d4bdaa8`. The helper files beside them
 (`StatechartStandIns.cs`, `StatechartTestBinary.cs`, `StatechartTestDirectory.cs`,
-`StatechartOfflineProcess.cs`, `StatechartLeftovers.cs`) were not on the list and stay until a part
-shows nothing uses them.
+`StatechartOfflineProcess.cs`, `StatechartLeftovers.cs`) were not on the list and stayed until
+[the 4.0.1 merge](./dyd-1741-statechart-target.md), which deleted the unused ones.
 
 Part 4 (DYD-3334, reduced scope) dropped the six deleted tests from the Windows selection in
 `DynaDocs.Tests/coverage/dotnet-platforms.json`: no rebuilt row runs on Windows. Balázs needs no Windows proof (relayed by the coordinator, 17 Dec).
@@ -39,7 +39,7 @@ boundary or end-to-end case in the part named. The case column is filled as case
 
 | # | Behaviour | Source | Part | Cases |
 |---|---|---|---|---|
-| B01 | Runs on Windows and Linux; other platforms are refused | utilities, statechart | 1 (Linux), 4 | |
+| B01 | Runs on Windows and Linux; other platforms are refused | utilities, statechart | 1 (Linux), 4 | `StatechartRuntimeTests.ARuntimeWithoutLockedComponents_*` (3 rows), [ported with the 4.0.1 merge](./dyd-1741-statechart-target.md) |
 | B02 | Captures the caller and the original model inputs (`SPEC.tla`, `--config`, `--view`, `--out`, `--skill`) | utilities, statechart | 2 || `StatechartPlanTests.MissingPrerequisites_*` (caller, spec, config, view and output in the plan) |
 | B03 | Missing prerequisites produce a locked JSON plan, a structured event and a saved request, exit 3, naming `dydo statechart resume --request ABSOLUTE_REQUEST_JSON` | utilities, statechart; DR 062 §2 | 2 || `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*` (2 rows) |
 | B04 | The initial invocation starts no installer: no download, no managed write | utilities, statechart | 2 || `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*`: no dependency root, no request to the fake server, no stand-in call past its probe |
@@ -206,3 +206,5 @@ Part 2's 29 plants (P14-P41, F5) are in [its own red-check record](./dyd-1741-st
 - [Part 3: cases, traps and plants](./dyd-1741-statechart-part3.md)
 - [Round 1 fix: blockers, rows and plants](./dyd-1741-statechart-fix1.md)
 - [Round 2 fix](./dyd-1741-statechart-fix2.md)
+- [Round 3 fix](./dyd-1741-statechart-fix3.md)
+- [Brought onto dydo 4.0.1: the target's changes, ported](./dyd-1741-statechart-target.md)
