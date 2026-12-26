@@ -122,8 +122,10 @@ first. Make the build pass in the same change that enables the check.
   `// ReSharper disable|restore … -- reason`), or a doc comment on the published surface. The
   published surface is an externally visible member of a project whose `IsPackable` is `true` or
   whose `PackageId` is set in the project; the package's `build/` targets read both after the
-  project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths, `file:line`, commit hashes and time words fail
-  inside every form. dydo writes a rule only for a gap no maintained rule fills.
+  project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths,
+  `file:line`, commit hashes and time words fail inside every form. The rule does not read a
+  comment inside an `#if` branch the build leaves out. dydo writes a rule only for a gap no
+  maintained rule fills.
 
 ## Rules
 

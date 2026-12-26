@@ -32,6 +32,10 @@ test('dyd-2481: a path as a nested option key of an inline config fails, read wi
   assert.deepEqual(reports(above('/* eslint no-restricted-imports: [2, {src/app: true}] */')), [['path', 2]]);
 });
 
+test('dyd-2487: a path in an option of a braced inline config fails, read with inline config off', () => {
+  assert.deepEqual(reports(above('/* eslint {no-restricted-imports: [2, "src/app"]} -- the vendor shim needs it */')), [['path', 2]]);
+});
+
 test('a global setting ESLint does not read, holding a path, fails, read with inline config off', () => {
   assert.deepEqual(reports(above('/* global now:src/app */')), [['path', 2]]);
 });
@@ -82,6 +86,7 @@ verify('contract: DR 074 §3, an ESLint directive ESLint honours is a tool direc
   pass('dyd-2484: a global list separated by whitespace', above('/* global debug now:readonly -- the page script defines them */')),
   pass('a global list with each setting ESLint reads', above('/* globals a:writable, b: off c:true,d:false e : readonly -- the page script defines them */')),
   pass('dyd-2484: an inline config without commas', above('/* eslint no-undef: 0 no-new: 0 -- the vendor shim needs it */')),
+  pass('dyd-2487: an inline config written as a braced object', above('/* eslint {no-new: 0, "no-undef": [0]} -- the vendor shim needs it */')),
   pass('an inline config without commas after an options array', above('/* eslint no-new: [0] no-undef: "off" -- the vendor shim needs it */')),
   fail('a time word in an option value of an inline config without commas', above('/* eslint no-undef: 0 no-restricted-syntax: [2, "new"] */'), 'time-word'),
   fail('dyd-2476: a file name in an exported list', above('/* exported Example, src/a.ts */'), 'path'),

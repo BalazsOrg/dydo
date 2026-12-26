@@ -22,6 +22,8 @@ const globalItem = /^[\p{L}\p{N}$_]+(?::(?:readonly|readable|writable|writeable|
 
 const configKey = new RegExp(`(?<=^|[\\s,])${ruleId}(?=\\s*:)`, 'gu');
 
+const unbraced = (text) => text.replace(/^(\s*)\{(.*)\}(\s*)$/su, '$1 $2 $3');
+
 const outsideBrackets = (text) => {
   let view = '';
   let depth = 0;
@@ -45,7 +47,7 @@ const outsideBrackets = (text) => {
 const eslintArguments = (label, text) => {
   if (label === 'eslint') {
     let masked = text;
-    for (const match of outsideBrackets(text).matchAll(configKey)) {
+    for (const match of outsideBrackets(unbraced(text)).matchAll(configKey)) {
       masked = masked.slice(0, match.index) + blankOut(match[0]) + masked.slice(match.index + match[0].length);
     }
     return masked;

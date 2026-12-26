@@ -32,7 +32,8 @@ Adopting it includes making the project pass it, in the same change.
     parentheses included), `mailto:` addresses, `owner/repo#N` references and the words `and/or`
     and `I/O` are not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but
     not a path.
-  - Generated code is not checked.
+  - Generated code is not checked. Neither is a comment inside an `#if` branch the build leaves
+    out: Roslyn gives an analyzer that branch as disabled text, not as comments.
 
 The package's `build/Dydo.Analyzers.targets` hooks `build/Dydo.Analyzers.PublishedSurface.targets`
 in after the project's `Directory.Build.targets`, which reads `IsPackable` and `PackageId` as the
