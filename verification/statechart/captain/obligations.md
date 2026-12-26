@@ -6,7 +6,7 @@ explains: ["verification/statechart/captain/**"]
 
 # Captain chart obligations
 
-Hand-written from the rows of the captain's rule register ([statechart/captain/register.md](../../../statechart/captain/register.md)), never from the model (K3). The register is the closed list of rules drawn from his recorded words, the spec and the core page; each property here is named after its row and says what that row requires. When the model breaks one, the model is wrong.
+Hand-written from the rows of the captain's rule register (entry page: [statechart/captain/register.md](../../../statechart/captain/register.md)), never from the model (K3). The register is the closed list of rules drawn from his recorded words and the spec; each property here is named after its row and says what that row requires. When the model breaks one, the model is wrong.
 
 The model they judge is the frame of the captain model (DYD-1504), brought up to his DYD-1621 rulings at DYD-1657: `CaptainBase.tla` and `Captain.tla` in [statechart/captain/](../../../statechart/captain/README.md), at the chart's level, 12 states and 42 actions. The parts that build the phases (intake and Questions, the split, review and merge) add the properties their rows name, here, and register them in `CaptainProperties.cfg`.
 
