@@ -271,6 +271,21 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertRefused(refusal);
     }
 
+    // The first read of the rules is the only one that asks for every kind.
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a rule on master that was cut off GitHub's answer was not seen")]
+    [Trait("Job", "trap: DYD-4791 (a rule on master that was cut off GitHub's answer was not seen)")]
+    public void ARuleThatWasCutOff_StopsTheMerge()
+    {
+        _m.Arrange = () => _m.GitHub.On("GET", _m.RulesPath, Gh(200, """[{ "type": "deletion" }, { "type": """, exit: 1, error: "unexpected EOF"), Reply(200, "[]"));
+
+        var (exit, stdout, stderr) = _m.Merge();
+
+        Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
+        Assert.Contains("GitHub answered HTTP 200, but gh ended with an error: unexpected EOF", stderr, StringComparison.Ordinal);
+        Assert.Empty(_m.GitHub.Writes);
+    }
+
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("rules a fast-forward of master keeps do not refuse")]
     [Trait("Job", "contract: dydo-merge-into-master (rules a fast-forward of master keeps do not refuse)")]
