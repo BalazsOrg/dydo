@@ -35,8 +35,10 @@ failed worktree always keeps its branch, and its line says so.
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
 - **No longer this repository's worktree:** when a worktree was moved by hand, something else can have taken its path: a clone, a plain folder, a link, another
   repository's worktree or another one of this repository. It is skipped, dry run included, and the folder, the branch and the registration stay. If you moved the worktree, tell Git where it is with
-  `git worktree repair <its new path>`, then clean it there. This and the lock are read again before a worktree's work is archived and once more right before it is removed, so what happened
-  during the fetch or during another worktree's turn counts.
+  `git worktree repair <its new path>`, then clean it there.
+- **While it runs:** all of this, the lock and the repositories inside included, is read again before a worktree's work is archived and once more before it is removed, so what happened
+  during the fetch or during another worktree's turn counts. Only the worktree that was there when the run began is removed, never one that was put in its place.
+  A small race with other programs is left: what one does in the very moment Git removes the worktree can go unseen.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
@@ -90,13 +92,14 @@ failed worktree always keeps its branch, and its line says so.
   to the repository. Otherwise the branch is kept and the line says why (not merged,
   no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
   so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
-  still points at the tip found on origin. Remote branches are never
+  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. The branch goes last, once the worktree and its registration are gone, by `git update-ref -d refs/heads/<branch> <verified tip>`, which deletes it only while it
+  still points at the tip found on origin, and only when no other worktree has it checked out; its settings in Git's config go with it. Remote branches are never
   touched.
 - **Removal:** `git worktree remove --force` (the archive already holds the work). When Git refuses, as for a lock that came in
   that very moment, the line is `failed` with Git's reason, and folder, branch and registration stay. When Git dropped the registration but could not delete the whole
-  folder, as with paths past 260 characters on Windows, dydo deletes the rest through the extended-length path. Nothing follows a link out of the
-  tree; on Windows its junctions and symlinks are unlinked first, so there a late refusal can leave the folder without them. The branch goes only once the registration is gone and no other worktree has it checked out. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
+  folder, the line is `failed` too, and the rest and the branch stay. Only on Windows, where Git stops at paths past 260 characters, dydo then deletes the rest itself, through the extended-length path and
+  only while it is the same folder by its file ID. Nothing follows a link out of the
+  tree; on Windows its junctions and symlinks are unlinked first, so there a late refusal can leave the folder without them. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
   has, its commits and its staged version, and drops its registration.
 - **Busy worktrees:** on Windows a worktree counts as in use when its folder cannot be renamed (a
   process has its working directory or an open file inside); on Linux when a process's working

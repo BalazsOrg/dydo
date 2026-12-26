@@ -123,7 +123,7 @@ internal static class LinkedWorktree
             return "it moved after it was judged, or git could not delete it";
         if (!CheckedOut())
             return null;
-        SafeDeleteGit.Read(repository, "update-ref", name, tip, new string('0', tip.Length));
-        return held;
+        return SafeDeleteGit.Read(repository, "update-ref", name, tip, new string('0', tip.Length)).Ok || SafeDeleteGit.Ref(repository, name) != null
+            ? held : $"{held}, but it was just deleted and could not be put back; run git update-ref {name} {tip}";
     }
 }

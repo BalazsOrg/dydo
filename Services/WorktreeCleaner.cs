@@ -119,19 +119,19 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         string? unknown = null;
         if (folder)
             evidenceRoots = ArchivePlan.EvidenceRoots(tree.Path, tree.Head, out unknown) ?? [];
-        return unknown ?? Occupied(tree, run, record);
+        return unknown ?? Untakeable(tree, run, record)
+            ?? (run.DryRun || !folder ? null : dependencies.FindUse(PathContainment.Real(tree.Path)));
     }
 
-    // Work that no archive takes, and somebody at work.
-    private string? Occupied(WorktreeEntry tree, Run run, string record)
+    // Work that no archive takes.
+    private static string? Untakeable(WorktreeEntry tree, Run run, string record)
     {
         var folder = Directory.Exists(tree.Path);
         if (SafeDeleteRepository.InProgress(record) is { } operation)
             return $"a Git operation is under way there ({operation}); finish or abort it first";
         if (SafeDeleteGit.Require(folder ? tree.Path : record, "ls-files", "--unmerged").Length > 0)
             return "it has unresolved conflicts; resolve or discard them first";
-        return NestedRepositories.Holding(folder ? tree.Path : null, record, !run.DryRun)
-            ?? (run.DryRun || !folder ? null : dependencies.FindUse(PathContainment.Real(tree.Path)));
+        return NestedRepositories.Holding(folder ? tree.Path : null, record, !run.DryRun);
     }
 
     // Asked before every step that relies on it: the fetch, the archive and the trees before this one take their time. What
@@ -224,7 +224,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     private Outcome Delete(WorktreeEntry tree, Run run, (bool Delete, string Reason) verdict, WorktreeWork work, string? entry, Func<WorktreeWork> read)
     {
         var archived = entry == null ? "" : $"; its work so far is archived in {entry}";
-        if ((Unfit(tree, run, out var record) ?? Occupied(tree, run, record)) is { } changed)
+        if ((Unfit(tree, run, out var record) ?? Untakeable(tree, run, record)) is { } changed)
             return Skipped(tree, changed + archived);
         // Last, so that a writer has the least time to go unseen.
         using (var now = read())
