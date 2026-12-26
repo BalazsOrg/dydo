@@ -49,7 +49,7 @@ for (const [relative, manifest] of Object.entries(manifests)) {
   writeFileSync(join(root, relative), typeof manifest === 'string' ? manifest : JSON.stringify(manifest));
 }
 
-export const file = (relative) => join(root, relative);
+const file = (relative) => join(root, relative);
 
 export const lint = (code, relative, ...configs) =>
   new Linter({ cwd: root }).verify(code, [dydo.configs.recommended, ...configs], file(relative));

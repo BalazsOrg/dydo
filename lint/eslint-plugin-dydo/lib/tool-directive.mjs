@@ -171,7 +171,7 @@ const typescriptBlockPragma = (text, jsx) => {
   }
   let content = text.slice(2, -2);
   for (const pragma of pragmas) {
-    content = content.replace(new RegExp(`@${pragma.name}\\s*(\\S*)`, 'u'), (_, value) => (isTypedJsxArgument(pragma) ? '' : value));
+    content = content.replace(new RegExp(`@${pragma.name}\\s*(\\S*)`, 'u'), isTypedJsxArgument(pragma) ? '' : '$1');
   }
   const found = read(content, pragmas.at(-1).tail);
   if (jsx.emitter !== 'typescript') {
