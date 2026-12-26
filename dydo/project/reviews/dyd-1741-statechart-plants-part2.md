@@ -54,4 +54,3 @@ form skips the whole name check. P37's first form stayed green because the escap
 exist and was refused as a broken link; the link rows now hold a decoy named like the target.
 Several checks are layered on purpose, so each recorded plant names the one layer a row can still
 see.
-

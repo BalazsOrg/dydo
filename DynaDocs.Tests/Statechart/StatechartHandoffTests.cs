@@ -83,8 +83,8 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    [Trait("Job", "trap: DYD-1781 a sandbox over a temp folder whose real path holds a colon is refused before it allocates, listens or launches")]
-    public void ASandboxOverAColonTempFolder_IsRefusedBeforeItAllocatesAnything(bool throughLink)
+    [Trait("Job", "trap: DYD-1781 a sandbox over a temp folder whose real path holds a colon is refused, leaves that folder empty and runs no sibling's runtime")]
+    public void ASandboxOverAColonTempFolder_IsRefused_AndLeavesNothingThere(bool throughLink)
     {
         using var outer = new StatechartSandbox(fixture.DllPath);
         var decoy = Path.Combine(outer.Root, "tools");

@@ -27,11 +27,12 @@ Merge `eacde0f2a`, parents `29a786ee5` (target) and `74b4921d1` (rebuild). Six f
 | Change in the target | Covered by the rebuilt suite? | What was done |
 |---|---|---|
 | DYD-2237: `StatechartRuntimeTests`, an Ubuntu-built .NET plans the portable Linux components (3 rows) | No: no rebuilt row varied the runtime name | Ported: `StatechartRuntimeTests.ADotnetBuiltByUbuntu_*`, now in `StatechartSandbox` |
-| DYD-2237: the same file, a runtime without locked components is refused (3 rows) | No: B01's refusal had only plant P14 | Ported: `StatechartRuntimeTests.ARuntimeWithoutLockedComponents_*`. B01 has its boundary case at last |
+| DYD-2237: the same file, a runtime without locked components is refused (3 rows) | No | Ported: `StatechartRuntimeTests.ARuntimeWithoutLockedComponents_*`: a runtime the lock does not name. The refusal of another operating system (B01) still has only plant P14 |
 | DYD-2237: four old test files and `StatechartStandIns` name the runtime through `StatechartRuntime.Identifier` | No: `StatechartRows` still asked .NET, so on Ubuntu's own .NET the rows would look for the wrong lock entry | `StatechartRows.Rid` uses `StatechartRuntime.Identifier`; `StatechartStandIns` merged with it |
 | DYD-4236: `StatechartPrerequisitesTests` makes its Java executable, because the lookup now passes over a file this user cannot run | No. `InstalledProgramTests` shows the lookup for `git` and others, not that statechart uses it | Ported as a trap: `StatechartPlanTests.AProgramAheadOnPathThatDydoMustNotRun_*`, the `not executable` row |
 | The same old test: a relative `PATH` entry is no candidate | No: the rebuild had dropped it as an internal seam | Ported: the same case, the `relative` row |
-| DYD-2752 and DYD-2762 (product only): a skill refusal says to move the folder outside `skills/`, and prints the command on its own line with the root quoted | Seven rebuilt rows expected the old unquoted command and went red on the merge | The rows expect the exact command line, and the edited and foreign rows of `install-skill` the `outside skills/` advice |
+| The same old test: `JAVA=./java` and `JAVA=java` name a working Java | No, and missed here at first (DYD-4899) | Ported in [round 4](./dyd-1741-statechart-fix4.md): `ACompatibleExplicitJava_IsUsed` |
+| DYD-2752 and DYD-2762 (product only): a skill refusal says to move the folder outside `skills/`, and prints the command on its own line with the root quoted | Seven rebuilt rows expected the old unquoted command and went red on the merge | The rows expect the exact command line, and the edited and foreign rows of `install-skill` the `outside skills/` advice. Round 4 adds the instruction to leave the new files unchanged |
 | DYD-2768 (product only): a Windows drive root is printed as `D:/` | No | Not ported: Windows only, and Windows needs no new proof (DYD-3334) |
 
 ## The Windows selection
@@ -73,3 +74,4 @@ they guard changed, apart from the expected text in T5 and T6.
 
 - [The rebuild record](./dyd-1741-statechart-rebuild.md)
 - [Round 3 fix](./dyd-1741-statechart-fix3.md)
+- [Round 4 fix](./dyd-1741-statechart-fix4.md)
