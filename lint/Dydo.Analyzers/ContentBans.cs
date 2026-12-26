@@ -19,42 +19,35 @@ internal static class ContentBans
     private static readonly Regex UpstreamReference = new(
         @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
 
-    private static readonly Regex SlashWord = new(
-        @"(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]/[oO][rR]|[iI]/[oO])(?![\p{L}\p{N}_~/\\-]|\.[\p{L}\p{N}_.~/\\-])", RegexOptions.CultureInvariant);
-
-    private static readonly Regex BareFileName = new(
+    private const string FileName =
         """
-        (?<![/\\])
-        (?: \b[\w.-]+\.(?:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
+        (?: \b[\w.-]+\.(?-i:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
             |ya?ml|xml|html|css|scss|toml|props|targets)\b
-          | \b(?:Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Gemfile|Rakefile|Procfile|Brewfile|Justfile)\b )
-        (?![/\\])
-        """,
-        RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace);
+          | \b(?-i:Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Gemfile|Rakefile|Procfile|Brewfile
+            |Justfile)\b )
+        """;
 
-    private static readonly Regex FileLine = new(@"\b[\w.-]*[a-z][\w.-]*:[0-9]+\b", Options);
+    private const string ProductName = @"(?<![/\\.-])(?-i:\p{Lu}[\p{L}\p{N}]*\.js)\b";
+
+    private const string Part = @"\p{L}[\p{L}\p{N}_.-]*";
+
+    private static readonly Regex BareFileName = new($@"(?<![/\\]){FileName}(?![/\\])", Options | RegexOptions.IgnorePatternWhitespace);
+
+    private static readonly Regex FileLine = new($@"{FileName}:[0-9]+\b", Options | RegexOptions.IgnorePatternWhitespace);
 
     private static readonly Regex Path = new(
-        """
-        ~/\S
-        | [\p{L}_.-]/[\p{L}\p{N}_.-]
-        | \p{N}/[\p{L}_.-]
-        | (?<=^|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}`'"<>])/(?!(?-i:summary|remarks|returns|param|typeparam|value|example|exception|see
-            |seealso|c|code|para|list|item|term|description|paramref|typeparamref|inheritdoc|include)>)[\p{L}\p{N}_.-]
-        | (?<![\p{L}\p{N}_.])\.{1,2}[\\/]
-        | [\p{L}\p{N}_.~-]\\[\p{L}\p{N}_.$%]
-        | [\p{L}_)]%[\\/]
-        | \$[({][^(){}\s]+[)}]\\
-        | (?:[\p{L}\p{N}_-][\p{L}_]|\p{L}\p{N})(?:/(?=[\s\p{P}]|$)|\\(?=[\s*,;:]|$))
-        | \\\\[\p{L}\p{N}_.$-]
-        | \b[a-z]:[\\/]
-        | \b[\w.-]+\.(?-i:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
-            |ya?ml|xml|html|css|scss|toml|props|targets)\b
-        | \b(?-i:Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Gemfile|Rakefile|Procfile|Brewfile|Justfile)\b
+        $$"""
+        (?<![\p{L}\p{N}_.])(?:\.{1,2}|~)/[\p{L}\p{N}_.]
+        | (?<![\p{L}\p{N}_.])\.{1,2}\\[\p{L}\p{N}_.]{2}
+        | \b[a-z]:[\\/]{1,2}[\p{L}\p{N}_.$]
+        | \\\\[\p{L}\p{N}_.$-]{2}
+        | (?<!\\)[\p{L}\p{N}]\\[\p{L}\p{N}_][\p{L}\p{N}_\\-]
+        | (?<![\p{L}\p{N}_./\\@-]){{Part}}(?:/{{Part}}){2,}
+        | (?!\b(?:(?-i:this)\.|{{ProductName}})){{FileName}}(?![(-])
         """,
         Options | RegexOptions.IgnorePatternWhitespace);
 
-    private static readonly Regex Hash = new(@"\b(?=[a-f0-9]*[0-9])(?=[a-f0-9]*[a-f])[a-f0-9]{7,40}\b", Options);
+    private static readonly Regex Hash = new(@"\b(?<![#-])(?=[a-f0-9]*[0-9])(?=[a-f0-9]*[a-f])[a-f0-9]{7,40}\b(?!-)", Options);
 
     private static readonly Regex TimeWord = new(@"\b(?:new|old|now|currently)\b|\bin\s+a\s+real\s+implementation\b", Options);
 
@@ -64,12 +57,11 @@ internal static class ContentBans
     {
         var pointers = Blank(UpstreamReference, BlankUrls(content));
         var text = ByScalar(pointers);
-        var words = ByScalar(Blank(SlashWord, pointers));
         var pathText = upstreamEnd > upstreamStart
-            ? words.Substring(0, upstreamStart)
-                + Blank(BareFileName, words.Substring(upstreamStart, upstreamEnd - upstreamStart))
-                + words.Substring(upstreamEnd)
-            : words;
+            ? text.Substring(0, upstreamStart)
+                + Blank(BareFileName, text.Substring(upstreamStart, upstreamEnd - upstreamStart))
+                + text.Substring(upstreamEnd)
+            : text;
         return First(FileLine, content, text, "file-line", "a file:line reference")
             ?? First(Path, content, pathText, "path", "a path")
             ?? First(Hash, content, text, "hash", "a commit hash")

@@ -4,5 +4,10 @@ Cases for dydo's comment rule (DR 074). Each comment leads a public declaration 
 
 - `allowed.json`: the comment passes.
 - `urls.json`: the comment passes, and holds a URL or a mail address.
+- `reasons.json`: 154 reasons an adopter could write, with the verdict of each. It keeps the
+  balance visible: almost all of them pass.
+- `tokens.json`: ports, times, identifiers, escapes and calls that look like something banned.
+- `limits.json`: the comment passes though it holds a path. The lint reports only clear paths, and
+  review catches these.
 - `forms.json`: the comment is no allowed form, or its form is wrong.
 - `content.json`: the comment holds a path, a `file:line`, a commit hash or a time word.

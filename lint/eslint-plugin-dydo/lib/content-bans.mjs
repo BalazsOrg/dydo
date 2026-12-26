@@ -9,13 +9,6 @@ const url = new RegExp(`(?:${b}[a-zA-Z][a-zA-Z0-9+.-]*://|${b}[mM][aA][iI][lL][t
 
 const upstreamReference = new RegExp(`(?<![\\p{L}\\p{N}_.~/\\\\-])[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9._-]+[#!][0-9]+${b}`, 'gu');
 
-const slashWord = /(?<![\p{L}\p{N}_.~/\\-])(?:[aA][nN][dD]\/[oO][rR]|[iI]\/[oO])(?![\p{L}\p{N}_~/\\-]|\.[\p{L}\p{N}_.~/\\-])/gu;
-
-const fileLine = new RegExp(`${b}${w}*[a-zA-Z]${w}*:[0-9]+${b}`, 'u');
-
-const docTags = 'summary|remarks|returns|param|typeparam|value|example|exception|see|seealso|c|code|para|list|item|term|description'
-  + '|paramref|typeparamref|inheritdoc|include';
-
 const extensions = 'cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json|ya?ml|xml'
   + '|html|css|scss|toml|props|targets';
 
@@ -24,24 +17,25 @@ const extensionlessFileNames = 'Dockerfile|Containerfile|Makefile|GNUmakefile|Je
 
 const fileName = `${b}${w}+\\.(?:${extensions})${b}|${b}(?:${extensionlessFileNames})${b}`;
 
+const fileLine = new RegExp(`(?:${fileName}):[0-9]+${b}`, 'u');
+
+const productName = `(?<![/\\\\.-])\\p{Lu}[\\p{L}\\p{N}]*\\.js${b}`;
+
+const part = '\\p{L}[\\p{L}\\p{N}_.-]*';
+
 const path = new RegExp([
-  `~/[^${whiteSpace}]`,
-  '[\\p{L}_.-]/[\\p{L}\\p{N}_.-]',
-  '\\p{N}/[\\p{L}_.-]',
-  `(?<=^|[${whiteSpace}\\p{Ps}\\p{Pe}\\p{Pi}\\p{Pf}\`'"<>])/(?!(?:${docTags})>)[\\p{L}\\p{N}_.-]`,
-  '(?<![\\p{L}\\p{N}_.])\\.{1,2}[\\\\/]',
-  '[\\p{L}\\p{N}_.~-]\\\\[\\p{L}\\p{N}_.$%]',
-  '[\\p{L}_)]%[\\\\/]',
-  `\\$[({][^(){}${whiteSpace}]+[)}]\\\\`,
-  `(?:[\\p{L}\\p{N}_-][\\p{L}_]|\\p{L}\\p{N})(?:/(?=[${whiteSpace}\\p{P}]|$)|\\\\(?=[${whiteSpace}*,;:]|$))`,
-  '\\\\\\\\[\\p{L}\\p{N}_.$-]',
-  `${b}[a-zA-Z]:[\\\\/]`,
-  fileName,
+  '(?<![\\p{L}\\p{N}_.])(?:\\.{1,2}|~)/[\\p{L}\\p{N}_.]',
+  '(?<![\\p{L}\\p{N}_.])\\.{1,2}\\\\[\\p{L}\\p{N}_.]{2}',
+  `${b}[a-zA-Z]:[\\\\/]{1,2}[\\p{L}\\p{N}_.$]`,
+  '\\\\\\\\[\\p{L}\\p{N}_.$-]{2}',
+  '(?<!\\\\)[\\p{L}\\p{N}]\\\\[\\p{L}\\p{N}_][\\p{L}\\p{N}_\\\\-]',
+  `(?<![\\p{L}\\p{N}_./\\\\@-])${part}(?:/${part}){2,}`,
+  `(?!${b}(?:this\\.|${productName}))(?:${fileName})(?![(-])`,
 ].join('|'), 'u');
 
 const bareFileName = new RegExp(`(?<![/\\\\])(?:${fileName})(?![/\\\\])`, 'gu');
 
-const hash = new RegExp(`${b}(?=[a-fA-F0-9]*[0-9])(?=[a-fA-F0-9]*[a-fA-F])[a-fA-F0-9]{7,40}${b}`, 'u');
+const hash = new RegExp(`${b}(?<![#-])(?=[a-fA-F0-9]*[0-9])(?=[a-fA-F0-9]*[a-fA-F])[a-fA-F0-9]{7,40}${b}(?!-)`, 'u');
 
 const caseless = (word) => word.replace(/[a-z]/gu, (letter) => `[${letter}${letter.toUpperCase()}]`);
 
@@ -60,8 +54,6 @@ const bans = [
 const mayHoldUrl = /:\/\/|mailto:/i;
 
 const mayHoldUpstreamReference = /\/.*[#!][0-9]/s;
-
-const mayHoldSlashWord = /[dDiI]\/[oO]/;
 
 const whiteSpaceRun = new RegExp(`${s}+`, 'gu');
 
@@ -137,11 +129,8 @@ export const find = (content, upstreamStart = 0, upstreamEnd = 0) => {
   const withoutReferences = mayHoldUpstreamReference.test(withoutUrls)
     ? blank(upstreamReference, withoutUrls, asCodeUnits(withoutUrls))
     : withoutUrls;
-  const withoutSlashWords = mayHoldSlashWord.test(withoutReferences)
-    ? blank(slashWord, withoutReferences, asCodeUnits(withoutReferences))
-    : withoutReferences;
   const text = byScalar(withoutReferences);
-  const pathText = withinUpstream(withoutSlashWords === withoutReferences ? text : byScalar(withoutSlashWords), upstreamStart, upstreamEnd);
+  const pathText = withinUpstream(text, upstreamStart, upstreamEnd);
   for (const [mayHold, regex, reason, what] of bans) {
     const read = regex === path ? pathText : text;
     const match = mayHold.test(read) && regex.exec(read);

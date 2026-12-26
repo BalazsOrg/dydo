@@ -123,9 +123,10 @@ first. Make the build pass in the same change that enables the check.
   published surface is an externally visible member of a project whose `IsPackable` is `true` or
   whose `PackageId` is set in the project; the package's `build/` targets read both after the
   project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths,
-  `file:line`, commit hashes and time words fail inside every form. The rule does not read a
-  comment inside an `#if` branch the build leaves out. dydo writes a rule only for a gap no
-  maintained rule fills.
+  `file:line`, commit hashes and time words fail inside every form. The rule reports only clear
+  paths, such as `./src`, `Parser.cs` or `src/app/main`. It does not catch `src/app` or `/etc`, nor
+  read a comment inside an `#if` branch the build leaves out; review catches those. dydo writes a
+  rule only for a gap no maintained rule fills.
 
 ## Rules
 

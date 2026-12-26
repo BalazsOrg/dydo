@@ -66,7 +66,7 @@ test('contract: DYD-1609 acceptance 6, recommended fails prose at error', () => 
 for (const [source, failure] of [
   ['// Why.\nexport const first = 0;\n', 'This comment is not an allowed form.'],
   ['/** Why. */\nexport const first = 0;\n', 'This doc comment is off the published surface'],
-  ['// QUIRK(Vendor): Lives in src/app beside it.\n', "This comment holds a path ('src/app')."],
+  ['// QUIRK(Vendor): Lives in src/app/main beside it.\n', "This comment holds a path ('src/app/main')."],
   ['// QUIRK(Vendor): Read at Name.cs:42 first.\n', "This comment holds a file:line reference ('Name.cs:42')."],
   ['// QUIRK(Vendor): Since ab05c7f it drops.\n', "This comment holds a commit hash ('ab05c7f')."],
   ['// QUIRK(Vendor): Drops it now.\n', "This comment holds a time word ('now.')."],

@@ -128,7 +128,7 @@ verify('contract: DR 074 §5, a published doc comment holds 2 summary lines and 
   shaped('a typedef tag', '/** @typedef {object} Example */', 'tag'),
   shaped('a param over two lines', '/**\n * @param value The value,\n *   unchanged.\n */', 'tag-lines'),
   shaped('a returns over two lines after a blank line', '/**\n * @returns The value.\n *\n * Unchanged.\n */', 'tag-lines'),
-  shaped('a path in a published doc comment', '/** Reads src/value. */', 'path'),
+  shaped('a path in a published doc comment', '/** Reads src/app/value. */', 'path'),
   shaped('a time word in a published doc comment', '/** Reads the new value. */', 'time-word'),
   shaped('a URL and an issue in a published doc comment', '/** Reads the value, as DYD-1609 and https://example.com/a/b say. */', 'pass'),
 ]);

@@ -126,7 +126,7 @@ test('contract: DYD-2589, @jsxRuntime takes only classic or automatic, and conte
   assert.deepEqual(ids('/** @jsxRuntime now -- React supplies the runtime */', typescript), ['time-word']);
   assert.deepEqual(ids('/** @jsxRuntime CLASSIC -- the view renders with createElement */', typescript), ['jsx-pragma']);
   assert.deepEqual(ids('/** @jsxRuntime modern -- React supplies the runtime */', typescript), ['jsx-pragma']);
-  assert.deepEqual(ids('/** @jsxRuntime src/runtime -- React supplies the runtime */', typescript), ['path']);
+  assert.deepEqual(ids('/** @jsxRuntime src/app/runtime -- React supplies the runtime */', typescript), ['path']);
   assert.deepEqual(ids('/** @jsxRuntime classic */', typescript), ['reason']);
   assert.deepEqual(ids('/** @jsxRuntime automatic -- the view renders with the JSX runtime */', typescript), []);
   assert.deepEqual(ids('/** @jsx h -- the new factory */', { jsxEmitter: 'typescript', jsxRuntime: 'automatic' }), ['time-word']);

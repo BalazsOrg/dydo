@@ -29,15 +29,15 @@ test('contract: DR 074 §7, a path in a bare block disable reason fails, read wi
 });
 
 test('dyd-2481: a path as a nested option key of an inline config fails, read with inline config off', () => {
-  assert.deepEqual(reports(above('/* eslint no-restricted-imports: [2, {src/app: true}] */')), [['path', 2]]);
+  assert.deepEqual(reports(above('/* eslint no-restricted-imports: [2, {src/app/main: true}] */')), [['path', 2]]);
 });
 
 test('dyd-2487: a path in an option of a braced inline config fails, read with inline config off', () => {
-  assert.deepEqual(reports(above('/* eslint {no-restricted-imports: [2, "src/app"]} -- the vendor shim needs it */')), [['path', 2]]);
+  assert.deepEqual(reports(above('/* eslint {no-restricted-imports: [2, "src/app/main"]} -- the vendor shim needs it */')), [['path', 2]]);
 });
 
 test('a global setting ESLint does not read, holding a path, fails, read with inline config off', () => {
-  assert.deepEqual(reports(above('/* global now:src/app */')), [['path', 2]]);
+  assert.deepEqual(reports(above('/* global now:src/app/main */')), [['path', 2]]);
 });
 
 test('dyd-2481: an element named __proto__ is no triple-slash directive and does not crash the rule', () => {
@@ -69,8 +69,8 @@ verify('contract: DR 074 §3, a TypeScript directive TypeScript honours is a too
   fail('a reference with an attribute TypeScript does not read, which only espree parses', leading('/// <reference src="x" />'), 'form', { line: 1, parsers: ['js'] }),
   fail('dyd-2479: a no-default-lib reference that is not true, which only espree parses', leading('/// <reference no-default-lib="false" />'), 'form', { line: 1, parsers: ['js'] }),
   fail('dyd-2479: a reference to types by a relative path', leading('/// <reference types="./src/types" />'), 'path', { line: 1 }),
-  fail('dyd-2479: an extra reference attribute TypeScript does not define', leading('/// <reference types="node" memo="src/app" />'), 'form', { line: 1 }),
-  fail('dyd-2481: a name attribute on a reference', leading('/// <reference types="node" name="src/app" />'), 'form', { line: 1 }),
+  fail('dyd-2479: an extra reference attribute TypeScript does not define', leading('/// <reference types="node" memo="src/app/main" />'), 'form', { line: 1 }),
+  fail('dyd-2481: a name attribute on a reference', leading('/// <reference types="node" name="src/app/main" />'), 'form', { line: 1 }),
   pass('a reference to types with a resolution mode', leading('/// <reference types="node" resolution-mode="import" /> -- the script runs on Node')),
   pass('an amd-module with its name', leading('/// <amd-module name="fixture" /> -- the loader names it')),
   pass('an amd-module with a slashed module name', leading('/// <amd-module name="vendor/fixture" /> -- the loader names it')),
@@ -118,7 +118,7 @@ verify('contract: DYD-2458, a directive whose tool drops it once a reason follow
   fail('a Babel jsx pragma under prose', above('/**\n * Renders with Preact.\n * @jsx h\n */'), 'tag'),
   fail('a Babel scoped jsxImportSource in a line comment', above('// @jsxImportSource @emotion/react'), 'form'),
   fail('dyd-2476: a relative jsxImportSource in a line comment', above('// @jsxImportSource ./src/jsx'), 'form'),
-  fail('a path beside a Babel jsx pragma', above('/**\n * Renders like src/view.\n * @jsx h\n */'), 'path'),
+  fail('a path beside a Babel jsx pragma', above('/**\n * Renders like src/app/view.\n * @jsx h\n */'), 'path'),
   fail('a node:coverage disable', above('/* node:coverage disable */'), 'form'),
   fail('a node:coverage enable', above('/* node:coverage enable */'), 'form'),
   fail('a node:coverage disable with a reason, which Node does not read', above('/* node:coverage disable -- the vendor branch */'), 'form'),

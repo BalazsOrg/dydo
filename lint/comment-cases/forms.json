@@ -106,5 +106,6 @@
   { "from": "dr-074", "comment": "/// <summary>One.</summary>\n/// <seealso cref=\"object\"/>", "expect": "tag", "only": "cs" },
   { "from": "dr-074", "comment": "/// <summary>One.</summary>\n/// <param name=\"a\">Two\n/// three.</param>", "expect": "tag-lines", "only": "cs" },
   { "from": "dr-074", "comment": "/// <summary>One.</summary>\n/// <returns>Two\n/// three.</returns>", "expect": "tag-lines", "only": "cs" },
-  { "from": "dr-074", "comment": "/// <summary>One.</summary>\n/// <exception cref=\"System.Exception\">Two\n/// three.</exception>", "expect": "tag-lines", "only": "cs" }
+  { "from": "dr-074", "comment": "/// <summary>One.</summary>\n/// <exception cref=\"System.Exception\">Two\n/// three.</exception>", "expect": "tag-lines", "only": "cs" },
+  { "from": "hrsi", "comment": "/** Lives in <worktree>/config on the host. */", "expect": "tag", "only": "cs", "regraded": "ruling of 27 December: no clear path, so C# reports the unknown tag" }
 ]

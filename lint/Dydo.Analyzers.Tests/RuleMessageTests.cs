@@ -18,7 +18,7 @@ public sealed class RuleMessageTests
     [InlineData("// Why.\nclass C { }", "This comment is not an allowed form.")]
     [InlineData("#pragma warning disable CS0618\nclass C { }", "This tool directive needs a one-line reason after its separator (' -- ', or '//' after a #pragma warning), with at least one word.")]
     [InlineData("/// <summary>Why.</summary>\nclass C { }", "This doc comment is off the published surface")]
-    [InlineData("// QUIRK(Vendor): Lives in src/app beside it.\nclass C { }", "This comment holds a path ('src/app').")]
+    [InlineData("// QUIRK(Vendor): Lives in src/app/main beside it.\nclass C { }", "This comment holds a path ('src/app/main').")]
     [InlineData("// QUIRK(Vendor): Read at Name.cs:42 first.\nclass C { }", "This comment holds a file:line reference ('Name.cs:42').")]
     [InlineData("// QUIRK(Vendor): Since ab05c7f it drops.\nclass C { }", "This comment holds a commit hash ('ab05c7f').")]
     [InlineData("// QUIRK(Vendor): Drops it now.\nclass C { }", "This comment holds a time word ('now.').")]

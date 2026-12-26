@@ -26,17 +26,33 @@ Adopting it includes making the project pass it, in the same change.
     only the inline tags `<see>`, `<paramref>`, `<typeparamref>` and `<c>` may appear; no other tag
     is allowed, at any depth.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
-    currently and "in a real implementation" fail inside every form. A path is a slash or backslash
-    between path characters; a `./`, `../` or `~/` prefix, a variable such as `%TEMP%`, or a folder
-    name such as `cache/`, with either slash; a drive or UNC prefix; a file name with a known
-    extension; or a conventional extensionless file name such as `Dockerfile` or `Makefile`. A
-    backslash counts wherever a letter, digit or dot leads it, so an escape such as `a\.b` fails
-    too. A lone `\name` passes, since nothing tells it from an escape. URLs (balanced parentheses
-    included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are
-    not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but not a path. A
-    URL ends at white space, a quote, an angle bracket or a brace, at a square bracket outside an
-    IPv6 host, and at a comma an explicit path such as `./src` follows. Percent-encode those
-    characters inside one.
+    currently and "in a real implementation" fail inside every form.
+
+    The lint reports only clear paths:
+
+    - `./`, `../`, `~/`, `.\` and `..\` before a name; a drive such as `C:\src`; a network path such
+      as `\\server`; and names joined by a backslash, such as `dir\file`;
+    - a file name with a known extension, such as `parser.ts` or `Build.props`, and a name such as
+      `Dockerfile` or `Makefile`;
+    - three or more parts that each start with a letter, such as `src/app/main`.
+
+    A `file:line` is such a file name with a number after it. A commit hash is 7 to 40 hex
+    characters, digits and letters mixed, that touch no `-` or `#`.
+
+    Not caught, so review catches it: a pair such as `src/app`, which looks like `TCP/IP` or
+    `image/png`; an absolute path such as `/etc` or `/var/cache`, which looks like a route; a folder
+    at the end of a text, such as `cache\`; a path that starts with a variable, such as
+    `%TEMP%\cache`; a capitalised `.js` file such as `App.js`, which looks like `Node.js`; and a
+    second path straight after a URL's comma. DR 074 bans these paths too.
+
+    Reported though it is no path: a host with two parts after it (`golang.org/x/net`), three words
+    joined by slashes (`red/green/blue`), a Windows account (`DOMAIN\user`), an escape between
+    letters (`foo\nbar`), and `new` where it names the operator. Reword these.
+
+    `owner/repo#N`, URLs with balanced parentheses and `mailto:` addresses are read as what they
+    are. A `QUIRK`'s upstream may name a bare file name. A URL ends at white space, a quote, an
+    angle bracket or a brace, at a square bracket outside an IPv6 host, and at a comma that an
+    explicit path such as `./src` follows. Percent-encode those characters inside one.
   - Generated code is not checked. Neither is a comment inside an `#if` branch the build leaves
     out: Roslyn gives an analyzer that branch as disabled text, not as comments.
 

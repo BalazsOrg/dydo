@@ -113,12 +113,11 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   `dydo/comment-forms` checks DR 074's forms. A comment is `TODO(remove-when: …)`,
   `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment on an exported declaration in a
   concrete target of the package's `exports` map. It holds no path, `file:line`, commit hash or
-  time word. Every directive, `eslint-enable` included, carries a reason on its own line after
-  ` -- `; its README lists them.
+  time word. The rule does not catch every path, such as `src/app` or `/etc`; review does. Every
+  directive carries a reason on its line after ` -- `; its README lists them.
 
-  A JSX pragma passes only where the rule's `jsxEmitter` and `jsxRuntime` options, or the file,
-  show TypeScript applies it. Setting either loosens the lint and needs Balazs and a
-  `dydo guard lift` the user runs (DR 075 §§9–10).
+  A JSX pragma passes only where the file or the options `jsxEmitter` and `jsxRuntime` show
+  TypeScript applies it. Setting either needs a `dydo guard lift` the user runs (DR 075 §§9–10).
 
 ### eslint-plugin-perfectionist
 
