@@ -1,7 +1,6 @@
 using System.Globalization;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using DynaDocs.Services;
 
 // DOTNET_STARTUP_HOOKS runs this before Main of a child dydo process (DenylistProcessTests). The
 // runtime finds the hook by this type name, outside any namespace. Each variable it reads arms one
@@ -9,8 +8,7 @@ using System.Text.RegularExpressions;
 // - DYDO_TEST_STARTUP_CULTURE sets the process culture, which must have its ICU casing data.
 // - DYDO_TEST_RULE_TIMEOUT=first or last makes the first or the last dangerous rule time out, as a
 //   rule past its budget does: its match throws RegexMatchTimeoutException, the exception a timed-out
-//   Regex throws, and prints a marker when it fires. The rules are the dydo assembly's static tables
-//   of (match, reason) pairs.
+//   Regex throws, and prints a marker when it fires. The faulted rule needs no text, so it always runs.
 internal static class StartupHook
 {
     public const string CultureVariable = "DYDO_TEST_STARTUP_CULTURE";
@@ -45,37 +43,17 @@ internal static class StartupHook
     {
         if (mode is not ("first" or "last"))
             throw new InvalidOperationException($"unknown {TimeoutVariable} value {mode}");
-        var tables = RuleTables();
-        if (tables.Count == 0)
-            throw new InvalidOperationException("no (match, reason) rule table found in the dydo assembly; re-seat the timeout fault");
-
         // The guard reports its own stderr as the refusal reason, so a marker the case reads after a
         // refusal goes to the file the case names instead.
         var firedLog = Environment.GetEnvironmentVariable(FiredLogVariable)
             ?? throw new InvalidOperationException($"{FiredLogVariable} names no file for the rule markers");
-        foreach (var rules in tables)
+        var rules = BashCommandAnalyzer.DangerousRules;
+        var index = mode == "first" ? 0 : rules.Length - 1;
+        var label = $"{index} of {rules.Length}";
+        rules[index] = new(_ =>
         {
-            var index = mode == "first" ? 0 : rules.Length - 1;
-            var label = $"{index} of {rules.Length}";
-            rules[index] = (_ =>
-            {
-                File.AppendAllText(firedLog, FiredMarker + label + "\n");
-                throw new RegexMatchTimeoutException("planted", "planted", TimeSpan.FromMilliseconds(1));
-            }, rules[index].Item2);
-        }
-    }
-
-    private static List<(Func<string, bool>, string)[]> RuleTables()
-    {
-        var dydo = Assembly.GetEntryAssembly() ?? throw new InvalidOperationException("no entry assembly to arm");
-        var tables = new List<(Func<string, bool>, string)[]>();
-        foreach (var type in dydo.GetTypes())
-            foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
-            {
-                if (field.FieldType != typeof((Func<string, bool>, string)[])) continue;
-                RuntimeHelpers.RunClassConstructor(type.TypeHandle);
-                tables.Add(((Func<string, bool>, string)[])field.GetValue(null)!);
-            }
-        return tables;
+            File.AppendAllText(firedLog, FiredMarker + label + "\n");
+            throw new RegexMatchTimeoutException("planted", "planted", TimeSpan.FromMilliseconds(1));
+        }, rules[index].Reason, null, []);
     }
 }

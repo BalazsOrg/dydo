@@ -144,5 +144,6 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex("\\A(?:'[^']*'|\"[^\"$`]*\")\\z")]
     private static partial Regex LiteralNudgeQuoteRegex();
 
-    private static readonly Regex ProcessFilterOperandPattern = new(@"(?:\A|[;\r\n])\s*Get-CimInstance\s+Win32_Process\s*\|\s*Where-Object\s*\{\s*(?:\$_\.CreationDate\s+-gt\s+\$cut\s+-or\s+)?(?:\$_\.CommandLine|\(\[string\]\$_\.CommandLine\))\s+-match\s+(?<operand>'[^']*'|""[^""$`]*"")\s*(?:-and\s+\$_\.Name\s+-notmatch\s+'bash'\s*)?\}", LinearIgnoreCase);
+    [GeneratedRegex(@"(?:\A|[;\r\n])\s*Get-CimInstance\s+Win32_Process\s*\|\s*Where-Object\s*\{\s*(?:\$_\.CreationDate\s+-gt\s+\$cut\s+-or\s+)?(?:\$_\.CommandLine|\(\[string\]\$_\.CommandLine\))\s+-match\s+(?<operand>'[^']*'|""[^""$`]*"")\s*(?:-and\s+\$_\.Name\s+-notmatch\s+'bash'\s*)?\}", LinearIgnoreCase)]
+    private static partial Regex ProcessFilterOperandRegex();
 }

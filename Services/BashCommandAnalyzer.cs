@@ -163,10 +163,10 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
 
         try
         {
-            foreach (var (isMatch, reason) in DangerousPatterns)
+            foreach (var rule in DangerousRules)
             {
-                if (isMatch(command))
-                    return (true, reason);
+                if (RequiredText.MayMatch(command, rule.Required) && rule.IsMatch(command))
+                    return (true, rule.Reason);
             }
         }
         catch (RegexMatchTimeoutException)

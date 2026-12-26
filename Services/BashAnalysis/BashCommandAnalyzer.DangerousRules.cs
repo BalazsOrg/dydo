@@ -5,9 +5,11 @@ using System.Text.RegularExpressions;
 /// <summary>The dangerous rules in the order they are tried, and the patterns the guard had before DYD-188.</summary>
 public partial class BashCommandAnalyzer
 {
-    private static readonly Regex RecursiveDeleteRootRegex = new(@"rm\s+(-[a-zA-Z]*[rfRF][a-zA-Z]*\s+)+(\./|/|~|/\*)(\s+--[a-z-]+)*\s*($|;|&&|\|\||&|\|)", RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"rm\s+(-[a-zA-Z]*[rfRF][a-zA-Z]*\s+)+(\./|/|~|/\*)(\s+--[a-z-]+)*\s*($|;|&&|\|\||&|\|)", RegexOptions.NonBacktracking, DangerousPatternTimeoutMs)]
+    private static partial Regex RecursiveDeleteRootRegex();
 
-    private static readonly Regex RecursiveDeleteGlobRegex = new(@"rm\s+(-[a-zA-Z]*[rfRF][a-zA-Z]*\s+)+\*\s*($|;|&&|\|\||&|\|)", RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"rm\s+(-[a-zA-Z]*[rfRF][a-zA-Z]*\s+)+\*\s*($|;|&&|\|\||&|\|)", RegexOptions.NonBacktracking, DangerousPatternTimeoutMs)]
+    private static partial Regex RecursiveDeleteGlobRegex();
 
     // The two lookaheads require Recurse and Force anywhere after Remove-Item on its line.
     // Their witnesses and the target can occur in any of six orders. Only a final target may
@@ -17,13 +19,14 @@ public partial class BashCommandAnalyzer
     private const string DeleteTarget = @"(?:\s[/~]|\s[A-Z]:\\)\s*(?:$|;|&&|\|\|)";
     private const string SameLineDeleteTarget = @"(?:[^\S\n][/~]|[^\S\n][A-Z]:\\)[^\S\n]*(?:$|;|&&|\|\|)";
 
-    private static readonly Regex PowerShellRecursiveDeleteRegex = new(@"Remove-Item\b.*(?:"
+    [GeneratedRegex(@"Remove-Item\b.*(?:"
         + RecurseWitness + ".*" + ForceWitness + ".*" + DeleteTarget + "|"
         + ForceWitness + ".*" + RecurseWitness + ".*" + DeleteTarget + "|"
         + RecurseWitness + ".*" + SameLineDeleteTarget + ".*" + ForceWitness + "|"
         + ForceWitness + ".*" + SameLineDeleteTarget + ".*" + RecurseWitness + "|"
         + SameLineDeleteTarget + ".*(?:" + RecurseWitness + ".*" + ForceWitness + "|"
-        + ForceWitness + ".*" + RecurseWitness + "))", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+        + ForceWitness + ".*" + RecurseWitness + "))", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex PowerShellRecursiveDeleteRegex();
 
     [GeneratedRegex(@":\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex ForkBombClassicRegex();
@@ -40,21 +43,29 @@ public partial class BashCommandAnalyzer
     internal static partial Regex DdDiskWriteRegex();
 
     // Kept unanchored on purpose: known disk targets block anywhere in the command text.
-    private static readonly Regex DdKnownDiskWriteRegex = new(@"dd\s+.*of\s*=\s*/dev/(?:sd[a-z]|nvme\d|vd[a-z]|mmcblk\d)", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"dd\s+.*of\s*=\s*/dev/(?:sd[a-z]|nvme\d|vd[a-z]|mmcblk\d)", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex DdKnownDiskWriteRegex();
 
-    private static readonly Regex Base64DecodePipeExecRegex = new(@"base64\s+(-d|--decode)[^|]*\|\s*(python[23]?|bash|sh|zsh|perl|ruby|node|pwsh|powershell)", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"base64\s+(-d|--decode)[^|]*\|\s*(python[23]?|bash|sh|zsh|perl|ruby|node|pwsh|powershell)", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex Base64DecodePipeExecRegex();
 
-    private static readonly Regex CurlPipeShRegex = new(@"curl\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"curl\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex CurlPipeShRegex();
 
-    private static readonly Regex WgetPipeShRegex = new(@"wget\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"wget\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex WgetPipeShRegex();
 
-    private static readonly Regex WgetOutputPipeShRegex = new(@"wget\s+-O\s*-?\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"wget\s+-O\s*-?\s+[^|]*\|\s*(ba)?sh", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex WgetOutputPipeShRegex();
 
-    private static readonly Regex PowerShellIwrIexRegex = new(@"Invoke-WebRequest[^|]*\|\s*Invoke-Expression", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"Invoke-WebRequest[^|]*\|\s*Invoke-Expression", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex PowerShellIwrIexRegex();
 
-    private static readonly Regex PowerShellIwrIexShortRegex = new(@"iwr\s+[^|]*\|\s*iex", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"iwr\s+[^|]*\|\s*iex", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex PowerShellIwrIexShortRegex();
 
-    private static readonly Regex PowerShellDownloadStringRegex = new(@"DownloadString\s*\([^)]+\)[^|]*\|\s*(iex|Invoke-Expression)", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"DownloadString\s*\([^)]+\)[^|]*\|\s*(iex|Invoke-Expression)", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex PowerShellDownloadStringRegex();
 
     [GeneratedRegex(@"eval\s+\$", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex EvalVariableRegex();
@@ -65,7 +76,8 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@">\s*~/\.bash_history|>\s*~/\.zsh_history", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex HistoryFileTruncateRegex();
 
-    private static readonly Regex PowerShellHistoryDeleteRegex = new(@"Remove-Item.*ConsoleHost_history\.txt", LinearIgnoreCase, TimeSpan.FromMilliseconds(DangerousPatternTimeoutMs));
+    [GeneratedRegex(@"Remove-Item.*ConsoleHost_history\.txt", LinearIgnoreCase, DangerousPatternTimeoutMs)]
+    private static partial Regex PowerShellHistoryDeleteRegex();
 
     [GeneratedRegex(@"setenforce\s+0", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex SelinuxDisableRegex();
@@ -81,69 +93,84 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@">\s*/etc/passwd", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex PasswdModifyRegex();
 
-    private static readonly (Func<string, bool> IsMatch, string Reason)[] DangerousPatterns =
+    /// <summary>
+    /// One dangerous rule. <paramref name="Pattern"/> is the pattern every match of the rule needs a match
+    /// of, and <paramref name="Required"/> what that pattern needs (<see cref="RequiredText"/>); a rule
+    /// without them always runs.
+    /// </summary>
+    internal sealed record DangerousRule(Func<string, bool> IsMatch, string Reason, Func<Regex>? Pattern, string[][] Required);
+
+    // For a rule whose pattern is built at run time: it is neither built nor run for a command that lacks
+    // what it needs. Pass the pattern's method, not its result, which would build it with the table.
+    private static DangerousRule Needs(string[][] required, Func<Regex> pattern, string reason, Func<string, bool>? isMatch = null) =>
+        new(isMatch ?? (command => pattern().IsMatch(command)), reason, pattern, required);
+
+    // For a rule whose code the regex generator emits, or that checks the command itself first.
+    private static DangerousRule Always(Func<string, bool> isMatch, string reason) => new(isMatch, reason, null, []);
+
+    internal static readonly DangerousRule[] DangerousRules =
     [
-        (RecursiveDeleteRootRegex.IsMatch, "Recursive delete of root or home directory"),
-        (RecursiveDeleteGlobRegex.IsMatch, "Recursive delete with dangerous glob pattern"),
+        Needs([["rm"], ["-"]], RecursiveDeleteRootRegex, "Recursive delete of root or home directory"),
+        Needs([["rm"], ["*"]], RecursiveDeleteGlobRegex, "Recursive delete with dangerous glob pattern"),
 
-        (PowerShellRecursiveDeleteRegex.IsMatch, "PowerShell recursive delete of root directory"),
+        Needs([["Remove-Item"]], PowerShellRecursiveDeleteRegex, "PowerShell recursive delete of root directory"),
 
-        (ForkBombClassicRegex().IsMatch, "Fork bomb detected"),
-        (ForkBombAltRegex().IsMatch, "Fork bomb variant detected"),
+        Always(ForkBombClassicRegex().IsMatch, "Fork bomb detected"),
+        Always(ForkBombAltRegex().IsMatch, "Fork bomb variant detected"),
 
-        (DirectDiskWriteRegex().IsMatch, "Direct disk write attempt"),
-        (DdDiskWriteRegex().IsMatch, "Direct disk write via dd"),
-        (DdKnownDiskWriteRegex.IsMatch, "Direct disk write via dd"),
+        Always(DirectDiskWriteRegex().IsMatch, "Direct disk write attempt"),
+        Needs([["dd"], ["/dev/"]], DdDiskWriteRegex, "Direct disk write via dd"),
+        Needs([["dd"], ["/dev/"]], DdKnownDiskWriteRegex, "Direct disk write via dd"),
 
-        (Base64DecodePipeExecRegex.IsMatch, "Base64 decode piped to interpreter"),
+        Needs([["base64"], ["|"]], Base64DecodePipeExecRegex, "Base64 decode piped to interpreter"),
 
-        (CurlPipeShRegex.IsMatch, "Download and execute pattern (curl | sh)"),
-        (WgetPipeShRegex.IsMatch, "Download and execute pattern (wget | sh)"),
-        (WgetOutputPipeShRegex.IsMatch, "Download and execute pattern (wget -O | sh)"),
+        Needs([["curl"], ["|"]], CurlPipeShRegex, "Download and execute pattern (curl | sh)"),
+        Needs([["wget"], ["|"]], WgetPipeShRegex, "Download and execute pattern (wget | sh)"),
+        Needs([["wget"], ["|"]], WgetOutputPipeShRegex, "Download and execute pattern (wget -O | sh)"),
 
-        (PowerShellIwrIexRegex.IsMatch, "Download and execute pattern (PowerShell IWR | IEX)"),
-        (PowerShellIwrIexShortRegex.IsMatch, "Download and execute pattern (PowerShell iwr | iex)"),
-        (PowerShellDownloadStringRegex.IsMatch, "Download and execute pattern (DownloadString | IEX)"),
+        Needs([["Invoke-WebRequest"]], PowerShellIwrIexRegex, "Download and execute pattern (PowerShell IWR | IEX)"),
+        Needs([["iwr"], ["iex"]], PowerShellIwrIexShortRegex, "Download and execute pattern (PowerShell iwr | iex)"),
+        Needs([["DownloadString"]], PowerShellDownloadStringRegex, "Download and execute pattern (DownloadString | IEX)"),
 
-        (EvalVariableRegex().IsMatch, "Eval of variable content"),
+        Always(EvalVariableRegex().IsMatch, "Eval of variable content"),
 
-        (HistoryClearRegex().IsMatch, "History clearing detected"),
-        (HistoryFileTruncateRegex().IsMatch, "History file truncation"),
-        (PowerShellHistoryDeleteRegex.IsMatch, "PowerShell history deletion"),
+        Always(HistoryClearRegex().IsMatch, "History clearing detected"),
+        Always(HistoryFileTruncateRegex().IsMatch, "History file truncation"),
+        Needs([["ConsoleHost_history"]], PowerShellHistoryDeleteRegex, "PowerShell history deletion"),
 
-        (SelinuxDisableRegex().IsMatch, "SELinux disable attempt"),
-        (FirewallFlushRegex().IsMatch, "Firewall flush attempt"),
+        Always(SelinuxDisableRegex().IsMatch, "SELinux disable attempt"),
+        Always(FirewallFlushRegex().IsMatch, "Firewall flush attempt"),
 
-        (ShadowFileAccessRegex().IsMatch, "Shadow file access attempt"),
-        (PasswdModifyRegex().IsMatch, "Password file modification attempt"),
+        Always(ShadowFileAccessRegex().IsMatch, "Shadow file access attempt"),
+        Always(PasswdModifyRegex().IsMatch, "Password file modification attempt"),
 
         // David Ondrej's global command denylist, pinned in DYD-188.
-        (OndrejRmRegex().IsMatch, "Deletion of system or home directory"),
-        (OndrejDiskRegex().IsMatch, "Disk format or erase attempt"),
-        (OndrejSudoRmRegex().IsMatch, "Privileged delete attempt"),
-        (OndrejCurlPipeRegex().IsMatch, "Download and execute as shell"),
-        (OndrejGitPushRegex().IsMatch, "Force push or remote branch deletion is blocked. Use dydo archive branch <name> or dydo archive worktree <path> for verified archive-before-delete."),
-        (OndrejGitRecoveryRegex().IsMatch, "Git recovery history destruction"),
-        (OndrejSystemPermissionsRegex().IsMatch, "System permission or ownership change"),
-        (OndrejGhDeleteRegex().IsMatch, "Destructive GitHub operation"),
-        (OndrejGhApiDeleteRegex().IsMatch, "GitHub API delete operation"),
-        (OndrejGhVisibilityRegex().IsMatch, "GitHub repository visibility change"),
-        (OndrejGhTokenRegex().IsMatch, "GitHub authentication token access"),
-        (OndrejPasswordCliRegex().IsMatch, "Password manager access"),
-        (RunsPasswordStore, "Password store access"),
-        (OndrejOpRegex().IsMatch, "1Password secret access"),
-        (OndrejKeychainRegex().IsMatch, "Keychain password access"),
-        (OndrejGpgSecretRegex().IsMatch, "GPG secret key export"),
-        (OndrejPasswordStorePathRegex().IsMatch, "Password store path access"),
-        (OndrejPasswordAppRegex().IsMatch, "Password manager application access"),
+        Needs([["rm"], ["/", "~", "HOME", "--no-preserve-root"]], OndrejRmRegex, "Deletion of system or home directory"),
+        Needs([["mkfs", "diskutil", "/dev/disk", "/dev/rdisk", "/dev/sd", "/dev/nvme"]], OndrejDiskRegex, "Disk format or erase attempt"),
+        Needs([["sudo"], ["rm"]], OndrejSudoRmRegex, "Privileged delete attempt"),
+        Needs([["curl", "wget"], ["|"]], OndrejCurlPipeRegex, "Download and execute as shell"),
+        Needs([["git"], ["push"], ["-f", "-d", "+", ":"]], OndrejGitPushRegex, "Force push or remote branch deletion is blocked. Use dydo archive branch <name> or dydo archive worktree <path> for verified archive-before-delete."),
+        Needs([["git"], ["--expire", "--prune"]], OndrejGitRecoveryRegex, "Git recovery history destruction"),
+        Needs([["chmod", "chown"]], OndrejSystemPermissionsRegex, "System permission or ownership change"),
+        Needs([["gh"], ["delete"]], OndrejGhDeleteRegex, "Destructive GitHub operation"),
+        Needs([["gh"], ["api"], ["delete"]], OndrejGhApiDeleteRegex, "GitHub API delete operation"),
+        Needs([["--visibility"]], OndrejGhVisibilityRegex, "GitHub repository visibility change"),
+        Needs([["auth"], ["token"]], OndrejGhTokenRegex, "GitHub authentication token access"),
+        Needs([["bw", "lpass", "keepassxc-cli", "nordpass"]], OndrejPasswordCliRegex, "Password manager access"),
+        Always(RunsPasswordStore, "Password store access"),
+        Needs([["op"], ["read", "run", "inject", "item", "document", "vault", "connect", "service-account", "events-api", "signin"]], OndrejOpRegex, "1Password secret access"),
+        Needs([["find-generic-password", "find-internet-password", "dump-keychain"]], OndrejKeychainRegex, "Keychain password access"),
+        Always(OndrejGpgSecretRegex().IsMatch, "GPG secret key export"),
+        Always(OndrejPasswordStorePathRegex().IsMatch, "Password store path access"),
+        Needs([["1Password", "Bitwarden", "NordPass", "KeePass", "lastpass"]], OndrejPasswordAppRegex, "Password manager application access"),
 
         // Raw worktree removal - dydo clean archives uncommitted work and never follows a link.
-        (ForcedWorktreeRemoveRegex().IsMatch, WorktreeRemovalReason),
-        (RunsDestructiveGit, "Destructive Git deletion is blocked. Use dydo archive branch <name> or dydo archive worktree <path>; list and restore use dydo archive too."),
-        (IsRecursiveWorktreeDelete, WorktreeRemovalReason),
+        Needs([["worktree"], ["remove"]], ForcedWorktreeRemoveRegex, WorktreeRemovalReason),
+        Always(RunsDestructiveGit, "Destructive Git deletion is blocked. Use dydo archive branch <name> or dydo archive worktree <path>; list and restore use dydo archive too."),
+        Needs([["worktrees"]], WorktreeArgumentRegex, WorktreeRemovalReason, IsRecursiveWorktreeDelete),
 
-        (InlineInterpreterRegex().IsMatch, "Inline interpreter execution bypasses file operation analysis. Write a script file instead."),
-        (RunsPythonFromStdin, "Python program on stdin bypasses file operation analysis, as python -c does. "
+        Always(InlineInterpreterRegex().IsMatch, "Inline interpreter execution bypasses file operation analysis. Write a script file instead."),
+        Always(RunsPythonFromStdin, "Python program on stdin bypasses file operation analysis, as python -c does. "
             + "Change files with the file tools or write a script file; a change to a protected file goes to the user."),
     ];
 }

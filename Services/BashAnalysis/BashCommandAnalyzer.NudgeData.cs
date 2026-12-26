@@ -147,7 +147,7 @@ public partial class BashCommandAnalyzer
         {
             if (!_filters.TryGetValue(text, out var words))
             {
-                words = [.. ProcessFilterOperandPattern.Matches(text).Select(match => match.Groups["operand"])
+                words = [.. ProcessFilterOperandRegex().Matches(text).Select(match => match.Groups["operand"])
                     .Select(group => group.Index..(group.Index + group.Length))];
                 _filters.Add(text, words);
             }

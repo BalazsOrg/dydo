@@ -75,17 +75,16 @@ public static partial class GuardCommand
     {
         foreach (var nudge in MergeSystemNudges(env.Config?.Nudges))
         {
-            if (!nudge.IsCommandMatch || CompiledNudge(nudge.Pattern) is not { } pattern)
+            if (!nudge.IsCommandMatch)
                 continue;
 
-            var match = nudge.Pattern switch
-            {
-                ConfigFactory.ReviewBlockPattern when prBodyAt != null =>
-                    FirstUnclearedMatch(pattern, command, matching, prBodyAt),
-                _ when IsWarn(nudge) && ConfigFactory.SameNudge(nudge, ConfigFactory.InstallNudge) =>
-                    matching.InstallWarning(pattern),
-                _ => FirstRunningMatch(pattern, command, matching)
-            };
+            Match? match = null;
+            if (IsWarn(nudge) && ConfigFactory.SameNudge(nudge, ConfigFactory.InstallNudge))
+                match = matching.InstallWarning();
+            else if (MayMatchNudge(nudge.Pattern, command) && CompiledNudge(nudge.Pattern) is { } pattern)
+                match = nudge.Pattern == ConfigFactory.ReviewBlockPattern && prBodyAt != null
+                    ? FirstUnclearedMatch(pattern, command, matching, prBodyAt)
+                    : FirstRunningMatch(pattern, command, matching);
             if (match != null)
                 yield return (nudge, match);
         }
@@ -94,11 +93,14 @@ public static partial class GuardCommand
     private static Match? FirstRunningMatch(Regex pattern, string command, NudgeMatching matching) =>
         RunningMatches(pattern, command, matching).FirstOrDefault().Match;
 
-    private static Match? FirstInstallMatch(Regex pattern, string command, ShellDialect shell, NudgeMatching matching)
+    // The warning also reads the command's words, which quotes can keep out of the raw text, so only
+    // its pattern is skipped for a command that lacks what the pattern needs.
+    private static Match? FirstInstallMatch(string command, ShellDialect shell, NudgeMatching matching)
     {
         var installs = InstallCommandAnalysis.Read(command, shell);
-        var other = RunningMatches(pattern, command, matching)
-            .FirstOrDefault(hit => !installs.Resolved(hit.Match.Groups[1].Index)).Match;
+        var other = MayMatchNudge(ConfigFactory.InstallNudge.Pattern, command) && CompiledNudge(ConfigFactory.InstallNudge.Pattern) is { } pattern
+            ? RunningMatches(pattern, command, matching).FirstOrDefault(hit => !installs.Resolved(hit.Match.Groups[1].Index)).Match
+            : null;
         if (installs.FirstWarning(matching.Counts) is not { } warning
             || other != null && other.Groups[1].Index < warning.Start.Value)
             return other;
@@ -152,6 +154,10 @@ public static partial class GuardCommand
     /// <summary>Told each nudge pattern as it is compiled, so a test can count them; unset outside tests.</summary>
     internal static Action<string>? NudgeCompiling { get; set; }
 
+    // Only a shipped pattern says what it needs; any other, such as a project's own, always runs.
+    private static bool MayMatchNudge(string pattern, string command) =>
+        RequiredText.MayMatch(command, ConfigFactory.DefaultNudges.Find(nudge => nudge.Pattern == pattern)?.Required ?? []);
+
     private static Regex? CompiledNudge(string pattern) => CompiledNudges.GetOrAdd(pattern, CompileNudgePattern);
 
     private static Regex? CompileNudgePattern(string pattern)
@@ -159,15 +165,17 @@ public static partial class GuardCommand
         NudgeCompiling?.Invoke(pattern);
         try
         {
-            if (ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern))
-            {
-                try { return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, NudgeMatchTimeout); }
-                catch (NotSupportedException) { /* Lookarounds retain their original bounded matcher. */ }
-            }
-            return new Regex(pattern, RegexOptions.IgnoreCase, NudgeMatchTimeout);
+            // NonBacktracking throws on a lookaround, and a native process's first throw costs about 35 ms
+            // (DYD-2091), so a pattern with one goes straight to the bounded backtracking matcher.
+            var linear = ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern) && !LookaroundRegex().IsMatch(pattern)
+                ? RegexOptions.NonBacktracking : RegexOptions.None;
+            return new Regex(pattern, RegexOptions.IgnoreCase | linear, NudgeMatchTimeout);
         }
         catch (ArgumentException) { return null; }
     }
+
+    [GeneratedRegex(@"\(\?<?[=!]")]
+    private static partial Regex LookaroundRegex();
 
     // One invocation shares its classification and its cumulative matching budget across patterns,
     // block checks, body-file checks and warn checks. A timeout cannot become a warn retry.
@@ -180,9 +188,9 @@ public static partial class GuardCommand
 
         public bool Counts(int index) => (_counts ??= BashCommandAnalyzer.NudgeClassifier(command, shell))(index);
 
-        public Match? InstallWarning(Regex pattern)
+        public Match? InstallWarning()
         {
-            _install ??= FirstInstallMatch(pattern, command, shell, this) ?? System.Text.RegularExpressions.Match.Empty;
+            _install ??= FirstInstallMatch(command, shell, this) ?? System.Text.RegularExpressions.Match.Empty;
             return _install.Success ? _install : null;
         }
 

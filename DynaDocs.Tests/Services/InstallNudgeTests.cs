@@ -27,6 +27,8 @@ public class InstallNudgeTests : GuardHookTestBase
         "dotnet package add Newtonsoft.Json", "git pull && dotnet package add Newtonsoft.Json",
         "(cd src && dotnet package add Newtonsoft.Json)", "dotnet package update Newtonsoft.Json",
         "dotnet tool exec dotnetsay", "dnx dotnetsay", "dnx --yes dotnetsay",
+        // DYD-2091: read from the command's words alone; it holds no text the nudge's pattern needs.
+        "dnx cowsay",
         "dotnet new install Foo.Templates", "apt install x", "apt-get install x", "sudo apt install x",
         "snap install x", "flatpak install x", "cargo install ripgrep", "go install example.com/x@latest",
         "gem install rails", "brew install jq", "env FOO=1 pip install x", "FOO=1 pip install x",

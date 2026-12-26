@@ -8,7 +8,8 @@ public partial class BashCommandAnalyzer
 {
     // A double-quoted string (backslash escapes skipped, lines spanned) or a single-quoted one, the
     // first that starts.
-    private static readonly Regex QuotedTextRegex = new(@"""(?:[^""\\]|\\.)*""|(?<single>'[^']*')", RegexOptions.NonBacktracking);
+    [GeneratedRegex(@"""(?:[^""\\]|\\.)*""|(?<single>'[^']*')", RegexOptions.NonBacktracking)]
+    private static partial Regex QuotedTextRegex();
 
     // A piece's layout: each double-quoted string emptied, so a line break left in the piece separates
     // commands. One spanning lines, a bare carriage return among the breaks (DYD-641), is emptied only
@@ -17,13 +18,15 @@ public partial class BashCommandAnalyzer
     // (DYD-421); literal data is emptied before (DYD-422).
     private static string Layout(string code)
     {
+        if (code.AsSpan().IndexOfAny('"', '\'') < 0)
+            return code;
         var words = new Lazy<List<WordSubstrings>?>(() =>
         {
             var read = CommandLines(code, ShellDialect.Unknown);
             return read.Uncertain ? null : read.Lines.Where(line => line.Text == code)
                 .Select(line => new WordSubstrings(line.Commands.SelectMany(command => command.Words))).ToList();
         });
-        return QuotedTextRegex.Replace(code, quoted =>
+        return QuotedTextRegex().Replace(code, quoted =>
             quoted.Groups["single"].Success || (quoted.Value.AsSpan().IndexOfAny('\n', '\r') >= 0 && !IsQuotedWord(quoted, words.Value))
                 ? quoted.Value
                 : "\"\"");

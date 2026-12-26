@@ -52,6 +52,7 @@ public static class ConfigFactory
     public static readonly NudgeConfig InstallNudge = new()
     {
         Pattern = InstallCommandStart + "(?!" + LockedRestore + ")(" + UnlistedRestoreOrQuotedOperand + @"|(?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:add|dlx|create|update|up|upgrade|link)\b|(?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:install|i)\b(?=(?:[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+|-(?!-?(?:filter|dir|prefix|workspace|reporter|config|registry)\b)(?![CFw](?:[ \t]|$))[^\s;&|<>]+))*[ \t]+(?![0-9]*[<>])[^-\s;&|<>()#\'""])|(?:npx|pnpx|bunx)[ \t]+(?:-y|--yes|-p|--package)\b|(?:[\w.~/-]*/)?uv[ \t]+(?:add|remove|pip[ \t]+install|tool[ \t]+install)\b|(?:[\w.~/-]*/)?uv[ \t]+run\b(?=[^\n;&|]*[ \t]--with\b)|(?:[\w.~/-]*/)?(?:uvx|pipx)\b|(?:[\w.~/-]*/)?(?:pip[0-9.]*[ \t]+install|(?:python[0-9.]*|py)[ \t]+-m[ \t]+pip[ \t]+install)\b|dotnet[ \t]+(?:add\b|tool[ \t]+(?:install|update)\b|workload[ \t]+install\b|new[ \t]+install\b)|(?:apt(?:-get)?[ \t]+(?:install|reinstall)|snap[ \t]+install|flatpak[ \t]+install|(?:cargo|go|gem|brew)[ \t]+install)\b)",
+        Required = [["npm", "yarn", "bun", "npx", "uv", "pip", "dotnet", "apt", "snap", "flatpak", "cargo", "go", "gem", "brew"]],
         Message = @"Installing or adding a library or tool needs the user's permission ($1). Retry this exact command only if the user explicitly approved this install, in this conversation or in the approved plan/ticket you are executing that names it. Otherwise stop and ask the user. Restoring locked dependencies (pnpm install --frozen-lockfile, npm ci, uv sync --frozen, dotnet restore) needs no permission.",
         Severity = "warn"
     };
@@ -86,48 +87,56 @@ public static class ConfigFactory
         new()
         {
             Pattern = @"(?:^|[;&|]\s*)npx\s+(?:(?:-\w+|--[\w-]+(?:\s+\S+)?)\s+)*dydo\b(.*)",
+            Required = [["npx"], ["dydo"]],
             Message = "Don't use npx to run dydo - it's already on your PATH. Just use: dydo $1",
             Severity = "block"
         },
         new()
         {
             Pattern = @"(?:^|[;&|]\s*)dotnet\s+(?:tool\s+run\s+)?dydo\b(.*)",
+            Required = [["dotnet"], ["dydo"]],
             Message = "Don't use dotnet to run dydo - it's already on your PATH. Just use: dydo $1",
             Severity = "block"
         },
         new()
         {
             Pattern = @"(?:^|[;&|]\s*)dotnet\s+run\b(?:\s+(?:-\w+|--[\w-]+(?:[=\s]\S+)?))*\s+--\s+((?:check|fix|index|init|graph|guard|completions|complete|validate|map|survey|version|help)\b.*)",
+            Required = [["dotnet"], ["run"]],
             Message = "Don't use dotnet run to invoke dydo - it's already on your PATH. Just use: dydo $1",
             Severity = "block"
         },
         new()
         {
             Pattern = @"(?:^|[;&|]\s*)(bash|sh|zsh|cmd|powershell|pwsh)\s+(?:(?:-\w+|--[\w-]+(?:\s+\S+)?)\s+)*(?:[""'])?dydo(?=[\s""']|$)(.*?)(?:[""'])?$",
+            Required = [["sh", "cmd"], ["dydo"]],
             Message = "Don't use '$1' to run dydo - it's already on your PATH. Just use: dydo $2",
             Severity = "block"
         },
         new()
         {
             Pattern = @"(?:^|[;&|]\s*)(python3?|py)\s+(?:(?:-\w+|--[\w-]+(?:\s+\S+)?)\s+)*(?:[""'])?dydo(?=[\s""']|$)(.*?)(?:[""'])?$",
+            Required = [["py"], ["dydo"]],
             Message = "Don't use '$1' to run dydo - it's already on your PATH. Just use: dydo $2",
             Severity = "block"
         },
         new()
         {
             Pattern = @"\buntil\s+\[",
+            Required = [["until"], ["["]],
             Message = "Open-ended Bash poll-loop detected. Prefer a bounded for i in {1..30}; do ...; sleep 1; done, or `gh run watch`. Open-ended polls have caused agent crashes (issue 0177).",
             Severity = "warn"
         },
         new()
         {
             Pattern = @"\btail\b(?=[^;|&\r\n]*(?:\s-\S*f\S*|\s--follow(?:=\S+)?)(?:\s|$))",
+            Required = [["tail"]],
             Message = "Open-ended Bash poll-loop detected. Prefer a bounded for i in {1..30}; do ...; sleep 1; done, or `gh run watch`. Open-ended polls have caused agent crashes (issue 0177).",
             Severity = "warn"
         },
         new()
         {
             Pattern = @"\bwhile\s+(?:true|:)\s*;\s*do\b(?:(?!\bdone\b)[\s\S])*\bsleep\b",
+            Required = [["while"], ["sleep"]],
             Message = "Open-ended Bash poll-loop detected. Prefer a bounded for i in {1..30}; do ...; sleep 1; done, or `gh run watch`. Open-ended polls have caused agent crashes (issue 0177).",
             Severity = "warn"
         },
@@ -137,6 +146,7 @@ public static class ConfigFactory
         new()
         {
             Pattern = ReviewBlockPattern,
+            Required = [["gh"], ["pr"], ["create"]],
             Message = "This PR carries no review block. Add the independent review under an 'Independent review' heading and follow this project's shared Communication and evidence standard.",
             Severity = "warn"
         },
