@@ -5,53 +5,72 @@ using DynaDocs.Utils;
 /// <summary>
 /// A linked worktree as it is now. A path read earlier proves nothing: the worktree can have been moved and a clone or
 /// another worktree put in its place (DYD-4847), or locked since (DYD-4848). So whatever removes one asks
-/// <see cref="Prove"/> right before, and removes what that proved.
+/// <see cref="Prove"/> right before, and removes what that proved. The proof reads git's own files and starts no process,
+/// so it can stand between the last look at the contents and the removal without giving a writer more time (DYD-4869).
 /// </summary>
 internal static class LinkedWorktree
 {
     /// <summary>
     /// Git's own folder for the worktree registered at <paramref name="path"/>, once it is certain that the folder there, if
-    /// any, is that worktree and that it is not locked; otherwise why not. Changes nothing.
+    /// any, is that worktree, that it is not locked and that no other worktree goes with it; otherwise why not.
     /// </summary>
     public static (string Record, string? Refusal) Prove(string path, string common)
     {
-        const string moved = "; if you moved the worktree, run git worktree repair <its new path>";
-        string[] names = [path];
-        string? own = null;
-        var there = new FileInfo(LinkSafeDelete.Extended(path));
-        // A missing path reports every attribute bit (-1).
-        if ((int)there.Attributes != -1)
+        try
         {
-            if (LinkSafeDelete.IsLink(there) || !there.Attributes.HasFlag(FileAttributes.Directory))
-                return ("", "a link or a file is at its path, not its folder" + moved);
-            string Ask(string what) => SafeDeleteGit.Read(path, "rev-parse", "--path-format=absolute", what).Text.TrimEnd('\r', '\n');
-            var top = Ask("--show-toplevel");
-            // Inside a repository but below its top, --show-cdup names the way up.
-            if (top.Length == 0 || Ask("--show-cdup").Length > 0 || !PathContainment.Same(Ask("--git-common-dir"), common))
-                return ("", "the folder at its path is not this repository's worktree" + moved);
-            own = Ask("--git-dir");
-            // Git answers with the real path, which differs when a folder further up is a link.
-            names = [path, top];
+            var real = PathContainment.Real(path);
+            var registered = Registered(common).ToList();
+            var here = registered.Where(tree => PathContainment.Same(tree.Folder, real)).Select(tree => tree.Record).ToList();
+            if (Taken(path, common, here) is { } taken)
+                return ("", taken + "; if you moved the worktree, run git worktree repair <its new path>");
+            if (here.Count == 0)
+                return ("", "git has no worktree registered at its path any more");
+            if (File.Exists(Path.Combine(here[0], "locked")))
+                return (here[0], "it is locked");
+            var inside = PathContainment.Within(common, real) ? $"the repository's git folder, {common}"
+                : registered.Where(tree => !PathContainment.Same(tree.Folder, real) && PathContainment.Within(tree.Folder, real) && Directory.Exists(tree.Folder))
+                    .Select(tree => $"another worktree, {tree.Folder}").FirstOrDefault();
+            return (here[0], inside == null ? null : $"it contains {inside}; remove or move that first");
         }
-
-        var records = Records(names, common).ToList();
-        if (records.Count == 0)
-            return ("", "git has no worktree registered at its path any more");
-        if (records.Count > 1 || own != null && !PathContainment.Same(records[0], own))
-            return ("", "another worktree of this repository is at its path" + moved);
-        return (records[0], File.Exists(Path.Combine(records[0], "locked")) ? "it is locked" : null);
+        catch (Exception ex) when (ArchiveFailure.Expected(ex))
+        {
+            return ("", $"whether it is this repository's worktree cannot be told: {ex.Message}");
+        }
     }
 
-    /// <summary>The folders git keeps for the linked worktrees registered at any of <paramref name="paths"/>, found without the worktrees' own folders.</summary>
-    public static IEnumerable<string> Records(string[] paths, string common)
+    // What is at the path in the worktree's place, or null. A worktree and git's record of it name each other.
+    private static string? Taken(string path, string common, List<string> records)
+    {
+        var there = Attributes(path);
+        if (there == null)
+            return records.Count > 1 ? "git has more than one worktree registered at its path" : null;
+        if (there.Value.HasFlag(FileAttributes.ReparsePoint) || !there.Value.HasFlag(FileAttributes.Directory))
+            return "a link or a file is at its path, not its folder";
+        const string pointer = "gitdir: ";
+        var file = Path.Combine(path, ".git");
+        var text = Attributes(file) is { } kind && !kind.HasFlag(FileAttributes.ReparsePoint) && !kind.HasFlag(FileAttributes.Directory) ? File.ReadAllText(file) : "";
+        if (!text.StartsWith(pointer, StringComparison.Ordinal))
+            return "the folder at its path is not this repository's worktree";
+        var own = PathContainment.Real(Path.GetFullPath(text[pointer.Length..].TrimEnd('\r', '\n'), path));
+        if (!PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees")))
+            return "the folder at its path is not this repository's worktree";
+        return records is [var record] && PathContainment.Same(record, own) ? null : "another worktree of this repository is at its path";
+    }
+
+    // Of the path itself, not of what a link there names; null when nothing is there.
+    private static FileAttributes? Attributes(string path) =>
+        new FileInfo(LinkSafeDelete.Extended(path)).Attributes is var attributes && (int)attributes == -1 ? null : attributes;
+
+    /// <summary>The folders git keeps for its linked worktrees, each with the real path of the worktree it is for.</summary>
+    public static IEnumerable<(string Record, string Folder)> Registered(string common)
     {
         var records = Path.Combine(common, "worktrees");
-        return (Directory.Exists(records) ? Directory.EnumerateDirectories(records) : []).Where(record =>
+        foreach (var record in Directory.Exists(records) ? Directory.EnumerateDirectories(records) : [])
         {
             var pointer = Path.Combine(record, "gitdir");
-            return File.Exists(pointer) && Path.GetFullPath(File.ReadAllText(pointer).Trim(), record) is var registered
-                && paths.Any(path => PathContainment.Same(registered, Path.Combine(path, ".git")));
-        });
+            if (File.Exists(pointer))
+                yield return (record, PathContainment.Real(Path.GetDirectoryName(Path.GetFullPath(File.ReadAllText(pointer).TrimEnd('\r', '\n'), record))!));
+        }
     }
 
     /// <summary>
@@ -63,23 +82,23 @@ internal static class LinkedWorktree
         const string partly = "it could not be removed completely: ";
         try
         {
-            var gitFile = Path.Combine(path, ".git");
-            var pointer = File.Exists(gitFile) ? File.ReadAllText(gitFile) : null;
-            // Only on Windows can a recursive delete follow a link out. Elsewhere the links stay, in case Git refuses.
-            if (pointer != null && OperatingSystem.IsWindows())
+            var folder = Directory.Exists(path);
+            var identity = folder && OperatingSystem.IsWindows() ? SafeDeleteWindowsMetadata.Identity(path) : null;
+            // Only on Windows can a recursive delete follow a link out. Elsewhere the links stay, in case git refuses.
+            if (identity != null)
                 LinkSafeDelete.UnlinkAll(path);
-            else if (pointer != null)
+            else if (folder)
                 LinkSafeDelete.OpenFolders(path);
             var removal = SafeDeleteGit.Read(repository, "worktree", "remove", "--force", "--", path);
-            // 128 is Git refusing before it touches anything.
+            // 128 is git refusing before it touches anything.
             if (removal.ExitCode == 128 || Directory.Exists(record))
                 return $"git did not remove it: {removal.ErrorLine}";
-            // Git drops the registration even when it could not delete the whole folder, as with paths past 260 characters
-            // on Windows. Only that rest is deleted here; after a success, anything at the path is new.
+            // After a success, whatever is at the path is new.
             if (removal.Ok || !Directory.Exists(path))
                 return null;
-            if (Path.Exists(gitFile) && !(File.Exists(gitFile) && File.ReadAllText(gitFile) == pointer))
-                return partly + "something else is at its path now";
+            // Git for Windows drops the registration and then stops at a path past 260 characters. Nowhere else can dydo delete what git could not.
+            if (identity == null || SafeDeleteWindowsMetadata.Identity(path) != identity)
+                return partly + removal.ErrorLine;
             LinkSafeDelete.DeleteTree(path);
             return Directory.Exists(path) ? partly + "its folder is still there" : null;
         }
@@ -87,5 +106,24 @@ internal static class LinkedWorktree
         {
             return partly + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="branch"/> while it points at <paramref name="tip"/> and no worktree has it checked out, or says why it stays.
+    /// Git cannot check both at once, so a checkout that came in between gets its branch back.
+    /// </summary>
+    public static string? DeleteBranch(string repository, string branch, string tip)
+    {
+        const string held = "another worktree has it checked out";
+        var name = "refs/heads/" + branch;
+        bool CheckedOut() => new SafeDeleteRepository(repository).Trees.Any(tree => string.Equals(tree.Branch, branch, PathContainment.Comparison));
+        if (CheckedOut())
+            return held;
+        if (!SafeDeleteGit.Read(repository, "update-ref", "--no-deref", "-d", name, tip).Ok)
+            return "it moved after it was judged, or git could not delete it";
+        if (!CheckedOut())
+            return null;
+        SafeDeleteGit.Read(repository, "update-ref", name, tip, new string('0', tip.Length));
+        return held;
     }
 }

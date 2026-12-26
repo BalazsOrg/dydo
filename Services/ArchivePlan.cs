@@ -26,9 +26,9 @@ internal sealed record ArchivePlan(
 {
     public bool IsEmpty => Tracked.Count + Untracked.Count + Evidence.Count + Ignored.Count + Links.Count == 0;
 
-    /// <summary>Whether <paramref name="other"/> names exactly the same work.</summary>
+    /// <summary>Whether <paramref name="other"/> names exactly the same work, and the same things left out of it: a clone made meanwhile is one of those.</summary>
     public bool Matches(ArchivePlan other) => Tracked.SequenceEqual(other.Tracked) && Untracked.SequenceEqual(other.Untracked)
-        && Evidence.SequenceEqual(other.Evidence) && Ignored.SequenceEqual(other.Ignored) && Links.SequenceEqual(other.Links);
+        && Evidence.SequenceEqual(other.Evidence) && Ignored.SequenceEqual(other.Ignored) && Links.SequenceEqual(other.Links) && LeftOut.SequenceEqual(other.LeftOut);
 
     /// <summary>Reads the plan from git, given the tracked paths a snapshot found; throws when git cannot answer.</summary>
     public static ArchivePlan Collect(string worktree, IReadOnlyList<string> tracked, IReadOnlyList<string> dydoRoots)

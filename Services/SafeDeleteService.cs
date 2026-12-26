@@ -211,7 +211,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 if (tree == null) Recheck(repository, manifest, null, dependencies);
                 else CheckBranchReflog(repository.Directory, manifest);
                 manifest.DeleteOutcome += "; local deletion pending"; store.Save(entry, manifest);
-                SafeDeleteGit.Require(directory, "update-ref", "--no-deref", "-d", "refs/heads/" + manifest.Branch, manifest.LocalOid);
+                if (LinkedWorktree.DeleteBranch(directory, manifest.Branch!, manifest.LocalOid) is { } kept) throw new InvalidDataException($"Local branch retained: {kept}");
             }
             manifest.DeleteOutcome = "complete: captured remote/worktree/local targets removed (absent components required no deletion)";
             store.Save(entry, manifest);

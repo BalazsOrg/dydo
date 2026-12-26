@@ -32,7 +32,10 @@ internal sealed class RestoreUndo
     public void CreateRef(string name, string oid)
     {
         SafeDeleteGit.Require(_directory, "update-ref", name, oid, new string('0', oid.Length));
-        _created.Push((name, () => SafeDeleteGit.Read(_directory, "update-ref", "--no-deref", "-d", name, oid).Ok));
+        const string heads = "refs/heads/";
+        _created.Push((name, () => name.StartsWith(heads, StringComparison.Ordinal)
+            ? LinkedWorktree.DeleteBranch(_directory, name[heads.Length..], oid) == null
+            : SafeDeleteGit.Read(_directory, "update-ref", "--no-deref", "-d", name, oid).Ok));
     }
 
     /// <summary>Adds an empty worktree at <paramref name="path"/>, on the branch or detached at the commit <paramref name="start"/> names.</summary>
@@ -45,8 +48,12 @@ internal sealed class RestoreUndo
         foreach (var folder in missing)
             _created.Push((folder, () => RemoveEmpty(folder)));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var common = new SafeDeleteRepository(_directory).Common;
+        string[] Records() => [.. LinkedWorktree.Registered(common).Select(tree => tree.Record)];
+        var before = Records();
         SafeDeleteGit.Require(_directory, "worktree", "add", "--no-checkout", "--", path, start);
-        _created.Push((Worktree + path, () => RemoveWorktree(path)));
+        var added = Records().Except(before).ToArray();
+        _created.Push((Worktree + path, () => added is [var record] && RemoveWorktree(path, common, record)));
     }
 
     private void Rollback(TextWriter output)
@@ -58,7 +65,10 @@ internal sealed class RestoreUndo
                 left.Add(step.What);
                 // A worktree that stays needs what was created before it: its branch and its folder.
                 if (step.What.StartsWith(Worktree, StringComparison.Ordinal))
+                {
+                    left.AddRange(_created.Select(earlier => earlier.What));
                     break;
+                }
             }
         output.WriteLine(left.Count == 0
             ? "Restore refused: everything it had created was removed again, and the archive is unchanged"
@@ -84,8 +94,7 @@ internal sealed class RestoreUndo
         return true;
     }
 
-    // One locked or replaced since this run added it is somebody else's now.
-    private bool RemoveWorktree(string path) =>
-        LinkedWorktree.Prove(path, new SafeDeleteRepository(_directory).Common) is (var record, null)
-        && LinkedWorktree.Remove(_directory, path, record) == null;
+    // One locked, replaced or given a repository inside since this run added it is somebody else's now. The archive's own entries hold none.
+    private bool RemoveWorktree(string path, string common, string record) => !NestedRepositories.Any(path)
+        && LinkedWorktree.Prove(path, common) is (var now, null) && now == record && LinkedWorktree.Remove(_directory, path, record) == null;
 }

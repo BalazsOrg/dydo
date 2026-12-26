@@ -5,8 +5,9 @@ using DynaDocs.Services;
 using static CleanCase;
 
 /// <summary>
-/// <c>dydo archive clean</c> removes only this repository's own, unlocked worktree: not whatever took its place at the
-/// path, and not one that was locked while the run was busy (dydo-commands-archive-clean.md, dydo archive clean).
+/// <c>dydo archive clean</c> removes only the worktree it was asked for, unlocked and this repository's own: not whatever took
+/// its place at the path, and not one that changed hands while the run was busy (dydo-commands-archive-clean.md, dydo archive clean).
+/// The undoing of a refused restore keeps to the same rule: <see cref="RestoreIdentityTests"/>.
 /// </summary>
 [Collection("Integration")]
 public sealed class CleanIdentityTests : IDisposable
@@ -21,6 +22,7 @@ public sealed class CleanIdentityTests : IDisposable
     [InlineData("a clone with changes")]
     [InlineData("a plain folder")]
     [InlineData("a plain folder inside the main checkout")]
+    [InlineData("a folder whose .git links to the worktree's")]
     [InlineData("another repository's worktree")]
     [InlineData("another worktree of this repository")]
     [InlineData("a link to where it moved")]
@@ -32,7 +34,7 @@ public sealed class CleanIdentityTests : IDisposable
         var moved = Path.Combine(_case.Root, "moved");
         Directory.Move(tree, moved);
         Occupy(tree, place, moved);
-        var before = State(tree);
+        var before = _case.State(tree);
 
         var dry = _case.Clean("--dry-run", tree);
         var dryAll = _case.Clean("--dry-run", "--all");
@@ -49,7 +51,7 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Contains("git worktree repair", line);
         Assert.EndsWith("branch topic kept (worktree not removed)", line);
         Assert.All(new[] { dry, dryAll, branch, former, all }, run => Assert.Contains(line, run.Stdout));
-        Assert.Equal(before, State(tree));
+        Assert.Equal(before, _case.State(tree));
         Assert.Empty(_case.ArchiveEntries());
     }
 
@@ -71,22 +73,39 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Equal(clone, Files(tree));
     }
 
-    // The twin: a folder reached through a link further up is still the worktree git registered there.
-    [Fact]
-    [Trait("Job", "trap: DYD-4847 a check that only compares paths would refuse a worktree whose parent folder was moved and linked back, which is still this repository's")]
+    // The folder that holds the worktree was moved and linked back, so git has it under a name that goes through a link.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-4847, DYD-4864 a check that compares paths as they are written refuses a worktree below a linked folder, which is still this repository's, and does not see the locked worktree inside it, which went too")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void AWorktreeWhoseParentIsLinkedBack_IsStillCleaned()
+    public void AWorktreeBelowALinkedFolder_IsCleaned_UnlessItHoldsAnother(bool holdsAnother)
     {
         var trees = Path.Combine(_case.Root, "trees");
+        var real = trees + "-moved";
         var tree = _case.AddWorktree("topic", Path.Combine(trees, "topic"));
-        Write(tree, "notes.txt", "draft\n");
-        Directory.Move(trees, trees + "-moved");
-        Directory.CreateSymbolicLink(trees, trees + "-moved");
+        Directory.Move(trees, real);
+        Directory.CreateSymbolicLink(trees, real);
+        if (holdsAnother)
+        {
+            var inner = _case.AddWorktree("inner", Path.Combine(real, "topic", "inner"));
+            Git(_case.Main, "worktree", "lock", inner);
+        }
+        else
+            Write(tree, "notes.txt", "draft\n");
+        var before = _case.State(tree);
 
+        var dry = _case.Clean("--dry-run", tree);
         var (code, stdout, stderr) = _case.Clean(tree);
 
-        Assert.True(code == 0, stdout + stderr);
-        Assert.False(Directory.Exists(Path.Combine(trees + "-moved", "topic")));
+        Assert.True(code == dry.Code && code == (holdsAnother ? 2 : 0), dry.Stdout + stdout + stderr);
+        if (holdsAnother)
+        {
+            Assert.Contains($"it contains another worktree, {Path.Combine(real, "topic", "inner")}", stdout);
+            Assert.Equal(before, _case.State(tree));
+            return;
+        }
+        Assert.False(Directory.Exists(Path.Combine(real, "topic")));
         Assert.DoesNotContain("branch refs/heads/topic", Git(_case.Main, "worktree", "list", "--porcelain").Text);
         Assert.Single(_case.ArchiveEntries());
     }
@@ -95,7 +114,9 @@ public sealed class CleanIdentityTests : IDisposable
     [Theory]
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
-    [Trait("Job", "trap: DYD-4848 archive clean removed a worktree locked while an earlier one was cleaned, deleted its branch and left a registration with a zero HEAD; it goes by what is true when it gets to a worktree")]
+    [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
+    [InlineData("moved away", "it was moved or replaced while this ran")]
+    [Trait("Job", "trap: DYD-4848, DYD-4863 archive clean removed a worktree that was locked or moved while an earlier one was cleaned, or whatever stood at its path by then, and its branch or registration with it; it goes by what is true when it gets to a worktree, and only for the one that was there when it began")]
     public void WhatHappensDuringAnEarlierWorktreesWork_Counts(string change, string reason)
     {
         var first = _case.AddWorktree("first");
@@ -103,35 +124,37 @@ public sealed class CleanIdentityTests : IDisposable
         Write(second, "draft.txt", "work in progress\n");
         var state = "";
 
-        var (code, stdout) = CleanAt("before-clean-delete", ["first", "second"], () =>
+        var (code, stdout) = _case.RunAt("before-clean-delete", ["clean", "first", "second"], () =>
         {
-            Change(second, change);
-            state = State(second, "refs/heads/second");
+            _case.Change(second, change);
+            state = _case.State(second, "refs/heads/second");
         });
 
         Assert.True(code == 2, stdout);
         Assert.False(Directory.Exists(first));
         Assert.StartsWith($"skipped {second}: ", LineFor(stdout, second));
         Assert.Contains(reason, LineFor(stdout, second));
-        Assert.Equal(state, State(second, "refs/heads/second"));
+        Assert.Equal(state, _case.State(second, "refs/heads/second"));
         Assert.Empty(_case.ArchiveEntries());
     }
 
     [Theory]
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
-    [InlineData("holds a new worktree", "it contains another worktree")]
-    [Trait("Job", "trap: DYD-4847, DYD-4848 what archive clean had read of a worktree was not read again before the removal; one locked, replaced or given a worktree inside while its work was archived is kept, and the line names the entry")]
+    [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
+    [InlineData("given a worktree inside", "it contains another worktree")]
+    [InlineData("given a clone inside", "it contains another Git repository, inside/")]
+    [Trait("Job", "trap: DYD-4847, DYD-4848, DYD-4863, DYD-4866 archive clean did not look again at a worktree whose work it had archived; one that was locked, replaced or given a repository inside meanwhile is skipped, and the line names the entry")]
     public void WhatHappensWhileItsWorkIsArchived_KeepsIt(string change, string reason)
     {
         var tree = _case.AddWorktree("topic");
         Write(tree, "draft.txt", "work in progress\n");
         var state = "";
 
-        var (code, stdout) = CleanAt("before-clean-delete", ["topic"], () =>
+        var (code, stdout) = _case.RunAt("before-clean-delete", ["clean", "topic"], () =>
         {
-            Change(tree, change);
-            state = State(tree);
+            _case.Change(tree, change);
+            state = _case.State(tree);
         });
 
         Assert.True(code == 2, stdout);
@@ -139,7 +162,7 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.StartsWith($"skipped {tree}: ", line);
         Assert.Contains(reason, line);
         Assert.Contains($"; its work so far is archived in {Assert.Single(_case.ArchiveEntries())}; branch topic kept", line);
-        Assert.Equal(state, State(tree));
+        Assert.Equal(state, _case.State(tree));
     }
 
     // git takes the lock in between dydo's last look and the removal, so only git can refuse.
@@ -152,7 +175,7 @@ public sealed class CleanIdentityTests : IDisposable
         var tree = _case.AddWorktree("topic");
         Write(tree, "draft.txt", "work in progress\n");
         File.CreateSymbolicLink(Path.Combine(tree, "link"), "/nowhere");
-        AtTheRemoval($"\"$real\" worktree lock --reason editing '{tree}'");
+        _case.WhenGitRuns("*' worktree remove '*", $"\"$real\" worktree lock --reason editing '{tree}'");
 
         var (code, stdout, _) = _case.Clean("topic");
 
@@ -167,39 +190,35 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.True(_case.HasBranch("topic"));
     }
 
-    // git drops its record even when it could not delete the whole folder, as with paths past 260 characters on Windows.
     [SkippableTheory]
-    [InlineData("the rest of the folder", 0)]
-    [InlineData("a clone that took its place", 2)]
-    [InlineData("a folder made anew after git removed it", 0)]
-    [InlineData("a folder made anew after somebody else removed it", 2)]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, when git took the worktree off its list but could not delete the whole folder, dydo deletes the rest; trap: DYD-4847 it deleted whatever was at the path then")]
+    [InlineData("git removed the worktree", 0)]
+    [InlineData("somebody else removed the worktree", 2)]
+    [InlineData("git could not finish", 2)]
+    [Trait("Job", "trap: DYD-4847, DYD-4862 once git had dropped the registration, archive clean deleted whatever folder was at the path, a new one too")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void WhatIsAtThePathAfterGitsRemoval_GoesOnlyWhenItIsTheRest(string what, int expected)
+    public void AFolderMadeAtThePathMeanwhile_IsKept(string after, int expected)
     {
-        Skip.If(OperatingSystem.IsWindows(), "The git that stands in is a Unix shell script.");
-        var tree = _case.AddWorktree("topic");
-        var record = Git(tree, "rev-parse", "--absolute-git-dir").Text.Trim();
-        AtTheRemoval(what switch
+        Skip.If(OperatingSystem.IsWindows() || Environment.UserName == "root", "The git that stands in is a Unix shell script, and a read-only folder does not stop root.");
+        var trees = _case.Machine.Folder("trees");
+        var tree = _case.AddWorktree("topic", Path.Combine(trees, "topic"));
+        var anew = $"mkdir '{tree}'; echo mine > '{tree}/new.txt'";
+        _case.WhenGitRuns("*' worktree remove '*", after switch
         {
-            "the rest of the folder" => $"rm -r '{record}'; echo \"error: failed to delete '{tree}': Filename too long\" >&2; exit 255",
-            "a clone that took its place" => $"rm -r '{record}'; mv '{tree}' '{tree}-moved'; \"$real\" clone -q '{_case.Origin}' '{tree}'; exit 255",
-            "a folder made anew after git removed it" => $"\"$real\" \"$@\"; mkdir '{tree}'; echo mine > '{tree}/new.txt'; exit 0",
-            _ => $"\"$real\" \"$@\"; mkdir '{tree}'; echo mine > '{tree}/new.txt'",
+            "git removed the worktree" => $"\"$real\" \"$@\"; {anew}; exit 0",
+            "somebody else removed the worktree" => $"\"$real\" \"$@\"; {anew}",
+            _ => $"chmod 555 '{trees}'; \"$real\" \"$@\"; code=$?; chmod 755 '{trees}'; mv '{tree}' '{trees}/rest'; {anew}; exit $code",
         });
 
         var (code, stdout, stderr) = _case.Clean("topic");
 
         Assert.True(code == expected, $"exit {code}, expected {expected}\n{stdout}{stderr}");
-        Assert.Equal(what != "the rest of the folder", Directory.Exists(tree));
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(tree, "new.txt")));
         Assert.Equal(expected != 0, _case.HasBranch("topic"));
-        if (what.StartsWith("a folder", StringComparison.Ordinal))
-            Assert.Equal("mine\n", File.ReadAllText(Path.Combine(tree, "new.txt")));
     }
 
     // The folder that holds the worktree is read-only, so git empties the worktree but cannot take its folder away.
     [SkippableFact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a removal that git began and nobody could finish is failed, says so, and keeps the branch")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a removal that git began and could not finish is failed, says so, and keeps the branch")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ARemovalThatCannotBeFinished_IsFailed_AndKeepsTheBranch()
     {
@@ -218,46 +237,30 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.True(_case.HasBranch("topic"));
     }
 
-    // Forced, since git checks a branch out twice only then. git branch -d refuses such a branch; dydo's own fallback has to as well.
-    [Fact]
-    [Trait("Job", "trap: DYD-4848 archive clean deleted a branch that had been checked out in another worktree meanwhile, which left that one with a zero HEAD")]
-    public void ABranchCheckedOutElsewhereMeanwhile_IsKept()
+    // Right before the branch is deleted, by whichever git command does that.
+    [SkippableTheory]
+    [InlineData("checked out in another worktree", "another worktree has it checked out")]
+    [InlineData("moved to a commit origin lacks", "it moved after it was judged")]
+    [Trait("Job", "trap: DYD-4867, DYD-4868 archive clean deleted a branch git had just refused to delete because another worktree had it checked out, which left that one with a zero HEAD, and one that no longer pointed at the commit judged on origin")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void ABranchThatIsTakenUpMeanwhile_IsKept(string change, string reason)
     {
+        Skip.If(OperatingSystem.IsWindows(), "The git that stands in is a Unix shell script.");
         var tree = _case.AddWorktree("topic");
         var other = Path.Combine(_case.Root, "other");
+        var elsewhere = change.StartsWith("checked", StringComparison.Ordinal);
+        if (!elsewhere)
+            CommitFile(_case.Main, "local.txt", "not pushed\n");
+        _case.WhenGitRuns("*' branch -d topic '*|*' update-ref '*' refs/heads/topic '*", elsewhere ? $"\"$real\" worktree add -q '{other}' topic" : "\"$real\" branch -f topic master");
 
-        var (code, stdout) = CleanAt("before-clean-delete", ["topic"], () => Git(_case.Main, "worktree", "add", "-q", "--force", other, "topic"));
+        var (code, stdout, stderr) = _case.Clean("topic");
 
-        Assert.True(code == 0, stdout);
+        Assert.True(code == 0, stdout + stderr);
         Assert.False(Directory.Exists(tree));
-        Assert.Contains("branch topic kept (another worktree has it checked out)", LineFor(stdout, tree));
-        Assert.Equal(_case.Tip("master"), Git(other, "rev-parse", "HEAD").Text.Trim());
-    }
-
-    [Theory]
-    [InlineData("locked")]
-    [InlineData("replaced by a clone")]
-    [Trait("Job", "trap: DYD-4847, DYD-4848 a refused dydo archive restore deleted the worktree it had made by its path, and then its branch, whatever had happened to it meanwhile")]
-    public void ARefusedRestore_LeavesAWorktreeThatIsNoLongerItsOwnToRemove(string change)
-    {
-        var tree = _case.AddWorktree("topic");
-        CommitFile(tree, "topic.txt", "unmerged\n");
-        Write(tree, "draft.txt", "work in progress\n");
-        Assert.Equal(0, _case.Clean("topic").Code);
-        Git(_case.Main, "branch", "-q", "-D", "topic");
-        var entry = Path.GetFileName(Assert.Single(_case.ArchiveEntries()));
-        var state = "";
-
-        var (code, output) = At("before-reconstruct", ["restore", entry], () =>
-        {
-            Change(tree, change);
-            state = State(tree);
-            throw new IOException("No space left on device");
-        });
-
-        Assert.True(code == 2, output);
-        Assert.Contains($"could not be removed again: worktree {tree}", output);
-        Assert.Equal(state, State(tree));
+        Assert.Contains($"branch topic kept ({reason}", LineFor(stdout, tree));
+        Assert.Equal(_case.Tip("master"), _case.Tip("refs/heads/topic"));
+        if (elsewhere)
+            Assert.Equal(_case.Tip("master"), Git(other, "rev-parse", "HEAD").Text.Trim());
     }
 
     private void Occupy(string path, string place, string moved)
@@ -273,6 +276,10 @@ public sealed class CleanIdentityTests : IDisposable
                 Git(path, "switch", "-q", "topic");
                 if (place == "a clone with changes")
                     Write(path, "draft.txt", "not committed\n");
+                break;
+            case "a folder whose .git links to the worktree's":
+                Write(path, "notes.txt", "mine\n");
+                File.CreateSymbolicLink(Path.Combine(path, ".git"), Path.Combine(moved, ".git"));
                 break;
             case "another repository's worktree":
                 var other = Path.Combine(_case.Root, "other");
@@ -293,62 +300,5 @@ public sealed class CleanIdentityTests : IDisposable
                 Write(path, "notes.txt", "mine\n");
                 break;
         }
-    }
-
-    private void Change(string tree, string change)
-    {
-        switch (change)
-        {
-            case "locked":
-                Git(_case.Main, "worktree", "lock", "--reason", "editing", tree);
-                break;
-            case "holds a new worktree":
-                Git(_case.Main, "worktree", "add", "-q", "-b", "inner", Path.Combine(tree, ".claude", "worktrees", "inner"));
-                break;
-            default:
-                Directory.Move(tree, tree + "-moved");
-                Git(_case.Root, "clone", "-q", _case.Origin, tree);
-                break;
-        }
-    }
-
-    /// <summary>What must not change: the files at the path, git's inner ones included, the registrations and the branches.</summary>
-    private string State(string path, string refs = "refs/heads") => string.Join("\n--\n", Files(path),
-        string.Join("\n", Git(_case.Main, "worktree", "list", "--porcelain").Text.Split("\n\n").Where(entry => refs == "refs/heads" || entry.Contains(refs, StringComparison.Ordinal))),
-        Git(_case.Main, "for-each-ref", refs).Text);
-
-    private static string Files(string path) => !Directory.Exists(path) ? File.ReadAllText(path)
-        : new DirectoryInfo(path).LinkTarget + "\n" + string.Join("\n", Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal).Select(file => $"{file} {Convert.ToBase64String(File.ReadAllBytes(file))}"));
-
-    // A git on PATH that runs the action once, just before the removal, and otherwise is the machine's own.
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    private void AtTheRemoval(string action)
-    {
-        var bin = _case.Machine.Folder("bin");
-        var script = Path.Combine(bin, "git");
-        File.WriteAllText(script, $"#!/bin/sh\nreal='{Utils.InstalledProgram.Require("git")}'\ncase \" $* \" in *\" worktree remove \"*) [ -e '{script}.ran' ] || {{ touch '{script}.ran'; {action}; }} ;; esac\nexec \"$real\" \"$@\"\n");
-        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        _case.Machine.Set("PATH", bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
-    }
-
-    private (int Code, string Stdout) CleanAt(string step, string[] targets, Action action) => At(step, ["clean", .. targets], action);
-
-    private (int Code, string Stdout) At(string step, string[] args, Action action)
-    {
-        var done = false;
-        var dependencies = new SafeDeleteDependencies
-        {
-            Checkpoint = name =>
-            {
-                if (name != step || done)
-                    return;
-                done = true;
-                action();
-            },
-        };
-        var (code, stdout, _) = ConsoleCapture.All(() => CliParsing.Parse(ArchiveCommand.Create(_case.Main, dependencies, Console.Out), args).Invoke());
-        Assert.True(done, $"the run never reached {step}: {stdout}");
-        return (code, stdout);
     }
 }

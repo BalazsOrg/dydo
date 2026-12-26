@@ -33,6 +33,24 @@ internal static class PathContainment
         return Same(path, root) || Path.GetFullPath(path).StartsWith(parent, Comparison);
     }
 
+    /// <summary><paramref name="path"/> with every link on it followed, whether or not all of it exists; throws on a loop.</summary>
+    internal static string Real(string path)
+    {
+        var current = Full(path);
+        for (var followed = 0; followed < 40; followed++)
+        {
+            if (FromTheTop(current).FirstOrDefault(part => new FileInfo(part).LinkTarget != null) is not { } link)
+                return current;
+            var target = Path.GetFullPath(new FileInfo(link).LinkTarget!, Path.GetDirectoryName(link)!);
+            current = Full(Path.Join(target, current[link.Length..]));
+        }
+        throw new IOException($"Too many links on {path}");
+    }
+
+    // Each folder on the way and the path itself, without the volume root.
+    private static IEnumerable<string> FromTheTop(string path) =>
+        Path.GetDirectoryName(path) is { } above ? FromTheTop(above).Append(path) : [];
+
     /// <summary>
     /// Whether two paths that differ only in letter case name one existing directory: where they differ, the
     /// folder holding them finds <paramref name="given"/>'s spelling without listing it as an entry of its own.
