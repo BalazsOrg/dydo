@@ -9,6 +9,9 @@ participants: [balazs, Claude admiral]
 
 # 050 - Officers, Crew and Skills: Hats Retired
 
+> The [amendment of 2026-12-13](#amendment-2026-12-13---ticket-holders-and-native-helpers)
+> explains why returning a result no longer distinguishes crew from captains.
+
 A **role** is a skill that carries an identity, and there are two kinds of role. **Officers** hold
 something and never switch. **Crew** are spawned for one bounded job, hold nothing, and return their
 result. Every other skill is a plain skill that anyone loads, sorted by subject into `engineering`
@@ -92,6 +95,28 @@ work ran:
    folder holding `SKILL.md` is a skill, and any other folder under `skills/` is a category to walk
    into. Host projections stay flat. A link that setup made earlier, now pointing at a skill's old
    place, is re-pointed.
+
+## Amendment 2026-12-13 - ticket holders and native helpers
+
+Every agent dispatched onto a ticket is its captain, including a writer or reviewer.
+Under [spec rules H1 and K30](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349),
+the claim that crew "hold nothing" in the opening and decision 1 no longer applies to
+ticket holders. The captain owns the outcome and returns it to whoever dispatched it.
+
+In the [DYD-1621 decision on process and craft](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-835959ac-8af7-487f-a859-3776404c7cd8)
+on 2026-12-02, Balázs said "The native helpers are still counted as an extension of the captain, but yes, it's the craft skills which they have access to. So I think this process vs craft distinction is right."
+
+The decision puts ticket work such as setting status and posting the result in
+`/ticket-captain` and its resources. Those resources name the skills for the work
+itself. A native helper uses those craft skills and holds no ticket. Its captain
+remains responsible for the result.
+
+On the [return of craft skills](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-db0aaae8-0f81-4230-bc14-c65fdecaf710),
+Balázs said "And yes, craft skills can come back, I don't mind them". The decision
+names `/implement`, `/review` and `/research` as craft skills. These DYD-1621
+decisions take precedence over the crew lists in decisions 1 and 4 wherever those
+lists assign a separate crew identity to the ticket holder. Loading a craft skill
+leaves the captain in the same role, as decision 3 requires.
 
 ## Consequences
 
