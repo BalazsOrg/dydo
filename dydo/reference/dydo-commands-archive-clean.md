@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/BuildOutput.cs", "Services/CleanWarning.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
+explains: ["Commands/CleanCommand.cs", "Services/WorktreeCleaner.cs", "Services/LinkedWorktree.cs", "Services/WorktreeWork.cs", "Services/CommitHolders.cs", "Services/RefLog.cs", "Services/ArchivePlan.cs", "Services/BuildOutput.cs", "Services/CleanWarning.cs", "Services/ArchiveCleanup.cs", "Services/Uncommitted*.cs", "Services/MergedBranchJudge.cs", "Services/AutomaticMerge.cs", "Services/InnerRepository.cs", "Services/NestedRepositories.cs", "Services/LinkSafeDelete.cs"]
 area: reference
 type: reference
 ---
@@ -33,6 +33,10 @@ failed worktree always keeps its branch, and its line says so.
   with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, also of notes, rebase or bisect, or a Git
   command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
+- **No longer this repository's worktree:** when a worktree was moved by hand, something else can have taken its path: a clone, a plain folder, a link, another
+  repository's worktree or another one of this repository. It is skipped, dry run included, and the folder, the branch and the registration stay. If you moved the worktree, tell Git where it is with
+  `git worktree repair <its new path>`, then clean it there. This and the lock are read again before a worktree's work is archived and once more right before it is removed, so what happened
+  during the fetch or during another worktree's turn counts.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
@@ -89,10 +93,10 @@ failed worktree always keeps its branch, and its line says so.
   `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
   still points at the tip found on origin. Remote branches are never
   touched.
-- **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
-  follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
-  work); when that fails, as with paths past 260 characters on Windows, dydo deletes the folder
-  itself through the extended-length path and removes its registration. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
+- **Removal:** `git worktree remove --force` (the archive already holds the work). When Git refuses, as for a lock that came in
+  that very moment, the line is `failed` with Git's reason, and folder, branch and registration stay. When Git dropped the registration but could not delete the whole
+  folder, as with paths past 260 characters on Windows, dydo deletes the rest through the extended-length path. Nothing follows a link out of the
+  tree; on Windows its junctions and symlinks are unlinked first, so there a late refusal can leave the folder without them. The branch goes only once the registration is gone and no other worktree has it checked out. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
   has, its commits and its staged version, and drops its registration.
 - **Busy worktrees:** on Windows a worktree counts as in use when its folder cannot be renamed (a
   process has its working directory or an open file inside); on Linux when a process's working

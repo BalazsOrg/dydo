@@ -7,6 +7,8 @@ namespace DynaDocs.Services;
 /// </summary>
 internal sealed class RestoreUndo
 {
+    private const string Worktree = "worktree ";
+
     private readonly Stack<(string What, Func<bool> Undo)> _created = [];
     private readonly string _directory;
 
@@ -44,7 +46,7 @@ internal sealed class RestoreUndo
             _created.Push((folder, () => RemoveEmpty(folder)));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         SafeDeleteGit.Require(_directory, "worktree", "add", "--no-checkout", "--", path, start);
-        _created.Push(($"worktree {path}", () => RemoveWorktree(path)));
+        _created.Push((Worktree + path, () => RemoveWorktree(path)));
     }
 
     private void Rollback(TextWriter output)
@@ -52,7 +54,12 @@ internal sealed class RestoreUndo
         var left = new List<string>();
         while (_created.TryPop(out var step))
             if (!Undone(step.Undo))
+            {
                 left.Add(step.What);
+                // A worktree that stays needs what was created before it: its branch and its folder.
+                if (step.What.StartsWith(Worktree, StringComparison.Ordinal))
+                    break;
+            }
         output.WriteLine(left.Count == 0
             ? "Restore refused: everything it had created was removed again, and the archive is unchanged"
             : $"Restore refused; the archive is unchanged, but these could not be removed again: {string.Join(", ", left)}");
@@ -77,10 +84,8 @@ internal sealed class RestoreUndo
         return true;
     }
 
-    private bool RemoveWorktree(string path)
-    {
-        if (Directory.Exists(path))
-            LinkSafeDelete.DeleteTree(path);
-        return SafeDeleteGit.Read(_directory, "worktree", "remove", "--force", "--", path).Ok && !Directory.Exists(path);
-    }
+    // One locked or replaced since this run added it is somebody else's now.
+    private bool RemoveWorktree(string path) =>
+        LinkedWorktree.Prove(path, new SafeDeleteRepository(_directory).Common) is (var record, null)
+        && LinkedWorktree.Remove(_directory, path, record) == null;
 }

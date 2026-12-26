@@ -1,7 +1,5 @@
 namespace DynaDocs.Services;
 
-using DynaDocs.Utils;
-
 /// <summary>
 /// What removing a worktree would lose now: its files (<see cref="Plan"/>), its tracked work as trees
 /// (<see cref="Snapshot"/>) and the commits nothing else holds (<see cref="Commits"/>). A tree whose folder is gone
@@ -40,16 +38,9 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
     }
 
     /// <summary>The folder git keeps for a linked worktree, found without the worktree's own folder.</summary>
-    public static string Record(WorktreeEntry tree, string gitCommonDirectory)
-    {
-        var records = Path.Combine(gitCommonDirectory, "worktrees");
-        return (System.IO.Directory.Exists(records) ? System.IO.Directory.EnumerateDirectories(records) : []).FirstOrDefault(record =>
-        {
-            var pointer = Path.Combine(record, "gitdir");
-            return File.Exists(pointer)
-                && PathContainment.Same(Path.GetFullPath(File.ReadAllText(pointer).Trim(), record), Path.Combine(tree.Path, ".git"));
-        }) ?? throw new InvalidDataException("git's own record of it cannot be found, so what it holds is unknown");
-    }
+    private static string Record(WorktreeEntry tree, string gitCommonDirectory) =>
+        LinkedWorktree.Records([tree.Path], gitCommonDirectory).FirstOrDefault()
+            ?? throw new InvalidDataException("git's own record of it cannot be found, so what it holds is unknown");
 
     /// <summary>Whether the tree still holds exactly what <paramref name="before"/> read and <paramref name="entry"/> archived.</summary>
     public bool Matches(WorktreeWork before, string? entry)

@@ -86,11 +86,9 @@ internal sealed class SafeDeleteRepository
         if (tree.Locked) throw new InvalidDataException("Locked worktree is protected");
         if (!System.IO.Directory.Exists(tree.Path)) throw new InvalidDataException("Missing/prunable worktree is not a complete snapshot");
         SafeDeletePaths.NoLinks(tree.Path);
-        var actualCommon = SafeDeleteGit.Require(tree.Path, "rev-parse", "--path-format=absolute", "--git-common-dir");
-        var actualTop = SafeDeleteGit.Require(tree.Path, "rev-parse", "--show-toplevel");
         SafeDeletePaths.NoLinks(Path.Combine(tree.Path, ".git"));
-        if (!PathContainment.Same(actualCommon, Common) || !PathContainment.Same(actualTop, tree.Path))
-            throw new InvalidDataException("Registered worktree administrative identity differs");
+        if (LinkedWorktree.Prove(tree.Path, Common).Refusal is { } refusal)
+            throw new InvalidDataException($"Registered worktree administrative identity differs: {refusal}");
         if (dependencies.T3.Claim(tree.Path) is { } t3) throw new InvalidDataException(tree.LeftOver(t3.Reason));
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows()) throw new InvalidDataException("No supported busy-worktree probe on this platform");
         if (!dryRun)
