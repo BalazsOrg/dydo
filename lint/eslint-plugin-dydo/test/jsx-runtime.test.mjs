@@ -91,15 +91,14 @@ const repeated = [
 ];
 
 test('contract: DYD-4885, a JSX pragma the file repeats fails, and so does each pragma a repeated @jsxRuntime decides', () => {
-  const failing = { jsx: 'jsx', otherJsx: 'jsx', jsxImportSource: 'source', otherSource: 'source', classic: 'runtime', automatic: 'runtime' };
+  const kindOf = { jsx: 'jsx', otherJsx: 'jsx', jsxImportSource: 'source', otherSource: 'source', classic: 'runtime', automatic: 'runtime' };
   for (const [name, names] of repeated) {
-    const kinds = names.map((key) => failing[key]);
-    const twice = (kind) => kinds.filter((other) => other === kind).length > 1;
+    const twice = (kind) => names.filter((key) => kindOf[key] === kind).length > 1;
+    const expected = names.map((key) => [key, twice(kindOf[key]) || twice('runtime') ? ['jsx-pragma'] : []]);
     for (const fileName of ['view.jsx', 'view.tsx']) {
       for (const [, , runtime] of modes) {
         const verdict = verdicts(`${names.map((key) => pragma[key][0]).join('\n')}\n${body}\n`, fileName, { jsxEmitter: 'typescript', jsxRuntime: runtime });
-        assert.deepEqual(names.map((_key, index) => verdict(index + 1)),
-          kinds.map((kind) => (twice(kind) || twice('runtime') ? ['jsx-pragma'] : [])), `${name} in ${fileName}, declared ${runtime}`);
+        assert.deepEqual(names.map((key, index) => [key, verdict(index + 1)]), expected, `${name} in ${fileName}, declared ${runtime}`);
       }
     }
   }
