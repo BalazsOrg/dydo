@@ -85,7 +85,7 @@ internal static class LinkedWorktree
             var folder = Directory.Exists(path);
             var identity = folder && OperatingSystem.IsWindows() ? SafeDeleteWindowsMetadata.Identity(path) : null;
             // Only on Windows can a recursive delete follow a link out. Elsewhere the links stay, in case git refuses.
-            if (identity != null)
+            if (folder && OperatingSystem.IsWindows())
                 LinkSafeDelete.UnlinkAll(path);
             else if (folder)
                 LinkSafeDelete.OpenFolders(path);
