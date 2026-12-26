@@ -38,4 +38,5 @@ way, everyone keeps the version they have.
 - `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` (new) and `test_release_gates.py`
 - `README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
   `skills/productivity/update-dydo/resources/cli.md`: what each system gets
+- `dydo/reference/coverage-tools-provisioning.md`: what each distribution runs on
 - `third-party-notices/` and `npm/third-party-notices/`: `dotnet.md` and `README.md`
