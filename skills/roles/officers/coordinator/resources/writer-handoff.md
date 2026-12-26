@@ -28,7 +28,8 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
 
 3. Open a fresh sibling Review each round, under the same parent or both at the root.
    Set one Scope label. Record the judged ticket, round, Scope, level, target, head and base in the assignment.
-   Dispatch a fresh independent reviewer. At level 0 use a different model family from the writer.
+   Dispatch a fresh independent reviewer. Choose its model family by “Reviews” in
+   `skills/roles/officers/ticket-captain/resources/roster.md` from the repository root.
 4. The root reviewer records the verdict on the Review and files blockers and shoulds as Bugs
    under the change, each labelled with its severity. Only blockers hold up an ordinary change.
    On PASS the root reviewer replaces the pending or superseded line under `## Independent review`

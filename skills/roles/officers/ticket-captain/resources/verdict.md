@@ -24,7 +24,7 @@ Apply every due lens to the diff and what it affects. Verify each previous block
 **Alone, or split**
 
 - Working alone, you can give native helpers a lens each in parallel.
-- Split if the review is too big or you share the author's model family. At level 0, hand it back for level 1. Otherwise [cut sub-reviews](cut.md) by slice, lens or both. Include any previous blockers to recheck in each brief. Leave the reviewing to them. Pool all findings and give the verdict.
+- Split if the review is too big, or if you share the author's model family and your brief doesn't say that no other family has allowance. At level 0, hand it back for level 1. Otherwise [cut sub-reviews](cut.md) by slice, lens or both. Include any previous blockers to recheck in each brief. Leave the reviewing to them. Pool all findings and give the verdict.
 
 **Give the verdict**
 
