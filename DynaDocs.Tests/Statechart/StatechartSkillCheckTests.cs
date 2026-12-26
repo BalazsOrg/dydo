@@ -64,7 +64,11 @@ public sealed class StatechartSkillCheckTests : IDisposable
 
         Assert.True(result.ExitCode == 2, Describe(result));
         Assert.Contains(InstallCommand(_sandbox), result.Stderr.Split('\n'));
-        if (skill == "edited") Assert.Contains("SKILL.md", result.Stderr);
+        if (skill == "edited")
+        {
+            Assert.Contains("SKILL.md", result.Stderr);
+            Assert.Contains("leave the newly installed files unchanged", result.Stderr);
+        }
         Assert.Empty(SavedRequests(_sandbox));
         Assert.Empty(_sandbox.Server.Requests);
         Assert.Equal(skillBefore, _sandbox.Snapshot(Skill));

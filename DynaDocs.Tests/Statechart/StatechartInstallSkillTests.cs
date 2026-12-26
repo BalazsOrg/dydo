@@ -96,6 +96,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
         Assert.Contains("SKILL.md", result.Stderr);
         Assert.Contains(StatechartRows.InstallCommand(_sandbox), result.Stderr.Split('\n'));
         Assert.Contains("outside skills/", result.Stderr);
+        Assert.Contains("leave the newly installed files unchanged", result.Stderr);
         Assert.EndsWith("local edit", File.ReadAllText(Path.Combine(Skill, "SKILL.md")));
         Assert.Equal(before, _sandbox.Snapshot());
         Assert.Equal(callsBefore, NodeCalls.Count);
@@ -148,7 +149,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
         var script = Path.Combine(_sandbox.Project, "setup-skills.mjs");
         File.WriteAllText(script, "// the project's own copy\n");
         var assets = new StatechartAssets();
-        var embedded = Path.Combine(_sandbox.ManagedRoot("assets"), assets.Release, assets.Digest, "setup-skills.mjs");
+        var embedded = _sandbox.Inside(_sandbox.ManagedRoot("assets"), assets.Release, assets.Digest, "setup-skills.mjs");
 
         var result = Install();
 

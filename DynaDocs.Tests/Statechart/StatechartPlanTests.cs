@@ -127,6 +127,23 @@ public sealed class StatechartPlanTests : IDisposable
         Assert.Contains("java", Missing(plan));
     }
 
+    // The Java each row must not take is too old: taken from PATH it would be planned as missing, taken explicitly it is an error.
+    [Theory]
+    [InlineData("./java")]
+    [InlineData("java")]
+    [Trait("Job", "contract: DR 062 §1 a compatible explicit JAVA is used: a path is the caller's own, and a bare name is looked up on PATH, not in the caller's folder")]
+    public void ACompatibleExplicitJava_IsUsed(string java)
+    {
+        var callers = java == "./java";
+        StatechartStandInRuntimes.WriteNode(_sandbox.Bin);
+        StatechartStandInRuntimes.WriteJava(callers ? _sandbox.Project : _sandbox.Bin);
+        StatechartStandInRuntimes.WriteJava(callers ? _sandbox.Bin : _sandbox.Project, "1.8.0_402");
+
+        var plan = Plan(_sandbox.Run([Spec], extra: new Dictionary<string, string> { ["JAVA"] = java }));
+
+        Assert.Equal(["tlc", "pele"], Missing(plan));
+    }
+
     [Theory]
     [InlineData("JAVA", "missing")]
     [InlineData("JAVA", "older than 11")]
@@ -193,7 +210,7 @@ public sealed class StatechartPlanTests : IDisposable
     public void ExtractedAssets_AreKeptPerReleaseAndPayload_AndAChangedFileIsExtractedAgainOffline()
     {
         Plan(_sandbox.Run([Spec]));
-        var extracted = Path.Combine(_sandbox.ManagedRoot("assets"), Assets.Release, Assets.Digest);
+        var extracted = _sandbox.Inside(_sandbox.ManagedRoot("assets"), Assets.Release, Assets.Digest);
         var file = Directory.EnumerateFiles(extracted, "*", SearchOption.AllDirectories).First(path => !path.EndsWith(".statechart-receipt", StringComparison.Ordinal));
         var original = File.ReadAllBytes(file);
         File.WriteAllText(file, "changed after extraction");
@@ -201,7 +218,7 @@ public sealed class StatechartPlanTests : IDisposable
         Plan(_sandbox.Run([Spec]));
 
         Assert.Equal(original, File.ReadAllBytes(file));
-        Assert.Equal([Assets.Digest], Directory.GetDirectories(Path.Combine(_sandbox.ManagedRoot("assets"), Assets.Release)).Select(Path.GetFileName));
+        Assert.Equal([Assets.Digest], Directory.GetDirectories(_sandbox.Inside(_sandbox.ManagedRoot("assets"), Assets.Release)).Select(Path.GetFileName));
         Assert.Empty(_sandbox.Server.Requests);
     }
 
@@ -210,7 +227,7 @@ public sealed class StatechartPlanTests : IDisposable
     public void AnAssetFolderWithoutItsReceipt_IsRefused_AndRetained()
     {
         Plan(_sandbox.Run([Spec]));
-        var extracted = Path.Combine(_sandbox.ManagedRoot("assets"), Assets.Release, Assets.Digest);
+        var extracted = _sandbox.Inside(_sandbox.ManagedRoot("assets"), Assets.Release, Assets.Digest);
         File.Delete(Path.Combine(extracted, ".statechart-receipt"));
         var before = _sandbox.Snapshot(extracted);
 
