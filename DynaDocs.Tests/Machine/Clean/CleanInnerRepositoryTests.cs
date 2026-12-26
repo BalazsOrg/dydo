@@ -50,6 +50,36 @@ public sealed class CleanInnerRepositoryTests : IDisposable
         Assert.Contains("feature", Git(_case.Main, "worktree", "list", "--porcelain").Text);
     }
 
+    // Everything in it is pushed but one file, which git, asked in the ordinary way, says nothing of.
+    [Theory]
+    [InlineData("core.worktree")]
+    [InlineData("core.bare")]
+    [InlineData("commondir")]
+    [InlineData("core.worktree of a submodule")]
+    [Trait("Job", "trap: DYD-4873 a clone inside that was set to read its files from another place counted as clean, and a file in it went with the worktree without a word")]
+    public void ACloneThatGitReadsElsewhere_KeepsTheWorktree(string by)
+    {
+        var tree = _case.AddWorktree("feature");
+        var other = Path.Combine(_case.Root, "other");
+        Git(_case.Root, "clone", "-q", _case.Origin, other);
+        var inside = Path.Combine(tree, "inside");
+        if (by.EndsWith("submodule", StringComparison.Ordinal))
+            inside = _case.AddSubmodule(tree);
+        else
+            Git(_case.Root, "clone", "-q", _case.Origin, inside);
+        if (by == "commondir")
+            Write(inside, ".git/commondir", Path.Combine(other, ".git") + "\n");
+        else
+            Git(inside, "config", by.Split(' ')[0], by == "core.bare" ? "true" : other);
+        Write(inside, "important.txt", "only here\n");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && LineFor(run.Stdout, tree).Contains("is set to read another place", StringComparison.Ordinal), $"exit {run.Code}\n{run.Stdout}"));
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(inside, "important.txt")));
+    }
+
     [Theory]
     [InlineData("a run killed while it asked left what it had fetched")]
     [InlineData("git maintenance fetched ahead")]

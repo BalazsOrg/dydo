@@ -39,8 +39,8 @@ failed worktree always keeps its branch, and its line says so.
   So is a worktree where Git is set to read another folder or repository (`core.worktree`, `commondir`), since Git then lists none of what is there.
 - **While it runs:** what happened during the fetch or during another worktree's turn counts. Whether it is still the same, unlocked worktree with no other worktree inside is read again before its work is archived, after
   that, and right before it is removed. Git operations, conflicts and the repositories inside are looked at when its turn begins and again once its work is archived. So a skipped worktree can leave an
-  entry behind, and its line names it. Whether a process uses the worktree is checked once, when its turn begins. Only the worktree that was there when the run began is removed, never one that was put in its place, even under the same name.
-  A small race with other programs is left: what one does in the very moment Git removes the worktree can go unseen.
+  entry behind, and its line names it. Whether a process uses the worktree is checked once, when its turn begins. One that was put in its place since the run began stays, even under the same name.
+  These checks don't make it safe beside a writer: do not clean a worktree while something else is writing into it or into a repository inside it, since what is written in the last moments can go with it.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
@@ -50,6 +50,7 @@ failed worktree always keeps its branch, and its line says so.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
   So is a linked worktree that such a repository has outside this one, which would lose its repository.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
+  The same goes for a repository inside that is set to read its files from another place (`core.worktree`, `core.bare`, `commondir`).
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits

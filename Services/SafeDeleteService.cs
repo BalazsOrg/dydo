@@ -286,6 +286,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
 
     private int Execute(Action action, string? advice = null)
     {
+        GitRunner.ForgetTheCallersRepository();
         try { action(); return 0; }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {

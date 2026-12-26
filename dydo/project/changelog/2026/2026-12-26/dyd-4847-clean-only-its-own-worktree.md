@@ -23,12 +23,16 @@ and no other worktree has it checked out.
 
 A refused `dydo archive restore` takes back what it had made by the same rule: a worktree that holds a file it did not write, or a worktree or branch somebody has taken up meanwhile, stays, and the output names it.
 
-Both reported faults are older than 4.0.0; 3.6.0 has them too.
+Where Git reads another place than the folder, dydo no longer takes its word that nothing is there: a worktree or a repository inside it with `core.worktree`,
+`core.bare` or `commondir` set that way stays, and variables such as `GIT_DIR`, which Git sets for its hooks, are dropped when an archive command starts.
+
+Both reported faults are older than 4.0.0; 3.6.0 has them too. Do not run either command while something else writes into the same worktree: what is written in
+the last moments can still go with it.
 
 ## Files Changed
 
 - `Services/LinkedWorktree.cs` (new), `Services/WorktreeCleaner.cs`, `Services/WorktreeWork.cs`, `Services/SafeDeleteRepository.cs`, `Services/RestoreUndo.cs`,
   `Services/SafeDeleteService.cs`, `Services/SafeDeleteService.Restore.cs`, `Services/UncommittedRestore.cs`, `Services/SafeDeleteWindowsMetadata.cs`, `Services/ArchivePlan.cs`,
-  `Services/NestedRepositories.cs`, `Services/InnerRepository.cs`, `Utils/PathContainment.cs`
-- `DynaDocs.Tests/Machine/Clean/`: `CleanIdentityTests.cs`, `CleanRemovalTests.cs` and `RestoreIdentityTests.cs` (new), `CleanCase.cs`, `CleanBranchTests.cs`; `DynaDocs.Tests/coverage/dotnet-platforms.json`
+  `Services/NestedRepositories.cs`, `Services/InnerRepository.cs`, `Services/GitRunner.cs`, `Utils/PathContainment.cs`
+- `DynaDocs.Tests/Machine/Clean/`: `CleanIdentityTests.cs`, `CleanRemovalTests.cs` and `RestoreIdentityTests.cs` (new), `CleanCase.cs`, `CleanBranchTests.cs`, `CleanInnerRepositoryTests.cs`; `DynaDocs.Tests/coverage/dotnet-platforms.json`
 - `dydo/reference/dydo-commands-archive-clean.md` and `dydo/reference/dydo-commands-worktrees.md` with their `Scaffold/` copies, and this entry

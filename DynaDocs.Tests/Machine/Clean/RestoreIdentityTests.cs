@@ -94,6 +94,54 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.Equal(_case.Tip("refs/heads/topic"), Git(other, "rev-parse", "HEAD").Text.Trim());
     }
 
+    // The restore has looked at which worktree it is and is comparing the files when somebody puts another one there.
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-4863 a refused dydo archive restore deleted a worktree that took the place of its own while it compared the files in it; which one it is gets asked again after that")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AWorktreeSwappedWhileTheUndoingCompares_Stays()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "The git that stands in is a Unix shell script.");
+        var tree = Path.Combine(_case.Root, "topic");
+        var id = Archived("clean", tree);
+
+        var (code, output) = _case.RunAt("before-reconstruct", ["restore", id], () =>
+        {
+            _case.WhenGitRuns("*' ls-files --modified -z '*", $"cd '{_case.Main}'; \"$real\" worktree move '{tree}' '{tree}-moved'; \"$real\" worktree add -q -b other '{tree}'; echo mine > '{tree}/important.txt'; cd '{tree}'");
+            throw new IOException("No space left on device");
+        });
+
+        Assert.True(code == 2, output);
+        Assert.Contains($"could not be removed again: worktree {tree}, refs/heads/topic", output);
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(tree, "important.txt")));
+        Assert.Equal("refs/heads/other", Git(tree, "symbolic-ref", "HEAD").Text.Trim());
+    }
+
+    // The ref that is in the way makes git refuse the last step, when everything is already written.
+    [Fact]
+    [Trait("Job", "trap: DYD-4887 a refused dydo archive restore did not know a tracked file it had written as a symlink for its own, and left its worktree and branch in the way of the next try")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void ARestoredSymlink_DoesNotKeepTheWorktree()
+    {
+        Git(_case.Main, "remote", "remove", "origin");
+        var tree = _case.AddWorktree("topic", Path.Combine(_case.Root, "topic"));
+        Git(tree, "switch", "-q", "--detach");
+        Git(tree, "commit", "-q", "--allow-empty", "-m", "only the log names this");
+        Git(tree, "switch", "-q", "topic");
+        File.Delete(Path.Combine(tree, "readme.md"));
+        File.CreateSymbolicLink(Path.Combine(tree, "readme.md"), "logo.bin");
+        Assert.Equal(0, _case.Clean("topic").Code);
+        Git(_case.Main, "branch", "-q", "-D", "topic");
+        var id = Path.GetFileName(Assert.Single(_case.ArchiveEntries()));
+        Git(_case.Main, "update-ref", $"refs/dydo-restored/{id}", "HEAD");
+
+        var (code, output) = DydoCli.RunCombined("archive", "restore", id);
+
+        Assert.True(code == 2, output);
+        Assert.Contains("everything it had created was removed again", output);
+        Assert.False(Directory.Exists(tree));
+        Assert.False(_case.HasBranch("topic"));
+    }
+
     // Archived with a commit nothing else holds and uncommitted work, and its branch gone.
     private string Archived(string by, string tree)
     {

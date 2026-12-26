@@ -1,6 +1,5 @@
 namespace DynaDocs.Services;
 
-using DynaDocs.Models;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -21,6 +20,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         if (all == targets.Count > 0)
             return Error("name the worktree to clean, by path or branch, and run from outside it: "
                 + "dydo archive clean --dry-run <worktree>, then dydo archive clean <worktree>. A named worktree and --all do not combine.");
+        GitRunner.ForgetTheCallersRepository();
         try
         {
             var repository = new SafeDeleteRepository(currentDirectory);

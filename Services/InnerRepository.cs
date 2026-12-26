@@ -62,11 +62,16 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
                 { ExitCode: 1 } => "has staged changes",
                 var failed => $"could not be checked ({failed.ErrorLine})"
             };
+        const string elsewhere = "is set to read another place (core.worktree, core.bare or commondir), so Git does not list what is in it";
+        var own = Path.Combine(folder, ".git");
         if (Git("rev-parse", "--is-bare-repository").Text.Trim() == "true")
-            return null;
+            // Beside the .git of a bare repository usually stand its worktrees, which are looked at by themselves.
+            return Path.Exists(own) && Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != own && !Path.Exists(Path.Combine(entry, ".git"))) ? elsewhere : null;
         var status = Git("status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
         if (!status.Ok)
             return $"could not be checked ({status.ErrorLine})";
+        if (File.Exists(Path.Combine(own, "commondir")) || Git("rev-parse", "--is-inside-work-tree").Text.Trim() != "true" || Git("rev-parse", "--show-cdup").Text.Trim().Length > 0)
+            return elsewhere;
         return status.Text.Length > 0 || HiddenEdits() ? "has uncommitted or untracked changes" : null;
     }
 

@@ -99,6 +99,25 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Contains("branch refs/heads/topic", Git(_case.Main, "worktree", "list", "--porcelain").Text);
     }
 
+    // As in a hook git runs in the main checkout, which has a file of the same name.
+    [Theory]
+    [InlineData("GIT_DIR", ".git")]
+    [InlineData("GIT_INDEX_FILE", ".git/index")]
+    [InlineData("GIT_WORK_TREE", ".")]
+    [Trait("Job", "trap: DYD-4873 archive clean, run where git had set its variables for another checkout, was told of that one's files and deleted an untracked file without archiving it")]
+    public void WhatTheCallersGitVariablesName_IsNotAskedInstead(string variable, string of)
+    {
+        var tree = _case.AddWorktree("topic");
+        CommitFile(_case.Main, "important.txt", "the main checkout's\n");
+        Write(tree, "important.txt", "only here\n");
+        _case.Machine.Set(variable, Path.GetFullPath(of, _case.Main));
+
+        var (code, stdout, stderr) = _case.Clean("topic");
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(Assert.Single(_case.ArchiveEntries()), "untracked", "important.txt")));
+    }
+
     // The folder that holds the worktree was moved and linked back, so git has it under a name that goes through a link.
     // The second link's ".." is the parent of where the first one leads, not of the first one.
     [Theory]

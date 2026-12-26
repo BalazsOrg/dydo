@@ -105,11 +105,13 @@ internal sealed class RestoreUndo
     // One locked, replaced, switched to another branch or given a file since this run added it is somebody else's now.
     private bool RemoveWorktree(string path, string common, string start, Func<string, (string? Copy, string? Link)> archived)
     {
-        if (_mark == null || !File.Exists(_mark) || LinkedWorktree.Prove(path, common) is not (var record, null) || record != Path.GetDirectoryName(_mark))
+        bool StillIts(bool askGit) => _mark != null && LinkedWorktree.Prove(path, common, askGit) is (var record, null) && record == Path.GetDirectoryName(_mark) && File.Exists(_mark);
+        if (!StillIts(askGit: true))
             return false;
         var branch = SafeDeleteGit.Read(path, "symbolic-ref", "-q", "HEAD").Text.Trim();
+        // Comparing the files can take a while, so which worktree it is gets asked again after that.
         return (branch.Length > 0 ? branch == "refs/heads/" + start : SafeDeleteGit.Require(path, "rev-parse", "--verify", "HEAD") == start)
-            && HoldsOnlyTheRestored(path, archived) && LinkedWorktree.Remove(_directory, path, record) == null;
+            && HoldsOnlyTheRestored(path, archived) && StillIts(askGit: false) && LinkedWorktree.Remove(_directory, path, Path.GetDirectoryName(_mark)!) == null;
     }
 
     // Git tells what is not as the index has it. The restore wrote that from the entry, perhaps not to the end; anything else is somebody's.
