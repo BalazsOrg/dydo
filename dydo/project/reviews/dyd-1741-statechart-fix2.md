@@ -27,8 +27,8 @@ check: it can only refuse on a platform these rows do not run on.
 
 ## Confinement, inside an owned enclosure
 
-Every run below set `TMPDIR` to `/tmp/q-cSR8Od/Jo's t'p`, a temp folder named with two apostrophes and
-a space, inside `/tmp/q-cSR8Od`, made fresh by `mktemp -d` (mode 700, this user). Beside it stood the
+Every run below but one full suite, named there, set `TMPDIR` to `/tmp/q-cSR8Od/Jo's t'p`, a temp folder named
+with two apostrophes and a space, inside `/tmp/q-cSR8Od`, made fresh by `mktemp -d` (mode 700, this user). Beside it stood the
 decoy file `/tmp/q-cSR8Od/Jos`, holding `decoy`: the path an unquoted log would append to. The facade
 put its own test worktree under that temp folder too.
 
@@ -60,3 +60,4 @@ back. F plants are in the fixture, the rest in `Services/Statechart/`.
 6 plants. Each first form went red; none was replaced. Q26-Q28 ran a second time, unchanged, only so
 the driver could name the failing theory row in full. After every plant the enclosure held only
 `Jo's t'p` and `Jos`; F9 appended to `Jos`, and it was reset to `decoy` before the reruns.
+F10's edit would split at the same space; nobody looked for its append separately, so only the missed model edit is shown.
