@@ -8,11 +8,13 @@ finds the new one.
 
    | The machine | Do |
    | -- | -- |
-   | has the .NET 10 SDK, and `dotnet --list-runtimes` shows Microsoft.NETCore.App 10.0.16 or a later 10.x | `dotnet tool update -g dydo` when `dotnet tool list -g` lists dydo, else `dotnet tool install -g dydo` |
+   | `dotnet tool list -g` lists `dydo.any` | `dotnet tool update -g dydo.any` |
+   | has the .NET 10 SDK, and is Linux or macOS, or `dotnet --list-runtimes` shows Microsoft.NETCore.App 10.0.16 or a later 10.x | `dotnet tool update -g dydo` when `dotnet tool list -g` lists dydo, else `dotnet tool install -g dydo` |
    | any other | unpack the archive for its platform from new's GitHub release, over an older archive's copy or into a folder of its own; it needs no .NET |
 
 2. **Prove that copy by its path**, not by its name: `<its folder>/dydo version` prints new. A dotnet tool
-   is in `~/.dotnet/tools`.
+   is in `~/.dotnet/tools`. When it answers ``version `GLIBC_2.34' not found``, this Linux is too old for the native
+   program: `dotnet tool uninstall -g dydo`, then `dotnet tool install -g dydo.any`, which needs the runtime above.
 3. **Find it by name.** `which -a dydo` (Windows: `where.exe dydo`) lists every copy this session finds;
    the first one answers. When the new copy is not among them, ask the user to add its folder to `PATH` and
    restart this session and every other open one: a running session keeps its old `PATH`. Wait, then look

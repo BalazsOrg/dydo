@@ -130,8 +130,12 @@ Linear's official MCP, UI, API, and integrations for live work.
 dotnet tool install -g dydo
 ```
 
-This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x; `dotnet --list-runtimes` shows yours.
-SDK 10.0.405 and 10.0.116 are the first to bring it. Without the SDK, take the archive for your platform from the
+This needs the .NET 10 SDK. On Linux and macOS you get a native program with .NET built in. On Windows, Alpine Linux
+and any other system, dydo runs on your .NET, which must be runtime 10.0.16 or a later 10.x;
+`dotnet --list-runtimes` shows yours, and SDK 10.0.405 and 10.0.116 are the first to bring it.
+If `dydo` answers ``version `GLIBC_2.34' not found``, your Linux is too old for the native program, as Red Hat 8 is.
+Run `dotnet tool uninstall -g dydo`, then `dotnet tool install -g dydo.any`, and update it by that name.
+Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one

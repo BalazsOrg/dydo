@@ -72,10 +72,29 @@ analyzers/dotnet/cs/Dydo.Analyzers.dll"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
 }
 
+# What `dotnet tool` reads in each of dydo's packages, and the program it then starts.
 check_tool() {
-  local nuspec actual
-  nuspec="$(manifest "$1" dydo.nuspec)" || exit 1
+  local name nuspec actual settings platform
+  name="$(basename "$1" | sed -E 's/\.[0-9]+\.[0-9]+\.[0-9]+.*$//')"
+  nuspec="$(manifest "$1" "$name.nuspec")" || exit 1
   actual="$(entries "$1")" || exit 1
+  settings="$(manifest "$1" '*/DotnetToolSettings.xml')" || exit 1
+  platform="${name#dydo.}"
+  case "$name" in
+    dydo)
+      [ "$(grep -o 'RuntimeIdentifier="[^"]*" Id="[^"]*"' <<<"$settings")" = "$(for platform in linux-x64 linux-arm64 osx-x64 osx-arm64 linux-musl-x64 linux-musl-arm64 any; do echo "RuntimeIdentifier=\"$platform\" Id=\"dydo.$platform\""; done)" ] ||
+        fail "$1 does not name exactly dydo's platform packages: $settings"
+      ;;
+    dydo.any | dydo.linux-musl-*)
+      grep -q 'EntryPoint="dydo.dll" Runner="dotnet"' <<<"$settings" || fail "$1 does not run on the installed .NET"
+      grep -q -x "tools/net10.0/$platform/dydo.dll" <<<"$actual" || fail "$1 holds no dydo program"
+      ;;
+    *)
+      grep -q 'EntryPoint="dydo" Runner="executable"' <<<"$settings" || fail "$1 does not start a native program"
+      grep -q -x "tools/any/$platform/dydo" <<<"$actual" || fail "$1 holds no dydo program"
+      if grep -q -E '\.(dbg|pdb|dll)$|\.dSYM/' <<<"$actual"; then fail "$1 holds debug symbols or assemblies"; fi
+      ;;
+  esac
   if grep -q -i 'Dydo.Analyzers' <<<"$nuspec"; then fail "$1 names Dydo.Analyzers"; fi
   if grep -q -i 'Dydo.Analyzers' <<<"$actual"; then fail "$1 carries Dydo.Analyzers"; fi
   expect_notices "$1" "$actual"

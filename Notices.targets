@@ -6,9 +6,14 @@
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddDotnetNoticesToPackage</TargetsForTfmSpecificContentInPackage>
     </PropertyGroup>
 
-    <!-- The tool package ships System.IO.Hashing's assembly, whose package holds the notices. -->
-    <Target Name="AddDotnetNoticesToPackage" DependsOnTargets="ResolvePackageAssets">
-        <ItemGroup>
+    <!-- A package with a native program has the .NET runtime compiled in, whose pack holds the notices. Any other ships
+         System.IO.Hashing's assembly, whose package holds them. -->
+    <Target Name="AddDotnetNoticesToPackage" DependsOnTargets="ResolvePackageAssets;ResolveFrameworkReferences">
+        <ItemGroup Condition="'$(PublishAot)' == 'true'">
+            <_PackedRuntimePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+            <TfmSpecificPackageFile Include="@(_PackedRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" PackagePath="$(DotnetNotices)" />
+        </ItemGroup>
+        <ItemGroup Condition="'$(PublishAot)' != 'true'">
             <_HashingAssembly Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'System.IO.Hashing'" />
             <TfmSpecificPackageFile Include="@(_HashingAssembly->'%(RootDir)%(Directory)../../THIRD-PARTY-NOTICES.TXT')" PackagePath="$(DotnetNotices)" />
         </ItemGroup>

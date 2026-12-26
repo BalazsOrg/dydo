@@ -23,10 +23,12 @@
 #      policy the nuget job logs in with (owner balazsbodnar). Its Repository Owner is
 #      BalazsOrg, Repository dydo, Workflow File release.yml, Environment nuget, and its
 #      scope allows pushing new packages, with a glob that matches Dydo.Analyzers.
-#      Otherwise widen it or add a policy for Dydo.Analyzers.
+#      Otherwise widen it or add a policy for Dydo.Analyzers. The first tag that carries
+#      dydo's platform packages needs the same for dydo.*, seven new names.
 #   6. After the maintainer's go, push the tag and watch the release through NuGet.
-#      A failed nuget job can be rerun: each push skips a version already there, and
-#      dydo publishes before Dydo.Analyzers.
+#      A failed nuget job can be rerun: each push skips a version already there. dydo's
+#      platform packages publish first, then dydo, then Dydo.Analyzers. Until dydo is
+#      there, every user keeps the version they have.
 #   From 4.0.0 on nothing goes to npm (DYD-4214). To publish there again, revert the commit
 #   "DYD-4214 implement: the release publishes nothing to npm", which took out the job, its
 #   setup steps and its test.
@@ -176,6 +178,25 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}
+
+      # Windows has no package of its own; ToolPackages.targets says why.
+      - name: Pack the NuGet package for this platform
+        if: matrix.os != 'windows-latest'
+        run: dotnet pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -o nupkg
+
+      - name: Install that package and run it (macOS)
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          dotnet tool install dydo.osx-arm64 --tool-path tool --source "$PWD/nupkg"
+          tool/dydo version
+
+      - name: Upload the NuGet package
+        if: matrix.os != 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tool-${{ matrix.rid }}
+          path: nupkg/*.nupkg
+          if-no-files-found: error
 
   validation:
     needs: build
@@ -344,12 +365,19 @@ jobs:
 
       - name: Pack dydo and Dydo.Analyzers
         run: |
-          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          bash lint/pack-tool.sh '${{ runner.temp }}/lint-packages'
           dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
 
       - name: Pack eslint-plugin-dydo
         run: npm pack --pack-destination '${{ runner.temp }}/lint-packages'
         working-directory: lint/eslint-plugin-dydo
+
+      - name: Download the native packages
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/lint-packages
+          pattern: tool-*
+          merge-multiple: true
 
       # dydo's licence and the third-party notices are part of what it checks.
       - name: Check package contents
@@ -358,6 +386,12 @@ jobs:
           '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
+      - name: Install dydo from these packages and run its native program
+        run: |
+          dotnet tool install dydo --tool-path '${{ runner.temp }}/tool' --source '${{ runner.temp }}/lint-packages'
+          readlink '${{ runner.temp }}/tool/dydo'
+          '${{ runner.temp }}/tool/dydo' version
 
       # Each archive is named, so a missing one fails the check too.
       - name: Download the release archives
@@ -444,13 +478,20 @@ jobs:
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
       - name: Pack
-        run: dotnet pack DynaDocs.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
+        run: bash lint/pack-tool.sh nupkg -p:Version=${{ steps.version.outputs.VERSION }}
+
+      - name: Download the native packages
+        uses: actions/download-artifact@v4
+        with:
+          path: nupkg
+          pattern: tool-*
+          merge-multiple: true
 
       - name: Pack Dydo.Analyzers
         run: dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
 
       - name: Check package contents
-        run: bash lint/check-packages.sh nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg
+        run: bash lint/check-packages.sh nupkg/dydo.*.nupkg nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg
 
       - name: NuGet login (OIDC)
         uses: nuget/login@v1
@@ -458,8 +499,10 @@ jobs:
         with:
           user: balazsbodnar
 
-      - name: Push to NuGet
-        run: dotnet nuget push nupkg/dydo.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Push to NuGet, the dydo package last
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: bash lint/push-tool.sh nupkg ${{ steps.version.outputs.VERSION }} https://api.nuget.org/v3/index.json
 
       - name: Push Dydo.Analyzers to NuGet
         run: dotnet nuget push nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

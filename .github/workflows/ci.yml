@@ -468,7 +468,8 @@ jobs:
 
       - name: Pack dydo and Dydo.Analyzers
         run: |
-          dotnet pack DynaDocs.csproj -c Release -o '${{ runner.temp }}/lint-packages'
+          dotnet pack DynaDocs.csproj -c Release -r linux-x64 -p:PlatformPackages=true -o '${{ runner.temp }}/lint-packages'
+          bash lint/pack-tool.sh '${{ runner.temp }}/lint-packages'
           dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
 
       - name: Pack eslint-plugin-dydo
@@ -481,6 +482,12 @@ jobs:
           '${{ runner.temp }}'/lint-packages/dydo.*.nupkg
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
+
+      - name: Install dydo from these packages and run its native program
+        run: |
+          dotnet tool install dydo --tool-path '${{ runner.temp }}/tool' --source '${{ runner.temp }}/lint-packages'
+          readlink '${{ runner.temp }}/tool/dydo'
+          '${{ runner.temp }}/tool/dydo' version
 
   full-stack:
     needs: viewer
