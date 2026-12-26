@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="VSTestCLIRunSettings;VSTestResultsDirectory">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,6 +6,14 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+
+  <PropertyGroup Label="A filter for the solution's other test project may match nothing here" Condition="'$(VSTestTestCaseFilter)' != ''">
+    <VSTestCLIRunSettings>$(VSTestCLIRunSettings.Replace('RunConfiguration.TreatNoTestsAsError=true', 'RunConfiguration.TreatNoTestsAsError=false'))</VSTestCLIRunSettings>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Its results file never replaces the other test project's of the same name" Condition="'$(VSTestResultsDirectory)' != ''">
+    <VSTestResultsDirectory>$([System.IO.Path]::Combine('$(VSTestResultsDirectory)', 'Dydo.Analyzers.Tests'))</VSTestResultsDirectory>
   </PropertyGroup>
 
   <ItemGroup>
