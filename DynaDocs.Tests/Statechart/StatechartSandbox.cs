@@ -126,7 +126,7 @@ internal sealed class StatechartSandbox : IDisposable
     /// </summary>
     public IReadOnlyDictionary<string, string> Variables()
     {
-        var variables = new Dictionary<string, string>(StringComparer.Ordinal) 
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["DOTNET_ROOT"] = DotnetRoot,
             ["DOTNET_RUNTIME_ID"] = StatechartRows.Rid
