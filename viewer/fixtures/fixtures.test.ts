@@ -1,4 +1,3 @@
-// @vitest-environment node
 /*
  * Fixtures in the `dydo map` HTTP API contract shape (plan §3), captured 2026-09-25 through the Linear
  * MCP (list_issues per Project and team, get_issue with relations per Project issue), keeping only
@@ -45,16 +44,17 @@
  * (relative to the e2e clock, 2026-09-27), more than five completed Projects and a target in another year.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Graph, Issue, Project } from '../src/api/types';
 import { describeDiff, diffGraphs } from '../src/graph/graphDiff';
 import { pickableIds } from '../src/graph/rules';
 import { loadGraph } from './loadGraph';
 
-const load = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf-8')) as T;
+const load = <T>(name: string): T => JSON.parse(readFileSync(join(import.meta.dirname, name), 'utf-8')) as T;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled', 'duplicate'];
-const graphs = readdirSync(new URL('.', import.meta.url)).filter((name) => name.startsWith('graph-'));
+const graphs = readdirSync(import.meta.dirname).filter((name) => name.startsWith('graph-'));
 
 function expectContractIssue(issue: Issue): void {
   expect(Object.keys(issue).sort()).toEqual(['assignee', 'closedAt', 'createdAt', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url', 'work']);
