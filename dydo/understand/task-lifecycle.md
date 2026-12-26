@@ -82,7 +82,8 @@ In short:
   in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
 - After round 3 comes a checkpoint, not a stop: by default one more round (R10).
 - A merge into the feature branch has no review and no ticket: the change's officer merges it on a
-  PASS, and it holds on a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA (R18).
+  PASS. It holds when hosted CI is green on the merge SHA and, for source the project has DYTEST cover,
+  DYTEST has a green receipt on the merge tree (R18).
 - Only the landing keeps a merge review (R20, N6).
 - The captain files each should as its own ticket and records each nit as one line
   ([severity](../reference/dydo-glossary.md)).
