@@ -4,8 +4,6 @@ description: Compact the current conversation into a handoff document for anothe
 argument-hint: "What will the next session be used for?"
 ---
 
-<!-- Adapted from mattpocock/skills handoff at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Handoff
 
 Write a handoff document summarising the current conversation so a fresh agent can continue the

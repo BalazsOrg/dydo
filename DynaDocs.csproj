@@ -7,8 +7,8 @@
         <Nullable>enable</Nullable>
         <RootNamespace>DynaDocs</RootNamespace>
         <AssemblyName>dydo</AssemblyName>
-        <Version>3.6.0</Version>
-        <InformationalVersion>3.6.0</InformationalVersion>
+        <Version>4.0.0</Version>
+        <InformationalVersion>4.0.0</InformationalVersion>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <Description>Documentation, native skill authoring, and guardrails for AI coding assistants.</Description>
         <Authors>Balazs Bodnar</Authors>
@@ -19,17 +19,19 @@
         <PackageTags>codex;claude;documentation;ai-agents;cli</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <Copyright>Copyright (c) Balazs Bodnar 2026</Copyright>
-        <PackageReleaseNotes>https://github.com/bodnarbalazs/dydo/blob/v3.6.0/dydo/project/changelog/2026/2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md</PackageReleaseNotes>
+        <PackageReleaseNotes>https://github.com/BalazsOrg/dydo/blob/v4.0.0/dydo/project/changelog/2026/2026-12-23/dydo-4-0-0-captains-and-one-way-of-working.md</PackageReleaseNotes>
 
         <!-- .NET Tool configuration -->
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>dydo</ToolCommandName>
         <PackageId>dydo</PackageId>
 
-        <!-- Keep the AOT compiler and runtime at the first patch fixing CVE-2026-111497.
+        <!-- Keep the AOT compiler and runtime at .NET 10's newest security release: the release archives have
+             this runtime compiled in. 10.0.16 is the first with the fix for CVE-2026-133284, by which TLS
+             certificate checks could be bypassed on Linux; dydo's calls to Linear rely on them.
              Framework-dependent tools also require this runtime minimum. -->
         <RollForward>LatestMinor</RollForward>
-        <RuntimeFrameworkVersion>10.0.14</RuntimeFrameworkVersion>
+        <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
 
         <!-- Native AOT publishing -->
         <PublishAot>true</PublishAot>
@@ -37,8 +39,16 @@
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
 
+    <!-- The commit the build came from, which dydo merge records with the version and the build's own id. -->
+    <Target Name="StampSourceCommit" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+        <ItemGroup Condition="'$(SourceRevisionId)' != ''">
+            <AssemblyMetadata Include="SourceCommit" Value="$(SourceRevisionId)" />
+        </ItemGroup>
+    </Target>
+
     <Import Project="Resources/Statechart/payload.items.props" />
     <ItemGroup>
+        <EmbeddedResource Include="@(StatechartPayload)" LogicalName="%(ResourceName)" />
         <EmbeddedResource Include="Resources/Statechart/payload.json" LogicalName="Statechart/manifest.json" />
         <EmbeddedResource Include="Resources/Statechart/dependency-lock.json" LogicalName="Statechart/lock.json" />
     </ItemGroup>
@@ -65,8 +75,16 @@
         <Content Remove="DynaDocs.Tests\**" />
         <EmbeddedResource Remove="DynaDocs.Tests\**" />
         <None Remove="DynaDocs.Tests\**" />
-        <None Remove="nupkg\dydo.1.2.22.nupkg" />
         <None Remove="viewer\**" />
+        <!-- dydo's own dev tooling and its statechart claims never compile into or ship with dydo (Grilling A D9). -->
+        <Compile Remove="tools\**;claims\**" />
+        <Content Remove="tools\**;claims\**" />
+        <EmbeddedResource Remove="tools\**;claims\**" />
+        <None Remove="tools\**;claims\**" />
+        <Compile Remove="lint\**" />
+        <Content Remove="lint\**" />
+        <EmbeddedResource Remove="lint\**" />
+        <None Remove="lint\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -87,16 +105,11 @@
     </ItemGroup>
 
     <Import Project="ViewerPackaging.targets" />
+    <Import Project="Notices.targets" />
 
     <ItemGroup>
-        <None Include="README.md" Pack="true" PackagePath="" />
-        <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="dydo\agents\Brian\inbox\" />
-      <Folder Include="dydo\agents\Zelda\inbox\" />
-      <Folder Include="nupkg\" />
+        <None Include="README.md;LICENSE" Pack="true" PackagePath="" />
+        <None Include="third-party-notices/*.md" Pack="true" PackagePath="third-party-notices/" />
     </ItemGroup>
 
 </Project>

@@ -2,27 +2,30 @@
   "schema": 1,
   "neutral": "linux",
   "windows_tests": {
-    "reason": "Windows measures only the members named below, and these are the tests that reach them. Linux runs the full suite over every other point, so a full Windows suite would measure nothing more.",
+    "reason": "Windows runs tests that reach the native members named below or exercise Windows-specific .NET behavior through shared dydo code. Windows measures only those native members. Linux runs the full suite over every other point, so a full Windows suite would measure nothing more. No test reaches the SafeDeleteWindowsMetadata members: Windows archive behaviour is not tested (Balázs, 16 Dec), so those Windows-only points stay in the Windows report, unreached.",
     "tests": [
       "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorExtractsPayloadAndNeverClaimsChartReadinessOrInstallsPrerequisites",
       "DynaDocs.Tests.Statechart.StatechartCommandTests.InstalledDoctorNamesMissingRuntimesWithoutProbingThem",
-      "DynaDocs.Tests.Statechart.StatechartJobTests.ANewJobOwnsNoUnrelatedProcess",
-      "DynaDocs.Tests.Statechart.StatechartJobTests.ASealedJobDrainsItsMemberAndAcceptsNoOther",
-      "DynaDocs.Tests.Statechart.StatechartJobTests.AnExitedProcessIsRefusedRatherThanOwned",
-      "DynaDocs.Tests.Statechart.StatechartJobTests.NativeAttachmentFailuresPreserveTheirWin32Error",
       "DynaDocs.Tests.Statechart.StatechartLifecycleTests.AHelperThatDoesNotSpeakTheCleanupProtocolIsReleasedAndRejected",
       "DynaDocs.Tests.Statechart.StatechartLifecycleTests.ALifetimeOwnsAttachedChecksInOrderAndReportsALostHelper",
       "DynaDocs.Tests.Statechart.StatechartLifecycleTests.IndependentCleanupDeletesRegisteredScratchOnlyAfterNativeOwnerSealsAndDrains",
       "DynaDocs.Tests.Statechart.StatechartLifecycleTests.OwnerEofRetainsRegisteredScratchWithDurableUncertaintyReason",
-      "DynaDocs.Tests.Statechart.StatechartScratchTests.AuthoritativeDrainDeletesOnlyRegisteredScratch",
-      "DynaDocs.Tests.Statechart.StatechartScratchTests.NativeDirectoryPrimitivesRefuseExistingMissingPlainFileAndOccupiedTargets",
-      "DynaDocs.Tests.Statechart.StatechartWindowsRunnerTests.ACancelledWindowsCheckStillDrainsAndCleansItsScratch",
-      "DynaDocs.Tests.Statechart.StatechartWindowsRunnerTests.AWindowsCheckPublishesOnlyAVerdictItsExitAgreesWithThenCleansItsScratch"
+      "DynaDocs.Tests.Docs.CheckCommandTests.AScopeSpelledInAnotherCase_ChecksTheStoredFolder",
+      "DynaDocs.Tests.Docs.FixCommandTests.AFileScopeSpelledInAnotherCase_SelectsTheStoredFile",
+      "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn",
+      "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.ClaudeSettingsThatAreOneFile_KeepTheGuardOnEveryRun",
+      "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.OneFileForBothHosts_StopsInit_NamingBoth_AndStaysAsItWas",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatAgentsMdLinksTo_IsKept",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatLinksToAgentsMd_IsRemoved",
+      "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatLinksToNothing_DoesNotStopInit",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.TheInstalledGitRuns_NotOneInTheCurrentFolder",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ADytestInTheCurrentFolderAlone_IsNotInstalled",
+      "DynaDocs.Tests.Services.InstalledProgramWindowsTests.ARunnerNamedWithItsExtension_IsTheOneOnPath"
     ]
   },
   "native": {
     "Commands/StatechartCommand.cs": {
-      "sha256": "89d935c1f9c141bfd6d2a5d00f8adcc39268dec054c5d22bb1478727349c38fb",
+      "sha256": "2d0a57797eed08347f2587c914eb34bbb42c325f8a2cc9f898c591ad283df9fa",
       "windows": [
         "DiagnoseAsync",
         "VersionAsync"
@@ -78,6 +81,14 @@
         "WaitAsync",
         "DisposeAsync",
         "Expect"
+      ]
+    },
+    "Services/SafeDeleteWindowsMetadata.cs": {
+      "sha256": "f9a3c95bb2bcf8e3bbec4a337aefec7358684fa15f5e782cd2f10c52b06ab90e",
+      "windows": [
+        "Read",
+        "Apply",
+        "CheckStreams"
       ]
     }
   }

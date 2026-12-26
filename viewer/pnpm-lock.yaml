@@ -54,6 +54,9 @@ importers:
       eslint:
         specifier: ^10.10.0
         version: 10.10.0(jiti@2.7.0)
+      eslint-plugin-dydo:
+        specifier: link:../lint/eslint-plugin-dydo
+        version: link:../lint/eslint-plugin-dydo
       eslint-plugin-react-hooks:
         specifier: ^7.1.1
         version: 7.1.1(eslint@10.10.0(jiti@2.7.0))

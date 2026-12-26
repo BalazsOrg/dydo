@@ -3,8 +3,6 @@ name: wizard
 description: User-only setup, credentials or cutover steps need a repeatable interactive bash procedure; the Enablement captain uses this method.
 ---
 
-<!-- Adapted from mattpocock/skills wizard at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Wizard
 
 A **wizard** is a bash script that walks the user, step by step, through a manual procedure that's tedious to do by hand and tedious to re-explain to an AI every time. It opens each URL, says exactly what to click and copy, captures the values, writes them where they belong (`.env`, GitHub secrets), confirms at every stage, and shows how many stages are left. It might configure third-party services, run a one-off migration, or move the project from one state to another.

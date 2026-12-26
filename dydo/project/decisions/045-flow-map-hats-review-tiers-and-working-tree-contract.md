@@ -13,6 +13,10 @@ participants: [balazs, Claude (Fable)]
 
 > **Partially superseded by [059 - Inquisition Rebuilt: Area Map, Three Phases, Rounds Until Clean](./059-inquisition-rebuilt-area-map-three-phases-rounds-until-clean.md)** for the *inquisition* question only: the Audit row and §3's rare fan-out across lenses give way to an area map run through Read, Break and Drive, repeated from zero until a round finds no blocker and no should. The rest remains in force.
 
+> **§3.2 superseded by [065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md)**, the *merge review after every merge*: a conflict-free merge into the feature branch is proved by gates and hosted CI, and only the landing keeps a merge review. The rest remains in force.
+
+> **§7's gate on *the feature → main merge* superseded by [065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md) decision 19 and [071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)**: a two-way landing merges AFK after the human's walkthrough acceptance, and a one-way landing still needs the human's click (065 decision 19); which other merges need the human's click is 071's. The rest remains in force.
+
 Fixes the operating model the harmonized dydo 3 skill system compiles to: one flow map every agent can
 place itself on, a taxonomy of hats, workers, methods and commands, three review tiers with a
 regex-checkable review block, question Issues as the fog-clearing unit, planning at two resolutions, an
@@ -280,5 +284,5 @@ Amended by [DR 051](./051-captains-by-default-admiral-on-invocation.md) (2026-09
 - [Writing Good Briefs](../../guides/writing-good-briefs.md)
 - [Customizing Roles](../../guides/customizing-roles.md)
 - [dydo Glossary](../../reference/dydo-glossary.md)
-- [Restore skill craftsmanship](../plans/dydo-3-skill-craftsmanship-restoration.md)
+- [Restore skill craftsmanship](https://github.com/BalazsOrg/dydo/blob/b995a1927c9ad29a78f35fc9ee1d5f82ee3b358c/dydo/project/plans/dydo-3-skill-craftsmanship-restoration.md)
 - [DR 044 - Linear-Canonical PM and the dydo Knowledge Boundary](./044-linear-canonical-pm-and-dydo-knowledge-boundary.md)

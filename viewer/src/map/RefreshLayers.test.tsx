@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { MapNode } from '../graph/mapModel';
+import { NO_SIGNALS, type MapNode } from '../graph/mapModel';
 import { makeIssue } from '../graph/testIssues';
 import { ThemeContext } from '../theme/useTheme';
 import type { Theme } from '../theme/theme';
@@ -13,6 +13,7 @@ import { nodeTypes } from './nodes';
 import { CascadeContext } from './RefreshLayers';
 
 const inReview = { name: 'In Review', type: 'started', color: '#26b5ce' } as const;
+const previous = (kind: MapNode['kind']) => node(kind, { issue: makeIssue('a', { title: 'Old title' }) });
 const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode => ({
   id: 'a',
   kind,
@@ -22,9 +23,11 @@ const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode 
   closed: false,
   collapsed: false,
   descendants: kind === 'plate' ? 2 : 0,
+  signals: NO_SIGNALS,
   ...overrides,
 });
-const previous = (kind: MapNode['kind']) => node(kind, { issue: makeIssue('a', { title: 'Old title' }) });
+
+const draw = (shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') => render(tree(shown, mark, theme));
 
 function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
   const Component = nodeTypes[shown.kind] as ComponentType<{ id: string; data: { node: MapNode }; selected: boolean }>;
@@ -41,8 +44,6 @@ function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
     </ThemeContext.Provider>
   );
 }
-
-const draw = (shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') => render(tree(shown, mark, theme));
 
 const ghost = () => document.querySelector<HTMLElement>('.refresh-ghost');
 const ring = () => document.querySelector<HTMLElement>('.refresh-ring');

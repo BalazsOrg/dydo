@@ -1,0 +1,46 @@
+# Merge
+
+The writer returned `ready` for a separate PR. The part stays In Progress during its review.
+
+**Review it**
+
+Open each Review beside the part. [Brief](brief.md) a fresh independent reviewer.
+
+- Choose Scope by [Verdict](verdict.md). After a fix, keep Scope and level.
+- Conflict resolution takes `Leaf evidence check` if small, `Ticket review` if changes need judging together.
+- PASS or rulings only → “Before merging”.
+
+**The verdict is FAIL**
+
+Return the part and its blocker Bugs to the writer. Replace the writer if its context is full or the approach was wrong.
+
+**Third FAIL.** Compare new evidence with prior blockers. Reassess if stalled. Record one line on the third Review before round four.
+
+- `checkpoint: one more round, because …` for progress.
+- `escalated: …` only for a fundamental problem, a new requirement or a decision reserved for the user.
+
+Start a fresh Review once any escalation is resolved, all blockers are fixed and the writer proves the new head.
+
+**Before merging**
+
+- Record outstanding findings, including those on the PR. Open a rulings-only Review for unassigned findings. Wait for every ruling. Any blocker means FAIL.
+- Follow the PR’s PASS to the completed root Review. Verify independence from dispatch and authorship records. Match ticket, contract, round, Scope, rubric, exact head and reviewed base. The target must contain that base.
+- Require one current PASS, zero blockers and complete, consistent evidence. A matching FAIL or superseding round blocks the merge, even if the round is pending.
+
+**Merge into `feature/*`**
+
+1. Pin the target tip. Merge the reviewed head into a local scratch branch at that tip and run the gates there. Never move the PR head.
+2. Recheck “Before merging”. Wait for the user on one-way PRs and any they’ve reserved. Run this command only for authorised two-way merges.
+
+   `dydo merge <pr-number> --match-head-commit <full reviewed head SHA> --match-base-commit <full target tip SHA>`
+
+3. Verify both parents in order (pinned tip, reviewed head). Stop on mismatch or uncertainty.
+4. Watch hosted CI on the merge commit. Once all required checks pass, mark the change and all wired parts Done.
+
+**When the merge goes wrong**
+
+- **Conflict or failed gate before merge.** Return it to the writer for repair and fresh review.
+- **Stale target.** Only a confirmed refusal before writing permits a retry. Recheck the PASS and restart at step 1.
+- **Uncertain merge or unexpected parents.** Keep the ticket open. Never retry. Verify the landed SHA and parents. Compare the intended tree, the automatic merge of the actual parents and the landed tree. Check the PASS, required gates and receipt, hosted CI and feature tip. Resume only if all agree. Seek independent judgment on confirmed deviations, even with green CI.
+- **Failed CI.** Rerun once on the same commit under the same conditions. If green, count the flake in DYTEST and file a CI finding on recurrence. If the failure changes, establish the cause first.
+- **Reproducible failure caused by the merge.** File a CI finding. Revert immediately if reversible, otherwise follow the recovery plan. Return to the writer for repair and fresh review.

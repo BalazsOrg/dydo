@@ -23,19 +23,35 @@ public static class ConfigFactory
     /// </summary>
     public static readonly NudgeConfig DocsOutsideDydoNudge = new()
     {
-        Pattern = @"^(?!(?:README|CLAUDE|AGENTS|CHANGELOG|THIRD-PARTY-NOTICES)\.md$)(?!(?:dydo|skills|\.claude|\.agents|\.codex|\.github)/).*\.md$",
+        Pattern = @"^(?!(?:README|CLAUDE|AGENTS|CHANGELOG)\.md$)(?!(?:dydo|skills|third-party-notices|\.claude|\.agents|\.codex|\.github)/).*\.md$",
         Message = "Docs usually live under `dydo/`. If this is a pointer README, or it belongs here, carry on.",
         Severity = "notice",
         Match = "new-file"
     };
 
+    private const string InstallCommandStart =
+        @"(?:^|[;&|\n(][ \t]*)(?:sudo[ \t]+(?:-\S+[ \t]+)*)?(?:env[ \t]+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*[ \t]+)*";
+
+    // One path: a single- or double-quoted string, or unquoted text with no blank.
+    private const string RestorePath = @"(?:""[^""\n]*""|'[^'\n]*'|[^\s;&|<>()'""]+)";
+
+    private const string LockedRestore =
+        @"(?:pnpm(?:[ \t]+-C[ \t]+" + RestorePath + @")?[ \t]+install[ \t]+--frozen-lockfile(?:[ \t]+--store-dir(?:[ \t]+|=)" + RestorePath + @")?"
+        + @"|npm[ \t]+ci(?:[ \t]+--cache(?:[ \t]+|=)" + RestorePath + @")?"
+        + @"|dotnet[ \t]+restore(?:[ \t]+" + RestorePath + @")?)"
+        + @"(?:[ \t]*[0-9]*>>?[ \t]*(?:&[0-9]+|" + RestorePath + @"))*[ \t]*(?:$|[;&|\r\n)])";
+
+    private const string UnlistedRestoreOrQuotedOperand =
+        @"(?:npm[ \t]+ci|dotnet[ \t]+restore)\b(?=(?:[ \t]+(?:-[^\s;&|<>]*|[0-9]*>>?[ \t]*(?:&[0-9]+|[^\s;&|<>]+)))*[ \t]+(?![0-9]*[<>])[^-\s;&|<>()#])"
+        + @"|(?:pnpm|npm|yarn|bun)(?=[ \t])(?=[^\n;&|]*['""])[^\n;&|]*?[ \t](?:add|dlx|create|update|up|upgrade|link|install|i)(?=[ \t]|$)";
+
     /// <summary>
-    /// DYD-499: installing or adding a library or tool needs the user's permission. A warn, so an
-    /// approved install costs one retry. Restoring locked dependencies never matches.
+    /// The persisted pattern identifies the install warning for adoption and retries. The guard
+    /// reads supported package commands as shell words and uses this pattern for the remaining calls.
     /// </summary>
     public static readonly NudgeConfig InstallNudge = new()
     {
-        Pattern = @"(?:^|[;&|\n(][ \t]*)(?:sudo[ \t]+(?:-\S+[ \t]+)*)?(?:env[ \t]+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*[ \t]+)*((?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:add|dlx|create|update|up|upgrade|link)\b|(?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:install|i)\b(?=(?:[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+|-(?!-?(?:filter|dir|prefix|workspace|reporter|config|registry)\b)(?![CFw](?:[ \t]|$))[^\s;&|<>]+))*[ \t]+(?![0-9]*[<>])[^-\s;&|<>()#\'""])|(?:npx|pnpx|bunx)[ \t]+(?:-y|--yes|-p|--package)\b|(?:[\w.~/-]*/)?uv[ \t]+(?:add|remove|pip[ \t]+install|tool[ \t]+install)\b|(?:[\w.~/-]*/)?uv[ \t]+run\b(?=[^\n;&|]*[ \t]--with\b)|(?:[\w.~/-]*/)?(?:uvx|pipx)\b|(?:[\w.~/-]*/)?(?:pip[0-9.]*[ \t]+install|(?:python[0-9.]*|py)[ \t]+-m[ \t]+pip[ \t]+install)\b|dotnet[ \t]+(?:add\b|tool[ \t]+(?:install|update)\b|workload[ \t]+install\b|new[ \t]+install\b)|(?:apt(?:-get)?[ \t]+(?:install|reinstall)|snap[ \t]+install|flatpak[ \t]+install|(?:cargo|go|gem|brew)[ \t]+install)\b)",
+        Pattern = InstallCommandStart + "(?!" + LockedRestore + ")(" + UnlistedRestoreOrQuotedOperand + @"|(?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:add|dlx|create|update|up|upgrade|link)\b|(?:pnpm|npm|yarn|bun)[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+[ \t]+|(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])=[^\s;&|<>]+[ \t]+|(?:-r|--recursive|-w|--workspace-root)[ \t]+)*(?:install|i)\b(?=(?:[ \t]+(?:(?:--(?:filter|dir|prefix|workspace|reporter|config|registry)|-[CFw])[ \t]+[^\s;&|<>]+|-(?!-?(?:filter|dir|prefix|workspace|reporter|config|registry)\b)(?![CFw](?:[ \t]|$))[^\s;&|<>]+))*[ \t]+(?![0-9]*[<>])[^-\s;&|<>()#\'""])|(?:npx|pnpx|bunx)[ \t]+(?:-y|--yes|-p|--package)\b|(?:[\w.~/-]*/)?uv[ \t]+(?:add|remove|pip[ \t]+install|tool[ \t]+install)\b|(?:[\w.~/-]*/)?uv[ \t]+run\b(?=[^\n;&|]*[ \t]--with\b)|(?:[\w.~/-]*/)?(?:uvx|pipx)\b|(?:[\w.~/-]*/)?(?:pip[0-9.]*[ \t]+install|(?:python[0-9.]*|py)[ \t]+-m[ \t]+pip[ \t]+install)\b|dotnet[ \t]+(?:add\b|tool[ \t]+(?:install|update)\b|workload[ \t]+install\b|new[ \t]+install\b)|(?:apt(?:-get)?[ \t]+(?:install|reinstall)|snap[ \t]+install|flatpak[ \t]+install|(?:cargo|go|gem|brew)[ \t]+install)\b)",
         Message = @"Installing or adding a library or tool needs the user's permission ($1). Retry this exact command only if the user explicitly approved this install, in this conversation or in the approved plan/ticket you are executing that names it. Otherwise stop and ask the user. Restoring locked dependencies (pnpm install --frozen-lockfile, npm ci, uv sync --frozen, dotnet restore) needs no permission.",
         Severity = "warn"
     };
@@ -138,26 +154,6 @@ public static class ConfigFactory
             Nudges = DefaultNudges.Select(Copy).ToList(),
             ScanExclude = DydoInternalScanExclude.ToList()
         };
-    }
-
-    /// <summary>
-    /// Adds any default nudges missing from the config (matched by match form and pattern).
-    /// Returns the number of nudges added.
-    /// </summary>
-    public static int EnsureDefaultNudges(DydoConfig config)
-    {
-        var added = 0;
-
-        foreach (var nudge in DefaultNudges)
-        {
-            if (config.Nudges.Any(current => SameNudge(current, nudge)))
-                continue;
-
-            config.Nudges.Add(Copy(nudge));
-            added++;
-        }
-
-        return added;
     }
 
     /// <summary>A nudge's identity: its match form (absent = command) and its pattern.</summary>

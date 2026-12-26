@@ -29,6 +29,8 @@ internal sealed class TargetBranch
         github.On("POST", $"{Repo}/git/commits", WriteCommit);
         github.On("PATCH", $"{Repo}/git/refs/heads/{Target}", Patch);
         github.On("POST", "graphql", UpdateRefs);
+        if (landsMeanwhile != null)
+            github.On("GET", Compare(MergeSha, landsMeanwhile), _ => Reply(200, new JsonObject { ["status"] = Reaches(landsMeanwhile, MergeSha) ? "ahead" : "diverged" }));
     }
 
     public string Tip { get; private set; } = MergeScenario.Tip;

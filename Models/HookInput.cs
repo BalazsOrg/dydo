@@ -19,7 +19,7 @@ public class HookInput
 
     /// <summary>
     /// Agent type name of the sub-agent (e.g. "reviewer", "Explore", "workflow-subagent").
-    /// Carries the crew member's role. Present only alongside agent_id.
+    /// Carries the sub-agent's role. Present only alongside agent_id.
     /// </summary>
     [JsonPropertyName("agent_type")]
     public string? AgentType { get; set; }

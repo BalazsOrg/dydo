@@ -35,8 +35,11 @@ export const parseState = (label: string, parsed = new Map<string, [string, Valu
 
 export type Lines = string | Iterable<string>;
 
+export const splitLines = (text: string) =>
+  (text.endsWith("\r") ? text.slice(0, -1) : text).split(/\r?\n/);
+
 export function* linesOf(input: Lines) {
-  for (const line of typeof input === "string" ? input.split("\n") : input)
+  for (const line of typeof input === "string" ? splitLines(input) : input)
     yield line.endsWith("\r") ? line.slice(0, -1) : line;
 }
 

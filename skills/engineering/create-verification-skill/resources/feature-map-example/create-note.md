@@ -1,5 +1,3 @@
-<!-- Adapted from cursor/plugins pstack/create-verification-skill/references/feature-map-example/create-note.md at ecc249f1e306fc64ddf83c7bed16cacf7c2239db (MIT). -->
-
 # Create a note
 
 Create note lets a user save a titled note from the browser or CLI, cancel an unfinished draft, and confirm the saved note from a second user-facing view.

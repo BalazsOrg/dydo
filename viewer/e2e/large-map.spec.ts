@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Graph } from '../src/api/types';
-import { fixture, issueId, LARGE_PROJECT, mapUrl, node, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { issueId, LARGE_PROJECT, mapUrl, node, serveFixtures } from './serveFixtures';
 
 // Acceptance criterion 1: the captured 161-issue Project reads as a map.
-const graph = fixture<Graph>('graph-large.json');
+const graph = loadGraph('graph-large.json');
 const ids = new Set(graph.issues.map((issue) => issue.id));
 const parentOf = new Map(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [[issue.id, issue.parentId] as const] : [])));
 const plates = new Set(parentOf.values());
@@ -12,7 +12,7 @@ const SHOTS = 'e2e/screenshots';
 
 async function openLarge(page: Page, focus?: string) {
   await serveFixtures(page);
-  await page.goto(mapUrl(LARGE_PROJECT, focus));
+  await page.goto(mapUrl(LARGE_PROJECT, focus, plates));
   await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(graph.issues.length);
 }
 

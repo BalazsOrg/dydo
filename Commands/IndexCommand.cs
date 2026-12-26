@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -37,6 +38,13 @@ public static class IndexCommand
                 return ExitCodes.ToolError;
             }
 
+            var indexPath = Path.Combine(basePath, "index.md");
+            if (StoredText.Read(indexPath) is { Exact: false } stored)
+            {
+                ConsoleOutput.WriteError($"{indexPath} was left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8 or move it away, then run 'dydo index' again.");
+                return ExitCodes.ToolError;
+            }
+
             Console.WriteLine("Generating index.md...");
             Console.WriteLine();
 
@@ -47,7 +55,6 @@ public static class IndexCommand
             var docs = scanner.ScanDirectory(basePath);
             var content = generator.Generate(docs, basePath);
 
-            var indexPath = Path.Combine(basePath, "index.md");
             File.WriteAllText(indexPath, content);
 
             var sections = new[] { "understand", "guides", "reference", "project" };
@@ -79,6 +86,6 @@ public static class IndexCommand
                 return Path.GetFullPath(path);
             return null;
         }
-        return PathUtils.FindDocsFolder(Environment.CurrentDirectory);
+        return DocsFolder.Find(Environment.CurrentDirectory);
     }
 }

@@ -14,12 +14,22 @@ This folder answers "What are the exact specs?" - detailed reference material fo
 ## Contents
 
 - [Feature Spec Convention](./feature-spec-convention.md) - rules for temporary shared intent
-- [Working Specs](./working-specs/_working-specs.md) - working specs grouped by Linear Project
+- [Stack Records](./stacks/_stacks.md) - lint rules a project can adopt, one page per stack
 
 - **writing-docs.md** - Documentation conventions and validation rules
 - **dydo-commands.md** - CLI command reference
 - **linear-workspace-standard.md** - Canonical Linear workspace setup (reserved for its HITL pass)
 - **about-dynadocs.md** - About the DynaDocs system
+- [Animatic](./animatic.md) - the animatic skill's voice, renderer, style and stitcher
+- [CLI Commands: Setup, Documentation and Guard](./dydo-commands-core.md)
+- [CLI Commands: Linear and Mode](./dydo-commands-linear.md)
+- [CLI Commands: Archive and Clean](./dydo-commands-worktrees.md)
+- [CLI Commands: Archive Clean](./dydo-commands-archive-clean.md)
+- [CLI Commands: PR Readiness and Merge](./dydo-commands-delivery.md)
+- [CLI Commands: Merging into the Default Branch](./dydo-merge-into-master.md)
+- [CLI Commands: What dydo merge asks DYTEST](./dydo-merge-dytest.md)
+- [CLI Commands: Validation, Testing and Utilities](./dydo-commands-utilities.md)
+
 
 ## When to Add Docs Here
 

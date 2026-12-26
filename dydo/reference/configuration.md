@@ -1,6 +1,7 @@
 ---
 area: reference
 type: reference
+explains: ["Models/*Config*.cs", "Services/Config*.cs", "Services/ClaudeGuardWiring.cs", "Commands/InitCommand*.cs", "Services/DocScanner.cs"]
 ---
 
 # Configuration Reference
@@ -12,6 +13,21 @@ through Linear's official surfaces.
 ## dydo.json
 
 `dydo.json` lives at the project root and is created by `dydo init`.
+
+A `dydo.json` is UTF-8, with or without a byte-order mark, or UTF-16 or UTF-32 marked by one. It is
+malformed when it exists but its bytes are not valid in that encoding or do not parse, when its fields have
+the wrong types, when it holds an explicit `null` where a field has a value (`structure`,
+`structure.root`, `nudges`, a nudge, a `scanExclude` entry), or when its `structure.root` cannot
+name a folder (a character no path or file name can hold, a part longer than a file name can be:
+255 bytes, or 255 UTF-16 units on Windows, or a path that runs through a file). A malformed `dydo.json` is an error, never an absent file or a default: the
+guard refuses every call until it is fixed, with
+`BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
+stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
+reports the tree not ready.
+
+An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
+a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
+gives no project off-limits patterns.
 
 ### Active schema
 
@@ -32,10 +48,14 @@ through Linear's official surfaces.
   ],
   "nudges": [],
   "testing": {
-    "runner": ["python", "scripts/gap_check.py"]
+    "runner": ["python", "scripts/code_check.py"]
   },
   "clean": {
     "archiveSizeCapMb": 1024
+  },
+  "archive": {
+    "reserveBytes": 5368709120,
+    "reservePercent": 10
   }
 }
 ```
@@ -51,27 +71,44 @@ through Linear's official surfaces.
 | `integrations.codex` | boolean | Whether Codex integration is wired. |
 | `scanExclude` | string[] | Paths excluded from documentation scanning. |
 | `nudges` | object[] | Project guard rules. |
-| `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo gap-check`. The executable is the first item; later empty arguments are preserved. |
-| `clean.archiveSizeCapMb` | positive integer | Size cap of `dydo clean`'s archive in megabytes; past it the oldest entries are pruned. Defaults to 1024. |
+| `guardPaths` | string[] | Files, folders and globs, from the project root, that guard the default branch. A PR that changes one, or any `dydo.json`, is one-way, and `dydo merge` leaves it to the user. Without the field, `dydo merge` merges nothing into the default branch. See [Merging into the Default Branch](./dydo-merge-into-master.md#the-list). |
+| `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo code-check`. The executable is the first item; later empty arguments are preserved. |
+| `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
+| `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
+| `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries: a worktree whose work would pass it is not cleaned. No entry is removed for its size. Defaults to 1024. |
+| `survey.shouldDays` | positive integer | Days an open should may stand under a Done parent before `dydo survey board` lists it as `old-should`. Defaults to 7. |
+| `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
+| `archive.reservePercent` | finite number, 0–100 | Minimum remaining percentage of the allocation volume; defaults to 10. The larger byte/percentage reserve wins. |
 
 Older 2.x configuration may still contain repository work-path, `skills` or `frameworkHashes`
 fields. The 3.x runtime ignores those unknown properties safely. A fresh initialization emits
 `structure.root` and no retired fields. A role is a plain skill folder, not a configuration entry.
 
 `testing` is optional. When present, it must be an object containing a nonempty `runner` array of
-strings, whose first item is a nonblank executable. The launcher starts that executable directly from
+strings, whose first item is a nonblank executable. A bare name is looked up on PATH only; name a file
+of the project's own by its path, such as `./run.sh`. The launcher starts that executable directly from
 the directory containing the nearest `dydo.json`, appends the caller's arguments without shell parsing,
 and inherits the terminal streams.
 
-`clean` is optional. `dydo clean` reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
-run, exit `2`, when it is not a positive whole number; without the field the cap is 1024 MB. Entries older
-than 90 days are pruned whatever the cap. See [CLI Commands](./dydo-commands.md#dydo-clean).
+`archive` is optional. The nearest existing `dydo.json` supplies these settings; the command never
+rewrites it to insert defaults. Invalid values refuse before allocation. Archive deletion checks space
+before fetch, immediately after fetch, and before archive/proof writes. Output prints archive bytes,
+independent-proof scratch bytes, available/total bytes, both settings and the computed reserve.
+Dry-run never fetches; missing remote objects make its estimate a lower bound. Remote transfer size
+is not promised before transfer. Space checks cannot reserve space against unrelated writers.
+
+`clean` is optional. Every `dydo archive` subcommand that removes something reads `clean.archiveSizeCapMb` from the nearest `dydo.json` and refuses to
+run, exit `2`, when it is not a positive whole number; without the field the cap is 1024 MB. It covers only the
+uncommitted-work entries of [dydo archive clean](./dydo-commands-archive-clean.md#dydo-archive-clean). Once they are full, a worktree with uncommitted work stays until the setting is raised or entries reach their 90 days.
+
+`survey` is optional. `dydo survey board` reads `survey.shouldDays` from the nearest `dydo.json` and refuses to
+run, exit `2`, when it is not a positive whole number. See [CLI Commands](./dydo-commands-linear.md#board).
 
 ## Work-management boundary
 
 There is no Linear token, object schema, cache path, poll interval, webhook, or synchronization field in
 the active configuration. Linear owns Initiatives, Projects, tickets, FutureFeatures, optional Milestones and Cycles,
-along with live workflow state. Git owns Decisions, reviewed Project plans, guides, audits, assimilation
+along with live workflow state. Git owns Decisions, guides, audits, assimilation
 briefs, and changelog.
 
 ## Hook configuration
@@ -87,7 +124,7 @@ the merge rule matching `[["dydo", "dydo.exe"], "merge"]` because a Windows sess
 either. Each command refuses in code what it must not do, so the narrow rule is safe, and both hosts
 must reach the same allow or block outcome. The Claude bash/Codex PowerShell parity gate is planned,
 pending in DYD-426; writing allow rules or shipping guard blocks does not establish parity. The
-merge-route hard blocks shipped in DYD-425; see [Guard System](../understand/guard-system.md#also-enforced)
+merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
 for the blocked routes and accepted residuals
 ([DR 061](../project/decisions/061-agents-merge-only-into-feature-branches.md)).
 
@@ -97,7 +134,7 @@ that survives Codex running hooks through PowerShell (see [Guard System](../unde
 
 ## Model and effort at dispatch
 
-`dydo.json` carries no model and no effort, and a skill binds neither. The delegating admiral or
+`dydo.json` carries no model and no effort, and a skill binds neither. The delegating coordinator or
 Ticket Captain chooses the model - and the effort where the host exposes one - for each task it hands
 out. There is no generated agent file carrying a default.
 
@@ -159,7 +196,7 @@ and blocks reject the action. Nudges enforce project process; they do not create
 The pattern is matched case-insensitively, and `$1`, `$2` and so on in the message take the
 matching capture groups.
 
-A `warn` on a command is passed by retrying the same command: its pass-through marker names the pattern and the command with whitespace runs collapsed, so a different command matching the same nudge is warned on its own. See [Layer 3: Nudges](../understand/guard-system.md#layer-3-nudges).
+A `warn` on a command is passed by retrying the same command: its pass-through marker names the pattern and the command with whitespace runs collapsed, so a different command matching the same nudge is warned on its own. See [Layer 3: Nudges](./../understand/guard-system-nudges.md#layer-3-nudges).
 
 An optional `match` picks what the pattern is matched against:
 
@@ -199,8 +236,9 @@ adding one. `dydo validate` reports any other `match` value.
 - `skills/<category>/<name>/` - the only editable skill folders. Run `node setup-skills.mjs` to create the
   Claude and Codex discovery projections; init gitignores both roots, in every mode. OpenCode is not a supported host: it may read both roots,
   but that is untested and there is no OpenCode init mode.
-- `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no tool may
-  read or write, and `## Protected Patterns`, which every tool may read and none may write or delete.
+- `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which file tools
+  and known shell commands may not open, and `## Protected Patterns`, which they may read but not write or delete
+  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-core.md#dydo-guard-lift).
   Whitelist entries lift off-limits patterns only; [Guard System](../understand/guard-system.md) owns
   how each tier binds.
 
@@ -213,8 +251,9 @@ reconciliation.
 |---|---|---|
 | Scan boundary | `Services/DocScanner.cs` and `scanExclude` | Should the path enter the documentation set? |
 
-These layers answer different questions and are intentionally separate. Use off-limits rules for secret
-or protected paths, not scan exclusions.
+These layers answer different questions and are intentionally separate. Use off-limits rules for paths
+no agent should open, not scan exclusions. Neither keeps a secret safe
+([Path Tiers](../understand/guard-system-paths.md)).
 
 ## Related
 

@@ -2,6 +2,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import type { Issue } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
+import { cardSize } from '../layout/cardSize';
 import type { MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
 import { statusPalette } from './colors';
@@ -10,39 +11,6 @@ import { LabelChips } from './LabelChips';
 import { useMapActions } from './MapActions';
 import { RefreshLayers } from './RefreshLayers';
 import { StatusIcon } from './StatusIcon';
-
-function Handles() {
-  return (
-    <>
-      <Handle type="target" position={Position.Left} isConnectable={false} className="hidden-handle" />
-      <Handle type="source" position={Position.Right} isConnectable={false} className="hidden-handle" />
-    </>
-  );
-}
-
-function classes(...names: (string | false)[]): string {
-  return names.filter(Boolean).join(' ');
-}
-
-/** A started issue carries its status colour for the stylesheet's glow. */
-function started(issue: Issue): React.CSSProperties {
-  return issue.state.type === 'started' ? ({ '--status': issue.state.color } as React.CSSProperties) : {};
-}
-
-function IssueCard({ node, selected, children }: { node: MapNode; selected: boolean; children?: ReactNode }) {
-  const { issue, pickable, closed } = node;
-  const palette = statusPalette(issue.state.color, useTheme());
-  return (
-    <div
-      className={classes('issue-card', issue.state.type === 'started' && 'started', closed && 'closed', pickable && 'pickable', selected && 'selected')}
-      style={{ borderLeftColor: issue.state.color, background: palette.card, ...started(issue) }}
-      data-identifier={issue.identifier}
-    >
-      {children}
-      <IssueSummary issue={issue} pickable={pickable} color={palette.readable} />
-    </div>
-  );
-}
 
 function IssueNode({ id, data, selected }: NodeProps<MapFlowNode>) {
   const ring = statusPalette(data.node.issue.state.color, useTheme()).readable;
@@ -56,39 +24,19 @@ function IssueNode({ id, data, selected }: NodeProps<MapFlowNode>) {
   );
 }
 
-function PlateHeader({ node }: { node: MapNode }) {
-  const { issue, pickable } = node;
-  const palette = statusPalette(issue.state.color, useTheme());
-  return (
-    <div className="plate-header" style={{ borderLeftColor: issue.state.color, background: palette.card }}>
-      <IssueSummary issue={issue} pickable={pickable} color={palette.readable} />
-    </div>
-  );
-}
-
-function Plate({ node, selected, children }: { node: MapNode; selected: boolean; children: ReactNode }) {
-  const { issue, pickable, closed, collapsed } = node;
+function IssueCard({ node, selected, children }: { node: MapNode; selected: boolean; children?: ReactNode }) {
+  const { issue, pickable, closed } = node;
   const palette = statusPalette(issue.state.color, useTheme());
   return (
     <div
-      className={classes(
-        'plate',
-        issue.state.type === 'started' && 'started',
-        collapsed && 'collapsed',
-        closed && 'closed',
-        pickable && 'pickable',
-        selected && 'selected',
-      )}
-      style={{ borderColor: palette.frame, background: collapsed ? undefined : palette.plate, ...started(issue) }}
+      className={classes('issue-card', issue.state.type === 'started' && 'started', closed && 'closed', pickable && 'pickable', selected && 'selected')}
+      style={{ borderLeftColor: issue.state.color, background: palette.card, ...started(issue) }}
       data-identifier={issue.identifier}
     >
       {children}
+      <IssueSummary node={node} color={palette.readable} />
     </div>
   );
-}
-
-function pill({ collapsed, descendants }: MapNode): string {
-  return `${collapsed ? '▸' : '▾'} ${String(descendants)} sub-ticket${descendants === 1 ? '' : 's'}`;
 }
 
 function PlateNode({ id, data, selected }: NodeProps<MapFlowNode>) {
@@ -113,7 +61,7 @@ function PlateNode({ id, data, selected }: NodeProps<MapFlowNode>) {
       <RefreshLayers
         id={id}
         ring={ring}
-        region="header"
+        region={{ header: cardSize(data.node).height }}
         drawOld={(previous) => (
           <Plate node={previous} selected={selected}>
             <PlateHeader node={previous} />
@@ -121,6 +69,72 @@ function PlateNode({ id, data, selected }: NodeProps<MapFlowNode>) {
           </Plate>
         )}
       />
+    </>
+  );
+}
+
+function Plate({ node, selected, children }: { node: MapNode; selected: boolean; children: ReactNode }) {
+  const { issue, pickable, closed, collapsed } = node;
+  const palette = statusPalette(issue.state.color, useTheme());
+  return (
+    <div
+      className={classes(
+        'plate',
+        issue.state.type === 'started' && 'started',
+        collapsed && 'collapsed',
+        closed && 'closed',
+        pickable && 'pickable',
+        selected && 'selected',
+      )}
+      style={{ borderColor: palette.frame, background: collapsed ? undefined : palette.plate, ...headerHeight(node), ...started(issue) }}
+      data-identifier={issue.identifier}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A started issue carries its status colour for the stylesheet's glow. */
+function started(issue: Issue): React.CSSProperties {
+  return issue.state.type === 'started' ? ({ '--status': issue.state.color } as React.CSSProperties) : {};
+}
+
+/** The stylesheet sizes the header and places the pill by it. */
+function headerHeight(node: MapNode): React.CSSProperties {
+  return { '--header': `${String(cardSize(node).height)}px` } as React.CSSProperties;
+}
+
+function PlateHeader({ node }: { node: MapNode }) {
+  const { issue } = node;
+  const palette = statusPalette(issue.state.color, useTheme());
+  return (
+    <div className="plate-header" style={{ borderLeftColor: issue.state.color, background: palette.card }}>
+      <IssueSummary node={node} color={palette.readable} />
+    </div>
+  );
+}
+
+function pill({ collapsed, descendants }: MapNode): string {
+  return `${collapsed ? '▸' : '▾'} ${String(descendants)} sub-ticket${descendants === 1 ? '' : 's'}`;
+}
+
+function ExternalNode({ id, data, selected }: NodeProps<MapFlowNode>) {
+  const ring = statusPalette(data.node.issue.state.color, useTheme()).readable;
+  return (
+    <>
+      <ExternalCard node={data.node} selected={selected}>
+        <Handles />
+      </ExternalCard>
+      <RefreshLayers id={id} ring={ring} region="card" drawOld={(previous) => <ExternalCard node={previous} selected={selected} />} />
+    </>
+  );
+}
+
+function Handles() {
+  return (
+    <>
+      <Handle type="target" position={Position.Left} isConnectable={false} className="hidden-handle" />
+      <Handle type="source" position={Position.Right} isConnectable={false} className="hidden-handle" />
     </>
   );
 }
@@ -144,16 +158,8 @@ function ExternalCard({ node, selected, children }: { node: MapNode; selected: b
   );
 }
 
-function ExternalNode({ id, data, selected }: NodeProps<MapFlowNode>) {
-  const ring = statusPalette(data.node.issue.state.color, useTheme()).readable;
-  return (
-    <>
-      <ExternalCard node={data.node} selected={selected}>
-        <Handles />
-      </ExternalCard>
-      <RefreshLayers id={id} ring={ring} region="card" drawOld={(previous) => <ExternalCard node={previous} selected={selected} />} />
-    </>
-  );
+function classes(...names: (string | false)[]): string {
+  return names.filter(Boolean).join(' ');
 }
 
 export const nodeTypes = { issue: IssueNode, plate: PlateNode, external: ExternalNode };

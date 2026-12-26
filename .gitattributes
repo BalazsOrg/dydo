@@ -1,13 +1,18 @@
-# Host artifacts and canonical skills must stay LF on every platform. Claude Code's
-# Workflow permission handler rejects CRLF scripts ("control characters that would
-# be hidden in the approval dialog").
-.claude/workflows/*.js text eol=lf
-.claude/agents/*.md text eol=lf
+# Canonical skills must stay LF on every platform.
 skills/**/*.md text eol=lf
 skills/**/agents/openai.yaml text eol=lf
 setup-skills.mjs text eol=lf
-DynaDocs.Tests/HostCanaries/*.mjs text eol=lf
-.codex/agents/*.toml text=auto eol=lf
+
+# The chart files stay LF on every platform.
+claims/statechart/** text eol=lf
+
+# The same for the role skills and both standards with their Scaffold copies.
+skills/roles/**/*.md text eol=lf
+skills/roles/**/agents/openai.yaml text eol=lf
+dydo/guides/working-tree-standard.md text eol=lf
+dydo/reference/linear-workspace-standard.md text eol=lf
+Scaffold/dydo/guides/working-tree-standard.md text eol=lf
+Scaffold/dydo/reference/linear-workspace-standard.md text eol=lf
 
 # The retained DYD-96 native evidence packet is hashed, not read: its SHA256SUMS
 # is authoritative for every other file in that directory, and the assurance

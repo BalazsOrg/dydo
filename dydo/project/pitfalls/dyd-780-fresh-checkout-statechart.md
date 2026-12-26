@@ -59,6 +59,8 @@ executing the facade. It is not a gate verdict; `gates.sh` retried it with the f
 Run from this checkout with its provisioned dependencies. The following reproduction changes
 only the owned test file temporarily and restores the candidate even if an assertion fails.
 It never runs setup against the checkout. The source hash above identifies the tested bytes.
+DYD-1571 renamed the scenario `Both hosts allow model invocation`. The pattern matches the old
+name in the base file and the new name in the candidate.
 
 ```bash
 mkdir -p /tmp/dyd780-captain
@@ -70,7 +72,7 @@ cap() {
 }
 scenario() {
   cap node --disable-warning=ExperimentalWarning --test \
-    '--test-name-pattern=^Both hosts require user invocation$' \
+    '--test-name-pattern=^Both hosts (require user|allow model) invocation$' \
     skills/engineering/statechart/scripts/test/acceptance.test.ts
 }
 cap bash -c 'test ! -e .claude/skills && test ! -L .claude/skills && test ! -e .agents/skills && test ! -L .agents/skills' || exit 1

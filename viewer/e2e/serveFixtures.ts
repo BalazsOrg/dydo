@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
+import { loadGraph } from '../fixtures/loadGraph';
 import type { Graph } from '../src/api/types';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
-
-export function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
-}
 
 export const DYDO_TEAM = 'caa6ccbf-4f9b-477e-826c-a51ed43b0687';
 export const LARGE_PROJECT = '2ecbc168-2a42-482d-9b1b-a29537985ca5';
@@ -33,13 +30,21 @@ export async function serveFixtures(page: Page): Promise<Served> {
   await page.route('**/api/graph?*', (route) => {
     const file = served.graphs[new URL(route.request().url()).searchParams.get('project') ?? ''];
     if (file === undefined) return notFound(route);
-    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, fixture<Graph>(file));
+    return file.startsWith('error-') ? json(route, 502, fixture(file)) : json(route, 200, loadGraph(file));
   });
   return served;
 }
 
-export function mapUrl(project: string, focus?: string): string {
-  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}`;
+/** A Project's map; it opens with only the `expanded` plates expanded. */
+export function mapUrl(project: string, focus?: string, expanded: Iterable<string> = []): string {
+  const plates = [...expanded].map((id) => `&expanded=${id}`).join('');
+  return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}${plates}`;
+}
+
+/** Every issue of a graph that has a child in it, so a map opened with all of them expanded draws every issue. */
+export function everyPlate(graph: Graph): string[] {
+  const ids = new Set(graph.issues.map((issue) => issue.id));
+  return [...new Set(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [issue.parentId] : [])))];
 }
 
 /** The node drawn for an issue: a card, a plate header or an external card. */
@@ -51,4 +56,8 @@ export function issueId(graph: Graph, identifier: string): string {
   const issue = [...graph.issues, ...graph.external].find((candidate) => candidate.identifier === identifier);
   if (issue === undefined) throw new Error(`no ${identifier} in the fixture`);
   return issue.id;
+}
+
+function fixture<T>(name: string): T {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), 'utf-8')) as T;
 }

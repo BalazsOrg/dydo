@@ -1,0 +1,271 @@
+---
+explains: ["Commands/MapCommand.cs", "Services/Map/**", "Commands/SurveyCommand.cs", "Services/Survey/**", "Commands/ModeCommand.cs", "Services/ModeState.cs"]
+area: reference
+type: reference
+---
+
+# CLI Commands: Linear and Mode
+
+[CLI Commands Reference](./dydo-commands.md)
+
+## Linear Commands
+
+### dydo map
+
+Serve a read-only, local browser map of one Linear Project.
+
+```bash
+dydo map                  # print the URL and open it in the default browser
+dydo map --no-browser     # print the URL only
+```
+
+`dydo map` reads a personal Linear API key from `LINEAR_API_KEY`. Without one it prints how to create
+a key and exits `2` before any network call. Otherwise it serves `http://localhost:<free port>/`,
+prints that URL, opens it unless `--no-browser` is given, and runs until Ctrl+C. The server answers
+GET only; the key stays in the dydo process and never reaches the browser.
+
+Create a personal API key in Linear under Settings > Account > Security & access > Personal API keys.
+Replace `<your key>` in the commands below with that key.
+
+On **Windows PowerShell**, set it for this session and save it for your Windows account:
+
+```powershell
+$env:LINEAR_API_KEY = '<your key>'
+[Environment]::SetEnvironmentVariable('LINEAR_API_KEY', $env:LINEAR_API_KEY, 'User')
+```
+
+The first line alone is session-only and is lost when the session ends. The second persists across
+restarts for future apps. Fully restart existing terminal/editor apps to pick up the saved value;
+the current shell can run `dydo map` immediately because of the first line.
+
+On **bash/zsh**, set it for the current session:
+
+```bash
+export LINEAR_API_KEY='<your key>'
+```
+
+To persist it across restarts, also add that export line to your shell startup file. For Bash, use
+`~/.bashrc` and ensure your login startup file (for example, `~/.bash_profile`) sources it. For Zsh,
+use `~/.zshrc`, or `$ZDOTDIR/.zshrc` if `ZDOTDIR` is set. New interactive shells will load it; run
+`dydo map` from a configured shell. Running `export` alone does not save it for later sessions.
+
+The page reads `GET /api/teams`, `GET /api/projects?team=<teamId>` and `GET /api/graph?project=<projectId>`.
+These routes read Linear afresh. Opening a Project also requests `GET /api/saved?project=<projectId>`:
+its response is `{ "snapshot": null }` on a miss, or a snapshot with `graph` and UTC `fetchedAt`.
+The viewer captures this baseline before starting its fresh request, so a fast fresh response cannot
+overwrite the old snapshot before it is read. A miss or lookup failure also starts fresh fetching
+immediately. Fresh fetching overlaps saved layout and the viewing window.
+The saved canvas stays visible for at least two seconds after layout and initial viewport fitting,
+then fresh changes use the normal Refresh animation. Its timestamp identifies saved data. A failed
+fetch retains that map and timestamp, warns, and permits Refresh to retry. An unchanged graph settles
+quietly; reduced motion keeps the viewing window without motion.
+
+The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
+3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
+shown sits under it. Linear filters the read on state and closing time, so older closed tickets cost
+nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
+drawn only when both its ends are. Archived tickets are never shown.
+
+One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
+between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
+blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
+as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
+neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
+opened, on every drawing; nothing stores a position.
+
+A card also says what Linear records of the work on its ticket, by the same rules as the
+[board](#board), so the two agree:
+
+- **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more there are.
+- **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not plain.
+- **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
+- **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
+  `+<n>` counts the others.
+- **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
+
+A card without any of these stays short. Hovering names every ticket behind the line, `liveness` and `⛓`, and
+the Review behind the verdict.
+
+A Project opens on its top-level tickets: every card with children starts collapsed, on every
+visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
+and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or
+collapsing a card, or pressing Expand all or Collapse all, rewrites the URL in place, so a reload
+or a shared link opens the same cards expanded. An id in the URL that is not a card with children
+on the map is ignored. When the `focus` of a visit, such as an external blocker's jump, sits inside
+collapsed cards, its map opens those cards once, adds them to the URL and centres the focused card.
+
+The server stores only the latest successful map for each opened Project under the OS user's local
+application data `dydo/map` directory, outside repositories. Opaque endpoint/key partitions isolate
+credentials and key rotation; corrupt or inaccessible files are treated as misses. No Linear writes,
+polling, history, or prefetching unopened Projects occur. Delete this directory to forget saved maps.
+`DYDO_MAP_CACHE_DIR` overrides the cache root for isolated tests.
+
+ The viewer is embedded when `viewer/dist/` was built before dydo; a dydo built
+without it serves a page at `/` saying the viewer was not built, and `dydo map --help` says so too.
+
+`DYDO_LINEAR_ENDPOINT` replaces the Linear GraphQL URL. It is a test seam for pointing dydo map at a
+fake Linear, not a user setting.
+
+### dydo survey
+
+Print what is free to pick up in one Linear Project, or a board of its open work.
+
+```bash
+dydo survey 4e6aa9da-f325-4b53-a318-deba4b1b4d26                          # by Project UUID
+dydo survey 25acbbb9a90b                                                  # by slugId
+dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by Project URL
+dydo survey board 25acbbb9a90b                                            # same Project forms
+```
+
+`dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
+writes nothing, keeps nothing, and never polls: the caller decides when to run it
+([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
+the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+#### Board
+
+`dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
+proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
+work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+A read that fails part way exits `2` and prints no board. Treat the output as private, because it
+can hold thread links.
+
+A Project of 350 open tickets and 550 completed Reviews took 39 requests and 10 seconds on 2026-12-23. That is 5% of
+the points Linear allows a user in an hour, and every key of that user shares them.
+
+**Findings.** What asks for an officer's look comes first, or `none`. `liveness` and `old-should` are one
+line each: the count, the oldest five, and a mark on the row of every ticket they count.
+
+| Kind | Finding |
+|---|---|
+| `liveness` | A sub-ticket in progress and quiet for 2 hours, or a top-level ticket in progress and quiet for 2 hours with no open part. Its row says `quiet <time>`. |
+| `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in [dydo.json](./configuration.md#fields) changes the days. Its line in the list of shoulds says `parent Done`. |
+| `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
+| `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
+
+Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
+comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
+stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
+ticket. A should or a nit is no part, because it waits by design.
+
+**Groups.** A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews
+form one group, the oldest first. A row reads:
+
+```text
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY>
+```
+
+- `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
+  `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means no link is recorded.
+- `now` names each started sub-ticket, and each started Review of the ticket.
+- `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
+  last verdict up.
+
+**Which ticket a Review judged.** The keys that open its title decide: `Review DYD-1 …`,
+`Review r2: DYD-1 …`, `Review DYD-1 and DYD-2 …`. Without one it is the Review's parent, or, with no
+parent, its only linked ticket. So a Review that sits beside its ticket names it in its title. A Review
+under another Review is a seat of it and gives no verdict.
+
+**What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
+such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It
+reads `unknown` when no line does, when lines disagree, or when the newest round fits several tickets.
+An older verdict never stands in for it.
+
+**Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
+
+**Waiting on the user, as recorded in Linear (not verified).** Each open `HITL` ticket with its state and
+recorded holder, then each click request an open ticket records for a one-way PR. The request and its end are
+top-level comments on the change's ticket that open with one of these lines:
+
+```text
+Click requested: <PR URL>
+Click withdrawn: <PR URL>
+Click landed: <PR URL>
+```
+
+The newest line for a PR counts. A record that names no single PR, or two newest records that
+disagree, prints as `click unknown`.
+
+#### Digest
+
+`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
+and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
+`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
+closed work costs nothing; a closed blocker is looked up by its id.
+
+The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
+it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
+`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches.
+Both checks ignore case. Neither finding authorizes dispatch.
+
+The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
+its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
+
+| Kind | Finding |
+|---|---|
+| `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
+| `question-no-priority` | An open Project issue labelled `Question` with no priority. |
+| `unblocked` | An open, unassigned issue in the Project, or outside it and blocked from it, with at least one `blocks` relation into it and every blocker closed. For an issue outside, only the blockers in the Project are seen. |
+| `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
+
+A successful read exits `0`, findings or not. An argument that is not one Project UUID, slugId or
+Linear Project URL, and an unknown Project, are usage errors with exit `2`; the message names what
+Linear lacked. An API or network
+failure exits `2` with a message naming it. `DYDO_LINEAR_ENDPOINT` is the same test seam as for
+`dydo map`.
+
+---
+
+## Mode Command
+
+### dydo mode
+
+Show or set this machine's mode flags.
+
+```bash
+dydo mode show                 # list every flag with its value
+dydo mode set overnight on     # set one flag
+```
+
+The flags live in one file per user and machine, `dydo/mode.json` under the user's local application
+data (`%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux), so every project and agent on the machine
+reads the same values. One flag ships: `overnight`, `on` or `off`, default `off` while no store exists.
+When the store is there but corrupt or unreadable, `show` prints `overnight: unknown`, names the cause
+on stderr and exits `2`; the next `set` replaces it. `set` refuses an unknown flag or value with exit `2`
+and changes nothing, and a `set` that cannot write exits `2` and keeps the previous value. On success it
+prints every flag as `show` does.
+
+`dydo mode set` from an agent meets a built-in warn nudge that `dydo.json` cannot remove or weaken. The
+first try stops with the reminder: run this only if you are the chief of staff readying overnight
+mode or ending it; otherwise stop. On every host and direct guard invocation, the same command's
+retry passes the warning. Its marker uses the existing command-warn key: pattern hash and full
+command with whitespace runs normalized. A different command, including the opposite transition,
+gets its own warning. Hard blocks run before warnings and preserve their markers. The guard reads the
+command as the shell that runs it would, quotes, escapes, here-strings, heredocs and line
+continuations included, and splits it only on separators outside quotes. Claude Code's `Bash` tool runs
+bash and its `PowerShell` tool PowerShell; Codex, whose payload carries a `turn_id`, runs PowerShell on
+Windows and the user's shell elsewhere. A call whose shell is unknown, such as `Bash` from an unmarked
+hook on Windows, and any `cmd /c` string are read both as bash and as PowerShell or cmd would. A dydo call at command
+position meets the nudge: past environment assignments and wrappers such as `env -i`, `sudo`, `nohup`,
+`xargs` and the `&` call operator, as `dydo` under any path or case (`"C:/Program Files/dydo.exe"`,
+`DYDO.EXE`), `dotnet ...dydo.dll` or `dotnet run --` with no `--project` or one naming dydo or DynaDocs. The command string of `cmd /c`,
+`pwsh -Command`, `bash -c`, `eval` or `Invoke-Expression` and every `$(...)` or backtick substitution
+is read with that shell's rules, and `Start-Process dydo -ArgumentList "mode", "set", ...` counts too,
+as does an `@(...)` array or `(...)` group as the argument list. A PowerShell `<# ... #>` block comment is skipped. Arguments
+of any other program are text, so a commit message, a PR body or a here-string that mentions
+`dydo mode set`, even after a `;` inside the quotes, does not meet it. A command the guard cannot read,
+such as one with an unbalanced quote or one piping text into a shell, meets it whenever it contains
+dydo, mode and set in that order. The reminder applies equally to Claude, Codex, T3 and unknown
+hosts, independent of permission mode or hook marker. It prevents accidents, without authenticating
+the chief-of-staff role or proving human approval. After actual execution of either transition,
+independently run `dydo mode show` and verify the intended value before announcing activation or
+shutdown. A setter exit, intent, warning retry or schedule is insufficient. On failure or mismatched
+readback, report the transition incomplete and the observed state; report unknown if unreadable.
+
+---
+
+## Related
+
+- [CLI Commands Reference](./dydo-commands.md)

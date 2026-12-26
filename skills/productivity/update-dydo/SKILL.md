@@ -17,6 +17,14 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
+Report to the user even if you stop early. In every report, including step 4's "current" message,
+name the comparison release or explain why you couldn't identify it. Use only the evidence you
+have so far. For each skill file with upstream changes, project edits or exceptions, give
+the path and any exception, including exclusions. List which upstream changes were applied,
+which remain outstanding and which project edits were kept in that file. Say which comparisons
+remain unknown and why, including where evidence conflicts. Count only known unapplied upstream
+changes as outstanding. Limit "current" to files you proved current against that release.
+
 ## Steps
 
 1. **Fetch.** Clone https://github.com/bodnarbalazs/dydo into a temp directory outside the project.
@@ -24,10 +32,12 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 2. **New and CLI.**
    - New = the latest release tag: `gh release view -R bodnarbalazs/dydo --json tagName`. No
      signed-in `gh`: the newest `v*` tag by version in the clone's `git ls-remote --tags origin`,
-     skipping pre-releases (a `-` after the version) and peeled `^{}` refs.
-   - CLI = `dydo version`. Older than new: update it with the tool that installed it and tell the
-     user: `npm install -g dydo` when `npm ls -g dydo` lists it, `dotnet tool update -g dydo` when
-     `dotnet tool list -g` does. From here on `dydo` is the updated CLI.
+     skipping pre-releases (a `-` after the version) and peeled `^{}` refs. Read this skill at new:
+     when it differs from the text you follow, follow new's from step 1, plus any rule the
+     project added.
+   - CLI = `dydo version`. Older than new, or `npm ls -g dydo` lists it: follow
+     [Update the CLI](resources/cli.md), read at new, and tell the user. From here on `dydo` is the
+     updated CLI.
 3. **Reference install.** Make an empty temp folder outside the project, with no `dydo.json` in
    any folder above it, and run `cd <temp> && dydo init all` as one command: init installs into
    its working directory and in the project refuses as already initialized; the guard passes a
@@ -38,9 +48,11 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    copies; `git grep` at each tag finds them. The reference shows where each lands.
 4. **Bases.** The merge set is every file a tag up to new tells a project to copy in its
    `README.md`, or holds among its sources, paired with the project file where the README or the
-   reference puts it, except every upstream skill's **test tree**: a `test` or `tests` folder
-   inside a `skills/<category>/<name>/` folder the clone holds at new. dydo keeps and runs those
-   upstream; a project-only skill's tests stay the project's.
+   reference puts it, except every upstream skill's **test tree**: the files a tag up to new holds
+   in a `test` or `tests` folder inside a `skills/<category>/<name>/` folder. dydo keeps and runs
+   those upstream; every other test file under `skills/` is the project's and stays. Leave out
+   dydo's own `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
+   only through `init`'s sources.
 
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
@@ -48,8 +60,15 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    similarity is not ancestry.
 
    A **recorded update** to tag T is the commit setting `dydoVersion` to T, the commits its record
-   names with it, and that record (commit messages, PR). It proves T for the revision it left at a
-   file's path when any one of these holds:
+   names with it, and that record (commit messages, PR).
+
+   Check the project history before using any of the three proofs below. If the project's own
+   tailored skill or doc occupied the path before upstream first shipped the file, a recorded
+   update can establish the file's first base only if the record shows how the user chose to
+   handle the project and upstream versions at that path and how the update applied that choice.
+
+   Subject to that rule, the update proves T for the revision it left at a file's path when
+   any one of these holds:
    - **Written**: its commits wrote that revision, and the record lists the file, or a folder
      holding it, merged.
    - **Kept**: the record names the file kept.
@@ -63,18 +82,43 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
    new.
 
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
-   else skip it. A project file with no proven ancestor: list it for manual reconciliation, base
-   unknown, leave it. Every base new, nothing to add: tell the user the project is current; go to
-   step 7.
+   else skip it.
+
+   **Collision.** For each file in the merge set present at new, find the first tag that shipped
+   it, even if the project skipped that release. A collision exists if project history shows the
+   project's own tailored skill or doc already occupied that path and is still there with
+   neither a proven base nor a record of how the user chose to handle the two versions at
+   that path and how the update applied that choice.
+   Include collisions still unresolved from earlier updates.
+   Name the path and ask the user how to handle the two versions.
+   Leave the project file untouched until they decide. A skill collides as a whole folder: hold back
+   upstream's other files for it too.
+   In step 9, record each resolved path, how the user chose to handle the two versions there
+   and the actual outcome (kept, merged or taken from upstream, for example).
+   List unresolved paths as left to the user.
+
+   Leave any other project file with no proven ancestor alone and list it for manual
+   reconciliation, base unknown. If every base is new and there are no additions or collisions,
+   tell the user the project is current and go to step 7.
    **Old** (reported only) = `dydo.json`'s adopted release, else the commonest base, a guess.
 5. **Upgrade steps.** For each release after the oldest base, up to new, read the
    `## Upgrade steps` of its entry in the Releases list of `dydo/project/changelog/_changelog.md`
    at the new tag, else its Changed and Removed sections. A step about files applies to those
    whose base predates its release. Skip what this skill does: CLI install, merge, normalisations,
-   activation, adopt. Run each other step where its text puts it: acting on merge results, after
-   step 6; on `init` output or the new wiring, after step 7; else before step 6.
-6. **Merge** file by file, three ways: base = the file's step 4 base, ours = the project, theirs =
-   new tag. Upstream deletions are in the set, so the deletion rules fire.
+   activation, adopt; and any step that fetches an older copy of this skill. Where the steps of two
+   releases disagree, the newer release wins. Run each other step where its text puts it: acting on
+   merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
+6. **Merge** file by file. For each step 4 collision, follow only the user's decision about
+   the two versions at that path. Skip the path while they decide.
+
+   Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
+   and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
+
+   Give every file of the merge set its mode at new, which `git ls-tree -r <new>` shows. A copy made
+   with `git show <tag>:<path> > <path>` loses it, and earlier updates lost it that way, so a file
+   that differs from upstream only in mode has no project edit. Set `chmod +x` for `100755` and
+   `chmod -x` for `100644`. Where `git config core.fileMode` is `false`, as on Windows, set it in
+   the index: `git add --chmod=+x <path>`, or `--chmod=-x`.
 
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
@@ -89,12 +133,15 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
      dropped follows the deletion rule. Git's rename detection also pairs identical files across
      unrelated skills; a pair neither test confirms is a deletion plus an addition. Rename each
      live reference (instructions, skill text, entry file); keep historical records and quotations.
-   - New upstream file: add it.
+   - Add files step 4 classified as new upstream.
    - Upstream deleted it: remove it if the project never edited it; otherwise ask the user.
    - Project deleted a file upstream changed: ask the user.
    - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
      or deletes the file): follow the step instead of asking, and list it.
-   - A test tree (step 4) the project tracks: `git rm -r` it, edited or not, and list it.
+   - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
+     at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
+     holds the project's text: keep it, report it and ask the user, unless the last recorded update
+     says they kept it. Record their answer in step 9's report.
    - Remove directories the deletions leave empty.
    - A skill, or a doc under the docs root, that only the project has: leave it alone.
 
@@ -125,12 +172,21 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 8. **Prove.** The update is done only when all of these hold:
    - every link `setup-skills.mjs` makes into `skills/` resolves to a `skills/**/<name>/SKILL.md`
      (read its host folders from the script; it leaves other entries alone);
-   - every skill the new release added (rename targets included) and every project-only skill is
-     linked in each of those folders;
+   - every skill the new release added (rename targets included), `dydo-principles` aside, and
+     every project-only skill is linked in each of those folders;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
-   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists lies
-     in a project-only skill: the project tracks no upstream test tree;
+   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
+     project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
    - each protected file the user applied equals its merge result, line endings aside;
+   - every file of the merge set has new's mode, and each one without project edits new's blob too.
+     Stage the update, then compare `git ls-files -s -- <paths>` in the project with
+     `git ls-tree -r <new> -- <paths>` in the clone, each file paired as in step 4. Report every
+     mismatch with both sides, then repair it; a blob that differs only in line endings stays,
+     and so does a path left to the user;
+   - `dydo token-limit --base <the branch the update merges into>` exits 0. For an upstream file it
+     names, propose an entry in the project's token-limit ignore file: a `#` line with the reason,
+     vendored from dydo, then the exact path. Add it with the user's OK; keep the file whole. Any
+     other file it names is the user's to decide;
    - every Upgrade step step 5 kept is applied or listed for the user;
    - `dydo check` exits 0; warnings are fine;
    - every What to compare category is walked, each finding resolved or listed for the user;
@@ -141,7 +197,8 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
-   files left for them to decide; leftovers to delete; test trees removed; upgrade steps applied; project tweaks kept;
+   files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
+   token-limit entries added; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or
@@ -181,17 +238,20 @@ asking, and report each such case as a dydo defect with its repro.
 
 **Tooling.**
 - Adaptations of dydo's own tooling: project files, beyond the skills and docs it took, derived
-  from a dydo repo file at a tag up to new (a copy of `gap_check.py` or `run_tests.py`, say),
+  from a dydo repo file at a tag up to new (a copy of `code_check.py` or `run_tests.py`, say),
   whatever their name. Follow that file from each one's base (step 4) to new (`git log --follow`,
   `git diff --find-renames <base> <new>`); list upstream's edits, rename or deletion to carry over.
+  Upstream split the file, leaving a forwarder or nothing at its path: keep the project's copy
+  whole, with its edits. `git show --stat` on the commit that shrank the file names the split
+  files; compare the copy with them together, and list their changes.
 - CLI: `dydo version` equals new.
 - Skill projection: step 8's link lines.
 - Entry file: where the reference writes it; step 7's `init` warnings name others for the user.
 - Codex hook trust: the user confirms Codex trusted the changed hooks.
 
 **Skills.** In the clone,
-`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"`
-lists added and removed files, test trees left out; step 6's rename rule says which are moves. `skills/` at new
+`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"`
+lists added and removed files, test trees and `dydo-principles` left out; step 6's rename rule says which are moves. `skills/` at new
 against the project's shows the project-local ones.
 
 **Linear workspace.** Through whatever Linear connection the session has, read the team's label

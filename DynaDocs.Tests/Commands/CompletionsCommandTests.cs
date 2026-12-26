@@ -2,65 +2,36 @@ namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Commands;
 
-[Collection("ConsoleOutput")]
-public class CompletionsCommandTests
+[Collection("Integration")]
+public sealed class CompletionsCommandTests
 {
     [Fact]
-    public void Bash_ContainsCompleteDirective()
+    [Trait("Job", "trap: DYD-1523 top-level completion offered the unregistered command complete")]
+    public void Complete_FirstWord_OffersOnlyRegisteredPublicCommands()
     {
-        var output = CaptureOutput("bash");
+        var candidates = Candidates("1", "dydo");
+        var publicCommands = DydoRootCommand.Create().Subcommands
+            .Select(command => command.Name)
+            .Where(name => !name.StartsWith('_'))
+            .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Contains("complete -F _dydo_completions dydo", output);
-        Assert.Contains("_dydo_completions()", output);
-        Assert.Contains("COMPREPLY", output);
-    }
-
-    [Fact]
-    public void Zsh_ContainsCompdefDirective()
-    {
-        var output = CaptureOutput("zsh");
-
-        Assert.Contains("compdef _dydo_completions dydo", output);
-        Assert.Contains("compadd", output);
-    }
-
-    [Fact]
-    public void PowerShell_ContainsRegisterArgumentCompleter()
-    {
-        var output = CaptureOutput("powershell");
-
-        Assert.Contains("Register-ArgumentCompleter", output);
-        Assert.Contains("-CommandName dydo", output);
-        Assert.Contains("CompletionResult", output);
-    }
-
-    [Fact]
-    public void UnknownShell_ReturnsError()
-    {
-        var command = CompletionsCommand.Create();
-        var result = command.Parse("fish").Invoke();
-
-        Assert.Equal(2, result);
+        Assert.NotEmpty(candidates);
+        Assert.All(candidates, candidate => Assert.Contains(candidate, publicCommands));
     }
 
     [Theory]
-    [InlineData("bash")]
-    [InlineData("zsh")]
-    [InlineData("powershell")]
-    public void KnownShell_ReturnsSuccess(string shell)
+    [Trait("Job", "trap: DYD-1227 top-level completion omitted mode and statechart")]
+    [InlineData("mode")]
+    [InlineData("statechart")]
+    public void Complete_FirstWord_OffersCommand(string command)
     {
-        var command = CompletionsCommand.Create();
-        var result = command.Parse(shell).Invoke();
-
-        Assert.Equal(0, result);
+        Assert.Contains(command, Candidates("1", "dydo"));
     }
 
-    private static string CaptureOutput(string shell)
+    private static List<string> Candidates(params string[] words)
     {
-        return ConsoleCapture.Stdout(() =>
-        {
-            var command = CompletionsCommand.Create();
-            command.Parse(shell).Invoke();
-        });
+        var (code, stdout, _) = DydoCli.Run(["_complete", .. words]);
+        Assert.Equal(0, code);
+        return stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).ToList();
     }
 }

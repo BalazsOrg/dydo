@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapModel, connectedGroups, COMPONENT_PREFIX, type MapModel } from './mapModel';
+import type { Graph } from '../api/types';
+import { buildMapModel, NO_SIGNALS, type MapModel } from './mapModel';
 import { blocks, makeGraph, makeIssue, related } from './testIssues';
 
 const expanded = { collapsed: new Set<string>(), showRelated: false };
@@ -56,6 +57,54 @@ describe('buildMapModel plates', () => {
   });
 });
 
+describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
+  const should = [{ name: 'should', color: '#F5A623' }];
+  const quiet = { now: [], verdict: null, quiet: true };
+  const signals = (graph: Graph, collapsed: string[] = []) =>
+    Object.fromEntries(
+      buildMapModel(graph, { collapsed: new Set(collapsed), showRelated: false }).nodes.map(({ id, signals: { shoulds, blockers, quiet: silent } }) => [
+        id,
+        [shoulds, blockers.map((issue) => issue.id).join(), silent.map((issue) => issue.id).join()],
+      ]),
+    );
+
+  it('counts the open shoulds under a card at any depth, not itself or a closed one', () => {
+    const graph = makeGraph([
+      makeIssue('P', { labels: should }),
+      makeIssue('A', { parentId: 'P', labels: should }),
+      makeIssue('B', { parentId: 'P', labels: should, type: 'completed' }),
+      makeIssue('C', { parentId: 'A', labels: should, type: 'backlog' }),
+    ]);
+    expect(signals(graph)).toEqual({ P: [2, '', ''], A: [1, '', ''], B: [0, '', ''], C: [0, '', ''] });
+  });
+
+  it('names the open blockers of a card that sit outside the card holding it', () => {
+    // In P, A blocks B. From outside, X and the external E block B, D is a closed blocker, and P blocks its own C. S blocks P itself.
+    const graph = makeGraph(
+      [makeIssue('P'), ...['A', 'B', 'C'].map((id) => makeIssue(id, { parentId: 'P' })), makeIssue('X'), makeIssue('D', { type: 'completed' }), makeIssue('S')],
+      [blocks('A', 'B'), blocks('X', 'B'), blocks('E', 'B'), blocks('D', 'B'), blocks('P', 'C'), blocks('S', 'P'), related('X', 'A')],
+      [makeIssue('E', { project: null })],
+    );
+    const none = [0, '', ''];
+    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: none, X: none, D: none, S: none, E: none });
+    // Collapsed into P, that same block joins P with X on the top level: one group.
+    expect(signals(graph, ['P'])).toMatchObject({ P: none });
+  });
+
+  it('names an outside blocker once on the collapsed card that holds two tickets it blocks', () => {
+    const graph = makeGraph(
+      [makeIssue('Q'), makeIssue('P', { parentId: 'Q' }), makeIssue('A', { parentId: 'P' }), makeIssue('B', { parentId: 'P' }), makeIssue('Y')],
+      [blocks('Y', 'A'), blocks('Y', 'B')],
+    );
+    expect(signals(graph, ['P'])['P']).toEqual([0, 'Y', '']);
+  });
+
+  it('marks a card whose own work or a sub-ticket\'s has gone quiet', () => {
+    const graph = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('C', { parentId: 'A', type: 'started', work: quiet }), makeIssue('X', { work: quiet })]);
+    expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], C: [0, '', 'C'], X: [0, '', 'X'] });
+  });
+});
+
 describe('buildMapModel edges', () => {
   it('draws blocks from blocker to blocked, muted when the blocker is closed', () => {
     const graph = makeGraph(tree, [blocks('X', 'C'), blocks('A', 'X')]);
@@ -107,6 +156,7 @@ describe('buildMapModel edges', () => {
       closed: true,
       collapsed: false,
       descendants: 0,
+      signals: NO_SIGNALS,
     });
   });
 
@@ -116,94 +166,5 @@ describe('buildMapModel edges', () => {
     expect(buildMapModel(graph, expanded).nodes.some((node) => node.id === 'E')).toBe(false);
     const shown = buildMapModel(graph, { ...expanded, showRelated: true }).nodes.find((node) => node.id === 'E');
     expect(shown).toMatchObject({ kind: 'external', parentId: null, pickable: false });
-  });
-});
-
-describe('buildMapModel ELK input', () => {
-  it('feeds ELK fixed card sizes, plate padding and the tuned layout options', () => {
-    const outside = makeIssue('E', { project: null });
-    const { elk } = buildMapModel(makeGraph(tree, [blocks('E', 'X')], [outside]), expanded);
-    expect(elk.layoutOptions).toEqual({
-      'elk.algorithm': 'rectpacking',
-      'elk.aspectRatio': '1.7',
-      'elk.spacing.nodeNode': '60',
-      'elk.json.edgeCoords': 'ROOT',
-      'elk.json.shapeCoords': 'PARENT',
-    });
-    expect(elk.children?.[0]?.layoutOptions).toEqual({
-      'elk.algorithm': 'layered',
-      'elk.direction': 'RIGHT',
-      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.edgeRouting': 'ORTHOGONAL',
-      'elk.layered.mergeEdges': 'true',
-      'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-      'elk.layered.compaction.postCompaction.strategy': 'EDGE_LENGTH',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-      'elk.layered.spacing.edgeNodeBetweenLayers': '14',
-      'elk.layered.spacing.edgeEdgeBetweenLayers': '6',
-      'elk.spacing.nodeNode': '18',
-      'elk.spacing.edgeNode': '16',
-      'elk.spacing.edgeEdge': '8',
-      'elk.padding': '[top=0,left=0,bottom=0,right=0]',
-    });
-    const shapes = Object.fromEntries(
-      (elk.children ?? []).flatMap((group) => group.children ?? []).map(({ id, width, height, layoutOptions }) => [id, { width, height, layoutOptions }]),
-    );
-    expect(shapes).toEqual({
-      X: { width: 280, height: 96, layoutOptions: undefined },
-      E: { width: 230, height: 70, layoutOptions: undefined },
-      P: { width: undefined, height: undefined, layoutOptions: { 'elk.padding': '[top=130,left=18,bottom=18,right=18]' } },
-    });
-  });
-
-  it('groups by top-level issue and keeps each group\'s edges with that group, sub-issue edges included', () => {
-    const graph = makeGraph(
-      [...tree, makeIssue('Y'), makeIssue('Z'), makeIssue('W')],
-      [blocks('X', 'Y'), blocks('Y', 'Z'), blocks('C', 'W')],
-    );
-    const { elk } = buildMapModel(graph, expanded);
-    expect(elk.children?.map((group) => group.children?.map((child) => child.id))).toEqual([['X', 'Y', 'Z'], ['P', 'W']]);
-    expect(elk.children?.map((group) => group.edges?.map((edge) => edge.id))).toEqual([['blocks:X->Y', 'blocks:Y->Z'], ['blocks:C->W']]);
-  });
-
-  it('lays out each connected group layered to the right with plates holding their children', () => {
-    const { elk } = buildMapModel(makeGraph(tree, [blocks('X', 'C')]), expanded);
-    expect(elk.layoutOptions?.['elk.algorithm']).toBe('rectpacking');
-    const [group] = elk.children ?? [];
-    expect(group?.id).toBe(`${COMPONENT_PREFIX}0`);
-    expect(group?.layoutOptions).toMatchObject({ 'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' });
-    expect(group?.children?.map((child) => child.id)).toEqual(['P', 'X']);
-    const plate = group?.children?.[0];
-    expect(plate?.children?.map((child) => child.id)).toEqual(['A', 'B']);
-    expect(plate?.children?.[1]?.children?.map((child) => child.id)).toEqual(['C']);
-    expect(group?.edges).toEqual([{ id: 'blocks:X->C', sources: ['X'], targets: ['C'] }]);
-  });
-
-  it('puts unconnected issues in groups of their own', () => {
-    const { elk } = buildMapModel(makeGraph(tree), expanded);
-    expect(elk.children?.map((group) => group.children?.map((child) => child.id))).toEqual([['P'], ['X']]);
-  });
-
-  it('gives a collapsed plate a fixed size and no children', () => {
-    const { elk } = buildMapModel(makeGraph(tree), { collapsed: new Set(['P']), showRelated: false });
-    const plate = elk.children?.[0]?.children?.[0];
-    expect(plate).toMatchObject({ id: 'P', width: 280, height: 96 });
-    expect(plate?.children).toBeUndefined();
-  });
-
-  it.each([
-    ['plate to sub-issue', blocks('P', 'C')],
-    ['sub-issue to plate', blocks('C', 'P')],
-  ])('leaves an edge between a plate and its own sub-issue out of the layout (%s)', (_direction, relation) => {
-    const model = buildMapModel(makeGraph(tree, [relation]), expanded);
-    expect(model.edges).toHaveLength(1);
-    expect(model.elk.children?.flatMap((group) => group.edges ?? [])).toEqual([]);
-  });
-});
-
-describe('connectedGroups', () => {
-  it('joins linked ids and orders groups biggest first', () => {
-    expect(connectedGroups(['a', 'b', 'c', 'd', 'e'], [['d', 'e'], ['c', 'd']])).toEqual([['c', 'd', 'e'], ['a'], ['b']]);
-    expect(connectedGroups(['a', 'b', 'c'], [['a', 'b'], ['a', 'c']])).toEqual([['a', 'b', 'c']]);
   });
 });

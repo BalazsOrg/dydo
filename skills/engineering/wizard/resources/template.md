@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills wizard at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Wizard template
 
 Copy this code block into the wizard script. Author stages below the STAGES marker; the library is the pinned upstream source.

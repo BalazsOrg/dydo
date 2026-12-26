@@ -1,10 +1,5 @@
 namespace DynaDocs.Services;
 
-public record FormatValidationIssue(
-    string Message,
-    bool IsError
-);
-
 /// <summary>
 /// Globally off-limits patterns: they apply to every agent and block reads, writes and deletes.
 /// </summary>

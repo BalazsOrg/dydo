@@ -1,0 +1,32 @@
+name: safe-delete-windows
+description: Discover and run native archive tests under the facade cap
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version-file: DynaDocs.Tests/coverage/.python-version
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      env:
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+      with:
+        dotnet-version: '10.0.303'
+    - name: Provision patched .NET runtime
+      shell: pwsh
+      run: ./.github/workflows/provision-dotnet-runtime.ps1
+    - name: Enable symbolic-link refusal fixtures
+      shell: pwsh
+      run: |
+        $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+        New-Item -Path $key -Force | Out-Null
+        New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+    - name: Discover native archive tests within the facade memory cap
+      shell: pwsh
+      run: python DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- --filter $env:ARCHIVE_FILTER --list-tests
+    - name: Native archive guard proof
+      shell: pwsh
+      run: >-
+        python DynaDocs.Tests/coverage/code_check.py test --stack dotnet --
+        --filter $env:ARCHIVE_FILTER --logger 'trx;LogFileName=safe-delete-windows.trx' --logger 'console;verbosity=normal'
+        --results-directory '${{ github.workspace }}/TestResults/safe-delete-windows'

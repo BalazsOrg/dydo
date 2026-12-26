@@ -35,9 +35,10 @@ Call `dydo` directly from `PATH`; do not wrap it in `npx`, `dotnet run`, Python,
 
 ## Reviewed-intent failures
 
-Implementation needs a bounded Linear ticket contract and pinned governing plan/spec sections when
-applicable. Hold missing, ambiguous or conflicting intent and return it to the Captain or map holder
-for reconciliation.
+Implementation needs a bounded Linear ticket contract and the governing Decisions. For every
+section the contract draws on in the Project spec or any feature spec, check that the contract
+includes a frozen quote from that section and a link to it. Hold missing, ambiguous or conflicting
+intent and return it to the Captain or map holder for reconciliation.
 
 ## Validation failures
 
@@ -85,8 +86,9 @@ dydo has no Linear poller or mirror; its only Linear readers are the read-only `
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Only `dydo map` keeps
 anything: disposable saved maps, which can be deleted from the OS user's local application data
 `dydo/map` folder. Use the official Linear MCP,
-UI, API, or integrations for live work, including FutureFeatures. Git holds knowledge, proof and
-[temporary feature specs](../reference/feature-spec-convention.md).
+UI, API, or integrations for live work, including FutureFeatures. The Project spec and any
+separate [feature specs](../reference/feature-spec-convention.md) live in Linear.
+Git and dydo hold durable knowledge and proof.
 
 ## Related
 

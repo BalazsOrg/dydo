@@ -1,23 +1,32 @@
 """One native graph across real packages, with explicit source accounting."""
 import json
+import re
 from pathlib import Path
 
 from gate_inventory import TYPESCRIPT_OUTSIDE_ROOT
 from gate_run import result
 
 
-PACKAGE_ROOTS = {'.': '../..', 'DynaDocs.Tests/coverage': '.', 'DynaDocs.Tests/HostCanaries': '../HostCanaries',
-                 'npm': '../../npm'}
+PACKAGE_ROOTS = {'.': '../..', 'DynaDocs.Tests/coverage': '.', 'npm': '../../npm',
+                 'lint/eslint-plugin-dydo': '../../lint/eslint-plugin-dydo'}
 EXTENSIONS = {'.js', '.mjs', '.cjs'}
 ISSUES = ('files', 'exports', 'nsExports', 'duplicates', 'unresolved')
-# The statechart CLI loads a corpus view by path (--view FILE), as the corpus harness does for each
-# corpus folder that has one, so a view is a root of the graph as a host entry is.
-CORPUS_VIEWS = {f'skills/engineering/statechart/scripts/test/corpus/{name}/view.mjs' for name in (
-    'CounterView', 'Login', 'LoginGuarded', 'LoginParallel', 'MediaPlayer', 'MediaPlayerFixed',
-    'MediaPlayerProps', 'TwoPhase', 'TwoPhaseFixed')}
+# `dydo statechart --view FILE` loads a view by path, so a view is a root of the graph. It reads these exports
+# and refuses any other (VIEW_EXPORTS in the statechart package's frontends/view.ts).
+VIEW = re.compile(r'(claims/statechart/[^/]+|statechart/captain'
+                  r'|skills/engineering/statechart/scripts/test/corpus/[^/]+)/view\.mjs')
+VIEW_EXPORTS = {'state', 'step', 'group', 'colors', 'title'}
+# The driver in tests/coverage_metric_fixtures.py requires this one by path.
+REQUIRED = {'DynaDocs.Tests/coverage/javascript_coverage.cjs': {'join'}}
 HOST_ENTRIES = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_discovery.cjs',
-                'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs',
-                'run-host-canaries.mjs', 'openai-sse-provider.mjs', 'setup-skills.mjs', *CORPUS_VIEWS}
+                'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs', 'setup-skills.mjs',
+                'javascript_coverage.cjs',  # run by gate_adapter.py's coverage rows
+                # Run by hand, as statechart/captain/README.md "Check it" says.
+                'statechart/captain/check-chart.mjs', 'statechart/captain/check-register.mjs',
+                'statechart/captain/mutants.mjs',
+                'tools/skill-canvas/page/main.mjs',  # joined into the page by skillcanvas/page.py
+                'tools/skill-canvas/test/browser-check.mjs',  # run by tools/skill-canvas/check
+                'skills/productivity/animatic/scripts/animatic.mjs'}  # run by hand, as its SKILL.md says
 # The statechart launchers run statechart.ts, dydo runs native-entry.ts, statechart.ts and windows.ts
 # spawn worker.ts and windows-cleanup.ts by path, and the replay tests name test/java.ts as JAVA.
 STATECHART_ENTRIES = {'statechart.ts', 'native-entry.ts', 'worker.ts', 'windows-cleanup.ts', 'test/java.ts'}
@@ -51,7 +60,7 @@ def _project_source(root, path, spec, config):
     folder, local = source_owner(root, path, spec['packages'])
     workspace = config['workspaces'][spec['packages'][folder]]
     workspace['project'].append(local)
-    if '.test.' in local or local in spec['entries']:
+    if '.test.' in local or local in spec['entries'] or (spec['entries'] is HOST_ENTRIES and VIEW.fullmatch(path)):
         workspace['entry'].append(local)
     return {'path': path, 'workspace': folder, 'local': local, 'supported': Path(local).suffix in spec['extensions']}
 
@@ -122,6 +131,12 @@ def issue_findings(root, paths, rows):
     return findings
 
 
+def read_by_name(finding):
+    """An export another program reads from a file it loads by path, which no import can show."""
+    names = VIEW_EXPORTS if VIEW.fullmatch(finding['path']) else REQUIRED.get(finding['path'], ())
+    return finding['gate'] == 'knip-exports' and finding['diagnostic'].get('name') in names
+
+
 def normalize_report(root, model, rows):
     root = Path(root).resolve()
     findings, errors = [], list(model['errors'])
@@ -135,7 +150,9 @@ def normalize_report(root, model, rows):
                 raise ValueError('Native issue counters disagree with detailed report')
     except (ValueError, KeyError, TypeError) as error:
         errors.append({'message': str(error)})
-    return result({'model': model, 'native': rows}, findings, errors)
+    held = [item for item in findings if read_by_name(item)]
+    return result({'model': model, 'native': rows, 'readByName': held},
+                  [item for item in findings if item not in held], errors)
 
 
 def _judged_paths(runner, graph):
@@ -167,7 +184,7 @@ def collect_knip(runner, graph='javascript'):
         return result({'model': model}, errors=[*model['errors'], {'message': 'Native Knip execution failed', 'command': row}])
     rows = [json.loads(line) for line in Path(row['stdout']).read_text(encoding='utf-8').splitlines() if line.strip()]
     answer = normalize_report(runner.root, model, rows)
-    if row['exit_code'] == 1 and not answer['findings']:
+    if row['exit_code'] == 1 and not (answer['findings'] or answer['facts']['readByName']):
         answer['errors'].append({'message': 'Native Knip failed without accounted issues', 'command': row})
         answer['status'] = 'error'
     return answer

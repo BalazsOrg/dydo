@@ -7,8 +7,8 @@ public static class CompletionProvider
     private static readonly string[] TopLevelCommands =
     [
         "check", "fix", "index", "init", "adopt", "graph", "guard",
-        "completions", "complete", "validate", "gap-check", "map", "survey", "clean", "pr-ready", "merge",
-        "version", "help"
+        "completions", "validate", "code-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
+        "archive", "mode", "statechart", "usage", "version", "help"
     ];
 
     private static readonly string[] GuardActions = ["edit", "write", "delete", "read"];
@@ -19,6 +19,8 @@ public static class CompletionProvider
         ["init"] = ["claude", "codex", "all", "none"],
         ["completions"] = ["bash", "zsh", "powershell"],
         ["graph"] = ["stats"],
+        ["test"] = ["gate", "dashboard"],
+        ["archive"] = ["branch", "worktree", "list", "restore"],
     };
 
     private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = new()

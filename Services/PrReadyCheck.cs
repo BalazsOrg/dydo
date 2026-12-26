@@ -1,5 +1,8 @@
 namespace DynaDocs.Services;
 
+using System.Text;
+using DynaDocs.Utils;
+
 /// <summary>
 /// <c>dydo pr-ready</c>: a PR shows what its branch holds on the remote, so the tree must be clean and
 /// HEAD must equal its upstream before a PR is opened or readied. The comparison reads the local
@@ -12,15 +15,19 @@ internal static class PrReadyCheck
 
     /// <summary>
     /// Every reason the tree at <paramref name="directory"/> is not ready, or null when it is not a git
-    /// work tree (or git cannot run).
+    /// work tree. A git that cannot start is a reason: nobody can tell what the tree holds.
     /// </summary>
     public static List<string>? TreeProblems(string directory)
     {
-        if (!GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree").Text.StartsWith("true", StringComparison.Ordinal))
+        var inside = GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree");
+        if (!inside.Started)
+            return [inside.Unchecked];
+        if (!inside.Text.StartsWith("true", StringComparison.Ordinal))
             return null;
 
         var problems = StatusProblems(GitRunner.Run(directory, "status", "--porcelain=v1", "-z", "--untracked-files=all"));
         problems.Add(UpstreamProblem(directory));
+        problems.AddRange(EvidenceProblems(directory));
         return [.. problems.OfType<string>()];
     }
 
@@ -63,9 +70,91 @@ internal static class PrReadyCheck
             return "HEAD has no upstream; push the branch with git push -u";
 
         var name = upstream.Text.Trim();
-        var counts = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Text.Split();
-        return counts is ["0", "0", ..]
-            ? null
-            : $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); push or pull until they match";
+        var compared = GitRunner.Run(directory, "rev-list", "--left-right", "--count", "HEAD...@{upstream}");
+        var counts = compared.Text.Split();
+        if (!compared.Ok || counts.Length < 2)
+            return $"HEAD cannot be compared with its upstream {name}: {compared.Error}";
+        if (counts is ["0", "0", ..])
+            return null;
+        // It holds no path, since the caller names the tree. A plain merge would replace an ignored file in
+        // its way, and one naming no upstream may take another target than the one compared here.
+        var remedy = counts is ["0", ..]
+            ? "if that tree is clean, run in it: git merge --ff-only --no-overwrite-ignore \"@{upstream}\""
+            : "push or pull until they match";
+        return $"HEAD differs from its upstream {name} ({counts[0]} ahead, {counts[1]} behind); {remedy}";
     }
+
+    private static readonly HashSet<string> OutputFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "artifacts", "coverage", "evidence", "logs", "receipts", "testresults"
+    };
+
+    public static List<string> EvidenceProblems(string directory)
+    {
+        var root = GitRunner.Run(directory, "rev-parse", "--show-toplevel");
+        if (!root.Ok) return [];
+        var gitRoot = root.Text.Trim();
+        string? prefix;
+        // The guard runs this check inside its fail-open decision, so a dydo.json it cannot read
+        // must come back as a problem, never as a throw.
+        try { prefix = ChangelogPrefix(directory, gitRoot); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return [ex.Message];
+        }
+        if (prefix == null) return ["cannot inspect changelog gate evidence: docs root is missing or outside this repository"];
+        var tracked = GitRunner.Run(gitRoot, "ls-files", "--stage", "-z", "--", ":(top,literal)" + prefix);
+        if (!tracked.Ok) return [$"cannot inspect changelog gate evidence: {tracked.Error}"];
+
+        List<string> problems = [];
+        foreach (var entry in tracked.Entries)
+        {
+            var split = entry.IndexOf('\t');
+            var path = entry[(split + 1)..];
+            var fields = entry[..split].Split(' ');
+            if (fields[0] != "100644" || IsEvidencePath(path[prefix.Length..]))
+                problems.Add(ReceiptProblem(path));
+            else
+            {
+                var blob = GitRunner.Run(gitRoot, "cat-file", "blob", fields[1]);
+                if (!blob.Ok) problems.Add($"cannot inspect changelog record {path}: {blob.Error}");
+                else if (!IsText(blob.Output)) problems.Add(ReceiptProblem(path));
+            }
+        }
+        return problems;
+    }
+
+    private static string? ChangelogPrefix(string directory, string gitRoot)
+    {
+        var project = PathUtils.FindProjectRoot(directory);
+        if (project == null) return "dydo/project/changelog/";
+        // A containing dydo project can belong to an enclosing repository instead.
+        var owner = GitRunner.Run(project, "rev-parse", "--show-toplevel");
+        if (!owner.Ok || owner.Text.Trim() != gitRoot) return "dydo/project/changelog/";
+        var docs = DocsFolder.RootOf(project);
+        // Git resolves symlinked ancestors before reporting a repository-relative prefix.
+        var location = GitRunner.Run(docs, "rev-parse", "--show-toplevel", "--show-prefix");
+        var lines = location.Text.Replace("\r\n", "\n").Split('\n');
+        return location.Ok && lines.Length >= 2 && lines[0] == gitRoot
+            ? lines[1] + "project/changelog/"
+            : null;
+    }
+
+    private static bool IsEvidencePath(string path) =>
+        !path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
+        path.Split('/').SkipLast(1).Any(OutputFolders.Contains);
+
+    private static bool IsText(byte[] bytes)
+    {
+        if (bytes.Contains((byte)0)) return false;
+        try
+        {
+            _ = new UTF8Encoding(false, true).GetCharCount(bytes);
+            return true;
+        }
+        catch (DecoderFallbackException) { return false; }
+    }
+
+    private static string ReceiptProblem(string path) =>
+        $"committed/staged gate evidence: {path}; keep only human-written Markdown records in the changelog; store gate output outside Git";
 }

@@ -76,11 +76,17 @@ again. Another checkout, an unknown run, a concurrent drive or a symlink/junctio
 ```text
 python skills/engineering/verify-dydo/scripts/control_dydo.py drive --run RUN --journey init-docs
 python skills/engineering/verify-dydo/scripts/control_dydo.py drive --run RUN --journey guard
+python skills/engineering/verify-dydo/scripts/control_dydo.py drive --run RUN --journey worker-lane
 python skills/engineering/verify-dydo/scripts/control_dydo.py drive --run RUN --journey activation
+python skills/engineering/verify-dydo/scripts/control_dydo.py drive --run RUN --journey archive
 ```
 
 Only these named journeys exist. There is no arbitrary shell/CLI passthrough. Dangerous commands
-and mode setters appear only in guard stdin payloads. The installed Claude marker is read from
+and mode setters in guard journeys appear only in stdin payloads. The archive journey executes
+real deletion only in its own disposable local repository, then prunes source objects and restores
+the staged-only and working versions, ignored binary and empty directory. It uses the installed
+candidate CLI and retains each command's receipt. This driver remains Windows-only; Linux archive
+proof uses the executable SafeDelete test journeys. The installed Claude marker is read from
 the fixture's real init output; synthetic events prove the host-independent warning/retry protocol,
 never role authentication, human approval or the live officer workflow.
 
@@ -93,7 +99,8 @@ Each command's adjacent directory retains raw streams and `result.json`: root id
 descendant handles, job accounting, failure category and cleanup confirmation. Timeout/interruption
 receipts point to these partial streams. Abrupt owner termination closes its job, but cannot promise
 a final receipt or scratch cleanup; inspect retained evidence before recovery. Init checks generated-file hashes and proves
-a broken link fails then passes after restoration. Guard checks a sentinel survives. Activation
+a broken link fails then passes after restoration. Guard checks a sentinel survives. Worker-lane records each sub-agent verdict in
+`worker-lane-verdicts.json`. Activation
 records its protocol-only limit; parser seam readback belongs to the separately named .NET tests.
 
 Keep RUN/evidence and the candidate source SHA together in the handoff. The retained

@@ -4,6 +4,7 @@ obj/
 /nupkg/
 /packages/
 riderModule.iml
+.idea/
 /_ReSharper.Caches/
 
 nul
@@ -12,8 +13,6 @@ DynaDocs.sln.DotSettings.user
 # Host-local files stay local. Canonical skills are authored in /skills; setup-skills.mjs
 # creates the ignored host discovery projections without hiding other host configuration.
 .claude/*
-!.claude/agents/
-!.claude/workflows/
 !.claude/settings.json
 /.claude/skills/
 /.agents/skills/
@@ -25,6 +24,12 @@ dydo/_system/.local/
 
 # Static-gate Python environment, provisioned per checkout from DynaDocs.Tests/coverage/requirements.lock
 /.static-gates/
+
+# Worktree-local venv holding the pinned DYTEST (dydo-commands-utilities.md, dydo test)
+/.venv-dytest/
+
+# DYTEST evidence: results, history, cache and scratch named by dytest.profile.json
+/.dytest/
 
 /DynaDocs.Tests/coverage/report
 /DynaDocs.Tests/coverage/results
@@ -44,3 +49,18 @@ dydo/_system/.local/
 
 # Claude Code personal settings (machine-local, wired by 'dydo init claude --join')
 .claude/settings.local.json
+
+# Changelog stores human-written Markdown only; gate receipts stay outside Git.
+/dydo/project/changelog/**
+!/dydo/project/changelog/**/
+!/dydo/project/changelog/**/*.md
+/dydo/project/changelog/**/artifacts/
+/dydo/project/changelog/**/coverage/
+/dydo/project/changelog/**/evidence/
+/dydo/project/changelog/**/logs/
+/dydo/project/changelog/**/receipts/
+/dydo/project/changelog/**/testresults/
+
+# Skill canvas dev tool: fetched skill libraries and the generated page
+/tools/skill-canvas/.cache/
+/tools/skill-canvas/out/

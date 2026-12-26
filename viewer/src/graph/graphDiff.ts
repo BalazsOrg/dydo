@@ -1,7 +1,7 @@
 import type { Graph, Issue, Relation } from '../api/types';
 import { pickableIds } from './rules';
 
-export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable';
+export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'work';
 
 /** A blocking relation: `from` blocks `to`. */
 export interface Block {
@@ -41,33 +41,6 @@ export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   };
 }
 
-function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[] {
-  const differs: [ChangedField, boolean][] = [
-    ['state', was.state.name !== now.state.name || was.state.type !== now.state.type || was.state.color !== now.state.color],
-    ['assignee', was.assignee !== now.assignee],
-    ['title', was.title !== now.title],
-    ['parent', was.parentId !== now.parentId],
-    ['labels', labelSet(was) !== labelSet(now)],
-    ['pickable', pickable],
-  ];
-  return differs.filter(([, differ]) => differ).map(([field]) => field);
-}
-
-/** The issue's labels by name and colour, in a fixed order, so reordering is no change. */
-function labelSet(issue: Issue): string {
-  return JSON.stringify(issue.labels.map(({ name, color }) => `${color} ${name}`).sort((a, b) => a.localeCompare(b)));
-}
-
-function issuesById(graph: Graph): Map<string, Issue> {
-  return new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
-}
-
-function blocksOf(relations: Relation[]): Map<string, Block> {
-  return new Map(
-    relations.filter((relation) => relation.type === 'blocks').map(({ from, to }) => [`${from}->${to}`, { from, to }]),
-  );
-}
-
 /** The toolbar notice after a refresh, e.g. `3 changed · 1 new · 1 removed`. */
 export function describeDiff(diff: GraphDiff): string {
   const counts: [number, string, string][] = [
@@ -79,4 +52,32 @@ export function describeDiff(diff: GraphDiff): string {
   ];
   const parts = counts.filter(([count]) => count > 0).map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
   return parts.length === 0 ? 'No changes' : parts.join(' · ');
+}
+
+function issuesById(graph: Graph): Map<string, Issue> {
+  return new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
+}
+
+function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[] {
+  const differs: [ChangedField, boolean][] = [
+    ['state', was.state.name !== now.state.name || was.state.type !== now.state.type || was.state.color !== now.state.color],
+    ['assignee', was.assignee !== now.assignee],
+    ['title', was.title !== now.title],
+    ['parent', was.parentId !== now.parentId],
+    ['labels', labelSet(was) !== labelSet(now)],
+    ['pickable', pickable],
+    ['work', JSON.stringify(was.work) !== JSON.stringify(now.work)],
+  ];
+  return differs.filter(([, differ]) => differ).map(([field]) => field);
+}
+
+/** The issue's labels by name and colour, in a fixed order, so reordering is no change. */
+function labelSet(issue: Issue): string {
+  return JSON.stringify(issue.labels.map(({ name, color }) => `${color} ${name}`).sort((a, b) => a.localeCompare(b)));
+}
+
+function blocksOf(relations: Relation[]): Map<string, Block> {
+  return new Map(
+    relations.filter((relation) => relation.type === 'blocks').map(({ from, to }) => [`${from}->${to}`, { from, to }]),
+  );
 }

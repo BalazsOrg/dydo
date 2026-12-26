@@ -9,6 +9,7 @@ Documentation is agents' long-term memory: a source of truth that outlives every
 guiding light through the fog of implementation. Keep it true — a stale doc misleads everyone who
 comes after you.
 
+- [law/](law/_law.md) - dydo's product law and the pending tech law.
 - [understand/](understand/_understand.md) - what this project is and how it is built: start at
   [about](understand/about.md), what this project stands for.
 - [guides/](guides/_guides.md) - how to work here: the procedures and standards work is held to.
@@ -21,5 +22,5 @@ comes after you.
   work graph, fog and question tickets, roles and skills, evidence - and the retired PM terms to avoid.
 - [glossary.md](glossary.md) - this project's own domain vocabulary.
 
-About to write or edit any doc? [Writing docs](reference/writing-docs.md) is the contract it is
+About to write or edit any doc? [Writing docs](reference/writing-docs.md) is the standard it is
 held to.

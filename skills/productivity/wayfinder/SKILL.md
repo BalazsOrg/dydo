@@ -3,27 +3,18 @@ name: wayfinder
 description: Fog in a Project map or inside one ticket. Chart the visible route as Wayfinding Tickets and resolve them one at a time until the destination is reached.
 ---
 
-<!-- Adapted from mattpocock/skills wayfinder at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Wayfinder
 
-The destination is known, but the route is wrapped in **fog**. Wayfinding finds that route; it does
-not charge at the destination. The map holds the low-resolution view, and its **Wayfinding Tickets**
-clear one part of the route at a time.
-
-The **map holder** charts and grills. A Project's map holder is the user, driving the map in his
-own session, or an admiral the user invoked, until the user takes the map back; the Project
-description names the current holder. A Ticket Captain may chart local fog inside one approved
-delivery outcome.
+Wayfinding clears **fog** on the route to a known destination.
+Only the captain on the governing Wayfinding ticket holds the Project map.
+The coordinator staffs and sequences work. Delivery captains resolve local fog within one approved outcome.
 
 For a communication protocol, from the repository root read only the Communication and evidence section in `dydo/reference/linear-workspace-standard.md`, not the whole workspace standard.
 
 ## Chart as you go
 
-Wayfinder advances large work one manageable step at a time.
-Ticket Captains deliver clear Tasks; Wayfinding Tickets clear the fog blocking what comes next.
-Defer later decisions until delivery reveals the facts they need.
-The map is complete at the destination, with no open Tasks or unresolved fog.
+Ticket Captains deliver Tasks end to end. Wayfinding Tickets clear fog one step at a time.
+Defer decisions that need delivery facts. Finish at the destination with no open Tasks or fog.
 
 ## Refer by name
 
@@ -32,13 +23,11 @@ inside that name. Titles scan; walls of bare keys do not.
 
 ## The map
 
-At Project scale, the Linear Project description is the whole map at low resolution. It indexes; each
-Wayfinding Ticket stores its own context and resolution. Link shared feature anchors following
-`dydo/reference/feature-spec-convention.md`, read from the repository root when creating or changing one.
-Open tickets are found through Linear queries.
+The Linear Project description indexes the map. Query Linear for open tickets.
+Keep each call's context and resolution on its Wayfinding ticket.
 
 ```markdown
-**Map holder:** <the user, or the admiral the user invoked; rewritten when the map changes hands>
+**Map holder:** [<governing Wayfinding ticket title and key>](Linear URL) <verified captain's T3 thread link or vacant>
 
 ## Destination
 
@@ -54,70 +43,94 @@ Open tickets are found through Linear queries.
 
 ## Not yet specified
 
-<!-- see "Fog of war": in-scope fog you can't create a ticket for yet; graduates as the frontier advances -->
+<in-scope fog you cannot ticket yet ("Fog of war"); it graduates as the frontier advances>
 
 ## Out of scope
 
-<!-- see "Out of scope": work ruled beyond the destination; closed, never graduates -->
+<work ruled beyond the destination ("Out of scope"); closed, never graduates>
 ```
 
-At delivery scale, the parent Task is the local map; the Project's map holder should already have
-cleared most of its fog. If delivery reveals more, the Captain creates a direct Wayfinding Sub-ticket
-and records its resolution on it. Anything that could affect another ticket, a shared
-contract, or the Project map is escalated to the Project's map holder instead.
+Match current ticket T3 links to accepted dispatches by “One dispatcher”.
+Keep pending updates on original tickets. After recovery or transfer check Delivery receipts.
+Send only missing updates to verified recipients.
+
+As coordinator, on every wake and before handover check the governing ticket for map completion
+comments. Skip recorded handovers. For an outstanding comment, in one Project edit update
+**Map holder** and permanently link the comment to that outcome in Resolutions so far.
+On every handover, record the authorised key with the verified thread or **vacant**.
+Preserve separate assignments. Holds preserve ownership. Transfer ends prior authority.
+Before each Project map decision, edit or delivery to the holder, match key and thread against
+Project, ticket and dispatch. Only that captain governs. On vacancy or doubt keep affected work pending.
+
+Record local fog and its resolution on a direct Wayfinding Sub-ticket of the parent Task.
+Within one approved outcome, send changes to your contract or a sibling's to your immediate officer
+for re-cut. If that's the coordinator, it opens a Wayfinding ticket for a fresh captain
+by “Too big for one agent” in `/coordinator`, even during vacancy. Route effects on other outcomes,
+shared Project contracts, spec or map through the coordinator to the holder. At level 0 use Ask instead.
+
+**Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
+by Ask in `/ticket-captain`. Link the keys your officer returns.
 
 ## Tickets
 
-The map contains both Tasks and Wayfinding Tickets. Tasks are the route someone builds; a Ticket
-Captain owns each one end to end. Wayfinding Tickets clear the fog around that route.
+Each ticket has a name, Linear key and URL. Its body gives one session's outcome
+and a level by “Your level” in `/ticket-captain`.
+Use Linear's native dependencies. The **frontier** is open, unassigned work ready to start.
 
-Each ticket has a name, Linear key, and URL. Its body carries one outcome sized to one agent session.
-Assignment is the claim: assign it first, before any work, so concurrent sessions skip it.
+**Holds.** At selection, immediately before claim or dispatch and on every resume, re-read the
+Linear ticket and, for reviews, the ticket judged. Skip work under any applicable hold by “One dispatcher”.
+Check readiness by [Waiting work](resources/waiting-work.md), even for `pickable` tickets.
+Before pickup check for held returns and unfinished recovery, even in Todo. Leave both to the immediate officer by
+“One dispatcher” and “Recover a ticket” in
+`skills/roles/officers/coordinator/SKILL.md` from the repository root.
 
-Blocking uses Linear's native dependency relationship: essential because it renders the frontier
-visually in Linear, so the user sees what is takeable without opening the map. A ticket is
-**unblocked** when every ticket blocking it is closed; the **frontier** is the open, unblocked,
-unassigned tickets at the edge of the known.
+Claim an eligible ticket by assignment before starting work.
 
 The resolution is recorded as a named evidence comment using the `DECIDED` form in the communication
 protocol. Assets created while resolving a ticket are linked from it, not pasted in.
 
-For the Project's map holder, contracts are tickets under the Project; for a captain they are
-Sub-tickets under its ticket. The same Types, statuses and chain hold. The captain specifies its parent before naming
-disjoint parallel lanes, and each merging lane or ticket gets its own Merge Sub-ticket in order, except an atomic ticket's own merge into main.
+The holder charts and re-charts the Project, contracts `uncontracted` tickets and runs the release harvest.
+The holder defines Project contracts as tickets under the Project.
+Delivery captains specify local contracts as Sub-tickets under their ticket.
+In each ticket description, freeze a quote from every governing spec section and link that section.
+The same Types, statuses and chain hold. The captain specifies its parent before naming
+disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
 
 ## Ticket Types
 
-Every captain-held ticket carries Mode **HITL** (human in the loop, worked _with_ a human who speaks for themselves)
-or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the
-agent never stands in for the user's side of it (a grilling agent that answers its own questions has
-broken this).
+Each captain-held ticket is **AFK** (agent alone) or **HITL** (human in the loop).
+Only a live exchange resolves HITL work. Never answer for the user.
 
 - **Task** (HITL or AFK): the role a captain-held ticket plays on the map, as the standard defines
-  it. Its Ticket Captain and crew carry it through its contract, production, review, and its Merge
-  Sub-ticket.
-- **Research**: Reading documentation, third-party APIs, or local resources like knowledge
-  bases to surface a fact a decision waits on. Resolved by a subagent that calls the Skill tool with
-  "research". Use when authoritative evidence, inside or outside the repository, can settle the fact.
+  it. Its Ticket Captain, and the captains it dispatches, carry it through its contract, production,
+  review, and its merge.
+- **Research**: When authoritative sources can settle a fact, the Wayfinding captain sends a fresh
+  `/ticket-captain` by “One dispatcher” to answer it by `/research`.
+  At level 0 pass the need to your officer by Ask instead.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
   artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
   question.
-- **Grilling**: Conversation. The default case. Always call the Skill tool twice, for
-  "grilling" and "domain-modeling".
-- **Question**: One prepared human choice that authoritative sources and the other ticket types
-  cannot settle. The ticket carries the homework, credible options, trade-offs, and recommendation.
-- **Enablement** (HITL or AFK): the access, environment, credentials or material other work needs,
-  as the standard defines it: nothing to decide, prototype, or research, but the work is blocked
-  until it is done. Signing up for a service so its API can be judged, provisioning access, moving
-  data so its shape can be seen. This is the one Wayfinding type that _does_ rather than decides.
+- **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
+- **Question**: one call. Label it `research` (AFK) or `his-call` (HITL). Follow [Question stages](resources/questions.md)
+  at opening, research and handoff, including level 0. Old `council` tickets are for recovery only.
+- **Enablement** (HITL or AFK): supply the access, environment, credentials or material
+  other work needs. The work waits until the need is met.
 
-A captain drives Enablement alone where it can (AFK); for human-only steps it uses `wizard` in
-a top-level HITL session. Prototype also has a captain; Research, Grilling and Question stay with
-the map holder. Resolved when the work is done; the answer records what was done and any resulting
-facts (credentials location, new URLs, row counts) later tickets depend on.
+Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
+`/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
+Prototype also has a captain. Record completed Enablement work on its ticket with the facts
+later tickets need, such as credentials location, new URLs and row counts.
+
+Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
+
+**HITL queue.** Check [council readiness](resources/council-readiness.md) for `his-call`.
+Pass eligible `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and
+Enablement tickets to the Project coordinator's queue by existing key. Only the coordinator
+reserves its one turn and dispatches a fresh envoy by “4. Route out every judgement”
+in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
 
@@ -143,19 +156,91 @@ answer it now.
 **Not yet specified** excludes what is already resolved (Resolutions so far), what is already a live
 ticket, and what is out of scope.
 
-### Discovery before Question
+## Who decides
 
-Search the governing Decision Records, Project plan, specifications, documentation, standards, code,
-tests, and prior answers first. Use Research, Prototype, Grilling, or Enablement where they can clear
-the fog. `Question` is the last rung: create it only when human judgment still remains.
+Check each item at intake and before asking or forwarding, even after preparation.
 
-Fog can surface through several hands:
+1. Check the user's latest recorded words, the brief's truth documents, statechart, spec and
+   decision records in order. Verify Question answers by “One dispatcher”. Apply and cite the first
+   answer that settles the call.
+2. Route another agent's work to that agent. Within your authority settle reversible calls with one clear answer.
+   For competing options with trade-offs require [preparation](resources/chair.md) before asking.
+   Independent reviewers rule on findings, including nits. If none owns an unruled finding,
+   ask the officer for a review of that finding alone.
+3. If the call stays open and no agent owns it, finish this sentence privately before asking the user.
+   “Only the user can decide this because…”
+   Name the consequence only they can accept or the authority reserved to them.
+   If you cannot, keep the work with the agents. For permissions, follow “One dispatcher”.
+4. Say what each item means in plain words before its identifier. For a choice, explain what
+   changes, the credible alternatives and their costs, and which you recommend and why.
+
+## One dispatcher
+
+Apply “Holds” and recheck scope, owner and work before asking, acting or resuming, even after
+delays or restarts. Record only non-sensitive references.
+
+At startup and on every wake, first reconcile [launches and wakes](resources/dispatch.md),
+[deliveries](resources/delivery.md) and [liveness findings](resources/findings.md),
+including past handoffs with no outcome, even with no new message or survey finding.
+
+**Held returns come first.** Handle `handed back <KEY>: held` before the ordinary Wait and Ask
+branches, including an unanswered Question. Preserve the assignment and thread. Skip the held
+work without recutting, replacing, resetting or escalating it. Continue unaffected work.
+
+On each wake and before pickup check the ticket, dispatch record and host for held returns,
+even without a finding or claim. Match the original launch. A held return does not count as a stop.
+After all applicable holds are validly released the immediate officer follows [Dispatch](resources/dispatch.md).
+Check results below, follow active work or resume the same assignment if still needed.
+Leave uncertain work pending. Skip ordinary handback even if release preceded the reply.
+
+Before Wait, Ask or using any answer, follow [Question returns](resources/question-return.md).
+Stop for answers with unverified FAIL evidence. On receipt, release, transfer, restart and every wake reconcile
+[Questions](resources/questions.md) and [Enablements](resources/waiting-work.md) by member,
+even in closed wrappers or without a message.
+
+**Sender.** Use [Dispatch](resources/dispatch.md) for permissions, launches and wakes,
+[Delivery](resources/delivery.md) for results and [Liveness findings](resources/findings.md) for handoffs.
+Name each Question's stage. Include this in research briefs and wakes, even old council resumes.
+
+> Read `skills/productivity/wayfinder/resources/questions.md` from the repository root.
+> Prepare trade-offs by “As council chair”. At level 0 open no tickets, send no subcaptains
+> and pass remaining calls and evidence to your officer by Ask.
+
+Copy the whole block below into every `/ticket-captain` brief and explicit wake, including
+leaves, replacements, same-thread resumes with old briefs and level raises. Give the dispatch
+reference, Project, ticket and scope. For a review name the judged ticket, candidate, round and role.
+
+> Re-read your Linear ticket before pickup, on every wake (late reply, restart or level raise
+> included) and before assignment, work, sends or status and record changes.
+> Reviewers also re-read the ticket judged each time. Apply only holds covering your work.
+> An activation-only hold allows source review. Each applicable hold lasts until its authorised
+> owner records release there after its condition is met. While held, do no work, change
+> nothing and return `handed back <KEY>: held` to your officer.
+>
+> Before pickup and on every wake, verify your current ownership and scope against Linear and
+> the host. Check pending, active and completed work for this Project, ticket and candidate.
+> For a wrapper, match each assigned member and need. Prior reports cover only handled needs.
+> Across Reviews match Project, ticket judged, candidate, round and role. Identify your own
+> accepted assignment by its reference. Continue it only if still yours and needed. A different
+> required role is separate work. If superseded, already done, duplicated or uncertain, stop
+> and report to your officer without repeating work or delivery.
+> Before Wait, Ask or using any answer follow “One dispatcher” in `/wayfinder`,
+> even as a leaf on restart without a new brief. Stop for answers with unverified FAIL evidence.
+> Check Waiting work there before pickup, on each wake and before continuing after Wait or Ask.
+> If you oversee parts, reconcile wakes, findings and results there on receipt, startup and every wake.
+
+## Discovery before Question
+
+Apply “Who decides” first. Check the plan, documentation, standards, code, tests and prior answers.
+Use Research, Prototype, Grilling, or Enablement where they can clear the fog.
+
+Route remaining calls by “Ticket Types”. At level 0 use Ask.
 
 | Found by | Recording path |
 |---|---|
-| Project's map holder | create and wire it while charting, or as delivery clears Project fog |
-| Code Writer or other crew | return a prepared hand-raise to the Ticket Captain |
-| Ticket Captain | create a local Sub-ticket, or escalate a Project-level packet to the Project's map holder |
+| Map holder | at level 0 use Ask, otherwise create and wire tickets as Project fog clears |
+| A native helper | return it to the captain that started it |
+| Other Ticket Captain | at level 0 use Ask, otherwise route local work, re-cuts and Project effects by “The map” |
 
 An answer graduates to a Decision Record only when it is hard to reverse, surprising later, and the
 result of a real trade-off. The ticket carries the question and its working resolution; the Decision
@@ -180,8 +265,7 @@ walked; a scope boundary isn't a step on it.
 ## Invocation
 
 Two modes. Either way, a session the user drives never resolves more than one Wayfinding Ticket,
-with the exception of Research Tickets: one ticket is sized to one session. An invoked admiral is
-exempt. Tasks may run concurrently under separate Ticket Captains.
+with the exception of Research Tickets: one ticket is sized to one session. Tasks may run concurrently under separate Ticket Captains.
 
 ### Chart the map
 
@@ -194,41 +278,46 @@ Charting starts from a Linear Project and a loose destination.
    rather than deep on any one thread, surfacing the open questions and the first steps takeable now.
    **If this surfaces no fog** (the way to the destination is already clear, the whole journey small
    enough for one session), no map is needed.
-3. **Write the map:** Destination and Notes filled in, Resolutions so far empty, the fog sketched into
-   **Not yet specified**. In a Project an admiral scaffolds, its scaffold recipe commits the Project's spec; this step covers feature specs inside it. For shared behavior or decisions needing one current anchor, choose an
-   applicable reviewed architecture plan or feature spec, creating a spec where needed under
-   `dydo/reference/feature-spec-convention.md`. Commit a new spec under the map holder's custody and
-   make that commit reachable to recipients before relying on its Project-map link; otherwise record
-   the anchor as unresolved. Atomic intent stays in its ticket.
-4. **Create the tickets you can specify now**, both Tasks and Wayfinding Tickets, then wire blocking
-   edges in a **second pass** (tickets need keys before they can reference each other). Derive affected
-   Tasks from the anchor's relevant sections and link those sections in their bounded contracts. Wiring sorts
-   them into the frontier and the blocked; everything you cannot yet specify stays in the fog. At
-   Project scale, group the Tasks into the Project's Milestones in Linear: few and meaningful, the
-   walking skeleton first, the landing last.
-5. **Fire the Research subagents.** For each Research Ticket just created that is unassigned, in
-   `Todo` and unblocked, claim it, then spin up a subagent that uses `research` to resolve it in parallel, recording its cited findings as a comment on that ticket.
+3. **Write the map.** Fill Destination and Notes. Start with empty Resolutions so far.
+   Sketch fog under **Not yet specified**. Keep atomic intent on its ticket.
+   As holder, maintain shared intent in the Project's Linear Document `Spec: <Project>`.
+   When needed, create a feature spec as a Linear Document on the Project and link it from
+   the main spec. Link each spec from the map. Until recipients can reach it, mark the anchor
+   unresolved and hold dependent work. On refinement reconcile affected open contracts.
+   A spec you write or refine may get one scout pass, when its risk is worth it, and never a
+   second (R4). A native helper runs it with the helper prompt under “Native helpers” in
+   `/research`, the whole of it, the spec as its source and
+   "which choices does this spec leave open to the agent who must build it?" as its question. One
+   difference: it returns each open choice as a Question, with the options it sees and its
+   citation, and never PASS or FAIL. Answer or escalate each Question like any
+   other fog.
+4. **Create the tickets you can specify now** (at level 0 use Ask), then wire blocking
+   edges in a **second pass** once tickets have keys. Derive affected Tasks from the spec
+   by “Tickets”. Group Project Tasks into a few Linear Milestones, walking skeleton first and landing last.
+5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
+   on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
+   parallel by `delegate_task`. Each records its cited answer on its ticket.
 6. Stop: charting is one session's work; it resolves nothing itself.
 
 ### Work through the map
 
-Working starts from a Project or parent delivery ticket. Naming a frontier ticket is optional: without
-one, take the next ticket rather than asking the user to choose.
+1. Load the Project or Task map. On resume reconcile ticket, Project and receipts by
+   “One dispatcher”. Skip finished steps. After your map completion comment resume only step 5.
+2. Apply “Holds” within your brief. If a ticket was named, consider only that ticket. Stop if it is held or otherwise ineligible.
+   With none named, take the first eligible, pickable `Todo` frontier ticket in scope.
+   Skip ineligible tickets even after selection. Stop if none qualify.
+   At level 0, pass dispatch needs to your officer by Ask. Otherwise route envoy jobs by
+   “HITL queue”. After either handoff, stop for a named job or continue in scope.
+   For other captain-held work apply “One dispatcher” and follow “Ticket Types”. Its captain claims it.
+3. Resolve by Type and Notes. Read related or closed tickets in full as needed.
+4. Post the **resolution comment** at the Type's outcome.
+   - Link local results from the parent Task. Route discoveries by “The map”.
+   - Return separate results via the coordinator to the holder. Preserve pending delivery.
+   - As holder, link in Resolutions so far. Create and wire new tickets (level 0 uses Ask),
+     assign Tasks to Milestones and clear graduated fog. Rule out work beyond scope.
+     Update or cancel invalidated tickets. Record map completion in a ticket comment.
+5. On governing tickets verify your completion's Resolutions so far entry even after later transfers.
+   Neither current holder nor receipts suffice. Wait if missing or unclear. Recheck assignment and holds.
+   If still assigned and unheld, only mark your open ticket `Done`.
 
-1. Load the **map**: the low-resolution view, not every ticket body.
-2. Choose the ticket. If one was named, use it. Otherwise take the first pickable frontier ticket in `Todo`.
-   A captain-held Type goes to its Ticket Captain, which claims it. For a map-holder-held Type,
-   claim it before work; a Question still waits for the user's answer.
-3. Resolve a Wayfinding Ticket. **Zoom as needed**: fetch the full body of any related or closed ticket
-   on demand; use whichever methods the `## Notes` block names. Follow the ticket Type above.
-4. Record the resolution when the Type's outcome is reached: post the answer as a **resolution
-   comment**, mark the ticket `Done`, and
-   append a context pointer to the map's Resolutions so far. For local fog, link the resolution from
-   the parent delivery ticket instead; the record is the whole report.
-5. Add newly surfaced tickets (create then wire, a Project's Task into its Milestone); graduate any fog the answer has made specifiable,
-   clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the
-   answer reveals that a ticket sits beyond the destination, rule it out of scope. If the resolution
-   invalidates other parts of the map, update or cancel those tickets.
-
-Other sessions may work unblocked tickets in parallel, so re-read Linear before every claim or map
-mutation.
+Re-read Linear before every map mutation.

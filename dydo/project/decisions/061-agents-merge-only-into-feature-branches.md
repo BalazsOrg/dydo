@@ -7,6 +7,10 @@ date: 2026-10-29
 
 # 061 - Agents Merge Only into Feature Branches, Only through dydo merge
 
+> **Amended by [065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md)**: the captain runs `dydo merge` with no merge review after it (§6); a PASS on an ancestor stands after clean syncs (§4); `dydo merge` checks the combined tree and DYTEST's receipt and refuses a hand-shaped merge; and a two-way landing PR merges AFK after the user's walkthrough acceptance (§1). The rest remains in force.
+
+> **§1 amended by [071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)** for which merges into the default branch need the user: a two-way PR into master (an atomic ticket's PR or a Project's landing PR) merges AFK on complete evidence, merged by its captain; only one-way PRs and release tags need the user's click. [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207) lifts §2's default-branch refusal for that one route of `dydo merge`, under [its own rules](../../reference/dydo-merge-into-master.md). §7's guard blocks never stopped `dydo merge`, and stand for every other route. The rest remains in force.
+
 An agent merges a reviewed PR into a `feature/*` branch through `dydo merge`, whose refusals are code
 with no override flag. A merge into the default branch stays the user's click. Designed in
 [DYD-417](https://linear.app/bodnar-balazs/issue/DYD-417), ruled on by Balazs on 2026-10-29 and
@@ -83,7 +87,7 @@ server-side. Balazs ruled it unnecessary.
    `master`, `main` or the branch the local `origin/HEAD` names; and default-branch changes
    (`gh repo edit --default-branch`, a `gh api` PATCH of the repository with `default_branch`). Each
    refusal names `dydo merge`. The exact reading and its residuals are in
-   [Guard System](../../understand/guard-system.md#also-enforced).
+   [Guard System](./../../understand/guard-system-enforcement.md#also-enforced).
 8. **Claude/Codex parity is a requirement; its gate, delivered in
    [DYD-426](https://linear.app/bodnar-balazs/issue/DYD-426), passed in the dydo repository.** Both
    hosts must get the same privileges and the same allow or block outcome for the same command.
@@ -150,7 +154,7 @@ records the tip it merged onto.
 
 ## Related
 
-- [CLI Commands](../../reference/dydo-commands.md#dydo-merge) - The command's exact contract
+- [CLI Commands](./../../reference/dydo-commands-delivery.md#dydo-merge) - The command's exact contract
 - [Configuration](../../reference/configuration.md#hook-configuration) - The allow rules init writes
-- [Working-Tree Contract](../../guides/working-tree-contract.md) - Who integrates a Project ticket
+- [Working-Tree Contract](../../guides/working-tree-standard.md) - Who integrates a Project ticket
 - [DR 056 - Claude Guard in Committed Settings](./056-claude-guard-in-committed-settings.md)

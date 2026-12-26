@@ -4,6 +4,7 @@ import re
 from pathlib import Path, PurePosixPath
 
 from inventory import build_file_rows, checked_paths, language_of, source_fingerprint
+from sync_testing_example import EXAMPLE_FOLDER, RUNNER_FILES, SOURCE_FOLDER
 
 
 def test_project_role(value, packages):
@@ -36,22 +37,21 @@ def _role(relative, language, projects, test_files):
     return ('test' if relative in test_files else 'target'), [], None
 
 
-_ASSOCIATIONS = 'DynaDocs.Tests/coverage/test-associations.json'
-_HOST_DRIVERS = {
-    'DynaDocs.Tests/HostCanaries/run-host-canaries.mjs': (
-        'DynaDocs.Tests/HostCanaries/path-containment.mjs',
-        'DynaDocs.Tests/HostCanaries/run-host-canaries-args.mjs'),
-    'DynaDocs.Tests/HostCanaries/openai-sse-provider.mjs': (
-        'DynaDocs.Tests/HostCanaries/openai-sse-provider-args.mjs',)}
-_DERIVED = 'dydo/reference/gap-check.example.py'
-_DERIVED_SOURCE = 'DynaDocs.Tests/coverage/gap_check.py'
+# Each file of the shipped example runner, by the canonical file it copies.
+_DERIVED = {f'{EXAMPLE_FOLDER}/{name}': f'{SOURCE_FOLDER}/{name}' for name in RUNNER_FILES}
 _DERIVED_PRODUCER = 'DynaDocs.Tests/coverage/sync_testing_example.py'
-_DERIVED_TEST = 'DynaDocs.Tests/coverage/tests/test_sync_testing_example.py'
 _NATIVE_EVIDENCE = 'dydo/agents/workspace/dyd96-portable-wip/native-altcover-evidence'
 _TYPESCRIPT_ROOT = 'viewer/src/'
 STATECHART_ROOT = 'skills/engineering/statechart/scripts/'
-_PROVENANCE = 'skills/engineering/statechart/PROVENANCE.md'
-_UPSTREAM_SKILL = 'pstack/skills/statechart/'
+# Vendored upstream scripts: each root's PROVENANCE pins the upstream commit and lists the blob of
+# every upstream file in one language; a local file is excluded exactly while its bytes match its line.
+_VENDORED = {STATECHART_ROOT: {'language': 'typescript', 'record': 'skills/engineering/statechart/PROVENANCE.md',
+                               'upstream': 'pstack/skills/statechart/'},
+             'skills/productivity/animatic/scripts/': {'language': 'javascript',
+                                                       'record': 'skills/productivity/animatic/PROVENANCE.md',
+                                                       'upstream': 'skills/in-progress/animatic/'}}
+_SUFFIXES = {'typescript': ('.ts', '.tsx'), 'javascript': ('.js', '.cjs', '.mjs')}
+_VENDORED_UPSTREAM = 'vendored-upstream'
 _UPSTREAM_BLOBS = re.compile(r'^```upstream-blobs\n(?P<body>.*?)^```$', re.MULTILINE | re.DOTALL)
 _UPSTREAM_PIN = re.compile(r'commit `(?P<commit>[0-9a-f]{40})`')
 TYPESCRIPT_OUTSIDE_ROOT = 'typescript-outside-viewer-src'
@@ -81,15 +81,40 @@ def upstream_blobs(text):
     return {'commit': pin['commit'], 'blobs': blobs}
 
 
-def _statechart_upstream(root, paths):
-    """The upstream record, when statechart TypeScript exists; unreadable, every file is measured."""
-    if not any(path.startswith(STATECHART_ROOT) and path.endswith(('.ts', '.tsx')) for path in paths):
-        return {'commit': None, 'blobs': {}}, None
-    try:
-        return upstream_blobs((Path(root) / _PROVENANCE).read_text(encoding='utf-8')), None
-    except (ValueError, OSError) as error:
-        return {'commit': None, 'blobs': {}}, {'path': _PROVENANCE, 'type': 'upstream-provenance-unreadable',
-                                              'message': str(error)}
+def _upstream_records(root, paths):
+    """Each vendored root's record, read when that root holds a file of its language; an unreadable
+    record lists no blob, so every file under its root is measured, and names the gap."""
+    records, errors = {}, []
+    for folder, vendored in _VENDORED.items():
+        records[folder] = {'commit': None, 'blobs': {}}
+        if not any(path.startswith(folder) and path.endswith(_SUFFIXES[vendored['language']]) for path in paths):
+            continue
+        try:
+            records[folder] = upstream_blobs((Path(root) / vendored['record']).read_text(encoding='utf-8'))
+        except (ValueError, OSError) as error:
+            errors.append({'path': vendored['record'], 'type': 'upstream-provenance-unreadable',
+                           'message': str(error)})
+    return records, errors
+
+
+def _upstream_origin(relative, path, records):
+    """The vendored root and upstream identity a file still matches byte for byte, else None."""
+    for folder, vendored in _VENDORED.items():
+        if relative.startswith(folder) and relative.endswith(_SUFFIXES[vendored['language']]):
+            local = 'scripts/' + relative.removeprefix(folder)
+            blob = records[folder]['blobs'].get(local)
+            if blob is not None and blob == git_blob(path.read_bytes()):
+                return folder, {'record': vendored['record'], 'commit': records[folder]['commit'],
+                                'path': vendored['upstream'] + local, 'blob': blob}
+    return None, None
+
+
+def _vendored_scope(relative, path, records):
+    """A byte-identical vendored script outside TypeScript is recorded with its upstream origin."""
+    folder, upstream = _upstream_origin(relative, path, records)
+    if upstream is None:
+        return None
+    return {'path': relative, 'reason': _VENDORED_UPSTREAM, 'origin': {'root': folder, 'upstream': upstream}}
 
 
 def _manifest_digests(text):
@@ -122,26 +147,24 @@ def _fixture_exclusion(root, relative, manifest, manifest_path):
                        'manifestSha256': hashlib.sha256(manifest_path.read_bytes()).hexdigest()}}, None
 
 
-def _structural_exclusion(root, relative, paths, test_files):
+def _structural_exclusion(root, relative, paths):
     """Return reproducible exclusion evidence, or a gap that denies exclusion."""
     path_set = set(paths)
-    if relative == _DERIVED:
-        required = (_DERIVED_SOURCE, _DERIVED_PRODUCER, _DERIVED_TEST)
+    if relative in _DERIVED:
+        canonical = _DERIVED[relative]
+        required = (canonical, _DERIVED_PRODUCER)
         missing = [path for path in required if path not in path_set or not (root / path).is_file()]
-        if _DERIVED_TEST not in test_files:
-            missing.append(_DERIVED_TEST + '#native-discovery')
         if missing:
             return None, {'path': relative, 'type': 'derived-copy-origin-missing',
                           'missing': sorted(set(missing))}
-        source_digest = hashlib.sha256((root / _DERIVED_SOURCE).read_bytes()).hexdigest()
-        if (root / relative).read_bytes() != (root / _DERIVED_SOURCE).read_bytes():
+        source_digest = hashlib.sha256((root / canonical).read_bytes()).hexdigest()
+        if (root / relative).read_bytes() != (root / canonical).read_bytes():
             return None, {'path': relative, 'type': 'derived-copy-diverged',
-                          'source': _DERIVED_SOURCE, 'canonicalSourceSha256': source_digest}
+                          'source': canonical, 'canonicalSourceSha256': source_digest}
         return {'path': relative, 'reason': 'derived-copy',
-                'origin': {'source': _DERIVED_SOURCE,
+                'origin': {'source': canonical,
                            'canonicalSourceSha256': source_digest,
-                           'producer': _DERIVED_PRODUCER,
-                           'producerTest': _DERIVED_TEST}}, None
+                           'producer': _DERIVED_PRODUCER}}, None
     prefix = PurePosixPath(_NATIVE_EVIDENCE)
     candidate = PurePosixPath(relative)
     if candidate != prefix and prefix in candidate.parents:
@@ -153,26 +176,7 @@ def _structural_exclusion(root, relative, paths, test_files):
     return None, None
 
 
-def _coverage_exemption(root, relative, paths, association_map):
-    """Exempt a named driver of an external host from the coverage thresholds alone, and only
-    while its extracted logic is tested and the driver itself keeps an associated test file."""
-    extractions = _HOST_DRIVERS.get(relative)
-    if extractions is None:
-        return None, None
-    path_set = set(paths)
-    untested = [module for module in extractions if module not in path_set
-                or not (root / module).is_file() or not association_map.get(module)]
-    if untested:
-        return None, {'path': relative, 'type': 'host-driver-logic-untested', 'untested': untested}
-    if not association_map.get(relative):
-        return None, {'path': relative, 'type': 'host-driver-unassociated',
-                      'manifest': _ASSOCIATIONS}
-    return {'reason': 'external-host-driver-as-embedded-source',
-            'origin': {'extractions': {module: association_map[module] for module in extractions},
-                       'tests': association_map[relative]}}, None
-
-
-def _typescript_scope(relative, path, upstream):
+def _typescript_scope(relative, path, records):
     """The viewer's application source and the statechart runtime's dydo-written or adapted files are
     the TypeScript the gates measure. The viewer's Playwright specs, fixtures and tool configs, and the
     statechart files still byte-identical to their pinned upstream blob, are recorded, never dropped."""
@@ -181,14 +185,12 @@ def _typescript_scope(relative, path, upstream):
     if not relative.startswith(STATECHART_ROOT):
         return {'path': relative, 'reason': TYPESCRIPT_OUTSIDE_ROOT,
                 'origin': {'root': _TYPESCRIPT_ROOT, 'gap': 'dydo/guides/testing-strategy.md', 'issue': 'DYD-276'}}
-    local = 'scripts/' + relative.removeprefix(STATECHART_ROOT)
-    blob = upstream['blobs'].get(local)
-    if blob is None or blob != git_blob(path.read_bytes()):
+    _folder, upstream = _upstream_origin(relative, path, records)
+    if upstream is None:
         return None
     return {'path': relative, 'reason': TYPESCRIPT_OUTSIDE_ROOT,
             'origin': {'root': STATECHART_ROOT, 'gap': 'dydo/guides/testing-strategy.md', 'issue': 'DYD-590',
-                       'upstream': {'record': _PROVENANCE, 'commit': upstream['commit'],
-                                    'path': _UPSTREAM_SKILL + local, 'blob': blob}}}
+                       'upstream': upstream}}
 
 
 def _discovered_test_files(paths, discovery):
@@ -201,11 +203,11 @@ def _discovered_test_files(paths, discovery):
     return test_files
 
 
-def _source_row(root, relative, path, existing, projects, test_files, association_map):
+def _source_row(root, relative, path, existing, projects, test_files):
     language = language_of(path)
     if language is None:
         return None, None, []
-    exclusion, exclusion_error = _structural_exclusion(root, relative, existing, test_files)
+    exclusion, exclusion_error = _structural_exclusion(root, relative, existing)
     if exclusion:
         return None, exclusion, []
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -214,28 +216,25 @@ def _source_row(root, relative, path, existing, projects, test_files, associatio
     executable = bool(text.strip()) and not (language == 'cs' and not any(
         marker in text for marker in ('=>', '{ get', ' return ', ' if', ' for', ' while', ' throw ', 'Console.', 'await ')))
     source = {'path': relative, 'sha256': digest, 'language': language, 'role': role,
-              'projects': [owner['path'] for owner in owners], 'executable': executable,
-              'testFiles': association_map.get(relative, [])}
+              'projects': [owner['path'] for owner in owners], 'executable': executable}
     if language == 'typescript' and role == 'target' and _TEST_RUNNER_IMPORT.search(text):
         # Only the runner can load a module importing it, so it is test harness, as a C# test
         # project's helpers are; it cannot be named as another module's test file.
         source.update(role='test', nativeTest=False)
-    exemption, exemption_error = _coverage_exemption(root, relative, existing, association_map)
-    if exemption:
-        source['coverageExemption'] = exemption
-    return source, None, [error for error in (exclusion_error, role_error, exemption_error) if error]
+    return source, None, [error for error in (exclusion_error, role_error) if error]
 
 
-def _source_rows(root, existing, projects, test_files, association_map):
-    upstream, upstream_error = _statechart_upstream(root, existing)
-    sources, excluded, errors = [], [], [upstream_error] if upstream_error else []
+def _source_rows(root, existing, projects, test_files):
+    records, errors = _upstream_records(root, existing)
+    sources, excluded = [], []
     for relative, path in checked_paths(root, existing):
-        scope = _typescript_scope(relative, path, upstream) if language_of(path) == 'typescript' else None
+        scope = (_typescript_scope(relative, path, records) if language_of(path) == 'typescript'
+                 else _vendored_scope(relative, path, records))
         if scope:
             excluded.append(scope)
             continue
         source, exclusion, row_errors = _source_row(
-            root, relative, path, existing, projects, test_files, association_map)
+            root, relative, path, existing, projects, test_files)
         if source:
             sources.append(source)
         if exclusion:
@@ -244,11 +243,10 @@ def _source_rows(root, existing, projects, test_files, association_map):
     return sources, excluded, errors
 
 
-def assemble_inventory(root, paths, projects, discovery, deleted=frozenset(), associations=None):
+def assemble_inventory(root, paths, projects, discovery, deleted=frozenset()):
     test_files = _discovered_test_files(paths, discovery)
-    association_map = {row['module']: sorted(row['tests']) for row in (associations or {}).get('modules', [])}
     existing = [path for path in paths if path not in deleted]
-    sources, excluded, errors = _source_rows(root, existing, projects, test_files, association_map)
+    sources, excluded, errors = _source_rows(root, existing, projects, test_files)
     files = build_file_rows(root, paths, deleted)
     return {'schema': 1, 'candidate': {'sourceFingerprint': source_fingerprint(files)},
             'files': files, 'sources': sorted(sources, key=lambda row: row['path']),

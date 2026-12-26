@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Graph } from '../src/api/types';
-import { DYDO_TEAM, fixture, issueId, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { DYDO_TEAM, everyPlate, issueId, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const scenario = fixture<Graph>('graph-scenario.json');
-const large = fixture<Graph>('graph-large.json');
+const scenario = loadGraph('graph-scenario.json');
+const large = loadGraph('graph-large.json');
 
 async function openScenario(page: Page) {
   const served = await serveFixtures(page);
-  await page.goto(mapUrl(SCENARIO_PROJECT));
+  await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(scenario)));
   await expect(node(page, 'DYD-268')).toBeVisible();
   return served;
 }
@@ -34,6 +34,20 @@ test('selectors write team and Project into the URL and draw the map', async ({ 
   await expect.poll(() => search(page).get('project')).toBe(SCENARIO_PROJECT);
   await expect(node(page, 'DYD-265')).toBeVisible();
   await page.screenshot({ path: 'e2e/screenshots/scenario.png' });
+});
+
+test('a Project opens on its top-level tickets, and a reload keeps the plates expanded in the URL', async ({ page }) => {
+  await serveFixtures(page);
+  await page.goto(mapUrl(SCENARIO_PROJECT));
+  await expect(node(page, 'DYD-263')).toBeVisible();
+  await expect(node(page, 'DYD-268')).toHaveCount(0);
+  await expect(page.locator('.react-flow__node-plate')).toHaveCount(everyPlate(scenario).length);
+  await page.getByRole('button', { name: 'Expand DYD-263' }).click();
+  await expect(node(page, 'DYD-268')).toBeVisible();
+  expect(search(page).getAll('expanded')).toEqual([issueId(scenario, 'DYD-263')]);
+  await page.reload();
+  await expect(node(page, 'DYD-268')).toBeVisible();
+  await expect(node(page, 'DYD-269')).toHaveCount(0);
 });
 
 test.describe('pickable marker (AC2)', () => {

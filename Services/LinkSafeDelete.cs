@@ -12,6 +12,7 @@ internal static class LinkSafeDelete
     /// <summary>Removes every link inside <paramref name="root"/>; real files and folders stay.</summary>
     public static void UnlinkAll(string root)
     {
+        Open(root);
         foreach (var entry in new DirectoryInfo(Extended(root)).EnumerateFileSystemInfos())
         {
             if (IsLink(entry))
@@ -38,8 +39,28 @@ internal static class LinkSafeDelete
         top.Delete();
     }
 
+    /// <summary>Makes every real folder under <paramref name="root"/> writable for its owner, so what is in it can be deleted.</summary>
+    public static void OpenFolders(string root)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        Open(root);
+        foreach (var folder in new DirectoryInfo(root).EnumerateDirectories().Where(folder => !IsLink(folder)))
+            OpenFolders(folder.FullName);
+    }
+
+    // Unix deletes an entry by writing to its folder; a read-only one, as in Go's module cache, would stop half-way.
+    private static void Open(string folder)
+    {
+        const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        if (OperatingSystem.IsWindows() || File.GetUnixFileMode(folder) is var mode && (mode & owner) == owner)
+            return;
+        File.SetUnixFileMode(folder, mode | owner);
+    }
+
     private static void DeleteContents(DirectoryInfo directory)
     {
+        Open(directory.FullName);
         foreach (var entry in directory.EnumerateFileSystemInfos())
         {
             if (IsLink(entry))

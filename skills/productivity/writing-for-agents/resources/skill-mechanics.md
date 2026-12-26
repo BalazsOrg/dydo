@@ -1,5 +1,3 @@
-<!-- Adapted from mattpocock/skills writing-for-agents/SKILL-MECHANICS at 6654f6b60cd9d5be8b54c6fafe44346dabeb3b76 (MIT). -->
-
 # Skill mechanics
 
 The skill-specific branch of writing-for-agents: what changes when the document is a dydo skill -
@@ -10,9 +8,9 @@ universal reference in this skill's body.
 format; there is no template and no compile step. The canonical artifact is
 `skills/<category>/<name>/SKILL.md`, per the [agentskills.io](https://agentskills.io) standard: `name` and
 `description` in the frontmatter and the methodology in the body. `<category>` is the category path:
-`roles/officers`, `roles/crew`, `engineering` or `productivity`. Borrow ideas, not whole upstream
-flows; each borrowed passage carries `<!-- Adapted from <repo> <skill> at <sha> (<license>). -->`, as
-this file does. A rule may rely only on what both hosts support; one host's extra is a named
+`roles/officers`, `engineering` or `productivity`. Borrow ideas, not whole upstream
+flows. Credit each borrowed passage in the upstream's file under `third-party-notices/`, with its
+repository, skill, commit and license; the skill itself carries no credit line. A rule may rely only on what both hosts support; one host's extra is a named
 convenience.
 
 ## Frontmatter
@@ -48,16 +46,13 @@ Two choices, trading the two loads:
 
 ## Where reference lives
 
-- **`## Must-Reads`** - project documents named under that heading. Author each target as a
-  repository-root literal path in a code span, read from the repository root - "From the repository
-  root, read `dydo/understand/architecture.md`" (see `skills/roles/crew/reviewer/SKILL.md`);
-  `DynaDocs.Tests/Steps/CanonicalSkillSteps.cs` (`EveryLinkResolves`, its `AssertInside` call)
-  enforces that no Must-Read is written as a markdown link. A `../` climb does not work here because the identical file is read at two
-  different depths: canonically at `skills/<category>/<name>/`, and through the host projection at
-  `.claude/skills/<name>/` or `.agents/skills/<name>/`. The two resolvers disagree - lexical `..`
-  normalization against the projected path versus POSIX `..` applied to the physical parent once the
-  symlink is followed - so no single relative climb is correct from every install location. Project
-  additions are edits to the skill body itself; include tags are retired.
+- **`## Must-Reads`** lists project documents. Check each entry by hand. Write the literal path
+  from the repository root in a code span. Never use a Markdown link. For example,
+  `skills/productivity/co-thinker/SKILL.md` says "From the repository root, read
+  `dydo/understand/architecture.md`."
+  A `../` path can resolve differently from `skills/<category>/<name>/` and the host link at
+  `.claude/skills/<name>/` or `.agents/skills/<name>/`, depending on whether the resolver follows
+  the link first. Add project context directly to the skill body. Include tags are retired.
 - **Resources** - `resources/<name>.md` beside the skill, reached by that same folder-relative path.
   This is disclosure with a file boundary: one skill's own reference, reached only by the branches
   that need it. Reference several skills share lives instead in a model-invoked method skill, or in

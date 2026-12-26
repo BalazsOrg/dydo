@@ -1,13 +1,14 @@
 ---
 area: guides
 type: guide
+explains: ["setup-skills.mjs"]
 ---
 
 # Customizing Roles
 
-A role is a skill that carries an identity, an officer or crew; every other skill is a plain skill.
+A role is a skill that carries an officer's identity; every other skill is a plain skill.
 Both are skill folders, authored under `skills/<category>/<name>/`, where `<category>` is
-`roles/officers`, `roles/crew`, `engineering` or `productivity`. Author the body directly in the
+`roles/officers`, `engineering` or `productivity`. Author the body directly in the
 cross-vendor `SKILL.md` format; there is no template and no compile step. `node setup-skills.mjs`
 walks the tree by rule, not by depth - a folder holding `SKILL.md` is a skill, any other folder a
 category - and still exposes every skill flat (no category level) to each host. The [scaffold page](../understand/scaffold-and-customization.md)
@@ -44,29 +45,29 @@ edit `skills/<category>/<name>/` once.
 
 ## The context a role carries
 
-**`## Must-Reads`** - project documents named under that heading. Write each target as a
-repository-root literal path in a code span, read from the repository root - "From the repository
-root, read `dydo/understand/architecture.md`" - the way every shipped role names its own (see
-`skills/roles/crew/reviewer/SKILL.md`); `DynaDocs.Tests/Steps/CanonicalSkillSteps.cs`
-(`EveryLinkResolves`, its `AssertInside` call) enforces that no Must-Read is written as a markdown link. A `../` climb does not work here because the identical file
-is read at two different depths: canonically at `skills/<category>/<name>/`, and through the host projection at
-`.claude/skills/<name>/` or `.agents/skills/<name>/`. The two resolvers disagree - lexical `..`
-normalization against the projected path versus POSIX `..` applied to the physical parent once the
-symlink is followed - so no single relative climb is correct from every install location. A project
-adds its own context by editing the skill body directly.
+**`## Must-Reads`** lists project documents. Check each entry by hand. Write the literal path
+from the repository root in a code span. Never use a Markdown link. For example,
+`skills/productivity/co-thinker/SKILL.md` says "From the repository root, read
+`dydo/understand/architecture.md`."
+
+`setup-skills.test.cjs` checks that both hosts' discovery links point to the fixture's skill folders.
+It does not check Must-Reads. A `../` path can resolve differently from the canonical folder
+at `skills/<category>/<name>/` and the host link at `.claude/skills/<name>/` or
+`.agents/skills/<name>/`, depending on whether the resolver follows the link first.
+Add project context by editing the skill body directly.
 
 **Resources** - a role's own reference behind a file boundary, read only by the branches that need
 it. Link it as `resources/<name>.md`, relative to the skill folder. Reference several skills share
 lives instead in a model-invoked method skill or in a `dydo/` document listed under Must-Reads.
 
 **Includes** - retired with the compiler ([Decision 049](../project/decisions/049-skills-are-the-source-retire-the-compiler.md)).
-Project-specific guidance lives in the skill body, or in a project document linked under Must-Reads.
+Project-specific guidance lives in the skill body, or in a project document listed under Must-Reads.
 
 ## Choosing a model for a task
 
 Nothing in a skill or in `dydo.json` binds a role to a model or an effort. Every role is left
 unbound on purpose, so whoever delegates picks the capability the task in front of them deserves;
-the shipped `admiral` and `ticket-captain` methods carry that judgment.
+the shipped `coordinator` and `ticket-captain` skills choose per dispatch, from the model tiers (R13).
 
 Select at the call, not in a file:
 
@@ -82,8 +83,8 @@ order and the limits worth knowing before a claim rests on one.
 - The template pipeline: `dydo sync`, `dydo template update`, the `dydo.json.skills` switchboard,
   `frameworkHashes`, include tags and their re-anchoring, and compiler-owned output cleanup.
 - Generated agent definitions (`.claude/agents/*.md`, `.codex/agents/*.toml`). A role is a skill.
-  Reviewer, inquisitor and scout are non-authoring by commission and method; an inquisitor's Break
-  phase commits only proof tests, to a proof branch that never merges. Native agent
+  A reviewer is non-authoring by commission and method; a reviewer on an inquisition's
+  Break lens commits only proof tests, to a proof branch that never merges (N5). Native agent
   configuration may request a restrictive sandbox, but its presence is not proof that the host
   enforces the restriction.
 
@@ -95,5 +96,5 @@ current audit procedure.
 - [Scaffold and Customization](../understand/scaffold-and-customization.md) - the artifact shapes end to end
 - [Configuration Reference](../reference/configuration.md) - dispatch-time model and effort, nudges
 - [dydo Commands Reference](../reference/dydo-commands.md) - the CLI
-- [dydo Glossary](../reference/dydo-glossary.md) - officer, crew, method, and the retired terms
+- [dydo Glossary](../reference/dydo-glossary.md) - officer, native helper, method, and the retired terms
 - [Orientation](../index.md) - the shipped taxonomy and what each role is reached for

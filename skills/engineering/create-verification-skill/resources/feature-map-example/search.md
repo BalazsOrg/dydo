@@ -1,5 +1,3 @@
-<!-- Adapted from cursor/plugins pstack/create-verification-skill/references/feature-map-example/search.md at ecc249f1e306fc64ddf83c7bed16cacf7c2239db (MIT). -->
-
 # Search notes
 
 Search lets a user find notes by title or body text, inspect a matching note, and distinguish no matches from an unavailable search.

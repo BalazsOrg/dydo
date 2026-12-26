@@ -1,0 +1,44 @@
+{
+  "name": "eslint-plugin-dydo",
+  "version": "4.0.0",
+  "description": "dydo's own ESLint rules: rules no existing plugin can express, on at error.",
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "dydo"
+  ],
+  "homepage": "https://github.com/BalazsOrg/dydo#readme",
+  "bugs": {
+    "url": "https://github.com/BalazsOrg/dydo/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BalazsOrg/dydo.git",
+    "directory": "lint/eslint-plugin-dydo"
+  },
+  "license": "MIT",
+  "author": "Balazs Bodnar",
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "bin": {
+    "dydo-check-structure": "bin/dydo-check-structure.mjs",
+    "dydo-check-test-placement": "bin/dydo-check-test-placement.mjs"
+  },
+  "files": [
+    "bin/dydo-check-structure.mjs",
+    "bin/dydo-check-test-placement.mjs",
+    "index.mjs",
+    "index.d.mts",
+    "plugin.mjs",
+    "rules/"
+  ],
+  "peerDependencies": {
+    "eslint": ">=9.0.0"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

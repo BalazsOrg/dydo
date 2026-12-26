@@ -1,6 +1,6 @@
 {
   "name": "dydo",
-  "version": "3.6.0",
+  "version": "4.0.0",
   "description": "Durable project knowledge and native skill authoring for AI coding assistants.",
   "keywords": [
     "documentation",
@@ -10,13 +10,13 @@
     "dynadocs",
     "claude"
   ],
-  "homepage": "https://github.com/bodnarbalazs/dydo#readme",
+  "homepage": "https://github.com/BalazsOrg/dydo#readme",
   "bugs": {
-    "url": "https://github.com/bodnarbalazs/dydo/issues"
+    "url": "https://github.com/BalazsOrg/dydo/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bodnarbalazs/dydo.git"
+    "url": "git+https://github.com/BalazsOrg/dydo.git"
   },
   "license": "MIT",
   "author": "Balazs Bodnar",
@@ -29,7 +29,7 @@
     "install.js",
     "README.md",
     "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "third-party-notices/"
   ],
   "scripts": {
     "postinstall": "node install.js"

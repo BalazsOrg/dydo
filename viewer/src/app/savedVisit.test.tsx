@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { makeGraph, makeIssue } from '../graph/testIssues';
+import { blocks, makeGraph, makeIssue } from '../graph/testIssues';
 import { App } from './App';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
@@ -20,6 +20,9 @@ it('a saved revisit renders the saved map and timestamp while fresh Linear is bl
   expect(await screen.findByText('Issue saved')).toBeTruthy();
 });
 
+/** Two linked cards: ELK is asked only where cards are linked. */
+const linkedPair = (id: string) => makeGraph([makeIssue(id), makeIssue('later')], [blocks(id, 'later')]);
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => { resolve = done; });
@@ -35,9 +38,9 @@ function navigate(project: string) {
 
 it.each(['lookup', 'fetch', 'hold', 'layout'])('A to B to A ignores the old A visit during %s', async (stage) => {
   vi.useFakeTimers();
-  const old = makeGraph([makeIssue('old')]);
-  const obsolete = makeGraph([makeIssue('obsolete')]);
-  const current = makeGraph([makeIssue('current')]);
+  const old = linkedPair('old');
+  const obsolete = linkedPair('obsolete');
+  const current = linkedPair('current');
   const firstFetch = deferred<Response>();
   const firstSaved = deferred<Response>();
   const firstLayout = deferred<import('elkjs/lib/elk-api').ElkNode>();
@@ -80,12 +83,38 @@ it.each(['lookup', 'fetch', 'hold', 'layout'])('A to B to A ignores the old A vi
   vi.useRealTimers();
 });
 
+it.each([
+  ['reveals it once the fresh map places it under its plate', null, '?team=t&project=project-1&focus=E&expanded=Q'],
+  ['leaves it hidden after the user focuses another card', 'Q', '?team=t&project=project-1&focus=Q'],
+])('a focused card the saved map lacks: %s', async (_, refocus, search) => {
+  const fresh = deferred<Response>();
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    if (path.startsWith('/api/graph')) return fresh.promise;
+    const body = path.startsWith('/api/saved') ? { snapshot: { graph: makeGraph([makeIssue('Q')]), fetchedAt: '2026-10-04T12:00:00Z' } } : { teams: [], projects: [] };
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  }));
+  window.history.replaceState(null, '', '/?team=t&project=project-1&focus=E');
+  render(<App elk={new ELK()} />);
+  expect(await screen.findByText('Issue Q')).toBeTruthy();
+  if (refocus !== null) {
+    act(() => {
+      window.history.replaceState(null, '', `/?team=t&project=project-1&focus=${refocus}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+  }
+  fresh.resolve(new Response(JSON.stringify(makeGraph([makeIssue('Q'), makeIssue('E', { parentId: 'Q' })]))));
+  await waitFor(() => expect(screen.queryByText(/Saved map/)).toBeNull(), { timeout: 8000 });
+  await waitFor(() => expect(window.location.search).toBe(search));
+  if (refocus === null) expect(await screen.findByText('Issue E')).toBeTruthy();
+  else expect(screen.queryByText('Issue E')).toBeNull();
+}, 15_000);
+
 it('a failed saved layout falls back to ordinary fresh loading and enables retry after fresh failure', async () => {
   const fresh = deferred<Response>();
   let saved = true;
   vi.stubGlobal('fetch', vi.fn((path: string) => {
     if (path.startsWith('/api/graph')) return fresh.promise;
-    const body = path.startsWith('/api/saved') ? { snapshot: { graph: makeGraph([makeIssue('saved')]), fetchedAt: '2026-10-04T12:00:00Z' } } : { teams: [], projects: [] };
+    const body = path.startsWith('/api/saved') ? { snapshot: { graph: linkedPair('saved'), fetchedAt: '2026-10-04T12:00:00Z' } } : { teams: [], projects: [] };
     return Promise.resolve(new Response(JSON.stringify(body)));
   }));
   const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => {
@@ -106,13 +135,13 @@ it('Refresh stays disabled until the first fresh layout has landed', async () =>
   vi.stubGlobal('fetch', vi.fn((path: string) => {
     let body: unknown = { teams: [], projects: [] };
     if (path.startsWith('/api/saved')) body = { snapshot: null };
-    if (path.startsWith('/api/graph')) body = makeGraph([makeIssue('fresh')]);
+    if (path.startsWith('/api/graph')) body = linkedPair('fresh');
     return Promise.resolve(new Response(JSON.stringify(body)));
   }));
   const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
   window.history.replaceState(null, '', '/?team=t&project=project-1');
   render(<App elk={elk} />);
-  await screen.findByText('Project One: 1 tickets, 0 plates');
+  await screen.findByText('Project One: 2 tickets, 0 plates');
   const input = await requested.promise;
   expect(screen.getByRole('button', { name: 'Refresh' }).hasAttribute('disabled')).toBe(true);
   await act(async () => { laid.resolve(input); await laid.promise; });

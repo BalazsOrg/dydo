@@ -1,28 +1,29 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Graph } from '../src/api/types';
-import { DYDO_TEAM, fixture, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { DYDO_TEAM, everyPlate, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const before = fixture<Graph>('graph-scenario.json');
-const after = fixture<Graph>('graph-scenario-refreshed.json');
+const before = loadGraph('graph-scenario.json');
+const after = loadGraph('graph-scenario-refreshed.json');
 const CHANGED = ['DYD-263', 'DYD-264', 'DYD-265', 'DYD-266', 'DYD-268'];
 const ADDED = ['DYD-290', 'DYD-291'];
 const REMOVED = ['DYD-262', 'DYD-9001'];
+
+/** Opens fixture A focused on DYD-269 and lets the focus settle, then serves fixture B. */
+async function openA(page: Page) {
+  const served = await serveFixtures(page);
+  await page.goto(mapUrl(SCENARIO_PROJECT, issueId(before, 'DYD-269'), everyPlate(before)));
+  await expect(node(page, 'DYD-9001')).toBeVisible();
+  await expect.poll(() => viewport(page)).not.toBe('');
+  served.graphs[SCENARIO_PROJECT] = 'graph-scenario-refreshed.json';
+  return served;
+}
 
 const viewport = (page: Page) => page.locator('.react-flow__viewport').evaluate((element) => (element as HTMLElement).style.transform);
 const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh' });
 const notice = (page: Page) => page.getByRole('status');
 const blocking = (page: Page, graph: Graph, from: string, to: string) =>
   page.locator(`.react-flow__edge[data-id="blocks:${issueId(graph, from)}->${issueId(graph, to)}"]`);
-
-/** Opens fixture A focused on DYD-269 and lets the focus settle, then serves fixture B. */
-async function openA(page: Page) {
-  const served = await serveFixtures(page);
-  await page.goto(mapUrl(SCENARIO_PROJECT, issueId(before, 'DYD-269')));
-  await expect(node(page, 'DYD-9001')).toBeVisible();
-  await expect.poll(() => viewport(page)).not.toBe('');
-  served.graphs[SCENARIO_PROJECT] = 'graph-scenario-refreshed.json';
-  return served;
-}
 
 test('Refresh swaps in the new graph in place and cascades what changed, then finds no changes', async ({ page }) => {
   await openA(page);
@@ -143,6 +144,24 @@ test('a failed refresh keeps the map and shows the error', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('linear_auth Linear rejected the API key: Authentication required, not authenticated.');
   await expect(node(page, 'DYD-9001')).toBeVisible();
   await expect(refresh(page)).toBeEnabled();
+});
+
+test('the ring on a parent card goes around its whole header, rows included', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveFixtures(page);
+  let verdict = 'FAIL T-1';
+  const work = () => ({ now: [{ identifier: 'T-2', title: 'Build it' }], verdict, quiet: false });
+  await page.route('**/api/graph?*', (route) => route.fulfill({
+    json: { ...before, issues: before.issues.map((issue) => (issue.identifier === 'DYD-265' ? { ...issue, work: work() } : issue)) },
+  }));
+  await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(before)));
+  await expect(node(page, 'DYD-265').locator('.work-chip')).toHaveText(['FAIL']);
+  verdict = 'PASS T-3';
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  const [ring, header] = [node(page, 'DYD-265').locator('.refresh-ring'), node(page, 'DYD-265').locator('.plate-header')];
+  await expect(ring).toBeAttached();
+  const [around, inner] = [await ring.boundingBox(), await header.boundingBox()];
+  expect((around?.y ?? 0) + (around?.height ?? 0)).toBeGreaterThanOrEqual((inner?.y ?? 0) + (inner?.height ?? 0));
 });
 
 test('Refresh waits for a Project', async ({ page }) => {

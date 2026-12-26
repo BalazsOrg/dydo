@@ -1,6 +1,7 @@
 ---
 area: understand
 type: concept
+explains: ["Program.cs", "Commands/**", "Services/**", "Models/**", "Rules/**", "Utils/**", "Serialization/*JsonContext.cs", "DynaDocs.csproj", "setup-skills.mjs"]
 ---
 
 # Architecture Overview
@@ -19,7 +20,7 @@ boundary and remains the sole owner of live project-management state.
 No step provisions, polls, or mirrors Linear. Agents reach Linear through its official MCP, UI,
 API, and integrations. The two exceptions inside dydo only read, on demand: `dydo map`, which
 retains only disposable saved maps for comparison ([DR 052](../project/decisions/052-dydo-map-read-only-linear-view.md)),
-and `dydo survey`, which prints a Project's lane findings and keeps nothing
+and `dydo survey`, which prints a Project's open work and findings and keeps nothing
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Both read through one client.
 
 ## Component layout
@@ -30,7 +31,7 @@ Services/        Documentation, configuration, scaffold, and guard behavior
 Models/          Configuration and parsing data types
 Rules/           Documentation validation rules
 Scaffold/        The project tree `dydo init` copies out, embedded in the binary
-DynaDocs.Tests/  Unit, integration, E2E, and coverage gates
+DynaDocs.Tests/  Unit, integration and E2E tests, and the testing facade
 npm/             Native-binary npm wrapper
 ```
 
@@ -44,7 +45,7 @@ A skill is a plain `SKILL.md` folder authored directly in the cross-vendor
 ([Decision 049](../project/decisions/049-skills-are-the-source-retire-the-compiler.md)). The
 canonical folder is `skills/<category>/<name>/`, sorted by kind
 ([Decision 050](../project/decisions/050-officers-crew-and-skills-hats-retired.md)): the roles under
-`roles/officers/` and `roles/crew/`, every other skill under `engineering/` or `productivity/`. It
+`roles/officers/`, every other skill under `engineering/` or `productivity/`. It
 keeps Claude's frontmatter, resources, and Codex's `agents/openai.yaml` together. The
 dependency-free `setup-skills.mjs` walks the tree by rule - a folder holding `SKILL.md` is a skill,
 any other folder a category - and creates one directory symlink or Windows junction per skill in
@@ -58,27 +59,29 @@ The folders under `skills/` are the only editable skill source. Host projections
 
 ## Knowledge and work boundary
 
-Linear owns Initiatives, Projects, tickets, optional Milestones and Cycles, and every live field:
+Linear owns Initiatives, Projects, tickets, optional Milestones and Cycles, temporary
+[feature specs](../reference/feature-spec-convention.md), and every live field:
 status, priority, assignment, dependencies, updates, review state.
 
-Git and dydo own architecture, Decisions, reviewed Project plans, temporary
-[feature specs](../reference/feature-spec-convention.md), guides, audits, inquisitions,
+Git and dydo own architecture, Decisions, guides, audits, inquisitions,
 assimilation briefs, changelog, release tags, and pitfalls. Linear owns FutureFeatures with the rest
 of the work graph. Branches, worktrees, sessions, native sub-agents, commits, pull requests, and
 review passes are execution evidence linked to a Linear ticket, not work-record types. The
-[Work Model](./work-model.md) states the contract; the [Linear Ticket Lifecycle](./task-lifecycle.md)
+[Work Model](./work-model.md) states the standard; the [Linear Ticket Lifecycle](./task-lifecycle.md)
 states how one ticket moves through it.
 
 ## Guard system
 
-Three universal layers, applied to every caller: path tiers (off-limits paths that no tool may even
-read, and protected paths that every tool may read and none may write), dangerous-command detection for
+Three universal layers, applied to every caller: path tiers (off-limits paths that file tools and
+known shell commands may not even read, and protected paths that they may read but not write, except while a user-only,
+time-limited `dydo guard lift` is open; a lift covers every worktree of the repository and never
+opens off-limits paths), dangerous-command detection for
 destructive shell patterns, and configurable nudges that notice, warn, or block.
 
 The host platform owns identity and permissions. A sandbox value in native configuration requests a
 restriction; only observed host behaviour establishes that the runtime enforces it. dydo maintains no
 agent roster, scheduler, queue, or worktree manager: the
-[Working-Tree Contract](../guides/working-tree-contract.md) is a procedure agents follow, not machinery
+[Working-Tree Standard](../guides/working-tree-standard.md) is a procedure agents follow, not machinery
 the CLI runs. See [Guard System](./guard-system.md) for the wire contract.
 
 ## Documentation graph
@@ -98,8 +101,7 @@ rules check titles, links, filenames, and project-specific invariants.
 
 ## Related
 
-- [Work Model](./work-model.md) - Linear/Git operating contract
+- [Work Model](./work-model.md) - Linear/Git operating standard
 - [Scaffold and Customization](./scaffold-and-customization.md) - Authoring and customization
 - [Guard System](./guard-system.md) - Enforcement layers and the hook contract
 - [Configuration](../reference/configuration.md) - Runtime configuration
-- [Coding Standards](../guides/coding-standards.md) - Repository conventions

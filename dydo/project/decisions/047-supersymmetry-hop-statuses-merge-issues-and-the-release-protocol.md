@@ -15,6 +15,10 @@ participants: [balazs, Claude (Fable)]
 
 > **Partially superseded by [060 - Milestone Walkthroughs and the Walking Skeleton](./060-milestone-walkthroughs-and-the-walking-skeleton.md)** for the *Walkthrough Type* and *the single walkthrough after landing* questions only: the user now walks the whole product at each Milestone, the landing's last. The rest remains in force.
 
+> **§6 superseded by [065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md)**, *merges are Issues*: a merge into the feature branch is a Merge hop sub-ticket the captain runs, with no review under it; a real red gate reverts the merge; only the landing keeps a merge review, and a two-way landing merges AFK after his walkthrough acceptance. The rest remains in force.
+
+> **§3 superseded by [070 - Statuses as Sub-tickets, Shoulds and the Map](./070-statuses-as-sub-tickets-shoulds-and-the-map.md)**, *statuses*: each step of a review loop is a hop sub-ticket (Implement, Review per round, Fix, Merge) that goes Todo → In Progress → Done once; `Implementing`, `In Review` and `Ready to Merge` are deleted, leaving seven statuses; whoever starts a step sets its hop In Progress and closes it; the Mode label says who a step waits on. The rest remains in force.
+
 Reshapes the dydo 3 operating model where the control-flow map found its contracts disagreeing: a
 captain's Issue is a Project one level down and the same Types, statuses and chain hold at both
 levels; every spawn flips a status; every merge is an Issue with its own review; a captain returns a
@@ -424,7 +428,7 @@ stands. §2's text is kept as written; this amendment governs where they differ.
 - [Linear Issue Lifecycle](../../understand/task-lifecycle.md)
 - [Linear Workspace Standard](../../reference/linear-workspace-standard.md)
 - [dydo Glossary](../../reference/dydo-glossary.md)
-- [Working-Tree Contract](../../guides/working-tree-contract.md)
-- [Harmonize the skill system](../plans/dydo-3-skill-harmonization.md)
+- [Working-Tree Contract](../../guides/working-tree-standard.md)
+- [Harmonize the skill system](https://github.com/BalazsOrg/dydo/blob/b995a1927c9ad29a78f35fc9ee1d5f82ee3b358c/dydo/project/plans/dydo-3-skill-harmonization.md)
 - [DR 045 - Flow Map, Hats and Workers, Review Tiers, and the Working-Tree Contract](./045-flow-map-hats-review-tiers-and-working-tree-contract.md)
 - [DR 046 - Executable Specifications, the Specifier, and Commit-Addressed Hops](./046-executable-specifications-specifier-and-commit-addressed-hops.md)

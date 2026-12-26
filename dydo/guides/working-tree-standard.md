@@ -1,0 +1,60 @@
+---
+area: guides
+type: guide
+---
+
+# Working-Tree Standard
+
+- How a Project's work moves through branches, worktrees, commits and merges; every rule here is a claim.
+
+## Invariants
+
+- No self-review. An agent never reviews its own work or rules on findings about it: its own context biases it, and a fresh context catches what it can't. A leaf's evidence check is a fresh seat the officer sends. Each level checks for itself, never taking a lower level's verdict as its proof. A captain authors only a change too small to need its own review; the review above covers it.
+- One writer per worktree, and commits touch owned paths only.
+- Every commit a writer makes on a ticket branch is named `<KEY>: <what>`, a fix commit carrying the key of the Bug it fixes, and is kept unsquashed; a merge commit keeps the subject `dydo merge` or Git gives it. Merges are merge commits only, never squash or rebase.
+- A ticket branch is `<KEY>-<slug>` off its feature branch, or off main for an atomic ticket, so Linear attaches the branch and PR; its branch, base SHA and worktree path are on the ticket before the first edit.
+
+## Branches
+
+- A Project's feature branch, `feature/<project-slug>`, is cut from main before its first ticket branch.
+- The feature branch is the coordinator's: it merges into it as it wishes.
+- The landing candidate is the feature branch with master merged in: the exact tree master gets.
+
+## Delivery scale and evidence
+
+- Each review round's seats scale with the breadth and depth of the work, with no constant pair; a small leaf may need no review.
+- The author proves with receipts and a fresh reviewer judges through lenses; nothing is re-run the same way, and a DYTEST result for the same tree counts as proof unless later changes put it in doubt.
+
+## Delegation
+
+- A Linear unit goes out by `delegate_task`. A native sub-agent never gets one: it shares its holder's checkout, and the holder commits.
+- Each parallel lane, and each sub-ticket with children, works in its own worktree; serial work under one ticket reuses its ticket's.
+- Under T3, a native foreground sub-agent only when its dispatcher waits for it within its own turn, and no native background sub-agents; a dispatcher waiting on a native child, or a child awaiting a result it owns, stays in its turn until the result arrives.
+- A native child lives only inside its dispatcher's turn and cannot call `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher. Follow “One dispatcher” in `/wayfinder`. Only the owner dispatches, after checking current authority and existing active or completed work.
+- A brief that sends out Codex agents names a cap: start around 8, go toward 16 only while runs stay clean, and back off on `429 turn_rate_limit_exceeded`; a capacity 429 means retry after a few minutes, never a blocker.
+- Every agent dispatched onto a ticket is its captain; a native helper holds no ticket. A sub-captain takes its questions to its officer, never to the user.
+- Within its contract and assigned level, a captain decides whether to divide its own work. Split work too big for one agent into parts that each fit one agent. Keep work that needs the same understanding together. Work that fits one agent stays whole unless other work waits on it and the parts share little enough to run in parallel.
+- If a coherent split requires changing the ticket's contract or moving work between siblings, the captain hands it back. The officer above decides changes to the cut it handed out. Above a top-level captain, a fresh Wayfinding captain decides the cut. The coordinator opens the Wayfinding ticket and sequences the work.
+- More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.
+- A parent at level n can assign or raise a child's level up to n−1. If the child needs more, the parent asks its own officer for more depth. Repeat up the chain as needed.
+- A sub-captain works inside its ticket's contract, owned paths and gates, and commits its own work.
+- A sub-captain opens no PR and merges nothing unless its brief says it merges.
+- There is no global cap on depth. The practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers. Treat harmful nesting or a deeper sub-captain's failure as a finding.
+
+## Merging
+
+- A conflict-free merge into the feature branch is proved by the combined gates on the merge SHA plus hosted CI on the `feature/**` push; there is no merge review.
+- `dydo merge` merges only when the Review is Done with a PASS on the head, or on an ancestor whose later commits are all clean syncs with their second parent already in the target, the merge with the tip is clean, and DYTEST holds a green receipt keyed by the combined tree when the PR changes source [the project has DYTEST cover](../reference/dydo-merge-dytest.md); any other PR lands with a note that it is not covered. It refuses a hand-shaped merge, and there is no `--verify`.
+- A conflict is resolved only on the ticket branch, under a fresh review of its hunks.
+- A merged change is Done when hosted CI is green on the merge SHA and, for source DYTEST covers, DYTEST holds a green receipt on the merge tree; no ticket stands for the merge.
+- A gate red after a merge reruns once; green is a flake and the change is Done; red again is real. For a two-way change, the officer who merged it reverts the merge at once and files a CI-findings ticket. The writer repairs the change on the ticket branch. After a review scoped to the repair, the officer re-lands the change on the same target. The ticket branch reverts the revert first, so the original change and its repair land together: until it does, `dydo merge` refuses and prints the commands, which [the delivery commands](../reference/dydo-commands-delivery.md) explain under Reverted work.
+- A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard).
+- A two-way PR into master merges AFK, by its officer, once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
+- Main-bound merges land one at a time, paced by the coordinator; each re-checks against current master just before landing, and a PR forced to re-sync a third time is held while the coordinator sequences the colliding work.
+
+## Cleanup
+
+- After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
+- Never ask the user to delete a worktree. T3 cleans up the ones in its own folder: the archive commands leave them alone and say so, and there is nothing for you to do. Leave any other refused target in place.
+- T3 deletes ignored files with the worktree, `dydo/agents/` included. Put evidence on the ticket or commit it before you finish.
+- Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. Entries expire after 30 calendar days. Only a later validated `archive branch` or `archive worktree` run without `--dry-run` purges complete entries past expiry.

@@ -997,7 +997,10 @@ def main(cap=None):
         print(f"\n  {finding}", file=sys.stderr)
         rc = 1
 
-    if rc != 0:
+    if rc == 2 and args.assurance_output:
+        # The campaign's exit 2 is no report: its measurement or collection failed, not its tests.
+        print(f"\n  Coverage measurement or collection failed, no report (exit code {rc})")
+    elif rc != 0:
         print(f"\n  Tests failed (exit code {rc})")
     else:
         print("\n  Tests passed")

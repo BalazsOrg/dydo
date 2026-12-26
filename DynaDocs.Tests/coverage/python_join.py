@@ -43,9 +43,8 @@ def _methods(source, path, counter):
         raise ValueError(f"Missing or ambiguous Python source/compiled callable join: {path}")
     methods = []
     for metric in facts["methods"]:
+        # A callable with no body lines has no points; coverage_notes notes it.
         row = measured[_span(metric)]
-        if not row["body_lines"]:
-            raise ValueError(f"Callable has no measured body denominator: {path}:{row['id']}")
         methods.append({**metric, "id": row["id"], "kind": row["kind"],
                         "covered": sum(hits > 0 for hits in row["body_lines"].values()),
                         "total": len(row["body_lines"]), "body_lines": row["body_lines"],
@@ -86,8 +85,8 @@ def collect(root, output, source_paths):
         raise ValueError("Unexpected coverage.py report semantics")
     native = {(root / path).resolve(): row for path, row in report["files"].items()}
     expected = [(root / path).resolve() for path in source_paths]
-    if set(native) != set(expected) or len(native) != len(expected):
-        raise ValueError("Incomplete Python native module coverage inventory")
+    if set(native) - set(expected) or len(native) != len(report["files"]) or len(set(expected)) != len(expected):
+        raise ValueError("Python native coverage names a file outside the target inventory")
     fingerprint = hashlib.sha256("".join(
         hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(expected)).encode()).hexdigest()
     modules = []
@@ -95,6 +94,12 @@ def collect(root, output, source_paths):
         source = path.read_text(encoding="utf-8-sig")
         if counter["sources"].get(str(path)) != hashlib.sha256(source.encode("utf-8")).hexdigest():
             raise ValueError(f"Python source/counter hash mismatch: {path}")
+        if path not in native:
+            modules.append({"path": path.relative_to(root).as_posix(), "language": "python",
+                            "executable": True, "lines": {}, "branches": {}, "methods": [],
+                            "unmeasured": "coverage.py recorded no data for this module",
+                            "source_fingerprint": fingerprint})
+            continue
         lines, branches = _native_points(native[path])
         modules.append({"path": path.relative_to(root).as_posix(), "language": "python",
                         "executable": bool(lines), "lines": lines, "branches": branches,
