@@ -188,11 +188,9 @@ prunes any marked `dydo-test-*` snapshot older than a configurable age.
 
 Every G row therefore has a real mechanism: five test adapters, five static adapters and five
 coverage adapters. Mutation is the only unavailable capability. On `dotnet`, `python` and `node` it
-belongs to DYD-103, whose policy is already settled and does not wait on the adapter: DynaDocs
-requires no surviving or uncovered changed-code mutants, as the [Testing
-Strategy](../guides/testing-strategy.md) states it. Nothing here measures that today - those three
-stacks' mutation rows are `unavailable` with the reason `Pending DYD-103`, so the gate cannot run,
-and cannot pass, until that ticket lands a reviewed mechanism. The `viewer` and `statechart`
+belongs to DYD-103. Those three stacks' mutation rows are `unavailable` with the reason `Pending
+DYD-103`, so `gate mutation` cannot run. Nothing waits for it: mutation testing is a tool, never a
+gate, and [Mutation Testing](../guides/testing-mutation.md) has the way to run it. The `viewer` and `statechart`
 mutation rows are `unavailable` for a different reason: no TypeScript mutation mechanism is
 adopted, and no ticket currently tracks that gap. Whether a given candidate passes is what its result artifact says; no
 document stands in for a run.
