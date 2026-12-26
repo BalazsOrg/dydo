@@ -146,10 +146,10 @@ on it.
 9. **After the merge, move your feature specs.** dydo no longer ships `dydo/reference/working-specs/`. If
    the project has specs of its own there, show the user the list and ask, for each, whether to move it
    to a Linear document on its Project, keep it, or delete it. Change nothing without that answer.
-10. **After the merge, name your models.** Ask the user which models and effort levels their agents may
-    use, and write them in `skills/roles/officers/ticket-captain/resources/roster.md`, in place of
-    `{roster_placeholder}`. Captains choose from that page.
-    <!-- GAP(roster): dydo still ships the placeholder; Balázs's list is open. -->
+10. **After the merge, name your models.** Captains choose from
+    `skills/roles/officers/ticket-captain/resources/roster.md`. The short list it ships with is a
+    placeholder. dydo's maker will write their own later, and every project can write its own now: ask
+    the user which models their agents may use, and put those in its place.
 11. **After the merge, look at `testing.runner` in `dydo.json`.** dydo now looks for a bare name on `PATH`
     only. If the first item is the plain name of a file in the project, such as `run.sh`, it has to become
     a path, `./run.sh`. Names of installed programs, such as `python`, stay, if they are on the `PATH`
@@ -224,7 +224,6 @@ on it.
     `In Progress`. Delete only those three. A status the team added itself is the owner's to keep. dydo's
     own seven are `FutureFeature`, `Backlog`, `Todo`, `In Progress`, `Done`, `Canceled` and `Duplicate`, in
     that order. Keep Sub-issue auto-close off.
-    <!-- GAP(statuses): holds once dydo's skills stop setting In Review; Balázs's answer is open. -->
 
 ### Manual renames
 
