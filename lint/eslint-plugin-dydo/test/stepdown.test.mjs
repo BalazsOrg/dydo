@@ -95,6 +95,7 @@ test('the exported arrow reads the same reassigned function', () => {
 
 // Job: trap: DYD-2976, shadowed, type-only and returned references are not calls
 for (const source of [
+  'export function leaf() { return 1 }\nexport function run(leaf: () => number) { return leaf() }',
   'export function run(leaf: typeof leafType) { return leaf() }\nfunction other() { return leaf() + leafType() }\nfunction leaf() { return 1 }\nfunction leafType() { return 2 }',
   ...['function getEntry() { return entry }', 'const getEntry = () => entry',
     'function getEntry() { return entry as () => number }'].map(provider => 'export function entry() { return 1 }\n' + provider),

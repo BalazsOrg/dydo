@@ -65,6 +65,11 @@ for (const [stack, names] of [
   });
 }
 
+// Job: contract: dotnet.md catch-all list, Shared is flagged at the source root too, unlike in frontend mode
+test('backend reports a shared folder at the source root', () => {
+  assert.match(inventory('backend', ['Shared/Money.cs'], 1).join('\n'), /^Shared: catch-all:/);
+});
+
 // Job: contract: typescript.md, root generated is exempt and nested generated is checked
 test('only the source root owns a generated output tree', () => {
   assert.deepEqual(inventory('frontend', ['generated/services/a.ts', 'shared/items/a.ts'], 0), []);

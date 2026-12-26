@@ -52,7 +52,7 @@ function check(source, expected, { filename = 'Cart.ts', settings = options, sor
 for (const [name, before, after] of [
   ['non-alphabetic peers', 'z() {} a() {} count = 0;', 'count = 0; z() {} a() {}'],
   ['independent constructor and prototype keys', 'read() {} static open() {}', 'static open() {} read() {}'],
-  ['private method', '#save() {} constructor() {}', 'constructor() {} #save() {}'],
+  ['constructor and private method', '#save() {} read() {} constructor() {}', 'constructor() {} read() {} #save() {}'],
   ['erased signature', 'size = 1; [key: string]: number;', '[key: string]: number; size = 1;'],
   ['private accessor', 'run() {} accessor #x = 1;', 'accessor #x = 1; run() {}'],
   ['visible accessors', 'accessor x = 1; run() {} static accessor y = 2; static make() {} last = 3;',
