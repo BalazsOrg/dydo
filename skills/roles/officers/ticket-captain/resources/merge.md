@@ -1,6 +1,6 @@
 # Merge
 
-The writer returned `ready` for a separate PR. The part waits In Review.
+The writer returned `ready` for a separate PR. The part stays In Progress during its review.
 
 **Review it**
 

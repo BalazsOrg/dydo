@@ -13,7 +13,7 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
 
 ## Commission the Review
 
-1. The writer makes the change mergeable, opens the PR and hands it back In Review.
+1. The writer makes the change mergeable, opens the PR and hands it back, still In Progress.
    If opening requires a prior PASS, stop. The writer cannot supply a verdict.
    Match the returned key and SHA to the ticket, current PR head and writer's proof. Stop on mismatch.
    Check the branch is up to date with its target, conflicts resolved and gates run.
@@ -67,7 +67,7 @@ Write `checkpoint: one more round, because …` with evidence of progress or the
 Use `escalated: …` only for a fundamental problem, new requirement or need for him.
 A failure count alone never warrants escalation.
 
-Return the change to its writer to set In Progress. Use a fresh writer if context is full or the approach was wrong.
+Return the change to its writer. Use a fresh writer if context is full or the approach was wrong.
 
 - Have the writer repair broken behaviour, spec violations and security holes. After a security hole, require the security lens first next round.
 - Open a Wayfinding ticket for a fresh captain to replan a fundamental problem or new requirement.
