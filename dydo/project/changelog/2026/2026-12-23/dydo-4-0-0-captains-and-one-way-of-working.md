@@ -177,9 +177,10 @@ on it.
       shows an error after each file an agent writes.
     - Everyone who uses Codex, the user included, reopens the project after the change and trusts the
       changed hooks. **Until they do, their Codex runs without the guard.**
-    - `dydo init <host> --join` now stops at a `.claude/settings.local.json` or `.codex/hooks.json` with a
-      slip in its JSON, such as a comma too many or a `//` comment. Show the user the message. Once the
-      slip is corrected, run it again.
+    - **If `dydo init <host> --join` ends with an error, the guard may be off.** Show the user the message,
+      cure the cause it names, and run it again until it succeeds. It now also stops at a
+      `.claude/settings.local.json` or `.codex/hooks.json` with a slip in its JSON, such as a comma too
+      many or a `//` comment.
     - `dydo init codex` also stops, naming an "ambiguous table header", when `.codex/config.toml` has tables
       such as `[agents.reviewer]` but no `[agents]` line. Add an empty `[agents]` line above them.
     - A checkout last set up by 3.4.1 or older stays guarded. It shows an error when an agent stops, until
