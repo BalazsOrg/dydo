@@ -166,8 +166,9 @@ captains on its ready tickets (H4, H5), captains own tickets, and the user acts 
 
 The writer's officer merges a change into the feature branch on a PASS. The same officer merges
 a two-way PR into main AFK once its evidence is complete and the coordinator gives it a turn.
-A one-way PR into main waits for the user to click Merge. A change is Done only after it merges,
-with a green DYTEST receipt on the merge tree and green hosted CI on the merge SHA.
+A one-way PR into main waits for the user to click Merge. A change is Done only after it merges:
+when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a green
+receipt on the merge tree.
 
 The [Working-Tree Standard](./working-tree-standard.md) says which branch and worktree each of them
 works in.
