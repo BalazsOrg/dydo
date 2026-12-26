@@ -1,7 +1,7 @@
 ---- MODULE CaptainProperties ----
 EXTENDS Captain
 
-\* Hand-written from the register's rows (statechart/captain/register.md), never from the model: a
+\* Hand-written from the register's rows (entry page: statechart/captain/register.md), never from the model: a
 \* property says what its row requires, and when the model breaks one, the model is wrong. Each
 \* property names its row. These are the frame's properties (part 1, DYD-1504); the parts that build
 \* the phases add the properties their rows name.
@@ -23,7 +23,7 @@ OnlyBy(n, a) == Happens(n) /\ \A x \in event' : x.name = n => x.by = a
 \* The step before it ended the captain's run: a close, a change returned for its merge, or a hand-back.
 EndedBefore == \E x \in event : x.name \in {"close", "return the change for its merge", "hand back"}
 
-\* FR24 (core "A ticket", K34; DYD-1621 W38): "it is done when its contract is met", and a change is
+\* FR24 (DYD-1295, K34; DYD-1621 W38): "it is done when its contract is met", and a change is
 \* Done only when it is merged. A close comes only from the captain, with nothing waiting on an
 \* answer, and with the contract met: a change on its own review and merge has its merge in, run by its
 \* officer, with its gates and CI green on the merge SHA and the officer's CI watch (R20, W42); a change
@@ -51,7 +51,7 @@ FR24_DoneWhenTheContractIsMet ==
 FR25_EndsAreFinal ==
     [][EndedBefore => UNCHANGED vars]_<<vars, seen>>
 
-\* FR26 (core "Who decides what", R33, K29): an agent decides what its ticket makes its job to
+\* FR26 (DYD-1440 W3, R33, K29): an agent decides what its ticket makes its job to
 \* decide, and never judges its own work. A verdict on a change is written by the fresh reviewer on
 \* the round's own Review ticket alone, never by the captain or a blocker Bug's holder; a ticket whose result is a
 \* verdict writes its own; a Question's captain alone settles its own call, and only for an answer.
@@ -62,14 +62,14 @@ FR26_EachDecidesItsJob ==
         /\ Happens("answer the call") => kind = "answer" /\ OnlyBy("answer the call", "captain")
     ]_<<vars, seen>>
 
-\* FR27 (core "Review severities", R11): FAIL means at least one blocker, and PASS means none.
+\* FR27 (DYD-1372 W9, R11): FAIL means at least one blocker, and PASS means none.
 FR27_FailHasABlocker ==
     [][Happens("write the verdict") =>
         \/ verdict' = "fail" /\ blockers' # {}
         \/ verdict' = "pass" /\ blockers' = {}
     ]_<<vars, seen>>
 
-\* FR28 (core "Review severities", R34): "A verdict is not reviewed again." A reviewer is dispatched
+\* FR28 (DYD-1372 W33, R34): a verdict is not reviewed again. A reviewer is dispatched
 \* only onto a change; never onto a verdict, a seat's findings, an answer or a cut.
 FR28_AVerdictIsNotReviewedAgain ==
     [][Happens("dispatch a reviewer") => kind = "change"]_<<vars, seen>>

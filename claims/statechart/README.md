@@ -4,7 +4,7 @@ These 31 machines model the 4.0.0 spec at `2026-11-20T01:58:55.576Z` (DYD-1225, 
 The rule IDs on states and arrows refer to that version. A `GAP` marked a move the spec left open.
 
 DYD-1493 retired the skill builder. The role skills and these machines are now edited
-separately and can drift. Check skill changes by hand against [the core rules](../../dydo/core.md)
+separately and can drift. Check skill changes by hand against [the register's sources](../../statechart/captain/register-sources.md)
 and [the captain's chart](../../statechart/captain/README.md) (DYD-1437).
 
 ## Redraw a chart
