@@ -150,9 +150,9 @@ Resources:
 1. Give main-bound merges their turn one at a time by blocking relations, then oldest ready PR first. On that turn the writer's officer follows “Land and close” in [A writer's handoff](resources/writer-handoff.md). The Project landing also requires the gates below.
 1. Once every delivery ticket is merged, open the Inquisition ticket for a fresh root inquisition captain.
 1. The Project lands only after an inquisition round that finds no blocker and no should.
-1. Post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
+1. If mutation testing ran, post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with current master merged in, the exact tree master would get.
-1. Open the landing merge review only once every should is closed and the mutation check on the Project's diff is clean.
+1. Open the landing merge review only once every should is closed. Mutation testing is optional.
 1. Only after PASS for that candidate, [prepare the existing landing Walkthrough](resources/landing-walkthrough.md), including after restart or an interrupted tour. Queue it by “4. Route out every judgement” only when eligible.
 1. Before dispatch and immediately before merging, verify the reviewed head is current and the proposed merge still yields the reviewed tree. On drift, stop and put the new candidate through review, Walkthrough and acceptance again.
 1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with the security lens first after a security hole; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.

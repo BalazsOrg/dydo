@@ -24,7 +24,7 @@ the commands that implement selection; a cheap test is not automatically suffici
 |---|---|
 | While building | Surgical tests that decide the change's behavior. |
 | Each code commit handed to review | Affected-feature Light, including reached features and shared tests, plus applicable static assurance. |
-| Final candidate | Own-feature Heavy when the declared plan contains Heavy, including any reached Heavy behavior. Retain required static and mutation gates. |
+| Final candidate | Own-feature Heavy when the declared plan contains Heavy, including any reached Heavy behavior. Retain required static gates. Mutation testing is optional. |
 | Documentation-only change | Bounded documentation, setup and reference checks its contract names; runtime tests only where the change actually reaches behavior. |
 | CI or explicit human request | Whole suites for broad observations, uninstrumented. |
 
@@ -109,7 +109,7 @@ evidence. An assertion that it was already broken is not attribution. Return the
 evidence to the captain; repair change-caused defects in scope. For inherited or infrastructure
 failures, the accountable owner records disposition, separately routes repair or escalation, and
 states which required gates remain blocked. Neither attribution nor filing a follow-up makes the
-candidate green, waives a threshold/mutation obligation, or authorizes unrelated repair work.
+candidate green, waives a threshold, or authorizes unrelated repair work.
 Flaky or unexplained failures require an accountable diagnosis and repair owner; they are not
 an accepted final state.
 

@@ -15,6 +15,8 @@ weighed: ['dydo-efficiency over dydo-verify-own-work, because "one of the big mi
 
 > **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) completes G1: coverage is a metric, and a coverage run fails only on its own failed tests. It settles what Supersedes and amends left open about DR 048's amendments' measurement rules: they place a report, never a gate.
 
+> **Amendment proposed, not decided:** [the amendment below](#amendment---mutation-testing-is-a-tool) would replace G4: mutation testing is a tool, never a gate.
+
 Coverage stops being a gate and becomes a report. HCRAP is dropped. Mutation is the gate on test
 quality. Every static gate checks changed files only, at every stage, the landing included. The
 other statics stay as [DR 048](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md) set
@@ -171,6 +173,20 @@ of them:
    A missing, partial or gapped report is a note. Only failed tests turn a job red.
 4. The adopter note goes in a ticket-level changelog entry, and the release captain carries it into
    4.0.0's Upgrade steps.
+
+## Amendment - mutation testing is a tool
+
+**Status: proposed.** Balazs has not answered yet. The date and the words of the answer go here, for
+[DYD-4771](https://linear.app/bodnar-balazs/issue/DYD-4771).
+
+This replaces rule 4, which the 4.0.0 spec had already narrowed to a check at the landing (its T12),
+and the mutation gate in rules 6 and 8. No stage, landing or default
+configuration requires a mutation run, and no survivor holds a change. Whoever wants to know how
+well the tests notice faults runs a campaign. Its survivors are hypotheses for a reviewer. A fault
+one of them reveals is a Bug like any other. An equivalent mutant is still approved one at a time,
+with a reason. Test quality rests on the red check (DR 067, T3) and review against the spec.
+
+`gate mutation` stays the name of the runner's command.
 
 ## Related
 

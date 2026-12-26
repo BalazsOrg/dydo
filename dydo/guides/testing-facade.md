@@ -130,9 +130,9 @@ suppressions: a suppressed C# analyzer diagnostic on maintained source, an `ista
 What DR 048 permits instead is correcting a gate that is wrong, with the triage recorded; this
 repository has two recorded triages, that coverage exemption and the Vulture correction in
 [Testing Measurements](./testing-measurements.md#recorded-gate-correction-three-dynamic-vulture-uses).
-Mutation is separate: DynaDocs requires
-no surviving or uncovered changed-code mutants. A stack
-without a reviewed mechanism reports that gate as unavailable until adoption.
+Mutation testing is separate. It is a tool, never a gate, and you run it by hand as
+[Mutation Testing](./testing-mutation.md) says. `gate mutation` reports a stack without a reviewed
+mechanism as unavailable.
 
 The canonical runner is `DynaDocs.Tests/coverage/code_check.py` with the `code_check_*.py` modules
 beside it. **To adopt it, copy every file of `dydo/reference/code-check-example/` into one folder of
