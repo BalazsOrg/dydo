@@ -101,8 +101,10 @@ do part of the work.
 
 On [who opens the Review](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d-7d53-4395-93f5-34d2d1dfec56),
 Balázs said "let's keep yesterdays ruling". The recorded application covers a
-change headed for its own Review and merge. The writer hands it back mergeable
-and In Review. The writer's officer opens the Review beside the work ticket.
+change headed for its own Review and merge. The writer hands it back mergeable.
+The writer's officer opens the Review beside the work ticket. The ruling also
+set the work ticket to `In Review`. That status was dropped on 26 December 2026
+([DYD-2862](https://linear.app/bodnar-balazs/issue/DYD-2862)), and the ticket stays `In Progress`.
 
 When the writer returns a proved part for the officer to wire into the whole,
 the whole's Review covers that part after wiring. At the leaf, a fresh reviewer

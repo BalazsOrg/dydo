@@ -163,7 +163,9 @@ On [who merges](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d
 Balázs said "let's keep yesterdays ruling". The recorded application supersedes
 the assignment to "the captain" in the §6 amendment and "its captain" in the §1
 amendment where a writer hands back a change for its own Review and merge.
-The writer makes the change mergeable and hands it back In Review. The writer's
+The writer makes the change mergeable and hands it back. Its ticket stays
+`In Progress`, since `In Review` was dropped on 26 December 2026 ([DYD-2862](https://linear.app/bodnar-balazs/issue/DYD-2862)).
+The writer's
 officer opens the Review beside the work ticket and, on a PASS, performs the
 merge where this record permits it. Merge is the officer's resource.
 
@@ -188,9 +190,10 @@ Type as the change. The new head gets a fresh Review scoped to the resolved
 hunks before the officer merges.
 
 The target and head pins, evidence requirements, user decisions and walkthrough
-acceptance still stand. This amendment grants no permissions. The §2 refusal
-and §7 blocks remain in force. [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207)
-separately owns the proposed default-branch route.
+acceptance still stand. This amendment grants no permissions. The §7 blocks
+remain in force, and so does the §2 refusal, except on the one default-branch
+route [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207) built, under
+[its own rules](../../reference/dydo-merge-into-master.md).
 
 ## Related
 

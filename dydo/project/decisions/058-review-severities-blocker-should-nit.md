@@ -94,7 +94,8 @@ On [a failed review](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-95b
 he said "Because a blocker is basically a bug that's labeled a blocker." He also asked
 "And again, what is a fix ticket?" and answered "It's a bug ticket being in-progress, worked on and then done, when it's fixed."
 
-On FAIL the work ticket goes back to `In Progress`. The root Review captain files each
+On FAIL the work ticket goes back to `In Progress`. Since 26 December 2026 it never leaves
+that status for a Review ([DYD-2862](https://linear.app/bodnar-balazs/issue/DYD-2862)). The root Review captain files each
 blocker directly under that work ticket as a `Bug` with Severity `blocker`. This replaces
 both the return to `Implementing` and the Blocker ticket inside a round's Fix ticket.
 The decisions retire both the Blocker and Fix Types. The Bug goes `In Progress` and
