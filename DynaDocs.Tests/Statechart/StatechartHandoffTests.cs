@@ -63,41 +63,45 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
         Assert.Throws<InvalidOperationException>(() => StatechartSandbox.RequireSocketFits(fits + "t"));
     }
 
-    // Inside an ordinary row: a folder named with a colon, a link to it, and a plain folder beside them.
     [Fact]
     [Trait("Job", "trap: DYD-1781 a row folder whose path, direct or through a link, holds a colon splits the sandbox PATH, so dydo finds a sibling's runtime")]
     public void AFolderWhosePathHoldsAColon_IsRefused_DirectOrThroughALink()
     {
         using var outer = new StatechartSandbox(fixture.DllPath);
         var colon = Directory.CreateDirectory(Path.Combine(outer.Root, "tools:tmp")).FullName;
-        var linked = Directory.CreateSymbolicLink(Path.Combine(outer.Root, "linked"), colon).FullName;
+        var child = Directory.CreateDirectory(Path.Combine(colon, "child")).FullName;
+        var linked = Directory.CreateSymbolicLink(Path.Combine(outer.Root, "linked"), child).FullName;
         var plain = Directory.CreateDirectory(Path.Combine(outer.Root, "plain")).FullName;
 
         StatechartSandbox.RequireSinglePathEntry(plain);
         Assert.Throws<InvalidOperationException>(() => StatechartSandbox.RequireSinglePathEntry(colon));
         var error = Assert.Throws<InvalidOperationException>(() => StatechartSandbox.RequireSinglePathEntry(Path.Combine(linked, "below")));
         Assert.Contains(colon, error.Message);
+        Assert.Throws<InvalidOperationException>(() => StatechartSandbox.RequireSinglePathEntry(Path.Combine(linked, "..", "bin")));
     }
 
-    // The sandbox is refused before it allocates its folder, starts its fake server or launches anything.
     [Theory]
-    [InlineData("a temp folder named with a colon")]
-    [InlineData("a link to a temp folder named with a colon")]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Job", "trap: DYD-1781 a sandbox over a temp folder whose real path holds a colon is refused before it allocates, listens or launches")]
-    public void ASandboxOverAColonTempFolder_IsRefusedBeforeItAllocatesAnything(string temp)
+    public void ASandboxOverAColonTempFolder_IsRefusedBeforeItAllocatesAnything(bool throughLink)
     {
         using var outer = new StatechartSandbox(fixture.DllPath);
+        var decoy = Path.Combine(outer.Root, "tools");
+        StatechartStandInRuntimes.WriteNode(decoy);
         var colon = Directory.CreateDirectory(Path.Combine(outer.Root, "tools:tmp")).FullName;
-        var ambient = temp.StartsWith("a link", StringComparison.Ordinal)
+        var ambient = throughLink
             ? Directory.CreateSymbolicLink(Path.Combine(outer.Root, "linked"), colon).FullName : colon;
         var saved = Environment.GetEnvironmentVariable("TMPDIR");
         Environment.SetEnvironmentVariable("TMPDIR", ambient);
         try
         {
-            Assert.Throws<InvalidOperationException>(() =>
+            var error = Assert.Throws<InvalidOperationException>(() =>
             {
                 using (new StatechartSandbox(fixture.DllPath)) { }
             });
+            Assert.Contains(colon, error.Message);
+            Assert.Contains("PATH", error.Message);
         }
         finally
         {
@@ -105,6 +109,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
         }
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(colon));
+        Assert.Empty(StatechartStandInRuntimes.Calls(decoy, "node"));
     }
 
     // The real POSIX run with a model in the row's project and a runtime that does not exist.
