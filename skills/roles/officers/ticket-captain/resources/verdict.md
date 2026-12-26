@@ -13,7 +13,7 @@ You own the verdict. Use `/review` on the commit your brief names, at the Scope 
 | `Leaf evidence check` | one agent's change, a merge resolution | 0 | due | if, drift only | – | due, its receipts | – | – | – |
 | `Ticket review` | a whole wired from parts | 0 | due | due | if, its own area | due, changed + feature | if | if, user-facing | – |
 | `Feature / Milestone` | a subsystem is done | 1 | if | due | due | due, feature + suite | due, at the seams | due, its journeys | if, it has a state machine |
-| `Inquisition` | before landing, area by area | 2, 3 when big | due | due | due | due, suite + heavy + mutation | due | due | due |
+| `Inquisition` | before landing, area by area | 2, 3 when big | due | due | due | due, suite + heavy | due | due | due |
 
 Note missing tools, test selections or skills in the verdict. Their absence alone is no blocker.
 

@@ -15,6 +15,8 @@ weighed: ['dydo-efficiency over dydo-verify-own-work, because "one of the big mi
 
 > **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) completes G1: coverage is a metric, and a coverage run fails only on its own failed tests. It settles what Supersedes and amends left open about DR 048's amendments' measurement rules: they place a report, never a gate.
 
+> **Amended 2026-12-26:** [the amendment below](#amendment-2026-12-26---mutation-testing-is-a-tool) replaces G4: mutation testing is a tool, never a gate.
+
 Coverage stops being a gate and becomes a report. HCRAP is dropped. Mutation is the gate on test
 quality. Every static gate checks changed files only, at every stage, the landing included. The
 other statics stay as [DR 048](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md) set
@@ -171,6 +173,23 @@ of them:
    A missing, partial or gapped report is a note. Only failed tests turn a job red.
 4. The adopter note goes in a ticket-level changelog entry, and the release captain carries it into
    4.0.0's Upgrade steps.
+
+## Amendment 2026-12-26 - mutation testing is a tool
+
+Asked on 26 December whether mutation testing becomes optional after 4.0.0, Balazs answered "yes"
+([DYD-4786](https://linear.app/bodnar-balazs/issue/DYD-4786#comment-f3dd8f65-85c9-40e7-b593-8362c4cf353f)).
+
+This replaces rule 4, which the 4.0.0 spec had already narrowed to a check at the landing (its T12),
+and the mutation gate in rules 6 and 8. No stage, landing or default
+configuration requires a mutation run, and no survivor holds a change. Whoever wants to know how
+well the tests notice faults runs a campaign. Its survivors are hypotheses for a reviewer. A fault
+one of them reveals is a Bug like any other. An equivalent mutant is still approved one at a time,
+with a reason. Test quality rests on the red check (DR 067, T3) and review against the spec.
+
+The ruling covers both dydo itself and the skills it ships to other projects. How the tool is used well
+stays open ([DYD-4839](https://linear.app/bodnar-balazs/issue/DYD-4839)).
+
+`gate mutation` stays the name of the runner's command.
 
 ## Related
 
