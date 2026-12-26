@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import dydo from 'eslint-plugin-dydo';
 import { Linter, parser } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 
-const config = [dydo.configs.recommended, { files: ['**/*.{ts,tsx}'], languageOptions: { parser } }];
+const config = [dydo.configs.recommended, { files: ['**/*.{ts,tsx}'], languageOptions: { parser }, rules: { 'no-console': 'error' } }];
 
 function check(source, expected, filename = 'cart.ts') {
   const lint = new Linter();
@@ -124,6 +124,7 @@ for (const source of [
     'vitest.unmock(entry())', 'jest.mock("dep", () => ({entry}))'].map(line => [leaf, entry, line].join('\n')),
   'const leaf = () => 1, keep = 2;\n' + entry,
   '// @ts-expect-error reason\n' + leaf + '\n' + entry,
+  '// eslint-disable-next-line no-console\nconst leaf = () => console.log(1)\n' + entry,
   'function leaf() {}\nnamespace leaf { export const id = 1 }\n' + entry,
   leaf + ' // belongs here\n' + entry,
 ]) {

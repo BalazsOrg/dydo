@@ -149,14 +149,18 @@ function repository(t, ...files) {
   return { root, git, write };
 }
 
+const selections = [['the worktree', () => []], ['a source root', root => ['--source-root', root]]];
+
 // Job: contract: dotnet.md and typescript.md dydo-check-structure Notes, untracked files do not count
-test('a folder is reported once Git tracks a file in it', t => {
-  const { root, git, write } = repository(t, 'cart/total.ts');
-  write('cart/utils/price.ts');
-  assert.deepEqual(run(['frontend', root], '', 0), []);
-  git('add', '.');
-  assert.match(run(['frontend', root], '', 1).join('\n'), /^cart\/utils: catch-all:/);
-});
+for (const [selection, options] of selections) {
+  test(`a folder is reported once Git tracks a file in it, for ${selection}`, t => {
+    const { root, git, write } = repository(t, 'cart/total.ts');
+    write('cart/utils/price.ts');
+    assert.deepEqual(run(['frontend', root, ...options(root)], '', 0), []);
+    git('add', '.');
+    assert.match(run(['frontend', root, ...options(root)], '', 1).join('\n'), /cart\/utils: catch-all:/);
+  });
+}
 
 // Job: trap: DYD-4252, on Windows a git.exe the checked repository holds ran in place of the installed git
 test('a git.exe in the checked repository is not taken for the installed git', {
@@ -168,13 +172,13 @@ test('a git.exe in the checked repository is not taken for the installed git', {
 });
 
 // Job: trap: DYD-4282, git ran the program the checked repository's own config names in core.fsmonitor
-for (const [selection, options] of [['the worktree', () => []], ['a source root', root => ['--source-root', root]]]) {
+// Git hands a configured program to a shell in the repository, so the text names no path of the host.
+for (const [selection, options] of selections) {
   test(`a file monitor named in the checked repository's git config does not run for ${selection}`, {
-    skip: process.platform === 'win32' && 'the configured program is a /bin/sh script',
+    skip: process.platform === 'win32' && 'the configured program is a /bin/sh command',
   }, t => {
     const { root, git } = repository(t, 'index.ts');
-    writeFileSync(join(root, 'monitor.sh'), '#!/bin/sh\ntouch "$(dirname "$0")/ran"\n', { mode: 0o755 });
-    git('config', 'core.fsmonitor', join(root, 'monitor.sh'));
+    git('config', 'core.fsmonitor', 'touch ran;');
     assert.deepEqual(run(['frontend', root, ...options(root)], '', 0), []);
     assert.ok(!existsSync(join(root, 'ran')), 'the configured program ran');
   });
@@ -192,7 +196,7 @@ test("a program named for fetching in the checked repository's git config does n
   rmSync(join(root, '.git/objects', tree.slice(0, 2), tree.slice(2)));
   for (const [name, value] of [['core.repositoryformatversion', '1'], ['extensions.partialClone', 'origin'],
     ['remote.origin.promisor', 'true'], ['remote.origin.url', join(root, 'absent')],
-    ['remote.origin.uploadpack', `touch '${root}/ran';`]]) git('config', name, value);
+    ['remote.origin.uploadpack', 'touch ran;']]) git('config', name, value);
   const { status, stderr } = launch(['frontend', root], '');
   assert.ok(!existsSync(join(root, 'ran')), 'the configured program ran');
   assert.equal(status, 2, stderr);

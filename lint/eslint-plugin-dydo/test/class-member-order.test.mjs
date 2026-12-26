@@ -23,7 +23,7 @@ function check(source, expected, { filename = 'Cart.ts', settings = options, sor
     files: ['**/*.{ts,tsx}'],
     languageOptions: { parser },
     plugins: { perfectionist: { ...perfectionist, rules: { ...perfectionist.rules, 'sort-classes': guarded } } },
-    rules: { [rule]: settings ? ['error', settings] : 'error' },
+    rules: { 'no-console': 'error', [rule]: settings ? ['error', settings] : 'error' },
   }];
   const lint = new Linter();
   const diagnostics = lint.verify(source, config, { filename });
@@ -165,6 +165,7 @@ for (const source of [
   'class C { get read() { return 1 } static make() {} read() { return 2 } x = 1; }',
   'class C { run() {}\n// @ts-expect-error reason\nx = 1; }',
   '// @ts-ignore reason\nclass C { run() {} x = 1; }',
+  '// eslint-disable-next-line no-console\nclass C { run() {} x = console.log(1); }',
 ]) {
   test(`withhold all fixes for ${source}`, () => check(source));
 }
