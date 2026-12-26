@@ -9,10 +9,10 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// One statechart row's machine: a scratch folder under <see cref="FixtureRoot"/> holding the
 /// user's home, the XDG cache, data, state and config homes, a temp folder, a project and a
 /// <see cref="Bin"/> that is the whole PATH. <see cref="Run"/> spawns the built dydo there, the
-/// way a user meets <c>dydo statechart</c>, with an environment of its own (<see cref="Variables"/>) and
-/// every HTTP and HTTPS request sent to a <see cref="FakeDownloadServer"/> on the loopback address. So
-/// no row reads the machine's own prerequisites, managed state or settings, and no row reaches the
-/// network. A path a row builds from anything but its own literals comes from <see cref="Inside"/>.
+/// way a user meets <c>dydo statechart</c>, with an environment of its own (<see cref="Variables"/>)
+/// whose proxies all name a <see cref="FakeDownloadServer"/> on the loopback address. A folder or file a
+/// row names by the runtime, the release or an answer of dydo comes from <see cref="Inside"/>; files
+/// listed below such a folder are used as listed.
 /// </summary>
 internal sealed class StatechartSandbox : IDisposable
 {
@@ -120,12 +120,17 @@ internal sealed class StatechartSandbox : IDisposable
     };
 
     /// <summary>
-    /// The whole environment a started dydo gets. It is built up from nothing, never by clearing what is known to be harmful:
-    /// any variable of the machine may name a file, such as .NET's own trace and crash dump files.
+    /// The whole environment a started dydo gets: the row's own values, the running .NET's folder and the three words in
+    /// <see cref="HandedOn"/>. It is built up from nothing, never by clearing what is known to be harmful: any variable of the
+    /// machine may name a file, such as .NET's own trace and crash dump files.
     /// </summary>
     public IReadOnlyDictionary<string, string> Variables()
     {
-        var variables = new Dictionary<string, string>(StringComparer.Ordinal) { ["DOTNET_ROOT"] = DotnetRoot };
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal) 
+        {
+            ["DOTNET_ROOT"] = DotnetRoot,
+            ["DOTNET_RUNTIME_ID"] = StatechartRows.Rid
+        };
         foreach (var name in HandedOn)
             if (Environment.GetEnvironmentVariable(name) is { } value) variables[name] = value;
         foreach (var name in Proxies) variables[name] = Server.Address;

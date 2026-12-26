@@ -5,8 +5,8 @@ using DynaDocs.Tests.EndToEnd;
 
 /// <summary>
 /// The shared-fixture guarantees no command row can show, each the fixture pitfall it guards (DYD-1734 step 13):
-/// no path a fixture builds leaves the row's folder, nothing of the machine's environment reaches dydo, and the
-/// fake server, as every spawned dydo's proxy, refuses an HTTPS tunnel. The path rows compare paths only and
+/// the path helper refuses a path that leaves the row's folder, the runtime name is one of the lock's, variables
+/// set on the machine are in neither environment dydo gets, and the fake server refuses an HTTPS tunnel. The path rows compare paths only and
 /// create nothing outside. That the fake serves and logs what a row registers, and that the stand-ins answer and
 /// log, is shown by every install and install-skill row that uses them.
 /// </summary>
@@ -49,6 +49,7 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
     [InlineData("../../elsewhere")]
     [InlineData("linux-x64/../../elsewhere")]
     [InlineData("linux-x64/below")]
+    [InlineData("win-x64")]
     [Trait("Job", "trap: DYD-4898 the machine's runtime name becomes a folder name in fixture paths and fake locks, so DOTNET_RUNTIME_ID could move a row's writes out of its folder")]
     public void ARuntimeNameTheLockDoesNotName_IsRefused(string name)
     {
@@ -56,10 +57,11 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
         Assert.Equal("linux-x64", StatechartRows.LockedRuntime("linux-x64"));
     }
 
-    // Any variable may name a file or a program, so the check is that nothing of the machine's is handed on, not that known names are cleared.
+    // Nine names stand for the machine's variables, one of them unknown to dydo and .NET, so clearing only known names fails too.
+    // The runtime name is the one of them dydo gets, as the row's own checked value.
     [Fact]
     [Trait("Job", "trap: DYD-1781 DYD-4898 a machine variable handed on to dydo, started or in this process, lets a row read or write the machine's own runtimes, state and files, or reach the network")]
-    public void NoVariableOfTheMachine_ReachesDydo_StartedOrInThisProcess()
+    public void VariablesSetOnTheMachine_AreNotHandedToDydo_StartedOrInThisProcess()
     {
         string[] machine = ["DOTNET_RUNTIME_ID", "COREHOST_TRACEFILE", "DOTNET_DbgMiniDumpName", "DYDO_STATECHART_STATE_ROOT",
             "DYDO_STATECHART_NPM_LIFETIME", "JAVA", "TLA2TOOLS", "NO_PROXY", "ANY_OTHER_VARIABLE"];
@@ -75,7 +77,8 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
             Assert.All(machine, name => Assert.Equal("/elsewhere", Environment.GetEnvironmentVariable(name)));
             foreach (var environment in new[] { started, inProcess })
             {
-                Assert.Empty(environment.Keys.Intersect(machine));
+                Assert.Equal(["DOTNET_RUNTIME_ID"], environment.Keys.Intersect(machine));
+                Assert.Equal(StatechartRows.Rid, environment["DOTNET_RUNTIME_ID"]);
                 Assert.Equal(_sandbox.Bin, environment["PATH"]);
                 foreach (var name in new[] { "HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "TMPDIR" })
                     Assert.StartsWith(_sandbox.Root + Path.DirectorySeparatorChar, environment[name]);

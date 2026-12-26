@@ -3,9 +3,10 @@ namespace DynaDocs.Tests.Statechart;
 using System.Collections;
 
 /// <summary>
-/// This process's environment while a row runs dydo's own code in it: the sandbox's variables and nothing of the
-/// machine's, so every path that code reads from a variable, and every process it starts, stays in the row. The proxies
-/// are left out: .NET keeps the first proxy it reads for the whole process, and the next row's server is another.
+/// This process's environment while a row runs dydo's own code in it, and so of every process that code starts:
+/// <see cref="StatechartSandbox.Variables"/> without the proxies. .NET keeps the first proxy it reads for the whole
+/// process, and the next row's server is another. What .NET read before the row keeps the machine's value, such as the
+/// file-locking switch DOTNET_SYSTEM_IO_DISABLEFILELOCKING (open: DYD-3536, DYD-3575).
 /// Disposing it puts the machine's environment back. Rows that use it run alone (<see cref="StatechartProcessCollection"/>).
 /// </summary>
 internal sealed class StatechartProcessEnvironment : IDisposable

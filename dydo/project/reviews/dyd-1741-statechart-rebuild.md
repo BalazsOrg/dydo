@@ -39,7 +39,7 @@ boundary or end-to-end case in the part named. The case column is filled as case
 
 | # | Behaviour | Source | Part | Cases |
 |---|---|---|---|---|
-| B01 | Runs on Windows and Linux; other platforms are refused | utilities, statechart | 1 (Linux), 4 | `StatechartRuntimeTests.ARuntimeWithoutLockedComponents_*`: a Linux the lock does not name. Another operating system: only plant P14 |
+| B01 | Runs on Windows and Linux; other platforms are refused | utilities, statechart | 1 (Linux), 4 | `StatechartRuntimeTests.ARuntimeWithoutLockedComponents_*`: a Linux the lock does not name. The refusal of another operating system has no proof |
 | B02 | Captures the caller and the original model inputs (`SPEC.tla`, `--config`, `--view`, `--out`, `--skill`) | utilities, statechart | 2 | `StatechartPlanTests.MissingPrerequisites_*` (caller, spec, config, view and output in the plan) |
 | B03 | Missing prerequisites produce a locked JSON plan, a structured event and a saved request, exit 3, naming `dydo statechart resume --request ABSOLUTE_REQUEST_JSON` | utilities, statechart; DR 062 §2 | 2 | `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*` (2 rows) |
 | B04 | The initial invocation starts no installer: no download, no managed write | utilities, statechart | 2 | `MissingPrerequisites_*`, `ThePlan_ListsOnlyWhatTheMachineLacks_*`: no dependency root, no request to the fake server, no stand-in call past its probe |
@@ -87,8 +87,9 @@ All under `DynaDocs.Tests/Statechart/`, Linux only:
 
 - `StatechartSandbox`: one row's machine under `FixtureRoot` (the guard-hook fixture root, step 14).
   It spawns the built `dydo statechart` with scratch `HOME`, XDG cache, data, state and config
-  homes, `TMPDIR`, and a `PATH` that is only its own `bin`, points every proxy variable at its fake
-  server, and hands on no other variable of the machine. `Snapshot()` lists every file with its length and SHA-256.
+  homes, `TMPDIR`, and a `PATH` that is only its own `bin`, and points every proxy variable at its fake
+  server. Of the machine's own variables it hands on three that tell .NET how to start. `Snapshot()` lists every
+  file but the stand-ins' `.calls` logs, with its length and SHA-256.
 - `FakeDownloadServer`: a TCP listener on `127.0.0.1`, port 0. It serves registered bytes by path,
   serves absolute-form proxy requests the same way, refuses `CONNECT`, and logs every request line.
 - `StatechartStandInRuntimes`: POSIX `node` and `java` scripts of shell builtins. Each answers its
@@ -97,7 +98,7 @@ All under `DynaDocs.Tests/Statechart/`, Linux only:
 
 ### The hermeticity checklist
 
-Every value of the machine the fixtures meet, and what controls it, is in
+The values of the machine that were checked, and what controls each, are in
 [the round 4 record](./dyd-1741-statechart-fix4.md). Part 3 and round 4 ran the area under a hostile machine.
 
 ## Out of area, and where each cut goes
@@ -188,5 +189,6 @@ Part 2's 29 plants (P14-P41, F5) are in [its own red-check record](./dyd-1741-st
 - [Round 1 fix: blockers, rows and plants](./dyd-1741-statechart-fix1.md)
 - [Round 2 fix](./dyd-1741-statechart-fix2.md)
 - [Round 3 fix](./dyd-1741-statechart-fix3.md)
-- [Round 4 fix, with every value of the machine](./dyd-1741-statechart-fix4.md)
+- [Round 4 fix, with the values of the machine that were checked](./dyd-1741-statechart-fix4.md)
+- [Round 5 fix](./dyd-1741-statechart-fix5.md)
 - [Brought onto dydo 4.0.1: the target's changes, ported](./dyd-1741-statechart-target.md)

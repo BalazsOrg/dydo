@@ -14,12 +14,16 @@ internal static class StatechartRows
     /// <summary>The embedded release's payload and lock, as the spawned dydo sees them.</summary>
     public static readonly StatechartAssets Assets = new();
 
-    /// <summary>This machine's runtime name. It becomes a folder name, so it is one the release's lock names or a refusal.</summary>
+    /// <summary>
+    /// The one runtime name of a row: its fixtures use it, and every dydo it starts gets it. It becomes a folder name, so it is a
+    /// Linux name the release's lock holds, or a refusal.
+    /// </summary>
     public static string Rid => LockedRuntime(StatechartRuntime.Identifier);
 
-    public static string LockedRuntime(string name) => Lock()["platforms"]!.AsArray().Any(row => row!["rid"]!.GetValue<string>() == name)
+    public static string LockedRuntime(string name) => name.StartsWith("linux-", StringComparison.Ordinal) &&
+        Lock()["platforms"]!.AsArray().Any(row => row!["rid"]!.GetValue<string>() == name)
         ? name
-        : throw new PlatformNotSupportedException($"The statechart rows need a runtime the dependency lock names, not '{name}'.");
+        : throw new PlatformNotSupportedException($"The statechart rows need a Linux runtime the dependency lock names, not '{name}'.");
 
     /// <summary>Writes <see cref="Spec"/> and its default config into the sandbox project.</summary>
     public static void Model(StatechartSandbox sandbox)
