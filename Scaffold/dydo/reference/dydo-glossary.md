@@ -202,7 +202,7 @@ specifier, implementer and hardener chain that briefly replaced it (DR 047, amen
 phases and the Issue-resolution plan it posted retired on 2026-09-23 (DR 046, amended by DYD-230):
 the captain's contract is the ticket's only contract text. The `Specifying` and `Hardening` statuses
 and the tightening or hardening pass retired the same day (DR 047, amended 2026-09-23): a spec review
-shows `In Review`. Wayfinding map, Waypoint, and the Frontier they defined are gone: a Project's map is its
+then showed `In Review`, which 4.0.0 retired too. Wayfinding map, Waypoint, and the Frontier they defined are gone: a Project's map is its
 Linear description, and frontier now means the map tickets above. Workflow retired with the old inquisition harness. Hop retired on 2026-12-02 with the Implement,
 Fix, Blocker and Merge tickets (DYD-1621): a part carries its parent's Type, a review blocker is a
 `Bug`, and a change is Done only when merged. Inquisition became a ticket Type with the

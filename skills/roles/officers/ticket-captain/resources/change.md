@@ -31,11 +31,9 @@ On a mismatch, change nothing. Record it on your ticket and end with `handed bac
 2. Run the gates your brief names.
    **For wiring**, return the proved head to your officer with `ready <KEY>: <head SHA>`. Leave the ticket open and stop.
 3. Otherwise, open a PR. Put the ticket key in the title and use `/pr` for the body.
-4. Set your ticket In Review, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and oversees the merge.
+4. Keep your ticket In Progress, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and oversees the merge.
 
 **When the change comes back**
-
-Set your ticket In Progress again.
 
 - **A failed review.** Fix every blocker from that round. Each fix commit carries its Bug's key.
 - **Shoulds.** Only blockers hold up the merge. You may fix a should now if it's quick, cheap and fits the change. Consider whether later work will resolve it or let you fix several related issues together.
