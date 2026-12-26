@@ -12,9 +12,17 @@ public class MarkdownSummaryTests
     [InlineData("# Title\n\nSummary.\n\n", "Summary.")]
     [InlineData(Frontmatter + "# Title\n\nSummary.\n\n", "Summary.")]
     [InlineData(Frontmatter + "No title here.\n\n", null)]
-    public void LinesOutsideTheSummary_AllocateNothing(string head, string? expected)
+    public void LinesOutsideTheSummary_AreNotCopied(string head, string? expected)
     {
-        var content = head + string.Concat(Enumerable.Repeat("An unused tail line.\n", 10_000));
+        // Coverage instrumentation allocates per executed line, so only the length of the lines may differ.
+        var growth = AllocatedWithTail(head, 1_000, expected) - AllocatedWithTail(head, 1, expected);
+
+        Assert.InRange(growth, -1024, 1024);
+    }
+
+    private long AllocatedWithTail(string head, int lineLength, string? expected)
+    {
+        var content = head + string.Concat(Enumerable.Repeat(new string('x', lineLength) + "\n", 100));
         _parser.ExtractSummaryParagraph(content);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
@@ -22,7 +30,7 @@ public class MarkdownSummaryTests
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(expected, summary);
-        Assert.InRange(allocated, 0, 1024);
+        return allocated;
     }
 
     [Theory]
