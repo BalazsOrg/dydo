@@ -1,76 +1,22 @@
 namespace DynaDocs.Tests.EndToEnd;
 
-using System.Diagnostics;
-
-public class EndToEndFixture : IDisposable
+/// <summary>
+/// The built dydo the process cases start: the one this build put beside the tests, in the configuration they
+/// run in. It starts no build. This runs before any case has a folder, and a build here would write wherever the
+/// machine's build settings point (DYD-4910).
+/// </summary>
+public class EndToEndFixture
 {
-    public string DllPath { get; }
+    public string DllPath { get; } = BuiltIn(AppContext.BaseDirectory);
 
-    public EndToEndFixture()
+    /// <summary>The dydo.dll in <paramref name="folder"/>, or a refusal that names each file a started dydo would miss there.</summary>
+    internal static string BuiltIn(string folder)
     {
-        var projectDir = FindProjectDirectory();
-        DllPath = Path.Combine(projectDir, "bin", "Debug", "net10.0", "dydo.dll");
-
-        if (!File.Exists(DllPath))
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "dotnet",
-                Arguments = "build -c Debug",
-                WorkingDirectory = projectDir,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false
-            };
-
-            using var process = Process.Start(psi)!;
-            process.WaitForExit(120000);
-
-            if (process.ExitCode != 0 || !File.Exists(DllPath))
-            {
-                throw new InvalidOperationException(
-                    $"Failed to build project. DLL not found at: {DllPath}");
-            }
-        }
-    }
-
-    public void Dispose() { }
-
-    private static string FindProjectDirectory()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir != null)
-        {
-            if (File.Exists(Path.Combine(dir, "DynaDocs.csproj")))
-                return dir;
-
-            // Check parent (we're in DynaDocs.Tests/bin/Debug/net10.0)
-            var parent = Path.GetDirectoryName(dir);
-            if (parent != null)
-            {
-                var siblingPath = Path.Combine(parent, "DynaDocs", "DynaDocs.csproj");
-                if (File.Exists(siblingPath))
-                    return Path.Combine(parent, "DynaDocs");
-
-                var grandparent = Path.GetDirectoryName(parent);
-                if (grandparent != null)
-                {
-                    siblingPath = Path.Combine(grandparent, "DynaDocs.csproj");
-                    if (File.Exists(siblingPath))
-                        return grandparent;
-                }
-            }
-
-            dir = parent;
-        }
-
-        // Last resort: use relative path from test output directory
-        // DynaDocs.Tests/bin/Debug/net10.0 -> DynaDocs (4 levels up, then into DynaDocs)
-        var fallback = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-        if (File.Exists(Path.Combine(fallback, "DynaDocs.csproj")))
-            return fallback;
-
-        throw new InvalidOperationException(
-            $"Could not find DynaDocs.csproj. Started from: {AppContext.BaseDirectory}");
+        string[] needed = ["dydo.dll", "dydo.runtimeconfig.json", "dydo.deps.json", OperatingSystem.IsWindows() ? "dydo.exe" : "dydo"];
+        var missing = needed.Where(name => !File.Exists(Path.Combine(folder, name))).ToList();
+        return missing.Count == 0
+            ? Path.Combine(folder, "dydo.dll")
+            : throw new InvalidOperationException($"{folder} holds no complete build of dydo: {string.Join(", ", missing)} missing. " +
+                "The tests start no build; build DynaDocs.Tests in the configuration you run it in.");
     }
 }
