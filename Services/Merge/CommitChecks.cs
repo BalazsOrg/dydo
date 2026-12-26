@@ -14,6 +14,7 @@ using static GitHubJson;
 internal static class CommitChecks
 {
     private const int PageSize = 100;
+    private const string RequiredChecks = "the required checks";
 
     private static readonly HashSet<string> GreenConclusions = ["success", "neutral", "skipped"];
 
@@ -91,11 +92,12 @@ internal static class CommitChecks
         var protection = At(branch, "protection", "required_status_checks");
         IEnumerable<Check> fromProtection = Text(protection, "enforcement_level") is null or "off"
             ? []
-            : Items(protection, "contexts").Select(context => new Check(Text(context), null));
+            : (List(protection, "contexts") ?? throw NoList(sha, RequiredChecks)).Select(context => new Check(Text(context), null));
         var fromRulesets = Rules(github, repo, sha, target)
             .Where(rule => Text(rule, "type") == "required_status_checks")
-            .SelectMany(rule => Items(rule, "parameters", "required_status_checks").Select(check => new Check(Text(check, "context"), Id(check, "integration_id"))));
-        return fromProtection.Concat(fromRulesets).Where(check => check.Name != null).Distinct();
+            .SelectMany(rule => (List(rule, "parameters", "required_status_checks") ?? throw NoList(sha, RequiredChecks))
+                .Select(check => new Check(Text(check, "context"), Id(check, "integration_id"))));
+        return fromProtection.Concat(fromRulesets).Select(check => check.Name != null ? check : throw NoList(sha, RequiredChecks)).Distinct();
     }
 
     // An id that is there but is no number is one no app has.
@@ -120,6 +122,10 @@ internal static class CommitChecks
     private static IEnumerable<JsonNode> Pages(IGitHubApi github, string path, string sha, params string[] items) =>
         Pages(github, path, sha, _ => false, items);
 
+    private static MergeStop NoList(string sha, string what) => Unread(sha, $"GitHub's answer holds no list of {what}");
+
+    private static MergeStop Unread(string sha, string why) => MergeStop.ToolError($"could not read the checks on {Short(sha)}: {why}");
+
     // An empty path reads a page that is itself the array; a reply <paramref name="none"/> accepts lists nothing.
     private static IEnumerable<JsonNode> Pages(IGitHubApi github, string path, string sha, Func<GitHubReply, bool> none,
         params string[] items)
@@ -131,9 +137,8 @@ internal static class CommitChecks
             if (none(reply))
                 yield break;
             if (reply.Status != 200)
-                throw MergeStop.ToolError($"could not read the checks on {Short(sha)}: "
-                    + (reply.Status == 0 ? reply.Error : $"{reply.Message} (HTTP {reply.Status})"));
-            var listed = Items(reply.Json, items).ToList();
+                throw Unread(sha, reply.Status == 0 ? reply.Error : $"{reply.Message} (HTTP {reply.Status})");
+            var listed = List(reply.Json, items) ?? throw NoList(sha, items.LastOrDefault() ?? "rules");
             foreach (var item in listed)
                 yield return item;
             if (listed.Count < PageSize)

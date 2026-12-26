@@ -114,15 +114,33 @@ public sealed class MergeLandingTests : IDisposable
     [InlineData(403, "Resource not accessible by integration")]
     [InlineData(422, "Validation Failed")]
     [InlineData(422, "Repository rule violations found")]
-    [InlineData(0, null)]
-    public void AnUnexpectedMergeAnswer_IsAToolError(int status, string? message)
+    public void AnUnexpectedMergeAnswer_IsAToolError(int status, string message)
     {
-        _s.GitHub.On("POST", Merges, message == null ? Reply(status) : Reply(status, new JsonObject { ["message"] = message }));
+        _s.GitHub.On("POST", Merges, Reply(status, new JsonObject { ["message"] = message }));
 
         var (exit, _, stderr) = _s.Merge();
 
         Assert.Equal(2, exit);
-        Assert.Equal([$"error: GitHub refused the merge of PR #7: {(message == null ? "network down" : $"{message} (HTTP {status})")}"], Lines(stderr));
+        Assert.Equal([$"error: GitHub refused the merge of PR #7: {message} (HTTP {status})"], Lines(stderr));
+    }
+
+    // GitHub may have merged before the answer was lost.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a merge whose answer was lost was reported as refused by GitHub")]
+    [Trait("Job", "trap: DYD-3856 1 (a merge whose answer was lost was reported as refused by GitHub)")]
+    [InlineData(0, "network down")]
+    [InlineData(502, "Bad Gateway (HTTP 502)")]
+    [InlineData(201, "GitHub answered HTTP 201, but gh ended with an error: unexpected EOF")]
+    public void ALostMergeAnswer_SaysTheMergeMayHaveLanded(int status, string reason)
+    {
+        _s.GitHub.On("POST", Merges, status == 201
+            ? Gh(201, """{ "sha": "3333""", exit: 1, error: "unexpected EOF")
+            : Reply(status, new JsonObject { ["message"] = "Bad Gateway" }));
+
+        var (exit, _, stderr) = _s.Merge();
+
+        Assert.Equal(2, exit);
+        Assert.Equal([$"error: GitHub gave no clear answer to the merge of PR #7: {reason}; it may have landed - rerun, which says whether it did"], Lines(stderr));
     }
 
     [Fact]
@@ -130,7 +148,7 @@ public sealed class MergeLandingTests : IDisposable
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a SHA already in the base is already integrated, exit 0)")]
     public void AShaAlreadyInTheBase_IsAlreadyIntegrated()
     {
-        _s.GitHub.On("POST", Merges, Reply(204));
+        _s.GitHub.On("POST", Merges, Gh(204, ""));
         _s.GitHub.On("GET", Compare(Sha, Tip), Reply(200, """{ "status": "diverged" }"""), Reply(200, """{ "status": "ahead" }"""));
 
         var (exit, stdout, stderr) = _s.Merge();

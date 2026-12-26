@@ -9,6 +9,8 @@ using static GitHubJson;
 /// <summary>The writes of <c>dydo merge</c>, and the check of what they landed.</summary>
 internal sealed partial class PullRequestMerge
 {
+    private const string MayHaveLanded = "may have landed - rerun, which says whether it did";
+
     // GitHub cannot make POST /merges conditional on a tip: the ref is read again just before it, and
     // CheckLanded reads the merge's first parent after it; a move in between still lands, and says so.
     /// <summary>The merge commit's SHA, or null when the SHA is in the base already.</summary>
@@ -25,9 +27,13 @@ internal sealed partial class PullRequestMerge
             204 => null,
             409 => throw MergeStop.Refused($"{Short(_sha)} conflicts with {target}; the change's own captain resolves it on its branch, and the resolution gets a new Review"),
             404 => throw Moved(target),
+            _ when IsLost(reply) => throw Failed($"GitHub gave no clear answer to the merge of PR #{_number}", reply).And($"it {MayHaveLanded}"),
             _ => throw Failed($"GitHub refused the merge of PR #{_number}", reply)
         };
     }
+
+    // No answer, or a server's error: GitHub may have done what was asked before it failed to say so.
+    private static bool IsLost(GitHubReply reply) => reply.Status is 0 or >= 500;
 
     // What this run landed is checked against what was approved: the pin and the head as its only parents, in that
     // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
@@ -143,13 +149,30 @@ internal sealed partial class PullRequestMerge
         if (reply.Status == 200 && errors.Count == 0 && At(reply.Json, "data", "updateRefs") is JsonObject)
             return merge;
 
-        var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
-        // A later merge may have landed on top of this one before the read.
-        if (tip == merge || tip != _pin && Contains(tip, merge))
+        var (tip, landed) = ReadAfterTheMove(target, merge);
+        if (landed)
             return merge;
         if (tip != _pin)
             return Contains(tip, _sha) ? null : throw Moved(target);
-        var what = $"GitHub refused to move {target} to the merge commit";
-        throw errors.Count > 0 ? MergeStop.ToolError($"{what}: {string.Join("; ", errors)}") : Failed(what, reply);
+        // A 200 that names neither the move nor an error says nothing either.
+        var lost = IsLost(reply) || reply.Status == 200 && errors.Count == 0;
+        var what = lost ? $"GitHub gave no clear answer to the move of {target} to the merge commit" : $"GitHub refused to move {target} to the merge commit";
+        var status = lost ? $" (HTTP {reply.Status})" : "";
+        var stop = errors.Count > 0 ? MergeStop.ToolError($"{what}: {string.Join("; ", errors)}{status}") : Failed(what, reply);
+        throw lost ? stop.And($"the merge {MayHaveLanded}") : stop;
+    }
+
+    // A later merge may have landed on top of this one before the read.
+    private (string Tip, bool Landed) ReadAfterTheMove(string target, string merge)
+    {
+        try
+        {
+            var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
+            return (tip, tip == merge || tip != _pin && Contains(tip, merge));
+        }
+        catch (MergeStop stop) when (stop.ExitCode == ExitCodes.ToolError)
+        {
+            throw stop.And($"the merge {MayHaveLanded}");
+        }
     }
 }

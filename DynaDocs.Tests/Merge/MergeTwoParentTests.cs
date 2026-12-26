@@ -90,23 +90,47 @@ public sealed class MergeTwoParentTests : IDisposable
     [InlineData(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "Repository rule violations found" } ] }""", "Repository rule violations found")]
     [InlineData(200, """{ "data": { "updateRefs": null }, "errors": [ { "message": "one" }, { "type": "FORBIDDEN" } ] }""", "one; an unnamed error")]
     [InlineData(200, """{ "data": { "updateRefs": { "clientMutationId": null } }, "errors": [ { "message": "partial" } ] }""", "partial")]
-    [InlineData(200, """{ "data": null }""", null)]
-    [InlineData(500, """{ "data": { "updateRefs": { "clientMutationId": null } } }""", null)]
-    [InlineData(502, """{ "message": "Bad Gateway" }""", "Bad Gateway")]
-    [InlineData(0, null, "network down")]
-    public void AFailedMoveFromAnUnmovedBase_IsAToolError(int status, string? json, string? message)
+    [InlineData(401, """{ "message": "Bad credentials" }""", "Bad credentials (HTTP 401)")]
+    public void AFailedMoveFromAnUnmovedBase_IsAToolError(int status, string json, string message)
     {
         var target = _s.FastForwardEligible();
-        _s.GitHub.On("POST", "graphql", json == null ? Reply(status) : Reply(status, json));
+        // gh exits 1 on every one of these, a whole 200 with errors included.
+        _s.GitHub.On("POST", "graphql", Gh(status, json, exit: 1, error: "gh: " + message));
 
         var (exit, stdout, stderr) = _s.Merge();
 
         Assert.Equal(2, exit);
         Assert.StartsWith("error: GitHub refused to move feature/x to the merge commit", stderr, StringComparison.Ordinal);
-        if (message != null)
-            Assert.Contains(message, stderr);
+        Assert.Contains(message, stderr);
         Assert.Empty(stdout);
         Assert.Equal(Tip, target.Tip);
+    }
+
+    // GitHub may have moved the ref before the answer was lost, whether the read after it lags or fails.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a move whose answer was lost was reported as refused, or not at all")]
+    [Trait("Job", "trap: DYD-3856 1 (a move whose answer was lost was reported as refused, or not at all)")]
+    [InlineData(200, """{ "data": null }""", true)]
+    [InlineData(200, "", true, "GitHub answered HTTP 200, but gh ended with an error: unexpected EOF")]
+    [InlineData(500, """{ "data": { "updateRefs": { "clientMutationId": null } } }""", true)]
+    [InlineData(502, """{ "message": "Bad Gateway" }""", true)]
+    [InlineData(0, null, true)]
+    [InlineData(0, null, false)]
+    [InlineData(502, """{ "data": null, "errors": [ { "message": "Something went wrong" } ] }""", true, "Something went wrong (HTTP 502)")]
+    public void ALostMoveAnswer_SaysTheMergeMayHaveLanded(int status, string? json, bool readable, string said = "")
+    {
+        _s.FastForwardEligible();
+        _s.GitHub.On("POST", "graphql", json switch { null => Reply(status), "" => Gh(status, "", exit: 1, error: "unexpected EOF"), _ => Reply(status, json) });
+        if (!readable)
+            _s.GitHub.On("GET", Branch, Reply(200, _s.BranchJson), Reply(0));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.Equal(2, exit);
+        Assert.StartsWith(readable ? "error: GitHub gave no clear answer to the move of feature/x to the merge commit: " : "error: could not read feature/x: network down; ", stderr, StringComparison.Ordinal);
+        Assert.EndsWith("may have landed - rerun, which says whether it did", stderr.TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains(said, stderr);
+        Assert.Empty(stdout);
     }
 
     // DYD-535 was found on this path: GitHub had not yet marked the PR merged after the hand-built merge moved the ref.

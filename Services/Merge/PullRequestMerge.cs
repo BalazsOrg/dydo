@@ -141,9 +141,10 @@ internal sealed partial class PullRequestMerge
     private string ReadDefaultBranch()
     {
         var reply = _github.Send("GET", _repo);
-        return reply.Status == 200 && Text(reply.Json, "default_branch") is { Length: > 0 } name
-            ? name
-            : throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; nothing merged");
+        if (reply.Status == 200 && Text(reply.Json, "default_branch") is { Length: > 0 } name)
+            return name;
+        var why = reply.Status == 0 ? $": {reply.Error}" : "";
+        throw MergeStop.Refused($"could not read {_checkout.Origin.FullName}'s default branch from GitHub; nothing merged{why}");
     }
 
     private void CheckPull(PullRequest pull, string defaultBranch)
@@ -190,7 +191,8 @@ internal sealed partial class PullRequestMerge
     private string? Compare(string baseRef, string head)
     {
         var reply = _github.Send("GET", $"{_repo}/compare/{baseRef}...{head}?per_page=1");
-        return reply.Status == 404 ? null : Text(Expect(reply, 200, $"could not compare {Short(baseRef)} with {Short(head)}"), "status");
+        var what = $"could not compare {Short(baseRef)} with {Short(head)}";
+        return reply.Status == 404 ? null : Text(Expect(reply, 200, what), "status") ?? throw MergeStop.ToolError($"{what}: GitHub's answer names no status");
     }
 
     private void Report(PullRequest pull, string merge, string defaultBranch)

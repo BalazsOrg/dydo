@@ -192,7 +192,9 @@ prints one `refused:` line on stderr and exits `1`; a missing PASS adds a `found
 line for each other candidate the review section passed. A tool error prints one `error:` line and exits
 `2`: gh missing or signed out, the network, an origin on an SSH alias host, or an unexpected GitHub
 answer such as a `403`, `422` or ruleset rejection, with GitHub's message, or a commit git cannot
-fetch or read. A merge that landed with another first parent (the branch moved between the re-read and
+fetch or read. An answer that broke off counts as none, whatever its status: gh prints the status before it
+reads the rest. So does one that lacks a list it has to hold, while an empty list is an answer. When the answer to the write itself is lost, the line says the merge may have landed: rerun,
+which says whether it did. A merge that landed with another first parent (the branch moved between the re-read and
 GitHub's merge), another second parent or another tree also exits `2`: its `error:` line names the
 merge, what it holds and what was expected, and says the merge landed and needs merge review. Never
 retry it. A merge that succeeded exits `0` even when the PR could not be reread
