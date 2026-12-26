@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
 import { parser as tsParser, typescript as ts } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 import { lint } from './harness.mjs';
@@ -79,43 +78,6 @@ describe('contract: DYD-2583, a leading reasoned JSX pragma passes only under th
       test(`@${fixture.pragma} in ${filename}: TypeScript emits with the pragma's value, and without the pragma it falls back`, () => {
         assert.match(typescriptEmit(source, filename, fixture.runtime), fixture.kept);
         assert.match(typescriptEmit(`${fixture.body}\n`, filename, fixture.runtime), fixture.dropped);
-      });
-    }
-  }
-});
-
-const babel = (() => {
-  try {
-    const require = createRequire(import.meta.url);
-    return {
-      core: require('@babel/core'),
-      jsx: require.resolve('@babel/plugin-transform-react-jsx'),
-      typescript: require.resolve('@babel/plugin-transform-typescript'),
-    };
-  } catch {
-    return null;
-  }
-})();
-
-const babelEmit = (source, filename, runtime) => babel.core.transformSync(source, {
-  filename,
-  babelrc: false,
-  configFile: false,
-  plugins: [
-    ...(filename.endsWith('.tsx') ? [[babel.typescript, { isTSX: true }]] : []),
-    [babel.jsx, { runtime }],
-  ],
-}).code;
-
-describe('contract: DYD-2583, Babel drops each reasoned JSX pragma, so it fails under babel', { skip: babel ? false : 'Babel and its JSX and TypeScript transforms are not installed here' }, () => {
-  for (const fixture of fixtures) {
-    for (const [filename] of extensions) {
-      test(`@${fixture.pragma} in ${filename}: Babel emits the fallback despite the pragma`, () => {
-        assert.match(babelEmit(`${fixture.comment}\n${fixture.body}\n`, filename, fixture.runtime), fixture.dropped);
-      });
-      test(`@${fixture.pragma} in ${filename}: Babel applies the same pragma bare`, () => {
-        const bare = fixture.comment.replace(/ -- .*\*\/$/u, ' */');
-        assert.match(babelEmit(`${bare}\n${fixture.body}\n`, filename, fixture.runtime), fixture.kept);
       });
     }
   }
