@@ -5,7 +5,7 @@ const s = `[${whiteSpace}]`;
 
 const w = `[${wordCharacter}.-]`;
 
-const url = new RegExp(`(?:${b}[a-zA-Z][a-zA-Z0-9+.-]*://|${b}[mM][aA][iI][lL][tT][oO]:)[^${whiteSpace}<>"'\\[\\]{}]*`, 'gu');
+const url = new RegExp(`(?:${b}[a-zA-Z][a-zA-Z0-9+.-]*://|${b}[mM][aA][iI][lL][tT][oO]:)(?:(?<=//)(?:[^${whiteSpace}<>"'\\[\\]{}/?#@]*@)?\\[[0-9a-fA-F:.]+(?:%[a-zA-Z0-9._~-]+)?\\])?[^${whiteSpace}<>"'\\[\\]{}]*`, 'gu');
 
 const upstreamReference = new RegExp(`(?<![\\p{L}\\p{N}_.~/\\\\-])[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9._-]+[#!][0-9]+${b}`, 'gu');
 
@@ -29,7 +29,11 @@ const path = new RegExp([
   '[\\p{L}_.-]/[\\p{L}\\p{N}_.-]',
   '\\p{N}/[\\p{L}_.-]',
   `(?<=^|[${whiteSpace}\\p{Ps}\\p{Pe}\\p{Pi}\\p{Pf}\`'"<>])/(?!(?:${docTags})>)[\\p{L}\\p{N}_.-]`,
-  '[\\p{L}\\p{N}]\\\\[\\p{L}\\p{N}_]',
+  '(?<![\\p{L}\\p{N}_.])\\.{1,2}[\\\\/]',
+  '[\\p{L}\\p{N}_.~-]\\\\[\\p{L}\\p{N}_.$%]',
+  '[\\p{L}_)]%[\\\\/]',
+  `\\$[({][^(){}${whiteSpace}]+[)}]\\\\`,
+  `(?:[\\p{L}\\p{N}_-][\\p{L}_]|\\p{L}\\p{N})(?:/(?=[${whiteSpace}\\p{P}]|$)|\\\\(?=[${whiteSpace}*,;:]|$))`,
   '\\\\\\\\[\\p{L}\\p{N}_.$-]',
   `${b}[a-zA-Z]:[\\\\/]`,
   fileName,
@@ -63,13 +67,15 @@ const whiteSpaceRun = new RegExp(`${s}+`, 'gu');
 
 const surrogatePair = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
 
+const pathAfterComma = /^,(?:\.{1,2}|~)?[/\\]/;
+
 const urlLength = ([found]) => {
   let depth = 0;
   let open = 0;
   for (let index = 0; index < found.length; index++) {
     if (found[index] === '(' && depth++ === 0) {
       open = index;
-    } else if ((found[index] === ')' || found[index] === ',') && depth === 0) {
+    } else if ((found[index] === ')' || (found[index] === ',' && pathAfterComma.test(found.slice(index, index + 4)))) && depth === 0) {
       return index;
     } else if (found[index] === ')') {
       depth--;

@@ -3,7 +3,7 @@ import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
 import { isPublishedFile, surface } from '../lib/published-surface.mjs';
-import { fileJsxRuntime, toolDirective } from '../lib/tool-directive.mjs';
+import { fileJsx, toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
 
 const droppedBecause = {
@@ -15,6 +15,7 @@ const droppedBecause = {
     + 'rule cannot tell whether TypeScript applies @jsx or @jsxFrag; it applies them only under the classic runtime',
   'classic-import-source': 'TypeScript ignores @jsxImportSource under the classic JSX runtime that @jsxRuntime classic sets',
   'runtime-value': 'TypeScript reads @jsxRuntime only as classic or automatic',
+  repeated: 'the file repeats this pragma or @jsxRuntime, and TypeScript applies only one of them',
   'no-argument': 'the pragma has no argument TypeScript can apply',
 };
 
@@ -65,7 +66,7 @@ export default {
         const { jsxEmitter = null, jsxRuntime = null } = context.options[0] ?? {};
         const jsx = {
           emitter: jsxEmitter,
-          runtime: jsxEmitter === 'typescript' ? fileJsxRuntime(sourceCode.getAllComments(), firstToken, jsxRuntime) : null,
+          ...(jsxEmitter === 'typescript' ? fileJsx(sourceCode.getAllComments(), firstToken, jsxRuntime) : {}),
         };
         const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
         let publishedFile;

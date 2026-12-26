@@ -27,11 +27,16 @@ Adopting it includes making the project pass it, in the same change.
     is allowed, at any depth.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. A path is a slash or backslash
-    between path characters, a drive or UNC prefix, a file name with a known extension, or a
-    conventional extensionless file name such as `Dockerfile` or `Makefile`. URLs (balanced
-    parentheses included), `mailto:` addresses, `owner/repo#N` references and the words `and/or`
-    and `I/O` are not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but
-    not a path.
+    between path characters; a `./`, `../` or `~/` prefix, a variable such as `%TEMP%`, or a folder
+    name such as `cache/`, with either slash; a drive or UNC prefix; a file name with a known
+    extension; or a conventional extensionless file name such as `Dockerfile` or `Makefile`. A
+    backslash counts wherever a letter, digit or dot leads it, so an escape such as `a\.b` fails
+    too. A lone `\name` passes, since nothing tells it from an escape. URLs (balanced parentheses
+    included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are
+    not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but not a path. A
+    URL ends at white space, a quote, an angle bracket or a brace, at a square bracket outside an
+    IPv6 host, and at a comma an explicit path such as `./src` follows. Percent-encode those
+    characters inside one.
   - Generated code is not checked. Neither is a comment inside an `#if` branch the build leaves
     out: Roslyn gives an analyzer that branch as disabled text, not as comments.
 

@@ -16,6 +16,8 @@ const pragma = {
   classic: ['/** @jsxRuntime classic -- the view renders with createElement */', (output) => !/jsx-(?:dev-)?runtime/u.test(output)],
   automatic: ['/** @jsxRuntime automatic -- the view renders with the JSX runtime */', (output) => /jsx-(?:dev-)?runtime/u.test(output)],
   upperClassic: ['/** @jsxRuntime CLASSIC -- the view renders with createElement */', () => false],
+  otherJsx: ['/** @jsx create -- Preact supplies the factory */', () => false],
+  otherSource: ['/** @jsxImportSource solid-js -- Solid supplies the runtime */', () => false],
   noJsxArgument: ['/** @jsx -- Preact supplies the factory */', () => false],
   noRuntimeArgument: ['/** @jsxRuntime -- the view renders with createElement */', () => false],
 };
@@ -75,6 +77,30 @@ describe('contract: DYD-2589, under jsxEmitter typescript a JSX pragma passes on
           }
         });
       });
+    }
+  }
+});
+
+const repeated = [
+  ['two runtimes, the last automatic', ['classic', 'automatic', 'jsx']],
+  ['two runtimes, the last classic', ['automatic', 'classic', 'jsx']],
+  ['two runtimes and an import source', ['classic', 'automatic', 'jsxImportSource']],
+  ['two factories', ['classic', 'jsx', 'otherJsx']],
+  ['two import sources', ['jsxImportSource', 'otherSource']],
+  ['one factory twice', ['classic', 'jsx', 'jsx']],
+];
+
+test('contract: DYD-4885, a JSX pragma the file repeats fails, and so does each pragma a repeated @jsxRuntime decides', () => {
+  const failing = { jsx: 'jsx', otherJsx: 'jsx', jsxImportSource: 'source', otherSource: 'source', classic: 'runtime', automatic: 'runtime' };
+  for (const [name, names] of repeated) {
+    const kinds = names.map((key) => failing[key]);
+    const twice = (kind) => kinds.filter((other) => other === kind).length > 1;
+    for (const fileName of ['view.jsx', 'view.tsx']) {
+      for (const [, , runtime] of modes) {
+        const verdict = verdicts(`${names.map((key) => pragma[key][0]).join('\n')}\n${body}\n`, fileName, { jsxEmitter: 'typescript', jsxRuntime: runtime });
+        assert.deepEqual(names.map((_key, index) => verdict(index + 1)),
+          kinds.map((kind) => (twice(kind) || twice('runtime') ? ['jsx-pragma'] : [])), `${name} in ${fileName}, declared ${runtime}`);
+      }
     }
   }
 });

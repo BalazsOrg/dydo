@@ -138,7 +138,10 @@ const isTypedJsxArgument = ({ kind, value }) => {
   return kind === 'jsximportsource' ? typedName.test(value) : entityName.test(value);
 };
 
-const ignoredBy = ({ kind, value }, runtime) => {
+const ignoredBy = ({ kind, value }, { runtime, repeated }) => {
+  if (repeated.has(kind) || repeated.has('jsxruntime')) {
+    return 'repeated';
+  }
   if (kind === 'jsxruntime') {
     return jsxRuntimes.has(value) ? null : 'runtime-value';
   }
@@ -154,14 +157,16 @@ const ignoredBy = ({ kind, value }, runtime) => {
   return runtime === 'classic' ? null : runtime ?? 'runtime-undeclared';
 };
 
-export const fileJsxRuntime = (comments, firstToken, declared) => {
+export const fileJsx = (comments, firstToken, declared) => {
   const pragmas = comments.filter((comment) => comment.type === 'Block' && comment.range[1] <= firstToken)
     .flatMap((comment) => jsxPragmasOf(fullText(comment)));
-  const runtime = pragmas.find((pragma) => pragma.kind === 'jsxruntime');
-  if (jsxRuntimes.has(runtime?.value)) {
-    return runtime.value;
+  const kinds = pragmas.map((pragma) => pragma.kind);
+  const repeated = new Set(kinds.filter((kind, index) => kinds.indexOf(kind) !== index));
+  const written = pragmas.find((pragma) => pragma.kind === 'jsxruntime')?.value;
+  if (jsxRuntimes.has(written)) {
+    return { runtime: written, repeated };
   }
-  return pragmas.some((pragma) => pragma.kind === 'jsximportsource') ? 'automatic' : declared;
+  return { runtime: kinds.includes('jsximportsource') ? 'automatic' : declared, repeated };
 };
 
 const typescriptBlockPragma = (text, jsx) => {
@@ -177,7 +182,7 @@ const typescriptBlockPragma = (text, jsx) => {
   if (jsx.emitter !== 'typescript') {
     return { ...found, dropped: jsx.emitter ?? 'undeclared' };
   }
-  const dropped = pragmas.map((pragma) => ignoredBy(pragma, jsx.runtime)).find(Boolean);
+  const dropped = pragmas.map((pragma) => ignoredBy(pragma, jsx)).find(Boolean);
   return dropped ? { ...found, dropped } : found;
 };
 

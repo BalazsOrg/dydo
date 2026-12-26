@@ -6,7 +6,15 @@ internal static class ContentBans
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    private static readonly Regex Url = new(@"(?:\b[a-z][a-z0-9+.-]*://|\bmailto:)[^\s<>""'\[\]{}]*", Options);
+    private static readonly Regex Url = new(
+        """
+        (?: \b[a-z][a-z0-9+.-]*:// | \bmailto: )
+        (?: (?<=//) (?:[^\s<>"'\[\]{}/?\#@]*@)? \[[0-9a-f:.]+(?:%[a-z0-9._~-]+)?\] )?
+        [^\s<>"'\[\]{}]*
+        """,
+        Options | RegexOptions.IgnorePatternWhitespace);
+
+    private static readonly Regex PathAfterComma = new(@"\G,(?:\.{1,2}|~)?[/\\]", RegexOptions.CultureInvariant);
 
     private static readonly Regex UpstreamReference = new(
         @"(?<![\p{L}\p{N}_.~/\\-])[a-z0-9][a-z0-9-]*/[a-z0-9._-]+[#!][0-9]+\b", Options);
@@ -33,7 +41,11 @@ internal static class ContentBans
         | \p{N}/[\p{L}_.-]
         | (?<=^|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}`'"<>])/(?!(?-i:summary|remarks|returns|param|typeparam|value|example|exception|see
             |seealso|c|code|para|list|item|term|description|paramref|typeparamref|inheritdoc|include)>)[\p{L}\p{N}_.-]
-        | [\p{L}\p{N}]\\[\p{L}\p{N}_]
+        | (?<![\p{L}\p{N}_.])\.{1,2}[\\/]
+        | [\p{L}\p{N}_.~-]\\[\p{L}\p{N}_.$%]
+        | [\p{L}_)]%[\\/]
+        | \$[({][^(){}\s]+[)}]\\
+        | (?:[\p{L}\p{N}_-][\p{L}_]|\p{L}\p{N})(?:/(?=[\s\p{P}]|$)|\\(?=[\s*,;:]|$))
         | \\\\[\p{L}\p{N}_.$-]
         | \b[a-z]:[\\/]
         | \b[\w.-]+\.(?-i:cs|csproj|sln|slnx|fs|fsx|vb|razor|cshtml|ts|tsx|js|jsx|mjs|cjs|py|sh|ps1|sql|md|mdx|rst|adoc|txt|json
@@ -94,7 +106,7 @@ internal static class ContentBans
             {
                 open = index;
             }
-            else if (text[index] is ')' or ',' && depth == 0)
+            else if ((text[index] == ')' || (text[index] == ',' && PathAfterComma.IsMatch(text, index))) && depth == 0)
             {
                 return index - match.Index;
             }

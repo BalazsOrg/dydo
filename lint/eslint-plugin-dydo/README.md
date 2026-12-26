@@ -63,7 +63,7 @@ Adopting it includes making the project pass it, in the same change.
 
     Under `"babel"`, or with no `jsxEmitter`, every leading JSX pragma fails. Under `"typescript"`
     a pragma passes only where TypeScript applies it, which depends on the JSX runtime. The file
-    settles the runtime as TypeScript does: its first `@jsxRuntime`, if exactly `classic` or
+    settles the runtime as TypeScript does: its `@jsxRuntime`, if exactly `classic` or
     `automatic`; otherwise any `@jsxImportSource`, which selects `automatic`. Otherwise the
     `jsxRuntime` option names it, `"classic"` for the compiler's `jsx: "react"`, `"automatic"` for
     `"react-jsx"` or `"react-jsxdev"`; it is accepted only beside `jsxEmitter: "typescript"`.
@@ -71,13 +71,15 @@ Adopting it includes making the project pass it, in the same change.
     - `@jsx` and `@jsxFrag` pass only under `classic`, with a factory name as their argument.
     - `@jsxImportSource` passes unless `@jsxRuntime classic` sets the runtime.
     - `@jsxRuntime` passes only as `classic` or `automatic`; TypeScript ignores any other value.
+    - A pragma the file repeats fails each time, and with two `@jsxRuntime` every JSX pragma fails:
+      TypeScript applies only one of them.
 
     A failing pragma reports "This JSX pragma is no tool directive here", naming why: Babel drops
     it, no emitter is declared, the runtime is undeclared and the file doesn't settle it, the
-    runtime ignores it, or its argument is missing or one TypeScript ignores. A path, `file:line`,
-    hash or time word in the pragma, its argument included, reports first; a missing reason reports
-    after. With nothing declared the rule stays strict: it never passes a pragma the emitter might
-    ignore.
+    runtime ignores it, the file repeats it, or its argument is missing or one TypeScript ignores. A
+    path, `file:line`, hash or time word in the pragma, its argument included, reports first; a
+    missing reason reports after. With nothing declared the rule stays strict: it never passes a
+    pragma the emitter might ignore.
 
     Both options loosen the rule for the files they match, so setting either, or widening the
     `files` they match, is a change to the project's lint config that needs Balazs and a
@@ -89,23 +91,30 @@ Adopting it includes making the project pass it, in the same change.
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
     is exported by an `export` statement, by name (destructured bindings included), or at the top
     level by CommonJS: `exports.x = x`, `module.exports.x = x`, `module.exports = x` or
-    `module.exports = { x }`, unless a later `module.exports = …` replaces it or the file declares
-    its own `exports` or `module`. Every leaf of a conditional export counts; a target with `*`, a folder
-    target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
-    lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
-    `@return` and `@exception` included.
+    `module.exports = { x }`, unless a later assignment to that key or to `module.exports` replaces
+    it, or the file declares its own `exports` or `module`. Every leaf of a conditional export
+    counts; a target with `*`, a folder target and a target without `./` publish nothing. The JSDoc
+    comment holds at most 2 summary lines, plus one line per `@param`, `@returns` and `@throws`; no
+    other block tag is allowed, `@return` and `@exception` included.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
-    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs,
-    bare or quoted, that make up a whole item of a disable list or a key outside any brackets of an
+    argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs, bare
+    or quoted, that make up a whole item of a disable list or a key outside any brackets of an
     inline config (commas optional, as ESLint reads them); global names with a setting ESLint reads
-    (`readonly`, `writable`, `off`, `true`, `false`), split on commas or whitespace as ESLint
-    splits them; TypeScript module names and name-shaped attribute values other than
-    `path`; and JSX factory and import-source names. The reason is read too. So
-    `@typescript-eslint/no-explicit-any` and `no-new` are not prose, while
-    `/// <reference path="./globals.d.ts" />` reports a path. URLs (balanced parentheses
-    included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and `I/O` are
-    not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but not a path.
+    (`readonly`, `writable`, `off`, `true`, `false`), split on commas or whitespace as ESLint splits
+    them; TypeScript module names and name-shaped attribute values other than `path`; and JSX
+    factory and import-source names. The reason is read too. So `@typescript-eslint/no-explicit-any`
+    and `no-new` are not prose, while `/// <reference path="./globals.d.ts" />` reports a path. A
+    path is a slash or backslash between path characters; a `./`, `../` or `~/` prefix, a variable
+    such as `%TEMP%`, or a folder name such as `cache/`, with either slash; a drive or UNC prefix; a
+    file name with a known extension; or a conventional extensionless file name such as `Dockerfile`
+    or `Makefile`. A backslash counts wherever a letter, digit or dot leads it, so an escape such as
+    `a\.b` fails too. A lone `\name` passes, since nothing tells it from an escape. URLs (balanced
+    parentheses included), `mailto:` addresses, `owner/repo#N` references and the words `and/or` and
+    `I/O` are not paths. A `QUIRK`'s upstream may name a bare file name such as `Node.js`, but not a
+    path. A URL ends at white space, a quote, an angle bracket or a brace, at a square bracket
+    outside an IPv6 host, and at a comma an explicit path such as `./src` follows. Percent-encode
+    those characters inside one.
 
 Third-party rules worth adopting are recorded, with the line that turns each one on, in the
 project's `dydo/reference/stacks/typescript.md`.
