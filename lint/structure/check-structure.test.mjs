@@ -40,7 +40,7 @@ for (const [stack, suffix, extra, ignored] of [
     ['README.md', 'Cart.cs', 'a.test.tsx', 'b.spec.mts', '__tests__/utils/x.ts', '__mocks__/utils/y.ts']],
 ]) {
   test(`${stack} accepts 15 and reports the 16th direct source`, () => {
-    const files = Array.from({ length: 15 }, (_, i) => `cart/${i}.${suffix}`);
+    const files = [...Array(15).keys()].map(i => `cart/${i}.${suffix}`);
     const atLimit = [...files.slice(extra.length), ...extra.map(path => 'cart/' + path),
       ...ignored.map(path => 'cart/' + path), `cart/items/one.${suffix}`];
     assert.deepEqual(inventory(stack, atLimit, 0), []);
@@ -109,7 +109,7 @@ for (const [entry, usage] of [
 
 // Job: trap: DYD-2982, nested generated folders hid crowded handwritten code
 test('nested generated folders still have a size limit', () => {
-  const output = Array.from({ length: 16 }, (_, i) => `generated/part${i}.ts`);
+  const output = [...Array(16).keys()].map(i => `generated/part${i}.ts`);
   assert.deepEqual(inventory('frontend', output, 0), []);
   const errors = inventory('frontend', output.map(path => 'features/player/' + path), 1);
   assert.match(errors[0], /^features\/player\/generated: folder-size: 16 /);
