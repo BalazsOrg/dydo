@@ -30,5 +30,5 @@ Both reported faults are older than 4.0.0; 3.6.0 has them too.
 - `Services/LinkedWorktree.cs` (new), `Services/WorktreeCleaner.cs`, `Services/WorktreeWork.cs`, `Services/SafeDeleteRepository.cs`, `Services/RestoreUndo.cs`,
   `Services/SafeDeleteService.cs`, `Services/SafeDeleteService.Restore.cs`, `Services/UncommittedRestore.cs`, `Services/SafeDeleteWindowsMetadata.cs`, `Services/ArchivePlan.cs`,
   `Services/NestedRepositories.cs`, `Services/InnerRepository.cs`, `Utils/PathContainment.cs`
-- `DynaDocs.Tests/Machine/Clean/`: `CleanIdentityTests.cs` and `RestoreIdentityTests.cs` (new), `CleanCase.cs`, `CleanBranchTests.cs`; `DynaDocs.Tests/coverage/dotnet-platforms.json`
+- `DynaDocs.Tests/Machine/Clean/`: `CleanIdentityTests.cs`, `CleanRemovalTests.cs` and `RestoreIdentityTests.cs` (new), `CleanCase.cs`, `CleanBranchTests.cs`; `DynaDocs.Tests/coverage/dotnet-platforms.json`
 - `dydo/reference/dydo-commands-archive-clean.md` and `dydo/reference/dydo-commands-worktrees.md` with their `Scaffold/` copies, and this entry
