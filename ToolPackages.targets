@@ -16,4 +16,11 @@
         <SelfContained>false</SelfContained>
         <UseAppHost>false</UseAppHost>
     </PropertyGroup>
+    <!-- QUIRK(dotnet/sdk): it packs a native tool under tools/any/, and on an Apple silicon Mac `dotnet tool` takes that for a
+         .NET before 6 and fails unless the user's feeds hold microsoft.netcore.app.host.osx-x64, which it never uses. -->
+    <Target Name="PackNativeToolUnderItsFramework" AfterTargets="_PackToolValidation" Condition="'$(PlatformPackages)' == 'true'">
+        <PropertyGroup>
+            <_ToolPackShortTargetFrameworkName>$(TargetFramework)</_ToolPackShortTargetFrameworkName>
+        </PropertyGroup>
+    </Target>
 </Project>

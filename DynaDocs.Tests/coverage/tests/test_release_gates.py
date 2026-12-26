@@ -261,8 +261,8 @@ class ArchiveNoticesTests(unittest.TestCase):
               "dydo.4.0.0.nupkg": {"dydo.nuspec": "", SETTINGS.format("net10.0/any"): NAMED},
               "dydo.any.4.0.0.nupkg": {"tools/net10.0/any/dydo.dll": "", "dydo.any.nuspec": "",
                                        SETTINGS.format("net10.0/any"): '<Command EntryPoint="dydo.dll" Runner="dotnet" />'},
-              "dydo.osx-arm64.4.0.0.nupkg": {"tools/any/osx-arm64/dydo": "", "dydo.osx-arm64.nuspec": "",
-                                             SETTINGS.format("any/osx-arm64"): '<Command EntryPoint="dydo" Runner="executable" />'}}
+              "dydo.osx-arm64.4.0.0.nupkg": {"tools/net10.0/osx-arm64/dydo": "", "dydo.osx-arm64.nuspec": "",
+                                             SETTINGS.format("net10.0/osx-arm64"): '<Command EntryPoint="dydo" Runner="executable" />'}}
 
     def check(self, name, change=lambda files: None):
         files = {**{path: text.encode() for path, text in self.SHAPES[name].items()}, "LICENSE": (ROOT / "LICENSE").read_bytes(),
@@ -317,12 +317,12 @@ class ArchiveNoticesTests(unittest.TestCase):
     def test_a_package_that_dotnet_tool_would_misread_fails(self):
         """Job: trap: DYD-4871, a pack without its switch or in a used folder: dydo names no platforms, or a native
         package runs on the installed .NET or carries 43 MB of debug symbols."""
-        pointer, native = self.SETTINGS.format("net10.0/any"), self.SETTINGS.format("any/osx-arm64")
+        pointer, native = self.SETTINGS.format("net10.0/any"), self.SETTINGS.format("net10.0/osx-arm64")
         portable = self.SHAPES["dydo.any.4.0.0.nupkg"][pointer].encode()
         cases = [("dydo.4.0.0.nupkg", {pointer: portable}, "does not name exactly"),
                  ("dydo.4.0.0.nupkg", {pointer: self.NAMED.replace("linux-musl-x64", "win-x64").encode()}, "does not name exactly"),
                  ("dydo.osx-arm64.4.0.0.nupkg", {native: portable}, "does not start a native program"),
-                 ("dydo.osx-arm64.4.0.0.nupkg", {"tools/any/osx-arm64/dydo.dbg": b""}, "holds debug symbols")]
+                 ("dydo.osx-arm64.4.0.0.nupkg", {"tools/net10.0/osx-arm64/dydo.dbg": b""}, "holds debug symbols")]
         for name, change, words in cases:
             with self.subTest(name=name, case=words):
                 done = self.check(name, lambda files, change=change: files.update(change))

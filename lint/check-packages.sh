@@ -91,7 +91,7 @@ check_tool() {
       ;;
     *)
       grep -q 'EntryPoint="dydo" Runner="executable"' <<<"$settings" || fail "$1 does not start a native program"
-      grep -q -x "tools/any/$platform/dydo" <<<"$actual" || fail "$1 holds no dydo program"
+      grep -q -x "tools/net10.0/$platform/dydo" <<<"$actual" || fail "$1 holds no dydo program"
       if grep -q -E '\.(dbg|pdb|dll)$|\.dSYM/' <<<"$actual"; then fail "$1 holds debug symbols or assemblies"; fi
       ;;
   esac
