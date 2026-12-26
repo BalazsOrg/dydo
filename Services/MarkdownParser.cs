@@ -51,29 +51,22 @@ public partial class MarkdownParser : IMarkdownParser
 
     public string? ExtractSummaryParagraph(string content)
     {
-        var contentAfterFrontmatter = FrontmatterExtractor.RemoveFrontmatter(content);
-        var lines = contentAfterFrontmatter.Split('\n');
-
-        int i = 0;
-        for (; i < lines.Length; i++)
-        {
-            if (lines[i].Trim().StartsWith("# ")) { i++; break; }
-        }
-        if (i >= lines.Length) return null;
-
-        for (; i < lines.Length; i++)
-        {
-            if (!string.IsNullOrWhiteSpace(lines[i])) break;
-        }
-        if (i >= lines.Length) return null;
-
+        var body = content.AsSpan(Utils.FrontmatterParser.Bounds(content)?.BodyStart ?? 0);
         var summaryLines = new List<string>();
-        for (; i < lines.Length; i++)
+        var titleFound = false;
+
+        foreach (var range in body.Split('\n'))
         {
-            var trimmed = lines[i].Trim();
-            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith('#') || trimmed.StartsWith("---"))
-                break;
-            summaryLines.Add(trimmed);
+            var line = body[range].Trim();
+            if (!titleFound)
+            {
+                titleFound = line.StartsWith("# ", StringComparison.CurrentCulture);
+                continue;
+            }
+
+            if (line.IsEmpty && summaryLines.Count == 0) continue;
+            if (line.IsEmpty || line[0] == '#' || line.StartsWith("---", StringComparison.CurrentCulture)) break;
+            summaryLines.Add(line.ToString());
         }
 
         return summaryLines.Count > 0 ? string.Join(" ", summaryLines) : null;
