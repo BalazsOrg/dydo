@@ -1,5 +1,5 @@
 ---
-explains: ["Services/BashCommandAnalyzer.cs"]
+explains: ["Services/BashCommandAnalyzer.cs", "Services/BashAnalysis/*.cs"]
 area: understand
 type: concept
 ---
