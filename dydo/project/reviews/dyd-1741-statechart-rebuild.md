@@ -71,8 +71,6 @@ boundary or end-to-end case in the part named. The case column is filled as case
 | B30 | Exit codes: `0` success, `1` failure, `2` tool error; plus the statechart-specific `3` (plan saved) | utilities, Exit Codes and statechart | every part | part 1: `0` and `2` in every install-skill and doctor row |
 
 Open in part 1:
-- B01's refusal cannot run on Linux or Windows, the two platforms CI has. Its proof is a plant on
-  the platform check; part 2 decides where it sits.
 - B23's "project setup script": the spec does not say where such a script lives. No row yet.
 
 Part 2 (DYD-3332):
@@ -83,10 +81,8 @@ Part 2 (DYD-3332):
   resolver reads the test host's `PATH`, which is not hermetic. So part 2's install rows drive
   `StatechartManaged` directly and fail before readiness; a ready install can go the same way, with
   private relaunches through the built dydo.
-- B01's refusal: still only a plant (P14 below). Part 4 decides whether hosted CI can show it.
 - `AnInstall_WaitsForTheDependencyLock` observes a two-second window to show that no download
   happens while the lock is held. It is the one timed row in the area: a should for review.
-- No part 2 file uses the five old helper files; they reference only each other.
 
 ## Shared fixtures
 
