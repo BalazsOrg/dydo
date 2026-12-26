@@ -20,9 +20,13 @@ A whole answer stops it too when it lacks what the merge decides on: a list, or 
 whether branch protection asks for checks; the PR's `state`, `draft`, `merged` or branch; the commit a short SHA stands for;
 how two commits relate. An empty list, a `204` and a plan without rulesets count as before.
 
-When the answer to the merge itself is lost or cut off, the line says that the merge may have landed and to rerun. Before, it
-said that GitHub had refused, or even that nothing was merged when the branch could not be read afterwards. A move GitHub did
-refuse keeps its reason.
+When the answer to the merge itself is lost or cut off and the branch does not show what became of it, the line says that the
+merge may have landed and to rerun. Before, it said that GitHub had refused, or even that nothing was merged when the branch
+could not be read afterwards. A move GitHub did refuse keeps its reason.
+
+GitHub answers a comparison of two commits with `404` when it does not know both or finds no history they share. That read as
+"the target does not hold this head": before the merge it went on, and after a lost answer it said "nothing merged" about a
+merge that may have landed. Now it is unknown. Before the merge it stops the command; after one it says so, and to rerun.
 
 ## Files Changed
 

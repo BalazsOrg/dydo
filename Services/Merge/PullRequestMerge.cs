@@ -87,8 +87,12 @@ internal sealed partial class PullRequestMerge
             return VouchFor(pull);
         var branch = ReadBranch(pull.Base) ?? throw (pull.Closed ? Closed() : Moved(pull.Base));
         var tip = TipOf(branch, pull.Base);
-        if (Contains(tip, _sha))
+        var held = Contains(tip, _sha);
+        if (held == true)
             return VouchFor(pull);
+        // GitHub knows the PR's head. Another SHA it may never have seen: that one is refused below, as not the head.
+        if (held == null && pull.HeadSha == _sha)
+            throw NotCompared(_sha, tip);
         if (pull.Closed)
             throw Closed();
         if (pull.HeadSha != _sha)
@@ -188,13 +192,16 @@ internal sealed partial class PullRequestMerge
         return reply.Status == 404 ? null : Expect(reply, 200, $"could not read {name}");
     }
 
-    private bool Contains(string tip, string commit) => Compare(commit, tip) is "ahead" or "identical";
+    // Null when GitHub cannot say: an unknown is never a no, neither before the write nor after it.
+    private bool? Contains(string tip, string commit) => Compare(commit, tip) is { } relation ? relation is "ahead" or "identical" : null;
 
     // GitHub's own merge would fast-forward a head that is ahead, so how the two relate has to be known before the write.
-    private string RelationOfTheHead() => Compare(_pin, _sha)
-        ?? throw MergeStop.ToolError($"could not compare {Short(_pin)} with {Short(_sha)}: GitHub does not know both; nothing merged");
+    private string RelationOfTheHead() => Compare(_pin, _sha) ?? throw NotCompared(_pin, _sha);
 
-    // How head relates to base: ahead, behind, identical or diverged; null when either is unknown.
+    private static MergeStop NotCompared(string baseRef, string head) =>
+        MergeStop.ToolError($"could not compare {Short(baseRef)} with {Short(head)}: GitHub does not know both or finds no history they share (HTTP 404); this run merged nothing");
+
+    // How head relates to base: ahead, behind, identical or diverged; null when GitHub answers 404.
     private string? Compare(string baseRef, string head)
     {
         var reply = _github.Send("GET", $"{_repo}/compare/{baseRef}...{head}?per_page=1");

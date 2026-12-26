@@ -109,7 +109,9 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"the PASS for {Short(commit)} names no base by its full SHA, and a merge into {target} needs the one it was reviewed against");
         if (pass.Base == null)
             Console.WriteLine($"note: the PASS for {Short(commit)} names no base; the base check is skipped");
-        else if (!Contains(_pin, pass.Base))
+        // GitHub named the pin itself, so a 404 here means that it does not know the reviewed base, or that the two share no history:
+        // either way the target does not contain it.
+        else if (Contains(_pin, pass.Base) != true)
             throw MergeStop.Refused($"the PASS for {Short(commit)} reviewed against {Short(pass.Base)}, which {target} does not contain");
         else if (master)
             CheckReviewSaw(pass.Base, commit, target);

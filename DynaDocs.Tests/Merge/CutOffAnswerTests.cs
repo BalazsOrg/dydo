@@ -159,7 +159,7 @@ public sealed class CutOffAnswerTests : IDisposable
         Assert.Equal(exit == 0 ? 1 : 0, _s.GitHub.Writes.Count());
     }
 
-    // Each read before the write is cut off once: what is refused as unreadable names why.
+    // These reads, all of them before the write, are cut off one at a time; the line names why.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every read the merge relies on has to be whole before anything is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (every read the merge relies on has to be whole before anything is written)")]

@@ -18,7 +18,7 @@ internal sealed partial class PullRequestMerge
     {
         var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
         if (tip != _pin)
-            return Contains(tip, _sha) ? null : throw OffThePin(target, tip);
+            return Contains(tip, _sha) switch { true => null, false => throw OffThePin(target, tip), null => throw NotCompared(_sha, tip) };
         var reply = _github.Send("POST", $"{_repo}/merges",
             new JsonObject { ["base"] = target, ["head"] = _sha, ["commit_message"] = message });
         return reply.Status switch
@@ -61,25 +61,37 @@ internal sealed partial class PullRequestMerge
     // GitHub's reads can lag behind its answers, so the branch is read again after each pause.
     private int VouchFor(PullRequest pull)
     {
-        const string review = "what landed needs merge review";
         for (var attempt = 0; ; attempt++)
         {
             var tip = ReadBranch(pull.Base) is { } branch ? TipOf(branch, pull.Base) : null;
-            if (tip != null && Contains(tip, _sha))
+            var held = tip == null ? false : Contains(tip, _sha);
+            if (tip != null && held == true)
             {
                 _commits.Require(tip, _sha);
                 if (Departure(_commits.EntryOf(tip, _sha)) is { } departure)
                     throw MergeStop.ToolError($"{pull.Base} already holds {Short(_sha)}, the reviewed head of PR #{_number}, {departure}; this run merged nothing; "
-                        + $"if that was intended, {(pull.Closed ? "there is nothing left to merge" : $"close PR #{_number} by hand")}; otherwise {review}");
+                        + $"if that was intended, {(pull.Closed ? "there is nothing left to merge" : $"close PR #{_number} by hand")}; otherwise {WhatLanded}");
                 Console.WriteLine($"already integrated (no new merge commit): PR #{_number} ({Short(_sha)}) is in {pull.Base}");
                 return ExitCodes.Success;
             }
             if (attempt == RereadPauses.Length)
-                throw MergeStop.ToolError($"GitHub says PR #{_number} is merged, but {pull.Base} "
-                    + (tip == null ? "is gone" : $"at {Short(tip)} does not hold its reviewed head {Short(_sha)}")
-                    + $"; this run merged nothing; rerun in a minute, and if that says the same, {review}");
+                throw NotShown(pull.Base, tip, held);
             _wait(RereadPauses[attempt]);
         }
+    }
+
+    private const string WhatLanded = "what landed needs merge review";
+
+    // GitHub says the PR is merged, and no read showed the head in its base. Held is null when GitHub could not compare the two.
+    private MergeStop NotShown(string target, string? tip, bool? held)
+    {
+        var said = $"GitHub says PR #{_number} is merged, but";
+        var rerun = $"rerun in a minute, and if that says the same, {WhatLanded}";
+        if (tip == null)
+            return MergeStop.ToolError($"{said} {target} is gone; this run merged nothing; {rerun}");
+        return held == null
+            ? MergeStop.ToolError($"{said} could not compare its reviewed head {Short(_sha)} with {target} at {Short(tip)} (HTTP 404), so whether it landed is unknown; {rerun}")
+            : MergeStop.ToolError($"{said} {target} at {Short(tip)} does not hold its reviewed head {Short(_sha)}; this run merged nothing; {rerun}");
     }
 
     // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
@@ -171,9 +183,9 @@ internal sealed partial class PullRequestMerge
             var above = tip == merge ? "identical" : Compare(merge, tip);
             if (above is "ahead" or "identical")
                 return merge;
-            if (above == null && !refused)
-                throw stop;
-            return Contains(tip, _sha) ? null : throw Moved(target);
+            // A tip without the head is without the merge. When GitHub cannot compare, a lost answer stays unclear and a refusal keeps its reason.
+            bool? held = above == null && !refused ? null : Contains(tip, _sha);
+            return held switch { true => null, false => throw Moved(target), null => throw stop };
         }
         catch (MergeStop read) when (read != stop && read.ExitCode == ExitCodes.ToolError)
         {
