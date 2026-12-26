@@ -274,6 +274,15 @@ first. Make the build pass in the same change that enables the check.
   dotnet_diagnostic.IDE0211.severity = error
   ```
 
+## Conventions for review
+
+No lint checks these two. Each takes a judgement about the code, so review checks them.
+
+- **Pure rules live in Domain.** Domain holds the rules that stay true regardless of the app: facts
+  about the business, which take data and return an answer. Application holds the use cases, which
+  load data, ask Domain for decisions, save the result and notify.
+- **A type used by one file sits beside that file.**
+
 ## Related
 
 - [Stack Records](./_stacks.md) - the entry format and the other stacks
