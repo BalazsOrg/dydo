@@ -1,10 +1,10 @@
 ---
 area: project
 type: changelog
-date: 2026-12-25
+date: 2026-12-26
 ---
 
-# DYD-4771 - Mutation testing is a tool, not a gate
+# DYD-4786 - Mutation testing is a tool, not a gate
 
 ## Summary
 
@@ -12,7 +12,7 @@ The coordinator skill held a landing until a mutation check was clean, although 
 check for every language. Mutation testing is now optional everywhere. When somebody runs it, a reviewer looks at
 the faults no test noticed. Only a real fault found that way becomes a Bug.
 
-[DR 068](../../../decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#amendment---mutation-testing-is-a-tool)
+[DR 068](../../../decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#amendment-2026-12-26---mutation-testing-is-a-tool)
 has the amendment.
 
 ## Files Changed
