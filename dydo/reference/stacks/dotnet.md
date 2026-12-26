@@ -115,8 +115,15 @@ first. Make the build pass in the same change that enables the check.
   <PackageReference Include="Dydo.Analyzers" Version="<dydo version>" PrivateAssets="all" />
   ```
 
-- **Rules:** none yet. dydo writes a rule only for a gap no maintained rule fills, and each is on at
-  error once the package is added.
+- **Rules:** DYDA001, the comment rule of dydo DR 074. The package line above turns it on at error;
+  nothing else is needed. Every comment must be `TODO(remove-when: …)` or
+  `QUIRK(<upstream>): …` on one line, a tool directive with a one-line reason of at least one word
+  with a letter (`#pragma warning disable|restore` with a trailing `// reason`, or
+  `// ReSharper disable|restore … -- reason`), or a doc comment on the published surface. The
+  published surface is an externally visible member of a project whose `IsPackable` is `true` or
+  whose `PackageId` is set in the project; the package's `build/` targets read both after the
+  project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. Paths, `file:line`, commit hashes and time words fail
+  inside every form. dydo writes a rule only for a gap no maintained rule fills.
 
 ## Rules
 

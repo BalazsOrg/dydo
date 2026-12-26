@@ -33,6 +33,7 @@
     "index.mjs",
     "index.d.mts",
     "plugin.mjs",
+    "lib/",
     "rules/"
   ],
   "peerDependencies": {
