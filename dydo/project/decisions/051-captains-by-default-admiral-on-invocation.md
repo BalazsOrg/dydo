@@ -9,6 +9,9 @@ participants: [balazs, Claude admiral]
 
 # 051 - Captains by Default, the Admiral on Invocation
 
+> The [amendment of 2026-12-13](#amendment-2026-12-13---staffing-a-ticket)
+> supersedes only decision 2's automatic assignment of a writer and a reviewer.
+
 > **§3-4 superseded by [071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)**, *the admiral is optional* and *the human holds the map when no admiral is invoked*: a moving Project has an admiral that holds its outcome and keeps re-charting its route, hard calls are not the admiral's, and the two continuous Projects (Agent friction, CI findings) have no admiral. What rests on §3-4 falls with them: the Consequences line "A Project moves without an admiral: the human charts it", the human as map holder and the invoked-only admiral in the amendments to DR 047 §1-§3, and "the admiral holds a Project only when the human invokes it" in the amendment to DR 050 decision 1. The rest remains in force.
 
 > **§6 withdrawn by [072 - Descriptive Docs Explain, Never Authorize](./072-descriptive-docs-explain-never-authorize.md)**: no repository plan file is written for a cross-cutting architecture contract. Its `project-plan` review, the glossary's "Project plan" entry and F12's rename ("architecture plan") are withdrawn with it. The rest remains in force.
@@ -81,6 +84,36 @@ map holder instead, with the admiral as an optional right hand.
     contract when it claims an Issue, and asks a Question if more is needed, or for a Grilling when
     the work is complex. `to-project` points to `to-issue` or to an invoked admiral instead of
     assuming an admiral.
+
+## Amendment 2026-12-13 - staffing a ticket
+
+The captain still owns the ticket. The DYD-1621 decisions of 2026-12-02 supersede
+the part of decision 2 that says the captain "runs its crew, a writer and a
+reviewer, automatically."
+
+On [the work of a leaf captain](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-835959ac-8af7-487f-a859-3776404c7cd8),
+Balázs said "I think you're right about the hats, even the leaf captains are captains and deal with bureaucracy, but they focus on the work themselves (and maybe some sub agents, but they own what they return) and then post the result in the expected format."
+
+A leaf captain does its own work and can use native helpers. A writer can captain
+the change it writes. A reviewer captains the Review ticket and owns its result
+even when [native helpers](./050-officers-crew-and-skills-hats-retired.md#amendment-2026-12-13---ticket-holders-and-native-helpers)
+do part of the work.
+
+On [who opens the Review](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d-7d53-4395-93f5-34d2d1dfec56),
+Balázs said "let's keep yesterdays ruling". The recorded application covers a
+change headed for its own Review and merge. The writer hands it back mergeable
+and In Review. The writer's officer opens the Review beside the work ticket.
+
+When the writer returns a proved part for the officer to wire into the whole,
+the whole's Review covers that part after wiring. At the leaf, a fresh reviewer
+may check the evidence. That check is optional under
+[R6](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349).
+The captain register, `statechart/captain/register.md` from the repository root, spells out
+these two routes in IQ2, IQ25 and SP17.
+
+Under R5 the writer supplies the proof and a fresh reviewer judges the change.
+Only R16's rule on independent judgment applies here. No agent reviews its own
+work or rules on findings about it (FR26).
 
 ## Consequences
 
