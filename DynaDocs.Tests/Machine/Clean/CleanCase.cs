@@ -146,8 +146,17 @@ internal sealed class CleanCase : IDisposable
     public void Change(string tree, string change)
     {
         var branch = Path.GetFileName(tree);
+        // What takes its place looks just like it, so only knowing which worktree it is can tell.
+        var draft = File.Exists(Path.Combine(tree, "draft.txt")) ? File.ReadAllText(Path.Combine(tree, "draft.txt")) : null;
         switch (change)
         {
+            case "given a file":
+                Write(tree, "notes/important.txt", "only here\n");
+                break;
+            case "removed and added again":
+                Git(Main, "worktree", "remove", "--force", tree);
+                Git(Main, "worktree", "add", "-q", tree, branch);
+                break;
             case "locked":
                 Git(Main, "worktree", "lock", "--reason", "editing", tree);
                 break;
@@ -168,11 +177,12 @@ internal sealed class CleanCase : IDisposable
             case "replaced by another worktree on its branch":
                 Git(Main, "worktree", "move", tree, tree + "-moved");
                 Git(Main, "worktree", "add", "-q", "--force", tree, branch);
-                Write(tree, "important.txt", "only here\n");
                 break;
             default:
                 throw new ArgumentException(change);
         }
+        if (draft != null && Directory.Exists(tree))
+            Write(tree, "draft.txt", draft);
     }
 
     /// <summary>What must not change: the files at <paramref name="path"/>, git's inner ones included, the registrations and the branches.</summary>

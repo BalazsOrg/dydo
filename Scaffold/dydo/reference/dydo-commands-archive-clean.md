@@ -35,8 +35,10 @@ failed worktree always keeps its branch, and its line says so.
 - **No longer this repository's worktree:** when a worktree was moved by hand, something else can have taken its path: a clone, a plain folder, a link, another
   repository's worktree or another one of this repository. It is skipped, dry run included, and the folder, the branch and the registration stay. If you moved the worktree, tell Git where it is with
   `git worktree repair <its new path>`, then clean it there.
-- **While it runs:** all of this, the lock and the repositories inside included, is read again before a worktree's work is archived and once more before it is removed, so what happened
-  during the fetch or during another worktree's turn counts. Only the worktree that was there when the run began is removed, never one that was put in its place.
+  So is a worktree where Git is set to read another folder or repository (`core.worktree`, `commondir`), since Git then lists none of what is there.
+- **While it runs:** what happened during the fetch or during another worktree's turn counts. Whether it is still the same, unlocked worktree with no other worktree inside is read again before its work is archived, after
+  that, and right before it is removed. Git operations, conflicts and the repositories inside are looked at when its turn begins and again once its work is archived. So a skipped worktree can leave an
+  entry behind, and its line names it. Whether a process uses the worktree is checked once, when its turn begins. Only the worktree that was there when the run began is removed, never one that was put in its place, even under the same name.
   A small race with other programs is left: what one does in the very moment Git removes the worktree can go unseen.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
@@ -96,7 +98,7 @@ failed worktree always keeps its branch, and its line says so.
   touched.
 - **Removal:** `git worktree remove --force` (the archive already holds the work). When Git refuses, as for a lock that came in
   that very moment, the line is `failed` with Git's reason, and folder, branch and registration stay. When Git dropped the registration but could not delete the whole
-  folder, the line is `failed` too, and the rest and the branch stay. Only on Windows, where Git stops at paths past 260 characters, dydo then deletes the rest itself, through the extended-length path and
+  folder, the line is `failed` too, and the rest and the branch stay. Only on Windows dydo then deletes the rest itself, since Git stops there at paths past 260 characters: through the extended-length path, and
   only while it is the same folder by its file ID. Nothing follows a link out of the
   tree; on Windows its junctions and symlinks are unlinked first, so there a late refusal can leave the folder without them. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
   has, its commits and its staged version, and drops its registration.

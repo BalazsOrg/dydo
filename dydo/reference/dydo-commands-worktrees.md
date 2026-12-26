@@ -109,7 +109,7 @@ existing recovery refs are accepted. `--branch` renames only the primary branch.
 republishes the original same-name remote tip, even when it diverged from the local tip, using a
 create-only lease; an existing remote ref refuses. Archives remain after restoration and failures.
 A refused restore leaves nothing behind: whatever it had created, a branch, recovery refs, a worktree or a folder, is removed again.
-A worktree that somebody locked, replaced or gave a repository inside meanwhile stays, with its branch, and so does a branch another worktree has checked out by then; the output names each.
+A worktree that somebody locked or replaced meanwhile stays, with its branch, and so does one that holds a file the restore did not write, or a branch another worktree has checked out by then; the output names each.
 
 Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation/expiry timestamps, and 90 days for
 uncommitted-work entries. There is one cleanup: every actual `archive branch`, `archive worktree` or `archive clean` run removes

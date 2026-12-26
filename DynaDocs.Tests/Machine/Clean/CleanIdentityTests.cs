@@ -73,19 +73,50 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Equal(clone, Files(tree));
     }
 
-    // The folder that holds the worktree was moved and linked back, so git has it under a name that goes through a link.
+    // Git then lists the other folder's files, or asks the other repository, and says nothing of what is really there.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [InlineData("core.worktree")]
+    [InlineData("commondir")]
+    [Trait("Job", "trap: DYD-4873 archive clean deleted a worktree's folder with a file nobody was told about, because git was set to read another folder or repository there; it is skipped, dry run included, and archive worktree refuses it too")]
+    public void AWorktreeWhereGitReadsAnotherPlace_IsKept(string by)
+    {
+        var tree = _case.AddWorktree("topic");
+        var other = Path.Combine(_case.Root, "other");
+        Git(_case.Root, "clone", "-q", "-b", "topic", _case.Main, other);
+        if (by == "commondir")
+            File.WriteAllText(Path.Combine(Git(tree, "rev-parse", "--absolute-git-dir").Text.Trim(), "commondir"), Path.Combine(other, ".git") + "\n");
+        else
+        {
+            Git(_case.Main, "config", "extensions.worktreeConfig", "true");
+            Git(tree, "config", "--worktree", "core.worktree", other);
+        }
+        Write(tree, "important.txt", "only here\n");
+        var before = Files(tree);
+
+        var runs = new[] { _case.Clean("--dry-run", tree), _case.Clean(tree), DydoCli.Run("archive", "worktree", "--dry-run", tree) };
+
+        Assert.All(runs, run => Assert.True(run.Code == 2 && run.Stdout.Contains("git reads another folder or repository there", StringComparison.Ordinal), $"exit {run.Code}\n{run.Stdout}"));
+        Assert.Equal(before, Files(tree));
+        Assert.True(_case.HasBranch("topic"));
+        Assert.Contains("branch refs/heads/topic", Git(_case.Main, "worktree", "list", "--porcelain").Text);
+    }
+
+    // The folder that holds the worktree was moved and linked back, so git has it under a name that goes through a link.
+    // The second link's ".." is the parent of where the first one leads, not of the first one.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
     [Trait("Job", "trap: DYD-4847, DYD-4864 a check that compares paths as they are written refuses a worktree below a linked folder, which is still this repository's, and does not see the locked worktree inside it, which went too")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void AWorktreeBelowALinkedFolder_IsCleaned_UnlessItHoldsAnother(bool holdsAnother)
+    public void AWorktreeBelowALinkedFolder_IsCleaned_UnlessItHoldsAnother(bool holdsAnother, bool byWayOfAnotherLink)
     {
         var trees = Path.Combine(_case.Root, "trees");
-        var real = trees + "-moved";
+        var real = Path.Combine(Directory.CreateDirectory(Path.Combine(_case.Root, "base", "child")).Parent!.FullName, "real");
         var tree = _case.AddWorktree("topic", Path.Combine(trees, "topic"));
         Directory.Move(trees, real);
-        Directory.CreateSymbolicLink(trees, real);
+        Directory.CreateSymbolicLink(Path.Combine(_case.Root, "hop"), Path.Combine("base", "child"));
+        Directory.CreateSymbolicLink(trees, byWayOfAnotherLink ? Path.Combine("hop", "..", "real") : real);
         if (holdsAnother)
         {
             var inner = _case.AddWorktree("inner", Path.Combine(real, "topic", "inner"));
@@ -116,6 +147,7 @@ public sealed class CleanIdentityTests : IDisposable
     [InlineData("replaced by a clone", "git worktree repair")]
     [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
     [InlineData("moved away", "it was moved or replaced while this ran")]
+    [InlineData("removed and added again", "it was moved or replaced while this ran")]
     [Trait("Job", "trap: DYD-4848, DYD-4863 archive clean removed a worktree that was locked or moved while an earlier one was cleaned, or whatever stood at its path by then, and its branch or registration with it; it goes by what is true when it gets to a worktree, and only for the one that was there when it began")]
     public void WhatHappensDuringAnEarlierWorktreesWork_Counts(string change, string reason)
     {
@@ -142,9 +174,10 @@ public sealed class CleanIdentityTests : IDisposable
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
     [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
+    [InlineData("removed and added again", "it was moved or replaced while this ran")]
     [InlineData("given a worktree inside", "it contains another worktree")]
     [InlineData("given a clone inside", "it contains another Git repository, inside/")]
-    [Trait("Job", "trap: DYD-4847, DYD-4848, DYD-4863, DYD-4866 archive clean did not look again at a worktree whose work it had archived; one that was locked, replaced or given a repository inside meanwhile is skipped, and the line names the entry")]
+    [Trait("Job", "trap: DYD-4847, DYD-4848, DYD-4863, DYD-4866 archive clean deleted a worktree although something had happened to it since its work was archived; one that was locked, replaced or given a repository inside meanwhile is skipped, and the line names the entry")]
     public void WhatHappensWhileItsWorkIsArchived_KeepsIt(string change, string reason)
     {
         var tree = _case.AddWorktree("topic");
@@ -163,6 +196,29 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Contains(reason, line);
         Assert.Contains($"; its work so far is archived in {Assert.Single(_case.ArchiveEntries())}; branch topic kept", line);
         Assert.Equal(state, _case.State(tree));
+    }
+
+    // The second time, once the work is archived. Remotes can take minutes to answer.
+    [SkippableTheory]
+    [InlineData("a file in the clone")]
+    [InlineData("another clone, in a folder git ignores")]
+    [Trait("Job", "trap: DYD-4866 what somebody made in or beside a clone inside the worktree went when it was made while the clone's remote was being asked, since the clone had been looked at before that")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void WhatIsMadeWhileTheRemotesOfAnInnerCloneAreAsked_KeepsTheWorktree(string made)
+    {
+        Skip.If(OperatingSystem.IsWindows(), "The git that stands in is a Unix shell script.");
+        var tree = _case.AddWorktree("topic");
+        Git(_case.Root, "clone", "-q", _case.Origin, Path.Combine(tree, "inside"));
+        Write(tree, "node_modules/before.txt", "ignored\n");
+        var important = Path.Combine(tree, made == "a file in the clone" ? "inside" : "node_modules/child", "important.txt");
+
+        var (code, stdout) = _case.RunAt("before-clean-delete", ["clean", "topic"], () => _case.WhenGitRuns("*' ls-remote -- origin '*",
+            made == "a file in the clone" ? $"echo mine > '{important}'" : $"\"$real\" clone -q '{_case.Origin}' '{Path.GetDirectoryName(important)}'; echo mine > '{important}'"));
+
+        Assert.True(code == 2, stdout);
+        Assert.StartsWith($"failed {tree}: it changed while it was being archived", LineFor(stdout, tree));
+        Assert.Equal("mine\n", File.ReadAllText(important));
+        Assert.True(_case.HasBranch("topic"));
     }
 
     // git takes the lock in between dydo's last look and the removal, so only git can refuse.

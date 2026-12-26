@@ -2,8 +2,8 @@ namespace DynaDocs.Services;
 
 /// <summary>
 /// What one restore has created so far, so a restore that is refused part-way can take it back. Only things this run
-/// made are ever undone: a ref while it still points where this run put it, a worktree this run added, and the
-/// empty parent folders it needed.
+/// made are ever undone: a ref while it still points where this run put it, a worktree this run added while it holds
+/// nothing but what this run wrote, and the empty parent folders it needed.
 /// </summary>
 internal sealed class RestoreUndo
 {
@@ -11,6 +11,7 @@ internal sealed class RestoreUndo
 
     private readonly Stack<(string What, Func<bool> Undo)> _created = [];
     private readonly string _directory;
+    private string? _mark;
 
     private RestoreUndo(string directory) => _directory = directory;
 
@@ -27,6 +28,10 @@ internal sealed class RestoreUndo
             undo.Rollback(output);
             throw;
         }
+        finally
+        {
+            LinkedWorktree.Unmark(undo._mark);
+        }
     }
 
     public void CreateRef(string name, string oid)
@@ -38,8 +43,11 @@ internal sealed class RestoreUndo
             : SafeDeleteGit.Read(_directory, "update-ref", "--no-deref", "-d", name, oid).Ok));
     }
 
-    /// <summary>Adds an empty worktree at <paramref name="path"/>, on the branch or detached at the commit <paramref name="start"/> names.</summary>
-    public void AddWorktree(string path, string start)
+    /// <summary>
+    /// Adds an empty worktree at <paramref name="path"/>, on the branch or detached at the commit <paramref name="start"/> names.
+    /// <paramref name="archived"/> tells of a path in it which file of the entry the restore copies there, or what link it makes.
+    /// </summary>
+    public void AddWorktree(string path, string start, Func<string, (string? Copy, string? Link)> archived)
     {
         var missing = new Stack<string>();
         for (var parent = Path.GetDirectoryName(path); parent != null && !Directory.Exists(parent); parent = Path.GetDirectoryName(parent))
@@ -49,11 +57,11 @@ internal sealed class RestoreUndo
             _created.Push((folder, () => RemoveEmpty(folder)));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var common = new SafeDeleteRepository(_directory).Common;
-        string[] Records() => [.. LinkedWorktree.Registered(common).Select(tree => tree.Record)];
-        var before = Records();
+        var before = LinkedWorktree.Records(common);
         SafeDeleteGit.Require(_directory, "worktree", "add", "--no-checkout", "--", path, start);
-        var added = Records().Except(before).ToArray();
-        _created.Push((Worktree + path, () => added is [var record] && RemoveWorktree(path, common, record)));
+        _created.Push((Worktree + path, () => RemoveWorktree(path, common, start, archived)));
+        if (LinkedWorktree.Records(common).Except(before).ToArray() is [var record])
+            _mark = LinkedWorktree.Mark(record);
     }
 
     private void Rollback(TextWriter output)
@@ -94,7 +102,43 @@ internal sealed class RestoreUndo
         return true;
     }
 
-    // One locked, replaced or given a repository inside since this run added it is somebody else's now. The archive's own entries hold none.
-    private bool RemoveWorktree(string path, string common, string record) => !NestedRepositories.Any(path)
-        && LinkedWorktree.Prove(path, common) is (var now, null) && now == record && LinkedWorktree.Remove(_directory, path, record) == null;
+    // One locked, replaced, switched to another branch or given a file since this run added it is somebody else's now.
+    private bool RemoveWorktree(string path, string common, string start, Func<string, (string? Copy, string? Link)> archived)
+    {
+        if (_mark == null || !File.Exists(_mark) || LinkedWorktree.Prove(path, common) is not (var record, null) || record != Path.GetDirectoryName(_mark))
+            return false;
+        var branch = SafeDeleteGit.Read(path, "symbolic-ref", "-q", "HEAD").Text.Trim();
+        return (branch.Length > 0 ? branch == "refs/heads/" + start : SafeDeleteGit.Require(path, "rev-parse", "--verify", "HEAD") == start)
+            && HoldsOnlyTheRestored(path, archived) && LinkedWorktree.Remove(_directory, path, record) == null;
+    }
+
+    // Git tells what is not as the index has it. The restore wrote that from the entry, perhaps not to the end; anything else is somebody's.
+    private static bool HoldsOnlyTheRestored(string path, Func<string, (string? Copy, string? Link)> archived)
+    {
+        string[] Listed(string which) => SafeDeleteGit.Read(path, "ls-files", which, "-z") is { Ok: true } files ? files.Entries
+            : throw new InvalidDataException("git could not list the restored files");
+        bool Restored(string file)
+        {
+            var info = new FileInfo(LinkSafeDelete.Extended(Path.Combine(path, file)));
+            if ((int)info.Attributes == -1)
+                return false;
+            if (LinkSafeDelete.IsLink(info))
+                return info.LinkTarget == archived(file).Link;
+            return !info.Attributes.HasFlag(FileAttributes.Directory) && archived(file).Copy is { } copy && IsStartOf(info, copy);
+        }
+
+        return Listed("--others").All(Restored)
+            && Listed("--modified").All(file => (int)new FileInfo(LinkSafeDelete.Extended(Path.Combine(path, file))).Attributes == -1 || Restored(file));
+    }
+
+    private static bool IsStartOf(FileInfo file, string copy)
+    {
+        using var written = file.OpenRead();
+        using var whole = File.OpenRead(copy);
+        var (some, same) = (new byte[81920], new byte[81920]);
+        for (int read; (read = written.ReadAtLeast(some, some.Length, throwOnEndOfStream: false)) > 0;)
+            if (whole.ReadAtLeast(same.AsSpan(0, read), read, throwOnEndOfStream: false) != read || !some.AsSpan(0, read).SequenceEqual(same.AsSpan(0, read)))
+                return false;
+        return true;
+    }
 }

@@ -17,11 +17,15 @@ public sealed class RestoreIdentityTests : IDisposable
     [InlineData("clean", "locked")]
     [InlineData("clean", "replaced by a clone")]
     [InlineData("clean", "replaced by another worktree on its branch")]
+    [InlineData("clean", "removed and added again")]
     [InlineData("clean", "given a worktree inside")]
     [InlineData("clean", "given a clone inside")]
+    [InlineData("clean", "given a file")]
     [InlineData("worktree", "locked")]
     [InlineData("worktree", "replaced by another worktree on its branch")]
-    [Trait("Job", "trap: DYD-4847, DYD-4848, DYD-4863, DYD-4866 a refused dydo archive restore deleted the worktree it had made by its path, with what others had put there or inside meanwhile, and then its branch")]
+    [InlineData("worktree", "removed and added again")]
+    [InlineData("worktree", "given a file")]
+    [Trait("Job", "trap: DYD-4847, DYD-4848, DYD-4863, DYD-4866, DYD-4874 a refused dydo archive restore deleted the worktree it had made by its path, with what others had put there or inside meanwhile, and then its branch")]
     public void AWorktreeSomebodyTookUp_Stays(string archivedBy, string change)
     {
         var tree = Path.Combine(_case.Root, "topic");
@@ -38,6 +42,34 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.True(code == 2, output);
         Assert.Contains($"could not be removed again: worktree {tree}, refs/heads/topic", output);
         Assert.Equal(state, _case.State(tree));
+    }
+
+    // Stands for a restore that wrote part of a file before it failed, with or without somebody else's file beside it.
+    [Theory]
+    [InlineData("clean", true)]
+    [InlineData("clean", false)]
+    [InlineData("worktree", true)]
+    [InlineData("worktree", false)]
+    [Trait("Job", "trap: DYD-4874 a restore that stopped in the middle deleted a file somebody else had put in its way; and the twin: files the restore itself had written, the last one cut short, do not keep the worktree")]
+    public void AfterARestoreThatStopsInTheMiddle_OnlyItsOwnFilesGo(string archivedBy, bool somebodyElses)
+    {
+        var tree = Path.Combine(_case.Root, "topic");
+        var id = Archived(archivedBy, tree);
+
+        var (code, output) = _case.RunAt("before-reconstruct", ["restore", id], () =>
+        {
+            // The first bytes of what the entry holds, as a full disk leaves them.
+            Write(tree, "draft.txt", "work in");
+            if (somebodyElses)
+                Write(tree, "notes/important.txt", "only here\n");
+            throw new IOException("No space left on device");
+        });
+
+        Assert.True(code == 2, output);
+        Assert.Equal(somebodyElses, File.Exists(Path.Combine(tree, "notes", "important.txt")));
+        Assert.Equal(somebodyElses, Directory.Exists(tree));
+        Assert.Contains(somebodyElses ? $"could not be removed again: worktree {tree}, refs/heads/topic" : "everything it had created was removed again", output);
+        Assert.Equal(somebodyElses, _case.HasBranch("topic"));
     }
 
     [Theory]

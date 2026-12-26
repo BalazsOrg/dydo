@@ -32,7 +32,8 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
         {
             if (create)
                 undo.CreateRef("refs/heads/" + branch, head);
-            undo.AddWorktree(path, branch ?? head);
+            undo.AddWorktree(path, branch ?? head, name => (manifest.Files!.Where(file => file.Path == name).Select(file => UncommittedArchive.CopyOf(entry, file)).FirstOrDefault(File.Exists),
+                manifest.Links?.FirstOrDefault(link => link.Path == name)?.Target));
             dependencies.Checkpoint("before-reconstruct");
             rebuild.Fill(head);
             foreach (var (commit, name) in commits)

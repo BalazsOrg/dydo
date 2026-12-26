@@ -18,16 +18,17 @@ date: 2026-12-26
 Now dydo notes which worktree stands at each path when the run begins, and looks again when it gets to one, before it archives and right before it removes.
 A folder that is not that worktree, one that is locked and one that holds a new repository are skipped with the reason, exit `2` when named; folder, branch and
 registration stay. A dry run says the same. When Git refuses the removal, dydo stops. When Git cannot finish it, the line is `failed` and the rest stays; only on
-Windows, for paths past 260 characters, dydo finishes it, and only for the same folder. The branch goes last, only while it points at the commit judged on origin
+Windows, where Git stops at paths past 260 characters, dydo finishes it, and only for the same folder. The branch goes last, only while it points at the commit judged on origin
 and no other worktree has it checked out.
 
-A refused `dydo archive restore` takes back what it had made by the same rule: a worktree or branch somebody has taken up meanwhile stays, and the output names it.
+A refused `dydo archive restore` takes back what it had made by the same rule: a worktree that holds a file it did not write, or a worktree or branch somebody has taken up meanwhile, stays, and the output names it.
 
 Both reported faults are older than 4.0.0; 3.6.0 has them too.
 
 ## Files Changed
 
 - `Services/LinkedWorktree.cs` (new), `Services/WorktreeCleaner.cs`, `Services/WorktreeWork.cs`, `Services/SafeDeleteRepository.cs`, `Services/RestoreUndo.cs`,
-  `Services/SafeDeleteService.cs`, `Services/SafeDeleteWindowsMetadata.cs`, `Services/ArchivePlan.cs`, `Utils/PathContainment.cs`
+  `Services/SafeDeleteService.cs`, `Services/SafeDeleteService.Restore.cs`, `Services/UncommittedRestore.cs`, `Services/SafeDeleteWindowsMetadata.cs`, `Services/ArchivePlan.cs`,
+  `Services/NestedRepositories.cs`, `Services/InnerRepository.cs`, `Utils/PathContainment.cs`
 - `DynaDocs.Tests/Machine/Clean/`: `CleanIdentityTests.cs` and `RestoreIdentityTests.cs` (new), `CleanCase.cs`, `CleanBranchTests.cs`; `DynaDocs.Tests/coverage/dotnet-platforms.json`
 - `dydo/reference/dydo-commands-archive-clean.md` and `dydo/reference/dydo-commands-worktrees.md` with their `Scaffold/` copies, and this entry

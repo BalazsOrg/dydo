@@ -41,6 +41,10 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return askRemotes ? NoLongerHeld(heads, outside) : (null, null);
     }
 
+    /// <summary>Its changes, checkouts and refs now. Two that are equal say that what was found in between still holds; asking the remotes can take minutes.</summary>
+    public string State() => string.Join('\n', [Changes() ?? "", .. Lines("worktree", "list", "--porcelain"),
+        .. Lines("for-each-ref", "--format=%(objectname) %(refname)").Where(line => !line.Contains(' ' + Fetched, StringComparison.Ordinal))]);
+
     /// <summary>The commits only its logs name, without the ones another of them reaches.</summary>
     public IReadOnlyList<string> OnlyLogged()
     {

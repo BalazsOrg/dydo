@@ -45,17 +45,25 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         using var held = dryRun ? null : Hold(store);
         var run = new Run(repository, archive, store, new MergedBranchJudge(currentDirectory, dryRun), [.. chosen.Select(choice => choice.Tree).OfType<WorktreeEntry>()], all, dryRun, dependencies.Now().UtcDateTime);
         var problem = false;
-        foreach (var (target, tree, refusal) in chosen)
+        try
         {
-            var outcome = tree == null
-                ? new Outcome($"skipped {target}: {refusal ?? "not a worktree of this repository"}", Removed: false, Failed: false)
-                : CleanOne(tree with { Path = Path.GetFullPath(tree.Path) }, run);
-            output.WriteLine(outcome.Line);
-            // A named worktree that was not removed is a refusal; --all skips are expected.
-            problem |= outcome.Failed || (!run.All && !outcome.Removed);
+            foreach (var (target, tree, refusal) in chosen)
+            {
+                var outcome = tree == null
+                    ? new Outcome($"skipped {target}: {refusal ?? "not a worktree of this repository"}", Removed: false, Failed: false)
+                    : CleanOne(tree with { Path = Path.GetFullPath(tree.Path) }, run);
+                output.WriteLine(outcome.Line);
+                // A named worktree that was not removed is a refusal; --all skips are expected.
+                problem |= outcome.Failed || (!run.All && !outcome.Removed);
+            }
+        }
+        finally
+        {
+            foreach (var started in run.Started.Values)
+                LinkedWorktree.Unmark(started.Mark);
         }
 
-        problem |= !ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.DryRun, output);
+        problem |=!ArchiveCleanup.Run(run.Store, run.Archive, run.Now, run.DryRun, output);
         return problem ? ExitCodes.ToolError : ExitCodes.Success;
     }
 
@@ -136,12 +144,12 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     // Asked before every step that relies on it: the fetch, the archive and the trees before this one take their time. What
     // was refused when the run began stays refused, since the branches were counted that way.
-    private static string? Unfit(WorktreeEntry tree, Run run, out string record)
+    private static string? Unfit(WorktreeEntry tree, Run run, out string record, bool askGit = true)
     {
         var started = run.Started[tree.Path];
-        (record, var refusal) = tree.Locked ? ("", "it is locked") : LinkedWorktree.Prove(tree.Path, run.Repository.Common);
-        return started.Refusal ?? refusal
-            ?? (record == started.Record && Directory.Exists(tree.Path) == started.Folder ? null : "it was moved or replaced while this ran; look at what is there now, then run this again");
+        (record, var refusal) = tree.Locked ? ("", "it is locked") : LinkedWorktree.Prove(tree.Path, run.Repository.Common, askGit);
+        var same = record == started.Record && Directory.Exists(tree.Path) == started.Folder && (run.DryRun || File.Exists(started.Mark));
+        return started.Refusal ?? refusal ?? (same ? null : "it was moved or replaced while this ran; look at what is there now, then run this again");
     }
 
     // Judged once: what the whole run deletes is known before the first tree goes.
@@ -226,11 +234,12 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         var archived = entry == null ? "" : $"; its work so far is archived in {entry}";
         if ((Unfit(tree, run, out var record) ?? Untakeable(tree, run, record)) is { } changed)
             return Skipped(tree, changed + archived);
-        // Last, so that a writer has the least time to go unseen.
+        // Last, so that a writer has the least time to go unseen. That the repositories inside are as at the first read says that what
+        // their remotes were asked about just now is still all they hold.
         using (var now = read())
             if (!now.Matches(work, entry))
                 return Failure(tree, "it changed while it was being archived, so nothing was removed; run this again" + archived);
-        if (Unfit(tree, run, out _) is { } late)
+        if (Unfit(tree, run, out _, askGit: false) is { } late)
             return Skipped(tree, late + archived);
         if (LinkedWorktree.Remove(currentDirectory, tree.Path, record) is { } problem)
             return new Outcome($"failed {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(problem)}"
@@ -289,14 +298,32 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private sealed record Outcome(string Line, bool Removed, bool Failed);
 
+    /// <summary>A worktree as the run found it. A dry run, which removes nothing, leaves no mark in git's record of it.</summary>
+    private sealed record Start(string Record, string? Refusal, bool Folder, string? Mark)
+    {
+        public static Start At(string path, string common, bool dryRun)
+        {
+            var (record, refusal) = LinkedWorktree.Prove(path, common);
+            var folder = Directory.Exists(path);
+            try
+            {
+                return new Start(record, refusal, folder, refusal != null || dryRun ? null : LinkedWorktree.Mark(record));
+            }
+            catch (Exception ex) when (ArchiveFailure.Expected(ex))
+            {
+                return new Start(record, $"git's record of it cannot be written: {ex.Message}", folder, null);
+            }
+        }
+    }
+
     private sealed record Run(SafeDeleteRepository Repository, UncommittedArchive Archive, SafeDeleteStore Store, MergedBranchJudge Judge, IReadOnlyList<WorktreeEntry> Chosen, bool All, bool DryRun, DateTime Now)
     {
         /// <summary>Read before this run's fetch, which can make Git name a default, so a dry run and a real one protect the same branches.</summary>
         public IReadOnlyList<(string Branch, string Said)> Defaults { get; } = Repository.DefaultBranches();
 
-        /// <summary>Which worktree stood at each path when the run began, and whether its folder was there; what is removed is that one.</summary>
-        public IReadOnlyDictionary<string, (string Record, string? Refusal, bool Folder)> Started { get; } = Chosen.Select(tree => Path.GetFullPath(tree.Path)).Distinct()
-            .ToDictionary(path => path, path => LinkedWorktree.Prove(path, Repository.Common) is var (record, refusal) ? (record, refusal, Directory.Exists(path)) : default);
+        /// <summary>Which worktree stood at each path when the run began; what is removed is that one.</summary>
+        public IReadOnlyDictionary<string, Start> Started { get; } = Chosen.Select(tree => Path.GetFullPath(tree.Path)).Distinct()
+            .ToDictionary(path => path, path => Start.At(path, Repository.Common, DryRun));
 
         public Dictionary<string, (bool Delete, string Reason)> Verdicts { get; } = [];
 
