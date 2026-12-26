@@ -4,35 +4,92 @@ using System.Net;
 using DynaDocs.Tests.EndToEnd;
 
 /// <summary>
-/// The two shared-fixture guarantees no command row can show, each the fixture pitfall it guards
-/// (DYD-1734 step 13): the sandbox gives dydo no machine variable that names a runtime, prerequisite,
-/// managed root or proxy bypass, and the fake server, as every spawned dydo's proxy, refuses an HTTPS
-/// tunnel. That the fake serves and logs what a row registers, and that the stand-ins answer and log,
-/// is shown by every install and install-skill row that uses them.
+/// The shared-fixture guarantees no command row can show, each the fixture pitfall it guards (DYD-1734 step 13):
+/// no path a fixture builds leaves the row's folder, nothing of the machine's environment reaches dydo, and the
+/// fake server, as every spawned dydo's proxy, refuses an HTTPS tunnel. The path rows compare paths only and
+/// create nothing outside. That the fake serves and logs what a row registers, and that the stand-ins answer and
+/// log, is shown by every install and install-skill row that uses them.
 /// </summary>
-[Collection("EndToEnd")]
+[Collection("StatechartProcess")]
 public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposable
 {
     private readonly StatechartSandbox _sandbox = new(fixture.DllPath);
 
     public void Dispose() => _sandbox.Dispose();
 
-    [Fact]
-    [Trait("Job", "trap: DYD-1781 a sandbox that passes on the machine's PATH, homes, temp folder, prerequisite overrides or proxy bypass lets a row read the machine's own runtimes and state, or reach the network")]
-    public void Sandbox_PointsEveryMachineInputIntoTheScratchFolder()
+    [Theory]
+    [InlineData("an absolute part")]
+    [InlineData("a part that climbs out")]
+    [InlineData("a sibling whose name starts with the row's")]
+    [InlineData("a link that leads out")]
+    [InlineData("the row's folder itself")]
+    [Trait("Job", "trap: DYD-4898 a value the row did not write itself, joined to the row's folder, names a file outside it")]
+    public void APathOutsideTheRow_IsRefused_BeforeAnythingIsCreated(string kind)
     {
-        var variables = _sandbox.Variables();
+        if (kind == "a link that leads out") File.CreateSymbolicLink(Path.Combine(_sandbox.Root, "linked"), "/elsewhere");
+        var before = Entries();
 
-        Assert.Equal(_sandbox.Bin, variables["PATH"]);
-        foreach (var name in new[] { "HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "TMPDIR" })
-            Assert.StartsWith(_sandbox.Root + Path.DirectorySeparatorChar, variables[name]);
-        foreach (var name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy" })
-            Assert.Equal(_sandbox.Server.Address, variables[name]);
-        foreach (var name in new[] { "JAVA", "TLA2TOOLS", "NO_PROXY", "no_proxy" })
-            Assert.Null(variables[name]);
-        foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(name => name.StartsWith("DYDO_", StringComparison.Ordinal) || name.StartsWith("JAVA_", StringComparison.Ordinal)))
-            Assert.Null(variables[name]);
+        Assert.Throws<InvalidOperationException>(() => _sandbox.Inside(_sandbox.Data, kind switch
+        {
+            "an absolute part" => "/elsewhere/runtime",
+            "a part that climbs out" => "../../elsewhere",
+            "a sibling whose name starts with the row's" => _sandbox.Root + "-elsewhere",
+            "a link that leads out" => "../linked/runtime",
+            _ => ".."
+        }));
+
+        Assert.Equal(before, Entries());
+        Assert.Equal(Path.Combine(_sandbox.Data, "deps", "runtime"), _sandbox.Inside(_sandbox.Data, "deps", "runtime"));
+
+        string[] Entries() => Directory.GetFileSystemEntries(_sandbox.Root, "*", SearchOption.AllDirectories);
+    }
+
+    [Theory]
+    [InlineData("/elsewhere/runtime")]
+    [InlineData("../../elsewhere")]
+    [InlineData("linux-x64/../../elsewhere")]
+    [InlineData("linux-x64/below")]
+    [Trait("Job", "trap: DYD-4898 the machine's runtime name becomes a folder name in fixture paths and fake locks, so DOTNET_RUNTIME_ID could move a row's writes out of its folder")]
+    public void ARuntimeNameTheLockDoesNotName_IsRefused(string name)
+    {
+        Assert.Throws<PlatformNotSupportedException>(() => StatechartRows.LockedRuntime(name));
+        Assert.Equal("linux-x64", StatechartRows.LockedRuntime("linux-x64"));
+    }
+
+    // Any variable may name a file or a program, so the check is that nothing of the machine's is handed on, not that known names are cleared.
+    [Fact]
+    [Trait("Job", "trap: DYD-1781 DYD-4898 a machine variable handed on to dydo, started or in this process, lets a row read or write the machine's own runtimes, state and files, or reach the network")]
+    public void NoVariableOfTheMachine_ReachesDydo_StartedOrInThisProcess()
+    {
+        string[] machine = ["DOTNET_RUNTIME_ID", "COREHOST_TRACEFILE", "DOTNET_DbgMiniDumpName", "DYDO_STATECHART_STATE_ROOT",
+            "DYDO_STATECHART_NPM_LIFETIME", "JAVA", "TLA2TOOLS", "NO_PROXY", "ANY_OTHER_VARIABLE"];
+        var saved = machine.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        foreach (var name in machine) Environment.SetEnvironmentVariable(name, "/elsewhere");
+        try
+        {
+            var started = _sandbox.Launch("dydo", []).Environment.ToDictionary(pair => pair.Key, pair => pair.Value);
+            Dictionary<string, string?> inProcess;
+            using (new StatechartProcessEnvironment(_sandbox))
+                inProcess = Environment.GetEnvironmentVariables().Keys.Cast<string>().ToDictionary(name => name, Environment.GetEnvironmentVariable);
+
+            Assert.All(machine, name => Assert.Equal("/elsewhere", Environment.GetEnvironmentVariable(name)));
+            foreach (var environment in new[] { started, inProcess })
+            {
+                Assert.Empty(environment.Keys.Intersect(machine));
+                Assert.Equal(_sandbox.Bin, environment["PATH"]);
+                foreach (var name in new[] { "HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "TMPDIR" })
+                    Assert.StartsWith(_sandbox.Root + Path.DirectorySeparatorChar, environment[name]);
+                // The one path of the machine's: the .NET that runs dydo.
+                Assert.DoesNotContain(environment, pair => pair.Key != "DOTNET_ROOT" && pair.Value!.StartsWith('/') &&
+                    !pair.Value.StartsWith(_sandbox.Root + "/", StringComparison.Ordinal));
+            }
+            foreach (var name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy" })
+                Assert.Equal(_sandbox.Server.Address, started[name]);
+        }
+        finally
+        {
+            foreach (var (name, value) in saved) Environment.SetEnvironmentVariable(name, value);
+        }
     }
 
     [Fact]

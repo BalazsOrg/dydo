@@ -32,7 +32,7 @@ public sealed class StatechartResumeTests : IDisposable
     {
         var request = Request(_sandbox);
         var lockedHosts = Locked().Values.Select(row => new Uri(row.Url)).Select(url => $"CONNECT {url.Host}:{url.Port}").ToHashSet();
-        var older = Path.Combine(_sandbox.ManagedRoot("deps"), new string('0', 64), Rid, "node");
+        var older = _sandbox.Inside(Store(_sandbox, new string('0', 64)), "node");
         Directory.CreateDirectory(older);
         File.WriteAllText(Path.Combine(older, "node"), "an earlier lock's install");
         var kept = _sandbox.Snapshot(Path.GetDirectoryName(Path.GetDirectoryName(older))!);

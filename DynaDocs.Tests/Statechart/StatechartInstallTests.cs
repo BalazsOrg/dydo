@@ -16,15 +16,24 @@ using static StatechartRows;
 /// process, the seam the flow installs through. Each row fails before readiness, which part 3's
 /// protocol-speaking stand-ins prove (DYD-3326).
 /// </summary>
-[Collection("EndToEnd")]
+[Collection("StatechartProcess")]
 public sealed class StatechartInstallTests : IDisposable
 {
     private const string Served = "/node-v26.13.0-linux-x64.tar.gz";
     private readonly StatechartSandbox _sandbox;
+    private readonly StatechartProcessEnvironment _environment;
 
-    public StatechartInstallTests(EndToEndFixture fixture) => _sandbox = new StatechartSandbox(fixture.DllPath);
+    public StatechartInstallTests(EndToEndFixture fixture)
+    {
+        _sandbox = new StatechartSandbox(fixture.DllPath);
+        _environment = new StatechartProcessEnvironment(_sandbox);
+    }
 
-    public void Dispose() => _sandbox.Dispose();
+    public void Dispose()
+    {
+        _environment.Dispose();
+        _sandbox.Dispose();
+    }
 
     [Fact]
     [Trait("Job", "contract: DR 062 §4 a download that differs from its lock entry is refused, and nothing is placed")]
@@ -128,7 +137,7 @@ public sealed class StatechartInstallTests : IDisposable
         var managed = Managed(new StatechartDownload("node", _sandbox.Server.Serve(Served, bytes), Sha256([1]), 1024 * 1024));
         var parent = Path.GetDirectoryName(Store(_sandbox))!;
         Directory.CreateDirectory(parent);
-        var holder = new FileStream(Path.Combine(parent, Rid + ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var holder = new FileStream(_sandbox.Inside(parent, Rid + ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
         using (var cancel = new CancellationTokenSource())
         {

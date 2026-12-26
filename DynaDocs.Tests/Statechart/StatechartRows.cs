@@ -14,7 +14,12 @@ internal static class StatechartRows
     /// <summary>The embedded release's payload and lock, as the spawned dydo sees them.</summary>
     public static readonly StatechartAssets Assets = new();
 
-    public static string Rid => StatechartRuntime.Identifier;
+    /// <summary>This machine's runtime name. It becomes a folder name, so it is one the release's lock names or a refusal.</summary>
+    public static string Rid => LockedRuntime(StatechartRuntime.Identifier);
+
+    public static string LockedRuntime(string name) => Lock()["platforms"]!.AsArray().Any(row => row!["rid"]!.GetValue<string>() == name)
+        ? name
+        : throw new PlatformNotSupportedException($"The statechart rows need a runtime the dependency lock names, not '{name}'.");
 
     /// <summary>Writes <see cref="Spec"/> and its default config into the sandbox project.</summary>
     public static void Model(StatechartSandbox sandbox)
@@ -32,13 +37,15 @@ internal static class StatechartRows
 
     /// <summary>Plans the model and returns the saved request's absolute path.</summary>
     public static string Request(StatechartSandbox sandbox, params string[] options) =>
-        Plan(sandbox.Run([Spec, .. options]))["request"]!.GetValue<string>();
+        sandbox.Inside(Plan(sandbox.Run([Spec, .. options]))["request"]!.GetValue<string>());
 
     public static string[] Missing(JsonObject plan) =>
         plan["missing"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()).ToArray();
 
     /// <summary>The sandbox's dependency folder for this release's lock and RID.</summary>
-    public static string Store(StatechartSandbox sandbox) => Path.Combine(sandbox.ManagedRoot("deps"), Assets.LockDigest, Rid);
+    public static string Store(StatechartSandbox sandbox) => Store(sandbox, Assets.LockDigest);
+
+    public static string Store(StatechartSandbox sandbox, string lockDigest) => sandbox.Inside(sandbox.ManagedRoot("deps"), lockDigest, Rid);
 
     /// <summary>The sandbox's request store as dydo builds it, for rows that arrange or read its receipts.</summary>
     public static StatechartRequests Requests(StatechartSandbox sandbox) => new(Home(sandbox), Assets, Rid);
@@ -59,8 +66,7 @@ internal static class StatechartRows
     /// </summary>
     public static IReadOnlyDictionary<string, (string Url, string Integrity)> Locked()
     {
-        using var stream = typeof(StatechartAssets).Assembly.GetManifestResourceStream("Statechart/lock.json")!;
-        var lockText = JsonNode.Parse(stream)!;
+        var lockText = Lock();
         var platform = lockText["platforms"]!.AsArray().Single(row => row!["rid"]!.GetValue<string>() == Rid)!;
         (string, string) Row(JsonNode row, string integrity) => (row["url"]!.GetValue<string>(), row[integrity]!.GetValue<string>());
         return new Dictionary<string, (string, string)>
@@ -72,7 +78,13 @@ internal static class StatechartRows
         };
     }
 
-    /// <summary>The recovery command a skill refusal prints on a line of its own, ready to paste whatever the path holds.</summary>
+    private static JsonNode Lock()
+    {
+        using var stream = typeof(StatechartAssets).Assembly.GetManifestResourceStream("Statechart/lock.json")!;
+        return JsonNode.Parse(stream)!;
+    }
+
+    /// <summary>The recovery command a skill refusal prints on a line of its own, the project in double quotes.</summary>
     public static string InstallCommand(StatechartSandbox sandbox) => $"dydo statechart install-skill --root \"{sandbox.Project}\"";
 
     public static string Describe((int ExitCode, string Stdout, string Stderr) result) =>

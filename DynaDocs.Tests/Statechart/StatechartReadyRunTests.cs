@@ -147,7 +147,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         var java = rig.JavaCalls.Length;
 
         Task<int> waiting;
-        using (new FileStream(Path.Combine(parent, Rid + ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(rig.Sandbox.Inside(parent, Rid + ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
             waiting = rig.StartAsync(TextWriter.Null, "--out", "waited");
             // Its first Java probe comes after its store scan, so from here it has seen the stale receipts. Whether it
@@ -168,7 +168,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     {
         using var rig = new StatechartReadyRig(fixture);
         await rig.InstallAsync();
-        var java = rig.Managed.Read().Java!;
+        var java = rig.Sandbox.Inside(rig.Managed.Read().Java!);
         File.SetUnixFileMode(java, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         var store = rig.Sandbox.Snapshot(rig.Managed.Root);
         using var output = new StringWriter();
@@ -188,8 +188,8 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         using var rig = new StatechartReadyRig(fixture);
         var request = await rig.PlanAsync();
         var parent = Path.GetDirectoryName(rig.Managed.Root)!;
-        var stage = Directory.CreateDirectory(Path.Combine(parent, ".install-" + Rid + "-crashed", "node")).Parent!.FullName;
-        var receipt = Path.Combine(parent, ".receipt-" + Rid + "-crashed");
+        var stage = Directory.CreateDirectory(rig.Sandbox.Inside(parent, ".install-" + Rid + "-crashed", "node")).Parent!.FullName;
+        var receipt = rig.Sandbox.Inside(parent, ".receipt-" + Rid + "-crashed");
         File.WriteAllText(receipt, "{}");
         var other = Path.Combine(parent, ".receipt-win-x64-crashed");
         File.WriteAllText(other, "{}");
@@ -263,7 +263,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     {
         using var rig = new StatechartReadyRig(fixture);
         await rig.InstallAsync();
-        var renderer = rig.Managed.Read().Renderer!;
+        var renderer = rig.Sandbox.Inside(rig.Managed.Read().Renderer!);
         File.WriteAllText(renderer, "export const render = () => 'changed';\n");
         var others = new[] { "node", "java", "tlc" }.ToDictionary(name => name, name => rig.Sandbox.Snapshot(Path.Combine(rig.Managed.Root, name)));
         var downloads = rig.Sandbox.Server.Requests.Count;
@@ -307,7 +307,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     public async Task AnExtractionACrashLeftBehind_IsSweptByTheNextRun()
     {
         using var rig = new StatechartReadyRig(fixture);
-        var stale = Directory.CreateDirectory(Path.Combine(rig.Sandbox.ManagedRoot("assets"), rig.Assets.Release, ".extract-crashed")).FullName;
+        var stale = Directory.CreateDirectory(rig.Sandbox.Inside(rig.Sandbox.ManagedRoot("assets"), rig.Assets.Release, ".extract-crashed")).FullName;
         File.WriteAllText(Path.Combine(stale, "partial"), "interrupted");
 
         await rig.PlanAsync();

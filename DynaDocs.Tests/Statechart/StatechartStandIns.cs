@@ -68,7 +68,7 @@ internal static class StatechartStandIns
         ["schema"] = 1, ["protocol"] = 1,
         ["platforms"] = new JsonArray(new JsonObject
         {
-            ["rid"] = StatechartRuntime.Identifier,
+            ["rid"] = StatechartRows.Rid,
             ["node"] = Row(root, "/node/node.tar.gz", served),
             ["java"] = Row(root, "/java/java.tar.gz", served)
         }),

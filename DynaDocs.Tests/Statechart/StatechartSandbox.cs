@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Statechart;
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using DynaDocs.Tests.Integration.GuardHook;
 
@@ -8,25 +9,26 @@ using DynaDocs.Tests.Integration.GuardHook;
 /// One statechart row's machine: a scratch folder under <see cref="FixtureRoot"/> holding the
 /// user's home, the XDG cache, data, state and config homes, a temp folder, a project and a
 /// <see cref="Bin"/> that is the whole PATH. <see cref="Run"/> spawns the built dydo there, the
-/// way a user meets <c>dydo statechart</c>, with every variable dydo, Node or Java would read
-/// pointed into the scratch folder or cleared, and every HTTP and HTTPS request sent to a
-/// <see cref="FakeDownloadServer"/> on the loopback address. So no row reads the machine's own
-/// prerequisites, managed state or settings, and no row reaches the network.
+/// way a user meets <c>dydo statechart</c>, with an environment of its own (<see cref="Variables"/>) and
+/// every HTTP and HTTPS request sent to a <see cref="FakeDownloadServer"/> on the loopback address. So
+/// no row reads the machine's own prerequisites, managed state or settings, and no row reaches the
+/// network. A path a row builds from anything but its own literals comes from <see cref="Inside"/>.
 /// </summary>
 internal sealed class StatechartSandbox : IDisposable
 {
-    private static readonly string[] ClearedPrefixes = ["DYDO_", "GIT_", "XDG_", "NODE_", "NPM_", "JAVA_", "_JAVA_", "JDK_"];
-    private static readonly string[] Cleared = ["JAVA", "TLA2TOOLS", "NO_PROXY", "no_proxy", "GH_REPO", "CLAUDE_CONFIG_DIR", "CODEX_HOME"];
-    private static readonly string[] Proxies = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"];
+    // All a started dydo gets of the machine's own variables: how .NET picks and starts its runtime. None of them is a path.
+    private static readonly string[] HandedOn = ["DOTNET_ROLL_FORWARD", "DOTNET_ROLL_FORWARD_TO_PRERELEASE", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"];
+    public static readonly string[] Proxies = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"];
     private static readonly TimeSpan Bound = TimeSpan.FromMinutes(3);
 
     private readonly string _dll;
 
-    // A temp folder FixtureRoot refuses (below a dydo.json, or the filesystem root) fails here,
-    // before anything is allocated. A failed setup cleans up after itself.
+    // A runtime name the lock does not name, and a temp folder FixtureRoot refuses (below a dydo.json, or the
+    // filesystem root), fail here, before anything is allocated. A failed setup cleans up after itself.
     public StatechartSandbox(string dll)
     {
         RequireLinux();
+        _ = StatechartRows.Rid;
         RequireSinglePathEntry(Path.GetTempPath());
         _dll = dll;
         Root = FixtureRoot.CreateFolder("dydo-statechart-");
@@ -58,6 +60,20 @@ internal sealed class StatechartSandbox : IDisposable
     public string Bin => Path.Combine(Root, "bin");
 
     public FakeDownloadServer Server { get; } = null!;
+
+    /// <summary>
+    /// The path of <paramref name="parts"/> below <see cref="Root"/>, or a refusal before anything is created there. An
+    /// absolute part replaces what comes before it, <c>..</c> climbs and a link leads away, so a runtime name, a path
+    /// dydo prints or any other value the row did not write itself could otherwise name a file outside the row.
+    /// </summary>
+    public string Inside(params string[] parts)
+    {
+        var path = Path.GetFullPath(Path.Combine([Root, .. parts]));
+        foreach (var reached in new[] { path, FixtureRoot.RealPath(path) })
+            if (!reached.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidOperationException($"The statechart row's path {path} leads to {reached}, outside its own folder {Root}.");
+        return path;
+    }
 
     /// <summary>
     /// Refuses every platform but Linux before anything is allocated. Only there do HOME, the XDG homes and
@@ -97,20 +113,21 @@ internal sealed class StatechartSandbox : IDisposable
     /// <summary>Where dydo keeps managed statechart state for this sandbox's user (XDG on Linux).</summary>
     public string ManagedRoot(string kind) => kind switch
     {
-        "assets" => Path.Combine(Cache, "dydo", "statechart", "assets"),
-        "deps" => Path.Combine(Data, "dydo", "statechart", "deps"),
-        "state" => Path.Combine(State, "dydo", "statechart", "state"),
+        "assets" => Inside(Cache, "dydo", "statechart", "assets"),
+        "deps" => Inside(Data, "dydo", "statechart", "deps"),
+        "state" => Inside(State, "dydo", "statechart", "state"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "assets, deps or state")
     };
 
-    /// <summary>Each variable the spawned dydo gets, or loses where the value is null.</summary>
-    public IReadOnlyDictionary<string, string?> Variables()
+    /// <summary>
+    /// The whole environment a started dydo gets. It is built up from nothing, never by clearing what is known to be harmful:
+    /// any variable of the machine may name a file, such as .NET's own trace and crash dump files.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Variables()
     {
-        var variables = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>())
-            if (ClearedPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-                variables[name] = null;
-        foreach (var name in Cleared) variables[name] = null;
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal) { ["DOTNET_ROOT"] = DotnetRoot };
+        foreach (var name in HandedOn)
+            if (Environment.GetEnvironmentVariable(name) is { } value) variables[name] = value;
         foreach (var name in Proxies) variables[name] = Server.Address;
         variables["HOME"] = Home;
         variables["XDG_CACHE_HOME"] = Cache;
@@ -139,7 +156,15 @@ internal sealed class StatechartSandbox : IDisposable
     /// <summary>Like <see cref="Run"/>, but returns the running dydo with its standard input still open.</summary>
     public Process Start(IEnumerable<string> arguments, string? cwd = null, IReadOnlyDictionary<string, string>? extra = null)
     {
-        var start = new ProcessStartInfo(DotnetHost())
+        var start = Launch(Path.Combine(DotnetRoot, "dotnet"), [_dll, "statechart", .. arguments], cwd);
+        foreach (var (name, value) in extra ?? new Dictionary<string, string>()) start.Environment[name] = value;
+        return Process.Start(start)!;
+    }
+
+    /// <summary>A launch of <paramref name="program"/> that inherits nothing: its environment is <see cref="Variables"/>.</summary>
+    public ProcessStartInfo Launch(string program, IEnumerable<string> arguments, string? cwd = null)
+    {
+        var start = new ProcessStartInfo(program, arguments)
         {
             WorkingDirectory = cwd ?? Project,
             RedirectStandardInput = true,
@@ -148,14 +173,9 @@ internal sealed class StatechartSandbox : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var (name, value) in Variables())
-            if (value == null) start.Environment.Remove(name);
-            else start.Environment[name] = value;
-        foreach (var (name, value) in extra ?? new Dictionary<string, string>()) start.Environment[name] = value;
-        start.ArgumentList.Add(_dll);
-        start.ArgumentList.Add("statechart");
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        return Process.Start(start)!;
+        start.Environment.Clear();
+        foreach (var (name, value) in Variables()) start.Environment[name] = value;
+        return start;
     }
 
     /// <summary>Waits for a dydo <see cref="Start"/> spawned, within the bound, and returns what it printed.</summary>
@@ -190,14 +210,8 @@ internal sealed class StatechartSandbox : IDisposable
         catch (IOException) { /* a scratch folder another process still holds is left for the OS */ }
     }
 
-    // The muxer the test host runs under; the sandbox PATH cannot find it.
-    private static string DotnetHost()
-    {
-        var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
-        if (host != null && File.Exists(host)) return host;
-        if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet") return Environment.ProcessPath!;
-        throw new InvalidOperationException("Cannot locate the dotnet host: DOTNET_HOST_PATH is unset and the test host is not dotnet.");
-    }
+    // The .NET this test host runs on, found from the runtime it has loaded: a variable that names a host could name any program.
+    private static string DotnetRoot { get; } = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));
 
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 }

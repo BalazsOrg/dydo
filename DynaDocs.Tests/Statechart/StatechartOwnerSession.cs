@@ -14,10 +14,12 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(30);
     private readonly PosixStatechartChannel _channel;
     private readonly Task<string> _errors;
+    private readonly StatechartSandbox _sandbox;
     private bool _closed;
 
-    private StatechartOwnerSession(PosixStatechartChannel channel, Process owner, string name, string nonce, int group)
+    private StatechartOwnerSession(StatechartSandbox sandbox, PosixStatechartChannel channel, Process owner, string name, string nonce, int group)
     {
+        _sandbox = sandbox;
         _channel = channel;
         Owner = owner;
         Name = name;
@@ -33,9 +35,10 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
     public string Stage { get; private set; } = "";
     public string Temp { get; private set; } = "";
 
+    /// <param name="sandbox">The row the owner's scratch must lie in.</param>
     /// <param name="start">Builds the private-mode launch from its arguments, under the row's variables.</param>
     /// <param name="scratch">The parent, state and temp folder the owner reserves scratch and journals in.</param>
-    public static async Task<StatechartOwnerSession> StartAsync(Func<string[], ProcessStartInfo> start, string scratch,
+    public static async Task<StatechartOwnerSession> StartAsync(StatechartSandbox sandbox, Func<string[], ProcessStartInfo> start, string scratch,
         bool npmLifetime = false)
     {
         var name = "statechart-" + Guid.NewGuid().ToString("N");
@@ -47,7 +50,7 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
         await channel.AcceptAsync();
         var ready = (await channel.ReadAsync())!.Split(':');
         Assert.Equal(["ready", "1", nonce], ready[..3]);
-        return new StatechartOwnerSession(channel, owner, name, nonce, int.Parse(ready[3]));
+        return new StatechartOwnerSession(sandbox, channel, owner, name, nonce, int.Parse(ready[3]));
     }
 
     public async Task<string?> SendAsync(string frame)
@@ -60,8 +63,8 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
     public async Task ReserveAsync()
     {
         var created = (await SendAsync("reserve:" + Nonce))!.Split(':');
-        Stage = StatechartCleanup.Decode(created[1]);
-        Temp = StatechartCleanup.Decode(created[2]);
+        Stage = _sandbox.Inside(StatechartCleanup.Decode(created[1]));
+        Temp = _sandbox.Inside(StatechartCleanup.Decode(created[2]));
     }
 
     public async Task RegisterAsync()

@@ -58,7 +58,7 @@ public sealed class StatechartCancellationTests : IDisposable
     // Holds the extraction lock dydo takes first, starts dydo, ends its input, then lets the lock go.
     private (int ExitCode, string Stdout, string Stderr) CancelledWhileWaiting(string[] arguments)
     {
-        var release = Directory.CreateDirectory(Path.Combine(_sandbox.ManagedRoot("assets"), Assets.Release)).FullName;
+        var release = Directory.CreateDirectory(_sandbox.Inside(_sandbox.ManagedRoot("assets"), Assets.Release)).FullName;
         using var held = new FileStream(Path.Combine(release, ".extract.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         using var process = _sandbox.Start(arguments, extra: NpmLifetime);
         process.StandardInput.Close();

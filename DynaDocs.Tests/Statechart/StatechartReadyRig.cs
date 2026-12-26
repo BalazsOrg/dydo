@@ -13,16 +13,12 @@ using static StatechartRows;
 /// built dydo, receipts and re-stamps. Only the run is substituted, because on Linux the real one
 /// replaces this process with the checking runtime. The release's own lock names HTTPS hosts the
 /// sandbox cannot reach, so the built CLI cannot install from the fake (DYD-3326, part 2).
-/// While a rig lives, this process's <c>PATH</c> is the sandbox <c>bin</c> and <c>JAVA</c> and
-/// <c>TLA2TOOLS</c> are unset; <see cref="StatechartProcessCollection"/> keeps other rows out meanwhile.
+/// While a rig lives, this process has the sandbox's environment (<see cref="StatechartProcessEnvironment"/>).
 /// </summary>
 internal sealed class StatechartReadyRig : IDisposable
 {
     public const string Clean = "Model checking completed. No error has been found.";
-    // TMPDIR too: the resolver, readiness and the run hand this process's temp folder to the owner for scratch and
-    // sockets, so a rig that left it ambient would write outside its row.
-    private static readonly string[] Overrides = ["PATH", "JAVA", "TLA2TOOLS", "TMPDIR"];
-    private readonly Dictionary<string, string?> _saved = Overrides.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+    private readonly StatechartProcessEnvironment _environment;
     private readonly string _dydo;
 
     /// <param name="render">The stand-in Node's exit for every gated call, such as the renderer's readiness.</param>
@@ -52,10 +48,7 @@ internal sealed class StatechartReadyRig : IDisposable
             StatechartStandIns.Sha256(Served["/tlc/tla2tools.jar"])));
         Home = StatechartRows.Home(Sandbox);
         Flow = new StatechartFlow(Home, Assets, Rid, RunAsync);
-        Environment.SetEnvironmentVariable("PATH", Sandbox.Bin);
-        Environment.SetEnvironmentVariable("JAVA", null);
-        Environment.SetEnvironmentVariable("TLA2TOOLS", null);
-        Environment.SetEnvironmentVariable("TMPDIR", Sandbox.Temp);
+        _environment = new StatechartProcessEnvironment(Sandbox);
     }
 
     /// <summary>The built dydo's apphost, which every private relaunch in this rig goes through.</summary>
@@ -81,7 +74,15 @@ internal sealed class StatechartReadyRig : IDisposable
     public string[] NodeCalls => File.Exists(NodeLog) ? File.ReadAllLines(NodeLog) : [];
 
     /// <summary>The store's folder for the test lock, and the managed store's own view of it.</summary>
-    public StatechartManaged Managed => new(Home, Assets, Rid);
+    public StatechartManaged Managed
+    {
+        get
+        {
+            var managed = new StatechartManaged(Home, Assets, Rid);
+            Sandbox.Inside(managed.Root);
+            return managed;
+        }
+    }
 
     public string[] Receipts => Directory.GetFiles(Managed.Root, ".ready.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
 
@@ -104,7 +105,7 @@ internal sealed class StatechartReadyRig : IDisposable
         using var plan = new StringWriter();
         var status = await StartAsync(plan, options);
         Assert.True(status == 3, $"exit {status}: {plan}");
-        return JsonNode.Parse(plan.ToString())!["request"]!.GetValue<string>();
+        return Sandbox.Inside(JsonNode.Parse(plan.ToString())!["request"]!.GetValue<string>());
     }
 
     /// <summary>Plans and resumes, so all four components are installed; the request's path.</summary>
@@ -129,7 +130,7 @@ internal sealed class StatechartReadyRig : IDisposable
 
     public void Dispose()
     {
-        foreach (var (name, value) in _saved) Environment.SetEnvironmentVariable(name, value);
+        _environment.Dispose();
         StatechartExecutable.RelaunchThrough(null);
         Sandbox.Dispose();
     }
@@ -141,8 +142,8 @@ internal sealed class StatechartReadyRig : IDisposable
         // The chart a checking runtime publishes for a complete verdict only; a completion receipt records it.
         if (Status is 0 or 1)
         {
-            Directory.CreateDirectory(request.Output);
-            File.WriteAllText(Path.Combine(request.Output, "report.md"), "Bound breaks");
+            Directory.CreateDirectory(Sandbox.Inside(request.Output));
+            File.WriteAllText(Sandbox.Inside(request.Output, "report.md"), "Bound breaks");
         }
         return Task.FromResult(Status);
     }
