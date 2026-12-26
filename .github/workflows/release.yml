@@ -25,8 +25,9 @@
 #      scope allows pushing new packages, with a glob that matches Dydo.Analyzers.
 #      Otherwise widen it or add a policy for Dydo.Analyzers.
 #   6. After the maintainer's go, push the tag and watch the release through NuGet.
-#      A failed nuget job can be rerun: each push skips a version already there, and
-#      dydo publishes before Dydo.Analyzers.
+#      If GitHub finds no machine for a Mac build, it cancels it after about 15 minutes and
+#      nothing is published: rerun the failed jobs. A failed nuget job can be rerun: each push
+#      skips a version already there, and dydo publishes before Dydo.Analyzers.
 #   From 4.0.0 on nothing goes to npm (DYD-4214). To publish there again, revert the commit
 #   "DYD-4214 implement: the release publishes nothing to npm", which took out the job, its
 #   setup steps and its test.
@@ -177,8 +178,10 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}
 
+  # Not after `build`: it uses none of the archives, and a Mac build that GitHub finds no machine for
+  # would hide this job's result. The jobs that publish need both.
   validation:
-    needs: build
+    needs: viewer
     runs-on: windows-latest
     permissions:
       contents: read

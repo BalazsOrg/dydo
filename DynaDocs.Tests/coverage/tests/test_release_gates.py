@@ -202,6 +202,14 @@ class ReleaseWorkflowTests(unittest.TestCase):
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
 
+    def test_a_build_without_a_machine_does_not_hide_the_validation(self):
+        """Job: trap: DYD-4242, GitHub had no Mac for one of the five builds, and validation was skipped with it."""
+        workflow = jobs(ROOT / ".github/workflows/release.yml")
+        self.assertEqual("viewer", workflow["validation"]["needs"])
+        taken = [step["with"].get("name") for step in workflow["validation"]["steps"]
+                 if step.get("uses", "").startswith("actions/download-artifact@")]
+        self.assertEqual(["viewer-dist"], taken, "all it takes from another job is the viewer's")
+
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
         clone merged green that would have stopped the release."""
