@@ -64,9 +64,26 @@ const examples = [
   published('dyd-4933: a helper of a CommonJS file, the price of the rule', '{doc}\nfunction helper() {}\nexports.read = 1;\n', { filename: 'script.cjs' }),
   published('a member of a namespace that is not exported', 'export namespace Example {\n  {doc}\n  const value = 1;\n}\n', { parsers: ['ts'] }),
   published('an assignment under a condition', 'if (process.env.CI) {\n  {doc}\n  exports.read = 1;\n}\n', { filename: 'script.cjs' }),
+  published('dyd-4933: a method of the object module.exports takes', 'module.exports = {\n  {doc}\n  read() {},\n};\n', { filename: 'script.cjs' }),
+  published('dyd-4933: a property of a default object', 'export default {\n  {doc}\n  value: 1,\n};\n'),
+  published('dyd-4933: a property of an exported object', 'export const api = {\n  {doc}\n  value: 1,\n};\n'),
+  published('dyd-4933: a function property deep in an object', 'export const api = {\n  files: {\n    {doc}\n    read: async () => 1,\n  },\n};\n'),
+  published('dyd-4933: a getter of an object', 'export const api = {\n  {doc}\n  get value() { return 1; },\n};\n'),
+  published('dyd-4933: an async method of an object', 'export const api = {\n  {doc}\n  async read() {},\n};\n'),
+  published('dyd-4933: a computed key of an object', 'export const api = {\n  {doc}\n  [Symbol.iterator]() {},\n};\n'),
+  published('dyd-4933: a method of a frozen object', 'module.exports = Object.freeze({\n  {doc}\n  read() {},\n});\n', { filename: 'script.cjs' }),
+  published('dyd-4933: a member of a namespace', 'export namespace Example {\n  {doc}\n  export function read() {}\n}\n', { parsers: ['ts'] }),
+  published('dyd-4933: a re-export', '{doc}\nexport { value } from "./other.js";\n'),
+  published('dyd-4933: an export of everything', '{doc}\nexport * from "./other.js";\n'),
+  published('dyd-4933: a call that defines an export', '{doc}\nObject.defineProperty(exports, "read", { value: 1 });\n', { filename: 'script.cjs' }),
+  published('dyd-4933: a method of an object on one line', 'module.exports = { {doc} read() {} };\n', { filename: 'script.cjs' }),
+  published('dyd-4933: an enum member on one line', 'export enum Example { {doc} One }\n', { parsers: ['ts'] }),
+  published('dyd-4933: an interface member on one line', 'export interface Example { {doc} value: string }\n', { parsers: ['ts'] }),
+  published('dyd-4933: a function with a TODO between', '{doc}\n// TODO(remove-when: Node 20 ends)\nexport function read() {}\n'),
+  published('dyd-4933: an argument', 'export const first = Number({doc} 1);\n'),
 ];
 
-verify('contract: DR 074 §6, in a file the exports map names, a doc comment passes on a declaration, assignment or class member', examples);
+verify('contract: DR 074 §6, in a file the exports map names, a doc comment passes on what is not private and not inside a function', examples);
 
 const extension = (filename) => /(?:\.d)?\.[^.]+$/u.exec(filename)[0];
 
@@ -93,16 +110,17 @@ verify('contract: DR 074 §6, a doc comment off the published surface fails', [
   off('a TypeScript private method', 'export class Example {\n  {doc}\n  private read() {}\n}\n', { parsers: ['ts'] }),
   off('a class inside a function body', 'export function example() {\n  {doc}\n  class Inner {}\n  return Inner;\n}\n'),
   off('a member of a class inside a function body', 'export function example() {\n  return class {\n    {doc}\n    read() {}\n  };\n}\n'),
-  off('an object literal property', 'export const example = {\n  {doc}\n  value: 1,\n};\n'),
-  off('a re-export', "{doc}\nexport { value } from './other.js';\n"),
-  off('an export of everything', "{doc}\nexport * from './other.js';\n"),
+  off('a property of an object in a function', 'export function example() {\n  return {\n    {doc}\n    value: 1,\n  };\n}\n'),
+  off('a property of an object in a private field', 'export class Example {\n  #options = {\n    {doc}\n    value: 1,\n  };\n}\n'),
+  off('a decorated private method', 'export class Example {\n  {doc}\n  @logged\n  private read() {}\n}\n', { parsers: ['ts'] }),
+  off('a doc comment that ends an object', 'export const api = {\n  value: 1,\n  {doc}\n};\n'),
+  off('a property on one line in a function', 'export const example = () => ({ {doc} value: 1 });\n'),
   off('a declaration in an arrow function', 'export const example = () => {\n  {doc}\n  const inner = 1;\n  return inner;\n};\n'),
   off('an assignment in a method', 'export class Example {\n  read() {\n    {doc}\n    this.value = 1;\n  }\n}\n'),
-  off('a statement', '{doc}\nconsole.log(0);\nexport const first = 0;\n'),
   off('a doc comment after code on its line', 'export const first = 0; {doc}\nexport class Example {}\n'),
   off('dyd-4927: in CommonJS, a function inside a function', 'function read() {\n  {doc}\n  function inner() {}\n  return inner;\n}\nmodule.exports = read;\n', { filename: 'script.cjs' }),
   off('dyd-4927: in CommonJS, a private method', 'class Reader {\n  {doc}\n  #read() {}\n}\nmodule.exports = Reader;\n', { filename: 'script.cjs' }),
-  fail('a doc comment followed by another comment', '/** Reads the value. */\n// prose\nexport class Example {}\n', [['surface', 1], ['form', 2]]),
+  fail('a doc comment with prose between it and the class', '/** Reads the value. */\n// prose\nexport class Example {}\n', 'form'),
   fail('a doc comment with nothing after it', 'export const first = 0;\n/** Reads the value. */\n', 'surface'),
 ]);
 

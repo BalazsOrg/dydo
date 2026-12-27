@@ -88,8 +88,8 @@ Adopting it includes making the project pass it, in the same change.
     `{ jsxEmitter: "typescript", jsxRuntime: "classic" }` for its `.jsx` files only under such a
     lift.
   - **Published surface:** in a file that the nearest `package.json`'s `exports` map names, a JSDoc
-    comment may stand on any declaration, assignment or class member that is not private and not
-    inside a function. So one on a helper the file does not export passes too, and review catches it.
+    comment may stand on anything that is not private and not inside a function, also a property or
+    method of an object. So one on a helper the file does not export passes too, and review catches it.
 
     Every leaf of a conditional export names a file; a target with `*`, a folder target and a target
     without `./` name none. The comment holds at most 2 summary lines, plus one line per `@param`,

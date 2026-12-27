@@ -2,7 +2,7 @@ import { todoOrQuirk } from '../lib/comment-forms.mjs';
 import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
-import { isDeclaration, isPublishedFile, mayCarryDoc } from '../lib/published-surface.mjs';
+import { isPublishedFile, mayCarryDoc } from '../lib/published-surface.mjs';
 import { fileJsx, toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
 
@@ -19,26 +19,13 @@ const droppedBecause = {
   'no-argument': 'the pragma has no argument TypeScript can apply',
 };
 
-const isComment = (token) => token.type === 'Line' || token.type === 'Block';
-
 const mayBeTodoOrQuirk = (comment) => comment.value.includes('TODO(') || comment.value.includes('QUIRK(');
 
-const ledBy = (sourceCode, comment, decorators) => {
+const documented = (sourceCode, comment) => {
   const before = sourceCode.getTokenBefore(comment);
-  const token = sourceCode.getTokenAfter(comment, { includeComments: true });
-  if (!token || isComment(token) || before?.loc.end.line === comment.loc.start.line) {
-    return null;
-  }
-  const decorator = decorators.get(token.range[0]);
-  if (decorator) {
-    return isDeclaration(decorator.parent) ? decorator.parent : null;
-  }
-  for (let node = sourceCode.getNodeByRangeIndex(token.range[0]); node?.range[0] === token.range[0]; node = node.parent) {
-    if (isDeclaration(node)) {
-      return node;
-    }
-  }
-  return null;
+  const token = sourceCode.getTokenAfter(comment);
+  const trails = before?.loc.end.line === comment.loc.start.line && token?.loc.start.line !== comment.loc.end.line;
+  return !token || trails || /^[}\])]$/u.test(token.value) ? null : token.range[0];
 };
 
 export default {
@@ -58,9 +45,7 @@ export default {
     if (typeof sourceCode.getAllComments !== 'function') {
       return {};
     }
-    const decorators = new Map();
     return {
-      Decorator: (node) => void decorators.set(node.range[0], node),
       'Program:exit': () => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
         const { jsxEmitter = null, jsxRuntime = null } = context.options[0] ?? {};
@@ -71,8 +56,8 @@ export default {
         let publishedFile;
         const onSurface = (comment) => {
           publishedFile ??= isPublishedFile(context.filename);
-          const declaration = publishedFile ? ledBy(sourceCode, comment, decorators) : null;
-          return declaration !== null && mayCarryDoc(declaration);
+          const start = publishedFile ? documented(sourceCode, comment) : null;
+          return start !== null && mayCarryDoc(start, sourceCode.getNodeByRangeIndex(start));
         };
         const evaluate = (comment) => {
           const directive = toolDirective(comment, comment.range[1] <= firstToken, jsx);

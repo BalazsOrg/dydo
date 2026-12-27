@@ -1,23 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const declarations = new Set([
-  'FunctionDeclaration', 'ClassDeclaration', 'VariableDeclaration', 'VariableDeclarator', 'ExportDefaultDeclaration',
-  'TSDeclareFunction', 'TSInterfaceDeclaration', 'TSTypeAliasDeclaration', 'TSEnumDeclaration', 'TSModuleDeclaration', 'TSExportAssignment',
-  'MethodDefinition', 'PropertyDefinition', 'AccessorProperty', 'TSAbstractMethodDefinition', 'TSAbstractPropertyDefinition',
-  'TSAbstractAccessorProperty', 'TSIndexSignature', 'TSPropertySignature', 'TSMethodSignature', 'TSCallSignatureDeclaration',
-  'TSConstructSignatureDeclaration', 'TSEnumMember',
-]);
-
 const functions = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
-export const isDeclaration = (node) => declarations.has(node.type)
-  || (node.type === 'ExportNamedDeclaration' && node.declaration !== null)
-  || (node.type === 'ExpressionStatement' && node.expression.type === 'AssignmentExpression');
+const isPrivate = (node) => node.accessibility === 'private' || node.key?.type === 'PrivateIdentifier';
 
-const isInFunction = ({ parent }) => Boolean(parent) && (functions.has(parent.type) || isInFunction(parent));
+const ancestors = (node) => (node ? [node, ...ancestors(node.parent)] : []);
 
-export const mayCarryDoc = (node) => node.accessibility !== 'private' && node.key?.type !== 'PrivateIdentifier' && !isInFunction(node);
+export const mayCarryDoc = (start, node) => {
+  const around = ancestors(node);
+  return !around.some(isPrivate) && !around.some((outer) => functions.has(outer.type) && outer.range[0] !== start);
+};
 
 const concreteTargets = (target, found) => {
   if (typeof target === 'string') {

@@ -8,8 +8,8 @@ const fragments = {
   form: 'This comment is not an allowed form',
   reason: "This tool directive needs a one-line reason after its ' -- ' separator, with at least one word",
   'jsx-pragma': 'This JSX pragma is no tool directive here: {{why}}',
-  surface: 'This doc comment is off the published surface: a declaration, assignment or class member '
-    + "outside any function, not private, in a file that the nearest package.json's exports map names",
+  surface: 'This doc comment is off the published surface: what is not private and not inside a function, '
+    + "in a file that the nearest package.json's exports map names",
   'summary-lines': "This doc comment's summary runs past 2 lines",
   'tag-lines': "This doc comment's @{{tag}} runs past one line",
   tag: 'This doc comment carries @{{tag}}, and a doc comment holds only a summary, @param, @returns and @throws',
