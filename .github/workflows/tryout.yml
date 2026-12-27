@@ -1,0 +1,134 @@
+name: DYD-4871 tryout (throwaway)
+
+# The Linux part of release.yml with its own commands, then its packages and archives on old and current systems. No secret,
+# no write permission, no publishing step; this workflow lives only on the throwaway branch.
+on:
+  push:
+    branches: [dyd-4871-tryout]
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '26.13.0' }
+      - run: pnpm -C viewer install --frozen-lockfile && pnpm -C viewer run build
+      - uses: actions/upload-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist, if-no-files-found: error, retention-days: 1 }
+
+  build:
+    needs: viewer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, dotnet: 'bash lint/linux-dotnet.sh linux-x64' }
+          - { rid: linux-arm64, dotnet: 'bash lint/linux-dotnet.sh linux-arm64' }
+    name: build (${{ matrix.rid }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist }
+      - uses: actions/setup-dotnet@v4
+        env: { DOTNET_INSTALL_DIR: '${{ runner.temp }}/dydo-assurance-dotnet' }
+        with: { dotnet-version: '10.0.303' }
+      - shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+      - name: What the image gets
+        run: |
+          image="$(grep -o '\$images:[^"]*' lint/linux-dotnet.sh | head -1 | sed 's|\$images|mcr.microsoft.com/dotnet-buildtools/prereqs|')"
+          docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --volume "$PWD:$PWD" --workdir "$PWD" "$image" sh -c \
+            'echo "user $(id -u)"; grep -E "CapEff|NoNewPrivs" /proc/self/status; echo "names that look like a secret: $(env | cut -d= -f1 | grep -i -c -E "token|key|secret|github|actions")"; echo "token in the checkout: $(grep -c -i "extraheader\|includeif" .git/config)"'
+          echo "without persist-credentials: false it would be there: $(git config --local --get-regexp 'extraheader|includeif' | wc -l) entries now"
+      - name: Publish AOT
+        run: ${{ matrix.dotnet || 'dotnet' }} publish DynaDocs.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish
+      - name: Package (Unix)
+        run: tar -czvf dydo-${{ matrix.rid }}.tar.gz -C publish .
+      - name: Pack the NuGet package for this platform
+        run: ${{ matrix.dotnet || 'dotnet' }} pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -p:Version=4.0.1 -o nupkg
+      - name: Restored packages
+        run: (cd ~/.nuget/packages && ls -d */*) | sort
+      - name: Check
+        run: |
+          ls -la nupkg publish *.tar.gz
+          bash lint/check-packages.sh nupkg/*.nupkg dydo-${{ matrix.rid }}.tar.gz
+          readelf --version-info publish/dydo | grep -o 'GLIBC_[0-9.]*' | sort -V | uniq | tail -1
+      - uses: actions/upload-artifact@v4
+        with: { name: 'tool-${{ matrix.rid }}', path: nupkg/*.nupkg, if-no-files-found: error, retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'archive-${{ matrix.rid }}', path: '*.tar.gz', if-no-files-found: error, retention-days: 1 }
+
+  portable:
+    needs: viewer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: viewer-dist, path: viewer/dist }
+      - uses: actions/setup-dotnet@v4
+        env: { DOTNET_INSTALL_DIR: '${{ runner.temp }}/dydo-assurance-dotnet' }
+        with: { dotnet-version: '10.0.303' }
+      - shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+      - run: bash lint/pack-tool.sh nupkg -p:Version=4.0.1
+      - name: The published 3.6.0, for the updates below
+        run: curl -sSfL -o nupkg/dydo.3.6.0.nupkg https://api.nuget.org/v3-flatcontainer/dydo/3.6.0/dydo.3.6.0.nupkg
+      - uses: actions/upload-artifact@v4
+        with: { name: tool-portable, path: nupkg/*.nupkg, if-no-files-found: error, retention-days: 1 }
+
+  current:
+    name: current Ubuntu (${{ matrix.rid }})
+    needs: [build, portable]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: feed, pattern: tool-*, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: 'archive-${{ matrix.rid }}', path: archive }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: bash tryout/archive.sh archive/dydo-${{ matrix.rid }}.tar.gz
+      - run: bash tryout/try.sh feed
+
+  old:
+    name: ${{ matrix.name }} (${{ matrix.rid }})
+    needs: [build, portable]
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64]
+        name: [Red Hat 8, Ubuntu 18.04]
+        include:
+          - { rid: linux-x64, os: ubuntu-latest }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: Red Hat 8, image: 'registry.access.redhat.com/ubi8/ubi', prepare: 'dnf install -y -q git libicu findutils >/dev/null' }
+          - { name: Ubuntu 18.04, image: 'mcr.microsoft.com/mirror/docker/library/ubuntu:18.04', prepare: 'apt-get update -qq && apt-get install -y -qq git libicu60 libssl1.1 curl ca-certificates >/dev/null 2>&1' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: feed, pattern: tool-*, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: 'archive-${{ matrix.rid }}', path: archive }
+      - name: The archive, before any .NET is there
+        run: docker run --rm -v "$PWD:/w" -w /w '${{ matrix.image }}' bash -c '${{ matrix.prepare }} && bash tryout/archive.sh archive/dydo-${{ matrix.rid }}.tar.gz'
+      - name: The packages
+        run: docker run --rm -v "$PWD:/w" -w /w -e DOTNET_ROOT=/usr/share/dotnet '${{ matrix.image }}' bash -c '${{ matrix.prepare }} && curl -sSfL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir /usr/share/dotnet >/dev/null && ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet && bash tryout/try.sh feed'
