@@ -47,6 +47,7 @@ explains:
   - Services/OffLimitsService*.cs
   - Services/GuardLift*.cs
   - Services/Bash*.cs
+  - Services/BashAnalysis/*.cs
   - Services/ShellReader*.cs
   - Services/ShellDialect.cs
   - Services/ShellScript.cs
