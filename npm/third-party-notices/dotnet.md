@@ -2,13 +2,14 @@
 
 dydo ships these parts of [.NET](https://github.com/dotnet/dotnet):
 
-- **System.CommandLine** 2.0.2 and **System.IO.Hashing**, as assemblies in the NuGet package and compiled into
-  the program in the release archives;
-- **the .NET 10 runtime and base libraries**, compiled into the program in the release archives only;
+- **System.CommandLine** 2.0.2 and **System.IO.Hashing**, as assemblies in the NuGet packages that run on the
+  installed .NET, and compiled into every native program;
+- **the .NET 10 runtime and base libraries**, compiled into the native programs only: those in the release archives and
+  in the NuGet packages for Linux and macOS;
 - pieces of the base libraries that Markdig and CsToml took into their own code.
 
 .NET builds on third-party code of its own. Its notices for that code are beside this file as
-`dotnet-third-party-notices.txt`, in the NuGet package and in each release archive. The build copies them there
+`dotnet-third-party-notices.txt`, in each NuGet package and release archive. The build copies them there
 from the .NET package it ships; dydo's repository does not hold them.
 
 This is the runtime's `LICENSE.TXT`. System.CommandLine's is the same, with a © for the (c).

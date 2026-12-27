@@ -269,8 +269,26 @@ Linear's official MCP, UI, API, and integrations for live work.
 dotnet tool install -g dydo
 ```
 
-This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x; `dotnet --list-runtimes` shows yours.
-SDK 10.0.405 and 10.0.116 are the first to bring it. Without the SDK, take the archive for your platform from the
+This needs a .NET SDK, 10 or later. What you get depends on the machine:
+
+| Machine | Program | Also needs |
+|---|---|---|
+| macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
+| Windows, Alpine Linux, and every other | runs on your .NET | .NET runtime 10.0.16 or a later 10.x |
+
+**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` must show that
+runtime; SDK 10.0.405 and 10.0.116 are the first to bring it. Without it `dotnet tool` reports success, but dydo
+does not start and the guard is off, until you install the runtime. Afterwards, `dydo version` must print the new
+version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
+
+The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
+`dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
+platform that it names, such as `dydo.linux-x64` or `dydo.any`.
+
+A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
+dydo when one says so. Where dydo runs on your .NET, update .NET.
+
+Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
