@@ -20,22 +20,23 @@ does not find as `dydo`, and the guard would not run.
 The native program has .NET compiled in, as the release archives do. A .NET security fix reaches it with the next dydo release, not
 with an update of .NET on the machine.
 
+The Linux programs, in the packages and in the release archives, are now linked in the image .NET 10 itself is built in. They start
+on every Linux .NET 10 supports, from glibc 2.27 on. The archives of 3.6.0 needed glibc 2.34 and did not start on Red Hat 8.
+
 The release pushes the platform packages first and `dydo` last, once NuGet hands out every one of them. When a release stops half
 way, everyone keeps the version they have.
 
 ## Upgrade steps
 
-- None on most systems: `dotnet tool update -g dydo`.
-- On a Linux with a glibc older than 2.34, such as Red Hat 8, the native program does not start and answers
-  ``version `GLIBC_2.34' not found``. Run `dotnet tool uninstall -g dydo`, then `dotnet tool install -g dydo.any`, which runs on
-  the installed .NET, and update it by that name.
+None: `dotnet tool update -g dydo`.
 
 ## Files Changed
 
 - `ToolPackages.targets` (new), `DynaDocs.csproj` and `Notices.targets`
-- `lint/pack-tool.sh` and `lint/push-tool.sh` (new), and `lint/check-packages.sh`
+- `lint/linux-dotnet.sh`, `lint/pack-tool.sh` and `lint/push-tool.sh` (new), and `lint/check-packages.sh`
 - `.github/workflows/release.yml` and `.github/workflows/ci.yml`
-- `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` (new) and `test_release_gates.py`
+- `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` and `test_check_packages.py` (new, the second moved out of
+  `test_release_gates.py`)
 - `README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
   `skills/productivity/update-dydo/resources/cli.md`: what each system gets
 - `dydo/reference/coverage-tools-provisioning.md`: what each distribution runs on

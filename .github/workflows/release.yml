@@ -122,10 +122,11 @@ jobs:
           - os: ubuntu-latest
             rid: linux-x64
             artifact: dydo-linux-x64.tar.gz
+            dotnet: bash lint/linux-dotnet.sh linux-x64
           - os: ubuntu-latest
             rid: linux-arm64
             artifact: dydo-linux-arm64.tar.gz
-            cross: true
+            dotnet: bash lint/linux-dotnet.sh linux-arm64
           - os: macos-15
             rid: osx-x64
             artifact: dydo-osx-x64.tar.gz
@@ -136,7 +137,10 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
+      # The build image sees this checkout, so the token does not stay in it.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download viewer bundle
         uses: actions/download-artifact@v4
@@ -155,14 +159,9 @@ jobs:
         shell: pwsh
         run: ./.github/workflows/provision-dotnet-runtime.ps1
 
-      - name: Install cross-compilation toolchain (Linux ARM64)
-        if: matrix.cross
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang llvm gcc-aarch64-linux-gnu
-
+      # On Linux this runs in the image .NET itself is built in; lint/linux-dotnet.sh says why.
       - name: Publish AOT
-        run: dotnet publish DynaDocs.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish
+        run: ${{ matrix.dotnet || 'dotnet' }} publish DynaDocs.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish
 
       - name: Package (Windows)
         if: matrix.os == 'windows-latest'
@@ -182,7 +181,7 @@ jobs:
       # Windows has no package of its own; ToolPackages.targets says why.
       - name: Pack the NuGet package for this platform
         if: matrix.os != 'windows-latest'
-        run: dotnet pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -o nupkg
+        run: ${{ matrix.dotnet || 'dotnet' }} pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -o nupkg
 
       - name: Install that package and run it (macOS)
         if: matrix.rid == 'osx-arm64'
