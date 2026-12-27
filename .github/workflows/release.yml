@@ -26,7 +26,7 @@
 #      Otherwise widen it or add a policy for Dydo.Analyzers. The first tag that carries
 #      dydo's platform packages needs dydo.* too, for seven new names; the one for dydo stays.
 #   6. After the maintainer's go, push the tag and watch the release through NuGet.
-#      A failed nuget job can be rerun: each push skips a version already there. dydo's
+#      A failed nuget job can be rerun alone, never with the build: each push skips a version already there. dydo's
 #      platform packages publish first, then dydo, then Dydo.Analyzers. Until dydo is
 #      there, every user keeps the version they have.
 #   From 4.0.0 on nothing goes to npm (DYD-4214). To publish there again, revert the commit
@@ -409,12 +409,22 @@ jobs:
           path: ${{ runner.temp }}/lint-packages/eslint-plugin-dydo-*.tgz
           if-no-files-found: error
 
-  # A package can look right and not start. Each system takes the one `dotnet tool` picks for it, and its guard must refuse.
+  # What is published has been started: every package and archive, from the very files that go out.
   start-packages:
     needs: lint-packages
     strategy:
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+        include:
+          - os: ubuntu-latest
+            archive: dydo-linux-x64.tar.gz
+          - os: ubuntu-24.04-arm
+            archive: dydo-linux-arm64.tar.gz
+          - os: macos-15-intel
+            archive: dydo-osx-x64.tar.gz
+          - os: macos-latest
+            archive: dydo-osx-arm64.tar.gz
+          - os: windows-latest
+            archive: dydo-win-x64.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
@@ -427,16 +437,28 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nuget-packages
-          path: nupkg
+          path: published
+
+      - name: Download this system's release archive
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: published
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.303'
 
-      - name: Install dydo and let its guard refuse a call
+      - name: Provision patched .NET runtime
+        shell: pwsh
+        run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+      - name: Start the packages and the archive
         shell: bash
-        run: bash lint/start-tool.sh '${{ github.workspace }}/nupkg'
+        run: bash lint/start-tool.sh published published/${{ matrix.archive }}
 
   release:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}

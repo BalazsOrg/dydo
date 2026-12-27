@@ -2,7 +2,7 @@
 # Usage: push-tool.sh <folder> <version> <source>, with the source's key in NUGET_API_KEY.
 # `dotnet tool` reads the small `dydo` package, then fetches the package it names for the platform. So those go
 # first, and `dydo` only once the source hands out every one. A release that stops before that changes nothing for
-# a user, and running it again finishes it.
+# a user, and running it again finishes it, as long as the source holds these very files.
 set -euo pipefail
 folder="$1" version="$2" source="$3"
 
@@ -15,11 +15,21 @@ push() {
   dotnet nuget push "$folder/$1.$version.nupkg" --source "$source" --api-key "$NUGET_API_KEY" --skip-duplicate
 }
 
+# Every file in a package with its length and checksum, but for the signature that nuget.org adds.
+contents() {
+  unzip -v "$1" | awk 'NF == 8 && $7 ~ /^[0-9a-f]+$/ && $8 != ".signature.p7s" { print $1, $7, $8 }' | sort
+}
+
 # NuGet caches a version list for 30 minutes, so each look gets a cache of its own.
 handed_out() {
-  local scratch found=0
+  local scratch found=0 other
   scratch="$(mktemp -d)"
   answer="$(NUGET_HTTP_CACHE_PATH="$scratch/http" dotnet package download "$1@$version" --source "$source" --output "$scratch/package" 2>&1)" || found=1
+  if [ "$found" = 0 ]; then
+    # A push skips a version that is already there, which may come from another build.
+    other="$(diff <(contents "$folder/$1.$version.nupkg") <(contents "$(find "$scratch/package" -name '*.nupkg')") || true)"
+    [ -z "$other" ] || fail "$source already has another $1 $version than the one checked here; dydo was not pushed. Run only the failed job again, which pushes the files it checked, or release a new version. The difference: $other"
+  fi
   rm -rf "$scratch"
   return "$found"
 }

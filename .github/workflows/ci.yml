@@ -486,7 +486,7 @@ jobs:
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
-      - name: Install dydo from these packages and let its guard refuse a call
+      - name: Start these packages
         run: bash lint/start-tool.sh '${{ runner.temp }}/lint-packages'
 
   full-stack:

@@ -9,7 +9,7 @@ from pathlib import Path
 from workflow_fixtures import ROOT
 
 PLATFORMS = ["dydo.linux-x64", "dydo.osx-arm64", "dydo.any"]
-# Takes `nuget push <file>` and `package download <name>@<version>`, and writes down what it did with each.
+# Takes `nuget push <file>` and `package download <name>@<version> ... --output <folder>`, and writes down what it did with each.
 DOTNET = """#!/bin/sh
 if [ "$1" = nuget ]; then
   name="$(basename "$3" .1.0.0.nupkg)"
@@ -19,6 +19,8 @@ else
   name="${3%@*}"
   if [ "$name" = "$LATE" ] && [ "$(grep -c "wait $name" "$LOG")" -lt "$LOOKS" ]; then echo "wait $name" >> "$LOG"; exit 1; fi
   echo "found $name" >> "$LOG"
+  while [ "$1" != --output ]; do shift; done
+  mkdir -p "$2" && cp "$FEED/$name.1.0.0.nupkg" "$2/"
 fi
 """
 
@@ -35,16 +37,26 @@ class PushToolTests(unittest.TestCase):
         for name, text in (("dotnet", DOTNET), ("sleep", "#!/bin/sh\n")):
             (self.root / name).write_text(text, encoding="utf-8")
             (self.root / name).chmod(0o755)
+        self.feed = self.root / "feed"
+        self.feed.mkdir()
         for name in PLATFORMS:
-            (self.packages / f"{name}.1.0.0.nupkg").touch()
+            self.package(self.packages, name, b"program")
+            # nuget.org adds its signature to what it hands out.
+            self.package(self.feed, name, b"program", {".signature.p7s": b"nuget.org"})
         with zipfile.ZipFile(self.packages / "dydo.1.0.0.nupkg", "w") as package:
             package.writestr("tools/net10.0/any/DotnetToolSettings.xml", "".join(
                 f'<RuntimeIdentifierPackage RuntimeIdentifier="{name[5:]}" Id="{name}" />\n' for name in PLATFORMS))
 
+    @staticmethod
+    def package(folder, name, program, more=None):
+        with zipfile.ZipFile(folder / f"{name}.1.0.0.nupkg", "w") as package:
+            for path, content in {**(more or {}), f"{name}.nuspec": b"", f"tools/net10.0/{name[5:]}/dydo": program}.items():
+                package.writestr(path, content)
+
     def push(self, **feed):
         done = subprocess.run(
             ["bash", str(ROOT / "lint/push-tool.sh"), str(self.packages), "1.0.0", "feed"], capture_output=True, text=True, check=False,
-            env={"PATH": f"{self.root}:{os.environ['PATH']}", "LOG": str(self.log), "NUGET_API_KEY": "key",
+            env={"PATH": f"{self.root}:{os.environ['PATH']}", "LOG": str(self.log), "FEED": str(self.feed), "NUGET_API_KEY": "key",
                  "REFUSED": "", "LATE": "", "LOOKS": "0", **feed})
         return done, self.log.read_text(encoding="utf-8").splitlines()
 
@@ -70,6 +82,17 @@ class PushToolTests(unittest.TestCase):
                 done, log = self.push(**feed)
                 self.assertEqual(1, done.returncode, done.stdout)
                 self.assertIn("push dydo.linux-x64", log)
+                self.assertNotIn("push dydo", log)
+
+    def test_a_version_that_is_already_there_from_another_build_stops_the_release(self):
+        """Job: trap: DYD-4956, a rerun with the build skipped the packages of the first run, and dydo would have named a mix of two builds."""
+        for case, program, more in (("another program", b"other build", {}), ("one more file", b"program", {"extra": b""})):
+            with self.subTest(case=case):
+                self.log.write_text("", encoding="utf-8")
+                self.package(self.feed, "dydo.osx-arm64", program, more)
+                done, log = self.push()
+                self.assertEqual(1, done.returncode, done.stdout)
+                self.assertIn("already has another dydo.osx-arm64 1.0.0", done.stderr)
                 self.assertNotIn("push dydo", log)
 
 
