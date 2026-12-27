@@ -87,17 +87,13 @@ Adopting it includes making the project pass it, in the same change.
     JavaScript with `allowJs` and `jsx: "react"`, for example, declares
     `{ jsxEmitter: "typescript", jsxRuntime: "classic" }` for its `.jsx` files only under such a
     lift.
-  - **Published surface:** an exported declaration, or a member of one that is not private, in a
-    file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
-    is exported by an `export` statement or by name, destructured bindings included. In a CommonJS
-    file, one with no `import` and no `export` statement, every top-level declaration and assignment
-    counts as exported. Every leaf of a conditional export counts; a target with `*`, a folder
-    target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
-    lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
-    `@return` and `@exception` included.
+  - **Published surface:** in a file that the nearest `package.json`'s `exports` map names, a JSDoc
+    comment may stand on any declaration, assignment or class member that is not private and not
+    inside a function. So one on a helper the file does not export passes too, and review catches it.
 
-    Limit: a doc comment on a private helper in a published CommonJS file passes, and review
-    catches it.
+    Every leaf of a conditional export names a file; a target with `*`, a folder target and a target
+    without `./` name none. The comment holds at most 2 summary lines, plus one line per `@param`,
+    `@returns` and `@throws`; no other block tag is allowed, `@return` and `@exception` included.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
     argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs, bare

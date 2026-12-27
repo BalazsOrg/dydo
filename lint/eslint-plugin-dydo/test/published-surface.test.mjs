@@ -10,7 +10,7 @@ const published = (name, template, options = {}) => pass(name, at(template), opt
 
 const off = (name, template, options = {}) => fail(name, at(template), 'surface', { line: line(template), ...options });
 
-verify('contract: DR 074 §6, a doc comment on an exported declaration in a concrete exports target passes', [
+const examples = [
   published('an exported class in the "." target', '{doc}\nexport class Example {}\n'),
   published('an exported function', '{doc}\nexport function example() {}\n'),
   published('an exported const', '{doc}\nexport const example = 1;\n'),
@@ -19,7 +19,6 @@ verify('contract: DR 074 §6, a doc comment on an exported declaration in a conc
   published('a default class', '{doc}\nexport default class {}\n'),
   published('a default expression', '{doc}\nexport default { value: 1 };\n'),
   published('a declaration exported by name', '{doc}\nconst example = 1;\nexport { example };\n'),
-  published('a declaration exported under another name', '{doc}\nfunction example() {}\nexport { example as renamed };\n'),
   published('a declaration exported as default', '{doc}\nfunction example() {}\nexport default example;\n'),
   published('a blank line between the doc comment and the declaration', '{doc}\n\nexport class Example {}\n'),
   published('a public method of an exported class', 'export class Example {\n  {doc}\n  read() {}\n}\n'),
@@ -53,21 +52,36 @@ verify('contract: DR 074 §6, a doc comment on an exported declaration in a conc
   published('dyd-4927: in CommonJS, an export written under a condition', '{doc}\nfunction local() {}\nfunction read() {}\nif (process.platform === "linux") exports.read = local;\n', { filename: 'script.cjs' }),
   published('dyd-4927: in CommonJS, a function in an object that is exported by name', '{doc}\nfunction local() {}\nconst api = { read: local };\nmodule.exports = api;\n', { filename: 'script.cjs' }),
   published('dyd-4927: in CommonJS, a function copied to a second key', '{doc}\nfunction local() {}\nfunction read() {}\nexports.read = local;\nexports.load = exports.read;\nexports.read = read;\n', { filename: 'script.cjs' }),
-  published('dyd-4927: in CommonJS, a class', '{doc}\nclass Reader {}\nmodule.exports = Reader;\n', { filename: 'script.cjs' }),
   published('dyd-4927: in CommonJS, a method of a class', 'class Reader {\n  {doc}\n  read() {}\n}\nmodule.exports = Reader;\n', { filename: 'script.cjs' }),
-  published('dyd-4927: in CommonJS, a const', '{doc}\nconst { read } = api;\nexports.read = read;\n', { filename: 'script.cjs' }),
   published('dyd-4927: in CommonJS, a function assigned where it is written', '{doc}\nexports.read = function () {};\n', { filename: 'script.cjs' }),
-  published('dyd-4927: in CommonJS, a private helper, a documented limit', '{doc}\nfunction helper() {}\nexports.read = 1;\n', { filename: 'script.cjs' }),
   published('dyd-2472: a destructured const exported by name', '{doc}\nconst { read } = api;\nexport { read };\n'),
-  published('a renamed destructured const exported by name', '{doc}\nconst { read: load } = api;\nexport { load };\n'),
-  published('a nested destructured const with a default', '{doc}\nconst { inner: { read = 1 } } = api;\nexport { read };\n'),
-  published('an array-destructured const', '{doc}\nconst [first, ...rest] = list;\nexport { rest };\n'),
   published('an ambient namespace member exported by assignment', 'declare namespace Example {\n  {doc}\n  function read(): void;\n}\nexport = Example;\n', { filename: 'types/index.d.ts', parsers: ['ts'] }),
-]);
+  published('dyd-4933: export = of an object', '{doc}\nfunction read() {}\nexport = { read };\n', { parsers: ['ts'] }),
+  published('dyd-4933: a type-only import before module.exports', 'import type { Options } from "./options";\n{doc}\nfunction read(options: Options) {}\nmodule.exports = read;\n', { parsers: ['ts'] }),
+  published('dyd-4933: a method of a class that is assigned', 'module.exports = class Reader {\n  {doc}\n  read() {}\n};\n', { filename: 'script.cjs' }),
+  published('dyd-4883: a function whose export is replaced', '{doc}\nfunction local() {}\nfunction read() {}\nexports.read = local;\nexports.read = read;\n', { filename: 'script.cjs' }),
+  published('dyd-4933: a helper the file does not export, the price of the rule', '{doc}\nclass Helper {}\nexport const first = 0;\n'),
+  published('dyd-4933: a helper of a CommonJS file, the price of the rule', '{doc}\nfunction helper() {}\nexports.read = 1;\n', { filename: 'script.cjs' }),
+  published('a member of a namespace that is not exported', 'export namespace Example {\n  {doc}\n  const value = 1;\n}\n', { parsers: ['ts'] }),
+  published('an assignment under a condition', 'if (process.env.CI) {\n  {doc}\n  exports.read = 1;\n}\n', { filename: 'script.cjs' }),
+];
+
+verify('contract: DR 074 §6, in a file the exports map names, a doc comment passes on a declaration, assignment or class member', examples);
+
+const extension = (filename) => /(?:\.d)?\.[^.]+$/u.exec(filename)[0];
+
+const unnamed = (filename = { js: '.js', ts: '.ts' }) => (typeof filename === 'string'
+  ? `internal${extension(filename)}`
+  : { js: `internal${extension(filename.js)}`, ts: `internal${extension(filename.ts)}` });
+
+const distinct = [...new Map(examples.map((example) => [example.code, example])).values()];
+
+verify('contract: DR 074 §6, in a file the exports map does not name, the same doc comments fail', distinct.map(({ name, code, filename, parsers }) => {
+  const at = code.split('\n').findIndex((text) => text.includes(doc)) + 1;
+  return fail(name, code, 'surface', { line: at, filename: unnamed(filename), ...(parsers ? { parsers } : {}) });
+}));
 
 verify('contract: DR 074 §6, a doc comment off the published surface fails', [
-  off('a declaration that is not exported', '{doc}\nclass Example {}\nexport const first = 0;\n'),
-  off('a file outside the exports map', '{doc}\nexport class Example {}\n', { filename: 'internal.js' }),
   off('a wildcard subpath target', '{doc}\nexport class Example {}\n', { filename: 'star/a.js' }),
   off('a wildcard target', '{doc}\nexport class Example {}\n', { filename: 'starred/a.js' }),
   off('a folder mapping', '{doc}\nexport class Example {}\n', { filename: 'folder/a.js' }),
@@ -82,17 +96,12 @@ verify('contract: DR 074 §6, a doc comment off the published surface fails', [
   off('an object literal property', 'export const example = {\n  {doc}\n  value: 1,\n};\n'),
   off('a re-export', "{doc}\nexport { value } from './other.js';\n"),
   off('an export of everything', "{doc}\nexport * from './other.js';\n"),
+  off('a declaration in an arrow function', 'export const example = () => {\n  {doc}\n  const inner = 1;\n  return inner;\n};\n'),
+  off('an assignment in a method', 'export class Example {\n  read() {\n    {doc}\n    this.value = 1;\n  }\n}\n'),
   off('a statement', '{doc}\nconsole.log(0);\nexport const first = 0;\n'),
   off('a doc comment after code on its line', 'export const first = 0; {doc}\nexport class Example {}\n'),
-  off('a namespace member without export', 'export namespace Example {\n  {doc}\n  const value = 1;\n}\n', { parsers: ['ts'] }),
   off('dyd-4927: in CommonJS, a function inside a function', 'function read() {\n  {doc}\n  function inner() {}\n  return inner;\n}\nmodule.exports = read;\n', { filename: 'script.cjs' }),
   off('dyd-4927: in CommonJS, a private method', 'class Reader {\n  {doc}\n  #read() {}\n}\nmodule.exports = Reader;\n', { filename: 'script.cjs' }),
-  off('dyd-4927: a file that imports and exports nothing is an ES module', "import './other.js';\n{doc}\nfunction helper() {}\n"),
-  off('a CommonJS export in a file outside the exports map', '{doc}\nfunction read() {}\nexports.read = read;\n', { filename: 'internal.cjs' }),
-  off('dyd-2479: an assignment to a local exports object', '{doc}\nfunction read() {}\nconst exports = {};\nexports.read = read;\nexport const first = 0;\n'),
-  off('an assignment to a local module object', '{doc}\nfunction read() {}\nconst module = { exports: {} };\nmodule.exports.read = read;\nexport const first = 0;\n'),
-  off('a destructured const that is not exported', '{doc}\nconst { read } = api;\nconst other = 1;\nexport { other };\n'),
-  off('an interface that is not exported', '{doc}\ninterface Example {}\nexport const first = 0;\n', { parsers: ['ts'] }),
   fail('a doc comment followed by another comment', '/** Reads the value. */\n// prose\nexport class Example {}\n', [['surface', 1], ['form', 2]]),
   fail('a doc comment with nothing after it', 'export const first = 0;\n/** Reads the value. */\n', 'surface'),
 ]);

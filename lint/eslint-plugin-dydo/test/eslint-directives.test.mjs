@@ -63,7 +63,7 @@ verify('contract: DR 074 §3, an ESLint directive ESLint honours is a tool direc
   fail('a line global', above('// global window'), 'form'),
   fail('an upper-case directive word', above('/* ESLINT-disable */'), 'form'),
   fail('dyd-2317: a next-line character is no ECMAScript whitespace', above(`/*eslint${nextLine}no-console: off*/`), 'form'),
-  fail('a directive word inside a doc comment', 'export const first = 0;\n/** eslint-disable */\nconst second = 1;\n', 'surface'),
+  fail('a directive word inside a doc comment', 'export const first = 0;\n/** eslint-disable */\nconst second = 1;\n', 'surface', { filename: 'internal.js' }),
   fail('a directive word after prose', above('/* Disable it: eslint-disable no-console */'), 'form'),
   fail('a path in the reason', above('/* eslint-disable no-console -- see src/a.ts */'), 'path'),
   fail('a hash in the reason', above('// eslint-disable-next-line no-console -- since ab05c7f'), 'hash'),

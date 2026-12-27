@@ -111,8 +111,8 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 - **Rules:** `dydo/stepdown` and `dydo/comment-forms`, both at error.
 
   `dydo/comment-forms` checks DR 074's forms. A comment is `TODO(remove-when: …)`,
-  `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment on an exported declaration in a
-  concrete target of the package's `exports` map. It holds no path, `file:line`, commit hash or
+  `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment outside any function in a file
+  that the package's `exports` map names. It holds no path, `file:line`, commit hash or
   time word. The rule does not catch every path, such as `src/app` or `/etc`; review does. Every
   directive carries a reason on its line after ` -- `; its README lists them.
 

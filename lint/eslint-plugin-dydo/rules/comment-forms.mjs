@@ -2,7 +2,7 @@ import { todoOrQuirk } from '../lib/comment-forms.mjs';
 import { isDoc, lines } from '../lib/comment-text.mjs';
 import { find } from '../lib/content-bans.mjs';
 import { check } from '../lib/doc-shape.mjs';
-import { isPublishedFile, surface } from '../lib/published-surface.mjs';
+import { isDeclaration, isPublishedFile, mayCarryDoc } from '../lib/published-surface.mjs';
 import { fileJsx, toolDirective } from '../lib/tool-directive.mjs';
 import { messages, violation } from '../lib/violation.mjs';
 
@@ -23,7 +23,7 @@ const isComment = (token) => token.type === 'Line' || token.type === 'Block';
 
 const mayBeTodoOrQuirk = (comment) => comment.value.includes('TODO(') || comment.value.includes('QUIRK(');
 
-const ledBy = (sourceCode, comment, decorators, isDeclaration) => {
+const ledBy = (sourceCode, comment, decorators) => {
   const before = sourceCode.getTokenBefore(comment);
   const token = sourceCode.getTokenAfter(comment, { includeComments: true });
   if (!token || isComment(token) || before?.loc.end.line === comment.loc.start.line) {
@@ -61,22 +61,18 @@ export default {
     const decorators = new Map();
     return {
       Decorator: (node) => void decorators.set(node.range[0], node),
-      'Program:exit': (program) => {
+      'Program:exit': () => {
         const firstToken = sourceCode.ast.tokens[0]?.range[0] ?? Infinity;
         const { jsxEmitter = null, jsxRuntime = null } = context.options[0] ?? {};
         const jsx = {
           emitter: jsxEmitter,
           ...(jsxEmitter === 'typescript' ? fileJsx(sourceCode.getAllComments(), firstToken, jsxRuntime) : {}),
         };
-        const { isDeclaration, isPublished } = surface(program);
         let publishedFile;
         const onSurface = (comment) => {
-          const declaration = ledBy(sourceCode, comment, decorators, isDeclaration);
-          if (declaration === null || !isPublished(declaration)) {
-            return false;
-          }
           publishedFile ??= isPublishedFile(context.filename);
-          return publishedFile;
+          const declaration = publishedFile ? ledBy(sourceCode, comment, decorators) : null;
+          return declaration !== null && mayCarryDoc(declaration);
         };
         const evaluate = (comment) => {
           const directive = toolDirective(comment, comment.range[1] <= firstToken, jsx);
