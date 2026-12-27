@@ -42,9 +42,8 @@ function browser(t) {
   return f;
 }
 
-// Job: contract: DYD-3992, a file no build made is refused as an output, here one a page loads.
 for (const verb of ["build", "render", "screenshot"]) {
-  test("a file a page uses is not replaced by " + verb, t => {
+  test("contract: DYD-3992, a file no build made is refused as an output, here one a page loads. | a file a page uses is not replaced by " + verb, t => {
     const f = browser(t);
     const url = pathToFileURL(f.file("frame.html")).href;
     const good = { build: ["--sheet", "safe.png"], render: ["--sheet", "safe.png"], screenshot: [url, "-o", "safe.png"] };
@@ -82,10 +81,9 @@ function failedWrite(t) {
   `);
 }
 
-// Job: trap: DYD-2612, an actual partial output write was outside rollback.
 for (const verb of ["build", "stitch"]) {
   for (const failure of ["timeline.json"]) {
-    test("late write failure in " + verb + " at " + failure, t => {
+    test("trap: DYD-2612, an actual partial output write was outside rollback. | late write failure in " + verb + " at " + failure, t => {
       const f = failedWrite(t);
       const old = ["animatic.mp4", "sheet.png", "build/01.png", "build/timeline.json"];
       for (const name of old) f.put(name, "old " + name);
@@ -132,9 +130,8 @@ function custom(t) {
   `);
 }
 
-// Job: trap: DYD-2612, failed commands can leave a decodable but incomplete recording.
 for (const mode of ["failure", "empty", "success"]) {
-  test("command status and retry " + mode, t => {
+  test("trap: DYD-2612, failed commands can leave a decodable but incomplete recording. | command status and retry " + mode, t => {
     const f = custom(t);
     f.put("sample.wav", "prior");
     const result = f.run("say", ["--tts-command", "synthesize {out}"], { RETRY: mode });
@@ -165,9 +162,8 @@ function nested(t, esm) {
   return f;
 }
 
-// Job: trap: DYD-2612, the supported path without synchronous import hooks must check both module systems.
 for (const esm of [false, true]) {
-  test("module boundary without sync hooks on " + (esm ? "ESM" : "CJS"), t => {
+  test("trap: DYD-2612, the supported path without synchronous import hooks must check both module systems. | module boundary without sync hooks on " + (esm ? "ESM" : "CJS"), t => {
     const f = nested(t, esm);
     const env = { NO_SYNC: "1" };
     f.hide("node_modules/shiki");
@@ -186,9 +182,8 @@ for (const esm of [false, true]) {
   });
 }
 
-// Job: trap: an installed directory alone does not provide the lazy entry.
 for (const missing of ["index", "main", "exports"]) {
-  test("module boundary checks missing lazy " + missing, t => {
+  test("trap: an installed directory alone does not provide the lazy entry. | module boundary checks missing lazy " + missing, t => {
     const f = isolated(t);
     const root = "node_modules/shiki/";
     f.put(root + "package.json", '{"dependencies":{"lazy":"*"}}');
@@ -203,9 +198,8 @@ for (const missing of ["index", "main", "exports"]) {
   });
 }
 
-// Job: trap: optional Shiki lives in a separate project from Playwright.
 for (const noSync of ["", "1"]) {
-  test("module boundary during standalone render " + (noSync ? "legacy hooks" : "sync hooks"), t => {
+  test("trap: optional Shiki lives in a separate project from Playwright. | module boundary during standalone render " + (noSync ? "legacy hooks" : "sync hooks"), t => {
     const f = nested(t, false);
     f.put("sample.js", "<tag> & value");
     f.put("story.json", '[{"seconds":2,"frame":{"type":"code","path":"sample.js","src":"sample.js"}}]');
@@ -220,9 +214,8 @@ for (const noSync of ["", "1"]) {
   });
 }
 
-// Job: trap: checking the OS temp directory alone misses an untranslatable output mount.
 for (const verb of ["say", "speak", "build"]) {
-  test("native job parent for " + verb, t => {
+  test("trap: checking the OS temp directory alone misses an untranslatable output mount. | native job parent for " + verb, t => {
     const f = isolated(t, `
       const invoke = child.spawnSync;
       child.spawnSync = (command, args, options) => {
@@ -244,8 +237,7 @@ for (const verb of ["say", "speak", "build"]) {
   });
 }
 
-// Job: trap: Node before 18.19 needs a startup loader, with the original command dispatched once.
-test("module boundary via the startup loader", t => {
+test("trap: Node before 18.19 needs a startup loader, with the original command dispatched once. | module boundary via the startup loader", t => {
   const f = nested(t, true);
   const injected = f.read("tools.mjs").replace("child.spawnSync = (command", "const launchNode = child.spawnSync; child.spawnSync = (command");
   f.put("tools.mjs", injected + `
@@ -272,8 +264,7 @@ test("module boundary via the startup loader", t => {
   assert.equal(f.actions(), "");
 });
 
-// Job: trap: a broken optional package should retain the escaped plain-code path.
-test("module boundary before using optional Shiki with a missing lazy entry", t => {
+test("trap: a broken optional package should retain the escaped plain-code path. | module boundary before using optional Shiki with a missing lazy entry", t => {
   const f = isolated(t);
   const root = numbered + "node_modules/shiki/";
   f.put(numbered + ".complete", "shiki");
@@ -289,8 +280,7 @@ test("module boundary before using optional Shiki with a missing lazy entry", t 
   assert.equal(f.actions(), "");
 });
 
-// Job: contract: DYD-3992, a file no build made is refused as an output, here one a cached stylesheet loads.
-test("a file a cached stylesheet uses is not replaced", t => {
+test("contract: DYD-3992, a file no build made is refused as an output, here one a cached stylesheet loads. | a file a cached stylesheet uses is not replaced", t => {
   const f = isolated(t);
   f.put("style.css", "body {background-image:url(" + pathToFileURL(f.file("asset.png")).href + ")}");
   f.put("asset.png", "source");
@@ -305,8 +295,7 @@ test("a file a cached stylesheet uses is not replaced", t => {
   clean(f);
 });
 
-// Job: trap: an earlier output can be swapped for another file while the frames are drawn.
-test("a file swapped in during a render is not replaced", t => {
+test("trap: an earlier output can be swapped for another file while the frames are drawn. | a file swapped in during a render is not replaced", t => {
   const f = browser(t);
   const pw = "node_modules/playwright/index.js";
   f.put(pw, f.read(pw).replace('if (!sheet) {', `

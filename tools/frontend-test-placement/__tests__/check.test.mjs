@@ -20,9 +20,8 @@ function scan(command, args, exit) {
   return result.stderr;
 }
 
-// Job: contract: typescript.md frontend-test-placement, scan recursively and skip only exact __tests__ directories
 for (const [name, command] of [['checkout', checkout], ['package', bin]]) {
-  test(`${name} accepts concept tests silently and names every misplaced test and spec`, () => {
+  test(`contract: typescript.md frontend-test-placement, scan recursively and skip only exact __tests__ directories | ${name} accepts concept tests silently and names every misplaced test and spec`, () => {
     assert.equal(scan(command, ['placed'], 0), '');
     const errors = scan(command, ['misplaced'], 1).trim().split(/\r?\n/);
     assert.equal(errors.length, 2);
@@ -32,16 +31,14 @@ for (const [name, command] of [['checkout', checkout], ['package', bin]]) {
   });
 }
 
-// Job: contract: typescript.md frontend-test-placement, wrong arity and filesystem errors have distinct exits
 for (const [name, command] of [['checkout', checkout], ['package', bin]]) {
-  test(`${name} distinguishes usage from a missing scan root`, () => {
+  test(`contract: typescript.md frontend-test-placement, wrong arity and filesystem errors have distinct exits | ${name} distinguishes usage from a missing scan root`, () => {
     for (const args of [[], ['placed', 'misplaced']]) assert.match(scan(command, args, 2), /Usage:/);
     assert.match(scan(command, ['absent'], 1), /absent/);
   });
 }
 
-// Job: contract: typescript.md frontend-test-placement, skip symlink entries and include tests runners miss
-test('a linked directory is outside the scan and an unfamiliar extension still counts', (t) => {
+test('contract: typescript.md frontend-test-placement, skip symlink entries and include tests runners miss | a linked directory is outside the scan and an unfamiliar extension still counts', (t) => {
   const temp = realpathSync(tmpdir());
   assert.notEqual(temp, parse(temp).root);
   const root = mkdtempSync(join(temp, 'dydo-placement-'));

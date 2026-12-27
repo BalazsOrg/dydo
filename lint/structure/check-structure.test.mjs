@@ -33,13 +33,12 @@ function inventory(stack, files, exit) {
   return run([stack, '-'], files.join('\0') + '\0', exit);
 }
 
-// Job: contract: dotnet.md and typescript.md dydo-check-structure, count only direct source files with a limit of 15
 for (const [stack, suffix, extra, ignored] of [
   ['backend', 'cs', ['End.cs'], ['README.md', 'test.ts', 'bin/Utils/x.cs', 'obj/Utils/y.cs', 'Migrations/Utils/z.cs']],
   ['frontend', 'ts', ['index.ts', 'a.tsx', 'b.mts', 'c.mjs', 'd.css'],
     ['README.md', 'Cart.cs', 'a.test.tsx', 'b.spec.mts', '__tests__/utils/x.ts', '__mocks__/utils/y.ts']],
 ]) {
-  test(`${stack} accepts 15 and reports the 16th direct source`, () => {
+  test(`contract: dotnet.md and typescript.md dydo-check-structure, count only direct source files with a limit of 15 | ${stack} accepts 15 and reports the 16th direct source`, () => {
     const files = [...Array(15).keys()].map(i => `cart/${i}.${suffix}`);
     const atLimit = [...files.slice(extra.length), ...extra.map(path => 'cart/' + path),
       ...ignored.map(path => 'cart/' + path), `cart/items/one.${suffix}`];
@@ -50,12 +49,11 @@ for (const [stack, suffix, extra, ignored] of [
   });
 }
 
-// Job: contract: dotnet.md and typescript.md catch-all lists, whole ancestor names ignore case
 for (const [stack, names] of [
   ['backend', 'Services Helpers Utils Common Misc Interfaces Utilities Extensions Exceptions Shared'],
   ['frontend', 'services helpers utils common misc util components hooks types primitives sections constants shared'],
 ]) {
-  test(`${stack} reports every catch-all ancestor and permits more specific names`, () => {
+  test(`contract: dotnet.md and typescript.md catch-all lists, whole ancestor names ignore case | ${stack} reports every catch-all ancestor and permits more specific names`, () => {
     const banned = names.split(' ').map(name => 'cart/' + name.toUpperCase());
     const files = banned.flatMap(path => [path + '/items/input.cs', path + '/items/price.ts', path + 'ForCart/read.ts']);
     files.push('cart/SERVICES/MISC/icons/play.svg');
@@ -65,20 +63,17 @@ for (const [stack, names] of [
   });
 }
 
-// Job: contract: dotnet.md catch-all list, Shared is flagged at the source root too, unlike in frontend mode
-test('backend reports a shared folder at the source root', () => {
+test('contract: dotnet.md catch-all list, Shared is flagged at the source root too, unlike in frontend mode | backend reports a shared folder at the source root', () => {
   assert.match(inventory('backend', ['Shared/Money.cs'], 1).join('\n'), /^Shared: catch-all:/);
 });
 
-// Job: contract: typescript.md, root generated is exempt and nested generated is checked
-test('only the source root owns a generated output tree', () => {
+test('contract: typescript.md, root generated is exempt and nested generated is checked | only the source root owns a generated output tree', () => {
   assert.deepEqual(inventory('frontend', ['generated/services/a.ts', 'shared/items/a.ts'], 0), []);
   const errors = inventory('frontend', ['cart/generated/utils/a.ts'], 1);
   assert.match(errors[0], /^cart\/generated\/utils: catch-all:/);
 });
 
-// Job: trap: DYD-2980 and DYD-2990, selecting a Git subtree lost its depth relative to the source root
-test('Git paths are relative to the selected root, or to the checkout by default', () => {
+test('trap: DYD-2980 and DYD-2990, selecting a Git subtree lost its depth relative to the source root | Git paths are relative to the selected root, or to the checkout by default', () => {
   const root = 'fixtures/frontend';
   const nested = root + '/features/player/shared';
   const atRoot = root + '/shared';
@@ -95,39 +90,35 @@ test('Git paths are relative to the selected root, or to the checkout by default
   }
 });
 
-// Job: trap: DYD-3006, installed users were directed to an absent checkout script
 for (const [entry, usage] of [
   [command, 'dydo-check-structure'],
   [fileURLToPath(new URL('./check-structure.mjs', import.meta.url)), 'node lint/structure/check-structure.mjs'],
 ]) {
-  test(`usage points back to ${usage}`, () => {
+  test(`trap: DYD-3006, installed users were directed to an absent checkout script | usage points back to ${usage}`, () => {
     const [line, hint] = run([], '', 2, entry);
     assert.equal(line, `Usage: ${usage} <backend|frontend> <directory> [--source-root <directory>]`);
     assert.match(hint, /Git worktree.*git ls-files -z/);
   });
 }
 
-// Job: trap: DYD-2982, nested generated folders hid crowded handwritten code
-test('nested generated folders still have a size limit', () => {
+test('trap: DYD-2982, nested generated folders hid crowded handwritten code | nested generated folders still have a size limit', () => {
   const output = [...Array(16).keys()].map(i => `generated/part${i}.ts`);
   assert.deepEqual(inventory('frontend', output, 0), []);
   const errors = inventory('frontend', output.map(path => 'features/player/' + path), 1);
   assert.match(errors[0], /^features\/player\/generated: folder-size: 16 /);
 });
 
-// Job: trap: DYD-2983, empty records slipped through beside valid paths
 for (const input of ['\0\0', '\0a.ts\0', 'a.ts\0\0b.ts\0', 'a.ts\0\0']) {
-  test(`reject an empty record in ${JSON.stringify(input)}`, () => {
+  test(`trap: DYD-2983, empty records slipped through beside valid paths | reject an empty record in ${JSON.stringify(input)}`, () => {
     assert.match(run(['frontend', '-'], input, 2).join('\n'), /inventory/);
   });
 }
 
-// Job: contract: stack records dydo-check-structure, invalid usage and malformed inventories exit 2
 for (const [args, input] of [
   [['unknown', '-'], 'x\0'], [['backend', '-'], ''], [['frontend', '-'], 'cart.ts'],
   [['backend', '-'], '\0'], [['frontend', '.', '--source-root', 'fixtures'], ''],
 ]) {
-  test(`reject ${JSON.stringify(args)} with ${JSON.stringify(input)}`, () => {
+  test(`contract: stack records dydo-check-structure, invalid usage and malformed inventories exit 2 | reject ${JSON.stringify(args)} with ${JSON.stringify(input)}`, () => {
     assert.ok(run(args, input, 2).length > 0, 'expected a usage or input diagnostic');
   });
 }
@@ -151,9 +142,8 @@ function repository(t, ...files) {
 
 const selections = [['the worktree', () => []], ['a source root', root => ['--source-root', root]]];
 
-// Job: contract: dotnet.md and typescript.md dydo-check-structure Notes, untracked files do not count
 for (const [selection, options] of selections) {
-  test(`a folder is reported once Git tracks a file in it, for ${selection}`, t => {
+  test(`contract: dotnet.md and typescript.md dydo-check-structure Notes, untracked files do not count | a folder is reported once Git tracks a file in it, for ${selection}`, t => {
     const { root, git, write } = repository(t, 'cart/total.ts');
     write('cart/utils/price.ts');
     assert.deepEqual(run(['frontend', root, ...options(root)], '', 0), []);
@@ -162,8 +152,7 @@ for (const [selection, options] of selections) {
   });
 }
 
-// Job: trap: DYD-4252, on Windows a git.exe the checked repository holds ran in place of the installed git
-test('a git.exe in the checked repository is not taken for the installed git', {
+test('trap: DYD-4252, on Windows a git.exe the checked repository holds ran in place of the installed git | a git.exe in the checked repository is not taken for the installed git', {
   skip: process.platform !== 'win32' && 'only Windows looks in the current folder before PATH',
 }, t => {
   const { root } = repository(t, 'index.ts');
@@ -171,10 +160,8 @@ test('a git.exe in the checked repository is not taken for the installed git', {
   assert.deepEqual(run(['frontend', root], '', 0), []);
 });
 
-// Job: trap: DYD-4282, git ran the program the checked repository's own config names in core.fsmonitor
-// Git hands a configured program to a shell in the repository, so the text names no path of the host.
 for (const [selection, options] of selections) {
-  test(`a file monitor named in the checked repository's git config does not run for ${selection}`, {
+  test(`trap: DYD-4282, git ran the program the checked repository's own config names in core.fsmonitor Git hands a configured program to a shell in the repository, so the text names no path of the host. | a file monitor named in the checked repository's git config does not run for ${selection}`, {
     skip: process.platform === 'win32' && 'the configured program is a /bin/sh command',
   }, t => {
     const { root, git } = repository(t, 'index.ts');
@@ -184,8 +171,7 @@ for (const [selection, options] of selections) {
   });
 }
 
-// Job: trap: DYD-4283, git fetched an object the checked repository lacks, by a program its own config names
-test("a program named for fetching in the checked repository's git config does not run", {
+test("trap: DYD-4283, git fetched an object the checked repository lacks, by a program its own config names | a program named for fetching in the checked repository's git config does not run", {
   skip: process.platform === 'win32' && 'the configured program is a /bin/sh command',
 }, t => {
   const { root, git } = repository(t, 'src/index.ts', 'deep/inner/index.ts');

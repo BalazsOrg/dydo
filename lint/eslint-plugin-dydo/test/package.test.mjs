@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { test } from 'node:test';
 
-// Job: contract: DYD-3000, npm ships both checker commands with the plugin and leaves test inputs out
-test('npm includes both executable targets and excludes fixtures and Steiger configuration', (t) => {
+test('contract: DYD-3000, npm ships both checker commands with the plugin and leaves test inputs out | npm includes both executable targets and excludes fixtures and Steiger configuration', (t) => {
   const tmp = realpathSync(tmpdir());
   assert.notEqual(tmp, parse(tmp).root);
   const home = mkdtempSync(join(tmp, 'dydo-pack-'));

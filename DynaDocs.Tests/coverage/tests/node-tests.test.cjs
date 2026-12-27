@@ -6,9 +6,7 @@ const { maintainedTests } = require('../node_tests.cjs');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 
-// Job: trap: DYD-3284, the test-placement and structure tests sat outside every folder the runner
-// searched, so no gate ran them.
-test('the runner finds every tracked Node test file in the repository', () => {
+test('trap: DYD-3284, the test-placement and structure tests sat outside every folder the runner searched, so no gate ran them. | the runner finds every tracked Node test file in the repository', () => {
   const listed = spawnSync('git', ['ls-files', '-z', '--', '*.test.js', '*.test.cjs', '*.test.mjs'], {
     cwd: repoRoot, encoding: 'utf8',
   });

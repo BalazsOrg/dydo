@@ -55,9 +55,8 @@ function preserved(f) {
   assert.equal(f.actions(), "");
 }
 
-// Job: trap: DYD-2925, older commands cached playable fragments even after failure.
 for (const verb of ["stitch", "speak"]) {
-  test("upgrade custom take before " + verb, t => {
+  test("trap: DYD-2925, older commands cached playable fragments even after failure. | upgrade custom take before " + verb, t => {
     const f = project(t, [{ say: "Hello" }]);
     const hash = createHash("sha1").update("cmd:synthesize {out}\nHello").digest("hex").slice(0, 16);
     const old = "build/voice/" + hash + ".wav";
@@ -74,9 +73,8 @@ for (const verb of ["stitch", "speak"]) {
   });
 }
 
-// Job: trap: DYD-2926, a PowerShell method error can leave playable bytes and exit zero.
 for (const terminal of [false, true]) {
-  test("upgrade SAPI method error " + (terminal ? "exhaustion" : "retry"), t => {
+  test("trap: DYD-2926, a PowerShell method error can leave playable bytes and exit zero. | upgrade SAPI method error " + (terminal ? "exhaustion" : "retry"), t => {
     const f = project(t, [{ say: "First" }, { say: "Second" }], String.raw`
       child.spawn = (cmd, args, options) => {
         const proc = start(cmd, args, options);
@@ -103,9 +101,8 @@ for (const terminal of [false, true]) {
   });
 }
 
-// Job: trap: DYD-2927, a duplicate writer could replace another moment's good take.
 for (const terminal of [false, true]) {
-  test("upgrade repeated line with " + (terminal ? "failed" : "retried") + " peer", t => {
+  test("trap: DYD-2927, a duplicate writer could replace another moment's good take. | upgrade repeated line with " + (terminal ? "failed" : "retried") + " peer", t => {
     const f = project(t, [{ say: "Same" }, { say: "Same" }, { say: "Other" }], `
       child.spawn = (cmd, args, options) => {
         const proc = start(cmd, args, options);
@@ -153,10 +150,9 @@ function decoding(t, entries) {
   return f;
 }
 
-// Job: trap: DYD-2928, an audible peer masks a requested empty recording.
 for (const verb of ["build", "stitch"]) {
   for (const audio of ["empty.wav", "source.mp3"]) {
-    test("upgrade empty " + audio + " in " + verb, t => {
+    test("trap: DYD-2928, an audible peer masks a requested empty recording. | upgrade empty " + audio + " in " + verb, t => {
       const f = decoding(t, [{ audio, note: "recording" }, { audio: "peer.wav" }, { seconds: 1 }]);
       stopped(f.run(verb, noTarget, { EMPTY: "1" }), /entry 1.*(empty|audio|sample)/i);
       preserved(f);
@@ -167,9 +163,8 @@ for (const verb of ["build", "stitch"]) {
   }
 }
 
-// Job: trap: DYD-2934, decoding can return a complete short prefix after an error.
 for (const verb of ["say", "stitch"]) {
-  test("upgrade decoding error in " + verb, t => {
+  test("trap: DYD-2934, decoding can return a complete short prefix after an error. | upgrade decoding error in " + verb, t => {
     const f = decoding(t, [{ audio: "source.mp3" }]);
     f.put("sample.wav", "previous");
     stopped(f.run(verb, command, { DECODE: "1" }), /ffmpeg|failed/i);
@@ -179,8 +174,7 @@ for (const verb of ["say", "stitch"]) {
   });
 }
 
-// Job: trap: DYD-2929, a pre-upgrade rate included a long hold for each short phrase.
-test("upgrade legacy rate cannot veto new measured speech", t => {
+test("trap: DYD-2929, a pre-upgrade rate included a long hold for each short phrase. | upgrade legacy rate cannot veto new measured speech", t => {
   const f = project(t, [{ say: "word ".repeat(50) }]);
   const old = '{"kokoro:af_heart":0.426,"other":2.5}';
   f.put("rates.json", old);
@@ -203,11 +197,9 @@ function code(t, path) {
   return f;
 }
 
-// Job: trap: DYD-2936, the renderer reads the source after checking the language
-// and immediately before its own import. Switch the alias at that exact point.
 for (const verb of ["build", "render"]) {
   for (const hooks of ["current", "legacy"]) {
-    test("upgrade handoff to " + verb + " with " + hooks + " hooks", t => {
+    test("trap: DYD-2936, the renderer reads the source after checking the language and immediately before its own import. Switch the alias at that exact point. | upgrade handoff to " + verb + " with " + hooks + " hooks", t => {
       const f = code(t, "sample.js");
       const selected = dist + ".selected.mjs";
       f.put("other.mjs", 'import fs from "node:fs"; fs.writeFileSync("entered","yes");\n' +
@@ -238,9 +230,7 @@ for (const verb of ["build", "render"]) {
   }
 }
 
-// Job: trap: DYD-2937, the model's voice listing survives loss of its local table
-// during the final in-place load. The old bundle must still be available then.
-test("upgrade handoff keeps the previous model through final voice verification", t => {
+test("trap: DYD-2937, the model's voice listing survives loss of its local table during the final in-place load. The old bundle must still be available then. | upgrade handoff keeps the previous model through final voice verification", t => {
   const f = fixture(t);
   const entry = "node_modules/kokoro-js/dist/kokoro.cjs";
   f.put(entry, f.read(entry).replace("return { voices:", `
@@ -271,8 +261,7 @@ test("upgrade handoff keeps the previous model through final voice verification"
   assert.equal(f.actions(), "download download ");
 });
 
-// Job: trap: DYD-2930, inferred unknown extensions still have an escaped plain rendering.
-test("upgrade Shiki distinguishes unknown extensions from damaged languages", t => {
+test("trap: DYD-2930, inferred unknown extensions still have an escaped plain rendering. | upgrade Shiki distinguishes unknown extensions from damaged languages", t => {
   const f = code(t, "Directory.Build.props");
   f.put(dist, 'export const bundledLanguages = { js: true, python: true };\n' +
     f.read(dist).replace("async loadLanguage() {}", 'async loadLanguage(lang) { if (lang !== "js") throw Error("language unavailable"); }'));
@@ -283,9 +272,8 @@ test("upgrade Shiki distinguishes unknown extensions from damaged languages", t 
   assert.equal(f.actions(), "");
 });
 
-// Job: trap: DYD-2931, an out-of-project renderer entry could execute during its own check.
 for (const verb of ["check", "build", "render"]) {
-  test("upgrade Shiki redirected entry before " + verb, t => {
+  test("trap: DYD-2931, an out-of-project renderer entry could execute during its own check. | upgrade Shiki redirected entry before " + verb, t => {
     const f = code(t, "example.js");
     f.put("outside.mjs", 'import fs from "node:fs"; fs.writeFileSync("entered", "yes");\n' + f.read(dist));
     f.hide(dist);
@@ -301,9 +289,8 @@ for (const verb of ["check", "build", "render"]) {
   });
 }
 
-// Job: trap: DYD-2932, neither the voice name nor a nonempty file proves usable styles.
 for (const defect of ["byte", "short", "nonfinite", "zero", "lost"]) {
-  test("upgrade local Kokoro voice " + defect, t => {
+  test("trap: DYD-2932, neither the voice name nor a nonempty file proves usable styles. | upgrade local Kokoro voice " + defect, t => {
     const f = project(t, [{ say: "Hello" }]);
     if (defect === "lost") {
       const entry = "node_modules/kokoro-js/dist/kokoro.cjs";
@@ -322,8 +309,7 @@ for (const defect of ["byte", "short", "nonfinite", "zero", "lost"]) {
   });
 }
 
-// Job: trap: DYD-2932, the selected style table can disappear after readiness.
-test("upgrade local Kokoro voice lost between lines", t => {
+test("trap: DYD-2932, the selected style table can disappear after readiness. | upgrade local Kokoro voice lost between lines", t => {
   const f = project(t, [{ say: "First" }, { say: "Next" }]);
   const entry = "node_modules/kokoro-js/dist/kokoro.cjs";
   f.put(entry, f.read(entry).replace("generate() {", `generate(text, {voice}) {
@@ -340,8 +326,7 @@ test("upgrade local Kokoro voice lost between lines", t => {
   assert.equal(f.actions(), "");
 });
 
-// Job: trap: DYD-2932, an entry at the package root must not borrow a sibling voice table.
-test("upgrade local Kokoro voice cannot come from a sibling package", t => {
+test("trap: DYD-2932, an entry at the package root must not borrow a sibling voice table. | upgrade local Kokoro voice cannot come from a sibling package", t => {
   const f = fixture(t);
   const root = "node_modules/kokoro-js/";
   f.put(root + "package.json", '{"main":"index.js"}');
