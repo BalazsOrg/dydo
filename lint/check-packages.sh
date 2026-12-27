@@ -27,7 +27,7 @@ entries() {
       ;;
     *.tgz)
       listing="$(tar -tzf "$1")" || fail "$1 is not a readable gzip tarball"
-      grep -v -x -E 'package/rules/[^/]+\.mjs' <<<"$listing" | sort || fail "$1 lacks required plugin files"
+      grep -v -x -E 'package/(lib|rules)/[^/]+\.mjs' <<<"$listing" | sort || fail "$1 lacks required plugin files"
       ;;
   esac
 }
@@ -68,7 +68,9 @@ check_analyzers() {
   local nuspec
   expect_entries "$1" "Dydo.Analyzers.nuspec
 README.md
-analyzers/dotnet/cs/Dydo.Analyzers.dll"
+analyzers/dotnet/cs/Dydo.Analyzers.dll
+build/Dydo.Analyzers.PublishedSurface.targets
+build/Dydo.Analyzers.targets"
   nuspec="$(manifest "$1" Dydo.Analyzers.nuspec)" || exit 1
   grep -q '<developmentDependency>true</developmentDependency>' <<<"$nuspec" || fail "$1 is not a development dependency"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
@@ -147,6 +149,7 @@ check_archive() {
 }
 
 check_plugin() {
+  local manifest
   expect_entries "$1" "package/LICENSE
 package/README.md
 package/bin/dydo-check-structure.mjs
@@ -155,6 +158,10 @@ package/index.d.mts
 package/index.mjs
 package/package.json
 package/plugin.mjs"
+  manifest="$(tar -xzOf "$1" package/package.json)" || fail "$1 has no readable package.json"
+  if grep -q -E '"(dependencies|bundleDependencies|bundledDependencies)"' <<<"$manifest"; then
+    fail "$1 declares a dependency it would ship"
+  fi
 }
 
 [ "$#" -gt 0 ] || fail "usage: check-packages.sh <package or release archive>..."

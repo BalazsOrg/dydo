@@ -10,6 +10,8 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   dydo.configs.recommended,
+  // TODO(remove-when: DYD-2086 purges dydo's comments)
+  { rules: { 'dydo/comment-forms': 'off' } },
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },

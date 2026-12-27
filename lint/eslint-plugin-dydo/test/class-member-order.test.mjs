@@ -19,7 +19,7 @@ const options = {
 function check(source, expected, { filename = 'Cart.ts', settings = options, sorter } = {}) {
   const rule = 'perfectionist/sort-classes';
   const guarded = guardClassOrder(sorter ?? perfectionist.rules['sort-classes']);
-  const config = [dydo.configs.recommended, {
+  const config = [dydo.configs.recommended, { rules: { 'dydo/comment-forms': 'off' } }, {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { parser },
     plugins: { perfectionist: { ...perfectionist, rules: { ...perfectionist.rules, 'sort-classes': guarded } } },

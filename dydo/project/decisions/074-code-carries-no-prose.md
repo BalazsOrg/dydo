@@ -8,6 +8,9 @@ applies: [dydo-context-pointers, dydo-design-reuse-before-build, dydo-everything
 
 # 074 - Code Carries No Prose
 
+> **Amended 2026-12-12.** The [tool directive amendment](#amendment-2026-12-12---reasons-for-tool-directives)
+> defines the reason §3 requires, updates §5 and closes Open point 1. The earlier text remains as history.
+
 > **Amended by [075 - What dydo Ships: Stack Records, Lint Packages and Hooks](./075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)** (2026-12-08): §12's mechanism for guarding the comment-lint config. Whole restricted files, a nudge on any write and the DR 073 §5 commit trailer give way to a hook and a check that block loosening edits, and a deliberate change goes through `dydo guard lift`, as Balazs's DYD-2083 Q12 answer asked (075 decisions 9 and 10). What §12 puts under guard, and the rest, remains in force.
 
 A code file carries no prose. Every comment, in every language and in tests too, is one of four
@@ -106,6 +109,9 @@ Each allowed kind has a form a lint recognises, and any other comment fails the 
 
 The tool directive's length is not ruled (Open point 1).
 
+> **Amended 2026-12-12.** Every tool directive needs a reason. Put it in the same comment and
+> on the same line as the directive. See [the full rule](#amendment-2026-12-12---reasons-for-tool-directives).
+
 ### 6. How the published surface is detected (ruling 8, Q10 = a, Pocock's rule)
 
 - **C#:** public members of a packable project (`IsPackable=true` or a `PackageId`).
@@ -194,6 +200,10 @@ decision 9 brings it back, which resolves the cut.
 
 1. **The tool directive's form and length.** Ruling 4 asks for a reason and a high bar; no ruling
    fixes where the reason sits or how long it may be. DYD-1609 settles it in the lint.
+
+   > **Amended 2026-12-12.** The [decision on directive reasons](#amendment-2026-12-12---reasons-for-tool-directives)
+   > closes this point.
+
 2. **How far the lint reaches.** The rule covers every language (§1): comments in shell scripts,
    YAML and project files are banned too, unless they take an allowed form. DYD-1609 builds the lint
    for C#, JS/TS and CSS; which other syntaxes it checks, and how, is not ruled.
@@ -219,6 +229,28 @@ decision 9 brings it back, which resolves the cut.
 - Coding Standards, retired by DYD-1684: its Comments section
 - The `tech-principles` skill (the Comment Sicko leaf) and the `review` Read lens
 - The lint pack, whose delivery to dydo projects [DYD-1919](https://linear.app/bodnar-balazs/issue/DYD-1919) settles
+
+## Amendment 2026-12-12 - reasons for tool directives
+
+**Status: accepted.** The [DYD-2478 decision round](https://linear.app/bodnar-balazs/issue/DYD-2478)
+settled the form and length of the reason for a tool directive. This supersedes §5's last sentence
+and closes Open point 1.
+
+The [captain's DECIDED comment on DYD-2458](https://linear.app/bodnar-balazs/issue/DYD-2458#comment-38726d21-c71f-4116-a09b-eaacb34fe3ea)
+settled where the reason goes and what counts as a reason.
+
+- **Q1 (a).** "In the same comment as the directive, after the tool's own separator". ESLint,
+  TypeScript and stylelint use ` -- reason`. In C# the form is `#pragma warning disable <ids> // reason`.
+- **Q3 (b).** "At least one word containing a letter, so `-- .` and `---` fail and `-- IE` passes."
+  The content bans in §7 still apply inside the reason.
+
+Balázs answered "a" to both remaining questions. The
+[second DECIDED comment on DYD-2458](https://linear.app/bodnar-balazs/issue/DYD-2458#comment-85f25de4-b3e0-4356-a2db-35f44a134fa6)
+records the options he chose.
+
+- **Q2 (a).** The reason fits on "one line, the directive's own line, like `TODO` and `QUIRK`".
+- **Q4 (a).** A reason is required for "every directive, re-enables and opt-ins included
+  (`eslint-enable`, `#pragma warning restore`, `@ts-check`, `/* global */`)".
 
 ## Related
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import dydo from 'eslint-plugin-dydo';
 import { Linter, parser } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 
-const config = [dydo.configs.recommended, { files: ['**/*.{ts,tsx}'], languageOptions: { parser }, rules: { 'no-console': 'error' } }];
+const config = [dydo.configs.recommended, { rules: { 'dydo/comment-forms': 'off' } }, { files: ['**/*.{ts,tsx}'], languageOptions: { parser }, rules: { 'no-console': 'error' } }];
 
 function check(source, expected, filename = 'cart.ts') {
   const lint = new Linter();

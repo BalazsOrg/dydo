@@ -108,7 +108,16 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   ```
 
   and `dydo.configs.recommended` in the exported config array.
-- **Rules:** `dydo/stepdown`, at error.
+- **Rules:** `dydo/stepdown` and `dydo/comment-forms`, both at error.
+
+  `dydo/comment-forms` checks DR 074's forms. A comment is `TODO(remove-when: …)`,
+  `QUIRK(<upstream>): …`, a tool directive, or a JSDoc comment outside any function in a file
+  that the package's `exports` map names. It holds no path, `file:line`, commit hash or
+  time word. The rule does not catch every path, such as `src/app` or `/etc`; review does. Every
+  directive carries a reason on its line after ` -- `; its README lists them.
+
+  A JSX pragma passes only where the file or the options `jsxEmitter` and `jsxRuntime` show
+  TypeScript applies it. Setting either needs a `dydo guard lift` the user runs (DR 075 §§9–10).
 
 ### eslint-plugin-perfectionist
 
@@ -125,9 +134,11 @@ it lets through. A rule fails nothing on the lines where a directive has turned 
 check one part of
 [dydo DR 074](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/074-code-carries-no-prose.md):
 that a tool directive carries a reason (§3). They read no other comment, and none judges whether
-the text it counts is a reason. DR 074's comment forms are enforced by `eslint-plugin-dydo`
-(DYD-1609); CSS comment forms are tracked in DYD-2305. Until a dydo rule fails a violation, review
-is its check (DR 074 §9).
+the text it counts is a reason. In JavaScript and TypeScript, `eslint-plugin-dydo` enforces DR
+074's comment forms, a directive's one-line reason included; what it does not fail, review checks
+(DR 074 §9). In CSS, no rule recorded here reads a comment that is not a `stylelint-disable`
+directive, and no stylelint rule reads a comment inside a value, an at-rule's parameters or a
+selector.
 
 ### fsd/public-api and related rules: Feature-Sliced Design boundaries
 
@@ -241,8 +252,7 @@ is its check (DR 074 §9).
     `/* eslint-disable-line no-console */`.
 
   It also fails `/* eslint-disable no-console -- */` at the top of a file, where nothing follows the
-  `--`. Other placements and forms are not guaranteed; they are test cases for `eslint-plugin-dydo`
-  (DYD-1609).
+  `--`. `eslint-plugin-dydo` covers other placements and forms.
 
 - **Turn it on:**
 
@@ -251,12 +261,12 @@ is its check (DR 074 §9).
   ```
 
 - **Notes:** the reason follows two hyphens:
-  `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. In a `/* */`
-  comment it may run over several lines. ESLint 10 itself reports
+  `// eslint-disable-next-line no-await-in-loop -- each step needs the one before`. The rule
+  accepts a reason over several lines; `eslint-plugin-dydo` fails it. ESLint 10 itself reports
   `/* eslint-env node -- the script runs in node */` as an error, reason and all.
   `// eslint-disable-next-line no-console --  -- the vendor shim needs it` fails though it carries
   a reason: a false rejection. `// eslint-disable-next-line no-console -- .` passes: a missed
-  violation, left to `eslint-plugin-dydo` (DYD-1609).
+  violation, which `eslint-plugin-dydo` fails.
 
 ### @typescript-eslint/ban-ts-comment: a reason on TypeScript directives
 
@@ -279,23 +289,15 @@ is its check (DR 074 §9).
 - **Notes:** every directive is set, because the rule's own default lets a bare `@ts-check`
   through and bans `@ts-ignore` and `@ts-nocheck` even with a reason. The minimum of three
   characters is the rule's default, and every character counts, a colon or hyphens included, so
-  `// @ts-ignore:` and `// @ts-expect-error --` fail. DR 074 sets no length for a reason (§5), so
-  a reason of one or two characters straight after the directive fails though DR 074 allows it:
-  `// @ts-expect-error IE` is a false rejection, and `// @ts-expect-error -- IE` passes. The rule
-  counts the characters and does not read them, so three that give no reason pass:
-  `// @ts-expect-error ---` is a missed violation, left to `eslint-plugin-dydo` (DYD-1609). The
+  `// @ts-ignore:` and `// @ts-expect-error --` fail. The rule counts the characters and does not
+  read them, so three that give no reason pass: `// @ts-expect-error ---` is a missed violation,
+  which `eslint-plugin-dydo` fails. DYD-2458 puts the reason after ` -- `, so
+  `// @ts-expect-error -- IE` passes both rules and `// @ts-expect-error IE` fails both. The
   description follows the directive on its line:
   `// @ts-check -- the JavaScript here is typed through JSDoc`. TypeScript still reads each
-  directive with a description. The rule reads no other line, so it fails a `/* */` comment whose
-  reason sits only on the lines above the directive, though TypeScript reads the directive: a false
-  rejection. A reason over several lines goes in a `/* */` comment with the directive on its last
-  line and some of the reason after it, where the rule and TypeScript both read it:
-
-  ```ts
-  /* the vendor typings omit this field,
-     see https://example.com/issues/12
-     @ts-expect-error -- until the vendor ships them */
-  ```
+  directive with a description. The rule reads only the directive's line. A comment over several
+  lines can pass it; `eslint-plugin-dydo` fails one, because DYD-2458 keeps the directive and its
+  reason on one line.
 
 ### reportDescriptionlessDisables: a reason on stylelint disables
 
@@ -305,8 +307,7 @@ is its check (DR 074 §9).
   `/* stylelint-disable-line color-named */` and `/* stylelint-disable-next-line color-named */`
   written with no `-- reason`, or with nothing after the `--`, when the comment stands on its own
   line: at the top of a file, between two rules, before an at-rule, first in a rule's block or
-  between two declarations. Other placements and forms are not guaranteed; they are tracked in
-  DYD-2305.
+  between two declarations. Other placements and forms are not guaranteed.
 - **Turn it on:** at the top level of `.stylelintrc.json`, beside `rules`:
 
   ```json
@@ -314,9 +315,10 @@ is its check (DR 074 §9).
   ```
 
 - **Notes:** the reason follows two hyphens, with a space on both sides:
-  `/* stylelint-disable-next-line color-named -- the brand colour is named */`. It may run over
-  several lines. `/* stylelint-disable-next-line color-named --- */` passes, and so does
-  `/* stylelint-enable */` with no reason: both are missed violations, tracked in DYD-2305.
+  `/* stylelint-disable-next-line color-named -- the brand colour is named */`.
+  DYD-2458 requires a one-line reason on every directive. No rule recorded here fails a reason over
+  several lines, `/* stylelint-disable-next-line color-named --- */`, or `/* stylelint-enable */`
+  with no reason.
 
 ### frontend-test-placement: keep frontend tests in their concept folder's `__tests__/`
 
