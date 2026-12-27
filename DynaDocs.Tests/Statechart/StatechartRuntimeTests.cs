@@ -1,49 +1,58 @@
 namespace DynaDocs.Tests.Statechart;
 
 using System.Runtime.InteropServices;
-using System.Text.Json;
+using DynaDocs.Tests.EndToEnd;
+using static StatechartRows;
 
-[Trait("Job", "regression: DYD-2237 dydo statechart refused the .NET that Ubuntu packages")]
-public class StatechartRuntimeTests
+/// <summary>
+/// The runtime name dydo looks its locked components up by, through the built CLI in a
+/// <see cref="StatechartSandbox"/>. <c>DOTNET_RUNTIME_ID</c> makes the .NET host report the name another
+/// build of .NET would, so one machine shows them all.
+/// </summary>
+[Collection("EndToEnd")]
+public sealed class StatechartRuntimeTests : IDisposable
 {
-    [SkippableTheory]
+    private readonly StatechartSandbox _sandbox;
+
+    public StatechartRuntimeTests(EndToEndFixture fixture)
+    {
+        _sandbox = new StatechartSandbox(fixture.DllPath);
+        Model(_sandbox);
+    }
+
+    public void Dispose() => _sandbox.Dispose();
+
+    [Theory]
     [InlineData("ubuntu.24.04")]
     [InlineData("ubuntu.26.04")]
     [InlineData("ubuntu.30.10")]
-    public async Task ADotnetBuiltByUbuntu_PlansThePortableLinuxComponents(string release)
+    [Trait("Job", "trap: DYD-2237 dydo statechart refused the .NET that Ubuntu packages, which names its own release")]
+    public void ADotnetBuiltByUbuntu_PlansThePortableLinuxComponents(string release)
     {
         var architecture = RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
-        using var scope = new StatechartTestDirectory();
-        var result = await CheckOn(scope.Path, release + "-" + architecture);
-        Assert.True(result.Exit == 3, result.Error);
-        using var plan = JsonDocument.Parse(result.Output);
-        var planned = plan.RootElement.GetProperty("missing").EnumerateArray()
-            .Select(component => component.GetProperty("destination").GetString()!).ToArray();
+
+        var plan = Plan(RunOn(release + "-" + architecture));
+
+        var planned = plan["missing"]!.AsArray().Select(item => item!["destination"]!.GetValue<string>()).ToArray();
         Assert.Equal(4, planned.Length);
         Assert.All(planned, destination => Assert.Contains($"/linux-{architecture}/", destination));
     }
 
-    [SkippableTheory]
+    [Theory]
     [InlineData("linux-musl-x64")]
     [InlineData("alpine.3.24-x64")]
     [InlineData("ubuntu.26.04-riscv64")]
-    public async Task ARuntimeWithoutLockedComponents_IsRefused_WithoutAPlan(string runtime)
+    [Trait("Job", "contract: dydo-commands-utilities.md statechart refuses a platform it has no locked components for, with no plan and no saved request")]
+    public void ARuntimeWithoutLockedComponents_IsRefused_WithoutAPlan(string runtime)
     {
-        using var scope = new StatechartTestDirectory();
-        var result = await CheckOn(scope.Path, runtime);
-        Assert.Equal(2, result.Exit);
-        Assert.Contains("Unsupported statechart runtime", result.Error);
-        Assert.False(Directory.Exists(Path.Combine(scope.Path, "state", "requests")));
+        var result = RunOn(runtime);
+
+        Assert.True(result.ExitCode == 2, Describe(result));
+        Assert.Contains("Unsupported statechart runtime", result.Stderr);
+        Assert.Equal("", result.Stdout);
+        Assert.Empty(SavedRequests(_sandbox));
     }
 
-    private static Task<(int Exit, string Output, string Error)> CheckOn(string root, string runtime)
-    {
-        Skip.IfNot(OperatingSystem.IsLinux(), "Only a Linux .NET reports these runtimes.");
-        var start = StatechartTestBinary.Start();
-        Skip.IfNot(File.Exists(Path.ChangeExtension(start.FileName, ".dll")), "The .NET host names the runtime only for a framework-dependent build.");
-        File.WriteAllText(Path.Combine(root, "model.tla"), "---- MODULE model ----\n====\n");
-        File.WriteAllText(Path.Combine(root, "model.cfg"), "\n");
-        start.Environment["DOTNET_RUNTIME_ID"] = runtime;
-        return StatechartOfflineProcess.Run(StatechartOfflineProcess.Start(root, "", ["statechart", "model.tla"], launcher: start));
-    }
+    private (int ExitCode, string Stdout, string Stderr) RunOn(string runtime) =>
+        _sandbox.Run([Spec], extra: new Dictionary<string, string> { ["DOTNET_RUNTIME_ID"] = runtime });
 }

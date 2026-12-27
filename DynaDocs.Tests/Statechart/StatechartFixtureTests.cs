@@ -1,0 +1,108 @@
+namespace DynaDocs.Tests.Statechart;
+
+using System.Net;
+using DynaDocs.Tests.EndToEnd;
+
+/// <summary>
+/// The shared-fixture guarantees no command row can show, each the fixture pitfall it guards (DYD-1734 step 13):
+/// the path helper refuses a path that leaves the row's folder, the runtime name is one of the lock's, variables
+/// set on the machine are in neither environment dydo gets, and the fake server refuses an HTTPS tunnel. The path rows compare paths only and
+/// create nothing outside. That the fake serves and logs what a row registers, and that the stand-ins answer and
+/// log, is shown by every install and install-skill row that uses them.
+/// </summary>
+[Collection("StatechartProcess")]
+public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposable
+{
+    private readonly StatechartSandbox _sandbox = new(fixture.DllPath);
+
+    public void Dispose() => _sandbox.Dispose();
+
+    [Theory]
+    [InlineData("an absolute part")]
+    [InlineData("a part that climbs out")]
+    [InlineData("a sibling whose name starts with the row's")]
+    [InlineData("a link that leads out")]
+    [InlineData("the row's folder itself")]
+    [Trait("Job", "trap: DYD-4898 a value the row did not write itself, joined to the row's folder, names a file outside it")]
+    public void APathOutsideTheRow_IsRefused_BeforeAnythingIsCreated(string kind)
+    {
+        if (kind == "a link that leads out") File.CreateSymbolicLink(Path.Combine(_sandbox.Root, "linked"), "/elsewhere");
+        var before = Entries();
+
+        Assert.Throws<InvalidOperationException>(() => _sandbox.Inside(_sandbox.Data, kind switch
+        {
+            "an absolute part" => "/elsewhere/runtime",
+            "a part that climbs out" => "../../elsewhere",
+            "a sibling whose name starts with the row's" => _sandbox.Root + "-elsewhere",
+            "a link that leads out" => "../linked/runtime",
+            _ => ".."
+        }));
+
+        Assert.Equal(before, Entries());
+        Assert.Equal(Path.Combine(_sandbox.Data, "deps", "runtime"), _sandbox.Inside(_sandbox.Data, "deps", "runtime"));
+
+        string[] Entries() => Directory.GetFileSystemEntries(_sandbox.Root, "*", SearchOption.AllDirectories);
+    }
+
+    [Theory]
+    [InlineData("/elsewhere/runtime")]
+    [InlineData("../../elsewhere")]
+    [InlineData("linux-x64/../../elsewhere")]
+    [InlineData("linux-x64/below")]
+    [InlineData("win-x64")]
+    [Trait("Job", "trap: DYD-4898 the machine's runtime name becomes a folder name in fixture paths and fake locks, so DOTNET_RUNTIME_ID could move a row's writes out of its folder")]
+    public void ARuntimeNameTheLockDoesNotName_IsRefused(string name)
+    {
+        Assert.Throws<PlatformNotSupportedException>(() => StatechartRows.LockedRuntime(name));
+        Assert.Equal("linux-x64", StatechartRows.LockedRuntime("linux-x64"));
+    }
+
+    // Nine names stand for the machine's variables, one of them unknown to dydo and .NET, so clearing only known names fails too.
+    // The runtime name is the one of them dydo gets, as the row's own checked value.
+    [Fact]
+    [Trait("Job", "trap: DYD-1781 DYD-4898 a machine variable handed on to dydo, started or in this process, lets a row read or write the machine's own runtimes, state and files, or reach the network")]
+    public void VariablesSetOnTheMachine_AreNotHandedToDydo_StartedOrInThisProcess()
+    {
+        string[] machine = ["DOTNET_RUNTIME_ID", "COREHOST_TRACEFILE", "DOTNET_DbgMiniDumpName", "DYDO_STATECHART_STATE_ROOT",
+            "DYDO_STATECHART_NPM_LIFETIME", "JAVA", "TLA2TOOLS", "NO_PROXY", "ANY_OTHER_VARIABLE"];
+        var saved = machine.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        foreach (var name in machine) Environment.SetEnvironmentVariable(name, "/elsewhere");
+        try
+        {
+            var started = _sandbox.Launch("dydo", []).Environment.ToDictionary(pair => pair.Key, pair => pair.Value);
+            Dictionary<string, string?> inProcess;
+            using (new StatechartProcessEnvironment(_sandbox))
+                inProcess = Environment.GetEnvironmentVariables().Keys.Cast<string>().ToDictionary(name => name, Environment.GetEnvironmentVariable);
+
+            Assert.All(machine, name => Assert.Equal("/elsewhere", Environment.GetEnvironmentVariable(name)));
+            foreach (var environment in new[] { started, inProcess })
+            {
+                Assert.Equal(["DOTNET_RUNTIME_ID"], environment.Keys.Intersect(machine));
+                Assert.Equal(StatechartRows.Rid, environment["DOTNET_RUNTIME_ID"]);
+                Assert.Equal(_sandbox.Bin, environment["PATH"]);
+                foreach (var name in new[] { "HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "TMPDIR" })
+                    Assert.StartsWith(_sandbox.Root + Path.DirectorySeparatorChar, environment[name]);
+                // The one path of the machine's: the .NET that runs dydo.
+                Assert.DoesNotContain(environment, pair => pair.Key != "DOTNET_ROOT" && pair.Value!.StartsWith('/') &&
+                    !pair.Value.StartsWith(_sandbox.Root + "/", StringComparison.Ordinal));
+            }
+            foreach (var name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy" })
+                Assert.Equal(_sandbox.Server.Address, started[name]);
+        }
+        finally
+        {
+            foreach (var (name, value) in saved) Environment.SetEnvironmentVariable(name, value);
+        }
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-1781 a fixture proxy that tunnels HTTPS lets a locked download reach the network")]
+    public async Task FakeServer_AsTheProxy_RefusesAnHttpsTunnel()
+    {
+        var proxy = new WebProxy(_sandbox.Server.Address) { BypassProxyOnLocal = false };
+        using var client = new HttpClient(new SocketsHttpHandler { Proxy = proxy, UseProxy = true });
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("https://example.invalid/tool.zip"));
+        Assert.Equal(["CONNECT example.invalid:443"], _sandbox.Server.Requests);
+    }
+}
